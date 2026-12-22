@@ -24,7 +24,7 @@ const MAKE = {
   /** Rubber on a road. */
   hum(r: () => number): Wave { const y = wave(2.6); for (let i = 0; i < y.length; i++) y[i] = r() - 0.5; return level(high(low(low(y, 2600), 5200), 130)); },
   /** Sand and small stones under the tread. */
-  grit(r: () => number): Wave { const y = wave(2.3); for (let k = 0; k < 1000; k++) { const g = Math.exp(1.7 * (r() + r() + r() - 1.5)), d = 0.00012 + 0.0004 * r(); put(y, r() * 2.3, 0.0022, (t) => (r() - 0.5) * g * Math.exp(-t / d)); } return level(high(y, 900)); },
+  grit(r: () => number): Wave { const y = wave(2.3); for (let k = 0; k < 1500; k++) { const g = Math.exp(1.05 * (r() + r() + r() - 1.5)), d = 0.0001 + 0.0003 * r(); put(y, r() * 2.3, 0.0022, (t) => (r() - 0.5) * g * Math.exp(-t / d)); } return level(high(y, 900)); },
   /** Blades and leaves that brush past: many soft strokes. */
   grass(r: () => number): Wave { const y = wave(2.9); for (let k = 0; k < 330; k++) { const n = 0.018 + 0.045 * r(), g = Math.exp(1.2 * (r() + r() - 1)); put(y, r() * 2.9, n, (t) => (r() - 0.5) * g * Math.sin((Math.PI * t) / n) ** 2); } return level(high(low(y, 5200), 650)); },
   /** One small blow for every brick. */

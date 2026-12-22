@@ -1,9 +1,7 @@
-"""Procedural Georgia marble for the interface: the coursed white, grey and pink ashlar of the Quad, and plain slabs.
+"""Procedural Georgia marble for the interface: the coursed white, grey and pink ashlar of the Quad.
 
 Output (public/assets/ui/):
   ashlar.webp   2048 x 1152, tiles left-right; courses and blocks listed in src/ui/ashlar.json for the loading wall
-  slab.webp     640 x 640, plain pale slab, tiles both ways
-  course.webp   1024 x 48, pink string-course, tiles left-right
 Nothing is taken from a photograph.  Run:  .cache/tools/venv/Scripts/python.exe -I -X utf8 tools/ui/marble.py
 """
 import json, os
@@ -64,12 +62,4 @@ for y, c in heights:
         img[y:y + 1, x0:x1] *= 0.86; img[y:y + c, x0:x0 + 1] *= 0.88; img[y + 1:y + 2, x0:x1] *= 1.018; img[y + 1:y + c, x0 + 1:x0 + 2] *= 1.012
 Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/ashlar.webp', quality=87, method=6)
 json.dump({'w': W, 'h': H, 'blocks': blocks}, open(f'{ROOT}/src/ui/ashlar.json', 'w'), separators=(',', ':'))
-
-# Cross-fade the edges so that the slab tiles although the vein wave is not periodic.
-def tile(a, m, axis):
-    a = np.moveaxis(a, axis, 0); n = a.shape[0]; t = np.linspace(0, 1, m)[:, None, None]; t = t * t * (3 - 2 * t); head = a[:m] * t + a[n - m:] * (1 - t); r = np.concatenate([head, a[m:n - m]]); return np.moveaxis(r, 0, axis)
-slab = tile(tile(shade((0.940, 0.939, 0.933), 800, 800, 101, -24, 0.17, (0.60, 0.62, 0.65)), 160, 0), 160, 1)
-Image.fromarray((np.clip(slab, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/slab.webp', quality=88, method=6)
-course = tile(shade((0.888, 0.792, 0.748), 48, 1280, 201, 3, 0.75, (0.66, 0.48, 0.43)), 256, 1)
-Image.fromarray((np.clip(course, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/course.webp', quality=90, method=6)
-print(len(blocks), 'blocks', slab.shape, course.shape, {f: os.path.getsize(f'{OUT}/{f}') // 1024 for f in ('ashlar.webp', 'slab.webp', 'course.webp')}, 'KB')
+print(len(blocks), 'blocks', os.path.getsize(f'{OUT}/ashlar.webp') // 1024, 'KB')

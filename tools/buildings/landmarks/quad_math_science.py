@@ -10,7 +10,8 @@ import numpy as np
 from shapely.geometry import Polygon
 from kit import *
 
-ST, TAN, ASH, PK, MW, CU, WH, DK, GM = "stucco_cream", "limestone", "limestone", "marble_pink", "marble_white", "copper_brown", "paint_white", "bronze_dark", "metal_panel_light"
+ST, TAN, ASH, PK, MW, CU, WH, DK, GM, SF = "stucco_white", "stucco_cream", "cast_stone", "marble_pink", "marble_white", "copper_brown", "paint_white", "bronze_dark", "metal_panel_light", "stucco_tan"
+WT, TT, DT, CT, CUT, SFT, RT_ = 158, 48, 150, 112, 60, 84, 45                                 # tints: stucco, lintels and belts, stone of the drum and of the terrace, copper, soffit, tiles
 P0, H = 3.3528, 4.572
 K = lambda k: -34.609 + P0 * k                                                             # window axes of the front, k = 0..11
 ARCH = K(8)
@@ -45,7 +46,7 @@ class Slim(Window):
     def _cells(self): return [(a, b) for a, b, _ in self.sashes], [(self.ft, self.h - self.hd)]
     def inset2(self): return .05
     def fill(self, p, mat):
-        S, (r0, r1), m, g, a, y = self.sashes, self.rail, self.mat, self.glass, self.w / 2, self.depth; z0, z1 = self.ft, self.h - self.hd; yl = y + .035; yb = y + .06
+        S, (r0, r1), m, g, a, y = self.sashes, self.rail, self.mat, self.glass, self.w / 2, self.depth; keep, p._tint = p._tint, 112; z0, z1 = self.ft, self.h - self.hd; yl = y + .035; yb = y + .06
         p.frame(-a, a, 0, self.h, (S[0][0] + a, a - S[-1][1], z0, self.hd), y, yb, m, lod=FINE)
         for (_, l, _), (r, _, _) in zip(S, S[1:]): p.mbar((l + r) / 2, z0, (l + r) / 2, z1, r - l, y, yb, m); p.mbar((l + r) / 2, 0, (l + r) / 2, self.h, .10, y - .022, y, m)
         for x0, x1, n in S:
@@ -58,6 +59,7 @@ class Slim(Window):
             for q0, q1 in ((z0, r0), (r1, z1)): p.quad((x0 + .02, y, q0), (x1 - .02, y, q0), (x1 - .02, y, q1), (x0 + .02, y, q1), g, lod=(1,))
         p.quad((-a, y + .055, 0), (a, y + .055, 0), (a, y + .055, self.h), (-a, y + .055, self.h), m, lod=(1,)); c = self.cell(2)
         if c: p.quad((c[0], 0, c[2]), (c[1], 0, c[2]), (c[1], 0, c[3]), (c[0], 0, c[3]), g, lod=FAR)
+        p._tint = keep
 
 
 class Grid(Opening):
@@ -76,168 +78,245 @@ class Grid(Opening):
         p.quad((-a, y + .05, 0), (a, y + .05, 0), (a, y + .05, self.h), (-a, y + .05, self.h), m, lod=(1,)); p.quad((-a, 0, 0), (a, 0, 0), (a, 0, self.h), (-a, 0, self.h), self.glass, lod=FAR)
 
 
-def jambs(p):
-    """Flat strips of stucco beside the opening."""
-    for s in (-1, 1): p.plate([(s * .71 - .11, 0), (s * .71 + .11, 0), (s * .71 + .11, 2.09), (s * .71 - .11, 2.09)], .014, ST, lod=FINE)
+def dress(w, h, lh=0, le=0, sh=0, se=0, strips=False, lout=.055, lmat=TAN):
+    """Cast-stone lintel (height, overhang) and sill, flat strips of stucco beside the opening. Drawn here and not by the kit, because 270 windows need cheap ones from afar."""
+    a = w / 2; lt = TT if lmat == TAN else None
+    def draw(p):
+        if lh: p.box(-a - le, a + le, -lout, 0, h, h + lh, lmat, skip="B", tint=lt, lod=FINE, bevel=None if h > 2.5 else 0); p.quad((-a - le, -lout, h), (a + le, -lout, h), (a + le, -lout, h + lh), (-a - le, -lout, h + lh), lmat, tint=lt, lod=(1,)) if le else None
+        if sh: p.box(-a - se, a + se, -.07, 0, -sh, 0, TAN, skip="B", tint=TT, lod=FINE, fall=.012, bevel=0); p.quad((-a, 0, .008), (a, 0, .008), (a, .145, .008), (-a, .145, .008), TAN, tint=TT, lod=FINE); p.quad((-a - se, -.07, -sh), (a + se, -.07, -sh), (a + se, -.07, 0), (-a - se, -.07, 0), TAN, tint=TT, lod=(1,))
+        for q in (-1, 1) if strips else (): c = q * (a + .11); p.box(c - .11, c + .11, -.014, 0, 0, h, ST, skip="BTD", bevel=0, lod=FINE)
+    return draw
 
 
-GROUP = Slim(2.74, 1.97, [(-1.29, -.805, 2), (-.58, .58, 4), (.805, 1.29, 2)], (.75, .86), foot=.03, head=.20, lintel=dict(h=.235, ext=0, out=.012, mat=ST))
-ONE = Slim(1.20, 2.09, [(-.515, .515, 4)], (.95, 1.045), lintel=dict(h=.22, ext=.225, out=.055, mat=TAN), sill=dict(h=.125, out=.07, ext=.22, mat=TAN), extra=jambs, head=.145)
-TOP = Slim(1.02, 1.94, [(-.44, .44, 4)], (.97, 1.06), lintel=dict(h=.25, ext=.18, out=.055, mat=TAN), sill=dict(h=.11, out=.07, ext=.16, mat=TAN), head=.12)
-LOW = Slim(1.20, 1.63, [(-.515, .515, 4)], (.77, .86), lintel=dict(h=.20, ext=.225, out=.055, mat=TAN), sill=dict(h=.11, out=.07, ext=.22, mat=TAN), head=.12, use="lab")
+GROUP = Slim(2.74, 1.97, [(-1.29, -.805, 2), (-.58, .58, 4), (.805, 1.29, 2)], (.75, .86), foot=.03, head=.20, extra=dress(2.74, 1.97, .235, 0, lout=.012, lmat=ST))
+ONE = Slim(1.20, 2.09, [(-.515, .515, 4)], (.95, 1.045), extra=dress(1.20, 2.09, .22, .225, .125, .22, True), head=.145)
+TALL = Slim(1.20, 2.97, [(-.515, .515, 4)], (1.83, 1.925), foot=.075, extra=dress(1.20, 2.97, .22, .225, strips=True), head=.145)
+TOP = Slim(1.02, 1.94, [(-.44, .44, 4)], (.97, 1.06), extra=dress(1.02, 1.94, .25, .18, .11, .16), head=.12)
+LOW = Slim(1.20, 1.63, [(-.515, .515, 4)], (.77, .86), extra=dress(1.20, 1.63, .20, .225, .11, .22), head=.12, use="lab")
 
 
 # ================================================================================================ eaves
-def soffit_bay():
+def soffit_bay(panel):
     """One half bay of the boxed eaves, seen from below: bracket at x = 0, sunk panel up to the next one. Origin on the wall, z = 0 the soffit."""
-    p = Part(); q = P0 / 2; p.box(-.10, .10, -1.21, 0, -.25, 0, ST, skip="BT", lod=FINE, bevel=0)
-    X, x, Y, y = (.10, q - .10), (.30, q - .28), (-1.46, 0), (-1.16, -.33); o = lambda a, b, c, d: p.quad((a, c, 0), (a, d, 0), (b, d, 0), (b, c, 0), ST, lod=FINE)
-    o(X[0] - .2, X[1], Y[0], y[0]); o(X[0], X[1], y[1], Y[1]); o(X[0], x[0], *y); o(x[1], X[1], *y); d = .035
-    p.quad((x[0], y[0], 0), (x[1], y[0], 0), (x[1], y[0], d), (x[0], y[0], d), ST, lod=FINE); p.quad((x[1], y[1], 0), (x[0], y[1], 0), (x[0], y[1], d), (x[1], y[1], d), ST, lod=FINE); p.quad((x[0], y[1], 0), (x[0], y[0], 0), (x[0], y[0], d), (x[0], y[1], d), ST, lod=FINE); p.quad((x[1], y[0], 0), (x[1], y[1], 0), (x[1], y[1], d), (x[1], y[0], d), ST, lod=FINE)
+    p = Part(); q = P0 / 2; p.box(-.10, .10, -1.21, 0, -.25, 0, SF, skip="BT", tint=SFT + 14, lod=FINE, bevel=0)
+    if not panel: return p
+    X, x, Y, y = (.10, q - .10), (.30, q - .28), (-1.46, 0), (-1.16, -.33); o = lambda a, b, c, d: p.quad((a, c, 0), (a, d, 0), (b, d, 0), (b, c, 0), SF, tint=SFT + 22, lod=FINE); d = .035
+    o(X[0] - .2, X[1], Y[0], y[0]); o(X[0], X[1], y[1], Y[1]); o(X[0], x[0], *y); o(x[1], X[1], *y); c = [(x[0], y[0]), (x[1], y[0]), (x[1], y[1]), (x[0], y[1])]
+    for (ax, ay), (bx, by) in zip(c, c[1:] + c[:1]): p.quad((ax, ay, 0), (bx, by, 0), (bx, by, d), (ax, ay, d), SF, tint=SFT - 30, lod=FINE)
     return p
 
 
 def eaves(b, ring, path, z, runs):
-    """Fascia in two bands, box gutter, soffit with a bracket on every half bay. z: edge of the gutter; runs: (facade, first bracket, number)."""
-    f = offset_ring(ring, -.24); s = z - .52; b.sweep(f, FASCIA, WH, z=s, closed=True, tol=(0, .03, .1), min_out=(0, 0, 0)); b.sweep(f, GUTTER, CU, z=s, closed=True, tol=(0, .05, .1), min_out=(0, 0, 0))
+    """Fascia in two bands, box gutter, soffit with a bracket on every half bay. z: edge of the gutter; runs: (facade, first bracket, number, panels)."""
+    f = offset_ring(ring, -.24); s = z - .52; b.sweep(f, FASCIA, WH, z=s, closed=True, tint=120, tol=(0, .03, .1), min_out=(0, 0, 0)); b.sweep(f, GUTTER, CU, z=s, closed=True, tint=CUT, tol=(0, .05, .1), min_out=(0, 0, 0))
     g = Polygon(f).difference(Polygon(path)); g = max(getattr(g, "geoms", [g]), key=lambda q: q.area)
-    b.poly([(x, y, s + .035) for x, y in list(g.exterior.coords)[:-1]][::(-1 if g.exterior.is_ccw else 1)], ST, holes=[[(x, y, s + .035) for x, y in list(i.coords)[:-1]][::(1 if not i.is_ccw else -1)] for i in g.interiors])
-    bay = soffit_bay()
-    for f, u0, n in runs:
+    b.poly([(x, y, s + .035) for x, y in list(g.exterior.coords)[:-1]][::(-1 if g.exterior.is_ccw else 1)], SF, tint=SFT, holes=[[(x, y, s + .035) for x, y in list(i.coords)[:-1]][::(1 if not i.is_ccw else -1)] for i in g.interiors])
+    bay = [soffit_bay(False), soffit_bay(True)]
+    for f, u0, n, panel in runs:
         for k in range(n):
-            with f.on(u0 + k * P0 / 2, s) as p: p.put(bay)
+            with f.on(u0 + k * P0 / 2, s) as p: p.put(bay[panel])
 
 
 def spout(f, u, z, foot):
     """Round downspout: down the fascia, back under the soffit, down the wall."""
-    with f.on(u) as p:
-        r = .05; p.pipe([(0, -1.56, z - .10), (0, -1.56, z - .56), (0, -1.46, z - .68), (0, -.22, z - .98), (0, -.10, z - 1.12), (0, -.10, foot)], r, CU, n=(8, 4, 0), caps=False)
-        for q in np.arange(foot + 1.2, z - 1.3, 2.286): p.box(-.075, .075, -.165, 0, q, q + .05, CU, skip="B", lod=FINE)
+    with f.on(u) as q, q.at(tint=CUT) as p:
+        p.pipe([(0, -1.56, z - .10), (0, -1.56, z - .56), (0, -1.46, z - .68), (0, -.22, z - .98), (0, -.10, z - 1.12), (0, -.10, foot)], .05, CU, n=(7, 0, 0), caps=False); p.box(-.05, .05, -.15, -.05, foot, z - 1.12, CU, skip="BTD", bevel=0, lod=(1,))
+        for h in np.arange(foot + 1.2, min(z - 1.3, foot + 8), 2.286): p.box(-.075, .075, -.165, 0, h, h + .05, CU, skip="B", lod=FINE)
+
+
+def well(b, r, ring, floor, n=5):
+    """Sunken well in a roof: floor and four walls up to the covering."""
+    ring = ccw(ring); b.poly([(*v, floor) for v in ring], "roof_membrane", lod=MID)
+    for p, q in zip(ring, np.roll(ring, -1, 0)):
+        c = [p + (q - p) * t for t in np.linspace(0, 1, n + 1)]; o = np.array([q[1] - p[1], p[0] - q[0]]) / np.hypot(*(q - p)) * .03; h = [r.height(*(v + o)) + .01 for v in c]
+        for i in range(n): b.quad((*c[i + 1], floor), (*c[i], floor), (*c[i], h[i]), (*c[i + 1], h[i + 1]), ST, lod=MID)
+
+
+def ccw(ring): r = np.array(ring, float); return r if Polygon(r).exterior.is_ccw else r[::-1]
 
 
 # ================================================================================================ bar and arm
+def above(b, f, win, u, v, **kw):
+    """Set a window unless the ground outside comes nearer than 0.6 m to its sill."""
+    if v - max(b.ground(*f.point(u + d, .4)) for d in (-win.w / 2, 0, win.w / 2)) > .6: f.put(win, u, v, **kw)
+
+
 def main_block(b):
-    w = b.walls(MAIN, z1=GZ - .49, mat=ST, name="main"); F, RT, BK, N1, N2, CT, SW, SE, N3, N4, N5, SB = w
+    w = b.walls(MAIN, z1=GZ - .49, mat=ST, tint=WT, below=1.2, name="main"); F, RT, BK, N1, N2, CT_, SW, SE, N3, N4, N5, SB = w
     u = lambda x: x - XL
-    # street front: groups above, single windows below, wider steps beside the arch
+    # street front: groups above, single windows below, wider steps beside the arch; on the terrace the windows go down to the paving (tour_10002, both sides of the arch)
     for k in range(12): F.put(GROUP, u(K(k)), G3)
     singles = [K(k) for k in range(7)] + [ARCH - 3.78, ARCH + 3.78, -1.55]
-    for x in singles: F.put(ONE, u(x), S2, use="classroom"); F.put(ONE, u(x), S1, use="classroom")
-    # right end above the drum, back wall over the courtyard
+    for x in singles: F.put(ONE, u(x), S2, use="classroom"); F.put(TALL, u(x), -1.54, use="classroom")
+    b.foot_ok(4, "the windows on the terrace go down to the paving, photo tour_10002", x=-17, y=-.5, r=22)
+    # right end above the drum
     for j in range(2, 6): RT.put(GROUP, 2.03 + P0 * j, G3)
+    RT.put(ONE, 18.79, S2, use="office")
     # south-east side
     side = lambda y: YB - y
-    for j in range(6): y = 2.03 + P0 * j; SB.put(GROUP, side(y), G3); SB.put(ONE, side(y), S2); SB.put(ONE, side(y), S1)
+    for j in range(6): y = 2.03 + P0 * j; SB.put(GROUP, side(y), G3); SB.put(ONE, side(y), S2); above(b, SB, ONE, side(y), S1)
     # arm
     arm = [53.84 - P0 * j for j in range(9)]
     for y in arm:
-        for f, uu in ((SE, AE - y), (CT, y - AY)): f.put(GROUP, uu, G3); [f.put(ONE, uu, s, use="lab") for s in (S2, S1, S0)]
-        SE.put(ONE, AE - y, S0 - H, use="lab")
+        for f, uu in ((SE, AE - y), (CT_, y - AY)): f.put(GROUP, uu, G3); [above(b, f, ONE, uu, q, use="lab") for q in (S2, S1, S0)]
+        above(b, SE, ONE, AE - y, S0 - H, use="lab")
     for j in range(6):
         c = SW.L / 2 + (j - 2.5) * P0; SW.put(GROUP, c, G3)
-        for s in (S2, S1, S0, S0 - H): SW.put(ONE, c, s, use="lab")
-    w.band(8.145, BELT, TAN, tol=(0, .03, .2)); w.band(GZ - .52 - .31, BED, ST, tol=(0, .04, .2), min_out=(0, .05, .3))
+        for q in (S2, S1, S0, S0 - H): above(b, SW, ONE, c, q, use="lab")
+    w.band(8.145, BELT, TAN, tint=TT, tol=(0, .03, .2), min_out=(0, .03, .3)); w.band(GZ - .52 - .31, BED, ST, tint=WT, tol=(0, .04, .2), min_out=(0, .05, .3))
     b.note("Mathematics and Science Center: the south-west end, the courtyard and the back of the bar have no photographs; windows continue the measured rhythm of the other sides.")
     # joints in the stucco of the front
     with F.on() as p:
         J = lambda x0, x1, z0, z1: p.quad((x0, -.003, z0), (x1, -.003, z0), (x1, -.003, z1), (x0, -.003, z1), ST, tint=70, lod=FINE)
-        for z in (10.82, 7.04, 6.255, 3.915, 2.48, 1.65, -.665): J(.02, u(.03) if z < 8 else F.L - .02, z - .007, z + .007)
-        for s in (-1, 1): J(u(ARCH + s * 1.69) - .007, u(ARCH + s * 1.69) + .007, 6.26, 8.14)
-    eaves(b, EAVE, MAIN, GZ, [(F, u(K(0)) - P0 / 2, 25), (RT, 2.03 - P0 / 2, 12), (SB, side(2.03 + P0 * 5) - P0 / 2, 13), (SE, AE - arm[0] - P0 / 2, 18), (CT, arm[-1] - AY, 18), (SW, SW.L / 2 - 3 * P0, 13), (BK, 1.4, 11), (N5, .8, 5)])
+        for z in (10.82, 7.04, 6.255, 3.89, 2.48, 1.65): J(.02, u(.03) if z < 8 else F.L - .02, z - .006, z + .006)
+        cut = [.02] + [u(x) + d for x in sorted(singles + [ARCH]) for d in ((-.82, .82) if x != ARCH else (-1.68, 1.68))] + [u(.03)]
+        for x0, x1 in zip(cut[::2], cut[1::2]): J(x0, x1, -.671, -.659)
+        for q in (-1, 1): J(u(ARCH + q * 1.72) - .006, u(ARCH + q * 1.72) + .006, 6.26, 8.14)
+        with p.at(u(-3.0), -.02, 10.55) as q: q.camera("dome")
+    eaves(b, EAVE, MAIN, GZ, [(F, u(K(0)) - P0 / 2, 25, 1), (RT, 2.03 - P0 / 2, 12, 1), (SB, side(2.03 + P0 * 5) - P0 / 2, 13, 1), (SE, AE - arm[0] - P0 / 2, 18, 0), (CT_, arm[-1] - AY, 18, 0), (SW, SW.L / 2 - 3 * P0, 13, 0), (BK, 1.4, 11, 0), (N5, .8, 5, 0)])
     for x in (-33.05, -23.0, -12.94, -2.68): spout(F, u(x), GZ, -1.7)
-    for f, uu, ft in ((RT, 20.45, 7.9), (RT, .32, 7.9), (SB, side(7.06), -6), (SE, AE - 45.4, -13), (SE, AE - 32.0, -13), (CT, 45.4 - AY, -6.4), (CT, 32.0 - AY, -6.4)): spout(f, uu, GZ, ft)
+    for f, uu, ft in ((RT, 20.45, 7.9), (RT, .32, 7.9), (SB, side(7.06), -6), (SE, AE - 45.4, -13), (SE, AE - 32.0, -13), (CT_, 45.4 - AY, -6.4), (CT_, 32.0 - AY, -6.4)): spout(f, uu, GZ, ft)
     return w
 
 
 def roofs(b):
     kerb = lambda top, sink: [stage(pitch=26.25, to=top), stage(run=.02, rise=.21, mat=GM), stage(run=.25, rise=.0, mat=GM), stage(run=.02, rise=-sink, mat=GM)]
     ring = offset_ring([(XL - OV, -OV), (XR + OV, -OV), (XR + OV, 22.42), (XL - OV, 22.42)], -.08)
-    r = b.roof(ring, z=GZ + .04, stages=kerb(16.25, .9), deck="roof_membrane", name="bar")
-    a = b.roof(offset_ring([(AL - OV, 23.82), (AR + OV, 23.82), (AR + OV, AE + OV), (AL - OV, AE + OV)], -.08), z=GZ + .04, stages=kerb(16.95, .16), deck="roof_membrane", name="arm")
-    b.roof([(NL - OV, 14.24), (NR + OV, 14.24), (NR + OV, 31.5), (NL - OV, 31.5)], z=GZ + .04, pitch=26.25, gables=[0, 2], tiles=False, name="neck")
+    r = b.roof(ring, z=GZ + .04, stages=kerb(16.25, .9), deck="roof_membrane", tint=RT_, name="bar")
+    pits = [[(-28.5, 31.8), (-20.0, 31.8), (-20.0, 34.6), (-28.5, 34.6)], [(-28.6, 45.0), (-19.7, 45.0), (-19.7, 48.8), (-28.6, 48.8)]]
+    a = b.roof(offset_ring([(AL - OV, 23.82), (AR + OV, 23.82), (AR + OV, AE + OV), (AL - OV, AE + OV)], -.08), z=GZ + .04, stages=[stage(pitch=26.25, to=16.95)], deck="roof_membrane", tint=RT_, holes=pits, tiles=False, caps=False, name="arm")
+    for q in pits: well(b, a, q, 12.33)
+    b.box(-25.4, -19.72, 46.1, 48.4, 12.33, 13.9, "hvac", skip="D", lod=MID); b.box(-28.0, -26.0, 39.6, 43.0, 16.95, 17.32, "roof_membrane", skip="D", lod=MID)
+    b.roof([(NL - OV, 14.24), (NR + OV, 14.24), (NR + OV, 31.5), (NL - OV, 31.5)], z=GZ + .04, pitch=26.25, gables=[0, 2], tiles=False, tint=RT_, name="neck")
+    # lightning rods along the kerb
+    for x, y in [(x, y) for y in (7.3, 13.4) for x in (-29.9, -24.2, -18.5, -12.8, -2.75)]: b.pipe([(x, y, 16.4), (x, y, 16.92)], .009, "aluminium", n=(3, 0, 0), caps=False)
     return r
 
 
 def dome(b):
-    """Observatory of the physics department on the roof."""
-    with b.at(-8.1, 10.5, 15.5) as p:
-        p.box(-4.8, -1.7, 1.0, 3.7, 0, 1.3, "roof_membrane", skip="D")
-        p.revolve(Profile(2.62, 0).to(2.62, 2.62), GM, n=(32, 16, 8), caps=False); p.revolve(Profile(2.62, 2.60).to(2.80, 2.62).to(2.80, 3.02).to(2.62, 3.04), GM, n=(32, 16, 8), caps=False)
-        with p.at(0, 0, 3.0) as q: q.dome(2.74, 2.50, GM, n=(32, 16, 8), ribs=24, rib=.05, seg=9)
+    """Observatory of the physics department: a sphere of 5.92 m by lidar and by its outline in the photographs (2 to 4 cm), 36 seams, shutter over the crown."""
+    R0, th, w0 = 2.96, 8.0, .98; rad = np.radians
+    b.box(-12.9, -9.8, 11.5, 14.2, 15.5, 16.8, "roof_membrane", skip="D")
+    with b.at(-7.87, 10.61, 0, tint=122) as p:
+        p.revolve(Profile(2.80, 15.4).to(2.80, 17.57), GM, n=(36, 18, 8), caps=False); p.revolve(Profile(2.80, 17.56).to(2.90, 17.57).to(2.90, 17.85).to(2.85, 17.88), GM, n=(36, 18, 0), caps=False, lod=MID)
+        p.dome(R0, R0, GM, z=17.87, n=(36, 18, 8), seg=9)
+        P = lambda a, e, r: (r * np.cos(e) * np.cos(a), r * np.cos(e) * np.sin(a), 17.87 + r * np.sin(e)); d = np.array([np.cos(rad(th)), np.sin(rad(th))]); el = rad(np.linspace(0, 84, 8))
+        for k in range(36):
+            a = rad(-91.4 + 10 * k); h = .026 / R0
+            stop = next((e for e in el if abs(np.cos(e) * np.sin(a - rad(th))) * R0 < w0 - .1 and np.cos(a - rad(th)) > -.75 - e), el[-1]); E = np.linspace(0, stop, 8) if stop > .01 else ()
+            for e0, e1 in zip(E, E[1:]):
+                c0, c1 = h / max(np.cos(e0), .12), h / max(np.cos(e1), .12); p.quad(P(a - c0, e0, R0 - .01), P(a, e0, R0 + .045), P(a, e1, R0 + .045), P(a - c1, e1, R0 - .01), GM, tint=100, lod=FINE); p.quad(P(a, e0, R0 + .045), P(a + c0, e0, R0 - .01), P(a + c1, e1, R0 - .01), P(a, e1, R0 + .045), GM, tint=100, lod=FINE)
+            for e0, e1 in zip(E[::3], E[3::3]): p.quad(P(a - h, e0, R0 + .02), P(a + h, e0, R0 + .02), P(a + h, e1, R0 + .02), P(a - h, e1, R0 + .02), GM, tint=60, lod=(1,))
+            q = rad(k * 10 + 3); p.quad((2.803 * np.cos(q - .006), 2.803 * np.sin(q - .006), 15.6), (2.803 * np.cos(q + .006), 2.803 * np.sin(q + .006), 15.6), (2.803 * np.cos(q + .006), 2.803 * np.sin(q + .006), 17.56), (2.803 * np.cos(q - .006), 2.803 * np.sin(q - .006), 17.56), GM, tint=40, lod=FINE)
+        # shutter: a band along the great circle toward the north, the upper half on rails, below it the drop door
+        def band(e0, e1, r, w, n, mat, tint, lod=ALL):
+            E = rad(np.linspace(e0, e1, n + 1)); V = np.linspace(-w, w, 5); G = np.array([[(d[0] * np.cos(e) * np.sqrt(r * r - v * v) - d[1] * v, d[1] * np.cos(e) * np.sqrt(r * r - v * v) + d[0] * v, 17.87 + np.sin(e) * np.sqrt(r * r - v * v)) for e in E] for v in V]); p.grid(G, mat, tint=tint, lod=lod)
+            I = np.array([[(d[0] * np.cos(e) * np.sqrt(q * q - w * w) - d[1] * v, d[1] * np.cos(e) * np.sqrt(q * q - w * w) + d[0] * v, 17.87 + np.sin(e) * np.sqrt(q * q - w * w)) for e in E] for q in (R0 - .03, r) for v in (-w, w)]); L0, R1, L1, R2 = I
+            for i in range(n): p.quad(L0[i], L1[i], L1[i + 1], L0[i + 1], mat, tint=tint, lod=lod); p.quad(R1[i + 1], R2[i + 1], R2[i], R1[i], mat, tint=tint, lod=lod)
+            p.quad(L0[0], R1[0], R2[0], L1[0], mat, tint=tint, lod=lod); p.quad(L1[-1], R2[-1], R1[-1], L0[-1], mat, tint=tint, lod=lod)
+        band(32, 127, R0 + .15, w0, 10, GM, 134); band(-2, 33, R0 + .05, w0 - .09, 4, GM, 118); band(-1, 40, R0 + .022, w0 + .02, 4, "paint_charcoal", 60, FINE)
 
 
 # ================================================================================================ main entrance
 def entrance(b, w):
     F = w.front; u = ARCH - XL; f0 = -1.54; zc = 4.63; r = 1.198
-    n = F.recess(Void(2 * r, zc - f0 + r, shape="round", depth=.50, reveal=TAN, surround=(RING, PK), segs=(28, 12, 6)), u, f0, mat=TAN); c = n.L / 2
-    D = Door(1.99, 6.165 + 1.0, shape="round", leaves=2, leaf=Leaf("gg", (.716,), cols=2, stile=.11, kick=.27, handle="long", plate=False), fan=Fan(rings=((.515, .075),), spokes=((0, 1, 2, .075),), n=20), frame=.07, mullion=.075, mat=WH, depth=.12, use="lobby", segs=(28, 12, 6), reveal=TAN,
-             extra=lambda p: [p.box(-.93, .93, .11, .18, 3.06, 3.19, WH, skip="B", lod=FINE), p.letters("400", .10, "aluminium", z=3.075, y=.105, font="DejaVu Sans")])
+    n = F.recess(Void(2 * r, zc - f0 + r, shape="round", depth=.50, reveal=ASH, surround=(RING, PK), segs=(28, 12, 6)), u, f0, mat=ASH); c = n.L / 2
+    D = Door(1.99, 6.165 + 1.0, shape="round", leaves=2, leaf=Leaf("gg", (.716,), cols=2, stile=.11, kick=.27, handle="long", plate=False), fan=Fan(rings=((.515, .075),), spokes=((0, 1, 2, .075),), n=20), frame=.07, mullion=.075, mat=WH, depth=.12, use="lobby", segs=(28, 12, 6), reveal=ASH,
+             extra=lambda p: [p.box(-.93, .93, .11, .18, 3.06, 3.19, WH, skip="B", lod=FINE), p.letters("400", .10, "paint_grey", z=3.075, y=.105, font="DejaVu Sans")])
     D.div_z = [3.125, 3.99, 4.73, 5.45]
     for j in range(1, 5): D.lights[(0, j)] = Fixed(4, 1, stile=0, muntin=.075)
     n.put(D, c, f0)
     with F.on(u) as p:
-        o = [(np.cos(t) * (r + .43), zc + np.sin(t) * (r + .43)) for t in np.linspace(0, np.pi, 29)]; p.surround([(r + .43, f0)] + o + [(-r - .43, f0)], Profile(.095, 0).to(.095, .02).to(0, .02).to(0, 0), MW, lod=MID, y=.0, min_out=(0, 0, 0))
+        o = [(np.cos(t) * (r + .43), zc + np.sin(t) * (r + .43)) for t in np.linspace(0, np.pi, 29)]; p.surround([(r + .43, f0)] + o + [(-r - .43, f0)], Profile(.095, 0).to(.095, .02).to(0, .02).to(0, 0), ASH, tint=DT, lod=FINE, y=.0, min_out=(0, 0, 0))
         for t in np.radians([30, 60, 90, 120, 150]): c0, s0 = np.cos(t), np.sin(t); e = .005; q = lambda rr, k: (c0 * rr - s0 * k * e, -.0765, zc + s0 * rr + c0 * k * e); p.quad(q(r + .05, -1), q(r + .385, -1), q(r + .385, 1), q(r + .05, 1), CU, tint=90, lod=FINE)
         for z in (4.70, 3.52, 2.34, 1.16, -.01, -1.18):
-            for s in (-1, 1): x0, x1 = sorted((s * (r + .05), s * (r + .385))); p.quad((x0, -.0765, z - .005), (x1, -.0765, z - .005), (x1, -.0765, z + .005), (x0, -.0765, z + .005), CU, tint=90, lod=FINE)
-        # tablet with the name
-        for k in range(5): x = -3.048 + k * 1.2192; p.box(x + .002, x + 1.2172, -.035, 0, 7.0, 7.46, MW, skip="B", lod=FINE)
-        p.box(-3.048, 3.048, -.035, 0, 7.0, 7.46, MW, skip="B", lod=(1,))
-        p.letters("MATHEMATICS & SCIENCE CENTER", .165, "sign_dark", z=7.125, width=4.40, y=-.039)
+            for q in (-1, 1): x0, x1 = sorted((q * (r + .05), q * (r + .385))); p.quad((x0, -.0765, z - .005), (x1, -.0765, z - .005), (x1, -.0765, z + .005), (x0, -.0765, z + .005), CU, tint=90, lod=FINE)
+        # tablet with the name in small capitals, spaced as on tour_10002
+        for k in range(5): x = -3.048 + k * 1.2192; p.box(x + .002, x + 1.2172, -.035, 0, 7.0, 7.46, MW, skip="B", tint=205, lod=FINE)
+        p.box(-3.048, 3.048, -.035, 0, 7.0, 7.46, MW, skip="B", tint=205, lod=(1,))
+        for t, h, x0, x1 in (("M", .20, -2.272, -2.075), ("ATHEMATICS", .155, -2.052, -.511), ("&", .19, -.317, -.085), ("S", .20, .047, .165), ("CIENCE", .155, .192, 1.071), ("C", .20, 1.215, 1.366), ("ENTER", .155, 1.392, 2.188)): p.letters(t, h, "sign_dark", x=(x0 + x1) / 2, z=7.115, width=x1 - x0, y=-.039)
         # marble plaques with half-round lamps
-        for s in (-1, 1):
-            with p.at(s * 2.29, 0) as q:
-                q.box(-.22, .22, -.03, 0, -.40, .72, MW, skip="B", lod=MID); q.revolve(Profile(.10, .62).to(.195, .72).to(.20, .84).to(.17, .84), WH, n=(16, 8, 0), arc=(180, 360), lod=MID); q.poly([(np.cos(t) * .17, np.sin(t) * .17, .83) for t in np.radians(np.linspace(180, 360, 9))], "lamp_glow", lod=FINE); q.mark("light", 0, -.15, .95, light="spot")
+        for q0 in (-1, 1):
+            with p.at(q0 * 2.29, 0) as q:
+                q.box(-.22, .22, -.03, 0, -.40, .72, MW, skip="B", tint=235, lod=MID); q.revolve(Profile(.06, .44).to(.13, .47).to(.175, .54).to(.19, .64).to(.16, .64), WH, n=(16, 8, 0), arc=(180, 360), lod=MID); q.poly([(np.cos(t) * .16, np.sin(t) * .16, .63) for t in np.radians(np.linspace(180, 360, 9))], "lamp_glow", lod=FINE); q.mark("light", 0, -.15, .75, light="spot")
         with p.at(-2.13, 0, -.54) as q: q.disc(0, 0, 0, .075, .02, "aluminium", 12)
 
 
 # ================================================================================================ terrace on the street
 T_FRONT, T_PIER, T_Z = -6.49, -9.18, lambda y: -1.54 + .0148 * y
-RAIL = -.44
+RAIL, TP, TB, TC = -.455, .85, -1.473, -.88                                                # rail; pitch, foot and head of the balusters (tour_10008, tour_10014, Science-1: 2 cm)
+BR, BL, X0, XC, X1 = 4.03, -11.275, -36.4, 4.37, 4.61                                      # middle of the first baluster right and left; left end, notch and corner at the right end
 
 
 def tblock():
-    """Solid baluster of cast stone, a T standing out of a sunk strip on either side."""
-    p = Part(); p.box(-.3035, .3035, 0, .46, 0, .59, ASH, skip="DT", lod=MID); return p
+    """Solid baluster of cast stone: a T standing out of sunk strips on both faces. Origin at the foot of its front, 0.62 wide, 0.48 deep."""
+    p = Part(); a, c, h, t, d = .31, .1435, TC - TB, .408, .03
+    for y, k in ((0, 1), (.48, -1)):
+        P = [(-c, 0), (c, 0), (c, t), (a, t), (a, h), (-a, h), (-a, t), (-c, t)]; p.poly([(k * x, y, z) for x, z in P], ASH, lod=FINE)
+        for q in (-1, 1): x0, x1 = sorted((q * c, q * a)); yy = y + k * d; e = [(x0, yy, 0), (x1, yy, 0), (x1, yy, t), (x0, yy, t)]; p.quad(*(e if k > 0 else e[1::-1] + e[:1:-1]), ASH, tint=100, lod=FINE); A = [(q * c, y, 0), (q * c, y, t), (q * c, yy, t), (q * c, yy, 0)]; p.quad(*(A if q * k < 0 else A[::-1]), ASH, tint=60, lod=FINE); B = [(x0, y, t), (x0, yy, t), (x1, yy, t), (x1, y, t)]; p.quad(*(B if k > 0 else B[::-1]), ASH, tint=50, lod=FINE)
+    for q in (-1, 1): e = [(q * a, 0, 0), (q * a, .48, 0), (q * a, .48, h), (q * a, 0, h)]; p.quad(*(e if q > 0 else e[::-1]), ASH, tint=96, lod=FINE)
+    p.box(-a, a, 0, .48, 0, h, ASH, skip="DTB", lod=(1,)); return p
+
+
+COPING = Profile(.06, 0).to(.06, .08).to(.035, .10)
+
+
+def coping(b, path, z, inner=.54, h=.10, closed=False):
+    """Coping along a path on the outer face: dark weathered edge, light top."""
+    k = h / .10; b.sweep(path, Profile(0, 0).to(.06, 0).to(.06, .078 * k), ASH, z=z, tint=62, closed=closed, caps=False, lod=MID, tol=(0, 0, .1), min_out=(0, 0, 0)); b.sweep(path, Profile(.06, .078 * k).to(.035, h).to(-inner + .025, h).to(-inner, .078 * k).to(-inner, 0), ASH, z=z, tint=150, closed=closed, caps=False, lod=MID, tol=(0, 0, .1), min_out=(0, 0, 0))
 
 
 def terrace(b, w):
-    x0, x1 = -36.4, 3.3; stone = "step_stone"
-    right, left = ARCH + 2.355, ARCH - 2.355
-    def base(xa, xb, y):  # retaining wall under a balustrade, with its two grooves
-        b.box(xa, xb, y, y + .48, -7.5, -1.47, ASH, skip="D", collide=True)
-        b.sweep([(xa, y), (xb, y)], Profile().by(.018).by(0, .19).back(), ASH, z=-1.665, lod=FINE)
-    # paving
-    ring = [(x0, 0), (x0, T_FRONT + .48), (left, T_FRONT + .48), (left, -8.3), (right, -8.3), (right, T_FRONT + .48), (x1, T_FRONT + .48), (x1, 0)]
-    b.poly([(x, y, T_Z(y)) for x, y in ring], stone, tint=140)
-    for a, c, y0, y1 in ((x0, x1, T_FRONT + .48, 0), (left, right, -8.3, T_FRONT + .48)): b.collide_quad((a, y0, T_Z(y0)), (c, y0, T_Z(y0)), (c, y1, T_Z(y1)), (a, y1, T_Z(y1)))
-    # balustrades: a T block on every quarter of a bay
-    T = tblock()
-    for xa, xb, n, d in ((ARCH + 2.9, x1, 10, 1), (x0, ARCH - 3.5, 34, -1)):
-        base(xa, xb, T_FRONT)
-        for k in range(n):
-            x = (ARCH + P0 + P0 / 4 * k) if d > 0 else (ARCH - P0 - P0 / 4 * k - P0 / 4)
-            if xa + .3 < x < xb - .3:
-                with b.at(x, T_FRONT, -1.47) as p: p.put(T)
-        b.box(xa, xb, T_FRONT - .06, T_FRONT + .54, -.88, -.76, ASH, collide=False); b.collide_box(xa, xb, T_FRONT, T_FRONT + .48, -1.6, -.4)
-        rail = [ARCH + P0 + k * P0 / 2 for k in range(5)] if d > 0 else [ARCH - P0 - k * P0 / 2 for k in range(16)]
-        b.pipe([(min(rail) - .3, T_FRONT + .24, RAIL), (max(rail) + .3, T_FRONT + .24, RAIL)], .022, "aluminium", n=(8, 4, 0)); [b.pipe([(x, T_FRONT + .24, -.78), (x, T_FRONT + .24, RAIL)], .017, "aluminium", n=(6, 3, 0), caps=False) for x in rail]
-    for x in (x0, x1 - .48): b.box(x, x + .48, T_FRONT, 0, -7.5, -.88, ASH, skip="D", collide=True); b.box(x - .06, x + .54, T_FRONT, 0, -.88, -.76, ASH)
-    # the two piers beside the steps
-    for a in (right, left - 2.07):
-        b.box(a, a + 2.07, T_PIER, T_PIER + 1.12, -3.2, -.88, ASH, skip="D", collide=True); b.box(a - .06, a + 2.13, T_PIER - .06, T_PIER + 1.18, -.88, -.76, ASH)
-        b.sweep([(a, T_PIER + 1.12), (a, T_PIER), (a + 2.07, T_PIER), (a + 2.07, T_PIER + 1.12)], Profile().by(.014).by(0, .19).back(), ASH, z=-1.655, lod=FINE)
-    b.box(right + .10, right + .60, T_PIER + 1.12, T_FRONT, -3.2, -.88, ASH, skip="D", collide=True); b.box(right + .04, right + .66, T_PIER + 1.18, T_FRONT, -.88, -.76, ASH)
-    # planters
-    for a, c, y0, y1 in ((right + 2.07, right + 3.9, T_PIER, T_FRONT), (left - 4.35, left - 2.07, T_PIER, -8.1)):
-        b.box(a, c, y0, y1, -3.4, -1.66, ASH, skip="D", collide=True); b.box(a, c + .06 if a > left else c, y0 - .06, y1, -1.66, -1.54, ASH); b.quad((a + .3, y0 + .3, -1.535), (c - .3, y0 + .3, -1.535), (c - .3, y1 - .2, -1.535), (a + .3, y1 - .2, -1.535), "step_concrete", tint=60, lod=FINE)
-    # two granite steps, brick apron down to the drawn ground, ramp
-    b.box(left, right, -8.32, -7.9, -2.4, T_Z(-8.3), "granite", skip="DB"); b.box(left, right, -8.72, -8.32, -2.4, -1.835, "granite", skip="DB")
-    b.quad((left - .2, -11.6, -2.16), (right + .2, -11.6, -2.16), (right + .2, -8.72, -2.01), (left - .2, -8.72, -2.01), "paver_brick")
-    b.collide_quad((left, -11.6, -2.16), (right, -11.6, -2.16), (right, -8.72, -2.01), (left, -8.72, -2.01)); b.collide_quad((left, -8.9, -2.03), (right, -8.9, -2.03), (right, -8.28, T_Z(-8.3)), (left, -8.28, T_Z(-8.3)))
-    for s in (-.74, .74):
-        x = ARCH + s; b.pipe([(x, -8.2, -1.7), (x, -8.2, -.78), (x, -9.9, -1.14), (x, -9.9, -2.2)], .021, "paint_black", n=(8, 4, 0)); b.collide_box(x - .03, x + .03, -9.9, -8.2, -2, -.9)
-    b.ramp((left - .35, -7.3, -1.655), (left - 5.9, -7.3, -1.97), 1.45, "paver_brick", curb=0, rail=dict(kind="pipe", rails=2, mat="paint_black", h=.9))
+    pave = "step_stone"; right, left = ARCH + 2.355, ARCH - 2.355; yb = T_FRONT + .48; er, el = BR - 10 * TP - .31, BL + .345  # ends of the balustrades beside the steps
+    with b.at(tint=CT):
+        # retaining walls with their courses: base course, half-round, string
+        R_ = [(er - .17, T_FRONT), (XC, T_FRONT), (XC, T_FRONT + .07), (X1, T_FRONT + .07), (X1, -2.4)]; L_ = [(X0, -.02), (X0, T_FRONT), (el + .17, T_FRONT)]
+        b.box(er - .17, XC, T_FRONT, yb, -7.5, TB, ASH, skip="D", collide=True, bevel=0); b.box(XC - .24, X1, T_FRONT + .07, -2.4, -8.5, TC, ASH, skip="DB", collide=True, bevel=0); b.box(X0, el + .17, T_FRONT, yb, -7.5, TB, ASH, skip="D", collide=True, bevel=0); b.box(X0, X0 + .48, yb, 0, -7.5, TC, ASH, skip="DF", collide=True, bevel=0)
+        for P in (R_, L_):
+            b.sweep(P, Profile().by(.02).by(0, .184).back(), ASH, z=-1.657, lod=FINE); b.sweep(P, Profile().torus(.168, .06), ASH, z=-1.825, lod=MID, tol=(0, .02, .1), min_out=(0, 0, 0)); b.sweep(P, Profile().by(.02).by(0, .10).back(), ASH, z=-2.23, lod=FINE)
+            for k in range(1, 40):  # joints between the stones
+                x = P[0][0] + .55 + 1.0 * k if P is R_ else P[-1][0] - .55 - 1.0 * k
+                if x < min(XC, P[-1][0]) - .2 and x > X0 + .3: b.quad((x, T_FRONT - .003, -2.23), (x + .008, T_FRONT - .003, -2.23), (x + .008, T_FRONT - .003, -1.82), (x, T_FRONT - .003, -1.82), ASH, tint=20, lod=FINE)
+        T = tblock(); xs = [BR - TP * k for k in range(11)] + [BL - TP * k for k in range(30)]
+        for x in xs:
+            with b.at(x, T_FRONT, TB) as p: p.put(T, tint=CT)
+        coping(b, [(er - .06, T_FRONT), (XC + .001, T_FRONT), (XC + .001, T_FRONT + .06), (X1, T_FRONT + .06), (X1, -2.4)], TC); coping(b, [(X0, -.02), (X0, T_FRONT), (el + .06, T_FRONT)], TC)
+        for x, e in ((er - .06, -1), (el + .06, 1)): b.quad(*[(x, yy, zz) for yy, zz in (((T_FRONT - .06, TC), (yb + .06, TC), (yb + .06, TC + .1), (T_FRONT - .06, TC + .1)) if e > 0 else ((yb + .06, TC), (T_FRONT - .06, TC), (T_FRONT - .06, TC + .1), (yb + .06, TC + .1)))], ASH, tint=80, lod=MID)
+        b.collide_box(er, X1, T_FRONT, yb, -1.6, -.4); b.collide_box(X0, el, T_FRONT, yb, -1.6, -.4)
+        # the two piers beside the steps: sunk strips at their ends, like the balusters
+        for a in (right, left - 2.07):
+            c, y0, y1, d = a + 2.07, T_PIER, T_PIER + 1.12, .03; b.box(a, c, y0 + d, y1, -4.2, -.92, ASH, skip="D", collide=True, bevel=0); b.box(a, c, y0, y0 + d, -1.07, -.92, ASH, skip="BT", lod=MID, bevel=0); b.box(a + .24, c - .24, y0, y0 + d, -1.465, -1.07, ASH, skip="BDT", lod=MID, bevel=0); b.box(a, c, y0, y0 + d, -4.2, -1.465, ASH, skip="BD", lod=MID, bevel=0)
+            ring = [(a, y1), (a, y0), (c, y0), (c, y1)]; b.sweep(ring, Profile().by(.018).by(0, .175).back(), ASH, z=-1.64, lod=FINE); coping(b, ring, -.92, inner=.5, h=.155, closed=True); b.quad((a + .44, y0 + .44, -.766), (c - .44, y0 + .44, -.766), (c - .44, y1 - .44, -.766), (a + .44, y1 - .44, -.766), ASH, tint=150, lod=MID)
+            for x, e in ((a - .002, -1), (c + .002, 1)):
+                for z in (-1.07, -1.465): g = [(x, y0, z - .006), (x, y1, z - .006), (x, y1, z + .006), (x, y0, z + .006)]; b.quad(*(g if e > 0 else g[::-1]), ASH, tint=20, lod=FINE)
+            x = (a + c) / 2; b.quad((x, y0 - .002, -3), (x + .008, y0 - .002, -3), (x + .008, y0 - .002, -.93), (x, y0 - .002, -.93), ASH, tint=30, lod=FINE)
+        # right: closed cheek and a planter; left: planter in front of the ramp
+        b.box(right + .10, right + .58, T_PIER + 1.12, T_FRONT, -3.4, TC, ASH, skip="DFB", collide=True, bevel=0); coping(b, [(right + .10, T_FRONT), (right + .10, T_PIER + 1.18)], TC); b.quad((right + .58, T_PIER + 1.12, TC + .0005), (right + .64, T_PIER + 1.12, TC + .0005), (right + .64, T_FRONT, TC + .0005), (right + .58, T_FRONT, TC + .0005), ASH, lod=FINE)
+        for a, c, y0, y1, end in ((right + 2.07, right + 4.07, T_PIER, T_FRONT, 1), (left - 4.155, left - 2.07, T_PIER, -8.1, -1)):
+            b.box(a, c, y0, y0 + .32, -3.9, -1.555, ASH, skip="D" + ("L" if end > 0 else "R"), collide=True, bevel=0); q = c - .32 if end > 0 else a; b.box(q, q + .32, y0 + .32, y1, -3.9, -1.555, ASH, skip="DFB", collide=True, bevel=0)
+            P = [(a, y0), (c, y0), (c, y1)] if end > 0 else [(a, y1), (a, y0), (c, y0)]; b.sweep(P, Profile().by(.02).by(0, .10).back(), ASH, z=-1.655, tint=86, lod=FINE); b.sweep(P, Profile().by(.02).by(0, .104).back(), ASH, z=-2.36, lod=FINE)
+            b.quad((a, y0 + .3, -1.60), (c, y0 + .3, -1.60), (c, y1, -1.60), (a, y1, -1.60), "step_concrete", tint=10, lod=MID)
+            for x in ((a + .99,) if end > 0 else (c - 1.04,)): b.quad((x, y0 - .002, -3.4), (x + .008, y0 - .002, -3.4), (x + .008, y0 - .002, -1.66), (x, y0 - .002, -1.66), ASH, tint=20, lod=FINE)
+        b.box(left - 4.155, left - 2.07, -8.35, -8.1, -3.4, -1.555, ASH, skip="D", bevel=0, lod=MID)
+    # steel pickets between the balusters, one rod through them, rail and posts on every second baluster
+    for xa, n, d in ((BR, 11, -1), (BL, 30, -1)):
+        for k in range(n - 1): x = xa + d * TP * (k + .5); b.box(x - .023, x + .023, T_FRONT + .22, T_FRONT + .26, TB, TC, DK, skip="TD", lod=FINE, bevel=0)
+    for x0, x1 in ((er, BR), (BL - 29 * TP, BL)): b.pipe([(x0, T_FRONT + .24, -1.20), (x1, T_FRONT + .24, -1.20)], .008, DK, n=(3, 0, 0), caps=False)
+    y = T_FRONT + .24
+    b.pipe([(BR - 10 * TP - .1, y, RAIL), (XC, y, RAIL), (XC, -2.6, RAIL)], .021, DK, n=(6, 3, 0)); b.pipe([(BL + .1, y, RAIL), (X0 + .24, y, RAIL), (X0 + .24, -.05, RAIL)], .021, DK, n=(6, 3, 0))
+    for x, yy in [(BR - 2 * TP * k, y) for k in range(6)] + [(BL - 2 * TP * k, y) for k in range(15)] + [(XC, -4.6), (XC, -2.8), (X0 + .24, -4.4), (X0 + .24, -2.4), (X0 + .24, -.5)]: b.box(x - .023, x + .023, yy - .012, yy + .012, -.79, RAIL, DK, skip="TD", lod=FINE, bevel=0)
+    # paving; on the right it runs under the drum
+    ring = [(X0, 0), (X0, yb), (el + .12, yb), (el + .12, -8.04), (left, -8.04), (left, -7.9), (right, -7.9), (right, yb), (XC - .1, yb), (XC - .1, -2.2), (-.45, 0)]
+    b.poly([(x, y, T_Z(y)) for x, y in ring], pave, tint=70)
+    for a, c, y0, y1 in ((X0, XC, yb, 0), (el + .1, right, -8.3, yb)): b.collide_quad((a, y0, T_Z(y0)), (c, y0, T_Z(y0)), (c, y1, T_Z(y1)), (a, y1, T_Z(y1)))
+    # two granite steps, brick apron on the drawn ground, handrails of flat bar, ramp behind the left planter
+    b.box(left, right, -8.32, -7.9, -2.4, T_Z(-7.9), "granite", skip="DB"); b.box(left, right, -8.72, -8.32, -2.4, -1.835, "granite", skip="DB")
+    xs, ys = np.linspace(left - .1, right + .1, 6), np.linspace(-12.2, -8.72, 5); b.grid(np.array([[(x, yy, b.ground(x, yy) + .015) for yy in ys] for x in xs]), "paver_brick", lod=MID)
+    g = b.ground(ARCH, -8.9); b.collide_quad((left, -9.0, g), (right, -9.0, g), (right, -8.28, T_Z(-8.3)), (left, -8.28, T_Z(-8.3)))
+    for q in (-.83, .74):
+        x = ARCH + q; b.bar([(x, -8.12, -.775), (x, -8.28, -.775), (x, -9.74, -1.10), (x, -9.94, -1.10)], .055, .028, "paint_black"); b.collide_box(x - .03, x + .03, -9.9, -8.2, -2, -.9)
+        for yy, z0, z1 in ((-8.2, -1.75, -.79), (-9.88, -2.3, -1.11)): b.box(x - .024, x + .024, yy - .024, yy + .024, z0, z1, "paint_black", skip="TD", bevel=0, lod=MID)
+    e = -17.4; b.ramp((el + .12, -7.3, T_Z(-7.3) + .002), (e, -7.3, b.ground(e, -7.3) + .02), 1.45, "paver_brick", curb=0, rail=dict(kind="pipe", rails=2, mat="paint_black", h=.9))
 
 
 # ================================================================================================ drum of the planetarium
@@ -245,12 +324,20 @@ COURSE = .4375
 
 
 def arc_wall(b, a0, a1, r, z0, z1, mat, step=3.0, tint=None, lod=ALL):
-    """Piece of a cylinder round the drum's axis; ashlar gets its real courses."""
-    for l, st in ((0, step), (1, step * 2.5), (2, 14)):
+    """Piece of a cylinder round the drum's axis."""
+    for l, st in ((0, step), (1, step * 2.5), (2, 20)):
         if l not in lod: continue
-        n = max(1, int(np.ceil((a1 - a0) / st))); t = np.radians(np.linspace(a0, a1, n + 1)); zz = np.array([z0, z1]); G = np.stack([np.stack([CX + r * np.cos(t), CY + r * np.sin(t), np.full(n + 1, z)], -1) for z in zz], 1)
-        uv = np.stack([np.stack([t * r + 40, np.full(n + 1, (z - .27) / COURSE * .6 + 60)], -1) for z in zz], 1) if mat == ASH else None
-        b.grid(G, mat, uv=uv, uv_done=uv is not None, tint=tint, lod=(l,))
+        n = max(1, int(np.ceil((a1 - a0) / st))); t = np.radians(np.linspace(a0, a1, n + 1)); b.grid(np.stack([np.stack([CX + r * np.cos(t), CY + r * np.sin(t), np.full(n + 1, z)], -1) for z in (z0, z1)], 1), mat, tint=tint, lod=(l,))
+
+
+def courses(b, a0, a1, z0, z1, bond=8.3):
+    """Joints of the ashlar: courses of 0.4375 m, blocks of 1.2 m in half bond, drawn on the facets of the wall itself."""
+    k0, k1 = int(np.ceil((z0 - .27) / COURSE)), int(np.floor((z1 - .27) / COURSE)); q = 14
+    for k in range(k0, k1 + 1): z = .27 + k * COURSE; arc_wall(b, a0, a1, RA + .003, max(z - .005, z0), min(z + .005, z1), ASH, tint=q, lod=FINE)
+    for k in range(k0 - 1, k1 + 1):
+        lo, hi = max(.27 + k * COURSE, z0), min(.27 + (k + 1) * COURSE, z1)
+        for a in np.arange(np.ceil(a0 / bond) * bond + (k % 2) * bond / 2 - bond, a1, bond):
+            if a > a0 + .6 and a < a1 - .6 and hi - lo > .05: c, e = np.radians(a), .005 / RA; b.quad(*[(CX + (RA + .004) * np.cos(t), CY + (RA + .004) * np.sin(t), z) for t, z in ((c - e, lo), (c + e, lo), (c + e, hi), (c - e, hi))], ASH, tint=q, lod=FINE)
 
 
 def jamb(b, a, r0, r1, z0, z1, mat, face):
@@ -265,74 +352,74 @@ def ledge(b, a0, a1, r0, r1, z, mat, up=True):
     for k in range(n): q = [(*o[k], z), (*o[k + 1], z), (*i[k + 1], z), (*i[k], z)]; b.quad(*(q if up else q[::-1]), mat, lod=MID)
 
 
-def ringband(b, a0, a1, prof, mat, lod=ALL, n=(60, 24, 10)):
-    """Moulding round the drum; prof = (radius, height)."""
-    f = (a1 - a0) / 180
-    with b.at(CX, CY) as p: p.revolve(prof, mat, n=tuple(max(3, int(round(v * f))) for v in n), arc=(a0, a1), lod=lod, caps=True)
+def ringband(b, a0, a1, prof, mat, lod=ALL, n=(120, 40, 18), tint=None):
+    """Moulding round the drum on the same facets as its wall; prof = (radius, height), from the bottom up."""
+    with b.at(CX, CY) as p: p.revolve(prof, mat, n=n, arc=(a0, a1), lod=lod, caps=False, tint=tint)
 
 
 def drum(b):
+    with b.at(tint=DT): _drum(b)
+
+
+def _drum(b):
     A0, A1 = -133.0, 100.0; H0 = -132.0
     # upper cylinder, coping, copper edge, roof
-    arc_wall(b, A0, A1, R, 2.40, 7.66, ST); ringband(b, A0, A1, Profile(R, 7.66).to(R + .05, 7.66).to(R + .05, 7.82).to(R + .015, 7.84), TAN); ringband(b, A0, A1, Profile(R + .015, 7.84).to(R + .02, 7.96).to(R + .06, 7.98).to(R + .06, 8.03).to(R - .25, 8.05).to(R - .25, 7.8), CU)
+    arc_wall(b, A0, A1, R, 2.40, 7.66, ST, tint=WT); ringband(b, A0, A1, Profile(R, 7.66).to(R + .05, 7.66).to(R + .05, 7.82).to(R + .015, 7.84), ASH, tint=DT); ringband(b, A0, A1, Profile(R + .015, 7.84).to(R + .02, 7.96).to(R + .06, 7.98).to(R + .06, 8.03).to(R - .25, 8.05).to(R - .25, 7.8), CU, tint=CUT)
     with b.at(CX, CY) as p: p.poly([(np.cos(t) * (R - .2), np.sin(t) * (R - .2), 7.82) for t in np.radians(np.linspace(0, 360, 33)[:-1])], "roof_membrane")
     for z in (6.27, 4.10): arc_wall(b, A0, A1, R + .003, z - .007, z + .007, ST, tint=70, lod=FINE)
     for a in (-118.7, -63.7, -58.3): arc_wall(b, a - .05, a + .05, R + .003, 4.1, 7.6, ST, tint=70, lod=FINE)
     # canopy ring of copper on the wall, its frieze, parapet over the closed ashlar
-    can = Profile(R + .01, 2.46).to(R + .03, 2.46).to(R + .03, 2.74).to(8.72, 2.76).to(8.80, 2.76).to(8.80, 3.02).to(8.70, 3.05).to(8.70, 3.09).to(8.45, 3.16).to(8.45, 3.20).to(8.19, 3.27).to(8.19, 3.31).to(R + .01, 3.38)
-    ringband(b, H0, 58, can, CU)
+    can = Profile(R + .03, 2.46).to(R + .03, 2.75).to(8.80, 2.76).to(8.80, 3.02).to(8.70, 3.05).to(8.70, 3.09).to(8.42, 3.17).to(8.42, 3.21).to(R + .01, 3.36)
+    ringband(b, H0, 58, can, CU, tint=CUT)
     par = lambda a0, a1: (ringband(b, a0, a1, Profile(R, 3.22).to(RA, 3.22).to(RA, 3.96).to(RA + .05, 3.96).to(RA + .05, 4.06).to(R, 4.08), ASH))
-    par(H0, -88.8); par(-63.4, -57.2)
+    par(H0, -88.8); par(-63.4, -57.2); [jamb(b, a, R, RA, 3.22, 4.06, ASH, e) for a, e in ((-88.8, 1), (-63.4, -1), (-57.2, 1))]
     # closed ashlar on the left, piers, recesses above the ledge
     arc_wall(b, H0, -88.7, RA, -2.66, 2.76, ASH); jamb(b, -88.7, R, RA, -1.35, 2.76, ASH, 1); jamb(b, H0, R - 2, RA, -7.5, 4.0, ASH, -1)
     arc_wall(b, -63.1, -57.1, RA, -1.35, 2.76, ASH); jamb(b, -63.1, R, RA, -1.35, 2.76, ASH, -1); jamb(b, -57.1, R, RA, -1.35, 2.76, ASH, 1)
-    arc_wall(b, -88.7, 58, R, -1.40, 2.46, ST)
+    arc_wall(b, -88.7, 58, R, -1.40, 2.46, ST, tint=WT); courses(b, H0, -88.7, -2.66, 2.76); courses(b, -63.1, -57.1, -1.35, 2.76); courses(b, H0, -57.1, -8, -2.66)
     # ledge and band run round everything down to the lower openings
-    ringband(b, -88.7, 34.9, Profile(R, -1.35).to(RA + .08, -1.36).to(RA + .08, -1.49).to(RA, -1.50).to(RA, -2.66).to(R - .7, -2.66), ASH)
+    ringband(b, -88.7, 34.9, Profile(R - .7, -2.66).to(RA, -2.66).to(RA, -1.50).to(RA + .08, -1.49).to(RA + .08, -1.36).to(R, -1.35), ASH)
     arc_wall(b, H0, -57.1, RA, -8, -2.66, ASH)
     ringband(b, H0, -64.0, Profile(RA, -4.09).to(RA + .05, -4.07).to(RA + .06, -4.0).to(RA + .04, -3.94).to(RA, -3.93), ASH, lod=MID)
     # lower storey: a pier every 30 degrees, between them a column, a window and a splayed wall
-    for c in (-30, 0, 30): arc_wall(b, c - 3.4, c + 2.9 + (2 if c == 30 else 0), RA, -8, -2.66, ASH)
+    for c in (-30, 0, 30): arc_wall(b, c - 3.4, c + 2.9 + (2 if c == 30 else 0), RA, -8, -2.66, ASH); courses(b, c - 3.4, c + 2.9 + (2 if c == 30 else 0), -8, -2.66)
     for c in (-60, -30, 0, 30):
         l, r = c + 2.9 + (2 if c == 30 else 0), c + 26.6; back = R - .65; jamb(b, l, back, RA, -8, -2.66, ASH, 1); jamb(b, r, back, RA, -8, -2.66, ASH, -1) if c < 30 else None
         a, d, e = c + 12.6, c + 20.7, c + 25.3 if c < 30 else c + 27.5; pt = lambda g, rr: (CX + rr * np.cos(np.radians(g)), CY + rr * np.sin(np.radians(g)))
-        g = b.walls([pt(l - 1, back), pt(a - .4, back), pt(d + .2, back), pt(e, R + (.0 if c < 30 else 0))], z1=-2.60, z0=-9, mat=ST, closed=False, name="drum foot", shadow=False); win = g[1]
+        g = b.walls([pt(l - 1, back), pt(a - .4, back), pt(d + .2, back), pt(e, R + (.0 if c < 30 else 0))], z1=-2.60, z0=-9, mat=ST, tint=WT, closed=False, name="drum foot", shadow=False); win = g[1]
         win.put(Window(win.L - .10, 2.43, div_z=[.36], frame=.07, mullion=.05, mat=WH, depth=.05, use="lab", lod2=False), win.L / 2, -5.52)
         q = pt(c + 8.8, 8.17)
-        with b.at(*q) as p: post(p, -9, 2.74, r=.25)
+        with b.at(*q, tint=CUT) as p: post(p, -9, 2.74, r=.25)
 
 
 def post(p, z0, z1, r=.285):
     """Round column clad in copper sheets: seams, a collar at the top."""
-    p.revolve(Profile(r, z0).to(r, z1 - .10), CU, n=(20, 10, 5), caps=False); p.revolve(Profile(r, z1 - .10).to(r + .03, z1 - .09).to(r + .03, z1), CU, n=(20, 8, 0), caps=False, lod=MID)
+    p.revolve(Profile(r, z0).to(r, z1 - .10), CU, n=(16, 8, 4), caps=False); p.revolve(Profile(r, z1 - .10).to(r + .03, z1 - .09).to(r + .03, z1), CU, n=(16, 0, 0), caps=False, lod=FINE)
     z = z1 - 3.05
-    while z > z0 + .5 and z > -6.0: p.revolve(Profile(r + .002, z - .006).to(r + .002, z + .006), DK, n=(20, 0, 0), caps=False, lod=FINE); z -= 3.05
+    while z > z0 + .5 and z > -6.0: p.revolve(Profile(r + .002, z - .006).to(r + .002, z + .006), DK, n=(16, 0, 0), caps=False, lod=FINE); z -= 3.05
     p.collide_box(-r, r, -r, r, max(z0, -7), max(z0, -7) + 3)
 
 
 # ================================================================================================ west wing
 def wing(b):
-    path = [W2B(WX0, WY0), W2B(WX1, WY0), W2B(WX1, WY1), W2B(WX0, WY1)]; z = GZ - DW; w = b.walls(path, z1=z - .49, mat=ST, name="wing"); N, WE, S, E = w; u = lambda x: x - WX0
+    path = [W2B(WX0, WY0), W2B(WX1, WY0), W2B(WX1, WY1), W2B(WX0, WY1)]; z = GZ - DW; w = b.walls(path, z1=z - .49, mat=ST, tint=WT, below=1.2, name="wing"); N, WE, S, E = w; u = lambda x: x - WX0
     rows = ((TOP, S2, "office"), (ONE, S1, "classroom"), (ONE, S0, "lab"))
     for k in range(11):
-        for win, v, use in rows: N.put(win, u(W(k)), v, use=use); S.put(win, S.L - u(W(k)), v, use=use)
-        if k >= 5: N.put(LOW, u(W(k)), -9.5)
-        if k >= 5: S.put(LOW, S.L - u(W(k)), -9.5)
+        for win, v, use in rows + ((LOW, -9.5, "lab"),) * (k >= 5): above(b, N, win, u(W(k)), v, use=use); above(b, S, win, S.L - u(W(k)), v, use=use)
     for j in range(6):
-        c = WE.L / 2 + (j - 2.5) * P0
-        for win, v, use in rows: WE.put(win, c, v, use=use)
-        WE.put(LOW, c, -9.5)
-    for win, v, use in rows: E.put(win, WY1 - 3.71, v, use=use)
-    w.band(2.69, STRING, TAN, tol=(0, .03, .2)); w.band(z - .52 - .31, BED, ST, tol=(0, .04, .2), min_out=(0, .05, .3))
+        for win, v, use in rows + ((LOW, -9.5, "lab"),): above(b, WE, win, WE.L / 2 + (j - 2.5) * P0, v, use=use)
+    for win, v, use in rows: above(b, E, win, WY1 - 3.71, v, use=use)
+    w.band(2.69, STRING, TAN, tint=TT, tol=(0, .03, .2)); w.band(z - .52 - .31, BED, ST, tint=WT, tol=(0, .04, .2), min_out=(0, .05, .3))
     with N.on() as p:
-        for v in (6.13, 3.91, 1.65, -.665, -2.92): p.quad((.02, -.003, v - .007), (N.L - .02, -.003, v - .007), (N.L - .02, -.003, v + .007), (.02, -.003, v + .007), ST, tint=70, lod=FINE)
-        for v in (-5.49, -5.88): p.sweep([(0, 0), (7.2, 0)], Profile().by(.045).by(0, .07).to(0, .10), ASH, z=v, lod=MID)
+        for v in (6.13, 3.88, 1.65, -.69, -2.92): p.quad((.02, -.003, v - .006), (N.L - .02, -.003, v - .006), (N.L - .02, -.003, v + .006), (.02, -.003, v + .006), ST, tint=70, lod=FINE)
+        for v in (-5.49, -5.88): p.sweep([(0, 0), (7.2, 0)], Profile().by(.045).by(0, .07).to(0, .10), ASH, tint=CT, z=v, lod=MID)
     ring = [W2B(WX0 - OV, WY0 - OV), W2B(WX1 + OV, WY0 - OV), W2B(WX1 + OV, WY1 + OV), W2B(WX0 - OV, WY1 + OV)]
-    eaves(b, ring, path, z, [(N, u(W(0)) - P0 / 2, 23), (S, S.L - u(W(10)) - P0 / 2, 23), (WE, WE.L / 2 - 3 * P0, 13), (E, E.L / 2 - 3 * P0, 13)])
+    eaves(b, ring, path, z, [(N, u(W(0)) - P0 / 2, 23, 1), (S, S.L - u(W(10)) - P0 / 2, 23, 0), (WE, WE.L / 2 - 3 * P0, 13, 0), (E, E.L / 2 - 3 * P0, 13, 0)])
     for x in (5.6, 15.66, 25.72, 35.77): spout(N, u(x), z, -8 if x < 9 else -13); spout(S, S.L - u(x), z, -8 if x < 9 else -13)
-    pit = [[W2B(x0, y0), W2B(x1, y0), W2B(x1, y1), W2B(x0, y1)] for x0, x1, y0, y1 in ((9.2, 12.2, 10.3, 17.1), (27.8, 31.6, 10.0, 17.1))]
-    b.roof(offset_ring(ring, -.08), z=z + .04, stages=[stage(pitch=26.49, to=12.5), stage(run=.02, rise=.21, mat=GM), stage(run=.25, rise=0, mat=GM), stage(run=.02, rise=-.2, mat=GM)], deck="roof_membrane", holes=pit, name="wing")
-    for q in pit: b.poly([(*v, 8.13) for v in q], "roof_membrane", lod=MID); [b.quad((*q[(i + 1) % 4], 8.13), (*q[i], 8.13), (*q[i], 12.9), (*q[(i + 1) % 4], 12.9), ST, lod=MID) for i in range(4)]
+    pit = [[W2B(x0, y0), W2B(x1, y0), W2B(x1, y1), W2B(x0, y1)] for x0, x1, y0, y1 in ((8.5, 13.2, 9.4, 18.0), (27.4, 32.3, 9.4, 18.0))]
+    r = b.roof(offset_ring(ring, -.08), z=z + .04, stages=[stage(pitch=26.49, to=12.5), stage(run=.02, rise=.21, mat=GM), stage(run=.25, rise=0, mat=GM), stage(run=.02, rise=-.05, mat=GM)], deck="roof_membrane", tint=RT_, holes=pit, tiles=False, name="wing")
+    for q in pit: well(b, r, q, 8.13)
+    with b.at(*W2B(29.2, 15.9), 8.13, rot=WR) as p: p.equipment(1.7, 1.7, 1.5)
     b.note("Mathematics and Science Center: south side and west end of the wing are not on any photograph; they repeat the measured north side.")
     return w
 
@@ -349,13 +436,13 @@ def atrium(b):
     # columns
     cols = [(8.5, 13.22), (8.5, 16.93)] + [W2B(x, 4.72) for x in (-9.08, -5.61, -2.16, 1.30)]
     for q in cols:
-        with b.at(*q) as p: post(p, -7.5, 2.31)
+        with b.at(*q, tint=CUT) as p: post(p, -7.5, 2.31)
     # low copper roof: fascia, sloping underside, standing seams
-    edge = low; b.sweep(edge, Profile(0, 2.76).to(0, 3.05).to(.03, 3.06).to(.03, 3.12).to(-.10, 3.16), CU, caps=False, min_out=(0, 0, 0))
+    edge = low; b.sweep(edge, Profile(0, 2.76).to(0, 3.05).to(.03, 3.06).to(.03, 3.12).to(-.10, 3.16), CU, tint=CUT, caps=False, min_out=(0, 0, 0))
     i1 = [(9.18, 13.0), (9.18, 20.40), W2B(WX0, 3.97)]; i2 = [(7.80, 13.0), (7.80, 20.95), W2B(WX0, 5.45)]
     for a, c0, za, zc in ((edge, i1, 2.76, 2.31), (i1, i2, 2.31, 2.31)):
-        for k in (0, 1): b.quad((*a[k], za), (*c0[k], zc), (*c0[k + 1], zc), (*a[k + 1], za), CU, tint=165)
-    top = [(10.80, 12.83), (10.80, 19.99), W2B(WX0, 2.5), W2B(WX0, 7.0), W2B(-12.75, 7.0), (XR, 19.7), (XR, 13.0)]; b.poly([(x, y, 3.15) for x, y in top], CU)
+        for k in (0, 1): b.quad((*a[k], za), (*c0[k], zc), (*c0[k + 1], zc), (*a[k + 1], za), CU, tint=CUT)
+    top = [(10.80, 12.83), (10.80, 19.99), W2B(WX0, 2.5), W2B(WX0, 7.0), W2B(-12.75, 7.0), (XR, 19.7), (XR, 13.0)]; b.poly([(x, y, 3.15) for x, y in top], CU, tint=CUT)
     # glass vestibule with the door
     v = b.walls([W2B(-6.22, 5.4), W2B(-6.22, 3.3), W2B(-1.51, 3.3), W2B(-1.51, 5.4)], z1=-3.14, z0=-7.5, mat=WH, closed=False, name="vestibule", shadow=False); A, F, B = v; hv = 2.84
     side = Grid(1.96, hv, [0, .27, 1.02, hv], [[], [], []], solid=(0,)); A.put(side, A.L / 2, f0); B.put(side, B.L / 2, f0)
@@ -363,29 +450,24 @@ def atrium(b):
     for x0, x1 in ((.05, m - .99), (m + .99, F.L - .05)): F.put(Grid(x1 - x0, hv, [0, .27, 1.02, hv], [[], [], []], solid=(0,)), (x0 + x1) / 2, f0)
     with b.at(*WO, 0, rot=WR) as p: p.box(-6.30, -1.43, 3.22, 5.4, -3.14, -2.73, WH, skip="B")
     # clerestory and upper roof
-    hi = [W2B(-12.75, 7.0), W2B(WX0, 7.0)]; t = b.walls(hi, z1=7.15, z0=3.0, mat=CU, closed=False, name="clerestory", shadow=False)[0]
+    hi = [W2B(-12.75, 7.0), W2B(WX0, 7.0)]; t = b.walls(hi, z1=7.15, z0=3.0, mat=CU, tint=CUT, closed=False, name="clerestory", shadow=False)[0]
     for x in (-10.95, -7.48, -3.98, -.46): t.put(Grid(3.24, 2.80, [0, 2.80], [-1.02, 0, 1.02], bar=.09, mat=CU), x + 12.75, 3.22)
-    with t.on() as p: p.box(-.2, t.L, -.22, 0, 6.05, 6.68, CU, skip="B"); p.handrail([(5.6, .5, 7.1), (11.7, .5, 7.1)], h=.6, r=.018, kind="bars", rails=3, mat="aluminium")
+    with t.on() as p: p.box(-.2, t.L, -.22, 0, 6.05, 6.68, CU, skip="B", tint=CUT); p.handrail([(5.6, .5, 7.1), (11.7, .5, 7.1)], h=.6, r=.018, kind="bars", rails=3, mat="aluminium") if False else [p.pipe([(5.6, .5, 7.1 + h), (11.7, .5, 7.1 + h)], .018, "aluminium", n=(6, 0, 0)) for h in (.2, .4, .6)] + [p.pipe([(x, .5, 7.0), (x, .5, 7.7)], .018, "aluminium", n=(6, 0, 0)) for x in np.linspace(5.6, 11.7, 5)]
     roof = [W2B(WX0, 7.0), W2B(WX0, 19.8), (-3.0, 30.3), (AR, 30.3), (AR, 25.06), (2.5, 25.06), (2.5, YB), (XR, YB), (XR, 19.7), W2B(-12.75, 7.0)]; b.poly([(x, y, 7.12) for x, y in roof], "roof_membrane")
     # courtyard fronts
-    q = b.walls([W2B(WX0, 19.8), (-3.0, 30.3), (AR, 30.3)], z1=7.45, z0=-7.5, mat=ST, closed=False, name="atrium back", shadow=False)
+    q = b.walls([W2B(WX0, 19.8), (-3.0, 30.3), (AR, 30.3)], z1=7.45, z0=-7.5, mat=ST, tint=WT, closed=False, name="atrium back", shadow=False)
     for f in q:
         n = max(1, int(f.L / 3.6)); s = f.L / n
         for k in range(n): f.put(Grid(s - .5, 12.6, [0, 2.7, 3.1, 4.57, 7.0, 7.4, 9.8, 12.6], [-.8, .8], solid=(2, 5)), (k + .5) * s, f0)
     b.note("Mathematics and Science Center: courtyard side of the atrium is not on any photograph; a glass wall is assumed because the hall is lit from there.")
     # glass box behind the bar
-    e = b.walls([(2.5, YB), (2.5, 25.06), (NR, 25.06)], z1=11.24, z0=7.0, mat=CU, closed=False, name="glass box", shadow=False); b.poly([(NR, YB, 11.2), (2.5, YB, 11.2), (2.5, 25.06, 11.2), (NR, 25.06, 11.2)], "roof_membrane")
+    e = b.walls([(2.5, YB), (2.5, 25.06), (NR, 25.06)], z1=11.24, z0=7.0, mat=CU, tint=CUT, closed=False, name="glass box", shadow=False); b.poly([(NR, YB, 11.2), (2.5, YB, 11.2), (2.5, 25.06, 11.2), (NR, 25.06, 11.2)], "roof_membrane")
     e[0].put(Grid(3.7, 2.9, [0, 1.45, 2.9], [-.62, .62], bar=.06, mat=CU), 2.1, 7.5); n = 5; s = e[1].L / n
     for k in range(n): e[1].put(Grid(s - .3, 2.9, [0, 1.45, 2.9], [-.6, .6], bar=.06, mat=CU), (k + .5) * s, 7.5)
-    e.band(10.55, Profile().by(.12).by(0, .30).by(-.05).by(0, .30).back(), CU)
+    e.band(10.55, Profile().by(.12).by(0, .30).by(-.05).by(0, .30).back(), CU, tint=CUT)
     # brick forecourt from the doors to the drawn ground
     with b.at(*WO, 0, rot=WR) as p:
-        G = lambda x, y: b.ground(*W2B(x, y)); xs, ys = np.linspace(-8.4, .9, 6), np.array([-2.4, .4, 3.3, 5.5]); Z = np.array([[f0 if yy > 3 else f0 - .02 * (3.3 - yy) if yy > 0 else G(xx, yy) + .01 for yy in ys] for xx in xs]); D = np.stack([np.repeat(xs[:, None], 4, 1), np.repeat(ys[None], 6, 0), Z], -1); p.grid(D, "paver_brick"); [p.collide_quad(D[i, j], D[i + 1, j], D[i + 1, j + 1], D[i, j + 1]) for i in range(5) for j in range(3)]
-
-
-def masses(b):
-    """Solids for the far shadows."""
-    b.shadow_box(XL, XR, 0, YB, -4, 12); b.shadow_box(AL, AR, AY, AE, -12, 12); b.shadow_box(NL, NR, YB, AY, -6, 12)
+        G = lambda x, y: b.ground(*W2B(x, y)); xs, ys = np.linspace(-8.4, .9, 6), np.array([-2.4, .4, 3.3, 5.5]); Z = np.array([[f0 - .006 if yy > 3 else f0 - .02 * (3.3 - yy) if yy > 0 else G(xx, yy) + .01 for yy in ys] for xx in xs]); D = np.stack([np.repeat(xs[:, None], 4, 1), np.repeat(ys[None], 6, 0), Z], -1); p.grid(D, "paver_brick"); [p.collide_quad(D[i, j], D[i + 1, j], D[i + 1, j + 1], D[i, j + 1]) for i in range(5) for j in range(3)]
 
 
 def build():

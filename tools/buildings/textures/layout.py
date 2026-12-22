@@ -7,7 +7,8 @@ One RGBA8 texel per cell, read by the shader with texelFetch and by bake() below
   A = r1, a random byte
 r2 also chooses the bed: a quarter of the white slabs have ochre seams, a third of the pink ones are peach, see kind().
 Rows count upward from the building datum. Patterns are stacked: 0 coursed (Callaway), 1 broken range "calico" (Convocation Hall),
-2 large panels of one veined bed (Candler Library, trim, columns), 3 long pink pieces (friezes, bands, surrounds). In patterns
+2 large panels of one veined bed (Candler Library, trim, columns), 3 long pink pieces (friezes, bands, surrounds), 4 small broken
+ashlar of white, blue-grey and pink stones (old wings of the School of Medicine), whose class 2 is light pink. In patterns
 2 and 3 a cell is 10 cm, so they repeat every 51.2 × 25.6 m, and the class bits are unused: each has a single kind of stone.
 """
 import numpy as np
@@ -15,7 +16,7 @@ from noise import smooth
 
 CELL, NX, NY = .05, 512, 256
 WHITE, GREY, DARK, PINK, FLOW, GOLD, PEACH = 0, 1, 2, 3, 4, 5, 6
-PATTERN = [dict(cell=.05, scale=1.0), dict(cell=.05, scale=1.0), dict(cell=.10, scale=.50), dict(cell=.10, scale=.70)]
+PATTERN = [dict(cell=.05, scale=1.0), dict(cell=.05, scale=1.0), dict(cell=.10, scale=.50), dict(cell=.10, scale=.70), dict(cell=.05, scale=1.0)]
 
 
 class Wall:
@@ -128,6 +129,31 @@ def broken(seed=5):
     return W
 
 
+def small(seed=27):
+    """Old wings of the School of Medicine: stones 10–45 cm high (mostly 20–30) and 20–90 cm long without through courses; three in five white, the rest pale
+    blue-grey, light pink and pink, never more than two pink ones side by side."""
+    W = Wall(seed); r = W.r; H = np.arange(2, 10); P = np.array([.06, .14, .24, .22, .15, .09, .06, .04])
+    for y in range(NY):
+        while True:
+            free = W.id[y] < 0
+            if not free.any(): break
+            if not free.all():
+                st = np.flatnonzero(free & ~np.roll(free, 1)); x = int(st[0]); run = 0
+                while run < NX and free[(x + run) % NX]: run += 1
+            else: x, run = 0, NX
+            left = NY - y; h = int(r.choice(H, p=P))
+            if 0 < left - h < 2: h = left if left <= 9 else left - 3
+            up = 0                                                                             # no steps of a finger's breadth to the neighbour on the left
+            while up < 9 and y + up < NY and W.id[y + up, (x - 1) % NX] >= 0: up += 1
+            if abs(up - h) == 1 and up > 1 and (left - up == 0 or left - up >= 2): h = up
+            h = min(h, left); w = int(np.clip(round(r.lognormal(np.log(1.15 * h + 2.6), .36)), 4, 26))
+            if run - w < 4: w = run if run <= 24 else run - 5
+            c = pick(r, [.585, .175, .155, .085])
+            if c >= 2 and near(W, x, y, 2) + near(W, x, y, 3) >= 2: c = 0 if r.random() < .75 else 1
+            W.put(x, y, w, h, c)
+    return W
+
+
 def panels(seed=9, heights=(9, 13), mean=18, lo=10, hi=26):
     """Panels about 1.8 × 1.1 m (cells of 10 cm) whose joints are hard to see."""
     W = Wall(seed); r = W.r; hs = []
@@ -142,19 +168,21 @@ def panels(seed=9, heights=(9, 13), mean=18, lo=10, hi=26):
     return W
 
 
-def all_walls(): return [coursed(), broken(), panels(), panels(19, (16, 16), 15, 10, 20)]
+def all_walls(): return [coursed(), broken(), panels(), panels(19, (16, 16), 15, 10, 20), small()]
 def all_layouts(): return [w.pack() for w in all_walls()]
 
 
 def kind(cls, r2, p):
     """Sheet of a slab: class and three random bits. Same rule as bKind() in opaque.glsl.ts."""
+    if p == 4: return np.where(cls == 2, PEACH, np.where(cls == GREY, np.where(r2 < 3, DARK, GREY), cls))
     return np.where(p == 2, FLOW, np.where((p == 3) | (cls == PINK), np.where(r2 < (2 if p == 3 else 3), PEACH, PINK), np.where((cls == WHITE) & (r2 > 5), GOLD, cls)))
 
 
 def slab(c, r1, r2, k, p):
     """Colour of one slab from its sheet; mirrors bSlab() in src/world/buildings/opaque.glsl.ts. A power deepens the stone and its veins together; the tint goes from cool to
     creamy, on pink stone from rose to orange."""
-    a = (r1 / 255. - .5)[..., None]; b = (r2 / 7.)[..., None]; k = k[..., None]; amp = np.float32([.55, .80, .45, .60, .80, .40, .50])[k]; g = 2 ** (a * amp * (.8 if p == 0 else 1.)); pink = (k == PINK) | (k == PEACH)
+    a = (r1 / 255. - .5)[..., None]; b = (r2 / 7.)[..., None]; k = k[..., None]; amp = np.float32([.55, .80, .45, .60, .80, .40, .50])[k]; g = 2 ** (a * amp * (.8 if p == 0 else .6 if p == 4 else 1.)); pink = (k == PINK) | (k == PEACH)
+    if p == 4: c = np.clip(c, 1e-4, 1) ** g; g = 1.; c = c * np.where((k == GREY) | (k == DARK), .86, np.where(k == PINK, C(1.12, 1.06, 1.16), C(1., 1., 1.04)))
     return np.clip(c, 1e-4, 1) ** g * np.where(pink, mix(C(1.01, .99, .97), C(1.0, .955, .88), b), mix(C(.985, 1., 1.02), C(1.005, .997, .97), b))
 
 
@@ -174,7 +202,7 @@ def bake(L, sheets, pattern, n=(1024, 2048), sheet_m=1.28, region=None, ss=2):
     cls = kind(cls, r2, pattern)
     px = (dx + (u / cell - ci)[None, :]) * cell; py = (dy + (v / cell - cj)[:, None]) * cell
     ox, oy = ((r1 * 97 + r2 * 41) % 256) / 256., ((r1 * 57 + r2 * 113) % 256) / 256.
-    ang = ((r1 * 13 + r2) & 15) / 15. * 2 - 1; ang = ang * (1., 1., .9, .35)[pattern]; ca, sa = np.cos(ang), np.sin(ang)   # every slab was cut at its own angle
+    ang = ((r1 * 13 + r2) & 15) / 15. * 2 - 1; ang = ang * (1., 1., .9, .35, 1.)[pattern]; ca, sa = np.cos(ang), np.sin(ang)   # every slab was cut at its own angle
     qx, qy = px * ca + py * sa, py * ca - px * sa
     su = np.where(mir == 1, -qx, qx) * scale / sheet_m + ox; sv = qy * scale / sheet_m + oy
     m = sheets[0].shape[0]; out = np.zeros((H, W, 3), np.float32)
@@ -200,6 +228,6 @@ if __name__ == '__main__':
     from marble import sheet, KINDS
     from noise import srgb
     S = [sheet(k, 1024, s)[0] for k, s in KINDS]; Ls = all_layouts()
-    for i, (L, m) in enumerate(zip(Ls, (6, 6, 12, 8))):
+    for i, (L, m) in enumerate(zip(Ls, (6, 6, 12, 8, 6))):
         im = bake(L, S, i, (900, 1200), region=(3, 2, m, m * .75)); cv2.imwrite(f'{sys.argv[1]}_{i}.png', (srgb(im)[:, :, ::-1] * 255).astype(np.uint8))
         c = kind((L[..., 0] >> 5) & 3, L[..., 1] >> 5, i); print(i, 'share', {k: round(float((c == q).mean()), 3) for q, (k, _) in enumerate(KINDS)}, 'mean', im.mean((0, 1)).round(3))

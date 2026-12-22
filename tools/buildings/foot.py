@@ -14,7 +14,7 @@ A photograph wins over a rule: say why in the script with  b.foot_ok(rule, "reas
 From Python: foot.check("candler-library") returns the findings, foot.Model.load() the geometry, foot.world() terrain, paving, trees and benches."""
 from __future__ import annotations
 import functools, glob, gzip, json, os, sys, time
-import numpy as np
+import numpy as np, shapely
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import _fast, survey
 from kit.mesh import ROOT
@@ -35,7 +35,12 @@ class World:
         n = w["trees"]["count"]; f = np.frombuffer(gzip.open(os.path.join(ROOT, "public", "assets", w["trees"]["file"])).read()[:20 * n], "<f4").reshape(5, n); self.trees = np.c_[f[0], -f[1], np.clip(f[3] * .012, .12, .55)]
         p = os.path.join(ROOT, "data", "geo", "props.json"); self.props = [(q["x"], q["y"], q["type"]) for q in (json.load(open(p, encoding="utf8")) if os.path.exists(p) else []) if not q["type"].startswith(("flag", "bus", "sign"))]; self.pxy = np.array([q[:2] for q in self.props] or [(1e9, 1e9)], float)
 
-    def ground(self, x, y): return survey.ground_height(x, y)
+    pits = ()  #: places where the building under examination wants the terrain lower (b.pits: the floors of a parking deck)
+
+    def ground(self, x, y):
+        g = survey.ground_height(x, y)
+        for ring, z in self.pits: g = np.where(shapely.contains_xy(ring, x, y), np.minimum(g, z), g)
+        return g
 
     def cls(self, x, y):
         x0, y1, r = self.s; c = np.floor((np.asarray(x, float) - x0) / r).astype(int); q = np.floor((y1 - np.asarray(y, float)) / r).astype(int); H, W = self.S.shape
@@ -287,7 +292,8 @@ def doors(m):
 
 def check(name):
     """All findings of a building, worst first. name: slug, OSM id or a Model."""
-    m = name if isinstance(name, Model) else Model.load(name); F = windows(m) + walls(m) + doors(m)
+    m = name if isinstance(name, Model) else Model.load(name); W = world(); W.pits = [(shapely.Polygon(q["ring"]), q["z"]) for q in m.meta.get("pits", [])]
+    F = windows(m) + walls(m) + doors(m); W.pits = ()
     for f in F:
         f["u"], f["v"] = m.local((f.x, f.y))
         for o in m.meta.get("foot", []):

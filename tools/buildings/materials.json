@@ -459,7 +459,7 @@
   "id": 76,
   "name": "limestone_large",
   "kind": "wall",
-  "note": "pale pinkish limestone in stones 1.50 x 1.22 m, half bond, thin soft joints; v = 0 on a bed joint (Schwartz Center)"
+  "note": "pale pinkish limestone in stones 1.50 x 1.251 m, half bond, thin soft joints; v = 0 on a bed joint (Schwartz Center)"
  },
  {
   "id": 77,
@@ -472,5 +472,203 @@
   "name": "slate_paving",
   "kind": "ground",
   "note": "terrace of random rectangular slate flags 0.3 to 0.9 m, light grey to beige, single dark and rusty ones, light mortar joints 1 cm (Mathematics and Science Center, terraces round the Quad)"
+ },
+ {
+  "id": 79,
+  "name": "cloth_blue",
+  "kind": "paint",
+  "note": "plain matt fabric, deep blue, soft upright folds (banners of the Administration Building, flags)"
+ },
+ {
+  "id": 80,
+  "name": "cloth_gold",
+  "kind": "paint",
+  "note": "plain matt fabric, golden yellow, soft upright folds (banners of the Administration Building, flags)"
+ },
+ {
+  "id": 81,
+  "name": "cloth_red",
+  "kind": "paint",
+  "note": "plain matt fabric, dark red, soft upright folds (banners of the Administration Building, flags)"
+ },
+ {
+  "id": 82,
+  "name": "cloth_white",
+  "kind": "paint",
+  "note": "plain matt fabric, white, soft upright folds (banners of the Administration Building, flags)"
+ },
+ {
+  "id": 83,
+  "name": "bronze_brown",
+  "kind": "trim",
+  "note": "satin medium brown anodised metal: window frames, canopy and gutter of the 1997 addition of the Woodruff Library"
+ },
+ {
+  "id": 84,
+  "name": "roof_metal_dark",
+  "kind": "roof",
+  "note": "standing seam, dark blue-grey, matt (Schwartz Center)"
+ },
+ {
+  "id": 85,
+  "name": "terracotta_green",
+  "kind": "trim",
+  "note": "deep bottle-green glazed terracotta: eave brackets, frieze and rope moulding of the Callaway Center"
+ },
+ {
+  "id": 86,
+  "name": "granite_brown",
+  "kind": "wall",
+  "note": "like granite, brown-grey with a pink cast, slabs 1.05 x 0.5 m (plinth of the Schwartz Center)"
+ },
+ {
+  "id": 87,
+  "name": "marble_streaked",
+  "kind": "wall",
+  "note": "polished pink-grey Etowah marble with fine close streaks, one course of pieces 0.75 m wide, upright joints only; v = 0 at the foot of the course (bands of the Woodruff Library)"
+ },
+ {
+  "id": 88,
+  "name": "walk_concrete",
+  "kind": "ground",
+  "note": "the concrete of the drawn ground, for landings, steps and short walks to doors; joints across v every 1.5 m, u without joints away from multiples of 50 m"
+ },
+ {
+  "id": 89,
+  "name": "granite_pink",
+  "kind": "wall",
+  "note": "red-grey granite, slabs 0.9 x 0.6 m (walls and bases round the health sciences plaza)"
+ },
+ {
+  "id": 90,
+  "name": "paint_red",
+  "kind": "paint",
+  "note": "doors"
+ },
+ {
+  "id": 91,
+  "name": "paint_green",
+  "kind": "paint",
+  "note": "doors"
+ },
+ {
+  "id": 92,
+  "name": "paint_navy",
+  "kind": "paint",
+  "note": "doors"
+ },
+ {
+  "id": 93,
+  "name": "paver_buff",
+  "kind": "ground",
+  "note": "aged buff concrete pavers 0.914 m square, dark 8 mm joints, stained and mottled (terrace of the Woodruff Library)"
+ },
+ {
+  "id": 94,
+  "name": "roof_tile_red",
+  "kind": "roof",
+  "note": "clay tiles like roof_tile, deeper red-brown (Harris Hall, residence halls)"
+ },
+ {
+  "id": 95,
+  "name": "marble_ashlar",
+  "kind": "wall",
+  "note": "calm white-grey marble, courses 0.438 m, blocks 1.20 m, half bond, v = 0 on a bed joint (Administration Building)"
+ },
+ {
+  "id": 96,
+  "name": "marble_veined",
+  "kind": "wall",
+  "note": "strongly streaked marble, no joints drawn, every cell of 1.75 x 0.9733 m has its own cut; put one block into one cell (ground storey of the Administration Building)"
+ },
+ {
+  "id": 97,
+  "name": "metal_taupe",
+  "kind": "paint",
+  "note": "grey-brown satin painted aluminium, a little metallic, no joints: window frames, gutters, wall panels, louvres (School of Theology)"
+ },
+ {
+  "id": 98,
+  "name": "paint_bluegrey",
+  "kind": "paint",
+  "note": "light blue-grey paint: round columns, canopies, slab edges (Emerson Hall, Atwood, PAIS)"
+ },
+ {
+  "id": 99,
+  "name": "spandrel_teal",
+  "kind": "wall",
+  "note": "opaque enamelled glass, dark teal, glossy: closed panels of a curtain wall (Emerson Hall)"
+ },
+ {
+  "id": 100,
+  "name": "marble_plain",
+  "kind": "wall",
+  "note": "white honed marble without veins or joints: tablets with lettering"
+ },
+ {
+  "id": 101,
+  "name": "marble_blue",
+  "kind": "wall",
+  "note": "white to pale blue-grey marble with diagonal veins, courses of 0.73, 0.73 and 0.17 m (1.63 m in all), blocks 1.2 to 2.2 m; v = 0 on the lower edge of a 0.73 m course (School of Medicine)"
+ },
+ {
+  "id": 102,
+  "name": "marble_broken",
+  "kind": "wall",
+  "note": "small broken ashlar without courses: white, pale blue-grey, light pink, 0.1 to 0.45 m high; joints hardly visible (old wings of the School of Medicine)"
+ },
+ {
+  "id": 103,
+  "name": "marble_blush",
+  "kind": "trim",
+  "note": "light pink marble in long pieces: trim of the School of Medicine, lighter and less brown than marble_pink"
+ },
+ {
+  "id": 104,
+  "name": "marble_rosa",
+  "kind": "wall",
+  "note": "Portuguese rosa marble, honed: fine streaks and thin dark dashes along u, no joints (School of Theology)"
+ },
+ {
+  "id": 105,
+  "name": "metal_khaki",
+  "kind": "paint",
+  "note": "light grey-brown painted metal, no joints: frames and panels of the School of Medicine"
+ },
+ {
+  "id": 106,
+  "name": "paver_herring",
+  "kind": "ground",
+  "note": "red brick pavers 4 x 8 inches in herringbone, the same as brickHerr of the ground (bridge decks)"
+ },
+ {
+  "id": 107,
+  "name": "asphalt",
+  "kind": "ground",
+  "note": "the asphalt of the ground, without cracks and lines (road bridges)"
+ },
+ {
+  "id": 108,
+  "name": "wood_deck",
+  "kind": "ground",
+  "note": "weathered grey-brown planks across the walk: 0.14 m wide, a dark gap every 0.146 m in u, grain along v (footbridges)"
+ },
+ {
+  "id": 109,
+  "name": "wood_weathered",
+  "kind": "trim",
+  "note": "the wood of wood_deck without gaps, grain along v: posts, rails"
+ },
+ {
+  "id": 110,
+  "name": "paver_pale",
+  "kind": "ground",
+  "note": "smooth very light grey concrete pavers 0.60 x 0.60 m in straight rows, thin joints, u and v = 0 on a joint (terrace of the School of Theology)"
+ },
+ {
+  "id": 111,
+  "name": "paver_sage",
+  "kind": "ground",
+  "note": "the same pavers in grey-green"
  }
 ]

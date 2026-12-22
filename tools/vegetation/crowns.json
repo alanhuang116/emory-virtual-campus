@@ -34,12 +34,13 @@
  "understory": 2.54,
  "boxwood": 0.67,
  "boxwood_low": 0.64,
+ "dwarf": 0.71,
  "hedge": 0.79,
- "holly_shrub": 1.18,
- "laurel": 1.27,
+ "holly_shrub": 1.19,
+ "laurel": 1.26,
+ "laurel_low": 0.75,
  "laurel_hedge": 1.04,
- "azalea": 0.92,
- "azalea_low": 0.69,
- "liriope": 0.11,
+ "azalea": 0.91,
+ "azalea_low": 0.68,
  "ivy": 0.7
 }

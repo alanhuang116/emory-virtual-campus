@@ -114,6 +114,8 @@ const ASKS: Record<Kind, readonly [Text, Text]> = {
 const LIFE: Partial<Record<Role, Text>> = { faculty: T('What is it like to teach here?', '在这儿教书是什么感觉？'), staff: T('What is it like to work here?', '在这儿工作怎么样？'), visitor: T('What brings you here?', '你怎么会来这儿？') };
 /** To the next one in a group, after the first has answered. */
 const YOU = [T('And you?', '你呢？'), T('What about you?', '那你呢？')];
+/** Metres that a wave needs. */
+const ROOM = 2.4;
 interface Idea { l: Line; kind: Kind; by: Voice }
 
 /**
@@ -165,10 +167,11 @@ export class People {
   /** E on somebody of the crowd. */
   async with(id: number): Promise<void> {
     const c = this.core, crowd = c.deps.crowd, n = crowd?.nearest?.(c.ctx.player.position, 4), about = crowd?.about?.(id) ?? null, all = [id, ...(about?.with ?? []).filter((i) => i !== id)].slice(0, 3), cast = all.map((i) => crowd?.hire?.(i)).filter((a): a is Actor => !!a); if (!cast.length) { crowd?.startTalk?.(id); return; }
+    const stay = ++this.stays, free = (s: number): void => c.later(s, () => { for (const a of cast) if (this.kept.get(a) === stay) a.release(); }); for (const a of cast) this.kept.set(a, stay);
     const role: Role = cast[0].role ?? n?.role ?? 'student', voices = cast.map((a): Voice => { const v = new Vector3(); return { name: ROLE[a.role ?? role], actor: a, head: () => (a.alive ? a.head(v) : null) }; }), near = c.nearPlaces(70).map((p) => p.id), places = c.nearPlaces(70, true), nows = cast.map((a) => this.moment(a.role ?? role, about)), nowOf = (v: Voice) => nows[Math.max(0, voices.indexOf(v))]; this.topic = '';
     const again = this.met.id === id && c.ctx.time.now - this.met.t < 90, hello = again ? this.next(AGAIN) : this.pick('greeting', nows[0], near) ?? this.next(HELLO), asked = new Map<Kind, number>(); let k = 0, by = voices[0], say: Text = hello, subject: string | null = null, idea: Idea | null = null, last: Kind | null = null, round = 0; const turn = (): Voice => (by = voices[++k % voices.length]);
     const whole = await c.speech.converse(voices, async (d) => {
-      if (!again) { void c.deps.player?.gesture?.('wave'); c.later(0.5, () => { if (c.speech.open) void by.actor?.move(c.rnd() < 0.4 ? 'wave' : 'nod'); }); }
+      if (!again) { void c.deps.player?.gesture?.(this.hail(by)); c.later(0.5, () => { if (c.speech.open) void by.actor?.move(c.rnd() < 0.4 ? this.hail(by) : 'nod'); }); }
       for (;;) {
         const menu: (Answer & { go(): Promise<Text | null> | Text | null })[] = [{ text: T('Where is …?', '请问……怎么走？'), go: () => { round = 0; const v = turn(); return this.where(d, v, nowOf(v), near); } }], more = subject !== null && this.more(subject), it = more ? subject : places.find((p) => this.more(p.id))?.id ?? null, then = voices[(k + 1) % voices.length], on = round > 0 && round < voices.length; if (!idea || idea.by !== then || on) idea = this.idea(then, nowOf(then), near, asked, last, on); const tip = idea;
         if (it) menu.push({ text: more ? T('Tell me more.', '再讲讲吧。') : this.question(it), go: () => { round = 0; subject = it; return this.what(turn(), it, more); } });
@@ -180,8 +183,11 @@ export class People {
         this.perform(say, by, voices); const next = await menu[await d.ask(say, menu.map((m) => ({ text: m.text, ...(m.leave ? { leave: true } : {}) })), by)].go(); if (!next) return; say = next;
       }
     });
-    const shows = this.pointing; this.pointing = false; this.met = { id, t: c.ctx.time.now }; if (whole ? !shows : !c.speech.open && this.close(by)) { void by.actor?.move('wave'); if (whole) void c.deps.player?.gesture?.('wave'); else c.speech.remark(by, this.next(OFF)); } c.later(shows ? 3.4 : 1.6, () => { for (const a of cast) a.release(); });
+    const shows = this.pointing; this.pointing = false; this.met = { id, t: c.ctx.time.now }; if (whole ? shows : c.speech.open || !this.close(by)) { free(shows ? 3.4 : 1.6); return; }
+    if (whole) void c.deps.player?.gesture?.(this.hail(by)); else c.speech.remark(by, this.next(OFF)); const after = (n: number): void => { if (this.close(by, ROOM)) { if (n) c.later(0.4, () => after(n - 1)); else free(0); } else if (this.close(by)) { void by.actor?.move('wave'); free(2.4); } else free(0); }; if (this.close(by, ROOM)) void by.actor?.move('nod'); after(4); // he walks off: an arm goes up after him
   }
+  /** Which conversation somebody belongs to: whoever is spoken to again at once is not let go by the one before. */
+  private kept = new WeakMap<Actor, number>(); private stays = 0;
   /** What the bodies do meanwhile: the gesture that belongs to the line, and those who stand beside look at whoever speaks and laugh along. */
   private perform(say: Text, by: Voice, all: readonly Voice[]): void {
     const c = this.core, act = (say as Partial<Line>).act, me = ++this.scene, soon = (s: number, f: () => void) => c.later(s, () => { if (me === this.scene && c.speech.open) f(); }), punch = seconds(say, c.deps.lang()) * 0.6; by.actor?.face('player'); if (act) soon(act === 'laugh' ? punch : 0.35, () => void by.actor?.move(act));
@@ -189,7 +195,9 @@ export class People {
   }
   private scene = 0;
   /** Still within earshot: walked off, not carried off by the map. */
-  private close(v: Voice): boolean { const h = sound(v.head()), p = this.core.ctx.player.position; return !!h && Math.hypot(h.x - p.x, h.z - p.z) < 9; }
+  private close(v: Voice, m = 9): boolean { const h = sound(v.head()), p = this.core.ctx.player.position; return !!h && Math.hypot(h.x - p.x, h.z - p.z) < m; }
+  /** How one greets: at arm's length a wave would go across the other one's face, there it is a nod. */
+  private hail(v: Voice): 'nod' | 'wave' { return this.close(v, ROOM) ? 'nod' : 'wave'; }
   /** An arm still shows the way when the visitor turns to go. */
   private pointing = false;
   private point(by: Voice, x: number, z: number, up: number): Spot3 { const at = { x, y: this.core.floor(x, z) + up, z }; void by.actor?.move('point', at); return at; }

@@ -18,7 +18,7 @@ from kit.skeleton import facets  # noqa: E402
 import rasterio, shapely  # noqa: E402
 from shapely.geometry import LineString, Polygon, box  # noqa: E402
 from surfaces import cut, fit, gables, on_cut, outline, ring, segment  # noqa: E402
-import ground as gr_  # noqa: E402
+import ground as gr_, ways  # noqa: E402
 
 ID = {m['name']: m['id'] for m in json.load(open(f'{ROOT}/tools/buildings/materials.json', encoding='utf8'))}
 CORE, OUTER = (-620, -480, 820, 960), (-1700, -1500, 2100, 2300)
@@ -26,11 +26,11 @@ HOUSE, FLAT, DORM, OFFICE, LAB, DECK, SHOP, HALL, SHED, TOWER, DOOR = range(11);
 #        width of a bay, height of a storey, ground floor above the landing outside the main door
 STYLE = {HOUSE: (2.7, 2.9, .48), FLAT: (3.1, 3.0, .17), DORM: (3.0, 3.2, .03), OFFICE: (3.4, 3.9, .03), LAB: (3.2, 4.2, .03), DECK: (8.4, 3.25, .03), SHOP: (4.4, 4.4, .03), HALL: (4.2, 6.5, .16), SHED: (5.5, 4.2, .05), TOWER: (2.9, 3.3, .03)}
 NOT = {'lidar/5574', 'lidar/5691'}                                       # decks of road bridges, built with the ground
-CUT = {'lidar/5510': (161, 430, 169, 550)}                              # the Bio Bridge runs through this outline
-# Enclosed bridges between the clinics and the hospital. OpenStreetMap has their centre lines (footway, bridge=yes), the lidar their roofs: width, height, line.
+# Enclosed bridges between buildings. OpenStreetMap has their centre lines (footway, bridge=yes), the lidar their roofs: width, height, line, and what differs from glass between white bands.
 SKYWAYS = {'way/40543943': ('Clifton Road skyway', 3.6, 3.6, [(291, 109.3), (292.3, 107), (294.3, 105.2), (296.9, 104.2), (299.7, 103.9), (321.4, 103.7), (344.2, 104.4), (381.3, 105.6)]), 'way/40543944': ('Clinic B skyway', 3.6, 3.6, [(375.7, 131.7), (370.2, 113.2)]),
            'way/293658371': ('Clinic A skyway', 3.6, 3.6, [(402.4, 141.9), (441.1, 155.3)]), 'way/1081976392': ('Hospital skyway', 3.6, 3.6, [(296.9, 104.2), (281.3, 104.2), (278.6, 104.6), (276.4, 105.9), (274.2, 108), (272, 112)]),
-           'way/41169861': ('Lowergate skyway', 3.6, 3.6, [(464.7, -26.8), (464.7, -24.9), (464.3, -14.6)]), 'way/41169866': ('Lowergate East skyway', 3.6, 3.6, [(542, -28.6), (558.5, -27.4)])}
+           'way/41169861': ('Lowergate skyway', 3.6, 3.6, [(464.7, -26.8), (464.7, -24.9), (464.3, -14.6)]), 'way/41169866': ('Lowergate East skyway', 3.6, 3.6, [(542, -28.6), (558.5, -27.4)]),
+           'way/118116526': ('Hospital south bridge', 3.4, 3.6, [(186.5, 90.6), (193.3, 76.4)]), 'way/167773027': ('Brumley Bridge', 13.5, 11.6, [(536.9, 333), (565.7, 372.3)], dict(wall='marble_slab', style=OFFICE, bay=2.9, storey=3.45, n=2, floor=28.6, tint=118))}
 # Walls that are known: seen in photographs or noted in docs/buildings/*.md. Everything else is chosen by kind, see look().
 WALLS = {**dict.fromkeys('way/41109061 way/41109070 way/51284602 way/41380318 way/43317371 way/51287336 relation/1629348 relation/1629347'.split(), ('marble_slab', OFFICE)), **dict.fromkeys('way/288252107 way/41109065'.split(), ('marble_calico', OFFICE)), 'way/41109069': ('concrete_smooth', OFFICE), 'way/51286211': ('concrete_cast', OFFICE), 'way/171973383': ('concrete_smooth', SHED),
          **dict.fromkeys('way/41109064 way/41109063 way/41109062 way/167837151 way/41109068 way/167837145 way/167837153 way/41169867 way/167837142 way/51305052 way/51313299 relation/1629346 relation/7249634 way/40860286 way/40859912'.split(), ('stucco_cream', OFFICE)), 'way/294784067': ('precast_panel', OFFICE), 'way/51295534': ('stucco_white', OFFICE), 'way/761840928': ('stucco_white', OFFICE),
@@ -64,16 +64,21 @@ class Mesh:
         self.e.append(np.c_[np.full(k, mat), np.full(k, tint), np.full(k, seed), ao].astype(np.uint8)); self.f.append(np.tile(np.uint8(fac), (k, 1))); t = np.array([(0, j, j + 1) for j in range(1, k - 1)]) if tri is None else np.asarray(tri)
         self.i.append((t + self.m).astype(np.uint32)); self.m += k
 
+    def mesh(self, P, N, uv, T, mat, seed=0):
+        """Triangles T over points P with a normal and texture coordinates each."""
+        k = len(P); self.p.append(np.asarray(P, np.float32)); self.n.append(np.asarray(N, np.float32)); self.t.append(np.asarray(uv, np.float32)); self.e.append(np.tile(np.uint8((mat, 128, seed, 255)), (k, 1))); self.f.append(np.zeros((k, 4), np.uint8))
+        self.i.append((np.asarray(T) + self.m).astype(np.uint32)); self.m += k
+
     def out(self): return [np.concatenate(v) for v in (self.p, self.n, self.t, self.e, self.f, self.i)] if self.p else [np.zeros((0, 3), np.float32), np.zeros((0, 3), np.float32), np.zeros((0, 2), np.float32), np.zeros((0, 4), np.uint8), np.zeros((0, 4), np.uint8), np.zeros((0, 3), np.uint32)]
 
 
-def flat(M, poly, z, mat, tint, seed, down=False):
+def flat(M, poly, z, mat, tint, seed, down=False, ao=255):
     """A level polygon with holes, facing up or down."""
     for g in getattr(poly, 'geoms', [poly]):
         if g.is_empty or g.area < .5: continue
         rs = [ring(g.exterior.coords)] + [ring(h.coords)[::-1] for h in g.interiors if Polygon(h).area > 1]; P = np.concatenate(rs); T = earcut(P, np.cumsum([len(r) for r in rs]).astype(np.uint32))
         ccw = lambda t: (P[t[1], 0] - P[t[0], 0]) * (P[t[2], 1] - P[t[0], 1]) - (P[t[1], 1] - P[t[0], 1]) * (P[t[2], 0] - P[t[0], 0]) > 0
-        T = [t if ccw(t) != down else t[::-1] for t in T]; M.poly(np.c_[P[:, 0], np.full(len(P), z), -P[:, 1]], (0, -1, 0) if down else (0, 1, 0), None, mat, tint, seed, tri=T, fac=(0, 0, 0, 0 if down else 2))
+        T = [t if ccw(t) != down else t[::-1] for t in T]; M.poly(np.c_[P[:, 0], np.full(len(P), z), -P[:, 1]], (0, -1, 0) if down else (0, 1, 0), None, mat, tint, seed, ao, tri=T, fac=(0, 0, 0, 0 if down else 2))
 
 
 def earcut(P, ends):
@@ -101,7 +106,7 @@ def level(r, s, out=(.1, .35, .7)):
 def emit(M, D, r, last):
     """Draw a planned wall in runs of bays whose windows start at the same storey; its base course and down pipes go to D. last: see ground.plinth()."""
     a, d, ln, L, z1, m, w, fits, top = (r[k] for k in ('a', 'd', 'ln', 'L', 'z1', 'm', 'w', 'fits', 'top')); N = (d[1], 0, d[0]); style, st, n, base = L['style'], L['storey'], L['n'], L['floor']; k = max(1, fits or round(ln / 3)); at = np.r_[0, m + w * np.arange(1, fits), ln] if fits else np.linspace(0, ln, k + 1)
-    q = np.linspace(at[:-1], at[1:], 6); lo, hi = level(r, q); lo, hi = lo.min(0), hi.max(0); far = np.linspace(0, ln, 2); g = level(r, far)[0]; z0 = (lo.min() if r['ground'] is None else r['ground']) - (.5 if r['ground'] is None else .6); base_ = base
+    q = np.linspace(at[:-1], at[1:], 6); lo, hi = level(r, q); lo, hi = lo.min(0), hi.max(0); far = np.linspace(0, ln, 2); g = level(r, far)[0]; z0 = (lo.min() if r['ground'] is None else r['ground']) - (.5 if r['ground'] is None else 0 if r.get('edge') else .6); base_ = base
     if style is None: rows = np.zeros(k, int); first = np.zeros(k, int); sill = 0.
     else:
         ww, wh, sill, casing = gr_.WINDOWS[STYLES[style]]; half = (ww if ww > 0 else w + ww) / 2 + .15; c = (at[:-1] + at[1:]) / 2 if not fits else m + w * (np.arange(fits) + .5); near = level(r, np.linspace(c - half, c + half, 6).clip(0, ln))[1].max(0) if r['ground'] is None else hi
@@ -110,7 +115,7 @@ def emit(M, D, r, last):
         if first.min() > 11: base_ = base + st * int(first.min()); n -= int(first.min()); first = first - first.min()
         first = first.clip(-4, 11); rows = (n - first).clip(0, 15) if fits else np.zeros(k, int); first = np.where(rows > 0, first, 0)
     code = lambda s: int(np.clip(round((base_ - float(np.interp(s, far, g)) + 2) * 4), 0, 31)) * 8.2258; per = max(1, int(56 / w)); i = 0; key = 64 * (1 + (zlib.crc32(np.float32([*a, z1]).tobytes()) & 127))
-    while i < k:
+    while i < k and not r.get('cap'):
         e = i
         while e + 1 < k and first[e + 1] == first[i] and rows[e + 1] == rows[i] and (e + 1) % per: e += 1
         s0, s1 = float(at[i]), float(at[e + 1]); page = i // per if fits else 0; u = lambda s: key + 64 * page + s - (m + w * per * page); i = e + 1
@@ -118,7 +123,7 @@ def emit(M, D, r, last):
         if style is None: M.poly(P, N, None, L['wall'], L['tint'], L['var'])
         else: M.poly(P, N, uv, L['wall'], L['tint'], style << 4 | L['var'], [code(s0), code(s1), code(s1), code(s0)], (int(w * 32), int(st * 32), int(first[e]) + 4 | int(rows[e]) << 4, 1))
     if top: q = [(0, z1), (ln, z1)] + sorted(top, key=lambda t: -t[0]); M.poly([(a[0] + d[0] * s, z, -(a[1] + d[1] * s)) for s, z in q], N, [(key + s - m, z - base_) for s, z in q], L['wall'], L['tint'], L['var'] if style is None else style << 4 | L['var'], 255, (0, 0, 0, 0) if style is None else (int(w * 32), int(st * 32), 4, 1), tri=None if len(q) < 5 else earcut(np.array(q), np.uint32([len(q)])))
-    if D is None or r['ground'] is not None or style is None: return last
+    if D is None or r['ground'] is not None or style is None or r.get('cap'): return last
     if L['plinth'] and ln > .4:
         lim = np.where(rows > 0, base + first * st + sill - 1.2 * casing - .04, z1 - .15); cells = []
         for j in range(k):
@@ -323,12 +328,75 @@ def pieces(G, poly):
 
 def skyway(i, spec):
     """Glazed bridge: a corridor along a centre line, its roof as high as the lidar says."""
-    name, w, h, line = spec; line = np.array(line, float); s = LineString(line); t = np.linspace(.08, .92, 60) * s.length; P = np.array([s.interpolate(v).coords[0] for v in t]); z = load()['roof']; H = []
+    name, w, h, line, *more = spec; line = np.array(line, float); s = LineString(line); t = np.linspace(.08, .92, 60) * s.length; P = np.array([s.interpolate(v).coords[0] for v in t]); z = load()['roof']; H = []
     for p in P: a = z[int((960 - p[1]) / .5) - 2:int((960 - p[1]) / .5) + 3, int((p[0] + 620) / .5) - 2:int((p[0] + 620) / .5) + 3]; H.append(np.nanmedian(a) if np.isfinite(a).sum() > 3 else np.nan)
-    top = float(np.nanmedian(H)); M = Mesh(); body = s.buffer(w / 2, cap_style='flat', join_style='mitre'); L = dict(style=TOWER, bay=2.4, storey=h - .3, n=1, floor=top - h, plinth=None, pipe=None, wall=ID['metal_panel_light'], tint=128, var=0, flat=(ID['roof_membrane'], 128), coping=ID['aluminium'], ang=0., campus=True)
+    top = float(np.nanmedian(H)); M = Mesh(); body = s.buffer(w / 2, cap_style='flat', join_style='mitre'); L = dict(style=TOWER, bay=2.4, storey=h - .3, n=1, floor=top - h, plinth=None, pipe=None, wall=ID['metal_panel_light'], tint=128, var=0, flat=(ID['roof_membrane'], 128), coping=ID['aluminium'], ang=0., campus=True); L.update(more[0] if more else {}); L['wall'] = ID.get(L['wall'], L['wall'])
     terrace(M, body, top, L, 0)
-    for r in M.todo: r['ground'] = top - h + .6; emit(M, None, r, None)
-    flat(M, body, top - h, ID['concrete_smooth'], 110, 0, down=True); return finish(M), dict(id=i, name=None, kind='skyway', angle=0., core=True, close=True, style=TOWER, floor=round(top - h, 2), storeys=1, area=round(body.area), height=round(h, 1), steps=0, pitched=False, seen=True), dict(name=name, skyway=True, top=round(top, 2), underside=round(top - h, 2), line=line.tolist())
+    for r in M.todo: r.update(ground=top - h, edge=True); emit(M, None, r, None)
+    flat(M, body, top - h, ID['concrete_smooth'], 110, 0, down=True, ao=170); return finish(M), dict(id=i, name=None, kind='skyway', angle=0., core=True, close=True, style=TOWER, floor=round(top - h, 2), storeys=1, area=round(body.area), height=round(h, 1), steps=0, pitched=False, seen=True), dict(name=name, skyway=True, top=round(top, 2), underside=round(top - h, 2), line=line.tolist())
+
+
+def face(M, a, b, z0, z1, N, mat, tint, seed, ao=255):
+    """An upright board without windows from a to b."""
+    M.poly([(a[0], z0, -a[1]), (b[0], z0, -b[1]), (b[0], z1, -b[1]), (a[0], z1, -a[1])], (N[0], 0, -N[1]), None, mat, tint, seed, ao)
+
+
+def post(M, c, h, z0, z1, mat, tint, seed, d=(1., 0.)):
+    """A square post, half as wide as h says."""
+    d = np.asarray(d); o = np.array([d[1], -d[0]]); k = [c + h * (d * u + o * v) for u, v in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
+    for i, n in enumerate((o, d, -o, -d)): face(M, k[i], k[(i + 1) % 4], z0, z1, n, mat, tint, seed)
+
+
+def shelter(M, S, thick, L, over):
+    """A roof without walls: its edge, its underside and posts. Gables stay closed."""
+    M.todo = [{**r, 'cap': True} for r in M.todo if r['top']]; used = []
+    for q in S:
+        p, z = q['poly'], q['z']; low = z - (thick if q['flat'] else over * q['tan'] + (.2 if L['campus'] else 0)); flat(M, p, low, ID['paint_white' if thick < .4 else 'metal_panel_light'], 118, L['var'], down=True, ao=190); r = ring(p.exterior.coords)
+        for i in range(len(r) if q['flat'] else 0): a, b = r[i], r[(i + 1) % len(r)]; d = (b - a) / max(np.hypot(*(b - a)), 1e-6); face(M, a, b, low, z, (d[1], -d[0]), ID['metal_panel_light'], 118, L['var'])
+        for c in ways.posts(p, 5.2 if low - float(gr_.height(*p.centroid.coords[0])) < 5 else 8.5, .35 if q['flat'] else .12):
+            if any(np.hypot(*(c - u)) < 2.2 for u in used): continue
+            used.append(c); g = float(gr_.height(*c)) - .25; post(M, c, .055 + .012 * (low - g), g, low, ID['paint_white'], 116, L['var'], (math.cos(L['ang']), math.sin(L['ang'])))
+
+
+def passages(M, D, poly, S, L):
+    """Open the ground floor where ways lead under the building: no wall below the floor above, side walls and a ceiling with lamps along the way."""
+    out = []; base, st = L['floor'], L['storey']
+    for z, g, clear in ways.corridors(poly):
+        top = min((q['z'] for q in S if q['poly'].intersection(z).area > .12 * z.area), default=None)
+        if top is None: continue
+        s = base + st * math.ceil((g + clear - base) / st - .06); s = s if top - s > 2.2 else top - .5
+        if s - g < 2.2: continue
+        near, todo, M.todo, edge = z.buffer(.06, join_style='mitre'), M.todo, [], []
+        for r in todo:
+            a, d, ln = r['a'], r['d'], r['ln']; o = np.array([d[1], -d[0]]); x = LineString([a - o * .12, a + d * ln - o * .12]).intersection(near) if r['ground'] is None or r['ground'] < s - .3 else None
+            iv = [] if x is None else sorted((max(t.min(), 0.), min(t.max(), ln)) for t in ((shapely.get_coordinates(q) - a) @ d for q in getattr(x, 'geoms', [x]) if q.length > .3))
+            if not iv: M.todo.append(r); continue
+            if r['top']: M.todo.append({**r, 'cap': True})
+            at = 0.
+            for s0, s1 in iv + [(ln, ln)]:
+                if s0 - at > .05: wall(M, a + d * at, a + d * s0, r['z1'], r['L'], None, (r['ends'][0] if at == 0 else 0, r['ends'][1] if s0 == ln else 0), r['ground'])
+                if s1 - s0 > .05 and r['z1'] > s + .05: wall(M, a + d * s0, a + d * s1, r['z1'], r['L'], None, (0, 0), s); M.todo[-1]['edge'] = True
+                if s1 - s0 > .5: edge.append(LineString([a + d * s0 - o * .24, a + d * s1 - o * .24]))
+                at = s1
+        m = shapely.line_merge(shapely.unary_union([shapely.set_precision(e, .5) for e in edge])) if edge else LineString()
+        for q in getattr(m, 'geoms', [m]):                                # a long opening is an arcade
+            if q.length < 11: continue
+            for t in np.linspace(.4, q.length - .4, max(2, round(q.length / 4.2) + 1)):
+                at = lambda t: shapely.get_coordinates(q.interpolate(min(max(t, 0), q.length)))[0]; p = at(t); v = at(t + .2) - at(t - .2)
+                if ways.free(p): post(M, p, .21, float(gr_.height(*p)) - .3, s, L['wall'], L['tint'], L['var'], v / max(np.hypot(*v), 1e-6))
+        for j, q in enumerate((z.exterior, *z.interiors)):
+            c = shapely.get_coordinates(shapely.geometry.polygon.orient(Polygon(q)).exterior)
+            for a, b in zip(c, c[1:]):
+                ln = float(np.hypot(*(b - a)))
+                if ln < .1 or poly.boundary.distance(shapely.Point((a + b) / 2)) < .15: continue
+                d = (b - a) / ln; low = float(gr_.height(*np.linspace(a, b, 6).T).min()) - .4; inward = (-d[1], d[0]) if j == 0 else (d[1], -d[0]); face(M, a, b, low, s, inward, L['wall'], L['tint'], L['var'], 170)
+        flat(M, z, s, ID['concrete_smooth'], 118, L['var'], down=True, ao=150); out.append(dict(outline=np.round(shapely.get_coordinates(z.exterior)[:-1], 2).tolist(), underside=round(s, 2), ground=round(g, 2)))
+        if D is not None:
+            c = shapely.get_coordinates(z.minimum_rotated_rectangle.exterior)[:-1]; e = [c[1] - c[0], c[2] - c[1]]; u, v = e if np.hypot(*e[0]) > np.hypot(*e[1]) else e[::-1]; ln = float(np.hypot(*u)); m = c.mean(0); u = u / ln
+            for t in (np.arange(max(1, round(ln / 5.5))) + .5) / max(1, round(ln / 5.5)) * ln - ln / 2:
+                p = m + u * t
+                if shapely.contains_xy(z.buffer(-.4), *p): gr_.Frame(D, p, u, np.array([u[1], -u[0]]), s, 128, 0).box(-.45, .45, -.12, .12, -.07, 0, ID['lamp_glow'], 'fblr'); gr_.Frame(D, p, u, np.array([-u[1], u[0]]), s, 128, 0).box(-.45, .45, .119, .12, -.07, 0, ID['lamp_glow'], 'f')
+    return out
 
 
 def finish(M):
@@ -349,9 +417,9 @@ def entries(M, D, E, poly, L, area):
         main_ = not out; k = 'house' if style == HOUSE else ('garage' if 17 < area < 70 else 'shed' if area < 30 else 'service') if style == SHED else 'cars' if style == DECK and e['rank'] < 20 else 'double' if e['rank'] >= 20 or main_ else 'service'
         for k, low in ((k, False), (k if k == 'house' else 'shed', True)) if small and main_ else ((k, False),):   # where the usual door does not fit under the eaves, a lower or smaller one
             if many[k] <= 0: continue
-            S = {'house': dict(w=.95, h=2.12, trim='paint_white', leaf='wood_door', landing=2.5 if area > 130 else 1.9, floor='step_concrete', porch=area > 130 and L['rand'] % 3 != 0), 'garage': dict(w=2.5, h=2.1, trim='paint_white', leaf='siding_white', landing=2.9, floor='step_concrete'),
-                 'service': dict(w=1., h=2.12, trim='paint_grey', landing=1.7, floor='step_concrete'), 'shed': dict(w=.8, h=1.9, trim='paint_white', landing=1.5, floor='step_concrete'), 'cars': dict(w=5.4, h=2.35, trim='concrete_smooth', landing=6, floor='step_concrete'),
-                 'double': dict(w=1.9 if style != FLAT else 1.7, h=2.85, trim='paint_white' if style == FLAT or not campus and style == OFFICE and L['rand'] % 2 else 'limestone', lamps=main_ or style == FLAT, canopy=main_ and (style in (LAB, TOWER, SHOP) or style == OFFICE and L['wall'] in (ID['precast_panel'], ID['concrete_white'])), landing=3.4 if main_ else 2.9, floor='step_stone' if campus and main_ else 'step_concrete')}[k]
+            S = {'house': dict(w=.95, h=2.12, trim='paint_white', leaf='wood_door', floor='walk_concrete', porch=area > 130 and L['rand'] % 3 != 0), 'garage': dict(w=2.5, h=2.1, trim='paint_white', leaf='siding_white', floor='walk_concrete'),
+                 'service': dict(w=1., h=2.12, trim='paint_grey', floor='walk_concrete'), 'shed': dict(w=.8, h=1.9, trim='paint_white', floor='walk_concrete'), 'cars': dict(w=5.4, h=2.35, trim='concrete_smooth', floor='walk_concrete'),
+                 'double': dict(w=1.9 if style != FLAT else 1.7, h=2.85, trim='paint_white' if style == FLAT or not campus and style == OFFICE and L['rand'] % 2 else 'limestone', lamps=main_ or style == FLAT, canopy=main_ and (style in (LAB, TOWER, SHOP) or style == OFFICE and L['wall'] in (ID['precast_panel'], ID['concrete_white'])), floor='walk_concrete')}[k]
             S = dict(S, kind=k); half = S['w'] / 2 + {'double': .34, 'house': .2, 'cars': .36, 'garage': .12, 'service': .1, 'shed': .08}[k]; best = None
             for r in walls:
                 t = float((e['c'] - r['a']) @ r['d']); off = abs(float((e['c'] - r['a']) @ e['o'])); s = min(max(t, half + .05), r['ln'] - half - .05)
@@ -401,10 +469,14 @@ def make(job):
     if 'skyway' in b: g, meta, facts = skyway(b['id'], b['skyway']); return (meta, *g, None, facts)
     if (measured or {}).get('outline'): b = {**b, 'footprint': measured['outline'], 'holes': [], 'area': Polygon(measured['outline']).area}
     poly = Polygon(b['footprint'], b['holes']).buffer(0)
-    if b['id'] in CUT: poly = poly.difference(box(*CUT[b['id']]))
+    if ways.nobody(b, poly): return None
+    poly, moved = (poly, None) if measured else ways.settle(b, poly); poly = ways.shape(b, poly); part = b.get('part', 0); roof_only = ways.roof(b)
+    if part: poly = max((g for g in getattr(poly, 'geoms', [poly])), key=lambda g: g.intersection(Polygon(ways.KEEP[b['id']][part])).area)
+    if b['id'] in ways.KEEP or poly.area < .97 * b['area']: b = {**b, 'area': poly.area if part or poly.geom_type == 'Polygon' else max(g.area for g in poly.geoms)}
+    if poly.is_empty: return None
     if poly.geom_type != 'Polygon': poly = max(poly.geoms, key=lambda g: g.area)
     c = poly.centroid; inside = lambda m: CORE[0] - m < c.x < CORE[2] + m and CORE[1] - m < c.y < CORE[3] + m; x0, y0, x1, y1 = poly.bounds
-    if poly.area < 9 or b['id'] in NOT or not (OUTER[0] < x0 - 1 and x1 + 1 < OUTER[2] and OUTER[1] < y0 - 1 and y1 + 1 < OUTER[3]) or (measured or {}).get('none') or b['kind'] in ('bridge',): return None
+    if poly.area < 9 or b['id'] in NOT or not (OUTER[0] < x0 - 1 and x1 + 1 < OUTER[2] and OUTER[1] < y0 - 1 and y1 + 1 < OUTER[3]) or (measured or {}).get('none') or b['kind'] in ('bridge',) or b['tags'].get('layer') == '-1' and b['id'] == 'way/775044182': return None   # the last one lies under a lawn
     core, close = inside(0), inside(150); poly = poly.simplify(.2 if core else .45 if close else .7).buffer(0); poly = poly if poly.geom_type == 'Polygon' else max(poly.geoms, key=lambda g: g.area); gr, roof = b['ground'], b['roof']; cover_ = b['lidarCover']; seen = (roof.get('points') or 0) >= 6 and roof.get('p50') is not None and cover_ >= (.5 if b['core'] else .06)   # returns per square metre; thinned outside the core
     full = seen; seen = seen or (roof.get('points') or 0) >= 25 and cover_ >= .1 and roof['p90'] - roof['p10'] < 5 and 2.4 < roof['p50'] - gr['mean'] < 16   # half hidden by trees, but what there is agrees
     if poly.area < 9: return None
@@ -418,9 +490,12 @@ def make(job):
         elif seen: S = [dict(poly=poly, flat=True, z=max(roof['p50'], mean + 2.4))]
         else:
             z = mean + (lv * {'university': 4.1, 'hospital': 4.2, 'school': 3.9, 'office': 3.9, 'commercial': 3.9}.get(b['kind'], 3.1) + .3 if lv else 2.6 if a < 48 else 3.4 if a < 130 else 6.2 if a < 420 else 8.5); S = [dict(poly=poly, flat=True, z=z)] if a > 700 or poly.interiors or b['kind'] in ('retail', 'parking', 'commercial', 'office') else [dict(poly=poly, ring=r, flat=False, z=z, tan=max(2.6 / max(deep, 3), .3), cap=None, speed=None)]
+        if roof_only and ways.OPEN.get(b['id'], (0, None))[1]: S = [dict(poly=poly, flat=True, z=mean + ways.OPEN[b['id']][1])]
         for q in S: q.update(k=0, cuts=[], plant=False, guess=True)
+    if b['tags'].get('building:part') == 'roof':                            # over walks; where the lidar shows more it saw the trees above
+        for q in S: g = float(np.median(gr_.height(*shapely.get_coordinates(q['poly'].exterior).T))); q['z'] = g + 2.9 if q['z'] - g > 4 else q['z']
     main_ = max(S, key=lambda q: q['poly'].area * (1 if not q['plant'] else .1)); body = main_['z']; tall = max(q['z'] for q in S); steep = sum(q['poly'].area for q in S if not q['flat']) > .4 * sum(q['poly'].area for q in S); L = look(b, poly, body - mean, core, steep); L.update(ang=ang, grid=G, body=poly); bay, st, up = STYLE[L['style']]
-    r = ring(poly.exterior.coords); small = L['style'] in (HOUSE, SHED); E = gr_.ways_in(poly, r, small, blocked) if close else []; d = np.roll(r, -1, 0) - r; ln = np.hypot(*d.T); rim = np.concatenate([gr_.height(*(r[i] + d[i] * np.linspace(0, 1, max(2, int(ln[i])))[:, None] + np.array([d[i][1], -d[i][0]]) / max(ln[i], 1e-6) * .5).T) for i in range(len(r))])
+    r = ring(poly.exterior.coords); small = L['style'] in (HOUSE, SHED); E = gr_.ways_in(poly, r, small, blocked) if close and not roof_only else []; d = np.roll(r, -1, 0) - r; ln = np.hypot(*d.T); rim = np.concatenate([gr_.height(*(r[i] + d[i] * np.linspace(0, 1, max(2, int(ln[i])))[:, None] + np.array([d[i][1], -d[i][0]]) / max(ln[i], 1e-6) * .5).T) for i in range(len(r))])
     base = (E[0]['level'] if E else float(np.percentile(rim, 80 if small else 65))) + up                              # the ground floor follows the main entrance …
     need = lambda: max(base, E[0]['level'] if E else base) + {HOUSE: 2.6, SHED: 2.45}.get(L['style'], 3.0) - body
     if not (small and need() < 1.3):
@@ -440,7 +515,8 @@ def make(job):
     for q in S:
         l = {**L, **storeys(L, base, q['z']), 'k': q['k'] if q['k'] or len(S) > 1 else None, 'flat': q['cover'] if q['flat'] else q['top'] or deck, 'pitched': tilt}; n0 = l['n'] if q is main_ else n0
         if q['plant']: l.update(style=None, wall=ID['metal_panel_light'], tint=104)
-        rise = 0 if not close or q['plant'] or a < 90 or L['style'] in (HOUSE, SHED) else 1.05 if L['style'] == DECK else .9 if a > 350 else .5
+        if roof_only: l.update(style=None)
+        rise = 0 if not close or q['plant'] or a < 90 or roof_only or L['style'] in (HOUSE, SHED) else 1.05 if L['style'] == DECK else .9 if a > 350 else .5
         if not q['flat']:
             if q['speed'] is None:
                 r = q['ring']; q['speed'] = sp = np.ones(len(r)); p = .7 if L['style'] in (HOUSE, SHED) else .25 if L['style'] == FLAT else 0
@@ -450,12 +526,15 @@ def make(job):
             else: q['flat'] = True; q['z'] += .3; l.update(storeys(L, base, q['z'])); terrace(M, q['poly'], q['z'], l, 0)
         else: terrace(M, q['poly'], q['z'], l, rise)
         facts.append(dict(form='flat' if q['flat'] else 'gable' if (np.asarray(q['speed']) == 0).sum() > len([i for i in range(len(q['ring'])) if on_cut(q['ring'][i], q['ring'][(i + 1) % len(q['ring'])], q['cuts'])]) else 'hip', z=round(q['z'], 2), slope=None if q['flat'] else round(q['tan'], 3), flatTop=None if q['flat'] or not q['cap'] else round(q['z'] + q['cap'] * q['tan'], 2), plant=q['plant'], material=NAME[(l['flat'] if q['flat'] else tilt)[0]], tint=(l['flat'] if q['flat'] else tilt)[1], rms=None if q.get('guess') else round(q['rms'], 2), outline=np.round(np.asarray(q['poly'].exterior.coords)[:-1], 2).tolist(), holes=[np.round(np.asarray(h.coords)[:-1], 2).tolist() for h in q['poly'].interiors]))
+    under = []
+    if roof_only and close: shelter(M, S, ways.OPEN.get(b['id'], (.35, 0))[0], L, .45 if a < 400 else .8)
+    elif close: under = passages(M, D, poly, S, L)
     if L['style'] == DECK and D is not None: E += drives(poly, r)
     doors = entries(M, D, E, poly, L, a) if E else []; last = None
     for w in M.todo: last = emit(M, D, w, last)
     P, N, T, E, F, I, wrong = finish(M); detail = finish(D)[:6] if D is not None and D.p else None
-    meta = dict(doors=doors, id=b['id'], name=b['name'], kind=b['kind'], angle=math.degrees(ang), core=core, close=close, style=L['style'], floor=round(base, 2), storeys=n0, area=round(poly.area), height=round(float(P[:, 1].max() - mean), 1), steps=len(S), pitched=any(not q['flat'] for q in S), seen=seen)
-    return meta, P, N, T, E, F, I, wrong, detail, dict(name=b['name'], ground=gr, floor=round(base, 2), doors=doors, storeys=n0, storey=round(L['storey'], 2), bay=bay, style=STYLES[L['style']], wall=NAME[L['wall']], wallTint=L['tint'], angle=round(math.degrees(ang), 2), measured='lidar 2018' if G else 'photograph 2024' if measured else 'lidar 2018, thinned' if seen else None, roofs=facts)
+    meta = dict(doors=doors, id=b['id'] + (f'#{part + 1}' if part else ''), name=b['name'], kind=b['kind'], angle=math.degrees(ang), core=core, close=close, style=L['style'], floor=round(base, 2), storeys=n0, area=round(poly.area), height=round(float(P[:, 1].max() - mean), 1), steps=len(S), pitched=any(not q['flat'] for q in S), seen=seen)
+    return meta, P, N, T, E, F, I, wrong, detail, dict(name=b['name'], ground=gr, floor=round(base, 2), doors=doors, storeys=n0, storey=round(L['storey'], 2), bay=bay, style=STYLES[L['style']], wall=NAME[L['wall']], wallTint=L['tint'], angle=round(math.degrees(ang), 2), measured='lidar 2018' if G else 'photograph 2024' if measured else 'lidar 2018, thinned' if seen else None, roofs=facts, **(dict(open=True) if roof_only else {}), **(dict(passages=under) if under else {}), **(dict(moved=moved) if moved else {}))
 
 
 def safe(job):
@@ -466,9 +545,10 @@ def safe(job):
 
 
 def main():
-    B = json.load(open(f'{ROOT}/data/geo/buildings.json', encoding='utf8')); H = json.load(open(f'{ROOT}/data/geo/measured_heights.json', encoding='utf8')); only = sys.argv[1:]; B += [dict(id=i, name=s[0], skyway=s) for i, s in SKYWAYS.items()]; jobs = [(b, H.get(b['id'])) for b in B if not only or b['id'] in only or b['name'] in only]
+    B = json.load(open(f'{ROOT}/data/geo/buildings.json', encoding='utf8')); H = json.load(open(f'{ROOT}/data/geo/measured_heights.json', encoding='utf8')); only = sys.argv[1:]; B += [dict(id=i, name=s[0], skyway=s) for i, s in SKYWAYS.items()]; jobs = [({**b, 'part': k} if k else b, H.get(b['id'])) for b in B if ('skyway' in b or b['id'] not in SKYWAYS) and (not only or b['id'] in only or b['name'] in only) for k in range(len(ways.KEEP.get(b['id'], [0])))]
     if len(jobs) < 20: R = [safe(j) for j in jobs]
     else:
+        gr_.drawn()
         with Pool(min(12, os.cpu_count() or 4)) as p: R = p.map(safe, jobs, 24)
     bad = [r for r in R if isinstance(r, str)]; R = [r for r in R if r and not isinstance(r, str)]; print(len(R), 'buildings,', len(bad), 'failed', bad[:6]); vs = np.cumsum([0] + [len(r[1]) for r in R]).astype(np.uint32); is_ = np.cumsum([0] + [len(r[6]) for r in R]).astype(np.uint32)
     cat = lambda k, d: np.concatenate([r[k] for r in R]).astype(d); out = f'{ROOT}/.cache/work/bpack/massing.npz' if not only else f'{ROOT}/.cache/work/bpack/massing_some.npz'; os.makedirs(os.path.dirname(out), exist_ok=True); tmp = out[:-4] + f'.{os.getpid()}.tmp.npz'

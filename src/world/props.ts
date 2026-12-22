@@ -80,7 +80,7 @@ export class PropSystem implements GameSystem, PropSpots {
   bikes(): readonly Bike[] { return this.bikeList; }
   sights(): readonly Sight[] { return this.sightList; }
   bicycle(colour: number): CityBicycle { return makeBicycle(this.field, colour); }
-  shuttle(): CampusShuttle { return makeShuttle(this.field); }
+  shuttle(): CampusShuttle { return makeShuttle(this.field, (x, z) => this.ground.height(x, z)); }
   disc(): THREE.Object3D { return makeDisc(this.field); }
   /** Any model of the library as a scene object, for things people carry or that a task needs: 'books', 'cup', 'bag', 'umbrella', … */
   thing(type: string, colour = 0xffffff): THREE.Object3D { return this.field.node(type, colour); }

@@ -104,6 +104,23 @@ def flat_uv(P, T, I):
     a, b, c = (P[I[:, k]] for k in range(3)); A = np.linalg.norm(np.cross(b - a, c - a), axis=1); p, q, r = (T[I[:, k]] for k in range(3)); e, f = q - p, r - p; return np.flatnonzero((A > 1e-9) & (np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) < 1e-3 * A))
 
 
+NO_UV = (-16384.0, -32.0)  # the runtime takes texture coordinates from the position where it finds these (format.ts: u = v = 0)
+
+
+def compact(P, N, T, E, I, step):
+    """Farther stages of ordinary buildings: positions on a grid of `step` metres along the building's own axes and no texture coordinates on walls and
+    roofs. Such numbers repeat, so the stage takes about a third of the room; the game loads these stages of all buildings at the start."""
+    T = T.copy(); T[~np.isin(E[:, 0], np.array(sorted(GLASS)))] = NO_UV; return np.round(P / step) * step, N, T, E, I
+
+
+def compact_ao(a, I):
+    """Eight steps are enough from afar; single rectangles (window pictures) get one value."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    n = len(a); _, k = connected_components(coo_matrix((np.ones(2 * len(I), np.int8), (np.r_[I[:, 0], I[:, 0]], np.r_[I[:, 1], I[:, 2]])), shape=(n, n)), directed=False); m = np.bincount(k); a = np.asarray(a, float); mean = np.bincount(k, a) / m
+    return np.round(np.minimum(np.round(np.where(m[k] <= 4, mean[k], a) * (31 / 1020)) * 4, 31) * (255 / 31)).astype(np.uint8)
+
+
 def mend_uv(P, N, T, E, I):
     """Give those triangles corners of their own with a plain projection: metres to the right and metres up."""
     k = flat_uv(P, T, I)

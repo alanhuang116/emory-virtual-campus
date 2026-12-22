@@ -261,6 +261,8 @@ other buildings profit. The kit only grows; names and parameters that exist keep
 
 * `Building(slug, name=None, *, osm=(), origin=(0, 0), angle=.0, datum=.0, floors=(.0,))`  
   b = Building("candler-library", "Candler Library", osm=["way/43317371"], origin=(41.27, 67.18), angle=-54) origin: campus metres (x east, y north) of the local zero point. angle: direction of the local x axis, degrees counter-clockwise from east. x runs to the right along the front as you face it, y goes into the building, z is up. datum: world Y of z = 0; keep it 0 and all heights are the lidar's. floors: heights of the storey floors, needed by the rooms behind the windows.
+* `middle_only()`  
+  In a thrifty building: what is drawn here with lod=(1,) belongs to the middle stage only (which otherwise repeats the far one).
 * `survey`  
   Lidar in this building's frame.
 * `local(p)`  
@@ -277,6 +279,8 @@ other buildings profit. The kit only grows; names and parameters that exist keep
   Roof over an eave line `ring`, or over `walls` plus `overhang`. z: height of the covering at the eave. pitch in degrees (up to the ridge, or to the height `to`), or a list of stages. gables: numbers of the edges that rise as gables. pitches: {edge: degrees} for slopes steeper or flatter than the rest. deck: material of the flat top. holes: plan polygons cut out. tiles: False = no modelled tile ends. caps: tiles on ridges and hips. Edge i of the roof lies over side i of the walls.
 * `note(text)`  
   A guess that should end up in docs/KNOWN_GAPS.md.
+* `pit(ring, z, open=True)`  
+  The drawn terrain is lowered to z inside this plan polygon (local coordinates): open basement stairs, floors of a parking deck. open=True: nothing lies above it, the hole is seen from outside.
 * `foot_ok(rule, why, x=None, y=None, r=3.0)`  
   A photograph shows that a rule of docs/buildings/GROUND_FLOOR.md does not hold here: foot.py lists such findings (within r metres of x, y; without a place: everywhere) as explained.
 * `save(budget=(60000, 5000, 600), check=False, quiet=False)`  
@@ -531,8 +535,8 @@ other buildings profit. The kit only grows; names and parameters that exist keep
   The outer edge of the roof as a closed 3-D line: level along the eaves, up and down along the gables.
 * `carry(walls, drop)`  
   Raise the walls until they meet the underside of the roof; walls under a gable get its outline.
-* `eaves(walls, *, drop=.1, slope=True, mat='wood_soffit', fascia=None, fascia_mat=None, rafters=None, lod=ALL)`  
-  Underside of the overhang. slope: boards follow the roof (exposed rafters), else level at the eave. drop: how far below the tiles. fascia: Profile hung on the outer edge (default a plain board that closes the edge). rafters: dict(step, w, h, mat, inset, tail).
+* `eaves(walls, *, drop=.1, slope=True, mat='wood_soffit', fascia=None, fascia_mat=None, far_mat=None, rafters=None, lod=ALL)`  
+  Underside of the overhang. slope: boards follow the roof (exposed rafters), else level at the eave. drop: how far below the tiles. fascia: Profile hung on the outer edge (default a plain board that closes the edge). far_mat: its material in the far stage, that of a gutter which is no longer drawn there. rafters: dict(step, w, h, mat, inset, tail).
 * `along(walls, step, *, inset=.0, ends=.35, edges=None, count=None)`  
   Evenly spaced stations along every eave: yields (edge, plan point on the eave, rot, distance to the wall). For brackets and rafters.
 * `rafters(walls, *, step=.6, w=.09, h=.15, mat='wood_soffit', inset=.06, tail='cut', ends=.35, edges=None, lod=MID, tint=None, into=.05)`  
@@ -544,7 +548,7 @@ other buildings profit. The kit only grows; names and parameters that exist keep
 * `step_face(k, h, mat, lod=MID)`  
   Vertical board along the lower edge of stage k, for example the face of a built-in gutter.
 * `dormer(x, y, w, h, *, kind='gable', pitch=35.0, window=None, wall='siding_white', mat=None, over=.12, face=.0, sill=.0)`  
-  A dormer whose front stands at plan point (x, y), w wide and h high to its eave. kind: gable, hip or shed.
+  A dormer whose front stands at plan point (x, y), w wide and h high to its eave. kind: gable, hip, shed or segment (flat arched head).
 * `offset_ring(ring, d)`  
   Plan polygon moved outward by d with sharp corners (d < 0: inward). Edge numbers stay the same, so side 1 of the walls lies under edge 1 of the roof.
 
@@ -645,8 +649,8 @@ other buildings profit. The kit only grows; names and parameters that exist keep
 * `campus(p)`
 * `pick(x=None, y=None, z=None, roof=True)`  
   Mask of points inside the given (low, high) ranges.
-* `edge(axis, guess, inside, along, z=None, deep=2.5)`  
-  Where a roof ends, to a few centimetres. axis 'x' or 'y': the coordinate that is constant along the edge; guess: its rough value; inside: +1 if the roof lies on the larger side; along: range of the other coordinate. The number of points grows linearly inward; the edge is where that line starts.
+* `edge(axis, guess, inside, along, z=None, deep=2.5, beam=.38)`  
+  Where a roof ends, to a few centimetres. axis 'x' or 'y': the coordinate that is constant along the edge; guess: its rough value; inside: +1 if the roof lies on the larger side; along: range of the other coordinate. The number of points grows linearly inward; the edge lies `beam` inside the place where that line starts (see BEAM). For a sloping roof read the height of the eave at this corrected line.
 * `plane(x, y, z=None)`  
   Robust plane through the roof points in a box. Returns dict(a, b, c: z = a x + b y + c, pitch in degrees, rms, n).
 * `snap_outline(ring, search=1.8, min_len=2.0, z=None, square=True)`  

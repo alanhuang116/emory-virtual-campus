@@ -13,7 +13,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 import shapely
 from campus import ROOT, Campus, along, head, length, photo, strokes, vec
-from roads import Net
+from roads import Net, at as station, campus_lanes, cum
 from sitedata import *
 S = Campus(); RNG = np.random.default_rng(1836); OUT = []; GRID = {}; ATLAS = json.load(open(os.path.join(ROOT, ".cache", "props", "atlas.json")))
 SIZE = dict(lamp=.3, lamp_glass=.3, lamp_tall=.3, cobra=.3, cobra2=.3, bench=.95, bench_new=.95, bench_low=.95, bench_stone=.95, bench_white=1.3, bin=.42, hoop=.4, boa=.9, phone=.4, kiosk=1., directory=.5, sign_building=.9, sign_beige=.7, sign_way=.6, sign_street=.2, sign_stop=.3, sign_ped=.4,
@@ -143,12 +143,37 @@ def lamps():
                 sd = sides[j % len(sides)]; n = sd * np.array([dy, -dx]); q = S.edge(S.road, (x, y), n, .75, 12.)
                 if q is None or not S.inside(*q, 4) or S.bld(*q) < .8 or S.trunk(*q) < .7 or not far(*q, 16) or not free(*q, .3): continue
                 add(type, *q, head(*-n), "inferred")
-    for i, (r, t) in S.osm["ways"].items():                                                                          # parking lots: a double light near the middle rows
-        if t.get("amenity") != "parking" or t.get("parking") in ("underground", "multi-storey", "rooftop") or not S.inside(*S.line(i).mean(0)): continue
-        P = Polygon(S.line(i)) if len(r) > 3 else None
-        if P is None or P.area < 700: continue
-        c = P.representative_point(); n = max(1, int(P.area // 1500)); x0, y0, x1, y1 = P.bounds; g = [(x, y) for x in np.arange(x0, x1, 27.) for y in np.arange(y0, y1, 27.) if P.contains(Point(x, y)) and S.bld(x, y) > 3] or [(c.x, c.y)]
-        for x, y in g[:n + 1]: add("cobra2", x, y, 0, "inferred") if far(x, y, 20) and S.trunk(x, y) > 1.5 and S.bld(x, y) > 2 else None
+
+
+def incar(x, y, pad=.25):
+    """Is this point inside a parked car?"""
+    for k in near(x, y, 2.4):
+        o = OUT[k]; w, _, l = CARBOX.get(o["type"], (1.9, 1.5, 4.8)); d = np.array([x - o["x"], y - o["y"]])
+        if o["type"] in CARS and abs(d @ vec(o["heading"])) < l / 2 + pad and abs(d @ vec(o["heading"] + 90)) < w / 2 + pad: return True
+    return False
+
+
+def lot_lights():
+    """Parking lots: a double light where four bays meet, on the line between two rows; without such a line a single light at the edge of the lot, its arm over the cars."""
+    B = np.array([((x0 + (x1 - x0) * t), (y0 + (y1 - y0) * t), h) for (x0, y0), (x1, y1), n, h, _ in ROW for t in (np.arange(n) / max(n - 1, 1))]); f = np.stack([np.sin(np.radians(B[:, 2])), np.cos(np.radians(B[:, 2]))], 1); r = np.stack([f[:, 1], -f[:, 0]], 1); E = np.concatenate([B[:, :2] + f * 2.7, B[:, :2] - f * 2.7]); T = cKDTree(E); C = []
+    for i, e in enumerate(E):
+        k = [j for j in T.query_ball_point(e, 1.5) if j % len(B) != i % len(B) and abs((E[j] - e) @ r[i % len(B)]) < 1.31 and abs(f[j % len(B)] @ f[i % len(B)]) > .3]
+        for j in k: C.append((e + E[j]) / 2 + r[i % len(B)] * 1.3)
+    def inbay(p): d = p - B[:, :2]; return bool(((np.abs((d * f).sum(1)) < 2.45) & (np.abs((d * r).sum(1)) < 1.02)).any()) or bool((np.hypot(*(np.array([c[:2] for c in SEEN]) - p).T) < 1.5).any())
+    C = [c for c in C if not inbay(c) and S.road(*c) < -.5 and S.trunk(*c) > 1.5 and S.bld(*c) > 2]; far = lambda p, d: not any(OUT[k]["type"].startswith(("lamp", "cobra")) for k in near(*p, d))
+    for i, (r_, t) in S.osm["ways"].items():
+        if t.get("amenity") != "parking" or t.get("parking") in ("underground", "multi-storey", "rooftop") or len(r_) < 4 or not S.inside(*S.line(i).mean(0)): continue
+        P = Polygon(S.line(i)).buffer(0)
+        if P.area < 700: continue
+        x0, y0, x1, y1 = P.bounds; n = max(1, int(P.area // 1500)); g = [(x, y) for x in np.arange(x0, x1, 27.) for y in np.arange(y0, y1, 27.) if P.contains(Point(x, y)) and S.bld(x, y) > 3] or [(P.representative_point().x, P.representative_point().y)]
+        for q in g[:n + 1]:
+            q = np.array(q); c = min(C, key=lambda c: np.hypot(*(c - q)), default=None)
+            if c is not None and np.hypot(*(c - q)) < 14:
+                if far(c, 20): add("cobra2", *c, 0, "inferred")
+                continue
+            for d, a in sorted((np.hypot(*(p - q)), a) for a in range(0, 360, 15) if (p := S.edge(S.road, q, vec(a), .75, 26.)) is not None):      # the nearest edge that has room
+                p = q + d * vec(a)
+                if far(p, 20) and S.inside(*p, 4) and S.bld(*p) > 1. and S.trunk(*p) > 1. and S.walk(*p) > .3 and free(*p, .3): add("cobra", *p, a + 180, "inferred"); break
 
 
 def banners():
@@ -338,13 +363,13 @@ def poles():
                 prev = q
     at = {}
     for i, t in S.osm["ntags"].items():
-        if t.get("power") == "tower": at[i] = np.array(S.osm["xy"][S.osm["ids"][i]])
+        if t.get("power") == "tower": q = S.osm["xy"][S.osm["ids"][i]]; at[i] = push(*q, 1., .8) if S.inside(*q, 4) else np.array(q)   # the map draws some of them in the carriageway
     done = set()
     for i, (r, t) in S.osm["ways"].items():
         if t.get("power") != "line": continue
         c = [n for n in r if n in S.osm["ids"]]
         for j, n in enumerate(c):
-            p = np.array(S.osm["xy"][S.osm["ids"][n]])
+            p = at[n] if n in at else np.array(S.osm["xy"][S.osm["ids"][n]])
             if n in at and n not in done and -1700 < p[0] < 2100 and -1500 < p[1] < 2300:
                 a = np.array(S.osm["xy"][S.osm["ids"][c[max(j - 1, 0)]]]); b = np.array(S.osm["xy"][S.osm["ids"][c[min(j + 1, len(c) - 1)]]]); add("pylon", *p, head(*(b - a)), "osm"); done.add(n)
             if j and c[j - 1] in at and n in at: spans.append((at[c[j - 1]], p, "steel"))
@@ -417,6 +442,18 @@ PAINT = [("#e4e5e2", .25, 0), ("#0c0d0f", .20, 1), ("#54585c", .17, 1), ("#a5a9a
 ROWS = []; AERIAL = photo()
 
 
+HARD = dict(inferred=(3, 6, 17, 18, 19), aerial=(1, 2, 3, 6, 7, 17, 18, 19)); CARBOX = {k: v["box"] for k, v in json.load(open(os.path.join(ROOT, ".cache", "props", "types.json")))["meta"].items() if v.get("car") and "box" in v}
+def paved(p, h, m, source):
+    """Share of the floor under a car that the ground shows as asphalt or gravel (or, where the photo shows a car, concrete and brick)."""
+    w, _, l = CARBOX.get(m, (1.9, 1.5, 4.8)); return np.mean([S.cls(*(p + vec(h) * l * .47 * a + vec(h + 90) * w * .46 * b)) in HARD[source] for a in (-1, -.5, 0, .5, 1) for b in (-1, 0, 1)])
+def settle(p, h, m, source):
+    """The nearest place where a car stands wholly on the pavement, or None."""
+    for t, s in sorted(((t, s) for t in np.arange(-2.7, 2.71, .3) for s in (0, -.4, .4, -.8, .8)), key=lambda k: abs(k[0]) + 1.6 * abs(k[1])):
+        q = p + vec(h) * t + vec(h + 90) * s
+        if paved(q, h, m, source) > .93: return q
+    return None
+
+
 def car(x, y, h, source, model=None, paint=None, jit=1.):
     m = model or RNG.choice([a for a, _ in MODELS], p=np.array([b for _, b in MODELS]) / sum(b for _, b in MODELS)); c = paint
     if c is None: i = int(RNG.choice(len(PAINT), p=np.array([p[1] for p in PAINT]) / sum(p[1] for p in PAINT))); c, metal = PAINT[i][0], PAINT[i][2]
@@ -424,7 +461,13 @@ def car(x, y, h, source, model=None, paint=None, jit=1.):
     if m == "van" and paint is None: c, metal = "#e4e5e2", 0
     if RNG.random() < .16 and jit: h += 180                                                                          # backed in
     p = np.array([x, y]) + vec(h) * RNG.normal(0, .16) * jit + vec(h + 90) * RNG.normal(0, .07) * jit; h += RNG.normal(0, .9) * jit
+    p = settle(p, h, str(m), source)
+    if p is None: return None
     if S.bld(*p) < .9 or not S.inside(*p, 4) or any(OUT[k]["type"] in CARS for k in near(*p, .4)): return None
+    w, _, l = CARBOX.get(str(m), (1.9, 1.5, 4.8))
+    for k in near(*p, 3.2):                                                                                          # nobody parks on a post
+        d = np.array([OUT[k]["x"], OUT[k]["y"]]) - p
+        if OUT[k]["type"] not in ("manhole", "handhole", "footing", *CARS) and abs(d @ vec(h)) < l / 2 + .2 and abs(d @ vec(h + 90)) < w / 2 + .2: return None
     return add(str(m), *p, h, source, color=c, metal=int(metal), text=f"plate{int(RNG.integers(3))}", tilt=1)
 CARS = {a for a, _ in MODELS} | {"cart", "bus"}
 SIZE.update({k: 1.3 for k in CARS})
@@ -450,12 +493,16 @@ def parking():
         if k not in used: car(x, y, h, "aerial", paint=c or shade(x, y), jit=.4)
     for (x0, y0), (x1, y1), n, h, fill, m, c in FLEET:
         for i in range(n): t = i / max(n - 1, 1); car(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, h, "aerial", m, c) if RNG.random() < fill else None
-    for x, y, h in CARTS: add("cart", x, y, h, "inferred", color="#e4e5e2", tilt=1)
+    for x, y, h in CARTS:
+        o = [(r, a_, h + g) for r in np.arange(0, 16, .5) for a_ in np.arange(0, 360, 30 if r < 5 else 15) for g in (0, 90, 45, 135)]
+        for r, a_, g in o:                                                               # the nearest paved spot off the street with room beside it
+            q = np.array([x, y]) + r * vec(a_)
+            if paved(q, g, "cart", "aerial") > .97 and S.road(*q) > .9 and S.bld(*q) > 1.1 and S.trunk(*q) > 1.5 and free(*q, 1.1): add("cart", *q, g, "inferred", color="#e4e5e2", tilt=1); break
     for x, y, h in ROWS: OUT.append(dict(type="stall", x=round(x, 2), y=round(y, 2), heading=h % 360, source="aerial"))
     k = [i for i in range(len(ROWS)) if i % 9 == 4]                                                                   # permit signs at the head of every ninth bay
     for i in k:
         x, y, h = ROWS[i]; q = np.array([x, y]) + vec(h) * 2.95
-        if S.bld(*q) > .3 and free(*q, .2) and S.road(*q) > -.6: add("sign_permit", *q, h + 180, "inferred")
+        if S.bld(*q) > .3 and free(*q, .2) and S.road(*q) > -.6 and not incar(*q): add("sign_permit", *q, h + 180, "inferred")
 
 
 # ---- feet ----------------------------------------------------------------------------------------------------------------------------------
@@ -474,6 +521,35 @@ def verge():
         best = base + d * .45 if best is None else best
         if np.hypot(*(best - p)) > .08: o["x"], o["y"] = round(float(best[0]), 2), round(float(best[1]), 2); n += 1
     print(n, "posts moved off the walks")
+
+
+def offstreet():
+    """Nothing taller than a kerb stands in a street: posts go to the nearest place half a metre behind the kerb, and the traffic keeps 0.3 m of air on both sides.
+    A car that the aerial photo shows in a lane was driving, so it is not parked there."""
+    m = os.path.join(ROOT, ".cache", "props", "types.json")
+    if not os.path.exists(m): return
+    meta = json.load(open(m))["meta"]; Q = np.concatenate([station(l["p"], np.arange(0, cum(l["p"])[-1], .4)) for l in campus_lanes(S)]); tree = cKDTree(Q); moved = gone = 0
+    def gap(p, h, w, d):
+        """Nearest lane middle: distance to the outline of a thing of w x d, and the way from there."""
+        k = tree.query_ball_point(p, np.hypot(w, d) / 2 + 1.6)
+        if not k: return 9., None
+        a = np.radians(h); v = Q[k] - p; u = np.abs(v @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])) - (w / 2, d / 2); g = np.hypot(*np.maximum(u, 0).T) + np.minimum(u.max(1), 0); i = int(g.argmin()); return float(g[i]), -v[i] / max(np.hypot(*v[i]), 1e-6)
+    for o in list(OUT):
+        k = meta.get(o["type"], {}); s = (o.get("scale") or [1, 1])[0]
+        if o["type"] in ("stall", "gate", "footing") or (k.get("hi") or [0, 0, 0])[1] < .3 or o.get("up") or not S.inside(o["x"], o["y"], 4): continue
+        w, d = (k["box"][0] * s, k["box"][2] * s) if k.get("box") else (2 * (k["post"][0] if k.get("post") else .1) * s,) * 2; p = q = np.array([o["x"], o["y"]]); r = min(w, d) / 2; far = tree.query(p)[0]; auto = o["type"] in CARS
+        street = not auto and o["type"] not in ("bollard", "ticket") and far < 9 and S.road(*p) < r + .15 and S.cls(*p) == 3
+        if not street and gap(p, o["heading"], w, d)[0] >= 1.25: continue
+        if street: q = push(*p, r + .5)
+        for _ in range(16):
+            g, a = gap(q, o["heading"], w, d)
+            if g >= 1.25: break
+            q = q + a * min(.12, 1.27 - g)
+        if g < 1.2 or S.bld(*q) < r + .1 or auto and (np.hypot(*(q - p)) > .7 or paved(q, o["heading"], o["type"], o["source"]) < .9): OUT.remove(o); gone += 1; print("  out of the street:", o["type"], p, o["source"], "left out"); continue
+        if np.hypot(*(q - p)) < .02: continue
+        moved += 1; print("  out of the street:", o["type"], p, o["source"], "->", np.round(q, 1))
+        for e in [e for e in OUT if abs(e["x"] - p[0]) < .12 and abs(e["y"] - p[1]) < .12]: e["x"], e["y"] = round(float(e["x"] + q[0] - p[0]), 2), round(float(e["y"] + q[1] - p[1]), 2)
+    print(moved, "things moved out of a street,", gone, "left out")
 
 
 def walls():
@@ -537,7 +613,7 @@ def planters():
 
 
 def main():
-    osm_things(); furniture(); bicycles(); cafes(); planters(); wires = [(a, b, "span") for a, b in signals()]; signs(); streets(); lamps(); banners(); wires += poles(); sport(); stairs(); parking(); verge(); clutter(); walls(); footings()
+    osm_things(); furniture(); bicycles(); cafes(); planters(); wires = [(a, b, "span") for a, b in signals()]; signs(); streets(); lamps(); banners(); wires += poles(); sport(); stairs(); lot_lights(); parking(); verge(); clutter(); offstreet(); walls(); footings()
     for o in OUT:
         for k, v in list(o.items()):
             if isinstance(v, (np.floating, np.integer)): o[k] = v.item()

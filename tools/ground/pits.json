@@ -1,0 +1,5 @@
+{"note": "Rings handed over by building modellers before their model carries them (meta.pits). ring: campus metres x east, y north; z: metres above 280, or null = 2 m under the ground; open: nothing of the ground is drawn inside.",
+ "pits": [
+  {"slug": "administration", "open": true, "z": null, "ring": [[-94.45, -84.01], [-96.44, -81.15], [-97.98, -82.22], [-95.99, -85.08]]},
+  {"slug": "administration", "open": true, "z": null, "ring": [[-114.08, -55.76], [-116.07, -52.90], [-117.61, -53.98], [-115.63, -56.83]]}
+ ]}

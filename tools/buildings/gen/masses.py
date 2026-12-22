@@ -144,6 +144,16 @@ def touching(ring, others):
     return out
 
 
+def joint(a, b):
+    """Do two pitched pieces rise towards the edge between them?"""
+    ga = [a["ring"][[i, (i + 1) % len(a["ring"])]] for i in a["gables"]]; gb = [b["ring"][[i, (i + 1) % len(b["ring"])]] for i in b["gables"]]
+    for p in ga:
+        for q in gb:
+            d = p[1] - p[0]; L = np.hypot(*d); d = d / L; o = np.abs((q - p[0]) @ np.array([d[1], -d[0]])); t = np.sort((q - p[0]) @ d)
+            if o.max() < .3 and min(t[1], L) - max(t[0], 0) > .5 * L: return True
+    return False
+
+
 def tree(ring, P, z, most=7, gain=(2.5, .033)):
     """Cut the outline into parts as long as that pays. gain: square metres times metres of error that a cut must save (fixed, per square metre)."""
     A = Polygon(ring).area; dens = max(len(z) / max(A, 1), .3)
@@ -188,7 +198,8 @@ def tree(ring, P, z, most=7, gain=(2.5, .033)):
                 tried.add(key); g = Polygon(a["ring"]).buffer(.03, join_style="mitre").union(Polygon(b["ring"]).buffer(.03, join_style="mitre")).buffer(-.03, join_style="mitre")
                 if g.geom_type != "Polygon" or any(Polygon(h).area > .5 for h in g.interiors): continue
                 r = tidy(np.array(g.exterior.coords), .1); w = leaf(r, [q["ring"] for q in L if q is not a and q is not b])
-                if w and w["err"] * w["n"] < a["err"] * a["n"] + b["err"] * b["n"] + .6 * gain[0] + .3 * gain[1] * w["n"]: L = [q for q in L if q is not a and q is not b] + [w]; done = False; break
+                half = a["kind"] == b["kind"] == "pitched" and joint(a, b)  # two lean-to halves of one saddle roof: only a big step in height is worth a wall between them
+                if w and w["err"] * w["n"] < a["err"] * a["n"] + b["err"] * b["n"] + (.6 * gain[0] + .3 * gain[1] * w["n"]) * (6 if half and abs(a["z"] - b["z"]) < 1.2 else 1): L = [q for q in L if q is not a and q is not b] + [w]; done = False; break
             if not done: break
     return L
 

@@ -7,7 +7,7 @@ import { USE_NAMES } from './uses.ts';
  */
 type RGB = [number, number, number];
 interface Style { /** Metres; a negative width is the pier between two windows. */ w: number; h: number; sill: number; reveal: number; panes: [number, number]; /** Width of the frame and of the muntins. */ frame: number; bar: number; /** Casing round the opening. */ trim: number; trimColour: RGB; frameColour: RGB; /** null = an open hole, as in parking decks. */ use: string | null; /** Bays per room. */ room: number; tinted?: number; /** Height of the string course above the ground floor. */ course?: number }
-const WHITE: RGB = [0.635, 0.626, 0.6], CREAM: RGB = [0.585, 0.532, 0.435], BRONZE: RGB = [0.05, 0.043, 0.037], ALU: RGB = [0.42, 0.43, 0.44], STONE: RGB = [0.56, 0.5, 0.41];
+const WHITE: RGB = [0.575, 0.567, 0.545], CREAM: RGB = [0.545, 0.495, 0.405], BRONZE: RGB = [0.05, 0.043, 0.037], ALU: RGB = [0.42, 0.43, 0.44], STONE: RGB = [0.56, 0.5, 0.41];
 /** Same order as in massing.py. */
 export const STYLES: Style[] = [
   /* house   */ { w: 0.96, h: 1.45, sill: 0.82, reveal: 0.07, panes: [3, 4], frame: 0.055, bar: 0.02, trim: 0.09, trimColour: WHITE, frameColour: WHITE, use: 'house', room: 2 },
@@ -29,7 +29,7 @@ const LIST = (f: (s: Style) => number) => `float[ ${STYLES.length} ]( ${STYLES.m
 export const FACADE_VARYINGS = 'flat varying vec4 vBFac;\n'; // width of a bay, height of a storey, first row of windows + 4 | rows << 4, style
 export const FACADE_PARS = /* glsl */ `
 uniform vec4 uBFacade[ ${STYLES.length * 4} ]; const float bTinted[ ${STYLES.length} ] = ${LIST((s) => s.tinted ?? 0)}, bCourse[ ${STYLES.length} ] = ${LIST((s) => s.course ?? 0)};
-float bWin = 0.0, bVoid = 0.0; // share of the pixel that is glass, that is an open hole
+float bWin = 0.0, bVoid = 0.0, bRun = 0.5; // share of the pixel that is glass, that is an open hole
 
 /** Share of a pixel of width fw at x that is covered by stripes [a, a + w) repeating every p. */
 float bStripe( float x, float fw, float p, float a, float w ) { vec2 e = ( x + vec2( 0.5, - 0.5 ) * fw - a ) / p, i = floor( e ); i = i * w + min( ( e - i ) * p, w ); return ( i.x - i.y ) / fw; }
@@ -54,8 +54,8 @@ void bFacade( inout vec3 col, inout float rough, inout float metal, inout vec3 n
 	if ( C.w > 0.0 ) { float t = bStripe( p.x, fw.x, bay, o.x - C.w, w + 2.0 * C.w ) * bStripe( p.y, fw.y, st, o.y - C.w * 1.2, h + 2.2 * C.w ) * range - cover; col = mix( col, C.rgb * ( 0.9 + 0.2 * vBEm.z ), clamp( t, 0.0, 1.0 ) ); rough = mix( rough, 0.6, t ); }
 	vec2 cell = floor( p / vec2( bay, st ) ), f = p - cell * vec2( bay, st ) - o;
 	if ( range > 0.5 && f.y < 0.0 && A.z > 0.3 ) {   // what the rain washes off the sill runs down below it, most at both ends
-		float len = 0.35 + 0.9 * emHash12( cell + 0.7 ), end = min( abs( f.x + 0.02 ), abs( f.x - w - 0.02 ) ), r = ( 0.35 + 0.65 * smoothstep( 0.16, 0.0, end ) ) * smoothstep( - 0.12, 0.04, min( f.x, w - f.x ) );
-		col *= 1.0 - vec3( 0.17, 0.18, 0.195 ) * r * smoothstep( - len, - 0.04, f.y + C.w * 1.2 ) * smoothstep( 0.15, 0.7, emNoise( vec2( f.x * 27.0 + cell.x * 7.0, p.y * 0.9 ) ) );
+		float len = 0.35 + 0.9 * fract( cell.x * 0.37 + cell.y * 0.71 + vBEm.z ), end = min( abs( f.x + 0.02 ), abs( f.x - w - 0.02 ) ), r = ( 0.35 + 0.65 * smoothstep( 0.16, 0.0, end ) ) * smoothstep( - 0.12, 0.04, min( f.x, w - f.x ) );
+		col *= 1.0 - vec3( 0.17, 0.18, 0.195 ) * r * smoothstep( - len, - 0.04, f.y + C.w * 1.2 ) * ( 0.3 + 0.9 * smoothstep( 0.25, 0.75, bRun ) );
 	}
 	if ( cover < 0.004 ) return;
 	vec3 V = normalize( vViewPosition ); vec2 size = vec2( w, h );
@@ -71,12 +71,12 @@ void bFacade( inout vec3 col, inout float rough, inout float metal, inout vec3 n
 	if ( D.w < 0.0 ) { bVoid = cover * glass; col = mix( mix( col, jamb, reveal ), vec3( 0.012 ), bVoid ); return; }
 	bWin = cover * glass * ( 1.0 - frame ); col = mix( mix( col, jamb, reveal ), D.rgb, cover * glass * frame ); rough = mix( rough, 0.45, cover * frame );
 	float use = floor( D.w ), per = floor( fract( D.w ) * 10.0 + 0.5 ), k = floor( cell.x / per ), wallId = floor( ( vBUv.x + 4.0 ) / 64.0 ); vec2 pc = floor( g / pane );
-	float t1 = emHash12( vec2( wallId * 3.7 + cell.x * 4.0 + pc.x, cell.y * 5.0 + pc.y ) ), t2 = fract( t1 * 57.31 ); vec2 local = fract( g / pane ) - 0.5;
+	vec4 hs = bCorner( vec4( wallId * 3.7 + cell.x * 4.0 + pc.x, wallId * 7.3 + k, wallId + cell.x * 1.7, 0.0 ), vec4( cell.y * 5.0 + pc.y, cell.y * 3.1 + vBFac.w, cell.y * 9.1, 0.0 ) ); float t1 = hs.x, t2 = fract( t1 * 57.31 ); vec2 local = fract( g / pane ) - 0.5;
 	n = normalize( n + ( T * ( ( t1 - 0.5 ) * 0.012 + local.x * ( t2 - 0.4 ) * 0.014 ) + up * ( ( t2 - 0.5 ) * 0.012 + local.y * ( t1 - 0.4 ) * 0.014 ) ) * bWin );
 	vec3 dust = vec3( 0.022, 0.021, 0.019 ) * ( 1.0 + 2.2 * smoothstep( - 0.15, - 0.5, local.y ) * ( 0.4 + t2 ) ); col = mix( col, dust, bWin ); rough = mix( rough, 0.05, bWin ); metal *= 1.0 - cover;
 	float tinted = bTinted[ k0 ]; gF0 = 0.085 + 0.08 * tinted; gClear = mix( gClear, vec3( 0.34, 0.38, 0.39 ), tinted );
 	gUv = vec4( p.x - ( k + 0.5 ) * per * bay, p.y - cell.y * st, max( st - 0.4, 2.3 ), o.y + h ); gRoom = vec2( per * bay, pc.x + 4.0 * pc.y ); gT = normalize( vec3( nW.z, 0.0, - nW.x ) );
-	gEm = vec4( 0.0, use, floor( emHash12( vec2( wallId * 7.3 + k, cell.y * 3.1 + vBFac.w ) ) * 255.0 ), floor( emHash12( vec2( wallId + cell.x * 1.7, cell.y * 9.1 ) ) * 255.0 ) );
+	gEm = vec4( 0.0, use, floor( hs.y * 255.0 ), floor( hs.z * 255.0 ) );
 }
 `;
 /** In lights_fragment_maps, in place of the core's mix of sky and bounce. */

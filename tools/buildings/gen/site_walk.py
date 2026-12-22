@@ -52,9 +52,11 @@ def smooth(q, n=2):
 
 def ribbon(g, q, w, mat):
     """Slab of width w along campus points, laid on the terrain."""
-    b = g.b; ln = LineString(q); n = max(2, int(ln.length / .6) + 1); C = np.array([ln.interpolate(t).coords[0] for t in np.linspace(0, ln.length, n)]); T = np.gradient(C, axis=0); T /= np.maximum(np.hypot(*T.T), 1e-9)[:, None]; N = np.c_[-T[:, 1], T[:, 0]]
-    cols = [C + N * w * k for k in (.5, .17, -.17, -.5)]; H = np.array([survey.ground_height(*c.T) for c in cols]); H = np.maximum(H, np.array([H[1], H[1], H[2], H[2]]) - .03) + .028; L = [np.c_[b.local(c), h] for c, h in zip(cols, H)]
-    b.grid(np.stack(L, 0), mat, lod=MID); d = [0, 0, .12]; b.grid(np.stack([L[0], L[0] - d], 0), mat, lod=FINE, flip=True); b.grid(np.stack([L[3], L[3] - d], 0), mat, lod=FINE)
+    b = g.b; ln = LineString(q); n = max(2, int(ln.length / .4) + 1); C = np.array([ln.interpolate(t).coords[0] for t in np.linspace(0, ln.length, n)]); T = np.gradient(C, axis=0); T /= np.maximum(np.hypot(*T.T), 1e-9)[:, None]; N = np.c_[-T[:, 1], T[:, 0]]
+    ks = (.5, .25, 0, -.25, -.5); cols = [C + N * w * k for k in ks]; H = np.array([survey.ground_height(*c.T) for c in cols])
+    for k in range(5): H[k] = np.max([H[k]] + [survey.ground_height(*(C + N * w * (ks[k] + a) + T * s).T) for a in (-.2, -.1, 0, .1, .2) for s in (-.5, -.25, 0, .25, .5)], 0)  # the terrain must not look through between the corners
+    H += .028; L = [np.c_[b.local(c), h] for c, h in zip(cols, H)]; b.grid(np.stack(L, 0), mat, lod=MID); d = [0, 0, .16]; b.grid(np.stack([L[0], L[0] - d], 0), mat, lod=FINE, flip=True); b.grid(np.stack([L[4], L[4] - d], 0), mat, lod=FINE)
+    r = np.unique(np.linspace(0, n - 1, max(2, int(ln.length / 2.4) + 1)).round().astype(int)); top = np.array([H[:, max(0, i - 4):i + 5].max() for i in r]) + .05; b.grid(np.stack([np.c_[L[0][r, :2], top], np.c_[L[4][r, :2], top]], 0), mat, lod=(2,))
     r = Polygon(np.vstack([cols[0], cols[3][::-1]])).buffer(0); g.paved_now.append(r); g.b.paving.append(np.round(np.vstack([cols[0], cols[3][::-1]]), 2).tolist())
 
 

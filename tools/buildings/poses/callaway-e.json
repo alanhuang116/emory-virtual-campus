@@ -1,0 +1,40 @@
+{
+ "photos": {
+  ".cache/shots/callaway-e/z/u_tour_8559_Callaway_Memorial_Center.jpg": {
+   "x": 51.0187,
+   "y": 74.86468,
+   "h": 0.50021,
+   "head": -91.0126,
+   "pitch": 5.28253,
+   "roll": 0.18764,
+   "fov": 42.57215,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 3000,
+   "hpx": 2000,
+   "rms": 3.16
+  },
+  ".cache/shots/callaway-e/z/u_film_mc_callaway_exterior_01.jpg": {
+   "x": 47.79404,
+   "y": 71.65056,
+   "h": 0.86882,
+   "head": -84.49771,
+   "pitch": -0.20373,
+   "roll": 1.94101,
+   "fov": 56.69775,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 1200,
+   "hpx": 800,
+   "rms": 1.06
+  }
+ },
+ "frame": [
+  13.0,
+  71.0,
+  36.15,
+  0.0
+ ]
+}

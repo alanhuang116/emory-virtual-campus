@@ -81,6 +81,8 @@ export interface Actor {
   goTo(x: number, z: number, o?: { speed?: number; heading?: number }): Promise<boolean>;
   face(to: 'player' | Spot3 | null): void;
   sit(seat: { x: number; y: number; z: number; heading: number } | 'lawn' | null): void;
+  /** On a seat that moves, as in the shuttle: a live object, read every frame. `helm`: the steering wheel in the driver's hands. */
+  ride?(seat: { x: number; y: number; z: number; heading: number } | null, helm?: { x: number; y: number; z: number; rim: number; lean: number; turn: number }): void;
   release(): void;
 }
 export interface CastSpec { id: string; x: number; z: number; heading?: number; role?: Role; /** One of people.json, to give a part always the same face. */ person?: string; pose?: 'stand' | 'sit' | 'lawn'; bag?: boolean }
@@ -94,6 +96,8 @@ export interface Stage {
   hire(id: number): Actor | null;
   /** The people around react for themselves: look up, wave back, step aside for a bicycle. */
   noticed(what: 'wave' | 'cheer' | 'bell' | 'frisbee' | 'fall', at: Spot3): void;
+  /** Nobody of the crowd sits down or stands about within r of this point: a game is on. r = 0 ends it. */
+  keepFree?(x: number, z: number, r: number): void;
 }
 
 // ---- the player's own body --------------------------------------------------------------------------------------------------------

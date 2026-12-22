@@ -27,7 +27,7 @@ const LOOK: Record<string, Look> = {
   crape: { a: [0.330, 0.115, 0.032], b: [0.345, 0.180, 0.036], c: [0.240, 0.055, 0.028], turn: 1.08, drop: 0.32, winter: 0, gloss: 0.2, trans: 0.65, summer: 0.55, flowers: [ROSE, 0.36, WHITE, 0.62, PINK] },
   cherry: { a: [0.330, 0.170, 0.040], b: [0.265, 0.100, 0.034], c: [0.205, 0.165, 0.038], turn: 1.18, drop: 0.5, winter: 0, gloss: 0.12, trans: 0.7, spring: 0.92, flowers: [BLUSH, 0.6, WHITE, 0.8, PINK] },
   magnolia: { ...EVER, gloss: 0.95, trans: 0.12 }, holly: { ...EVER, gloss: 0.85, trans: 0.12 }, pine: { ...EVER, green: [0.70, 0.90, 0.82], gloss: 0.30, trans: 0.35 }, cedar: { ...EVER, gloss: 0.10, trans: 0.2 },
-  box: { ...EVER, gloss: 0.4, trans: 0.3 }, laurel: { ...EVER, gloss: 0.8, trans: 0.25 }, liriope: { ...EVER, gloss: 0.3, trans: 0.45 }, ivy: { ...EVER, gloss: 0.4, trans: 0.3 },
+  box: { ...EVER, green: [1.22, 1.20, 0.92], gloss: 0.16, trans: 0.36 }, dwarf: { ...EVER, green: [1.20, 1.16, 0.95], gloss: 0.12, trans: 0.36 }, laurel: { ...EVER, green: [1.10, 1.10, 0.95], gloss: 0.5, trans: 0.28 }, ivy: { ...EVER, gloss: 0.4, trans: 0.3 },
   azalea: { ...EVER, a: [0.10, 0.075, 0.03], turn: 0.4, gloss: 0.2, trans: 0.45, spring: 0.93, flowers: [WHITE, 0.30, ROSE, 0.62, CORAL] },
 };
 const COLS = 12;

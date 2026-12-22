@@ -78,12 +78,21 @@ async function materialSource(assets: Assets): Promise<((id: number, name: strin
 
 const names: { id: number; name: string }[] = await (await fetch(new URL('../tools/buildings/materials.json', import.meta.url))).json(); const nameOf = new Map(names.map((m) => [m.id, m.name]));
 
+/** Farther stages of ordinary buildings carry no texture coordinates (u = -16384, v = -32): metres along and across the face, like the game's shader. */
+function ownUv(uv: Float32Array, p: Float32Array, n: Float32Array): Float32Array {
+  for (let i = 0; i < uv.length / 2; i++) {
+    if (uv[i * 2] > -16383) continue; const [x, y, w] = [n[i * 3], n[i * 3 + 1], n[i * 3 + 2]], l = Math.hypot(x, w), t = Math.abs(y) > 0.985 || l < 1e-6 ? [1, 0, 0] : [w / l, 0, -x / l], b = [y * t[2] - w * t[1], w * t[0] - x * t[2], x * t[1] - y * t[0]];
+    uv[i * 2] = p[i * 3] * t[0] + p[i * 3 + 1] * t[1] + p[i * 3 + 2] * t[2]; uv[i * 2 + 1] = p[i * 3] * b[0] + p[i * 3 + 1] * b[1] + p[i * 3 + 2] * b[2];
+  }
+  return uv;
+}
 function toMesh(z: Npz, l: number, mats: (id: number, name: string) => THREE.Material): THREE.Mesh {
+  const name = `lod${l}`; if (!z[`pos${l}`]) l = 2; // buildings with a single farther stage
   const g = new THREE.BufferGeometry(), idx = z[`idx${l}`].data as Uint32Array, em = z[`em${l}`].data as Uint8Array;
-  g.setAttribute('position', new THREE.BufferAttribute(z[`pos${l}`].data as Float32Array, 3)); g.setAttribute('normal', new THREE.BufferAttribute(z[`nrm${l}`].data as Float32Array, 3)); g.setAttribute('uv', new THREE.BufferAttribute(z[`uv${l}`].data as Float32Array, 2)); g.setAttribute('em', new THREE.BufferAttribute(em, 4, true));
+  g.setAttribute('position', new THREE.BufferAttribute(z[`pos${l}`].data as Float32Array, 3)); g.setAttribute('normal', new THREE.BufferAttribute(z[`nrm${l}`].data as Float32Array, 3)); g.setAttribute('uv', new THREE.BufferAttribute(ownUv(z[`uv${l}`].data as Float32Array, z[`pos${l}`].data as Float32Array, z[`nrm${l}`].data as Float32Array), 2)); g.setAttribute('em', new THREE.BufferAttribute(em, 4, true));
   const by = new Map<number, number[]>(); for (let i = 0; i < idx.length; i += 3) { const m = em[idx[i] * 4]; let a = by.get(m); if (!a) by.set(m, (a = [])); a.push(idx[i], idx[i + 1], idx[i + 2]); }
   const all: number[] = [], list: THREE.Material[] = []; for (const [m, a] of by) { g.addGroup(all.length, a.length, list.length); list.push(mats(m, nameOf.get(m) ?? '?')); for (const v of a) all.push(v); }
-  g.setIndex(all); const o = new THREE.Mesh(g, list); o.castShadow = o.receiveShadow = true; o.name = `lod${l}`; return o;
+  g.setIndex(all); const o = new THREE.Mesh(g, list); o.castShadow = o.receiveShadow = true; o.name = name; return o;
 }
 
 // Flat colours of the ground classes in public/assets/world/world.json (lawn, concrete walk, brick, asphalt, mulch, leaf litter, gravel, stone, deck, turf, track, water, metal, garden, golf, sports, clay, sand, court, kerb, meadow, creek).
@@ -96,14 +105,22 @@ async function groundMap(cx: number, cz: number, half: number): Promise<THREE.Da
   const t = new THREE.DataTexture(px, n, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
-interface Pit { ring: [number, number][]; z: number }
+interface Pit { ring: [number, number][]; z: number; open?: boolean }
 const within = (r: [number, number][], x: number, y: number): boolean => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > y !== r[j][1] > y && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 
-/** pits: places under a building (campus outline) where the ground has to lie lower than the drawn terrain, for example the lowest floor of a parking deck. */
+/** pits: places under a building (campus outline) where the ground has to lie lower than the drawn terrain, for example the lowest floor of a parking deck; open ones (stairs to a basement) are cut out, the model draws what is in them. */
 function terrainPatch(t: TerrainData, cx: number, cz: number, half: number, map: THREE.Texture | null, pits: Pit[] = []): THREE.Mesh {
   const n = half * 2, x0 = Math.round(cx) - half, z0 = Math.round(cz) - half, g = new THREE.PlaneGeometry(n, n, n, n).rotateX(-Math.PI / 2), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i) + x0 + half, z = p.getZ(i) + z0 + half; let y = t.height(x, z); for (const q of pits) if (y > q.z && within(q.ring, x, -z)) y = q.z; p.setXYZ(i, x, y, z); }
-  g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: map ? 0xffffff : 0x66753f, map, roughness: 1 })); m.receiveShadow = true; m.name = 'ground'; return m;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i) + x0 + half, z = p.getZ(i) + z0 + half; let y = t.height(x, z); for (const q of pits) if (!q.open && y > q.z && within(q.ring, x, -z)) y = q.z; p.setXYZ(i, x, y, z); }
+  const mat = new THREE.MeshStandardMaterial({ color: map ? 0xffffff : 0x66753f, map, roughness: 1 }), cut = pits.filter((q) => q.open).flatMap((q) => q.ring.map((a, i) => new THREE.Vector4(...a, ...q.ring[(i + 1) % q.ring.length])));
+  if (cut.length) {
+    mat.customProgramCacheKey = () => `pits${cut.length}`;
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.uPit = { value: cut }; s.vertexShader = `varying vec2 vCampus;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCampus = vec2( position.x, - position.z );')}`;
+      s.fragmentShader = `uniform vec4 uPit[${cut.length}]; varying vec2 vCampus;\n${s.fragmentShader.replace('void main() {', `void main() { bool hole = false; for ( int i = 0; i < ${cut.length}; i ++ ) { vec4 e = uPit[ i ]; if ( ( e.y > vCampus.y ) != ( e.w > vCampus.y ) && vCampus.x < ( e.z - e.x ) * ( vCampus.y - e.y ) / ( e.w - e.y ) + e.x ) hole = ! hole; } if ( hole ) discard;`)}`;
+    };
+  }
+  g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'ground'; return m;
 }
 
 const stage = createStage({ ground: false }); const { scene, camera, controls } = stage; const info = document.getElementById('info')!;

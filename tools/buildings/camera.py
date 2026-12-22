@@ -4,7 +4,11 @@
     python tools/buildings/camera.py "g-*-eagle-row-*" 25/10/1.1x --sheet 4 --out .cache/shots/row      a contact sheet of many buildings (wildcards or a list with commas)
 
 A view is az/el/dist[/x/y/z[/fov]] in the frame of the building: az 0 = in front of it, 90 = at its right side, 180 = behind; el = degrees above
-the horizon; dist = metres from the target (1.2x: so many times the size of the building); x/y/z = target in local coordinates (default: the middle of the building); fov vertical in degrees."""
+the horizon; dist = metres from the target (1.2x: so many times the size of the building); x/y/z = target in local coordinates (default: the middle of the building); fov vertical in degrees.
+
+What a visitor sees (eyes 1.65 m above the drawn ground):
+    @az/dist/x/y/z[/fov[/floor]]     looking at a point of the building; floor: height of a terrace you stand on
+    d0/az/dist[/fov[/floor]]         the first door (main doors come first), az degrees beside its axis; a wildcard for the slugs gives the entrances of many buildings on one sheet"""
 from __future__ import annotations
 import argparse, json, os, subprocess, sys, tempfile
 import numpy as np
@@ -53,12 +57,26 @@ def load(slug):
 
 
 def view(spec, meta, w=1600, h=900):
-    """Camera from az/el/dist/x/y/z/fov in the building frame."""
+    """Camera from az/el/dist/x/y/z/fov in the building frame, or one of the two views at eye level."""
+    if isinstance(spec, str) and spec[:1] in "@d": return eye(spec, meta, w, h)
     b = meta["bbox"]; v = [float(q) if q[-1:] != "x" else float(q[:-1]) * max(b[3] - b[0], b[5] - b[2], 1.8 * (b[4] - b[1])) for q in spec.split("/")] if isinstance(spec, str) else list(spec); a = np.radians(meta["angle"]); R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); o = np.array(meta["origin"]); b = meta["bbox"]
     if len(v) >= 6: t = np.r_[np.array(v[3:5]) @ R + o, v[5] + meta["datum"]]
     else: t = np.array([(b[0] + b[3]) / 2, -(b[2] + b[5]) / 2, (b[1] + b[4]) / 2])
     az, el = np.radians(v[0]), np.radians(v[1]); d = np.array([np.sin(az) * np.cos(el), -np.cos(az) * np.cos(el)]) @ R; p = t + np.r_[d, np.sin(el)] * v[2]; f = t - p
     return Camera(*p, np.degrees(np.arctan2(f[0], f[1])) % 360, np.degrees(np.arcsin(f[2] / np.linalg.norm(f))), 0, v[6] if len(v) > 6 else 40, w, h)
+
+
+def eye(spec, meta, w, h):
+    """Camera of a visitor who stands on the drawn ground."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import survey
+    v = [float(q) for q in spec[1:].split("/")]; a = np.radians(meta["angle"]); R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
+    if spec[0] == "d":
+        D = meta["doors"]
+        if not D: return view("20/8/1.2x", meta, w, h)
+        d = D[min(int(v[0]), len(D) - 1)]; t = np.array([d["x"], -d["z"]]); head = np.radians(d["heading"] - v[1]); o = np.array([np.sin(head), np.cos(head)]); dist, rest, z = v[2], v[3:], d["y"] + 1.9
+    else: t = np.array(v[2:4]) @ R + np.array(meta["origin"]); k = np.radians(v[0]); o = np.array([np.sin(k), -np.cos(k)]) @ R; dist, rest, z = v[1], v[5:], v[4] + meta["datum"]
+    p = t + o * dist; g = rest[1] if len(rest) > 1 else float(survey.ground_height(*p)); e = g + 1.65; f = np.r_[t - p, z - e]
+    return Camera(*p, e, np.degrees(np.arctan2(f[0], f[1])) % 360, np.degrees(np.arctan2(f[2], np.hypot(f[0], f[1]))), 0, rest[0] if rest else 55, w, h)
 
 
 def shoot(slug, cams, outs, size=(1600, 900), lod=0, extra=""):

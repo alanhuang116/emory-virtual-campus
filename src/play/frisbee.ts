@@ -12,7 +12,7 @@ import type { Pastime } from './play.ts';
 /** What the game needs from its neighbours. Without a disc or without people nobody plays. */
 export interface FrisbeeDeps {
   player: PlayerSystem; interact: InteractSystem; props?: { disc?(): THREE.Object3D; release?(o: THREE.Object3D): void };
-  crowd?: Partial<Pick<Stage, 'cast' | 'noticed'>> & { around?(x: number, y: number, z: number, r: number, out: Float32Array): number };
+  crowd?: Partial<Pick<Stage, 'cast' | 'noticed'>> & { around?(x: number, y: number, z: number, r: number, out: Float32Array): number; /** Nobody settles there; r = 0 gives it back. */ keepFree?(x: number, z: number, r: number): void };
   /** Where a lawn is wanted; the open part of the Quad in front of the start. */ at?: { x: number; z: number };
 }
 
@@ -24,6 +24,7 @@ const HINTS = [{ key: 'A D', text: T.bend }, { key: 'G', text: T.stop }];
 /** Metres: the ring of three, the ring with the visitor; where people come, and where the game ends because nobody is there to see it. */
 const RING = 8, ROUND = 8.5, NEAR = 150, FAR = 190;
 /** From the middle of the game to where the visitor has plainly walked away. */ const GONE = 27;
+/** A student takes the disc this far in front of him, and reaches for it instead of walking when his place is no farther off. */ const ARM = 0.47, STAY = 0.5;
 /** A disc is held flat in a hand whose thumb points up, and by its rim beside the leg in one that hangs: its middle in the hand's own frame. */
 const FLAT = new THREE.Vector3(0.012, 0.03, 0.115), DOWN = new THREE.Vector3(0, 0.105, 0.02);
 const UP = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), P = new THREE.Vector3(), N = new THREE.Vector3(), C = new THREE.Vector3(), Q = new THREE.Quaternion(), Q1 = new THREE.Quaternion(), AROUND = new Float32Array(48 * 4);
@@ -91,13 +92,13 @@ export class FrisbeeSystem implements GameSystem, Pastime {
   private begin(): void {
     const { crowd, props } = this.d, l = this.lawn!, p = this.ctx.player.position; this.base = Math.atan2(p.x - l.x, l.z - p.z); // the triangle is open to where the visitor comes from
     for (let i = 0; i < 3; i++) { const a = this.base + ((i * 2 + 1) * Math.PI) / 3, x = l.x + Math.sin(a) * RING, z = l.z - Math.cos(a) * RING; this.mates.push(new Mate(crowd!.cast!({ id: `frisbee-${i + 1}`, x, z, heading: headingTo(x, z, l.x, l.z), role: 'student', bag: false }), l)); }
-    this.object ??= props!.disc!(); this.ctx.scene.add(this.object); this.has = null; this.give(this.mates[1]); this.near = 0; this.invited = false; const y = this.ctx.world.groundHeight(l.x, l.z) + 2.2; this.marks = [{ id: 'frisbee', kind: 'frisbee', at: { x: l.x, y, z: l.z }, name: T.name }];
+    this.object ??= props!.disc!(); this.ctx.scene.add(this.object); this.has = null; this.give(this.mates[1]); this.near = 0; this.invited = false; const y = this.ctx.world.groundHeight(l.x, l.z) + 2.2; this.marks = [{ id: 'frisbee', kind: 'frisbee', at: { x: l.x, y, z: l.z }, name: T.name }]; crowd!.keepFree?.(l.x, l.z, RING + 4); this.draw(0);
   }
-  private end(): void { for (const m of this.mates) { m.actor.face(null); m.actor.release(); } this.mates.length = 0; this.has = this.to = this.by = this.meet = this.mine = this.lifting = this.runner = null; this.phase = 'hold'; const o = this.object; if (o) { o.removeFromParent(); if (this.d.props?.release) { this.d.props.release(o); this.object = null; } } this.arc.hide(); this.marks = []; }
+  private end(): void { const l = this.lawn; if (l) this.d.crowd?.keepFree?.(l.x, l.z, 0); for (const m of this.mates) { m.actor.face(null); m.actor.release(); } this.mates.length = 0; this.has = this.to = this.by = this.meet = this.mine = this.lifting = this.runner = null; this.phase = 'hold'; const o = this.object; if (o) { o.removeFromParent(); if (this.d.props?.release) { this.d.props.release(o); this.object = null; } } this.arc.hide(); this.marks = []; }
   private join(): void { if (!this.mates.length) return; this.joined = this.first = true; this.pushed = this.now; this.keen = 1; this.poked = false; this.leaving = false; this.row = 0; this.pressed = 0; this.d.interact.only = this.use; this.slow = 1; this.place = 0; this.tell(); const h = this.has instanceof Mate ? this.has : this.closest(); if (this.phase === 'hold' && h) { void h.actor.move('nod'); this.wait = Math.max(this.wait, this.s + 0.9); this.to = null; } }
   /** `cut`: at once, he is somewhere else already. */
   private leave(cut = false): void {
-    const { player, interact } = this.d; if (this.has === 'me') { if (cut) this.give(this.mates[0]); else this.drop(); } this.joined = this.leaving = false; this.aims = -1; this.mine = null; if (this.lifting?.who === 'me') this.lifting = null; if (this.to === 'me') this.to = null; if (interact.only === this.use) interact.only = null; player.aim(false); player.carry(null); this.arc.hide(); this.row = 0; this.place = 0; this.tell();
+    const { player, interact } = this.d; if (this.has === 'me') { if (cut) this.give(this.mates[0]); else this.drop(); } this.joined = this.leaving = this.drawn = false; this.aims = -1; this.mine = null; if (this.lifting?.who === 'me') this.lifting = null; if (this.to === 'me') this.to = null; if (interact.only === this.use) interact.only = null; player.aim(false); player.carry(null); this.arc.hide(); this.row = 0; this.place = 0; this.tell();
   }
   /** It slips out of his hand and falls into the grass. */
   private drop(): void { const t = this.t; this.hand('me', P, Q); t.x = P.x; t.y = Math.max(P.y, this.ctx.player.position.y + 0.4); t.z = P.z; t.yaw = this.d.player.facingYaw; t.climb = 0; t.speed = 1.6; t.nose = 0.1; t.bank = 0; t.spin = 8; this.launch('me', null); this.meet = null; }
@@ -150,13 +151,13 @@ export class FrisbeeSystem implements GameSystem, Pastime {
   private launch(by: Who, to: Who | null): void {
     this.disc.launch(this.t, this.ctx.env.wind); this.phase = 'air'; this.s = 0; this.acc = 0; this.has = null; this.by = by; this.to = to; this.mine = null; this.pressed = 0; this.over = 0.1; this.ctx.events.emit('disc:throw', { position: this.disc.pos, power: clamp(this.t.speed / 21, 0, 1) }); if (to !== 'me') this.plan(); else { this.meet = null; this.first = false; } if (by === 'me') this.d.crowd!.noticed?.('frisbee', this.disc.pos);
   }
-  /** Who can take it out of the air, and where. Early, at the height of the chest and without a sprint is best. */
+  /** Who can take it out of the air, and where: in front of him, at the height of the chest and without a step when that will do, otherwise early and without a sprint. */
   private plan(): void {
     const f = this.disc.flight, w = this.ctx.world; let best: Mate | null = null, tick = 0, bs = 1.25; for (const m of this.mates) { if (m === this.by) continue; for (let i = 36; i < f.count - 1; i += 3) {
-      const o = i * 3, x = f.p[o], z = f.p[o + 2], h = f.p[o + 1] - w.groundHeight(x, z); if (h < 0.45 || h > 2.1) continue; const u = Math.max(0.01, i * TICK - 0.3), run = 0.8 * (u < 1 ? 2.2 * u * u : 2.2 + 4.6 * (u - 1)), need = Math.max(0, m.from(x, z) - 0.5) / run; if (need > 1) continue; const s = need * 0.8 + Math.abs(h - 1.2) * 0.4 + i * TICK * 0.06 - (m === this.to ? 0.35 : 0); if (s < bs) { bs = s; best = m; tick = i; }
+      const o = i * 3, x = f.p[o], z = f.p[o + 2], h = f.p[o + 1] - w.groundHeight(x, z); if (h < 0.45 || h > 2.1) continue; const vx = f.p[o + 3] - x, vz = f.p[o + 5] - z, v = ARM / (Math.hypot(vx, vz) || 1), d = m.from(x + vx * v, z + vz * v), u = Math.max(0.01, i * TICK - 0.3), run = 0.8 * (u < 1 ? 2.2 * u * u : 2.2 + 4.6 * (u - 1)), need = Math.max(0, d - STAY) / run; if (need > 1) continue; const s = need * 0.8 + Math.min(d, 1.5) * 0.4 + Math.abs(h - 1.25) * 0.4 + i * TICK * 0.06 - (m === this.to ? 0.35 : 0); if (s < bs) { bs = s; best = m; tick = i; }
     } } this.meet = null; if (!best) return;
-    const o = tick * 3, at = new THREE.Vector3(f.p[o], f.p[o + 1], f.p[o + 2]), vx = f.p[o + 3] - f.p[o], vz = f.p[o + 5] - f.p[o + 2], v = Math.hypot(vx, vz) || 1, x = at.x + (vx / v) * 0.47, z = at.z + (vz / v) * 0.47; this.meet = { who: best, tick, at, sent: false, drop: this.rnd() < 0.05 };
-    const d = best.from(x, z); best.free(); best.go(x, z, clamp((d / Math.max(0.3, tick * TICK - 0.45)) * 1.3, 1.5, 4.8), headingTo(0, 0, -vx, -vz), this.now);
+    const o = tick * 3, at = new THREE.Vector3(f.p[o], f.p[o + 1], f.p[o + 2]), vx = f.p[o + 3] - f.p[o], vz = f.p[o + 5] - f.p[o + 2], v = ARM / (Math.hypot(vx, vz) || 1); let x = at.x + vx * v, z = at.z + vz * v, d = best.from(x, z); this.meet = { who: best, tick, at, sent: false, drop: this.rnd() < 0.06 && this.row > 3 }; // now and then one slips through the fingers, but not his first
+    if (d < STAY) { x = best.x; z = best.z; d = 0; } best.free(); best.go(x, z, clamp((d / Math.max(0.3, tick * TICK - 0.45)) * 1.3, 1.5, 4.8), headingTo(0, 0, -vx, -vz), this.now);
   }
 
   // ---- in the air and on the ground ------------------------------------------------------------------------------------------------------
@@ -209,20 +210,22 @@ export class FrisbeeSystem implements GameSystem, Pastime {
   /** E is down: the throw is reckoned for every frame and shown; let go, and it goes. */
   private aiming(dt: number, held: boolean, enabled: boolean): void {
     const { player } = this.d; if (this.phase === 'wind') { if (this.s > 1.6) this.sent(); return; } if (this.phase !== 'hold') return; if (this.aims < 0) { this.arc.hide(); return; }
-    if (!enabled) { this.aims = -1; player.aim(false); return; } if (!held) { const tap = this.aims < 0.18; this.aims = -1; if (tap) { player.aim(false); this.toss(); } else this.swing(); return; } this.aims += dt; if (this.aims < 0.18) return; player.aim(true);
+    if (!enabled) { this.aims = -1; this.drawn = false; player.aim(false); return; } if (!held) { const tap = this.aims < 0.18; this.aims = -1; if (tap) { player.aim(false); this.toss(); } else this.swing(); return; } this.aims += dt; if (this.aims < 0.18) return; player.aim(true);
     const { t, ghost } = this, p = this.ctx.player.position, yaw = player.yaw, wind = this.ctx.env.wind, w = this.ctx.world, was = this.target; this.bend = damp(this.bend, clamp(0.08 - player.keys.moveX * 0.55, -0.48, 0.62), 7, dt); let best: Mate | null = null, ba = 0.3; for (const m of this.mates) { const a = Math.abs(wrap(Math.atan2(m.x - p.x, p.z - m.z) - yaw)) - (m === was ? 0.09 : 0); if (a < ba && m.from(p.x, p.z) < 38) { ba = a; best = m; } }
     this.target = best; t.x = p.x + Math.sin(yaw) * 0.62 + Math.cos(yaw) * 0.05; t.y = p.y + 1.38; t.z = p.z - Math.cos(yaw) * 0.62 + Math.sin(yaw) * 0.05; t.bank = this.bend; t.spin = 54;
     if (best) { const d = best.from(p.x, p.z); t.nose = 0.1; t.speed = pace(d) * 1.03; const miss = ghost.aim(t, best.x, best.actor.position.y + 1.25, best.z, wind, best === was); if (best === was && miss > 0.8) ghost.aim(t, best.x, best.actor.position.y + 1.25, best.z, wind); } else { t.nose = 0.04; t.speed = between(9, 21, smooth(0.15, 1.35, this.aims)); t.bank += 0.2 * smooth(13, 21, t.speed); t.yaw = yaw + this.beside; t.climb = clamp(player.pitch * 0.9 + 0.05, -0.12, 0.5); } // level eyes throw it level; a hard throw needs its left side lower to fly straight
     ghost.fly(t, wind, (x, z) => w.groundHeight(x, z)); let to = ghost.count - 1; if (best) { let d = 1e9; for (let i = 6; i < ghost.count; i += 3) { const e = best.from(ghost.p[i * 3], ghost.p[i * 3 + 2]); if (e < d) { d = e; to = i; } } }
     else { const c = this.ctx.camera.position, o = to * 3; this.beside = clamp(this.beside - 0.6 * wrap(Math.atan2(ghost.p[o] - c.x, c.z - ghost.p[o + 2]) - yaw), -0.9, 0.9); } // the next frame puts right what this one misses
-    this.arc.set(ghost, to, !best, w);
+    this.arc.set(ghost, to, !best, w); this.point(); if (!this.drawn) { this.drawn = true; this.wind(); }
   }
+  /** Where the throw is meant to go: the eyes and the shoulder follow it. */
+  private point(): void { const { t, spot } = this, m = this.target; if (m) this.chest(m, spot); else { const p = this.ctx.player.position; spot.set(p.x + Math.sin(t.yaw) * 9, p.y + 1.3 + t.climb * 9, p.z - Math.cos(t.yaw) * 9); } }
+  /** The arm goes back, and stays there as long as he aims; the disc leaves the hand at the moment the hand says so. */
+  private wind(): void { void this.d.player.gesture('throw', this.spot, { hold: () => this.drawn, moment: () => { if (this.phase === 'wind' && this.has === 'me') this.sent(); } }); } private drawn = false;
   /** Without aiming: to the student who is nearest to where he looks. */
   private toss(): void { const p = this.ctx.player.position, yaw = this.d.player.yaw; let best = this.mates[0], ba = 9; for (const m of this.mates) { const a = Math.abs(wrap(Math.atan2(m.x - p.x, p.z - m.z) - yaw)) + m.from(p.x, p.z) * 0.01; if (a < ba) { ba = a; best = m; } } this.target = best; this.bend = 0.1; this.t.bank = 0.1; this.swing(true); }
-  /** The arm goes round; the disc leaves the hand at the moment the hand says so. */
-  private swing(quick = false): void {
-    const { player } = this.d, { t, spot } = this, m = this.target; this.phase = 'wind'; this.s = 0; if (m) this.chest(m, spot); else { const p = this.ctx.player.position; spot.set(p.x + Math.sin(t.yaw) * 9, p.y + 1.3 + t.climb * 9, p.z - Math.cos(t.yaw) * 9); } this.blind = quick; player.aim(false); void player.gesture('throw', spot, { moment: () => { if (this.phase === 'wind' && this.has === 'me') this.sent(); } });
-  } private blind = false;
+  /** The arm goes round. */
+  private swing(quick = false): void { this.phase = 'wind'; this.s = 0; this.point(); this.blind = quick; this.d.player.aim(false); if (this.drawn) this.drawn = false; else this.wind(); } private blind = false;
   private sent(): void {
     const { t } = this, m = this.target, w = this.ctx.world, wind = this.ctx.env.wind; this.hand('me', P, Q); t.x = P.x; t.y = Math.max(P.y, this.ctx.player.position.y + 0.6); t.z = P.z; if (m) { if (this.blind) { t.speed = pace(m.from(t.x, t.z)); t.nose = 0.1; t.spin = 52; } this.ghost.aim(t, m.x, w.groundHeight(m.x, m.z) + 1.25, m.z, wind, false); } this.d.player.carry(null); this.arc.hide(); this.launch('me', m); if (this.leaving) this.leave();
   }

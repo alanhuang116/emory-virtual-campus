@@ -18,6 +18,9 @@ A = 2048            # atlas size; the crowd uses it at half size
 SLOT = {'none': 0, 'top': 1, 'bottom': 2, 'shoes': 3, 'hair': 4, 'accent': 5}
 KIND = {'cloth': 0, 'skin': 1, 'eye': 2, 'mouth': 3, 'hair': 4, 'shoe': 5, 'card': 6, 'lash': 7, 'glass': 8}
 BLINK = 0.62        # radians the shared lid bone turns for a closed eye
+# What a face can do, mixed from the scan's own shapes; stored as offsets per vertex, for the finest level of detail.
+FACE = [('open', {'AA_VI_10_aa': 1}), ('wide', {'AA_VI_11_E': 0.6, 'AA_VI_12_I': 0.5}), ('round', {'AA_VI_13_O': 0.5, 'AA_VI_14_U': 0.6}), ('press', {'AA_VI_01_PP': 1}), ('teeth', {'AA_VI_02_FF': 0.8, 'AA_VI_07_SS': 0.2}),
+        ('smile', {'AK_44_MouthSmileLeft': 1, 'AK_45_MouthSmileRight': 1, 'AK_07_CheekSquintLeft': 0.6, 'AK_08_CheekSquintRight': 0.6}), ('brow', {'AK_03_BrowInnerUp': 0.8, 'AK_04_BrowOuterUpLeft': 0.8, 'AK_05_BrowOuterUpRight': 0.8}), ('frown', {'AK_01_BrowDownLeft': 0.8, 'AK_02_BrowDownRight': 0.8, 'AK_19_EyeSquintLeft': 0.5, 'AK_20_EyeSquintRight': 0.5})]
 
 
 def tex(m, role, kind, mode='RGB'):
@@ -283,6 +286,45 @@ def refine(vt, tri, grp, budget):
     return vt, tri, grp
 
 
+def older(maps, amount, source='Business_Male_07', folds='Male_Adult_13'):
+    """Years: the lines of an older scan (all heads share one face layout), without its brows, lips and stubble."""
+    S = 2048; yy, xx = np.mgrid[0:S, 0:S].astype(np.float32) / S; e = lambda x, y, a, b, soft: np.clip((1 - np.hypot((xx - x) / a, (yy - y) / b)) / soft, 0, 1)
+    mask = e(0.5, 0.285, 0.21, 0.185, 0.35); hole = np.maximum.reduce([e(x, 0.285, 0.036, 0.0135, 0.25) for x in (0.427, 0.573)] + [e(x, 0.2485, 0.052, 0.0135, 0.5) for x in (0.432, 0.568)] + [e(0.5, 0.405, 0.062, 0.021, 0.4), e(0.5, 0.352, 0.036, 0.016, 0.5)]); mask = cv2.GaussianBlur(mask * (1 - hole), (0, 0), 3)
+    Ls = lab(tex(load_mesh(source), 'head', 'color'))[..., 0]; d = cv2.GaussianBlur(Ls, (0, 0), 1.6) - cv2.GaussianBlur(Ls, (0, 0), 20); L = lab(maps['head_color']); L[..., 0] += np.clip(d, -13, 4) * mask * amount * np.clip(L[..., 0] / 60, 0.45, 1); maps['head_color'] = np.clip(cv2.cvtColor(L, cv2.COLOR_LAB2RGB) * 255 + 0.5, 0, 255).astype(np.uint8)
+    n = maps['head_normal'].astype(np.float32) / 127.5 - 1
+    for s, k in ((source, 0.7), (folds, 0.9)): q = tex(load_mesh(s), 'head', 'normal').astype(np.float32) / 127.5 - 1; n[..., :2] += (cv2.GaussianBlur(q[..., :2], (0, 0), 0.8) - cv2.GaussianBlur(q[..., :2], (0, 0), 45)) * (mask * amount * k)[..., None]
+    n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-6; maps['head_normal'] = np.clip(n * 127.5 + 127.5, 0, 255).astype(np.uint8)
+
+
+W709 = np.array([0.2126, 0.7152, 0.0722])
+
+
+def runtime_mask(dat, size=512):
+    """How much of the dye the shader will apply at each texel: skin 0 … plain 0.5 … dyed 1 in one channel, at the size the game loads (see encode.mjs and people.ts)."""
+    m = np.clip(0.5 + 0.5 * dat[..., 1] - 0.5 * dat[..., 2], 0, 1); m = cv2.resize(cv2.resize(m, (size, size), interpolation=cv2.INTER_AREA), m.shape[::-1], interpolation=cv2.INTER_LINEAR); return np.clip((m - 0.53) / 0.44, 0, 1)
+
+
+def lifted(lin, d, lum, stored):
+    """Dark cloth and hair have almost no tonal steps left after compression, so they are stored brighter.  Undo the shader's dye exactly, whatever the mask: dyeing with the
+    natural colour must give back the natural picture, seams, zips and hairline included."""
+    y = lin @ W709; K = np.linspace(0, 1, 1025) ** 2; k = K / stored; t = np.clip((k - 2.6) / 1.8, 0, 1); t = t * t * (3 - 2 * t); F = lum * np.minimum(k, 2.6) * (1 - t) + np.minimum(K, 0.5) * t; F = np.maximum.accumulate(F + 1e-7 * np.arange(len(F))); n = 24
+    out = np.zeros_like(y); lv = np.clip(d, 0, 1) * n; j0 = np.minimum(np.floor(lv).astype(int), n - 1); f = lv - j0
+    for j in range(n + 1):
+        for side, w in ((j0 == j, 1 - f), (j0 == j - 1, f)):
+            if side.any(): out[side] += w[side] * np.interp(y[side], (1 - j / n) * K + j / n * F, K)
+    out = np.minimum(out, 0.6); g = (0.65 * np.clip(d, 0, 1))[..., None]; return np.clip(lin * (out / np.maximum(y, 1e-5))[..., None] * (1 - g) + out[..., None] * g, 0, 1)
+
+
+def figure(P, N, W, q, h):
+    """Heavier or slighter: metres outwards (all, chest, belly, hips, arms, legs, neck) at the places where people differ.  h: height of the person."""
+    k = np.round(P * 5000).astype(np.int64); _, inv = np.unique(k, axis=0, return_inverse=True); inv = inv.ravel(); sn = np.zeros((inv.max() + 1, 3)); np.add.at(sn, inv, N); sn /= np.linalg.norm(sn, axis=1)[:, None] + 1e-9; n = sn[inv]
+    w = lambda *b: sum(W[:, BI[x]] for x in b); y = P[:, 1] / h; bell = lambda c, lo, hi: np.exp(-((y - c) / np.where(y < c, lo, hi)) ** 2); flat = np.array([1, 0.15, 1.0])
+    torso = w('Pelvis', 'Spine', 'Spine1', 'Spine2') + 0.5 * w('L Thigh', 'R Thigh'); g = lambda s: q.get(s, 0.0)
+    a = g('all') * (w('Pelvis', 'Spine1') + 1.1 * w('Spine') + 0.7 * w('Spine2') + 0.55 * w('L UpperArm', 'R UpperArm') + 0.75 * w('L Thigh', 'R Thigh') + 0.35 * w('L Calf', 'R Calf') + 0.25 * w('L Forearm', 'R Forearm') + 0.3 * w('Neck'))
+    a += g('arms') * (w('L UpperArm', 'R UpperArm') + 0.45 * w('L Forearm', 'R Forearm')) + g('legs') * (w('L Thigh', 'R Thigh') + 0.45 * w('L Calf', 'R Calf')) + g('neck') * w('Neck') + g('hips') * torso * bell(0.52, 0.055, 0.05) * (0.55 + 0.45 * np.abs(n[:, 0])) + g('chest') * w('Spine2', 'Spine1') * bell(0.74, 0.07, 0.05) * np.clip(0.4 + n[:, 2], 0, 1)
+    out = P + n * flat * a[:, None]; b = g('belly') * torso * bell(0.585, 0.062, 0.085); front = np.clip(0.25 + 0.75 * n[:, 2], 0, 1); out[:, 2] += b * front; out[:, 0] += b * 0.55 * n[:, 0]; return out
+
+
 def stats(color, sel): p = lab(color)[sel]; lo, hi = np.percentile(p[:, 0], [15, 85]); p = p[(p[:, 0] >= lo) & (p[:, 0] <= hi)]; return p.mean(0), p.std(0) + 0.5
 
 
@@ -293,6 +335,7 @@ def build(p, debug=True):
         for k in ('color', 'normal', 'specular'): maps[f'{role}_{k}'] = tex(src, role, k)
     maps['hair'] = tex(Hm, 'opacity', 'color', 'RGBA'); maps['hair_n'] = tex(Hm, 'opacity', 'normal')
     clean(maps, p.get('clean', []))
+    if p.get('age'): older(maps, p['age'])
     maps['body_color'] = calm_chroma(maps['body_color'])
 
     # --- geometry: triangles of the body from one avatar, head and hair from the other -------------------------------------------------
@@ -311,7 +354,7 @@ def build(p, debug=True):
         HP[:, 0] *= 1 + f * ((q.get('w', 1) - 1) + (q.get('jaw', 1) - 1) * jw); HP[:, 1] += y * (q.get('h', 1) - 1) * f; HP[:, 2] += (HP[:, 2] - e_[2]) * (q.get('d', 1) - 1) * f
     rim = None
     if not same: HP, rim, rim_c, rim_n = fit_neck(HP, Hm['tri_v'][part(Hm, 'head')], Hm['tri_v'][part(Hm, 'head')], Bm['pos'], Bm['tri_v'][part(Bm, 'body')])
-    blink = 0.5 * 0 + morph('AK_09_EyeBlinkLeft') + morph('AK_10_EyeBlinkRight')
+    blink = morph('AK_09_EyeBlinkLeft') + morph('AK_10_EyeBlinkRight'); acts = np.concatenate([sum(w * morph(n) for n, w in d.items()) for _, d in FACE], 1)
     for role, m, P in (('body', Bm, Bm['pos'].astype(np.float64) if not same else HP), ('head', Hm, HP), ('opacity', Hm, HP)):
         s = part(m, role)
         if not s.any(): continue
@@ -370,7 +413,6 @@ def build(p, debug=True):
     if rim is not None: sh = match_seam(maps, body, head, bsk, hsk, rim, rim_c); print('   seam: Lab shift', None if sh is None else np.round(sh, 1))
     Lb = lab(cv2.GaussianBlur(maps['body_color'], (0, 0), 1.2))
     tints = {}; bt = np.zeros((S, S), np.float32); tri_area = 0.5 * np.linalg.norm(np.cross(body['P'][body['tv']][:, 1] - body['P'][body['tv']][:, 0], body['P'][body['tv']][:, 2] - body['P'][body['tv']][:, 0]), axis=1)
-    gain = {}
     for slot in ('top', 'bottom', 'shoes'):
         k = body['slot'] == SLOT[slot]
         if not k.any(): continue
@@ -386,7 +428,7 @@ def build(p, debug=True):
             mk = garment_mask(Lb, reg, rf, o.get('tolL', 34), o.get('tolC', 13 if slot != 'bottom' else 17)); mk = cv2.GaussianBlur(cv2.morphologyEx(mk, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)), (0, 0), 1.2)
         bt = np.maximum(bt, mk); lin = srgb2lin(maps['body_color'][mk > 0.6] / 255.); mean = lin.mean(0); lum = float(mean @ [0.2126, 0.7152, 0.0722]); tints[slot] = {'mean': mean.tolist(), 'lum': lum}
         # very dark cloth has almost no tonal steps left after compression: store it brighter and let the default tint bring it back down
-        if lum < 0.05 and slot != 'shoes': gain[slot] = 0.11 / lum; bt = np.where(mk > 0.02, np.clip((bt - 0.3) / 0.35, 0, 1), bt)
+        if lum < 0.05 and slot != 'shoes': tints[slot]['stored'] = 0.11; bt = np.where(mk > 0.02, np.clip((bt - 0.3) / 0.35, 0, 1), bt)
     ht = np.clip(1 - hsk * 1.35, 0, 1)
     k = raster(head['uv'][(head['kind'] == KIND['mouth']) | (head['kind'] == KIND['eye'])] * S); ht[cv2.dilate(k, np.ones((9, 9), np.uint8)) > 0] = 0; hsk[k > 0] = 0
     hl = srgb2lin(maps['head_color'][(ht > 0.8) & raster(head['uv'] * S).astype(bool)] / 255.)
@@ -399,16 +441,11 @@ def build(p, debug=True):
             n_ = maps['head_normal'].astype(np.float32) / 127.5 - 1; n_[..., 0] -= cv2.Sobel(b_, cv2.CV_32F, 1, 0) * 0.9; n_[..., 1] += cv2.Sobel(b_, cv2.CV_32F, 0, 1) * 0.9; n_ /= np.linalg.norm(n_, axis=-1, keepdims=True); maps['head_normal'] = (n_ * 127.5 + 127.5).astype(np.uint8)
             hl = srgb2lin(maps['head_color'][(ht > 0.8) & raster(head['uv'] * S).astype(bool)] / 255.); m_ = hl.mean(0); hlum = float(m_ @ [0.2126, 0.7152, 0.0722]); tints['hair'] = {'mean': m_.tolist(), 'lum': hlum}
         if hlum < 0.05 and not p.get('scarf'):
-            gn = 0.09 / hlum; tints['hair']['stored'] = 0.09; bright = lambda im, w: np.clip(lin2srgb((lambda l, y: (lambda v: l * (1 - v) + np.minimum((l * 0.35 + y * 0.65) * gn, 0.30) * v)(w * np.clip(1.6 - y / (5 * hlum), 0, 1)))(srgb2lin(im / 255.), (srgb2lin(im / 255.) @ [0.2126, 0.7152, 0.0722])[..., None])) * 255 + 0.5, 0, 255).astype(np.uint8)
-            maps['head_color'] = bright(maps['head_color'], hk[..., None]); ht = np.where(hk > 0, np.maximum(hk, ht), ht)
+            tints['hair']['stored'] = 0.09; ht = np.where(hk > 0, np.maximum(hk, ht), ht)   # the map itself follows when it is in the atlas
             if maps['hair'] is not None and len(parts) > 2:
-                w = np.ones((S, S), np.float32); l_ = parts[2]['kind'] == KIND['lash']
-                if l_.any(): w[cv2.dilate(raster(parts[2]['uv'][l_] * maps['hair'].shape[0], size=maps['hair'].shape[0]), np.ones((9, 9), np.uint8)) > 0 if maps['hair'].shape[0] == S else slice(0, 0)] = 0
-                maps['hair'] = np.dstack([bright(maps['hair'][..., :3], cv2.resize(w, maps['hair'].shape[1::-1])[..., None]), maps['hair'][..., 3]])
-    for slot, gn in gain.items():
-        k = raster(body['uv'][body['slot'] == SLOT[slot]] * S); k = cv2.dilate(k, np.ones((9, 9), np.uint8)).astype(np.float32) * bt
-        lin = srgb2lin(maps['body_color'] / 255.); y = (lin @ [0.2126, 0.7152, 0.0722])[..., None]; grey = lin * 0.35 + y * 0.65
-        maps['body_color'] = np.clip(lin2srgb(lin * (1 - k[..., None]) + np.minimum(grey * gn, 0.55) * k[..., None]) * 255 + 0.5, 0, 255).astype(np.uint8); tints[slot]['stored'] = float(tints[slot]['lum'] * gn)
+                w = np.ones(maps['hair'].shape[:2], np.float32); l_ = parts[2]['kind'] == KIND['lash']
+                if l_.any(): w[cv2.resize(cv2.dilate(raster(parts[2]['uv'][l_] * 1024, size=1024), np.ones((9, 9), np.uint8)), w.shape[::-1], interpolation=cv2.INTER_NEAREST) > 0] = 0   # some of these maps are not square
+                maps['hair'] = np.dstack([np.clip(lin2srgb(lifted(srgb2lin(maps['hair'][..., :3] / 255.), w, hlum, 0.09)) * 255 + 0.5, 0, 255).astype(np.uint8), maps['hair'][..., 3]])
 
     # --- roughness from the specular maps -----------------------------------------------------------------------------------------------
     def rough(spec, skin, shoe, fine):
@@ -453,6 +490,9 @@ def build(p, debug=True):
             v = cv2.remap(level(role, kind, s), mx, my, cv2.INTER_CUBIC if kind == 'color' else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
             if kind == 'normal': xy = np.stack([v[..., 0], -v[..., 1]], -1) @ R.T; v = np.concatenate([xy, v[..., 2:]], -1); v /= np.linalg.norm(v, axis=-1, keepdims=True) + 1e-6
             dst[y0:y1, x0:x1][sb] = v[sb]
+    dye = runtime_mask(np.clip(dat, 0, 1)); of = np.array([0] + [parts[qi]['slot'][np.isin(parts[qi]['lab'], mem)][0] for qi, mem, _ in groups])[full]
+    for slot, t in tints.items():
+        if 'stored' in t: k = (of == SLOT[slot]) & (dye > 0); col[k] = lin2srgb(lifted(srgb2lin(np.clip(col[k], 0, 255) / 255.), dye[k], t['lum'], t['stored'])) * 255
     out = os.path.join(WORK, 'people', pid); os.makedirs(out, exist_ok=True)
     save = lambda n, a: Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8)).save(os.path.join(out, n + '.png'), compress_level=1)
     save('color', col); save('normal', nor * 127.5 + 127.5); save('data', dat * 255)
@@ -487,16 +527,12 @@ def build(p, debug=True):
         if qi == 2:   # cut-out strands are lit like the volume of hair they belong to, not like flat strips of paper
             x = q['P'][tv]; e_ = c + np.array([0, 0.02, -0.075]); d = x - np.stack([np.full(len(x), e_[0]), np.minimum(e_[1], x[:, 1] - 0.005), np.full(len(x), e_[2])], 1); d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9
             f = np.where((nr * d).sum(1) < 0, -1.0, 1.0)[:, None]; k = np.repeat(q['kind'], 3)[:, None] != KIND['lash']; b = nr * f * 0.35 + d * 0.65; nr = np.where(k, b / np.linalg.norm(b, axis=1)[:, None], nr)
-        V.append(dict(pos=q['P'][tv], nrm=nr, uv=uv, W=Wr[tv], slot=np.repeat(q['slot'], 3), kind=np.repeat(q['kind'], 3), grp=np.full(len(tv), 1 if qi == 2 else 0)))
+        V.append(dict(pos=q['P'][tv], nrm=nr, uv=uv, W=Wr[tv], slot=np.repeat(q['slot'], 3), kind=np.repeat(q['kind'], 3), grp=np.full(len(tv), 1 if qi == 2 else 0), face=acts[tv] if qi > 0 else np.zeros((len(tv), acts.shape[1]))))
     if plastic is not None:
         gp, gn_, gt = glasses(p['glasses'], eyeL, eyeR, HP[np.unique(parts[1]['tv'])]); gt = gt.reshape(-1); W_ = np.zeros((len(gt), len(BONES))); W_[:, BI['Head']] = 1
-        V.append(dict(pos=gp[gt], nrm=gn_[gt], uv=np.repeat(plastic[None], len(gt), 0), W=W_, slot=np.full(len(gt), SLOT['accent']), kind=np.full(len(gt), KIND['glass']), grp=np.zeros(len(gt), int)))
+        V.append(dict(pos=gp[gt], nrm=gn_[gt], uv=np.repeat(plastic[None], len(gt), 0), W=W_, slot=np.full(len(gt), SLOT['accent']), kind=np.full(len(gt), KIND['glass']), grp=np.zeros(len(gt), int), face=np.zeros((len(gt), acts.shape[1]))))
     cat = {k: np.concatenate([v[k] for v in V]) for k in V[0]}
-    if p.get('build'):   # heavier or slighter figure: push torso, hips and upper limbs along smoothed normals
-        amt = np.zeros(len(cat['pos'])); prof = {'Pelvis': 1, 'Spine': 1.1, 'Spine1': 0.95, 'Spine2': 0.6, 'L UpperArm': 0.55, 'R UpperArm': 0.55, 'L Thigh': 0.75, 'R Thigh': 0.75, 'L Calf': 0.3, 'R Calf': 0.3, 'L Forearm': 0.25, 'R Forearm': 0.25, 'Neck': 0.3}
-        for b, w in prof.items(): amt += cat['W'][:, BI[b]] * w
-        q = np.round(cat['pos'] * 5000).astype(np.int64); _, inv = np.unique(q, axis=0, return_inverse=True); inv = inv.ravel(); sn = np.zeros((inv.max() + 1, 3)); np.add.at(sn, inv, cat['nrm']); sn /= np.linalg.norm(sn, axis=1)[:, None] + 1e-9
-        cat['pos'] = cat['pos'] + sn[inv] * [1, 0.15, 1] * (amt * p['build'])[:, None]
+    if p.get('build'): cat['pos'] = figure(cat['pos'], cat['nrm'], cat['W'], p['build'], 1.80 if g == 'm' else 1.74)
     key = np.concatenate([np.round(cat['pos'] * 50000), np.round(cat['nrm'] * 200), np.round(cat['uv'] * 8192), cat['slot'][:, None], cat['kind'][:, None], cat['grp'][:, None]], 1).astype(np.int64)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); vt = {k: v[first] for k, v in cat.items()}; tri = inv.reshape(-1, 3)
     grp = vt['grp'][tri[:, 0]]; P = vt['pos']; bad = (tri[:, 0] == tri[:, 1]) | (tri[:, 1] == tri[:, 2]) | (tri[:, 0] == tri[:, 2]); tri = tri[~bad]; grp = grp[~bad]
@@ -504,9 +540,9 @@ def build(p, debug=True):
     ao = ao_bake(P, vt['nrm'], P[tri], np.where(grp == 1, 0.55, 1.0)); cards = vt['grp'] == 1
     if cards.any(): ao[cards] = np.maximum(ao[cards], ao_bake(P[cards], -vt['nrm'][cards], P[tri], np.where(grp == 1, 0.55, 1.0)))
     o = np.argsort(-vt['W'], axis=1)[:, :4]; w = np.take_along_axis(vt['W'], o, 1); w /= w.sum(1)[:, None]; wi = np.floor(w * 255 + 0.5).astype(int); wi[:, 0] += 255 - wi.sum(1)
-    save_pack(os.path.join(out, 'mesh.bin'), {'id': pid, 'gender': g, 'tints': tints, 'bones': BONES, 'hair': len(parts) > 2, 'texels': scale},
+    save_pack(os.path.join(out, 'mesh.bin'), {'id': pid, 'gender': g, 'tints': tints, 'bones': BONES, 'hair': len(parts) > 2, 'texels': scale, 'faces': [n for n, _ in FACE]},
               {'pos': P.astype('<f4'), 'nrm': vt['nrm'].astype('<f4'), 'uv': vt['uv'].astype('<f4'), 'joints': o.astype('u1'), 'weights': wi.astype('u1'), 'ao': np.clip(ao * 255, 0, 255).astype('u1'),
-               'slot': vt['slot'].astype('u1'), 'kind': vt['kind'].astype('u1'), 'opaque': tri[grp == 0].astype('<u4'), 'cards': tri[grp == 1].astype('<u4')})
+               'slot': vt['slot'].astype('u1'), 'kind': vt['kind'].astype('u1'), 'face': vt['face'].astype('<f4'), 'opaque': tri[grp == 0].astype('<u4'), 'cards': tri[grp == 1].astype('<u4')})
     fillr = inside.mean(); print(f"{pid}: {len(P)} verts, {n0} -> {(grp == 0).sum()}+{(grp == 1).sum()} tris, atlas scale {scale:.2f} fill {fillr:.2f}, lid {parts[1]['lidmax']:.0f} deg, height {P[:, 1].max():.2f}, tints { {k: '#%02x%02x%02x' % tuple(int(c) for c in lin2srgb(np.array(v['mean'])) * 255) for k, v in tints.items()} }, {time.time() - t0:.0f} s", flush=True)
     if debug:
         T = [cv2.resize(col, (640, 640), interpolation=cv2.INTER_AREA)[..., ::-1], cv2.resize(nor * 127.5 + 127.5, (640, 640), interpolation=cv2.INTER_AREA)[..., ::-1], cv2.resize(dat * 255, (640, 640), interpolation=cv2.INTER_AREA)[..., ::-1]]
@@ -515,6 +551,7 @@ def build(p, debug=True):
 
 def main():
     a = sys.argv[1:]; jobs = 6
+    if os.name == 'nt': import ctypes; ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)   # below normal, the helpers inherit it: this machine is shared
     if '--jobs' in a: i = a.index('--jobs'); jobs = int(a[i + 1]); del a[i:i + 2]
     cast = json.load(open(os.path.join(HERE, 'cast.json'), encoding='utf8'))['people']; todo = [c for c in cast if not a or c['id'] in a]
     if len(todo) == 1 or jobs == 1: [build(c) for c in todo]

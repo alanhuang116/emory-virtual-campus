@@ -48,7 +48,7 @@ def main():
     mask = lambda ring, holes=(): rf.geometry_mask([Polygon(ring, holes).buffer(0)], (n2, n2), tr, invert=True, all_touched=False)
     for b in B:
         q = facts.get(b["id"])
-        if q is None or not q["roofs"]: continue
+        if q is None or not q.get("roofs"): continue
         m = mask(b["footprint"], b.get("holes") or ())
         if not m.any(): continue
         h = np.full((n2, n2), min(r["z"] for r in q["roofs"]), np.float32)

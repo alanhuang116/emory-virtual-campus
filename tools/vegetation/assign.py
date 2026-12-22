@@ -10,9 +10,12 @@ lawn, street, beside a building) and a weak hint whether it is evergreen. This t
 Layout: uint32 count, uint32 number of models, uint8 model[count] (255 = no tree here), uint8 crowding[count] (0 alone … 255 closed wood), uint8 base[count]
 (height of the crown base x 255 / height of the tree; the runtime stretches the model so that its crown starts there), int8 dx[core], int8 dz[core] (the trunk
 stands so many decimetres beside the middle of the crown, because nobody plants a tree in a walk).
-Trees that really stand in paving are listed in tools/vegetation/pits.json as [x, z, radius of the pit] for the ground tools.
+Trees that really stand in paving are listed in tools/vegetation/pits.json as [x, z, radius of the pit] for the ground tools, which cut them into the paving.
+No trunk stands in a lane or in a wall: the lanes are the lines and widths that the ground tools measured (.cache/ground/ways_smooth.pkl), the walls are the
+footprints in .cache/ground/final.pkl. Echoes of buildings that were taken for trees are listed in no_tree.json (echoes.py).
 """
-import gzip, json, os
+import gzip, json, os, pickle, sys
+import cv2, shapely
 import numpy as np
 from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
@@ -66,15 +69,18 @@ stand = noise(x, z, 95, 1) * .6 + noise(x, z, 38, 2) * .4; P[:, S['pine']] *= np
 # limits of growth
 for s, lo, hi in [('dogwood', 0, 9.5), ('crape', 0, 9.5), ('cherry', 0, 11), ('holly', 0, 14), ('cedar', 0, 15), ('magnolia', 0, 20), ('pine', 9, 60), ('tulip', 9, 60), ('beech', 6, 40)]: P[(h < lo) | (h > hi), S[s]] = 0
 P[r > 3.8, S['crape']] *= .02  # crape myrtles stay slender
+# where the crown should begin. In woods the echoes of the undergrowth count for the tall tree above it, so the measured value is too low there.
+want = np.where(st == 4, .37 + (u(31) - .5) * .18 + (crowd - .5) * .14, base); want = np.where(wood & (h > 14) & (st != 4), np.clip(want * 1.12, .28, .70), want); want = np.clip(want, .06, .70)
+# A model is stretched to the measured height, width and crown base. A species whose crowns have quite another proportion than this one would look squeezed.
+M = [m for m in kit['models'] if m['kind'] == 'tree']; flat = np.log((1 - want) * h / (2 * r)); crown = lambda m: np.log((1 - m['b8']) * m['H'] / (2 * m['rc']))
+for i, s in enumerate(SP): off = np.min([np.abs(crown(m) - flat) for m in M if kit['species'][m['sp']]['name'] == s], 0); P[:, i] *= np.where(st == 4, 1, np.maximum(np.exp(-.5 * (np.clip(off - .28, 0, None) / .28) ** 2), .02))
 P /= P.sum(1, keepdims=True)
 # planted runs: the draw comes from the place for street and wall trees, from the tree itself in woods and on lawns
 q = u(3); run = noise(x, z, 46, 11); order = np.argsort(np.argsort(run, kind='stable'), kind='stable') / N; q = np.where(~wood & np.isin(st, [2, 3]) & (u(4) < .62), order, q); pick = (np.cumsum(P, 1) < q[:, None]).sum(1).clip(0, len(SP) - 1)
 
-# where the crown should begin. In woods the echoes of the undergrowth count for the tall tree above it, so the measured value is too low there.
-want = np.where(st == 4, .37 + (u(31) - .5) * .18 + (crowd - .5) * .14, base); want = np.where(wood & (h > 14) & (st != 4), np.clip(want * 1.12, .28, .70), want); want = np.clip(want, .06, .70)
-M = [m for m in kit['models'] if m['kind'] == 'tree']; names = [s['name'] for s in kit['species']]; model = np.zeros(N, np.uint8); cost = np.full(N, 9.0)
+names = [s['name'] for s in kit['species']]; model = np.zeros(N, np.uint8); cost = np.full(N, 9.0)
 for m in M:
-    s = names[m['sp']]; i = kit['models'].index(m); us = m['id'] == 'understory'; forest = 'forest' in m['id'] or us; c = 1.0 * np.abs(np.log(h / m['H'])) + .85 * np.abs(np.log(r / m['rc'])) + .5 * np.abs(np.log(h / m['H']) - np.log(r / m['rc'])) + np.where(wood == forest, 0, np.where(inner == forest, .25, .5)) + .22 * u(20 + i) + .30 * np.abs(np.log(want / m['b8'])).clip(0, 1.5); ok = pick == S[s]
+    s = names[m['sp']]; i = kit['models'].index(m); us = m['id'] == 'understory'; forest = 'forest' in m['id'] or us; c = 1.0 * np.abs(np.log(h / m['H'])) + .85 * np.abs(np.log(r / m['rc'])) + .5 * np.abs(np.log(h / m['H']) - np.log(r / m['rc'])) + np.where(wood == forest, 0, np.where(inner == forest, .25, .5)) + np.where(st == 4, 0, 1.1) * np.clip(np.abs(crown(m) - flat) - .15, 0, None) + .22 * u(20 + i) + .30 * np.abs(np.log(want / m['b8'])).clip(0, 1.5); ok = pick == S[s]
     if us: ok |= (pick == S['beech']) & (h < 15) & wood
     t = ok & (c < cost); model[t] = i; cost[t] = c[t]
 sx = r / np.array([m['rc'] for m in kit['models']])[model]; sy = h / np.array([m['H'] for m in kit['models']])[model]
@@ -86,14 +92,35 @@ for k in range(28): a, f = k * 2.39996, np.sqrt((k + .5) / 28); q = code(x[near]
 # The lidar gives the middle of a crown. Where that lies over paving, the trunk stands on the nearest soft ground, 0.9 m from its edge if there is room. Farther
 # away than the crown allows, the aerial photograph of October 2025 decides: what it does not show is no tree (roof edges, lamps, plant on roofs), the rest has a pit.
 NO_TREE = [(488, -403), (488, -400), (-371, -947), (-375, -944), (-372, -946), (468, -286), (85, -341), (83, -343), (85, -347), (288, -502), (-370, -18), (-559, 477), (478, -445), (583, -73), (-14, -389), (-13, -403), (-317, 196), (-65, -911)]
-hard = ~np.isin(sf, [0, 4, 5, 13, 14, 15, 20, 21]); room = distance_transform_edt(~hard) * SF['res']; CO = np.arange(N) < world['trees']['core']; col, row = np.floor((x - SF['x0']) / SF['res']).astype(int).clip(0, SF['cols'] - 1), np.floor((SF['y1'] + z) / SF['res']).astype(int).clip(0, SF['rows'] - 1)
+FALSE = os.path.join(ROOT, 'tools', 'vegetation', 'no_tree.json'); NO_TREE += json.load(open(FALSE)) if os.path.exists(FALSE) else []
+PITS = os.path.join(ROOT, 'tools', 'vegetation', 'pits.json'); old = np.array(json.load(open(PITS)) if os.path.exists(PITS) else []).reshape(-1, 3)
+def burn(shapes):
+    m = np.zeros(sf.shape, np.uint8)
+    for g in shapely.get_parts(shapes): cv2.fillPoly(m, [np.round(((np.asarray(e.coords)[:, :2] - [SF['x0'], SF['y1']]) * [1, -1] / SF['res'] - .5) * 16).astype(np.int32) for e in [g.exterior, *g.interiors]], 1, 8, 4)
+    return m > 0
+spot = shapely.points(old[:, 0], -old[:, 1]); strip = shapely.union_all(shapely.buffer(spot, old[:, 2] + .9)).buffer(1.6).buffer(-1.6); hard = ~np.isin(sf, [0, 4, 5, 13, 14, 15, 20, 21])
+hard |= (sf == 4) & burn(shapely.union_all([*shapely.buffer(spot, old[:, 2] + .6), *[g for g in shapely.get_parts(strip) if g.area > 24]]))  # pits found by an earlier run are beds in the ground by now: here they count as the paving round them
+F = os.path.join(ROOT, '.cache', 'ground', 'final.pkl'); wall = burn(pickle.load(open(F, 'rb'))['buildings']) if os.path.exists(F) else np.zeros(sf.shape, bool); hard |= wall; off = (distance_transform_edt(~wall) - distance_transform_edt(wall)) * SF['res']  # metres from the next wall, negative inside
+room = distance_transform_edt(~hard) * SF['res']; CO = np.arange(N) < world['trees']['core']; col, row = np.floor((x - SF['x0']) / SF['res']).astype(int).clip(0, SF['cols'] - 1), np.floor((SF['y1'] + z) / SF['res']).astype(int).clip(0, SF['rows'] - 1)
 gone = np.zeros(N, bool); dx, dz = np.zeros(N), np.zeros(N); lim = np.maximum(2.0, .45 * r)
 for a, c in NO_TREE: gone |= CO & (np.hypot(x - a, z - c) < 1.6)
 for need, who in ((1.4, pick == S['crape']), (.9, True), (.55, True)):  # several stems need more room; first a comfortable place, then a narrow one
     d, (ri, ci) = distance_transform_edt(room < need, return_indices=True); d = d[row, col] * SF['res']; t = CO & ~gone & who & (room[row, col] < need) & (d <= lim) & (dx == 0) & (dz == 0)
     dx[t] = ((ci[row, col] + .5) * SF['res'] + SF['x0'] - x)[t]; dz[t] = ((ri[row, col] + .5) * SF['res'] - SF['y1'] - z)[t]
-dx, dz = (np.round(v * 10).clip(-127, 127).astype(np.int8) for v in (dx, dz)); model[gone] = 255; pit = CO & ~gone & hard[row, col] & (dx == 0) & (dz == 0)
-json.dump([[round(float(a), 2), round(float(c), 2), round(float(e), 2)] for a, c, e in zip(x[pit], z[pit], np.clip(.55 + .035 * h[pit], .7, 1.4))], open(os.path.join(ROOT, 'tools', 'vegetation', 'pits.json'), 'w'))
+pit = CO & ~gone & hard[row, col] & (dx == 0) & (dz == 0)
+# A crown over a street does not mean a trunk in it: that stands behind the kerb. If there is no place for it within reach of the crown, the echo came from a neighbour.
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'ground')); from ribbon import ribbon
+way = [w for w in pickle.load(open(os.path.join(ROOT, '.cache', 'ground', 'ways_smooth.pkl'), 'rb')) if w['road'] and not w['hidden']]; lane = burn([g for w in way for g in shapely.get_parts(ribbon(w['line'], w['wid'], .2)) if g.geom_type == 'Polygon'])
+kerb = (distance_transform_edt(~lane) - distance_transform_edt(lane)) * SF['res']; cell = lambda v, o, m: np.floor((v - o) / SF['res']).astype(int).clip(0, m - 1); here = cell(z + dz, -SF['y1'], SF['rows']), cell(x + dx, SF['x0'], SF['cols']); bad = np.flatnonzero(CO & ~gone & ((kerb[here] < .45) | (off[here] < .45))); count = [0, 0, 0]
+for i in bad[np.argsort(-h[bad])]:
+    reach = np.clip((1.0 if h[i] > 15 else .75) * r[i], 3.5, 10); k = int(reach / SF['res']) + 2; a, c = row[i], col[i]; w = np.s_[max(a - k, 0):a + k + 1, max(c - k, 0):c + k + 1]; px, pz = np.meshgrid((np.arange(sf.shape[1])[w[1]] + .5) * SF['res'] + SF['x0'], (np.arange(sf.shape[0])[w[0]] + .5) * SF['res'] - SF['y1'])
+    d = np.hypot(px - x[i], pz - z[i]); o = np.flatnonzero(CO & ~gone & (np.abs(x - x[i]) < reach + 12) & (np.abs(z - z[i]) < reach + 12)); o = o[o != i]; lone = np.min(np.hypot(px[..., None] - (x + dx)[o], pz[..., None] - (z + dz)[o]), -1) > 1.8 if len(o) else np.ones(d.shape, bool)
+    for t, (ok, far) in enumerate((((room[w] >= .9) & (kerb[w] >= .9) & (off[w] >= .9), reach), ((room[w] >= .55) & (kerb[w] >= .75) & (off[w] >= .75), reach), (hard[w] & (kerb[w] >= .9) & (off[w] >= .9), 2.5))):
+        q = np.where(ok & lone & (d <= far), d, 99)
+        if q.min() < 99: j = np.unravel_index(q.argmin(), q.shape); dx[i], dz[i] = px[j] - x[i], pz[j] - z[i]; pit[i] = t == 2; count[t == 2] += 1; break
+    else: gone[i] = True; pit[i] = False; count[2] += 1
+print('trunks in a lane, on its kerb or in a wall', len(bad), ': moved to soft ground', count[0], ', to an island', count[1], ', dropped', count[2])
+model[gone] = 255; json.dump([[round(float(a), 2), round(float(c), 2), round(float(e), 2)] for a, c, e in zip((x + dx)[pit], (z + dz)[pit], np.clip(.55 + .035 * h[pit], .7, 1.4))], open(PITS, 'w')); dx, dz = (np.round(v * 10).clip(-127, 127).astype(np.int8) for v in (dx, dz))
 print('trunks moved off the paving', int(((dx != 0) | (dz != 0)).sum()), 'median m', round(float(np.median(np.hypot(dx, dz)[(dx != 0) | (dz != 0)])) / 10, 1), 'in pits', int(pit.sum()), 'no tree', int(gone.sum()))
 model_ = np.where(gone, 0, model); b8, lowest = (np.array([m[k] for m in kit['models']])[model_] for k in ('b8', 'low')); skirt = np.isin(pick, [S['magnolia'], S['holly'], S['cedar']]); clear = np.where(road & (h > 9), 3.6, np.where(walk | road, 2.6, np.where(skirt | wood, .25, 1.7)))
 clear = np.minimum(clear, h * np.where(walk | road, .52, .34)); want = np.maximum(want, clear / h * (b8 / np.maximum(lowest, .72 * b8)).clip(1, 1.4)).clip(.04, .72)  # the runtime takes away what hangs below 0.72 of the crown base

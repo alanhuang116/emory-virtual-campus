@@ -9,6 +9,15 @@ from kit import *
 from materials import ID as I
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); CACHE = os.path.join(ROOT, ".cache", "props", "veh"); REG = {}; PX = 100   # line atlas: pixels per metre
 
+def rounded(pts, keep=66., n=5):
+    """A closed outline drawn as flowing curves between its real corners (turns of more than `keep` degrees)."""
+    p = np.asarray(pts, float); k = len(p); d = np.diff(np.r_[p, p[:1]], axis=0); a = np.degrees(np.arctan2(d[:, 1], d[:, 0])); turn = np.abs((a - np.roll(a, 1) + 180) % 360 - 180); hard = turn > keep; o = []
+    for i in range(k):
+        b, c = p[i], p[(i + 1) % k]; u = p[i - 1] if not hard[i] else 2 * b - c; v = p[(i + 2) % k] if not hard[(i + 1) % k] else 2 * c - b; m = np.hypot(*(c - b)); t0 = (c - u) / max(np.hypot(*(c - u)), 1e-9) * m; t1 = (v - b) / max(np.hypot(*(v - b)), 1e-9) * m
+        for t in np.arange(n) / n: o.append(tuple((2 * t ** 3 - 3 * t * t + 1) * b + (t ** 3 - 2 * t * t + t) * t0 + (3 * t * t - 2 * t ** 3) * c + (t ** 3 - t * t) * t1))
+    return o
+
+
 SPEC = {}
 SPEC["sedan"] = dict(L=4.88, W=1.84, H=1.45, ax=(.955, 3.775), R=.335, tw=.215, arch=.038,
     body=[(.10, .215), (.035, .27), (.006, .38), (0, .50), (.012, .62), (.045, .70), (.115, .765), (.30, .825), (.70, .895), (1.10, .945), (1.45, .985), (2.4, 1.0), (3.4, 1.03), (4.05, 1.075), (4.45, 1.095), (4.70, 1.10), (4.79, 1.085), (4.80, 1.03), (4.79, .92), (4.80, .80), (4.845, .70), (4.875, .60), (4.88, .46), (4.865, .34), (4.81, .25), (4.55, .215), (3.6, .20), (1.2, .19), (.4, .195)],
@@ -19,7 +28,7 @@ SPEC["sedan"] = dict(L=4.88, W=1.84, H=1.45, ax=(.955, 3.775), R=.335, tw=.215, 
     dlo=[(1.60, 1.005), (1.78, 1.085), (2.08, 1.245), (2.32, 1.335), (2.60, 1.372), (3.05, 1.368), (3.35, 1.325), (3.66, 1.225), (3.98, 1.10), (3.93, 1.068), (3.3, 1.035), (2.4, 1.012)], pillars=[(2.60, 2.71, .02), (3.47, 3.53, -.02)],
     ws=(1.0, 1.372, .062), rw=(1.115, 1.372, .075), rwn=.15, rws=3.52, lamp=[(.44, .655), (.60, .69), (.80, .745), (.90, .765), (.91, .705), (.80, .640), (.62, .605), (.47, .600)], drl=[(.45, .628), (.62, .635), (.91, .722), (.91, .705), (.62, .616), (.46, .608)], lens=[(.59, .660, .024), (.70, .688, .024)], lampback=.62, amber=(.50, .62),
     grille=[(0, .575), (.42, .585), (.50, .625), (.44, .655), (0, .668)], bars=2, grilled=.022, intake=[(0, .265), (.58, .275), (.50, .455), (.30, .485), (0, .49)], vent=[(.66, .30), (.80, .36), (.79, .52), (.70, .47)],
-    tail=[(.38, .985), (.60, 1.0), (.90, 1.02), (.92, .90), (.72, .865), (.52, .905), (.38, .93)], tailfront=4.42, tailbar=[(.40, .965), (.62, .975), (.90, .99), (.90, .965), (.62, .95), (.40, .945)], plate=(4.80, .86), diff=[(0, .18), (.70, .18), (.60, .40), (0, .42)], reflect=(.71, .47), fuel=(4.12, .86),
+    tail=[(.38, .985), (.60, 1.0), (.90, 1.02), (.92, .90), (.72, .865), (.52, .905), (.38, .93)], tailfront=4.42, tailbar=[(.40, .965), (.62, .975), (.90, .99), (.90, .965), (.62, .95), (.40, .945)], plate=(4.80, .86), diff=[(0, .18), (.70, .18), (.60, .40), (0, .42)], reflect=(.71, .47), fuel=(4.12, .895),
     door=(1.52, 2.655, 3.50), hood=(.78, .18), doorlow=.315, seats=(2.25, 3.12), rails=0, clad=0)
 SPEC["csuv"] = dict(L=4.60, W=1.86, H=1.69, ax=(.93, 3.62), R=.36, tw=.225, arch=.045,
     body=[(.12, .28), (.045, .34), (.010, .46), (0, .60), (.010, .74), (.035, .85), (.09, .925), (.22, .975), (.55, 1.03), (.95, 1.075), (1.30, 1.10), (2.3, 1.115), (3.3, 1.14), (4.0, 1.165), (4.35, 1.175), (4.47, 1.16), (4.505, 1.08), (4.515, .95), (4.53, .82), (4.575, .73), (4.60, .62), (4.60, .48), (4.57, .36), (4.47, .29), (4.2, .26), (3.3, .24), (1.3, .235), (.5, .25)],
@@ -27,11 +36,11 @@ SPEC["csuv"] = dict(L=4.60, W=1.86, H=1.69, ax=(.93, 3.62), R=.36, tw=.225, arch
     plan=[(0, .60), (.03, .72), (.10, .80), (.25, .865), (.55, .905), (.95, .925), (1.5, .93), (3.3, .93), (3.9, .922), (4.25, .895), (4.48, .85), (4.60, .72)],
     inset=[(.20, .085), (.28, .05), (.38, .028), (.50, .012), (.65, 0), (.80, 0), (.92, .012), (1.0, .032), (1.08, .07), (1.16, .13), (1.25, .22)],
     ghw=[(.9, .87), (1.08, .825), (1.2, .795), (1.32, .765), (1.42, .738), (1.52, .708), (1.60, .67), (1.68, .60)], ghn=[(1.2, .06), (1.7, .015), (2.2, 0), (3.5, 0), (4.0, .022), (4.4, .065)], fz=.13, rz=.07, gz=(.12, .08), crown=.04, rcrown=.025, belt=(1.10, 1.15), sculpty=.60, crease=.94, sill=.36, lip=.30,
-    dlo=[(1.50, 1.115), (1.68, 1.20), (1.98, 1.375), (2.18, 1.475), (2.42, 1.535), (2.8, 1.565), (3.3, 1.565), (3.75, 1.54), (3.98, 1.48), (4.05, 1.36), (4.02, 1.25), (3.9, 1.20), (3.3, 1.165), (2.4, 1.135)], pillars=[(2.52, 2.63, .015), (3.42, 3.52, -.01)],
+    dlo=[(1.50, 1.115), (1.68, 1.20), (1.98, 1.375), (2.18, 1.475), (2.42, 1.535), (2.8, 1.565), (3.3, 1.565), (3.72, 1.545), (3.97, 1.51), (4.09, 1.475), (4.0, 1.34), (3.89, 1.225), (3.78, 1.19), (3.3, 1.165), (2.4, 1.135)], pillars=[(2.52, 2.63, .015), (3.42, 3.52, -.01)],
     ws=(1.11, 1.585, .060), rw=(1.17, 1.54, .085), rwn=.45, rws=4.1, lamp=[(.43, .835), (.60, .865), (.80, .905), (.91, .925), (.93, .865), (.80, .80), (.62, .775), (.46, .785)], drl=[(.45, .80), (.62, .79), (.92, .88), (.92, .865), (.62, .775), (.46, .785)], lens=[(.57, .825, .025), (.69, .848, .025)], lampback=.60, amber=(.49, .60),
     grille=[(0, .60), (.36, .60), (.43, .73), (.38, .855), (0, .87)], bars=0, mesh=1, grilled=.028, intake=[(0, .36), (.56, .37), (.50, .50), (0, .51)], vent=[(.66, .43), (.82, .48), (.82, .60), (.67, .56)],
-    tail=[(.50, 1.035), (.66, 1.05), (.93, 1.09), (.93, .93), (.72, .90), (.56, .945)], tailfront=4.24, tailbar=[(.53, 1.015), (.66, 1.028), (.93, 1.06), (.93, 1.035), (.66, 1.005), (.545, .995)], plate=(4.52, .82), diff=[(0, .2), (.80, .2), (.74, .50), (0, .52)], reflect=(.76, .59), fuel=(3.98, .93), gate=(.72, .62, 1.62),
-    door=(1.46, 2.575, 3.47), hood=(.80, .14), doorlow=.36, seats=(2.30, 3.18), floor=.56, seattop=1.52, rails=(1.692, .60, 2.35, 3.95), clad=(.36, .055), wheel=1, seamf=.80, seamr=.88)
+    tail=[(.50, 1.035), (.66, 1.05), (.93, 1.09), (.93, .93), (.72, .90), (.56, .945)], tailfront=4.24, tailbar=[(.53, 1.015), (.66, 1.028), (.93, 1.06), (.93, 1.035), (.66, 1.005), (.545, .995)], plate=(4.52, .82), diff=[(0, .2), (.80, .2), (.74, .50), (0, .52)], reflect=(.76, .59), fuel=(3.96, 1.0), gate=(.72, .62, 1.62),
+    door=(1.46, 2.575, 3.47), hood=(.80, .14), doorlow=.36, seats=(2.30, 3.18), privacy=1, floor=.56, seattop=1.52, rails=(1.692, .60, 2.35, 3.95), clad=(.36, .055), wheel=1, seamf=.80, seamr=.88)
 def morph(base, s, y, x, **over):
     """A related body: lengths follow the (from, to) pairs in s, heights scale by y, widths by x."""
     b = dict(SPEC[base]); a0, a1 = np.array(s, float).T; S_ = lambda v: float(np.interp(v, a0, a1)); sy = lambda P: [(round(S_(u), 4), round(v * y, 4)) for u, v in P]; xy = lambda P: [(round(u * x, 4), round(v * y, 4)) for u, v in P]
@@ -58,7 +67,7 @@ SPEC["ev"] = dict(L=4.52, W=1.85, H=1.60, ax=(.88, 3.66), R=.345, tw=.235, arch=
     ws=(1.0, 1.50, .062, 2.05), rw=(1.18, 1.52, .085, 3.5), rwn=.14, rws=3.62, roof="glass", lamp=[(.50, .655), (.66, .70), (.80, .745), (.89, .775), (.90, .735), (.80, .69), (.66, .645), (.52, .625)], drl=[(.52, .645), (.66, .675), (.89, .765), (.89, .752), (.66, .662), (.52, .632)], lens=[(.66, .675, .020), (.75, .702, .020)], lampback=.52, amber=(.42, .52),
     intake=[(0, .25), (.56, .26), (.50, .345), (0, .36)], tail=[(.52, 1.045), (.70, 1.06), (.90, 1.095), (.92, .99), (.74, .955), (.56, .985)], tailfront=4.08, tailbar=[(.54, 1.03), (.70, 1.04), (.90, 1.07), (.90, 1.05), (.70, 1.018), (.545, 1.01)], plate=(4.42, .88), diff=[(0, .18), (.70, .18), (.62, .38), (0, .40)], reflect=(.70, .45), gate=(.68, .66, 1.12),
     door=(1.36, 2.55, 3.42), hood=(.80, .22), doorlow=.32, seats=(2.18, 3.02), floor=.46, seattop=1.40, rails=0, clad=0, wheel=4, fin=0)
-SPEC["hatch"] = morph("csuv", [(0, 0), (.93, .87), (1.5, 1.42), (2.575, 2.52), (3.5, 3.36), (3.62, 3.50), (4.60, 4.32)], .862, .966, R=.322, tw=.205, arch=.036, wheel=0, clad=0, rails=0, mesh=0, bars=2, barglow=.4, lip=.24, sill=.30, grille=[(0, .60), (.44, .605), (.44, .665), (0, .675)], intake=[(0, .27), (.62, .28), (.54, .46), (0, .47)], vent=0, grilled=.018, frame=.014,
+SPEC["hatch"] = morph("csuv", [(0, 0), (.93, .87), (1.5, 1.42), (2.575, 2.52), (3.5, 3.36), (3.62, 3.50), (4.60, 4.32)], .862, .966, R=.322, tw=.205, arch=.036, wheel=0, clad=0, rails=0, privacy=0, mesh=0, bars=2, barglow=.4, lip=.24, sill=.30, grille=[(0, .60), (.44, .605), (.44, .665), (0, .675)], intake=[(0, .27), (.62, .28), (.54, .46), (0, .47)], vent=0, grilled=.018, frame=.014,
     lamp=[(.45, .605), (.62, .60), (.80, .635), (.885, .665), (.885, .765), (.70, .735), (.46, .69)], drl=[(.47, .625), (.62, .62), (.80, .655), (.80, .642), (.62, .607), (.47, .612)], lens=[(.58, .665, .026), (.70, .685, .022)], tail=[(.60, .965), (.88, .985), (.89, .80), (.66, .77), (.58, .84)], tailbar=[(.63, .935), (.80, .945), (.80, .92), (.65, .91)], tailfront=4.05, reflect=(.70, .45), diff=[(0, .16), (.68, .16), (.60, .36), (0, .37)])
 SPEC["minivan"] = dict(L=5.17, W=1.99, H=1.74, ax=(1.0, 4.06), R=.35, tw=.235, arch=.040,
     body=[(.12, .24), (.045, .30), (.008, .42), (0, .55), (.012, .68), (.045, .78), (.12, .85), (.30, .92), (.65, .985), (1.0, 1.03), (1.3, 1.06), (2.4, 1.075), (3.6, 1.10), (4.4, 1.125), (4.85, 1.135), (4.99, 1.12), (5.03, 1.04), (5.04, .90), (5.06, .78), (5.13, .68), (5.17, .56), (5.165, .42), (5.12, .31), (4.8, .25), (3.7, .23), (1.4, .225), (.5, .225)],
@@ -69,7 +78,7 @@ SPEC["minivan"] = dict(L=5.17, W=1.99, H=1.74, ax=(1.0, 4.06), R=.35, tw=.235, a
     dlo=[(1.36, 1.07), (1.58, 1.185), (1.94, 1.375), (2.18, 1.485), (2.45, 1.555), (2.9, 1.595), (3.5, 1.605), (4.2, 1.585), (4.55, 1.54), (4.66, 1.42), (4.64, 1.25), (4.5, 1.165), (3.6, 1.115), (2.4, 1.09)], pillars=[(1.80, 1.86, .02), (2.56, 2.66, .01), (3.62, 3.74, -.01)],
     ws=(1.07, 1.60, .062), rw=(1.16, 1.60, .085), rwn=.42, rws=4.6, lamp=[(.50, .70), (.66, .735), (.86, .80), (.97, .84), (.98, .775), (.84, .715), (.66, .665), (.53, .655)], drl=[(.52, .675), (.66, .68), (.96, .795), (.96, .78), (.66, .667), (.53, .658)], lens=[(.65, .702, .025), (.77, .738, .025)], lampback=.66, amber=(.54, .66),
     grille=[(0, .60), (.42, .61), (.48, .66), (.42, .72), (0, .735)], bars=2, grilled=.020, intake=[(0, .30), (.66, .31), (.58, .50), (0, .52)], vent=0,
-    tail=[(.60, 1.09), (.76, 1.10), (.96, 1.13), (.98, .92), (.80, .885), (.64, .95)], tailfront=4.76, tailbar=[(.64, 1.06), (.78, 1.07), (.95, 1.095), (.95, 1.07), (.78, 1.045), (.65, 1.035)], plate=(5.03, .86), diff=[(0, .18), (.78, .18), (.70, .44), (0, .46)], reflect=(.80, .52), gate=(.80, .60, 1.66), fuel=(1.42, .88),
+    tail=[(.60, 1.09), (.76, 1.10), (.96, 1.13), (.98, .92), (.80, .885), (.64, .95)], tailfront=4.76, tailbar=[(.64, 1.06), (.78, 1.07), (.95, 1.095), (.95, 1.07), (.78, 1.045), (.65, 1.035)], plate=(5.03, .86), diff=[(0, .18), (.78, .18), (.70, .44), (0, .46)], reflect=(.80, .52), gate=(.80, .60, 1.66), fuel=(4.12, .985), privacy=1,
     door=(1.42, 2.61, 3.70), hood=(.84, .16), doorlow=.32, lean=.02, seats=(2.25, 3.20), floor=.50, seattop=1.46, rails=(1.742, .66, 2.5, 4.4), clad=0, wheel=0, fins=4.0)
 
 
@@ -86,7 +95,7 @@ SPEC["pickup"] = dict(L=5.90, W=2.03, H=1.95, ax=(.96, 4.64), R=.405, tw=.275, a
     ws=(1.30, 1.835, .070), rw=(1.42, 1.80, .13), rwn=.5, rws=3.6, lamp=[(.70, .86), (.70, 1.06), (.98, 1.08), (1.0, .88)], drl=[(.70, .86), (.70, 1.06), (.725, 1.06), (.725, .885), (.99, .905), (.99, .883)], lens=[(.80, 1.0, .036), (.80, .925, .030)], lampback=.32, amber=(.24, .32),
     grille=[(0, .80), (.64, .80), (.67, .90), (.66, 1.09), (0, 1.11)], bars=3, barglow=.62, barmat="chrome", surround=.012, intake=[(0, .52), (.60, .53), (.56, .64), (0, .65)], fog=[(.78, .60, .045)],
     tail=[(.84, 1.31), (1.02, 1.31), (1.02, .94), (.84, .94)], tailfront=5.70, tailbar=[(.90, 1.27), (.97, 1.27), (.97, 1.12), (.90, 1.12)], reverse=[(.88, 1.04), (1.0, 1.04), (1.0, .98), (.88, .98)], plate=(5.87, .68), diff=[(0, .48), (1.0, .48), (1.0, .79), (0, .79)], gate=(.80, .84, 1.355), fuel=(4.12, 1.08),
-    door=(1.78, 2.775, 3.72), lean=.0, hood=(.88, .10), doorlow=.52, seamf=.70, seats=(2.50, 3.22), floor=.78, seattop=1.70, dash=.0, rails=0, clad=0, wheel=2, tris=(1100, 340, 120, 40), mirs=1.25, cabend=3.78, lift=.3, fins=3.2)
+    door=(1.78, 2.775, 3.72), lean=.0, hood=(.88, .10), doorlow=.52, seamf=.70, seats=(2.50, 3.22), floor=.78, seattop=1.70, dash=.0, rails=0, clad=0, wheel=2, privacy=1, tris=(1100, 340, 120, 40), mirs=1.25, cabend=3.78, lift=.3, fins=3.2)
 SPEC["van"] = dict(L=5.98, W=2.06, H=2.55, ax=(1.02, 4.77), R=.345, tw=.235, arch=.040,
     body=[(.12, .28), (.04, .36), (.006, .50), (0, .66), (.010, .82), (.04, .97), (.12, 1.07), (.35, 1.155), (.70, 1.225), (1.0, 1.27), (2.4, 1.30), (4.0, 1.32), (5.4, 1.32), (5.85, 1.31), (5.92, 1.25), (5.925, 1.0), (5.925, .74), (5.955, .66), (5.98, .58), (5.97, .46), (5.92, .38), (5.6, .36), (4.0, .34), (1.5, .30), (.5, .27)],
     gh=[(.62, 1.10), (.84, 1.225), (1.16, 1.52), (1.48, 1.83), (1.76, 2.08), (2.0, 2.27), (2.25, 2.41), (2.6, 2.495), (3.2, 2.535), (4.4, 2.55), (5.4, 2.54), (5.72, 2.51), (5.84, 2.42), (5.88, 2.2), (5.92, 1.6), (5.93, 1.25), (5.7, 1.0), (.9, 1.0)],
@@ -146,7 +155,7 @@ class Car:
     def regions(c, x, y, s, n):
         p = c.p; L = c.L; mid = L / 2; Q = lambda pts, a, b, r=0.: poly_sd(pts, a, b, r); no = np.zeros(x.shape, bool); off = lambda y, k: c.ghw(y) - k; nx, ny, nz = np.abs(n[..., 0]), n[..., 1], n[..., 2]; R = dict(glass=no.copy(), black=no.copy(), lamp=no.copy(), amber=no.copy(), chrome=no.copy()); D = np.zeros(x.shape)
         def pane(y0, y1, k): ys = np.linspace(y0, y1, 9); return [(-off(y, k), y) for y in ys] + [(off(y, k), y) for y in ys[::-1]]
-        side = (nx > .42) & (y > p["belt"][0] - .16); dlo = p["dlo"]; black = R["black"]; w = p.get("frame", .016); inner = Q(dlo, s, y, .025); black |= side & (Q(dlo, s, y, .02) < w); g = side & (inner < -.004)
+        side = (nx > .42) & (y > p["belt"][0] - .16); dlo = rounded(p["dlo"]); black = R["black"]; w = p.get("frame", .016); inner = Q(dlo, s, y, .025); black |= side & (Q(dlo, s, y, .02) < w); g = side & (inner < -.004)
         for a, b, t in p["pillars"]: g &= (s < a + t * (y - 1.2) * 5) | (s > b + t * (y - 1.2) * 5)
         if p.get("winline"): R["chrome"] |= side & (np.abs(Q(dlo, s, y, .02) - w - .006) < .006) & ((y < p["belt"][0] + .06) if p["winline"] == 1 else True)
         R["glass"] |= g; ws, rw = p["ws"], p.get("rw"); f = (s < mid) & (nz < -.25) & (y > ws[0] - .06); black |= f & (Q(pane(ws[0] - .012, ws[1] + .010, ws[2] - .016), x, y, .04) < 0); R["glass"] |= f & (Q(pane(ws[0] + .034, ws[1] - .030, ws[2] + .020), x, y, .06) < 0)
@@ -171,7 +180,7 @@ class Car:
             if p.get("amber"): k = q & (s > p["amber"][0]) & (s < p["amber"][1]) & (d < -.012); R["amber"] |= k; D[k] = .5
         if p.get("sidemark"): a, b, y0, y1 = p["sidemark"]; k = (nx > .5) & (s > a) & (s < b) & (y > y0) & (y < y1); R["amber"] |= k; R["lamp"] |= k; D[k] = .5
         if p.get("tail"):
-            d = Q(p["tail"], x, y, .015); q = B & (d < 0) & (s > p["tailfront"]); R["lamp"] |= q; black &= ~q; black |= B & (d < .005) & (d >= 0) & (s > p["tailfront"] - .005); D[q] = (.20 + .12 * ((x / .012 % 1) > .5) * (nz > .5))[q]
+            d = Q(p["tail"], x, y, .015); q = B & (d < 0) & (s > p["tailfront"]); R["lamp"] |= q; black &= ~q; black |= B & (d < .009) & (d >= 0) & (s > p["tailfront"] - .009); D[q] = (.20 + .12 * ((x / .012 % 1) > .5) * (nz > .5))[q]
             if p.get("tailbar"): k = q & (Q(p["tailbar"], x, y, .006) < 0); D[k] = 1.
             if p.get("reverse"): k = q & (Q(p["reverse"], x, y, .005) < 0); R["chrome"] |= k; R["lamp"] &= ~k; D[k] = .8
         if p.get("reflect"): X, Y = p["reflect"]; k = B & (np.abs(x - X) < .075) & (np.abs(y - Y) < .017); R["lamp"] |= k; D[k] = .3; black &= ~k
@@ -179,6 +188,7 @@ class Car:
         R["black"] = black & ~R["lamp"]
         ink = R["black"] | R["lamp"]                                                  # the tone runs on past each part so that no fringe shows
         if ink.any(): D = D[tuple(nd.distance_transform_edt(~ink, return_distances=False, return_indices=True))]
+        if p.get("privacy"): D[R["glass"] & (s > p["door"][1])] = .25                 # dark factory tint behind the front doors, read by FRAG_THIN
         return R, D
 
     def views(c):
@@ -186,7 +196,7 @@ class Car:
         p = c.p; L, W, H = c.L, p["W"] / 2 + .05, c.H + .06; o = {}; G = lines_for(c.name)
         for v0, (a1, b1) in {**dict(side=(L, H), top=(L, W), front=(W, H), rear=(W, H)), **(dict(left=(L, H)) if p.get("asym") else {})}.items():
             v = "side" if v0 == "left" else v0; px = PXV[v] * p.get("px", 1.); w, h = int(round(a1 * px)), int(round(b1 * px)); A, Bb = np.meshgrid((np.arange(w) + .5) / px, b1 - (np.arange(h) + .5) / px); step_ = .025
-            K = {"side": np.arange(p["W"] / 2 + .08, .2, -step_), "top": np.arange(c.H + .07, .2, -step_), "front": np.arange(-.06, 1.9, step_), "rear": np.arange(L + .06, L - 1.9, -step_)}[v]; pt = {"side": lambda k: (k, Bb, A), "top": lambda k: (Bb, k, A), "front": lambda k: (A, Bb, k), "rear": lambda k: (A, Bb, k)}[v]
+            K = {"side": np.arange(p["W"] / 2 + .08, .2, -step_), "top": np.arange(c.H + .07, .2, -step_), "front": np.arange(-.06, 1.9, step_), "rear": np.arange(L + .06, L - (2.7 if p.get("bed") else 1.9), -step_)}[v]; pt = {"side": lambda k: (k, Bb, A), "top": lambda k: (Bb, k, A), "front": lambda k: (A, Bb, k), "rear": lambda k: (A, Bb, k)}[v]
             f = lambda k: (lambda q: c.f(np.broadcast_to(q[0], A.shape), np.broadcast_to(q[1], A.shape), np.broadcast_to(q[2], A.shape) - L / 2))(pt(k)); prev = f(K[0]); hit = np.full(A.shape, np.nan)
             for k0, k1 in zip(K[:-1], K[1:]): cur = f(k1); new = np.isnan(hit) & (prev > 0) & (cur <= 0); hit[new] = (k0 + (k1 - k0) * prev / np.maximum(prev - cur, 1e-9))[new]; prev = cur
             ok = ~np.isnan(hit); ij = nd.distance_transform_edt(~ok, return_distances=False, return_indices=True); hit = hit[tuple(ij)]; A2, B2 = A[tuple(ij)], Bb[tuple(ij)]
@@ -232,13 +242,13 @@ class Bus(Car):
             f = -h - .06; m += [tube(fillet([(-.72, .62, f), (-.72, 1.02, f - .03), (.72, 1.02, f - .03), (.72, .62, f)], .05, 2), .014, 4, I["steel"])] + [tube(fillet([(x_, .58, f + .02), (x_, .52, f - .12), (x_ + .02, 1.0, f - .14), (x_ + .16, 1.0, f - .14), (x_ + .18, .60, f - .06)], .04, 2), .012, 4, I["steel"]) for x_ in (-.56, -.18, .24)]   # folded bicycle rack
         return m
     def interior(c):
-        k = I["cabin"]; L = c.L; m = [box(2.4, .02, L - .5, 0, I["under"], (0, .36, 0))]
+        k = I["busseat"]; L = c.L; m = [box(2.4, .02, L - .5, 0, I["busfloor"], (0, .36, 0))]
         for i in range(7):
             z = -L / 2 + 2.6 + i * .95; y = .38 if i < 4 else .75
             for x in (-.80, .80):
                 if x > 0 and 5.0 < z + L / 2 < 6.9: continue
-                m += [box(.82, .10, .42, 0, k, (x, y + .36, z)), box(.80, .62, .06, 0, I["busnavy"], (x, y + .42, z + .22))]
-        return m + [box(.55, .7, .5, 0, k, (-.7, .75, -L / 2 + 1.2)), box(.5, .62, .10, 0, k, (-.7, 1.35, -L / 2 + 1.5)), box(2.2, .42, .30, 0, k, (0, .75, -L / 2 + .42))] + [rod((x, .4, z), (x, 2.7, z), .017, 5, I["gold"]) for x in (-.42, .42) for z in (-2.6, .4, 2.4)]
+                m += [box(.82, .10, .42, 0, k, (x, y + .36, z)), box(.80, .62, .06, 0, I["busfabric"], (x, y + .42, z + .22))]
+        return m + [box(.55, .7, .5, 0, k, (-.7, .75, -L / 2 + 1.2)), box(.5, .62, .10, 0, k, (-.7, 1.35, -L / 2 + 1.5)), box(2.2, .42, .30, 0, k, (0, .75, -L / 2 + .42))] + [rod((x, .4, z), (x, 2.7, z), .017, 5, I["busyellow"]) for x in (-.42, .42) for z in (-2.6, .4, 2.4)]
 
 
 SPEC["bus"] = dict(cls="Bus", asym=1, L=10.70, W=2.59, H=3.34, roofy=3.30, ax=(2.15, 7.75), R=.485, tw=.285, arch=.06, archin=.80, sill=.30, px=.5, res=.030, belt=(1.31, 1.31), rim=.29, wheel=5, tris=(520, 220, 110, 44), livery=1, door=(0, 0, 0), cabend=10.2, dlo=[(.62, 1.31), (.62, 2.34), (10, 2.34), (10, 1.31)], seats=(0, 0))
@@ -256,13 +266,13 @@ def lines_for(name):
             o[v] = np.stack([f1, f2], 2)
         return o
     a, b, e = p["door"]; W = p["W"] / 2 + .05; g = lambda w, h: np.meshgrid((np.arange(int(w * PX)) + .5) / PX, h - (np.arange(int(np.ceil(h * PX))) + .5) / PX); R = {}; (z0, z1), ra = p["ax"], p["R"] + p["arch"]; y0 = p["doorlow"]
-    s, y = g(L, H + .06); dl = poly_sd(p["dlo"], s, y, .02); fl = p.get("frame", .016) + .018; fd = np.maximum(np.maximum(a - s, s - b), np.where(y < p["belt"][0], y0 - y, dl - fl)); lean = p.get("lean", .10); rear = e + lean * np.clip(y - .55, -.3, .6) - .16 * np.clip(.62 - y, 0, 1)
+    s, y = g(L, H + .06); dl = poly_sd(rounded(p["dlo"]), s, y, .02); fl = p.get("frame", .016) + .018; fd = np.maximum(np.maximum(a - s, s - b), np.where(y < p["belt"][0], y0 - y, dl - fl)); lean = p.get("lean", .10); rear = e + lean * np.clip(y - .55, -.3, .6) - .16 * np.clip(.62 - y, 0, 1)
     rd = np.maximum(np.maximum(b - s, s - rear), np.where(y < p["belt"][0], y0 - y, dl - fl)) if e else 0 * s + far; rd = np.maximum(rd, ra + .045 - np.hypot(s - z1, y - p["R"])) if e else rd
     if p.get("slide"): u, v_, y_ = p["slide"]; rd = np.minimum(rd, np.abs(y - y_) + np.maximum(np.maximum(u - s, s - v_), 0)) if False else rd
-    bf = np.maximum(s - (z0 - ra * .55 - .05 * (y - .5)), y - p.get("seamf", .72)) if p.get("seams", 1) else far + 0 * s; br = np.maximum((z1 + ra * .62) - s, y - p.get("seamr", .78)) if p.get("seams", 1) else far + 0 * s; R["side"] = np.stack([np.where(np.abs(fd) < np.abs(bf), fd, bf), np.where(np.abs(rd) < np.abs(br), rd, br)], 2)
+    bf = np.maximum(s - (z0 - ra * .55 - .05 * (y - .5)), y - p.get("seamf", .72)) if p.get("seams", 1) else far + 0 * s; br = np.maximum((z1 + ra * .62) - s, y - p.get("seamr", .78)) if p.get("seams", 1) else far + 0 * s; R["side"] = np.stack([np.minimum(fd, bf), np.minimum(rd, br)], 2)
     fu = p.get("fuel")
-    if fu: d = np.maximum(np.abs(s - fu[0]) - .075, np.abs(y - fu[1]) - .075); q = R["side"][..., 1]; R["side"][..., 1] = np.where(np.abs(d) < np.abs(q), d, q)
-    hx, hs = p["hood"]; s, x = g(L, W); h = np.maximum(np.maximum(x - (hx - .10 * (1 - step(.1, .9, s))), hs + .10 * (x / .8) ** 2 - s), s - p["gh"][1][0] + .02 - p["gz"][0] * (x / .7) ** 2) if hx else far + 0 * s; tr = p.get("trunk"); k = np.maximum(np.maximum(x - tr[0], tr[1] - s), s - L - 1) if tr else far + 0 * s; R["top"] = np.stack([np.where(np.abs(h) < np.abs(k), h, k), far + 0 * s], 2)
+    if fu: d = np.maximum(np.abs(s - fu[0]) - .075, np.abs(y - fu[1]) - .075); R["side"][..., 1] = np.minimum(R["side"][..., 1], d)
+    hx, hs = p["hood"]; s, x = g(L, W); h = np.maximum(np.maximum(x - (hx - .10 * (1 - step(.1, .9, s))), hs + .10 * (x / .8) ** 2 - s), s - p["gh"][1][0] + .02 - p["gz"][0] * (x / .7) ** 2) if hx else far + 0 * s; tr = p.get("trunk"); k = np.maximum(np.maximum(x - tr[0], tr[1] - s), s - L - 1) if tr else far + 0 * s; R["top"] = np.stack([np.minimum(h, k), far + 0 * s], 2)
     x, y = g(W, H + .06); R["front"] = np.stack([far + 0 * x, far + 0 * x], 2); q = p.get("gate"); d = np.maximum(np.maximum(x - q[0] - .04 * step(.7, 1.0, y), q[1] - y), y - q[2]) if q else far + 0 * x; R["rear"] = np.stack([d, x + .0 if p.get("split") else far + 0 * x], 2); return R
 
 
@@ -274,6 +284,7 @@ def uv_views(m, name, rects):
     p = SPEC[name]; n = face_normals(m.P)[0]; k = look(n); L, W, H = p["L"], p["W"] / 2 + .05, p["H"] + .06; s, x, y = m.P[..., 2] + L / 2, np.abs(m.P[..., 0]), m.P[..., 1]; U, V = np.zeros_like(s), np.zeros_like(s)
     for v, sel, a, b, A, B in (("side", k == 0, s, y, L, H), ("top", k == 1, s, x, L, W), ("front", (k == 2) & (n[:, 2] < 0), x, y, W, H), ("rear", (k == 2) & (n[:, 2] >= 0), x, y, W, H)):
         r = rects[f"{name}:{v}"]; U[sel] = (r[0] + (r[2] - r[0]) * np.clip(a / A, .002, .998))[sel]; V[sel] = (r[1] + (r[3] - r[1]) * np.clip(b / B, .002, .998))[sel]
+    if p.get("bed"): q = (k == 2) & np.where(n[:, 2] < 0, s.mean(1) > 3, (s.mean(1) < L - .9) & (y.mean(1) < p["bedtop"] + .02)); r = rects["neutral"]; U[q] = (r[0] + r[2]) / 2; V[q] = (r[1] + r[3]) / 2   # the gap behind the cab has no lamps
     m.T = np.stack([U, V], 2)
     if f"{name}:left" in rects: a, b = rects[f"{name}:side"], rects[f"{name}:left"]; q = (k == 0) & (n[:, 0] < 0); m.T[q] = (m.T[q] - a[:2]) / np.subtract(a[2:], a[:2]) * np.subtract(b[2:], b[:2]) + b[:2]
     return m
@@ -282,14 +293,18 @@ def uv_views(m, name, rects):
 # ---------------------------------------------------------------- wheels and fittings
 def wheel(q, R=.335, w=.215, rim=.235, spokes=5, dish=.03, mat="rim", style=0):
     """Wheel with its axis along X, outer face toward +X, centre at the origin. style 0 five twin arms, 1 five broad arms, 2 six arms (truck), 3 steel disc with holes, 4 aero cover."""
-    n = (22, 11, 7, 5)[q] if R < .45 else (36, 16, 8, 5)[q]; h = w / 2; t, k = I["tyre"], I[mat]
+    n = (22, 15, 9, 5)[q] if R < .45 else (36, 16, 8, 5)[q]; h = w / 2; t, k = I["tyre"], I[mat]
     if q == 3: return join([lathe([(R, -h), (R, h), (0, h)], n, t, cap=False).rz(-90)])
-    if q == 2: return join([lathe([(R, -h), (R, h * .85), (rim, h)], n, t, cap=False).rz(-90), lathe([(rim, h), (0, h * .7)], n, I["rimfar"], cap=False).rz(-90)])
-    if q == 1: return join([lathe([(R, -h), (R, h * .7), (R - .035, h), (rim, h * .9)], n, t, cap=False).rz(-90), lathe([(rim, h * .9), (rim * .86, h * .72)], n, k, cap=False).rz(-90), lathe([(rim * .86, h * .72), (0, h * .60)], n, I["rimfar"], cap=False).rz(-90)])
-    m = [lathe([(R - .030, -h), (R, -h * .60), (R, h * .60), (R - .012, h * .86), (R - .045, h), (rim + .002, h * .90)], n, t, cap=False).rz(-90)]
+    back = lathe([(0, -h * .86), (R - .02, -h)], n if q else 11, I["under"], cap=False).rz(-90)   # the inner side, seen under the car
+    def face(m):
+        """Far levels: the arms are drawn by the shader (SPOKES) from the place on the disc; whole fours in u carry the style."""
+        m.T = np.stack([m.P[..., 2] / rim + 4 * style, m.P[..., 1] / rim], 2); return m
+    if q == 2: return join([lathe([(R, -h), (R, h * .85), (rim, h)], n, t, cap=False).rz(-90), face(lathe([(rim, h), (0, h * .7)], n, I["rimfar"], cap=False).rz(-90)), back])
+    if q == 1: return join([lathe([(R, -h), (R, h * .7), (R - .035, h), (rim, h * .9)], n, t, cap=False).rz(-90), lathe([(rim, h * .9), (rim * .86, h * .72)], n, k, cap=False).rz(-90), face(lathe([(rim * .86, h * .72), (0, h * .60)], n, I["rimfar"], cap=False).rz(-90)), back])
+    m = [back, lathe([(R - .030, -h), (R, -h * .60), (R, h * .60), (R - .012, h * .86), (R - .045, h), (rim + .002, h * .90)], n, t, cap=False).rz(-90)]
     m += [lathe([(rim + .002, h * .88), (rim - .010, h * .93), (rim - .024, h * .78), (rim - .036, -h * .4)], n, k, cap=False).rz(-90), lathe([(rim - .03, -h * .2), (.0, -h * .2)], 8, I["under"], cap=False).rz(-90), lathe([(rim * .70, h * .10), (rim * .36, h * .16), (0, h * .30)], 12, I["disc"], cap=False).rz(-90)]
     y1 = rim - .013; g = []
-    if style == 5: return join(m[:1] + m[2:3] + forged(R, w, rim, k))
+    if style == 5: return join(m[:2] + m[3:4] + forged(R, w, rim, k))
     if style in (3, 4): m += [lathe([(y1, h * .80), (rim * .80, h * (.62 if style == 3 else .86)), (rim * .52, h * (.86 if style == 3 else .90)), (.05, h * (.62 if style == 3 else .92)), (0, h * (.62 if style == 3 else .92))], n, k, cap=False).rz(-90)]; arms = []
     else: arms = {0: [(360 * i / 5 + s * 9.5, .021, .016, s * 1.) for i in range(5) for s in (-1, 1)], 1: [(360 * i / 5, .046, .034, 0) for i in range(5)], 2: [(360 * i / 6, .040, .044, 0) for i in range(6)]}[style]
     z = lambda r: h * (.60 + .26 * ((r - .04) / (y1 - .04)) ** 1.6)
@@ -325,7 +340,7 @@ def on_surface(c, x, y, front):
 def fittings(c, q):
     p = c.p; m = []; L = c.L
     if q < 2: m += mirror(c, q)
-    if p.get("plate") and q < 2: z = on_surface(c, .02, p["plate"][1], False); r = RECTS["plate0"]; m.append(quad((-.1525, p["plate"][1] - .076, z + .022), (.1525, p["plate"][1] - .076, z + .022), (.1525, p["plate"][1] + .076, z + .022), (-.1525, p["plate"][1] + .076, z + .022), I["plate"], ((r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3]))))
+    if p.get("plate") and q < 2: z = on_surface(c, .02, p["plate"][1], False) + (.028 if q else 0); r = RECTS["plate0"]; m.append(quad((-.1525, p["plate"][1] - .076, z + .022), (.1525, p["plate"][1] - .076, z + .022), (.1525, p["plate"][1] + .076, z + .022), (-.1525, p["plate"][1] + .076, z + .022), I["plate"], ((r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3]))))
     if q == 0:
         a, b, e = p["door"]; hy = p.get("handle", p["belt"][0] - .115)
         for s in ((b - .17, e - .10) if e else (b - .17,)):
@@ -395,7 +410,9 @@ def glassy(m, name, mp):
 def rects(): RECTS.update(json.load(open(os.path.join(ROOT, ".cache", "props", "atlas.json")))["rects"]); RECTS.update(json.load(open(os.path.join(ROOT, ".cache", "props", "cars.json")))); return RECTS
 def skin(name, q, off=0.):
     """Both halves of the painted body at one level, moved inward by `off`, with map coordinates."""
-    P, N, t, m = reduced(name)[q]; P, N = P.astype(float), N.astype(float); h = S.to_mesh(P - N * off, N, t, m.astype(int)); mid = np.abs(h.P[..., 0]) < 2e-3; h.N[mid] *= [0, 1, 1]; h.N /= np.maximum(np.linalg.norm(h.N, axis=2, keepdims=True), 1e-9); return uv_views(join([h, h.mirror(0)]), name, RECTS)
+    P, N, t, m = reduced(name)[q]; P, N = P.astype(float), N.astype(float)
+    if q: N = S.normals(make(name).f, P, (0, .022, .045, .07)[q])                      # farther levels shade the broad form, not the small dents they no longer have
+    h = S.to_mesh(P - N * off, N, t, m.astype(int)); mid = np.abs(h.P[..., 0]) < 2e-3; h.N[mid] *= [0, 1, 1]; h.N /= np.maximum(np.linalg.norm(h.N, axis=2, keepdims=True), 1e-9); return uv_views(join([h, h.mirror(0)]), name, RECTS)
 
 
 def meshes(name):
@@ -407,7 +424,7 @@ def meshes(name):
         g = join(g) if g else None
         if g is not None: pa = np.isin(g.M, [I["paint"]]); g.T[pa] = nu
         if q == 0:                                                                     # real windows: holes in the skin, a glass copy, and the lining seen through them
-            hit = glassy(b, name, mp) & (b.M != I["under"]); gl = pick(b, hit).mat(I["carglass"]); b.M[hit & (b.M == I["paint"])] = I["paintcut"];  ins = skin(name, 1, .035); y, z = ins.P[..., 1].mean(1), ins.P[..., 2].mean(1) + c.L / 2; ins = pick(ins, (ins.M == I["paint"]) & (y > p["belt"][0] - .22) & (z > p["dlo"][0][0] - .45) & (z < p.get("cabend", c.L - .55))).mat(I["cabinskin"]).flipped(); b = join([b, gl, ins])
+            hit = glassy(b, name, mp) & (b.M != I["under"]); gl = pick(b, hit).mat(I["carglass"]); b.M[hit & (b.M == I["paint"])] = I["paintcut"];  ins = skin(name, 1, .035); y, z = ins.P[..., 1].mean(1), ins.P[..., 2].mean(1) + c.L / 2; ins = pick(ins, (ins.M == I["paint"]) & (y > p["belt"][0] - .22) & (z > p["dlo"][0][0] - .45) & (z < p.get("cabend", c.L - .55))).mat(I["cablining" if p.get("livery") else "cabinskin"]).flipped(); b = join([b, gl, ins])
         if p.get("livery"): b.M[b.M == I["paint"]] = I["paintbus"]; b.M[b.M == I["paintcut"]] = I["paintbuscut"]
         out.append((b if g is None else join([b, g]), shade(w)))
     return c, out
@@ -441,6 +458,7 @@ def cart(q):
 
 MOVING = ("sedan", "csuv", "ev", "pickup", "bus")                                            # the types that also drive
 for n in SPEC: register(n)
+for n in MOVING: REG[n]["beam"] = -SPEC[n]["L"] / 2
 for n in SPEC:
     if n not in MOVING: del REG[n + ":wheel"]
 REG["cart"] = dict(fn=cart, lods=(9, 24, 60, 260), near=2, proxy=1, shade=(1.15, 3.2, .8), box=(1.2, 1.9, 3.5), car=1, version=hashlib.md5((inspect.getsource(cart) + inspect.getsource(wheel)).encode()).hexdigest() + REG["sedan"]["version"][:4], ao=.9)

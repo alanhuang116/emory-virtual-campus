@@ -27,7 +27,7 @@ def get(path):
     print('FAILED', path, err); return 0
 
 
-def avatar_dir(name): return 'Assets/Avatars/' + ('Adults/' if '_Adult_' in name else 'Professions/') + name + '/'
+def avatar_dir(name): return 'Assets/Avatars/' + ('Adults/' if '_Adult_' in name or '_Party_' in name else 'Professions/') + name + '/'
 
 
 def main():

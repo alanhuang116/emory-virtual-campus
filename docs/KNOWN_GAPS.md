@@ -34,6 +34,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * The inside of buildings.
 * Beyond the detailed area (about 1.4 by 1.4 km around the Quad) there is only scenery: ground, trees and simple buildings. The Clairmont campus, Lullwater House and Oxford College are not included.
 * Building sites and changes after October 2025.
+* Some bridges. Cox Bridge and the bridge of Mizell Drive are modelled; the others (Clifton Road, Starvine Way, footbridges over the creeks) can be crossed but are not drawn yet.
 * Step-free routes use what OpenStreetMap knows. For a visit that depends on it, please ask Emory's accessibility office.
 
 ## Computers

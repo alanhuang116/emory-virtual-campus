@@ -4,7 +4,7 @@
 
 | File | What | Source | Licence |
 |---|---|---|---|
-| `public/assets/props/lib.bin.gz` | all models: lamps, benches, bins, bicycle racks, signs, shelters, fences, poles, sports equipment, small things, cars, vans, shuttle bus, delivery van, golf cart, bicycles, flying disc, works of art | our own models, written as code in `tools/props/` (Python). Dimensions from Emory's published design guidelines, from photographs that were only looked at, and from typical sizes of such things. Three human figures are based on the Rocketbox library, see below | part of this project |
+| `public/assets/props/lib.bin.gz` | all models: lamps, benches, bins, bicycle racks, signs, shelters, fences, poles, sports equipment, small things, cars, vans, shuttle bus with its cabin, delivery van, golf cart, bicycles, flying disc, works of art | our own models, written as code in `tools/props/` (Python). Dimensions from Emory's published design guidelines, from photographs that were only looked at, and from typical sizes of such things. Three human figures are based on the Rocketbox library, see below | part of this project |
 | `public/assets/props/detail.ktx2` | fine structure of wood, stone, concrete, metal, cloth and other surfaces | computed from noise by `tools/props/textures.py`, no photographs | part of this project |
 | `public/assets/props/signs.ktx2` | faces of building signs, street signs, traffic signs, boards and maps | drawn by `tools/props/atlas.py`; set in the fonts named below. Building and street names are plain text. Traffic signs follow the Manual on Uniform Traffic Control Devices, U.S. Federal Highway Administration, https://mutcd.fhwa.dot.gov (a work of the U.S. government) | part of this project; the traffic sign designs are in the public domain |
 | `public/assets/props/cars.ktx2` | gaps, lamps and windows of the vehicles | drawn by `tools/props/carmaps.py`. The vehicles are typical shapes without a maker, no real model is copied | part of this project |
@@ -44,6 +44,7 @@ Sources for names and years: `data/content/art.json` and `docs/SOURCES.md`.
 ## Fonts on the signs
 
 * Libre Franklin, Copyright 2020 The Libre Franklin Project Authors, https://github.com/googlefonts/Libre-Franklin, SIL Open Font License 1.1.
+* Open Sans (narrow width, on small traffic signs), Copyright 2020 The Open Sans Project Authors, https://github.com/googlefonts/opensans, SIL Open Font License 1.1.
 * Sorts Mill Goudy, Copyright (c) 2010 Barry Schwartz, https://github.com/theleagueof/sorts-mill-goudy, SIL Open Font License 1.1.
 
 The fonts are drawn into the picture of the signs; font files are not part of this folder.

@@ -249,6 +249,7 @@ class Opening:
     lintel: dict(h, ext, out, mat, splay, soldier); soldier=True: a row of standing bricks. key: dict(w, h, out, mat, top). hood: dict(kind 'flat'|'tri'|'seg', h, out, ext, mat, lift).
     shutters: dict(w, mat). extra(p): your own geometry in the local frame. use: what the room behind is for."""
     passage = False
+    paintable = False  # may be drawn as a flat picture on the closed wall in the middle and far stage of a thrifty building
     eased = True  # the edge between wall and reveal is rounded off at LOD0 in stone walls
 
     def __init__(self, w, h, *, shape="rect", rise=None, depth=.15, reveal=None, sill=None, surround=None, lintel=None, key=None, hood=None, shutters=None, extra=None, use=None, lod2=True, segs=(16, 8, 4), collide=True):
@@ -358,6 +359,44 @@ class Opening:
 
     def fill(self, p, mat): pass
 
+    # -- the cheap version for the middle (1) and far stage (2) of thrifty buildings (Building.thrift): the wall stays closed, the opening is a picture on it
+    # The offsets from the wall are as large as the depth buffer of the game needs (about 2 cm at 200 m, 12 cm at 500 m).
+    def painted(self, mat, tint=128, l=1) -> Part:
+        """l: 1 middle stage, 2 far stage, 3 the only stage of a building without a middle one (drawn at level 2)."""
+        k = ("painted", mat_id(mat), int(tint), l)
+        if k not in self._cache: p = Part(); p._tint = int(tint); self._cache[k] = p; self._paint(p, mat, l)
+        return self._cache[k]
+
+    def _paint(self, p, mat, l):
+        a = self.w / 2; y = {1: -.05, 2: -.14, 3: -.12}[l]; q = lambda x0, x1, z0, z1, m, yy=y: p.quad((x0, yy, z0), (x1, yy, z0), (x1, yy, z1), (x0, yy, z1), m, lod=(min(l, 2),))
+        if l == 3: return self._paint_one(p, mat, q, a, y)
+        if l == 1:
+            if self.surround: w = float(self.surround[0].ab[:, 0].max()); q(-a - w, a + w, 0, self.h + w, self.surround[1], -.03)
+            if self.sill: e = self.sill.get("ext", .08); q(-a - e, a + e, -self.sill.get("h", .1), 0, self.sill.get("mat") or self.reveal or mat)
+            if self.lintel and self.lintel.get("mat", mat) != mat: e = self.lintel.get("ext", .1) + self.lintel.get("splay", 0) / 2; q(-a - e, a + e, self.h, self.h + self.lintel.get("h", .25), self.lintel["mat"])
+            if self.hood: h = {"h": .18, "out": .18, "ext": .18, "mat": mat, "lift": .15, **self.hood}; z = self.h + h["lift"]; p.box(-a - h["ext"], a + h["ext"], -h["out"], 0, z, z + h["h"] * (1 if h.get("kind", "flat") == "flat" else 1.6), h["mat"], skip="BLR", lod=(1,))
+        if self.shutters:
+            w = self.shutters.get("w", a)
+            for s in (-1, 1): q(*sorted((s * (a + .03), s * (a + .03 + w))), 0, self.h, self.shutters.get("mat", "paint_black"))
+        self._paint_fill(p, l, y)
+
+    def _paint_one(self, p, mat, q, a, y):
+        """Two or three rectangles: shutters, a plate in the colour of what frames the glass, the glass."""
+        z0, z1, e, plate = 0, self.h, 0, None
+        if self.surround: e = float(self.surround[0].ab[:, 0].max()); z1 += e; plate = self.surround[1]
+        else:
+            for m, side in ((self.sill and (self.sill.get("mat") or self.reveal), 0), (self.lintel and self.lintel.get("mat"), 1)):
+                if m and mat_id(m) != mat_id(mat):
+                    plate = m; e = .04
+                    if side: z1 = self.h + self.lintel.get("h", .25)
+                    else: z0 = -self.sill.get("h", .1)
+        if self.shutters: w = self.shutters.get("w", a); q(-a - .03 - w, a + .03 + w, 0, self.h, self.shutters.get("mat", "paint_black"), -.045)
+        if plate is None and getattr(self, "mat", None) is not None and self.inset2() > .03: plate = self.mat
+        if plate is not None: q(-a - e, a + e, z0, z1, plate, -.08)
+        self._paint_fill(p, 2, y)
+
+    def _paint_fill(self, p, l, y): pass
+
 
 class Void(Opening):
     """An open passage or arcade arch: only the lined hole. People can walk through it unless passage=False."""
@@ -379,7 +418,11 @@ class Void(Opening):
 class Panel(Opening):
     """A field of another stone, or a blind recess. depth > 0 recessed, 0 flush, < 0 standing proud.
     field: a second stone let into it, as (material, width, height) in the middle or (material, outline points); LOZENGE(w, h) gives a diamond outline."""
-    eased = False
+    eased = False; paintable = True
+    def _paint_fill(self, p, l, y):
+        o = self.outline(1)
+        if l == 1 or self.w * self.h > .35: p.poly(np.c_[o[:, 0], np.full(len(o), y), o[:, 1]], self.pmat, lod=(l,))
+        if self.field and l == 1: p.poly(np.c_[self.field[1][:, 0], np.full(len(self.field[1]), y - .04), self.field[1][:, 1]], self.field[0], lod=(1,))
     def span(self, z0, z1): return None
     def __init__(self, w, h, mat, depth=.02, *, field=None, **kw):
         self.pmat = mat; super().__init__(w, h, depth=max(depth, 0), **kw); self.d = depth; self.field = None
@@ -421,7 +464,23 @@ class Window(Opening):
     def __init__(self, w, h, light=None, *, div_x=(), div_z=(), lights=None, fan=None, frame=.06, mullion=.09, muntin=.022, mat=FRAME, glass="glass_window", frame_out=0.0, **kw):
         super().__init__(w, h, **kw); self.light = light or Fixed(); self.div_x, self.div_z, self.lights, self.fan, self.frame, self.mullion, self.muntin, self.mat, self.glass, self.frame_out = sorted(div_x), sorted(div_z), lights or {}, fan, frame, mullion, muntin, mat, glass, frame_out
 
-    slack = .055; glazed = True
+    slack = .055; glazed = paintable = True
+    def _far_mat(self): """What it looks like from afar."""; return self.glass
+
+    def _paint_fill(self, p, l, y):
+        a = self.w / 2; o = self.outline(1); f = self.frame
+        if l == 2:
+            if self.w * self.h < .5: return
+            i = self.inset2() * .8; z1 = self.h - i - (0 if self.flat_head else self.rise * .22); p.quad((-a + i, y, i), (a - i, y, i), (a - i, y, z1), (-a + i, y, z1), self._far_mat(), lod=(2,)); return
+        r = _inset(o, f * .3); r = r if self.foot else np.c_[r[:, 0], np.maximum(r[:, 1], 0)]; p.poly(np.c_[r[:, 0], np.full(len(r), y), r[:, 1]], self.mat, lod=(1,)); xs, zs = self._cells(); y -= .045  # a little narrower than built: the real frame lies in the shade of the reveal
+        if self.fan and self.rise: self.fan.coarse(p, 0, self.spring, a - f, y, self)
+        for i, (x0, x1) in enumerate(xs):
+            for j, (z0, z1) in enumerate(zs):
+                L = self.lights.get((i, j), self.light)
+                if self.rise and not self.fan and j == len(zs) - 1:
+                    from shapely.geometry import Polygon, box
+                    q = Polygon(_inset(o, f * 1.3)).intersection(box(x0, z0, x1, self.h)); r = np.array(q.exterior.coords)[:-1]; p.pane(r if q.exterior.is_ccw else r[::-1], y, self.glass, lod=(1,)); continue
+                if x1 - x0 > .02 and z1 - z0 > .02: L.coarse(p, x0, x1, z0, z1, y, self)
     foot = True  # the outer frame runs along the bottom too
 
     def _cells(self):
@@ -503,6 +562,7 @@ class Door(Window):
         if transom: self.lights[(mid, 1)] = Fixed(transom_cols, 1, .035, muntin=.05)
         if side: self.lights[(0, 0)] = self.lights[(2, 0)] = side_light or Fixed(1, 3, .04)
     foot = foot_edge = False
+    def _far_mat(self): return self.glass if "g" in self.leaf.fields and self.leaf.fields.count("g") * 2 >= len(self.leaf.fields) else self.mat
     def _cells(self): xs, zs = super()._cells(); zs[0] = (0.0, zs[0][1]); return xs, zs
     def fill(self, p, mat):
         super().fill(p, mat); a = self.w / 2 - self.frame * .5; p.box(-a, a, self.depth - .03, self.depth + .09, 0, .014, "bronze_dark", skip="BD", lod=FINE)  # threshold
@@ -525,7 +585,16 @@ class _Leaves(Light):
 class Curtain(Opening):
     """Curtain wall or shopfront. cols, rows: numbers or lists of fractions; cap: (width, how far it stands out) of the mullions; hcap: the same for
     the transoms; spandrel: {row numbers from the bottom} closed with `spandrel_mat`; doors: {column: Leaf} in the bottom row."""
-    eased = False
+    eased = False; paintable = True
+    def _paint_fill(self, p, l, y):
+        a = self.w / 2; X, Z = _cuts(-a, a, self.cols), _cuts(0, self.h, self.rows); m = [self.smat if j in self.spandrel else self.glass for j in range(len(Z) - 1)]; j = 0
+        while j < len(m):
+            k = j
+            while k + 1 < len(m) and m[k + 1] == m[j]: k += 1
+            p.quad((-a, y, Z[j]), (a, y, Z[j]), (a, y, Z[k + 1]), (-a, y, Z[k + 1]), m[j], lod=(l,)); j = k + 1
+        if l == 1:
+            for x in X: x = np.clip(x, -a + self.cap[0] / 2, a - self.cap[0] / 2); p.quad((x - self.cap[0] / 2, y - .045, 0), (x + self.cap[0] / 2, y - .045, 0), (x + self.cap[0] / 2, y - .045, self.h), (x - self.cap[0] / 2, y - .045, self.h), self.mat, lod=(1,))
+            for z in Z: z = np.clip(z, self.hcap[0] / 2, self.h - self.hcap[0] / 2); p.quad((-a, y - .055, z - self.hcap[0] / 2), (a, y - .055, z - self.hcap[0] / 2), (a, y - .055, z + self.hcap[0] / 2), (-a, y - .055, z + self.hcap[0] / 2), self.mat, lod=(1,))
     def __init__(self, w, h, cols=4, rows=3, *, cap=(.06, .10), hcap=None, mat="aluminium", glass="glass_curtain", spandrel=(), spandrel_mat="glass_dark", doors=None, edge=True, depth=.05, **kw):
         super().__init__(w, h, depth=depth, **kw); self.cols, self.rows, self.cap, self.hcap, self.mat, self.glass, self.spandrel, self.smat, self.doors, self.edge = cols, rows, cap, hcap or cap, mat, glass, set(spandrel), spandrel_mat, doors or {}, edge; self.muntin = .03
     def fill(self, p, mat):

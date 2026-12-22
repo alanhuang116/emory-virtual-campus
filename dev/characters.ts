@@ -14,7 +14,8 @@ import { createStage, num, params } from './stage.ts';
 
 const mode = params.get('mode') ?? 'lineup', info = document.getElementById('info')!;
 const st = createStage({ dist: 6, el: 6, target: [0, 1, 0], fov: 40 });
-const assets = new Assets(st.renderer), lib = await AvatarLibrary.shared(st.renderer, assets, st.quality);
+const assets = new Assets(st.renderer); if (params.has('from')) { const get = assets.bytes.bind(assets), D = params.get('from')!; assets.bytes = async (p) => { if (!p.includes('.hi.')) return get(p); const b = await fetch(D + p.slice(p.lastIndexOf('/') + 1)).then((r) => r.arrayBuffer()); return new Uint8Array(b, 0, 2)[0] === 0x1f ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }; }   // &from=/.cache/…/: other versions of the player's figures
+const lib = await AvatarLibrary.shared(st.renderer, assets, st.quality);
 const ids = mode === 'crowd' || mode === 'booth' ? [] : params.has('ids') ? params.get('ids')!.split(',') : lib.people.map((p) => p.id), outfit = num('outfit', 0);
 const all: PlayerAvatar[] = await Promise.all(ids.map((id, i) => lib.load(id, outfit, params.get('bag') === '0' ? null : BAG_COLOURS[i % BAG_COLOURS.length])));
 

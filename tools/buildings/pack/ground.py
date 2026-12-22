@@ -2,12 +2,13 @@
 Rules: docs/buildings/GROUND_FLOOR.md. Coordinates are campus metres (x east, y north); heights are world Y. Used by massing.py.
 """
 import gzip, json, math, os, pickle, re, zlib
-import numpy as np, shapely
+import mapbox_earcut, numpy as np, shapely
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..'))
 WALK, DRIVE = (1, 2, 7, 8), (3, 18, 19)                                  # classes of world.json, surface: concrete, brick, stone, deck | asphalt, court, kerb
+PAVED, ROADS = (1, 2, 3, 8, 15), (4, 5, 9, 10, 14)                         # the same in the drawn ground (GROUND in src/world/terrain/material.ts): concrete, brick, stone, pavers | street, car park, courts, kerbs
 CLEAR = .6                                                               # metres between the ground and the lowest glass
 L = {}
 # What the shader draws, read from its own table: (width, height, sill, casing) of the windows of each style.
@@ -51,6 +52,40 @@ def height(x, y):
 def kind(x, y):
     """Surface class at a point, 255 outside the core."""
     x, y = np.asarray(x, float), np.asarray(y, float); c, r = np.floor((x + 620) * 2).astype(int), np.floor((960 - y) * 2).astype(int); k = (c >= 0) & (r >= 0) & (c < 2880) & (r < 2880); return np.where(k, land()['kind'][np.clip(r, 0, 2879), np.clip(c, 0, 2879)], 255)
+
+
+def drawn():
+    """Paving as it is drawn, to the centimetre: triangles of ground.bin.gz (format: src/world/terrain/data.ts) with a search tree. Decoded once per version of the file."""
+    if 'drawn' in L: return L['drawn']
+    f = f'{ROOT}/public/assets/ground/ground.bin.gz'; s = os.stat(f); c = f'{ROOT}/.cache/work/bpack/cache/paving-{s.st_mtime_ns:x}-{s.st_size:x}.npz'
+    if not os.path.exists(c):
+        import numba
+        with open(f'{ROOT}/public/assets/ground/ground.json', encoding='utf8') as h: G = json.load(h)
+        with open(f, 'rb') as h: b = np.frombuffer(gzip.decompress(h.read()), np.uint8)
+        def sec(n): q = G['sections'][n]; return sum(b[q['at'] + k * q['n']:q['at'] + (k + 1) * q['n']].astype(np.int64) << 8 * k for k in range(q['w']))
+        @numba.njit
+        def triangles(op, vx, o, c, nt, out):
+            n = 0; a = e = d = 0
+            for t in range(nt):
+                k = op[o + t]; a, e = (a, e) if k == 3 else (e, a) if k == 0 else (d, e) if k == 1 else (a, d); v = [a, e, d]
+                for q in range(0 if k == 3 else 2, 3):
+                    j = vx[c]; c += 1; v[q] = n - j if j else n; n += 0 if j else 1
+                a, e, d = v; out[t, 0] = a; out[t, 1] = e; out[t, 2] = d
+            return c
+        op, vx, tile, x, y, mat, flag, ntri = (sec(k) for k in ('op', 'vx', 'tile', 'x', 'y', 'mat', 'flag', 'ntri')); x, y = (q >> 1 ^ -(q & 1) for q in (x, y)); v = f_ = t = c_ = 0; n = G['tiles'][0]; P, M = [], []
+        for i, (nv, nf, nt, _) in enumerate(tile.reshape(-1, 4)[:n * n]):
+            if nt:
+                T = np.zeros((nt, 3), np.int64); c_ = triangles(op, vx, t, c_, nt, T); X = np.cumsum(x[v:v + nv]) / 256 + i % n * G['size'][0] + G['x0']; Y = np.cumsum(y[v:v + nv]) / 256 + i // n * G['size'][0] + G['y0']
+                m = np.repeat(np.where(flag[f_:f_ + nf] & 4, 0, mat[f_:f_ + nf]), ntri[f_:f_ + nf]); k = np.isin(m, PAVED + ROADS); P.append(np.stack([X[T], Y[T]], -1)[k]); M.append(m[k])
+            v += nv; f_ += nf; t += nt
+        os.makedirs(os.path.dirname(c), exist_ok=True); tmp = f'{c[:-4]}.{os.getpid()}.npz'; np.savez(tmp, P=np.concatenate(P), M=np.concatenate(M).astype(np.uint8)); os.replace(tmp, c)
+    with np.load(c) as z: T = shapely.polygons(z['P']); L['drawn'] = shapely.STRtree(T), T, z['M']
+    return L['drawn']
+
+
+def paved(q, codes=PAVED):
+    """The drawn paving around polygon q."""
+    tree, T, M = drawn(); k = tree.query(q, 'intersects'); return shapely.unary_union(T[k[np.isin(M[k], codes)]]).buffer(.004, join_style='mitre')
 
 
 def entrances():
@@ -143,12 +178,12 @@ class Frame:
     def __init__(self, D, c, d, o, z, tint=128, seed=0): self.D, self.c, self.d, self.o, self.z, self.tint, self.seed = D, c, d, o, z, tint, seed
     def quad(self, q, n, uv, mat, seed=None, fac=(0, 0, 0, 0), ao=255):
         c, d, o = self.c, self.d, self.o; N = d * n[0] + o * n[1]; self.D.poly([(c[0] + d[0] * u + o[0] * v, self.z + h, -(c[1] + d[1] * u + o[1] * v)) for u, v, h in q], (N[0], n[2], -N[1]), uv, mat, self.tint, self.seed if seed is None else seed, ao, fac)
-    def box(self, u0, u1, v0, v1, h0, h1, mat, faces='ftblr', seed=None, dh=0., ao=255):
-        """dh: the front edge lies this much higher than the back edge (ramps, hand rails)."""
+    def box(self, u0, u1, v0, v1, h0, h1, mat, faces='ftblr', seed=None, dh=0., ao=255, uv=None):
+        """dh: the front edge lies this much higher than the back edge (ramps, hand rails). uv: texture coordinates of the corner (u0, v0) of the top, for materials with joints that must follow the wall."""
         H0, H1 = h0 + dh, h1 + dh; t = dh / max(v1 - v0, 1e-6); s = math.hypot(1, t)
         for f, q, n in (('f', [(u0, v1, H0), (u1, v1, H0), (u1, v1, H1), (u0, v1, H1)], (0, 1, 0)), ('t', [(u0, v1, H1), (u1, v1, H1), (u1, v0, h1), (u0, v0, h1)], (0, -t / s, 1 / s)), ('b', [(u0, v0, h0), (u1, v0, h0), (u1, v1, H0), (u0, v1, H0)], (0, t / s, -1 / s)),
                         ('l', [(u0, v0, h0), (u0, v1, H0), (u0, v1, H1), (u0, v0, h1)], (-1, 0, 0)), ('r', [(u1, v1, H0), (u1, v0, h0), (u1, v0, h1), (u1, v1, H1)], (1, 0, 0))):
-            if f in faces: self.quad(q, n, None, mat, seed, ao=ao)
+            if f in faces: self.quad(q, n, None if uv is None else [(uv[0] + (a - u0 if f in 'ftb' else b_ - v0), uv[1] + (b_ - v0 if f in 'tb' else (h - h1) % 1.1)) for a, b_, h in q], mat, seed, ao=ao)
 
 
 def nearest_paving(p, o, poly, kinds):
@@ -158,34 +193,72 @@ def nearest_paving(p, o, poly, kinds):
         if poly is None or not LineString([p + o * .1, q[i]]).buffer(.7).intersects(poly): return q[i]
 
 
-def way_down(F, half, w, poly, mat, rail):
-    """A level landing in front of a door (F.z = its top), steps with hand rails where the ground lies lower, then a walk that comes down at 1:12 and leads to the nearest paving. All of it ends flush with the ground."""
-    g = lambda v, u=0.: float(height(*(F.c + F.o * v + F.d * u))); foot = lambda v: min(g(v, -half), g(v), g(v, half)); top = F.z; deep = 1.5 if half < 1 else 1.6; low = min(foot(.3), foot(deep)) - top - .35
-    F.box(-half, half, 0, deep, low, 0, mat, 'ftlr'); gap = top - g(deep + .3); end = deep; z = 0.
-    if gap > .13:
-        n = max(1, math.ceil(gap / .165 - .15))
-        for _ in range(4): gap = top - g(deep + n * .32 + .1); n = min(max(1, math.ceil(gap / .165 - .1)), 14)
-        h = gap / n; end = deep + (n - 1) * .32; z = -gap
-        for i in range(1, n): F.box(-half, half, deep + (i - 1) * .32, deep + i * .32, min(-gap - .3, -h * i - .2), -h * i, mat, 'ftlr')
-        if n >= (4 if half > 1 else 5):
-            for u in (-half + .07, half - .07):
-                F.box(u - .02, u + .02, .5, deep, .88, .92, rail, 'tlr'); F.box(u - .02, u + .02, deep, end, .88, .92, rail, 'tlr', dh=-h * (n - 1))
-                for v, y in ((deep - .04, 0), (end - .04, -h * (n - 1))): F.box(u - .018, u + .018, v - .018, v + .018, y - .1, y + .9, rail, 'flr')
-    P = [F.c + F.o * (end + .02)]; straight = paving(P[0], F.o, 9, w)[0]; b = min(half, .9 if half > 1 else .6)                                           # the walk: on ahead, or round a bend
-    if straight is not None: P.append(P[0] + F.o * (straight + .3))
-    else:
-        bend = P[0] + F.o * 1.1; q = nearest_paving(bend, F.o, poly, w); P += [bend] + ([q + (q - bend) / max(np.hypot(*(q - bend)), .1) * .3] if q is not None else [])
-    L_, R_, T_ = [], [], []; run = 0.
-    for i, (p, q) in enumerate(zip(P, P[1:])):
-        l = float(np.hypot(*(q - p))); e = (q - p) / max(l, 1e-6); m = max(1, round(l / 1.3)); before = (p - P[i - 1]) / np.hypot(*(p - P[i - 1])) if i else e; after = (P[i + 2] - q) / np.hypot(*(P[i + 2] - q)) if i + 2 < len(P) else e
-        for t in np.linspace(0, 1, m + 1)[0 if i == 0 else 1:]:
-            a = e + (before if t == 0 else after if t == 1 else e); a /= np.hypot(*a); c = p + e * l * t; o = np.array([a[1], -a[0]]) * b / max(a @ e, .5); last = i == len(P) - 2 and t == 1
-            for S, k in ((L_, -1), (R_, 1)): x = c + o * k; y = float(height(*x)); S.append((*x, max(y + (.004 if last else .03), F.z + z - (run + l * t) / 12 - .004)))
-            T_.append(run + l * t)
-        run += l
-    for i in range(len(T_) - 1):
-        a, c, d, e = L_[i], R_[i], R_[i + 1], L_[i + 1]; N = np.cross(np.subtract(c, a), np.subtract(e, a)); N /= max(np.linalg.norm(N), 1e-9); N *= 1 if N[2] > 0 else -1
-        F.D.poly([(x[0], x[2], -x[1]) for x in (a, c, d, e)], (N[0], N[2], -N[1]), None, mat, 128, F.seed)
+def split(P, T, most):
+    """Triangles T over the list of points P with no edge longer than `most`; neighbours keep sharing their edges."""
+    mid = {}
+    def m(a, b):
+        if math.dist(P[a], P[b]) <= most: return None
+        k = (min(a, b), max(a, b))
+        if k not in mid: mid[k] = len(P); P.append(((P[a][0] + P[b][0]) / 2, (P[a][1] + P[b][1]) / 2))
+        return mid[k]
+    while True:
+        out = []
+        for a, b, c in T:
+            q = [m(a, b), m(b, c), m(c, a)]; n = sum(v is not None for v in q)
+            while n in (1, 2) and (q[0] is None or n == 2 and q[1] is None): a, b, c = b, c, a; q = q[1:] + q[:1]
+            x, y, z = q; out += [(a, b, c)] if n == 0 else [(a, x, c), (x, b, c)] if n == 1 else [(x, b, y), (a, x, y), (a, y, c)] if n == 2 else [(a, x, z), (x, b, y), (z, y, c), (x, y, z)]
+        if len(out) == len(T): return out
+        T = out
+
+
+def drape(F, G, path, z0, pave, start, mat):
+    """A slab of concrete over polygon G. It lies three centimetres above the ground, comes down from z0 at 1:12 and ends flush with the paving it meets. Joints across the path about every 1.5 m."""
+    x0, y0, x1, y1 = G.bounds; X, Y = (q.ravel() for q in np.meshgrid(np.linspace(x0, x1, 9), np.linspace(y0, y1, 9))); A = np.c_[X - x0, Y - y0, np.ones(81)]; h = height(X, Y); fine = np.abs(A @ np.linalg.lstsq(A, h, rcond=None)[0] - h).max() > .012   # on even ground a few triangles will do
+    G = shapely.segmentize(G.simplify(.008), 1.2 if fine else 9.); R = [np.array(r.coords)[:-1] for r in (G.exterior, *G.interiors)]; P = [tuple(p) for p in np.concatenate(R)]; T = split(P, mapbox_earcut.triangulate_float64(np.array(P), np.cumsum([len(r) for r in R]).astype(np.uint32)).reshape(-1, 3).tolist(), 1.5 if fine else 9.)
+    P = np.array(P); pts = shapely.points(P); ln = path.length; run = shapely.line_locate_point(path, pts); xy = lambda s: shapely.get_coordinates(shapely.line_interpolate_point(path, np.clip(s, 0, ln))); D = xy(run + .05) - xy(run - .05); D /= np.maximum(np.hypot(*D.T), 1e-6)[:, None]
+    side = ((P - xy(run)) * np.c_[D[:, 1], -D[:, 0]]).sum(1); h = height(*P.T); flush = np.zeros(len(P), bool) if pave.is_empty else shapely.distance(pave, pts) < .015; y = np.where(flush, h + .004, np.maximum(h + .03, z0 - .004 - run / 12))
+    e = .4; X, Y = P.T; N = np.c_[(height(X - e, Y) - height(X + e, Y)) / (2 * e), np.ones(len(P)), (height(X, Y + e) - height(X, Y - e)) / (2 * e)]; N /= np.linalg.norm(N, axis=1)[:, None]; n = max(1, round(ln / 1.5))
+    F.D.mesh(np.c_[X, y, -Y], N, np.c_[25 + side, run * 1.5 * n / max(ln, .1)], T, mat, F.seed); use = {}
+    for q in T:
+        for a, b in ((q[0], q[1]), (q[1], q[2]), (q[2], q[0])): k = frozenset((a, b)); use[k] = None if k in use else (a, b)
+    wall = shapely.distance(start, pts) < .02
+    for s in use.values():                                               # the sides of the slab, where it lies free
+        if s is None or flush[s[0]] and flush[s[1]] or wall[s[0]] and wall[s[1]]: continue
+        a, b = s; d = P[b] - P[a]; o = np.array([d[1], -d[0]]) / max(np.hypot(*d), 1e-6); o = -o if shapely.contains_xy(G, *((P[a] + P[b]) / 2 + o * .01)) else o
+        F.D.poly([(P[a][0], h[a] - .12, -P[a][1]), (P[b][0], h[b] - .12, -P[b][1]), (P[b][0], y[b], -P[b][1]), (P[a][0], y[a], -P[a][1])], (o[0], 0, -o[1]), [(25.2, .3), (25.8, .3), (25.8, .45), (25.2, .45)], mat, 128, F.seed)
+
+
+def way_down(F, half, w, poly, mat, rail, leaf):
+    """From a door (F.z = its threshold) to the paving. Where the ground lies level with it, one slab leads from the wall to the paving and stops exactly at its edge; where the ground is lower, a landing and steps with hand rails
+    come first. Nothing is laid over paving that is there already. leaf: half the width of the door."""
+    g = lambda v, u=0.: float(height(*(F.c + F.o * v + F.d * u))); foot = lambda v: min(g(v, -half), g(v), g(v, half)); at = lambda u, v: F.c + F.d * u + F.o * v; top = F.z; codes = PAVED + (ROADS if 3 in w else ()); end = z = 0.
+    if top - min(g(.12, u) for u in (-leaf, 0, leaf)) > .08 or top - foot(1.) > .16:
+        deep = 1.5 if half < 1 else 1.6; low = min(foot(.3), foot(deep)) - top - .35; gap = top - g(deep + .3); end = deep
+        def step(v0, v1, h0, h1, k): F.box(-half, half, v0, v1, h0, h1, mat, 'ftlr', uv=(25 + 3 * k, .2))
+        step(0, deep, low, 0, 0)
+        if gap > .13:
+            n = max(1, math.ceil(gap / .165 - .15))
+            for _ in range(4): gap = top - g(deep + n * .32 + .1); n = min(max(1, math.ceil(gap / .165 - .1)), 14)
+            h = gap / n; end = deep + (n - 1) * .32; z = -gap
+            for i in range(1, n): step(deep + (i - 1) * .32, deep + i * .32, min(-gap - .3, -h * i - .2), -h * i, i)
+            if n >= (4 if half > 1 else 5):
+                for u in (-half + .07, half - .07):
+                    F.box(u - .02, u + .02, .5, deep, .88, .92, rail, 'tlr'); F.box(u - .02, u + .02, deep, end, .88, .92, rail, 'tlr', dh=-h * (n - 1))
+                    for v, y in ((deep - .04, 0), (end - .04, -h * (n - 1))): F.box(u - .018, u + .018, v - .018, v + .018, y - .1, y + .9, rail, 'flr')
+    start = LineString([at(-half, end), at(half, end)]); far = 9.; ahead = shapely.Polygon([at(-half, end), at(half, end), at(half, end + far), at(-half, end + far)]); pave = paved(ahead, codes); stop = paved(ahead, ROADS) if 3 not in w else None; t = []
+    for u in np.linspace(-.95, .95, 7) * half:                           # how far to the paving, straight ahead
+        p, ray = Point(at(u, end)), LineString([at(u, end), at(u, end + far)]); q = ray.intersection(pave); v = np.nan if q.is_empty else q.distance(p); r = ray.intersection(stop) if stop is not None else None
+        t.append(np.nan if r is not None and not r.is_empty and r.distance(p) < v - .3 else v)
+    t = np.sort(np.array(t)[~np.isnan(t)]); ln = 1.
+    if len(t) >= 4: ln = float(t[t <= t[3] + 1.].max()); path = [at(0, end), at(0, end + ln + .1)]; b = half
+    else:                                                                # round a bend to the nearest paving
+        b = half if end == 0 else min(half, .9); bend = at(0, end + .3 + b); q = nearest_paving(bend, F.o, poly, w); far = q is not None and np.hypot(*(q - bend)); path = [at(0, end), bend] + ([q + (q - bend) / far * .6] if far > .3 else [])
+    done = False
+    if ln > .03:
+        path = LineString(path); G = path.buffer(b, cap_style='flat', join_style='mitre', mitre_limit=2.); pave = paved(G, codes); G = G.difference(pave); G = G if poly is None else G.difference(poly.buffer(-.02))
+        for q in getattr(G, 'geoms', [G]):
+            if q.geom_type == 'Polygon' and q.area > .04 and q.distance(start) < .02: drape(F, q, path, F.z + z, pave, start, mat); done = True
+    if end == 0 and not done: F.box(-leaf, leaf, 0, .3, -.3, 0, mat, 'ftlr', uv=(25, .2))   # paving up to the door: only a sill
     return end
 
 
@@ -209,7 +282,7 @@ def door(D, w, spec, ID, seed, poly=None):
     else:                                                               # service door: sheet steel, one lamp above
         F.box(-half - .07, -half, 0, .06, -.2, H, trim, 'flr'); F.box(half, half + .07, 0, .06, -.2, H, trim, 'flr'); F.box(-half - .07, half + .07, 0, .06, H, H + .07, trim, 'fb'); F.box(-half, half, 0, .035, 0, H, ID['paint_grey'], 'f'); lamps = [0]; y = H + .22
     for u in lamps: F.box(u - .09, u + .09, .05, .23, y, y + .3, ID['lamp_glow'], 'flrb', 0); F.box(u - .12, u + .12, 0, .26, y + .3, y + .36, dark, 'ftlrb'); F.box(u - .03, u + .03, 0, .12, y - .06, y, dark, 'fblr')
-    F.z -= .015; way_down(F, spec['landing'] / 2, w['paths'], poly, ID[spec['floor']], dark); c = w['c'] + w['o'] * .15
+    F.z -= .015; e = half + {'double': .3, 'house': .13, 'garage': .1}.get(k, .07) + .3; way_down(F, max(e, 1.25) if spec.get('porch') else e, w['paths'], poly, ID[spec['floor']], dark, half); c = w['c'] + w['o'] * .15
     return dict(x=round(float(c[0]), 2), y=round(w['z'], 2), z=round(-float(c[1]), 2), heading=round(math.degrees(math.atan2(w['o'][0], w['o'][1])) % 360, 1), w=round(2 * half, 2), kind=k if k in ('service', 'garage') else 'main' if w.get('main') else 'door')
 
 

@@ -36,7 +36,7 @@ export function markdown(src: string): { title: string; body: HTMLElement[] } {
   return { title, body };
 }
 
-const ORDER = ['geo', 'data', 'content', 'buildings', 'ground', 'vegetation', 'wildlife', 'props', 'characters', 'life', 'play', 'sky', 'interface', 'audio', 'music'], SHORT = ['map', 'text', 'land', 'surface', 'sound', 'type'] as const;
+const ORDER = ['geo', 'data', 'content', 'buildings', 'ground', 'vegetation', 'wildlife', 'props', 'characters', 'life', 'play', 'sky', 'interface', 'audio', 'music'], SHORT = ['map', 'text', 'land', 'surface', 'people', 'sound', 'type', 'code'] as const;
 interface Piece { title: string; author: string; licence: string; licenceUrl: string; source: string }
 /** First what everybody should know, in the visitor's language. Below it every file, straight from docs/credits, so the page cannot fall behind the folder. */
 export function creditsPage(): Page {
@@ -46,7 +46,7 @@ export function creditsPage(): Page {
   void import('../audio/music.json').then((m) => { // titles and author of the music belong in plain sight, its licence asks for that
     const by = new Map<string, Piece[]>(); for (const p of (m.default.pieces as Piece[])) by.set(p.author, [...(by.get(p.author) ?? []), p]); const zh = getLang() === 'zh';
     const text = [...by].map(([author, q]) => `${author}${zh ? '：' : ': '}${q.map((p) => (zh ? `《[${p.title}](${p.source})》` : `[${p.title}](${p.source})`)).join(zh ? '' : ', ')}${zh ? '，' : ', '}[${q[0].licence}](${q[0].licenceUrl})`).join(zh ? '；' : '; ');
-    if (text) list.insertBefore(line('set.music', text), list.lastElementChild);
+    if (text) list.insertBefore(line('set.music', text), list.children[SHORT.indexOf('sound') + 1]);
   }).catch(() => {});
   return { el: h('div', { class: 'pg scroll' }, h('div', { class: 'sheet-wide credits' }, h('header', { class: 'intro' }, h('h2', { tabindex: '-1' }, t('credits')), h('p', null, t('independent'))), list, h('h3', null, t('cr.files')), h('p', { class: 'cr-note' }, t('cr.note')), box)) };
 }

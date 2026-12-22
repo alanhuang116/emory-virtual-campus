@@ -143,7 +143,7 @@ class Facade:
         """Cells of the wall at level l: yields (points (u, z), triangles, material, tint). soft: leave room for eased corners and arrises."""
         ops = []
         for o in self.ops:
-            if only is not None and not only(o["op"]): continue
+            if only is not None and not only(o["op"]) or l and o["op"].paintable and getattr(self.b, "thrift", False): continue
             c = o["op"].cell(l)
             if c is not None:
                 e = o.get("arris", 0.0) if soft else 0.0; c = (c[0] - e, c[1] + e, c[2] - (e if o["op"].foot_edge else 0), c[3] + (e if o["op"].flat_head else 0))
@@ -181,6 +181,7 @@ class Facade:
     def build(self, l):
         b = self.b
         if self.skip: return
+        if l and getattr(b, "thrift", False): return self._thrifty(l)
         _LABEL.append(f"wall surface '{self.run.name.split('-')[0]}'")
         if l == 0: self._arrises(); self._corner_strip() if self.ease[0] is not None else None
         with self.on() as p:
@@ -192,6 +193,24 @@ class Facade:
                 m, t = self._mat_at(o["v"] + .5 * o["op"].h, l); part = o["op"].part(m, t if t is not None else 128, flat=self._high(o), arris=o.get("arris", 0.0))
                 p.put(part, o["u"], 0, o["v"], mirror=o["mirror"], room=o["room"], use=o["use"], floor=o["floor"], tint=o["tint"], lod=(l,), col=l == self.run.levels[0], marks=l == self.run.levels[0])
         _LABEL.pop()
+
+
+    def _thrifty(self, l):
+        """Middle and far stage of a thrifty building: closed walls (once, for both), windows and doors as flat pictures on them (for each its own; with thrift="one" the same)."""
+        b = self.b; one = b.thrift == "one"
+        if one and l == 1: return
+        with self.on() as p:
+            if l == 2:
+                for P, T, mat, tint in self.surface(2):
+                    p.emit(np.c_[P[:, 0], np.zeros(len(P)), P[:, 1]], T, np.broadcast_to([0, -1.0, 0], (len(P), 3)), P, mat, tint, lod=(2,))
+                    if self.run.thick and self.run.inner: p.emit(np.c_[P[:, 0], np.full(len(P), self.run.thick), P[:, 1]], T[:, ::-1], np.broadcast_to([0, 1.0, 0], (len(P), 3)), P * [-1, 1], self.run.inner, tint, lod=(2,))
+            for o in self.ops:
+                m, t = self._mat_at(o["v"] + .5 * o["op"].h, l); t = 128 if t is None else t; kw = dict(mirror=o["mirror"], room=o["room"], use=o["use"], floor=o["floor"], tint=o["tint"], lod=(l,), col=False, marks=False)
+                if o["op"].paintable:
+                    keep, b.geo[l] = b.geo[l], b.exact[l]
+                    try: p.put(o["op"].painted(m, t, 3 if one else l), o["u"], 0, o["v"], **kw)
+                    finally: b.geo[l] = keep
+                elif l == 2: p.put(o["op"].part(m, t, flat=True), o["u"], 0, o["v"], **kw)
 
 
 class Walls:

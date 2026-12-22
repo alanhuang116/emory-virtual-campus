@@ -1,6 +1,6 @@
 """Material table shared by every prop. Order = id (append only). Colours are sRGB hex of the real, dry surface; the exporter converts them to linear."""
 LAYERS = ["wood", "timber", "concrete", "rock", "marble", "coat", "zinc", "bronze", "cloth", "plastic", "perf", "soil"]          # detail texture array
-F = dict(TINT=1, ATLAS=2, NIGHT=4, FLEX=8, GLASS=16, MESH=32, COAT=64, DUST=128, LAMP=256, LINES=512, CLOTH=1024, CUT=2048, LIVERY=4096, INSIDE=8192)
+F = dict(TINT=1, ATLAS=2, NIGHT=4, FLEX=8, GLASS=16, MESH=32, COAT=64, DUST=128, LAMP=256, LINES=512, CLOTH=1024, CUT=2048, LIVERY=4096, INSIDE=8192, BEAM=16384)
 _M = [
     # name, colour, roughness, metalness, layer, tiles per metre, flags, second colour (text, light), light strength
     ("black", "#17181a", .42, 0, "coat", 3, "DUST"), ("bronzepaint", "#3a322b", .5, 0, "coat", 3, "DUST"), ("zinc", "#9a9d9f", .48, .75, "zinc", 3, "DUST"),
@@ -20,7 +20,7 @@ _M = [
     ("paint", "#ffffff", .42, .0, None, 1, "TINT COAT LINES DUST"), ("trim", "#1b1c1d", .62, 0, "plastic", 3, "DUST"), ("carglass", "#0d1112", .05, 0, None, 1, "GLASS COAT LINES"), ("darkglass", "#0b0d0e", .06, 0, None, 1, "COAT"), ("gloss", "#0c0c0d", .2, 0, None, 1, "COAT"), ("chrome", "#c9cbcd", .12, 1., None, 1, ""),
     ("headlamp", "#a9b0b4", .12, .35, None, 1, "COAT LAMP", "#fff2dc", 14.), ("taillamp", "#7d0d10", .15, 0, None, 1, "COAT LAMP", "#ff1a0c", 6.), ("amber", "#c9640f", .2, 0, None, 1, "COAT"), ("tyre", "#1d1d1e", .9, 0, "plastic", 5, "DUST"), ("rim", "#a3a6a9", .3, .85, None, 1, "DUST"), ("under", "#0f0f10", .95, 0, None, 1, ""),
     ("cabin", "#2a2a2b", .85, 0, "cloth", 3, ""), ("cabintan", "#7b6a55", .8, 0, "cloth", 3, ""), ("plate", "#dfe0dc", .5, 0, None, 1, "ATLAS", "#1f3a63"), ("screen", "#141414", .4, 0, None, 1, "ATLAS LAMP", "#ffb23a", 2.5), ("gold", "#b9964a", .4, 0, None, 1, "COAT"), ("lampdark", "#1a1c1e", .12, .2, None, 1, "COAT"), ("tailbar", "#c81a1c", .15, 0, None, 1, "COAT LAMP", "#ff1a0c", 9.), ("mirror", "#c4cace", .03, 1., None, 1, ""), ("busnavy", "#132347", .35, 0, None, 1, "COAT"), ("buswhite", "#dfe1e0", .35, 0, None, 1, "COAT DUST"),
-    ("paintcut", "#ffffff", .42, .0, None, 1, "TINT COAT LINES DUST CUT"), ("cabinskin", "#1d1d1e", .85, 0, None, 1, "LINES CUT"), ("disc", "#6d6f71", .45, .8, None, 1, ""), ("rimfar", "#55575a", .45, .5, None, 1, "DUST"), ("paintbus", "#ffffff", .42, 0, None, 1, "TINT COAT LINES DUST LIVERY"), ("paintbuscut", "#ffffff", .42, 0, None, 1, "TINT COAT LINES DUST CUT LIVERY"),
+    ("paintcut", "#ffffff", .42, .0, None, 1, "TINT COAT LINES DUST CUT"), ("cabinskin", "#1d1d1e", .85, 0, None, 1, "LINES CUT"), ("disc", "#6d6f71", .45, .8, None, 1, ""), ("rimfar", "#a3a6a9", .32, .85, None, 1, "DUST MESH"), ("paintbus", "#ffffff", .42, 0, None, 1, "TINT COAT LINES DUST LIVERY"), ("paintbuscut", "#ffffff", .42, 0, None, 1, "TINT COAT LINES DUST CUT LIVERY"),
     # bicycles, disc
     ("bikepaint", "#ffffff", .36, 0, None, 1, "TINT COAT"), ("bikerubber", "#212122", .86, 0, "plastic", 5, ""), ("gum", "#8a6a47", .82, 0, "plastic", 5, ""), ("leather", "#5c3720", .50, 0, "plastic", 9, ""), ("discwhite", "#efeee8", .40, 0, None, 1, ""), ("discblue", "#23479c", .40, 0, None, 1, ""),
     # small things (still drawn with the vehicles' material when their id is above "paint")
@@ -33,6 +33,7 @@ _M = [
     ("cablining", "#b4b6b2", .55, 0, None, 1, "LINES CUT INSIDE"), ("busfloor", "#4a4d52", .72, 0, "concrete", 6, "INSIDE"), ("buswall", "#b4b6b2", .55, 0, None, 1, "INSIDE"), ("busceil", "#d6d6d0", .5, 0, None, 1, "INSIDE"), ("busseat", "#33363b", .50, 0, None, 1, "INSIDE"),
     ("busfabric", "#1f3573", .92, 0, "cloth", 6, "INSIDE"), ("busyellow", "#d2a01c", .36, 0, None, 1, "INSIDE"), ("bussteel", "#b9bbbd", .28, .9, "coat", 4, "INSIDE"), ("busblack", "#17181a", .55, 0, "plastic", 14, "INSIDE"), ("buslight", "#f2f1ea", .4, 0, None, 1, "NIGHT", "#fff0d6", 3.2), ("busdoor", "#b9bcbe", .38, .35, None, 1, "INSIDE"),
     ("busink", "#1a2f66", .35, 0, None, 1, ""), ("extinguisher", "#9c1518", .30, 0, None, 1, "INSIDE"),
+    ("beam", "#ffffff", 1., 0, None, 1, "GLASS BEAM"),                                       # light of the headlamps on the road, only there at night
 ]
 NAMES = [m[0] for m in _M]; ID = {n: i for i, n in enumerate(NAMES)}
 ATLAS_IDS = {i for i, m in enumerate(_M) if {"ATLAS", "LINES"} & set(m[6].split())}

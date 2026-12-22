@@ -9,6 +9,7 @@
 | | |
 |---|---|
 | ![Carlos Hall 旁的秋日阳光](docs/images/quad-autumn.jpg) | ![傍晚前的 Glenn Memorial 教堂](docs/images/glenn-memorial.jpg) |
+| ![夏日早晨的 Woodruff 图书馆](docs/images/library.jpg) | ![Asbury Circle 旁的 Cox 桥](docs/images/cox-bridge.jpg) |
 | ![雨](docs/images/rain.jpg) | ![雪](docs/images/snow.jpg) |
 | ![夜晚](docs/images/night.jpg) | ![空中看校园](docs/images/aerial.jpg) |
 
@@ -37,13 +38,13 @@
 
 ## 对电脑的要求
 
-支持 WebGL 2 的新版浏览器（Chrome、Edge、Firefox、Safari）和一台普通笔记本。游戏会自动选择画质，并随时根据帧率调整，尽量不出现卡顿。第一次打开需要先下载约 40 MB，其余内容边走边加载。
+支持 WebGL 2 的新版浏览器（Chrome、Edge、Firefox、Safari）和一台普通笔记本。游戏会自动选择画质，并随时根据帧率调整，尽量不出现卡顿。第一次打开需要先下载约 45 MB，其余内容边走边加载。
 
 开发用的是一台高性能电脑，每帧的工作量按集成显卡笔记本的能力限制。如果在你的电脑上不流畅，欢迎提交 issue 并注明电脑型号。
 
 ## 有多真实？
 
-地形来自机载激光扫描，大约每半米一个测点。校园及周边的 9,136 棵树都在实测的位置上，高度和树冠大小也来自实测。道路、台阶、建筑轮廓、长椅、路灯和指示牌来自 OpenStreetMap、激光扫描和 2025 年 10 月的航空照片。重要建筑根据照片和测量逐栋建模。
+地形来自机载激光扫描，大约每半米一个测点。校园及周边约 9,000 棵树都在实测的位置上，高度和树冠大小也来自实测。道路、台阶、建筑轮廓、长椅、路灯和指示牌来自 OpenStreetMap、激光扫描和 2025 年 10 月的航空照片。重要建筑根据照片和测量逐栋建模。
 
 人物是虚构的，部分树种是推测的，离中心较远的建筑比较简单。哪些是测量的、哪些是估计的、哪些还缺，见 [docs/KNOWN_GAPS.md](docs/KNOWN_GAPS.md)（英文）。
 

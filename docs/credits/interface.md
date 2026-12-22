@@ -14,6 +14,19 @@
 
 The full text of the font licence with the three copyright notices lies beside the fonts: `public/assets/ui/fonts/OFL.txt`.
 
+## Software that runs in the page
+
+| Library | What it does here | Author | Licence |
+|---|---|---|---|
+| three.js 0.187, https://threejs.org | draws the campus | three.js authors | MIT |
+| three-mesh-bvh 0.10, https://github.com/gkjohnson/three-mesh-bvh | finds walls and floors quickly | Garrett Johnson | MIT |
+| meshoptimizer 1.1, https://github.com/zeux/meshoptimizer | unpacks shapes | Arseny Kapoulkine | MIT |
+| Basis Universal, https://github.com/BinomialLLC/basis_universal | unpacks textures | Binomial LLC | Apache 2.0 |
+| ktx-parse, https://github.com/donmccurdy/KTX-Parse, and zstddec, https://github.com/donmccurdy/zstddec-wasm | read texture files | Don McCurdy; Zstandard by Meta Platforms, Inc. | MIT; Zstandard BSD |
+| Earcut 3.0.2, https://github.com/mapbox/earcut | cuts outlines into triangles | Mapbox | ISC |
+
+The interface itself uses no framework. The full texts of these licences: `public/assets/ui/software.txt`.
+
 ## Emory
 
 This is an independent project. Colours and the choice of typefaces follow Emory's public brand guide, https://brand.emory.edu, so that visitors feel at home; logo, shield, seal and wordmark belong to Emory University and are not used. Emory's name appears in plain text only, to say which campus this is.

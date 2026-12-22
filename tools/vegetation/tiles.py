@@ -42,8 +42,8 @@ class Twig:
         if pet > 0:
             q = p + d * pet + np.array([0, 0, -0.12 * pet]); s.tube([p, (p + q) / 2 + np.array([0, 0, 0.06 * pet]), q], petr, petr * 0.8, 1); p = q
         n = unit(n - d * np.dot(n, d)); s.leaves.append((p, d, n, L, sp, s.u(0, 1) if id is None else id, tint, fold + s.g(0.08), curl + s.g(0.15), kind, width))
-    def foliate(s, pts, count, sp, L, ang=(45, 70), pet=0.01, mode='spiral', t0=0.1, power=0.8, flat=0.55, roll=22, tilt=18, droop=14, fold=0.22, curl=0.25, tint=0.10, phase=None, shrink=0.25, width=1.0):
-        """Leaves along a shoot.  mode: spiral, two (distichous), opp (opposite pairs), rosette (crowded at the tip)."""
+    def foliate(s, pts, count, sp, L, ang=(45, 70), pet=0.01, mode='spiral', t0=0.1, power=0.8, flat=0.55, roll=22, tilt=18, droop=14, fold=0.22, curl=0.25, tint=0.10, phase=None, shrink=0.25, width=1.0, young=0.0):
+        """Leaves along a shoot.  mode: spiral, two (distichous), opp (opposite pairs), rosette (crowded at the tip).  young: how much lighter the last leaves are."""
         phi = s.u(0, 6.28) if phase is None else phase; k = 0
         while k < count:
             t = t0 + (1 - t0) * ((k + 0.5) / count) ** power
@@ -57,7 +57,7 @@ class Twig:
                 d = ax * math.cos(a) + (side * math.cos(f) + upv * math.sin(f)) * math.sin(a); d[2] *= (1 - flat); d = unit(d); d = unit(d - UP * math.sin(math.radians(droop + s.g(tilt))))
                 n = rot(rot(UP + 0.25 * ax, d, math.radians(s.g(roll))), side, math.radians(s.g(tilt)))
                 ll = s.u(*L) * (1 - shrink * (1 - abs(2 * t - 1)) * 0 - (shrink if t > 0.97 else 0) * s.u(0, 1))
-                s.leaf(p, d, n, ll, sp[int(s.r.integers(len(sp)))], pet * s.u(0.7, 1.3), fold, curl, tint=1 + s.g(tint), width=width); k += 1
+                s.leaf(p, d, n, ll, sp[int(s.r.integers(len(sp)))], pet * s.u(0.7, 1.3), fold, curl, tint=(1 + s.g(tint)) * (1 + young * max(0, t - 0.72) / 0.28), width=width); k += 1
 
 
 def cherry_flower(t, c, n, R, pet, sp=0, kind=1):
@@ -169,7 +169,11 @@ def T_b_pine(t, v):
             if f < 1: t.tube(c, 0.0042, 0.0034)
             done.append(q); m = c if f < 1 else [t.at(b, x)[0] for x in np.linspace(max(0.0, 1 - 0.22 / L), 1, 5)]; brush(t, m, 0.75, int(t.r.integers(44, 62)), 2, (0.11, 0.185), 0.0012, int(t.r.integers(5)))
 def T_box(t, v):
-    for b, l in branchlets(t, 0.34, 12, (0.15, 0.26), (30, 62), r=0.002, planar=0.5, sub=2): t.foliate(b, 8 if l < 1 else 12, S['box'], (0.055, 0.085), (18, 50), 0.0, 'spiral', t0=0.1, droop=-8, roll=40, tilt=24, flat=0.25, fold=0.15, curl=0.0)
+    """Boxwood: small elliptic leaves in opposite pairs, close together on short upright shoots."""
+    for b, l in branchlets(t, 0.29, 30, (0.12, 0.19), (30, 70), r=0.0017, planar=0.55, sub=5, taper=0.22, start=0.03): t.foliate(b, max(5, int(l / 0.0095)) if l < 1 else 24, S['laurel'], (0.017, 0.026), (36, 68), 0.0, 'opp', t0=0.08, power=0.95, droop=-6, roll=34, tilt=28, flat=0.25, fold=0.24, curl=0.16, width=1.12, young=0.55 if t.u(0, 1) < 0.5 else 0.0)
+def T_dwarf(t, v):
+    """Dwarf holly (yaupon, 'Helleri'): still smaller leaves, single, on a dense broom of twigs."""
+    for b, l in branchlets(t, 0.27, 30, (0.11, 0.18), (28, 70), r=0.0016, planar=0.6, sub=5, taper=0.22, start=0.03): t.foliate(b, max(8, int(l / 0.0052)) if l < 1 else 40, S['small'], (0.015, 0.023), (34, 74), 0.0008, 'spiral', t0=0.06, power=0.95, droop=-4, roll=36, tilt=30, flat=0.2, fold=0.2, curl=0.1, width=1.15, young=0.8 if t.u(0, 1) < 0.45 else 0.0)
 def T_azalea(t, v):
     for b, l in branchlets(t, 0.38, 12, (0.17, 0.28), (32, 64), r=0.002, planar=0.5, sub=2): t.foliate(b, 13 if l < 1 else 16, S['small'], (0.038, 0.058), (30, 75), 0.002, 'rosette' if l < 1 else 'spiral', t0=0.1, droop=2, roll=28, tilt=24, flat=0.3)
 def T_azalea_bloom(t, v):
@@ -220,7 +224,7 @@ TILES = {
     'magnolia': (T_magnolia, 1.02, 2, (0, 40)), 'dogwood': (T_dogwood, 0.76, 2, (0, 45)), 'crape': (T_crape, 0.72, 2, (0, 35)), 'cherry': (T_cherry, 0.88, 2, (0, 40)), 'holly': (T_holly, 0.78, 2, (0, 40)), 'cedar': (T_cedar, 0.96, 2, (0, 40)), 'pine': (T_pine, 0.82, 2, (0, 45)),
     'dogwood_bloom': (T_dogwood_bloom, 0.76, 2, (0, 38)), 'crape_bloom': (T_crape_bloom, 0.72, 2, (0, 35)), 'cherry_bloom': (T_cherry_bloom, 0.88, 2, (0, 40)),
     'bare_oak': (T_bare_oak, 1.10, 2, (0, 0)), 'bare_fine': (T_bare_fine, 1.04, 2, (0, 0)), 'bare_small': (T_bare_small, 0.76, 2, (0, 0)), 'bare_crape': (T_bare_crape, 0.72, 1, (0,)),
-    'box': (T_box, 0.42, 2, (0, 45)), 'azalea': (T_azalea, 0.46, 2, (0, 45)), 'azalea_bloom': (T_azalea_bloom, 0.46, 2, (0, 45)), 'laurel': (T_laurel, 0.62, 2, (0, 42)), 'liriope': (T_liriope, 0.56, 2, (0, 0)), 'ivy': (T_ivy, 0.60, 2, (0, 0)),
+    'box': (T_box, 0.42, 2, (0, 45)), 'dwarf': (T_dwarf, 0.38, 2, (0, 45)), 'azalea': (T_azalea, 0.46, 2, (0, 45)), 'azalea_bloom': (T_azalea_bloom, 0.46, 2, (0, 45)), 'laurel': (T_laurel, 0.62, 2, (0, 42)), 'liriope': (T_liriope, 0.56, 2, (0, 0)), 'ivy': (T_ivy, 0.60, 2, (0, 0)),
 }
 B = {'white_oak': (T_white_oak, 1.25, 6, (0.55, 0.95), (38, 60), 0.62), 'willow_oak': (T_willow_oak, 1.30, 7, (0.5, 0.9), (32, 54), 0.60), 'red_maple': (T_red_maple, 1.25, 4, (0.5, 0.9), (36, 54), 0.62, True), 'tulip': (T_tulip, 1.25, 6, (0.5, 0.9), (38, 60), 0.62), 'sweetgum': (T_sweetgum, 1.25, 6, (0.5, 0.9), (40, 62), 0.62),
      'beech': (T_beech, 1.30, 7, (0.55, 0.95), (42, 58), 0.60, False, 0.1), 'magnolia': (T_magnolia, 1.15, 5, (0.45, 0.75), (38, 58), 0.72), 'dogwood': (T_dogwood, 0.85, 4, (0.35, 0.6), (42, 62), 0.64, True, 0.1), 'crape': (T_crape, 0.85, 6, (0.32, 0.55), (28, 48), 0.62), 'cherry': (T_cherry, 1.05, 6, (0.42, 0.75), (36, 56), 0.62),

@@ -16,7 +16,9 @@ import type { UISystem } from './ui/ui.ts';
 
 type Mode = 'menu' | 'play' | 'map' | 'panel' | 'photo';
 interface Sky extends GameSystem, SkyControl { setWeather(id: WeatherId, seconds?: number): void; setSeason(s: Season): void }
-interface Audio extends GameSystem { play(s: UiSound): void; setVolume(b: AudioBus, v: number): void; /** Music steps back while somebody speaks. */ talking(on: boolean): void }
+/** A car or a shuttle on the street, as the ear needs it. */
+interface Passing { x: number; z: number; v: number; on: boolean; k: { name: string } }
+interface Audio extends GameSystem { play(s: UiSound): void; setVolume(b: AudioBus, v: number): void; /** Music steps back while somebody speaks. */ talking(on: boolean): void; cars: (() => readonly Passing[]) | null; bike: { readonly speed: number; readonly pedalling: boolean } | null; crowd: (() => number) | null; piece(): { title: string; author: string; source: string } | null }
 /** Automated checks run without pointer lock: a locked headless Chrome reads the real mouse of whoever sits at the machine. */
 const TEST = new URLSearchParams(location.search).has('test');
 const AUDIO = import.meta.glob('./audio/audio.ts') as Record<string, () => Promise<{ AudioSystem: new () => Audio }>>;
@@ -24,7 +26,7 @@ const AUDIO = import.meta.glob('./audio/audio.ts') as Record<string, () => Promi
 const mark = (stage: string): void => { performance.mark(`campus: ${stage}`); };
 interface Library { list(): AvatarOption[] | Promise<AvatarOption[]>; create(id: string): Promise<AvatarLike> }
 /** What the game asks of the crowd; the module may be missing. */
-interface Crowd extends GameSystem { library: Library; nearest(p: THREE.Vector3, r: number): { id: number; distance: number; x: number; z: number } | null; seatTaken(s: Seat): boolean; addSeats(l: readonly Seat[]): void; pushOut(p: THREE.Vector3, r?: number): boolean; startTalk(id: number): string }
+interface Crowd extends GameSystem { library: Library; nearest(p: THREE.Vector3, r: number): { id: number; distance: number; x: number; z: number } | null; seatTaken(s: Seat): boolean; around(x: number, z: number, r: number, out: number[]): number; addSeats(l: readonly Seat[]): void; pushOut(p: THREE.Vector3, r?: number): boolean; startTalk(id: number): string }
 
 /** The campus as a running game: owns the camera between the player, the opening flight and photo mode. The interface talks to this through `UIHost`. */
 export class Game {
@@ -41,8 +43,15 @@ export class Game {
   audio: Audio | null = null;
   async loadAudio(volume: Record<AudioBus, number>): Promise<void> {
     const load = AUDIO['./audio/audio.ts']; if (!load) return;
-    try { const a = new (await load()).AudioSystem(); await a.init(this.engine.ctx); for (const b of Object.keys(volume) as AudioBus[]) a.setVolume(b, volume[b]); this.engine.add(a); this.audio = a; } catch (e) { console.warn('audio', e); }
+    try { const a = new (await load()).AudioSystem(); await a.init(this.engine.ctx); for (const b of Object.keys(volume) as AudioBus[]) a.setVolume(b, volume[b]); this.listen(a); this.engine.add(a); this.audio = a; } catch (e) { console.warn('audio', e); }
   }
+  /** What passes and who stands near is heard as it is, not as it might be. */
+  private listen(a: Audio): void {
+    const cars = (this.campus.systems.props as unknown as { traffic?: { list?: readonly Passing[] } } | undefined)?.traffic, crowd = this.crowd, near: number[] = []; let murmur = 0, at = 0;
+    if (cars?.list) a.cars = () => cars.list!; a.bike = this.bike;
+    if (crowd) a.crowd = () => { const now = performance.now(), p = this.engine.ctx.player.position; if (now - at > 250) { at = now; murmur += (Math.min(1, crowd.around(p.x, p.z, 18, near) / 22) - murmur) * 0.4; } return murmur; };
+  }
+  private bike: Audio['bike'] = null;
   get engine() { return this.campus.engine; }
   get sky(): Sky | undefined { return this.campus.systems.sky as Sky | undefined; }
 
@@ -73,7 +82,7 @@ export class Game {
   /** What one can do on campus besides walking. Each is a system of its own; one that fails is left out. */
   private async activities(): Promise<NonNullable<PlayDeps['activities']>> {
     const { interact, player, systems } = this.campus, crowd = this.crowd, out: NonNullable<PlayDeps['activities']>[number][] = [];
-    try { const { BikeSystem } = await import('./play/bike.ts'), bike = new BikeSystem({ player, interact, props: systems.props as unknown as BikeDeps['props'], crowd: crowd as unknown as BikeDeps['crowd'] }); await bike.init(this.engine.ctx); this.engine.add(bike); out.push(bike); } catch (e) { console.error('bicycle', e); }
+    try { const { BikeSystem } = await import('./play/bike.ts'), bike = new BikeSystem({ player, interact, props: systems.props as unknown as BikeDeps['props'], crowd: crowd as unknown as BikeDeps['crowd'] }); await bike.init(this.engine.ctx); this.engine.add(bike); this.bike = bike; if (this.audio) this.audio.bike = bike; out.push(bike); } catch (e) { console.error('bicycle', e); }
     try { const { FrisbeeSystem } = await import('./play/frisbee.ts'), frisbee = new FrisbeeSystem({ player, interact, props: systems.props as unknown as FrisbeeDeps['props'], crowd: crowd as unknown as FrisbeeDeps['crowd'] }); await frisbee.init(this.engine.ctx); this.engine.add(frisbee); out.push(frisbee); } catch (e) { console.error('frisbee', e); }
     return out;
   }

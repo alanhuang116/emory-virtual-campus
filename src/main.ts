@@ -26,7 +26,7 @@ const host: UIHost = {
   },
   photo: { enter() {}, exit() {}, get fov() { return game?.free.fov ?? 50; }, set fov(v) { if (game) game.free.fov = v; } }, // Game follows the 'ui:mode' event
   autopilot: (p) => game?.autopilot(p),
-  audio: { play: (s) => game?.audio?.play(s), setVolume: (b, v) => { asked.volume[b] = v; game?.audio?.setVolume(b, v); } },
+  audio: { play: (s) => game?.audio?.play(s), setVolume: (b, v) => { asked.volume[b] = v; game?.audio?.setVolume(b, v); }, piece: () => game?.audio?.piece() ?? null },
 };
 
 const ui = new UISystem(host); ui.mount(document.body);

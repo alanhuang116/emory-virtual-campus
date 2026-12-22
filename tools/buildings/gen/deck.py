@@ -108,33 +108,32 @@ def spans(a, c, holes):
 
 def side(g, s, L, h, bay, mat, tint, cut, stairs, others, post):
     """Piers, bands, rails and the closed part near the ground along one side."""
-    b = g.b; n = max(1, int(round(s.L / bay))); us = [s.L * k / n for k in range(n + 1)]; top = L[-1]; c = .3; block = [(u0, u1) for u0, u1, _ in stairs]; gr = lambda u0, u1: s.ground(np.linspace(max(u0, 0), min(u1, s.L), 6), .5)
+    b = g.b; n = max(1, int(round(s.L / bay))); us = [s.L * k / n for k in range(n + 1)]; top = L[-1]; c = .3; block = [(u0, u1) for u0, u1, _ in stairs]; gr = lambda u0, u1: s.ground(np.linspace(max(u0, 0), min(u1, s.L), 6), .5); foot0 = lambda u0, u1: min(float(gr(u0, u1).min()), float(s.ground(np.linspace(max(u0, 0), min(u1, s.L), 8), .05).min())) - .5
     hide = lambda u: others.buffer(.3).contains(Point(*s.point(u, .5)))
     P = [u for u in us[1:-1] if all(not (a - .5 < u < e + .5) for a, e, _ in cut)] + [v for a, e, _ in cut for v in (a - .32, e + .32)]
+    cells = np.unique(np.round(np.r_[0, s.L, us, [v for a, e, _ in cut for v in (a, e)], [v for a in block for v in a]], 3)); cells = [(a, e) for a, e in zip(cells[:-1], cells[1:]) if e - a > .1 and a > -.01 and e < s.L + .01 and not any(x - .01 <= a and e <= y + .01 for x, y in block)]
+    first = {c: next((k for k, z in enumerate(L) if z >= gr(*c).max() - .42), len(L) - 1) for c in cells}  # lowest open level of every bay
     with s.on() as p:
         for u in P:
             if any(a + .4 < u < e - .4 for a, e in block): continue
-            p.box(u - c, u + c, -.03, .55, float(gr(u - c, u + c).min()) - .5, top + UP + .02, mat, skip="D", tint=tint)
-        if post: p.box(-.03, .62, -.03, .62, float(gr(0, .6).min()) - .5, top + UP + .02, mat, skip="D", tint=tint)
+            p.box(u - c, u + c, -.03, .55, foot0(u - c, u + c), top + UP + .02, mat, skip="D", tint=tint)
+        if post: p.box(-.03, .62, -.03, .62, foot0(0, .6), top + UP + .02, mat, skip="D", tint=tint)
         for k, z in enumerate(L):
             holes = [(a, e) for a, e, zd in cut if z - DOWN < zd + 2.35 and z + UP > zd - .1] + block
             for u0, u1 in spans(0, s.L, holes):
                 if gr(u0, u1).min() > z + UP: continue
                 p.box(u0, u1, .05, .25, z - DOWN, z + UP, mat, skip="LR", tint=tint, bevel=0, lod=FINE); p.quad((u0, .05, z - DOWN), (u1, .05, z - DOWN), (u1, .05, z + UP), (u0, .05, z + UP), mat, tint=tint, lod=COARSE); p.quad((u0, .05, z + UP), (u1, .05, z + UP), (u1, .25, z + UP), (u0, .25, z + UP), mat, tint=tint, lod=(1,))
-            for u0, u1 in spans(0, s.L, [(a, e) for a, e, zd in cut if zd - .5 < z + UP and z < zd + 2.4] + block):  # rails with a post between the piers
+            for u0, u1 in spans(0, s.L, [(a, e) for a, e, zd in cut if zd - .5 < z + UP and z < zd + 2.4] + block + [c for c, f in first.items() if f > k]):  # rails with a post between the piers
                 if u1 - u0 < .8 or gr(u0, u1).min() > z + .4: continue
                 for v in (.55, .8, RAIL): p.box(u0, u1, .1, .145, z + v - .045, z + v, "aluminium", skip="LR", lod=FINE)
                 p.quad((u0, .1, z + RAIL - .05), (u1, .1, z + RAIL - .05), (u1, .1, z + RAIL), (u0, .1, z + RAIL), "aluminium", lod=(1,)); p.quad((u0, .1, z + .62), (u1, .1, z + .62), (u1, .1, z + .67), (u0, .1, z + .67), "aluminium", lod=(1,))
                 m = max(1, int(round((u1 - u0) / bay))) * 3
                 for x in np.linspace(u0, u1, m + 1)[1:-1]: p.box(x - .025, x + .025, .145, .19, z + UP, z + RAIL, "aluminium", skip="TD", lod=FINE)
         # closed wall where the ground hides the floors
-        cells = np.unique(np.round(np.r_[0, s.L, us, [v for a, e, _ in cut for v in (a, e)], [v for a in block for v in a]], 3)); cells = cells[(cells >= 0) & (cells <= s.L)]
-        for u0, u1 in zip(cells[:-1], cells[1:]):
-            m = (u0 + u1) / 2
-            if u1 - u0 < .1 or any(a - .01 <= u0 and u1 <= e + .01 for a, e in block): continue
-            G = gr(u0, u1); gate = next((zd for a, e, zd in cut if a - .01 <= u0 and u1 <= e + .01), None); k0 = next((k for k, z in enumerate(L) if z >= G.max() - .42), len(L) - 1); z1 = L[k0] - DOWN + .02 if gate is None else gate - .02
-            if gate is None and L[k0] - DOWN - G.max() > 2.6: z1 = L[k0] - DOWN + .02
-            if z1 > G.min() - .45: p.quad((u0, .1, G.min() - .5), (u1, .1, G.min() - .5), (u1, .1, z1), (u0, .1, z1), mat, tint=tint); p.collide_box(u0, u1, .1, .3, G.min() - .5, z1)
+        for (u0, u1), k0 in first.items():
+            G = gr(u0, u1); gate = next((zd for a, e, zd in cut if a - .01 <= u0 and u1 <= e + .01), None); z1 = L[k0] - DOWN + .02 if gate is None else gate - .02
+            zf = foot0(u0, u1)
+            if z1 > zf + .05: p.quad((u0, .1, zf), (u1, .1, zf), (u1, .1, z1), (u0, .1, z1), mat, tint=tint); p.collide_box(u0, u1, .1, .3, zf, z1)
             if gate is None:
                 z = L[k0]; p.collide_box(u0, u1, .05, .25, z - DOWN, z + RAIL)
 
@@ -166,7 +165,7 @@ def entrance(g, s, u, w, z, L, h, mat, tint, sign):
 
 def stair(g, s, u0, u1, t, L, h, mat, tint):
     """Stair in a bay of the facade: two flights to every storey, a coloured or plain back wall, a cage with a light roof on the top deck."""
-    b = g.b; w = u1 - u0; m = (u0 + u1) / 2; back = t.get("back", "stucco_tan"); glass = t.get("kind") == "glass"; G = float(s.ground([m], .8)[0]); k0 = next(k for k, z in enumerate(L) if z >= G - .6); G = float(s.ground(np.linspace(u0, u1, 5), .4).max()); z0 = L[k0] if 0 <= L[k0] - G < .25 else G + .015; D = 3.0; top = L[-1]
+    b = g.b; w = u1 - u0; m = (u0 + u1) / 2; back = t.get("back", "stucco_tan"); glass = t.get("kind") == "glass"; G = float(s.ground([m], .8)[0]); k0 = next(k for k, z in enumerate(L) if z >= G - .6); G = float(s.ground([m], .4)[0]); z0 = L[k0] if 0 <= L[k0] - G < .25 else G + .015; D = 3.0; top = L[-1]
     with s.on(m, 0) as p:
         a = w / 2; [p.box(x - .3, x + .3, -.03, .57, float(s.ground([m + x], .5)[0]) - .5, top + UP, mat, skip="D", tint=tint) for x in (-a, a)]; p.quad((-a, D, z0 - .5), (a, D, z0 - .5), (a, D, top + 1.1), (-a, D, top + 1.1), back)
         for sx in (-1, 1): r = [(sx * (a - .3), .2, z0 - .5), (sx * (a - .3), D, z0 - .5), (sx * (a - .3), D, top + .3), (sx * (a - .3), .2, top + .3)]; p.poly(r if sx < 0 else r[::-1], back)

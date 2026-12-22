@@ -15,7 +15,7 @@ from kit.mesh import earcut2
 from kit.openings import Light
 
 SC, BD, SM, TL, OC, WD, PV = "concrete_scored", "concrete_cast", "concrete_smooth", "roof_tile_flat", "bronze_ochre", "wood_soffit", "paver_brick"
-PIPE, SHADE = 176, 160                                 # tints: grey paint of the downpipes, concrete that always lies in shade
+PIPE = 60                                               # tint of the pale grey downpipes
 LEAN = 14.0                                             # degrees by which the hand-tooled grooves lean away from the middle joint
 ARCH = (2.87, 1.50, .85)                                # section of the vaults: half width, rise, radius of the haunch
 NAVE, LOGGIA = (3.75, 1.95, 1.2), (1.83, .77, .5)
@@ -63,7 +63,7 @@ def face(p, ring, mat, lean=0.0, *, y=0.0, holes=(), step=1.6, lod=ALL, tint=Non
         for q in parts: [out(k, l) for k in getattr(q, "geoms", [q])]
 
 
-def seam(p, a, c, w=.022, *, y=-.004, lod=MID):
+def seam(p, a, c, w=.014, *, y=-.004, lod=MID):
     """Open joint between two cast panels, from a to c, (x, z)."""
     a, c = np.asarray(a, float), np.asarray(c, float); d = (c - a) / np.hypot(*(c - a)); n = np.array([-d[1], d[0]])
     for l in lod:
@@ -119,10 +119,11 @@ def barrel(p, L, sec, *, right=(0, 1), left=(0, 1), rake=(1, 1), gutter=(1, 1), 
 
 def drain(p, u, z1, z0, *, y=-.13, kink=(), head=True, r=.07):
     """Painted downpipe from a small hopper under the gutter (z1) down to z0. kink: (height, sideways, outward) steps on its way."""
-    if head: S = lambda w, d, z: np.array([(u - w, y - d * .6, z), (u + w, y - d * .6, z), (u + w, -.005, z), (u - w, -.005, z)]); p.loft([S(.075, .12, z1 - .26), S(.125, .14, z1 - .08), S(.125, .14, z1)], "paint_grey", smooth_u=False, smooth_v=False, caps=False, tint=PIPE, lod=FINE)
+    if head: S = lambda w, d, z: np.array([(u - w, y - d * .6, z), (u + w, y - d * .6, z), (u + w, -.005, z), (u - w, -.005, z)]); p.loft([S(.075, .12, z1 - .26), S(.125, .14, z1 - .08), S(.125, .14, z1)], "paint_white", smooth_u=False, smooth_v=False, caps=False, tint=PIPE, lod=FINE)
     q = [(u, y, z1 - .28)]
     for z, du, dy in kink: x, v, _ = q[-1]; q += [(x, v, z + .09), (x + du, v - dy, z - .09)]
-    with p.at(tint=PIPE) as t: t.pipe(q + [(q[-1][0], q[-1][1], z0)], r, "paint_grey", n=(9, 3, 0))
+    q.append((q[-1][0], q[-1][1], z0))
+    with p.at(tint=PIPE) as t: t.pipe(q, r, "paint_white", n=(9,), lod=FINE); t.pipe([q[0], q[-1]] if len(q) == 2 else [q[0], q[-2], q[-1]], r * 1.15, "paint_white", n=(0, 3), caps=False, lod=(1,))
 
 
 def wing(p, u, zt, zs, zb, w0, w1, *, y=-.03, t=.35, gap=0.0, seams=(), back=False, lod=MID, mat=SC):
@@ -158,8 +159,8 @@ def f_wing(b):
     """Wing F across the south-west end, on piers over the passage."""
     with b.at(-2.43, -1.3, 6.04) as p: barrel(p, 21.65, ARCH, right=(15.05, 1), rake=(0, 1), gutter=((-.20, -.015), (-.20, -.015)))
     w = b.walls([(-5.3, 20.35), (-5.3, -1.2)], 5.98, .62, BD, closed=False, name="F", shadow=False, collide=False); f = w[0]; u = lambda y: 20.35 - y
-    six = [(-2.10, -1.52), (-1.42, -.82), (-.72, -.16), (.10, .67), (.79, 1.33), (1.44, 2.0)]; G = Lights(4.5, 3.06, six, use="classroom")
-    f.put(G, u(10.53), 2.80); f.put(G, u(3.51), 2.80); f.put(Lights(2.08, 3.06, even(2.08, 3, .12, .16), use="classroom"), u(16.33), 2.80)
+    six = [(-2.10, -1.52), (-1.42, -.82), (-.72, -.16), (.10, .67), (.79, 1.33), (1.44, 2.0)]; G = Lights(4.5, 3.06, six, use="church")
+    f.put(G, u(10.53), 2.80); f.put(G, u(3.51), 2.80); f.put(Lights(2.08, 3.06, even(2.08, 3, .12, .16), use="church"), u(16.33), 2.80)
     with side(b, "SW", -5.3) as p:
         for y, ends in ((18.85, 1), (14.05, 0), (7.03, 0)):
             wing(p, -y, 5.86, 2.80, -.30, 1.27, .33, seams=(2.80, 2.15), back=.62); drain(p, -y, 5.86, -3.4, kink=[(.35, 0, -.09)])
@@ -262,7 +263,7 @@ def tower(b):
         seam(p, (0, z0), (0, 10.57)); seam(p, (0, 17.75), (0, zs + r))
         n = len(F); i = np.arange(n + 1) % n; P = np.stack([np.c_[F[i, 0], np.zeros(n + 1), F[i, 1]], np.c_[B[i, 0], np.full(n + 1, t), B[i, 1]]], 1)
         d = F[(i[:-1] + 1) % n] - F[i[:-1]]; a = np.degrees(np.arctan2(d[:, 1], d[:, 0])); turn = np.abs((np.diff(np.r_[a[-1], a]) + 180) % 360 - 180); p.grid(P, SM, sharp_u=[j for j in range(1, n) if turn[j] > 40], lod=MID)
-        e = out[1:]; p.grid(np.stack([np.c_[np.r_[e[:, 0], -r], np.full(len(e) + 1, y), np.r_[e[:, 1], z0]] for y in (0, t)], 1), SM, sharp_u=(1, len(e) - 1), lod=MID)
+        e = out[1:]; p.grid(np.stack([np.c_[np.r_[e[:, 0], -r], np.full(len(e) + 1, y), np.r_[e[:, 1], z0]] for y in (0, t)], 1)[::-1], SM, sharp_u=(1, len(e) - 1), lod=MID)
         p.box(-r, r, 0, t, z0, 17.9, SC, skip="D", lod=FAR); p.collide_box(-r, r, 0, t, z0, 1); p.shadow_box(-r, r, 0, t, z0, 17.9)
 
 
@@ -361,7 +362,7 @@ def a_wing(b):
     for y0, y1 in ((-6.70, -6.33), (-11.83, -11.46)): beam(b, -34.95, -30.4, y0, y1, .60, .96, skip="LR")
     # ---- the side above the loggia: three-light windows between tooled panels
     w = b.walls([(-15.65, -6.33), (-35.2, -6.33)], 4.70, .60, BD, closed=False, name="A plaza", shadow=False, collide=False); f = w[0]; u = lambda x: -15.65 - x
-    for x0, x1, n in ((-15.85, -18.10, 3), (-20.50, -22.80, 3), (-25.30, -27.50, 3), (-30.10, -32.90, 4)): f.put(Lights(x0 - x1, 1.50, even(x0 - x1, n, .16, .08, .065), use="office"), u((x0 + x1) / 2), 3.10)
+    for x0, x1, n in ((-15.85, -18.10, 3), (-20.50, -22.80, 3), (-25.30, -27.50, 3), (-30.10, -32.90, 4)): f.put(Lights(x0 - x1, 1.50, even(x0 - x1, n, .16, .08, .065), use="office" if x1 < -30 else "lobby"), u((x0 + x1) / 2), 3.10)
     with side(b, "NW", -6.33) as p:
         for a, m, c in ((-18.10, -19.30, -20.50), (-22.80, -24.05, -25.30), (-27.50, -28.75, -30.10), (-32.90, -34.10, -34.72)):
             for s, q in ((-1, (-a, -m)), (1, (-m, -c))): face(p, [(q[0], 2.0), (q[1], 2.0), (q[1], 4.56), (q[0], 4.56)], SC, s * LEAN, y=-.02, lod=MID)
@@ -375,14 +376,14 @@ def loggia(b):
         with p.at(0, 0, 1.73) as q: barrel(q, 20.2, LOGGIA)
         with p.at(0, -.03, 0) as q: hoop(q, legs(bow(1.77, .70, .48, 8) + [0, 1.72], 1.10), legs(bow(1.49, .62, .42, 8) + [0, 1.58], 1.10), .46)
         boards(p, 15.0, sec, 1.55, y0=.43, ribs=[.62 + 2.45 * k for k in range(6)])
-        p.box(-1.72, -1.22, .43, 20.25, 1.07, 1.53, BD, lod=MID, skip="B"); p.box(-1.72, -1.22, 0, 20.25, 1.07, 1.53, BD, lod=FAR, skip="B"); p.box(1.22, 1.95, .43, 15.0, 1.08, 1.41, BD, lod=MID, skip="BR")
+        p.box(-1.72, -1.235, .43, 20.25, 1.07, 1.53, BD, lod=MID, skip="B"); p.box(-1.72, -1.235, 0, 20.25, 1.07, 1.53, BD, lod=FAR, skip="B"); p.box(1.235, 1.95, .43, 15.0, 1.08, 1.41, BD, lod=MID, skip="BR")
         p.poly([(1.72, .0, 1.74), (1.95, .0, 1.74), (1.95, .0, 2.12)], "zinc_panel", lod=MID)  # flashing where the tiles meet wing A
     with side(b, "NW", -2.66) as p:
         for x in (-34.3, -29.0, -24.3, -19.3):
             free = x < -20; wing(p, -x, 1.50, 1.50, .62, .52, .28, y=-.03, t=.50 if free else .10, gap=.075, back=free); drain(p, -x, 1.60, zf - .25, y=-.0, kink=[(1.05, 0, .20)], head=False, r=.062)
     for x in (-34.3, -29.0, -24.3):
         post(b, x, -2.75, zf - .3, .64); post(b, x, -5.90, zf - .3, .66)
-        with side(b, "NW", -5.6) as p: wing(p, -x, 1.40, 1.40, .64, .51, .25, y=-.02, t=.62, back=False); seam(p, (-x, .64), (-x, 1.40), y=-.026, w=.012)
+        with side(b, "NW", -5.6) as p: wing(p, -x, 1.40, 1.40, .64, .51, .25, y=-.02, t=.62, back=False); seam(p, (-x, .64), (-x, 1.40), y=-.026, w=.010)
     # ---- the wall behind it
     w = b.walls([(-20.9, -6.33), (-30.4, -6.33)], 1.75, -2.5, BD, closed=False, name="loggia back", shadow=False)
     with side(b, "NW", -6.33) as p:
@@ -392,7 +393,7 @@ def loggia(b):
             p.pipe([(u, -.12, 1.10), (u, -.12, -.12)], .055, "paint_grey", n=(10, 5, 0)); p.pipe([(u, -.12, .52), (u, -.12, .40)], .072, "paint_black", n=(10, 0, 0))
             with p.at(u, 0, zf - .2) as q: q.column(.17, 2.03, "plain", SM, n=(14, 6, 0), half=True, collide=False)
         for u in (25.30, 27.60, 30.10): seam(p, (u, zf), (u, 1.08), w=.016)
-        for a, c in ((20.9, 23.4), (24.85, 28.1), (29.5, 30.4)): seam(p, (a, .62), (c, .62), w=.012)
+        for a, c in ((20.9, 23.4), (24.85, 28.1), (29.5, 30.4)): seam(p, (a, .62), (c, .62), w=.010)
         p.box(25.92, 27.80, -.006, 0, -.09, .29, SM, skip="B", bevel=0, lod=MID)
         for x0, x1 in ((25.98, 26.88), (26.95, 27.36), (27.42, 27.76)):  # clear plates on studs
             p.box(x0, x1, -.052, -.044, -.05, .25, "concrete_white", tint=132, bevel=0, lod=FINE)
@@ -526,7 +527,7 @@ def garden_side(b):
     with side(b, "SE", -11.83) as p:
         for k, x in enumerate(MODS):
             w0 = {0: 1.30, 10: .88}.get(k, 1.365 if k < 3 else 1.25 if k == 3 else 1.14); foot = ZT - .1 if k < 4 else -1.75; wing(p, x, zg, zs, -.30, w0, .30, y=-.03, t=.33, seams=(zs, 2.22)); drain(p, x, zg + .02, foot, y=-.12, kink=[(.62, 0, .27)])
-            with p.at(x, .06, -2.8) as q: q.column(.28, 2.8 + .45, "plain", SM, n=(16, 7, 0), half=True)
+            with p.at(x, .06, -2.8) as q: p.column(.28, 2.8 + .45, "plain", SM, n=(16, 7, 0), half=k < 10)
             if k < 3:
                 for s in (-1, 1): p.mbar(x + s * .34, -.30, x + s * (.34 + (w0 - .30) * 1.05 / 3.17), zh, .06, .20, .28, OC, lod=MID)  # the ochre frame follows the slanting edge of the pier
         for c, a in zip(mid, zip(MODS[:-1], MODS[1:])): [seam(p, (a[1] + half(c), z), (a[0] - half(c), z)) for z in (zs - .012, 2.22)]
@@ -542,7 +543,10 @@ def garden_side(b):
         ib = np.array(inner.exterior.coords)[:-1]; ib = ib if inner.exterior.is_ccw else ib[::-1]; zi = ZT + .02 if k < 4 else zt - .06; b.poly(np.c_[ib, np.full(len(ib), zi)], "louver", tint=95 if k < 4 else 110, lod=MID)
         if k < 4: [b.quad((*c, zi), (*a, zi), (*a, zt - .10), (*c, zt - .10), SM, tint=112, lod=FINE) for a, c in zip(ib, np.roll(ib, -1, 0))]
         P = np.c_[ob, np.full(len(ob), zt)]; Q = np.c_[ob, np.full(len(ob), zb)]; n = len(ob); i = np.arange(n); j = (i + 1) % n; b.collide(np.r_[Q, P], np.r_[np.c_[i, j, j + n], np.c_[i, j + n, i + n]]); b.collide(P, earcut2([ob]))
-        if k < 4: pts = [(x - 1.21, -11.65, zt), (x - 1.21, -12.22, zt), (x - .74, -12.96, zt), (x + .74, -12.96, zt), (x + 1.21, -12.22, zt), (x + 1.21, -11.65, zt)]; b.handrail(pts, h=.44, r=.024, mat="paint_white", rails=2, posts=[0, .57, 1.45, 2.93, 3.8, 4.4])
+        if k < 4:
+            pts = [(x - 1.21, -11.65, zt), (x - 1.21, -12.22, zt), (x - .74, -12.96, zt), (x + .74, -12.96, zt), (x + 1.21, -12.22, zt), (x + 1.21, -11.65, zt)]
+            with b.at(lod=FINE) as t: t.handrail(pts, h=.44, r=.024, mat="paint_white", rails=2, posts=[0, .57, 1.45, 2.93, 3.8, 4.4])
+            b.pipe([(u, v, w + .42) for u, v, w in pts[1:-1]], .03, "paint_white", n=(0, 3), caps=False, lod=(1,))
     b.note("Cannon Chapel: the strip windows and wells of the south-east side are measured on one photograph of the bay by the passage; the bays behind the trees continue the scheme.")
 
 
@@ -554,7 +558,7 @@ def e_wing(b):
         barrel(p, 22.25, ARCH, left=(0, 12.75)); O = legs(bow(2.80, 1.42, .82, 9), 8.95 - 9.48); I = legs(bow(2.43, 1.17, .72, 9) + [0, 0], 8.95 - 9.48)
         with p.at(0, -.02, 0) as q: hoop(q, O, I, .52)
         boards(p, 5.91, (2.36, 1.08, .68), .02, y0=.5, ribs=(.62, 2.85, 5.3), ledge=.0, d=.22, w=.15)
-    for x0, x1 in ((15.98, 16.42), (21.28, X)): beam(b, x0, x1, -13.75, -8.14, 8.95, 9.50, skip="B"); b.box(x0, x1, -14.05, -8.14, 8.95, 9.5, BD, lod=FAR)
+    for x0, x1 in ((15.98, 16.42), (21.28, X)): beam(b, x0, x1, -13.54, -8.14, 8.95, 9.50, skip="FB"); b.box(x0, x1, -14.05, -8.14, 8.95, 9.5, BD, lod=FAR)
     for s, c, u in (("NE", X, -12.62), ("SW", 15.98, 12.62)):
         with side(b, s, c) as p:
             wing(p, u, zg, 8.95, 6.70, .95, .30, y=-.03, t=.40, back=True); drain(p, u, zg + .02, -2.4 if s == "NE" else ZT, y=-.12, kink=[(7.40, 0, .10)])
@@ -588,14 +592,14 @@ def e_wing(b):
 def ramp(b):
     """The long ramp from the lawn to the porch: a trough of cast concrete on round piers with flared heads, and the red-brown double door at its top."""
     deck = lambda y: np.interp(y, [-42.7, -41.0, -15.0, -13.2, -10.3], [-.20, -.05, 1.92, 2.05, 2.05]); xs = lambda y: (np.interp(y, [-41, -14, -10.35], [18.01, 18.01, 18.30]), np.interp(y, [-41, -14, -10.35], [21.09, 21.09, 20.86]))
-    Y = np.array([-41.0, -36.5, -32.502, -32.498, -27.8, -22.95, -18.1, -15.0, -13.2, -11.8, -10.3]); D, W = deck(Y), .32; L, R = xs(Y)
+    Y = np.array([-41.0, -36.5, -32.502, -32.498, -27.8, -22.95, -18.1, -15.0, -13.2, -11.8, -10.36]); D, W = deck(Y), .32; L, R = xs(Y)
     for l in ALL:
         k = slice(None) if l == 0 else [0, 2, 3, 7, 8, 10]; y, d, a, c = Y[k], D[k], L[k], R[k]
         b.grid(np.stack([np.c_[a, y, d], np.c_[c, y, d]]), "step_concrete", uv=np.stack([np.c_[np.zeros(len(y)), y], np.c_[c - a, y]]), lod=(l,))
         for s, e in ((-1, a), (1, c)):
             h, z = .63, d + .63; o = e + s * W; bot = np.where(y < -32.5, -2.6, d - .27); inn, out, top = (np.stack([np.c_[e, y, d - .02], np.c_[e, y, z]], 1), np.stack([np.c_[o, y, bot], np.c_[o, y, z]], 1), np.stack([np.c_[e, y, z], np.c_[o, y, z]], 1))
             uv = lambda P: np.stack([np.c_[y, P[:, 0, 2] - d], np.c_[y, P[:, 1, 2] - d]], 1)
-            for P, m, flip in ((inn, SM, s > 0), (out, BD, s < 0), (top, SM, s < 0)): Q, V = (P[::-1], uv(P)[::-1]) if flip else (P, uv(P)); b.grid(Q, m, uv=V, lod=(l,), sharp_u=None)
+            for P, m, flip in ((inn, SM, s > 0), (out, BD, s < 0), (top, SM, s > 0)): Q, V = (P[::-1], uv(P)[::-1]) if flip else (P, uv(P)); b.grid(Q, m, uv=V, lod=(l,), sharp_u=None)
     # soffit, cross beams and heads of the piers
     y = Y[3:10]; a, c, d = L[3:10] - W, R[3:10] + W, deck(Y[3:10]) - .27; b.grid(np.stack([np.c_[c, y, d], np.c_[a, y, d]]), BD, uv=np.stack([np.c_[y, c], np.c_[y, a]]), lod=MID); b.poly([(17.69, -32.5, -2.6), (17.69, -32.5, .32), (21.41, -32.5, .32), (21.41, -32.5, -2.6)], BD, lod=MID); b.quad((17.85, -42.7, -.20), (21.25, -42.7, -.20), (21.25, -41, -.05), (17.85, -41, -.05), "step_concrete", lod=MID)
     for y in (-18.1, -22.95, -27.8):
@@ -607,7 +611,7 @@ def ramp(b):
     for s, x in ((-1, 17.85), (1, 21.25)):
         with b.at(x, -41.0, -.9) as p: p.column(W / 2 + .02, .9 - .05 + .63, "plain", SM, n=(14, 6, 0), collide=False)
         P = [(x, v, float(deck(v)) + .63) for v in (-40.95, -15.0, -13.3)]; b.handrail(P, h=.32, r=.024, mat="paint_white", rails=2, post=1.55)
-        o = x + s * W / 2; b.poly([(o + s * .003, -41, -.05 + .50), (o + s * .003, -15, 1.92 + .50), (o + s * .003, -15, 1.92 + .515), (o + s * .003, -41, -.05 + .515)][::s], "sign_dark", tint=150, lod=FINE)
+        o = x + s * W / 2; b.poly([(o + s * .006, -41, -.05 + .50), (o + s * .006, -15, 1.92 + .50), (o + s * .006, -15, 1.92 + .515), (o + s * .006, -41, -.05 + .515)][::s], "sign_dark", tint=150, lod=FINE)
         for v in (-36.0, -30.4, -24.8, -19.2): z = float(deck(v)); e = x - s * W / 2; b.poly([(e - s * .004, v - .13, z + .26), (e - s * .004, v + .13, z + .27), (e - s * .004, v + .13, z + .38), (e - s * .004, v - .13, z + .37)][::-s], "sign_dark", tint=90, lod=FINE); b.mark("light", e - s * .05, v, z + .3, light="step")
     # collision: deck, inner faces of the parapets, outer faces
     b.collide_quad((17.7, -42.7, -.20), (21.4, -42.7, -.20), (21.4, -41, -.05), (17.7, -41, -.05))
@@ -617,8 +621,8 @@ def ramp(b):
             for t in (0, W): o = [(q0 + s * t, y0, z0 - .8), (q1 + s * t, y1, z1 - .8), (q1 + s * t, y1, z1 + .95), (q0 + s * t, y0, z0 + .95)]; b.collide_quad(*(o if (s > 0) == (t > 0) else o[::-1]))
     b.collide_quad((17.6, -32.5, -2.6), (17.6, -32.5, .3), (21.5, -32.5, .3), (21.5, -32.5, -2.6))
     # ---- the hood and the door
-    with b.at(18.0, -7.44, 4.53, rot=-90) as p: barrel(p, 2.86, ARCH, left=None, ridge=False)
-    w = b.walls([(18.0, -10.35), (20.86, -10.35)], 4.60, -2.5, SM, closed=False, name="porch door", shadow=False); f = w[0]
+    with b.at(18.03, -7.44, 4.53, rot=-90) as p: barrel(p, 2.83, ARCH, left=None, ridge=False)
+    w = b.walls([(18.03, -10.35), (20.86, -10.35)], 4.60, -2.5, SM, closed=False, name="porch door", shadow=False); f = w[0]
     d = Door(2.55, 2.45, leaves=2, side=.30, side_light=Fixed(1, 1, 0), frame=.05, mullion=.055, mat=OC, depth=.10, reveal=SM, use="lobby", button=True); d.lights[(1, 0)] = Leaves(2, Flush(), "rl"); f.put(d, 1.275, 2.05); f.put(Door(1.90, 2.35, leaves=2, leaf=Leaf("g", (), stile=.10, kick=.16, handle="long"), frame=.05, mat="wood_door", depth=.10, reveal=SM, use="lobby"), 1.45, ZT)
     b.collide_quad((18.0, -10.3, -2.4), (20.9, -10.3, -2.4), (20.9, -10.3, 4.5), (18.0, -10.3, 4.5))
     b.note("Cannon Chapel: the glass door under the ramp follows the plan of 1979 and one slide; its panes are not visible.")
@@ -674,7 +678,7 @@ def undercroft(b):
     stud(b, 21.95, 8.48, -4.2, .30)
     for y in (8.44, 7.05):
         stud(b, 16.65, y, -4.1, .1, ax="x", a=.14)
-        with side(b, "SE", y - .22) as p: wing(p, 16.65, .56, .56, -.38, .68, .36, y=0, t=.44, back=True, lod=MID)
+        with side(b, "SE", y - .235) as p: wing(p, 16.65, .56, .56, -.38, .68, .36, y=0, t=.47, back=True, lod=MID)
     for y in (14.10, 18.60):
         stud(b, .13, y, -4.6 if y > 18 else -4.1, .1, ax="x", a=.14)
         if y < 18:
@@ -727,7 +731,7 @@ def switchback(b):
             for p, q in zip(D[:-1], D[1:]): lo = Z[0] - .6 if f == 0 else w - .4; b.collide([(*p, lo), (*q, lo), (*q, w + .95), (*p, w + .95)], [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]])
         lo = Z[0] - .6 if f == 0 else None; o = [(x0, yo, lo or z - .4), (x1, yo, lo or w - .4), (x1, yo, w + .95), (x0, yo, z + .95)]; b.collide(o, [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]]); o = [(x0, yi, lo or z - .4), (x1, yi, lo or w - .4), (x1, yi, w + .95), (x0, yi, z + .95)]; b.collide(o, [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]])
     # ---- upper landing before the door
-    X = .44; w = Z[4]; b.box(X, xa, 13.76, y1, w - .36, w, "step_concrete", lod=ALL, skip="LF"); b.collide_quad((X, 13.76, w), (xa, 13.76, w), (xa, y1, w), (X, y1, w)); ribbon(b, [(xa, 13.76), (xa, YS - inn)], (w, w), flute="up", t=t); ribbon(b, [(xa, y1), (X, y1)], (w, w), flute="up", t=t)
+    X = .44; w = Z[4]; b.box(X, xa - .01, 13.77, y1 - .01, w - .36, w, "step_concrete", lod=ALL, skip="LFRB"); b.collide_quad((X, 13.76, w), (xa, 13.76, w), (xa, y1, w), (X, y1, w)); ribbon(b, [(xa, 13.76), (xa, YS - inn)], (w, w), flute="up", t=t); ribbon(b, [(xa, y1), (X, y1)], (w, w), flute="up", t=t)
     for a, c in (((xa, 13.8), (xa, YS - inn)), ((xa, y1), (X, y1))): b.collide([(*a, w - .4), (*c, w - .4), (*c, w + .95), (*a, w + .95)], [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]])
     line += [(X + .05, y1 - .07, w)]; b.poly([(xa - .001, y0 - .0, Z[0] - .3), (xa - .001, y0, Z[0] + .45), (xa - .001, y0 + t, Z[0] + .45), (xa - .001, y0 + t, Z[0] - .3)], SM, lod=MID); stud(b, 3.05, YS, Z[0] - .5, 1.25, ax="x", a=.13, r=.15, n=(6, 4, 0), col=False)
     # ---- double pipe rail on the parapets
@@ -742,7 +746,7 @@ def switchback(b):
 def back(b):
     """The north-west sides of D and F, and the narrow end of D beside wing E."""
     w = b.walls([(23.5, 13.75), (.44, 13.75)], 11.1, .56, BD, closed=False, name="D back", shadow=False, collide=False)[0]
-    for x, wd, n in ((2.78, 1.85, 3), (8.42, 2.62, 4), (13.85, 2.62, 4), (19.10, 2.62, 4)): w.put(Lights(wd, 3.06, even(wd, n, .13, .07), use="classroom"), 23.5 - x, 2.80)
+    for x, wd, n in ((2.78, 1.85, 3), (8.42, 2.62, 4), (13.85, 2.62, 4), (19.10, 2.62, 4)): w.put(Lights(wd, 3.06, even(wd, n, .13, .07), use="hall"), 23.5 - x, 2.80)
     with side(b, "NW", 13.75) as p:
         face(p, [(-.44, 6.0), (3.76, 6.0), (3.76, 11.1), (-.44, 11.1)], BD, step=2.4)
         for x in PD: wing(p, -x, 11.0, 2.80, -.38, 1.24, .36, y=-.03, t=.47, seams=(8.9, 5.95, 2.80, 2.15), back=.56); drain(p, -x, 11.0, float(ZP(x, 14.5)) - .1, kink=[(.42, 0, .09)])
@@ -775,7 +779,7 @@ def shadows(b):
     vault(-2.5, 3.6, -90, 21.22, NAVE, 6.0, 14.28, 4.9, 4.9); vault(-3.76, 10.97, -90, 27.26, ARCH, .56, 11.2); vault(-15.65, -3.77, -90, 31.7, ARCH, .6, 7.78); vault(-35.2, -9.07, -90, 53.2, ARCH, .7, 4.75); vault(-2.43, -1.3, 0, 21.65, ARCH, .62, 6.04)
     vault(18.85, -8.14, 0, 16.34, ARCH, 4.57, 9.48); vault(18.85, -14.05, 0, 5.91, ARCH, 9.0, 9.48); vault(-35.9, -4.38, -90, 20.2, LOGGIA, 1.1, 1.73); vault(18.0, -7.44, -90, 2.86, ARCH, -2.4, 4.53)
     for x0, x1, y0, y1, z0, z1 in ((-30.4, 18.0, -11.6, -6.33, -2.5, .8), (.5, 17.6, -6.4, 2.55, -4, .6), (-3.85, .5, -6.4, 8.77, -4, .62), (-14.3, -3.85, -6.4, 2.6, -4, 3.4), (-14.15, -11.65, -1, 1.95, 3.4, 7.2), (17.5, 20.75, -8.2, 1.0, -4, 4.6), (.44, 1.95, 13.75, 17.8, 1.8, 2.5), (1.95, 6.5, 13.9, 17.8, .4, 1.2), (.1, 6.5, 13.9, 17.8, -1.6, -.3)): b.shadow_box(x0, x1, y0, y1, z0, z1)
-    for x, y, z1 in [(x, 13.4, .6) for x in PD] + [(21.95, 8.5, .6), (16.65, 8.44, .6), (16.65, 7.05, .6), (.13, 14.1, .6), (.13, 18.6, .6), (21.45, -12.62, 9), (16.27, -12.62, 9)] + [(-5.03, y, .7) for y in (18.85, 14.05, 7.03)] + [(x, -2.75, 1.2) for x in (-34.3, -29.0, -24.3)]: b.shadow_box(x - .24, x + .24, y - .24, y + .24, -4, z1)
+    for x, y, z1 in [(21.45, -12.62, 9), (16.27, -12.62, 9)] + [(-5.03, y, .7) for y in (18.85, 14.05, 7.03)] + [(x, -2.75, 1.2) for x in (-34.3, -29.0, -24.3)]: b.shadow_box(x - .24, x + .24, y - .24, y + .24, -4, z1)
 
 
 def explain(b):

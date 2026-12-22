@@ -6,11 +6,12 @@ import { readNpz } from './npz.mjs';
 import { occluder } from './occluder.mjs';
 
 const STEPS = new Set(JSON.parse(readFileSync(new URL('../materials.json', import.meta.url), 'utf8')).filter((m) => m.name.startsWith('step_')).map((m) => m.id));
+const slugOf = (id) => id.replace(/[/#]/g, '-');   // 'way/1#2' is the second part of an outline
 const NONE = { pos: new Float32Array(0), idx: new Uint32Array(0) };
 
 /** Those stand-ins whose outline no model covers (skip: ids of OpenStreetMap or lidar). Houses away from the campus are joined in tiles of 128 m (`parts`). */
 export function massing(all, skip) {
-  const out = [], tiles = new Map(); for (const s of all) { if (skip.has(s.id)) continue; if (s.entry) { out.push(s.entry); if (s.detail) out.push(s.detail); } else { const g = tiles.get(s.tile); g ? g.push(s.level) : tiles.set(s.tile, [s.level]); } }
+  const out = [], tiles = new Map(); for (const s of all) { if (skip.has(s.id.split('#')[0])) continue; if (s.entry) { out.push(s.entry); if (s.detail) out.push(s.detail); } else { const g = tiles.get(s.tile); g ? g.push(s.level) : tiles.set(s.tile, [s.level]); } }
   for (const [t, parts] of tiles) { const box = parts[0].chunks[0].slice(3); for (const p of parts) for (let c = 0; c < 3; c++) { box[c] = Math.min(box[c], p.chunks[0][3 + c]); box[c + 3] = Math.max(box[c + 3], p.chunks[0][6 + c]); } out.push({ meta: { massing: true }, slug: `tile_${t}`, kind: '', frame: parts[0].frame, occ: [], levels: [parts[0], parts[0], parts[0]], parts, shadow: NONE, col: NONE, box }); }
   return out;
 }
@@ -35,8 +36,8 @@ export function standIns(file, F, ground) {
     const { level, box, fr, pos, nrm, idx } = mesh(m, k, '');
     if (m.close) {
       const shell = { pos: Float32Array.from(pos), idx: Uint32Array.from(idx) }, big = m.core && m.area > 260, d = z.dv.data[k + 1] > z.dv.data[k] ? mesh(m, k, 'd', fr) : null;
-      const detail = d && { meta: { massing: true }, slug: `${m.id.replace('/', '-')}-detail`, kind: '', frame: fr, occ: [], levels: [d.level, d.level, null], shadow: NONE, col: solid(d, ground), box: d.box };
-      out.push({ id: m.id, detail, entry: { meta: { slug: m.id.replace('/', '-'), name: m.name, osmIds: [m.id], massing: true, doors: m.doors ?? [] }, slug: m.id.replace('/', '-'), kind: '', frame: fr, occ: big ? occluder(shell, m.angle) : [], levels: [level, level, level], shadow: m.core || m.area > 150 ? shell : NONE, col: walls(shell, nrm), box } });
+      const detail = d && { meta: { massing: true }, slug: `${slugOf(m.id)}-detail`, kind: '', frame: fr, occ: [], levels: [d.level, d.level, null], shadow: NONE, col: solid(d, ground), box: d.box };
+      out.push({ id: m.id, detail, entry: { meta: { slug: slugOf(m.id), name: m.name, osmIds: [m.id.split('#')[0]], massing: true, doors: m.doors ?? [] }, slug: slugOf(m.id), kind: '', frame: fr, occ: big ? occluder(shell, m.angle) : [], levels: [level, level, level], shadow: m.core || m.area > 150 ? shell : NONE, col: walls(shell, nrm), box } });
       return;
     }
     out.push({ id: m.id, tile: `${Math.floor((box[0] + box[3]) / 256)}_${Math.floor((box[2] + box[5]) / 256)}`, level });

@@ -60,7 +60,7 @@ export class UISystem implements GameSystem, App {
   private slow = 0; private slower = 0; private last = 0; private acted = { a: '', t: 0 }; private played = 0; private expected = 0; private asked = 0; /** Show the keys once more when the help page closes. */ private again = false;
 
   constructor(readonly host: UIHost, private opts: UIOptions = {}) {
-    setLang(this.settings.lang); setUnits(unitsOf(this.settings)); this.wall = new Wall(`${BASE}ui/ashlar.webp`); this.lang = langSwitch((l) => this.setLanguage(l));
+    setLang(this.settings.lang); setUnits(unitsOf(this.settings)); this.wall = new Wall(at('ui/ashlar.webp')); this.lang = langSwitch((l) => this.setLanguage(l));
     this.start = new StartPage({ start: () => this.begin(), avatar: (id) => { this.host.setAvatar(id); this.save((s) => { s.avatar = id; }); }, credits: () => this.openPage('credits'), settings: () => this.openPage('settings'), tick: () => this.sound('tick') }, this.touch);
     this.expected = read('bytes', 0) || expect(this.settings.quality === 'low'); this.start.progress(0, this.expected);
     this.nav = new PadNav({ root: () => ({ start: this.start.el, menu: this.menu?.el, book: this.book?.el, sheet: this.sheet, sky: this.sky?.el })[this.screen as 'start'] ?? null, back: () => { if (this.screen !== 'start') this.act('pause'); }, tab: (d) => this.book?.turn(d) });

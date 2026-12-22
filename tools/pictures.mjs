@@ -5,7 +5,9 @@ import { createServer } from 'vite'; import { chromium } from 'playwright-core';
 /** x, z, height above ground, heading, pitch, field of view (vertical), hour, weather, season. */
 const SHOTS = {
   'quad-autumn': [-26, 30, 1.7, 205, 3, 52, 14, 'partly', 'autumn'],
-  'quad-spring': [-38, -8, 1.7, 215, 4, 52, 10.4, 'clear', 'spring'],
+  'quad-spring': [-20, 30, 1.8, 330, 3, 50, 10.4, 'clear', 'spring'],
+  'library': [113, -41, 1.9, 190, 6, 56, 8.2, 'clear', 'summer'],
+  'cox-bridge': [77, -138, 1.7, 316, 0, 58, 15.5, 'partly', 'autumn'],
   'glenn-memorial': [-52.1, 222.9, 1.7, 103.0, 13, 58, 16.8, 'partly', 'autumn'],
   'rain': [-26, 30, 1.7, 205, 3, 52, 14, 'rain', 'autumn'],
   'snow': [0, -20, 1.7, 250, 4, 52, 14, 'snow', 'winter'],
@@ -17,11 +19,13 @@ process.on('uncaughtException', (e) => { if (e.code === 'EBUSY' || e.code === 'E
 const server = await (await createServer({ root, configFile: resolve(root, 'vite.config.ts'), cacheDir: resolve(root, `.cache/vite/${process.pid}`), logLevel: 'error', server: { port: 20000 + Math.floor(Math.random() * 30000), hmr: false, watch: null } })).listen(), base = `http://localhost:${server.config.server.port}`;
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force-color-profile=srgb'] });
 const shots = want.filter((n) => SHOTS[n]); if (want.includes('share') && !shots.includes(SHARE)) shots.push(SHARE);
-const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage(); await page.goto(`${base}/dev/world.html?quality=ultra`, { waitUntil: 'commit' }); await page.waitForFunction(() => window.__ready, null, { timeout: 90000 }); const raw = {};
+const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage(); const faults = []; page.on('console', (m) => { if (m.type() === 'error') faults.push(m.text().slice(0, 300)); }); page.on('pageerror', (e) => faults.push(String(e).slice(0, 300))); await page.goto(`${base}/dev/world.html?quality=ultra`, { waitUntil: 'commit' }); await page.waitForFunction(() => window.__ready, null, { timeout: 90000 }); const raw = {};
 for (const n of shots) {
   const [x, z, h, yaw, pitch, fov, hour, w, s] = SHOTS[n]; await page.evaluate(([a, b]) => { window.__sky(...a); window.__view(...b); }, [[hour, w, s], [x, z, h, yaw, pitch, fov]]); await page.waitForTimeout(['rain', 'snow'].includes(w) ? 14000 : 7000);
   raw[n] = await page.screenshot({ type: 'png' });
 }
+// A file that was being written while the page loaded leaves a hole in the campus (once all the buildings): no picture is better than a wrong one.
+if (faults.length) { console.error(`nothing written, the page reported:\n${[...new Set(faults)].join('\n')}`); await browser.close(); await server.close(); process.exit(1); }
 // Scale down with a good filter and compress; the share picture gets its title.
 const lab = await (await browser.newContext({ viewport: { width: 1200, height: 630 } })).newPage(); await lab.goto(`${base}/icon.svg`);
 const shrink = (b, w, h, q) => lab.evaluate(async ([d, w, h, q]) => { const i = await createImageBitmap(await (await fetch(d)).blob()), k = Math.max(w / i.width, h / i.height), c = new OffscreenCanvas(w, h), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, (w - i.width * k) / 2, (h - i.height * k) / 2, i.width * k, i.height * k); const b = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: q })).arrayBuffer()); let s = ''; for (let o = 0; o < b.length; o += 32768) s += String.fromCharCode(...b.subarray(o, o + 32768)); return btoa(s); }, [`data:image/png;base64,${b.toString('base64')}`, w, h, q]);

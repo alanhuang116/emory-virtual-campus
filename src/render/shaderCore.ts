@@ -28,13 +28,23 @@ C.shadowmap_vertex = C.shadowmap_vertex.replace(/(#if defined\( USE_SHADOWMAP \)
 C.shadowmap_pars_fragment += /* glsl */ `
 #if defined( EM_CORE ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 	uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
-	float emTap( sampler2DShadow m, vec3 c, vec2 r, float phi ) {
+	/**
+	 * Share of the sun that reaches c. The edge is a smooth ramp 4 texels wide (4 reads) or 6 texels wide (9 reads): every read lands between texels, so that the
+	 * hardware's own mix of 2 x 2 comparisons gives the weights. No noise: with a turned disk of samples the soft edge showed a grid of dots.
+	 * "slope" says how the depth of the lit surface changes across the map; 0 when c was lifted off the surface.
+	 */
+	float emTap( sampler2DShadow m, vec3 c, vec2 size, vec2 slope ) {
+		#define EM_READ( x, y ) textureLod( m, vec3( vec2( x, y ), c.z + dot( vec2( x, y ) - c.xy, slope ) ), 0.0 )
 		#if EM_SHADOW_TAPS <= 1
 			return textureLod( m, c, 0.0 );
+		#elif EM_SHADOW_TAPS < 9
+			vec2 u = c.xy * size + 0.5, b = floor( u ), f = u - b, w = 1.0 + 2.0 * f, v = 4.0 - w, p = ( b - 1.5 + ( 2.0 - f ) / v ) / size, q = ( b + 0.5 + f / w ) / size;
+			return ( v.y * ( v.x * EM_READ( p.x, p.y ) + w.x * EM_READ( q.x, p.y ) ) + w.y * ( v.x * EM_READ( p.x, q.y ) + w.x * EM_READ( q.x, q.y ) ) ) / 16.0;
 		#else
-			float s = 0.0;
-			for ( int i = 0; i < EM_SHADOW_TAPS; i ++ ) s += textureLod( m, vec3( c.xy + vogelDiskSample( i, EM_SHADOW_TAPS, phi ) * r, c.z ), 0.0 );
-			return s / float( EM_SHADOW_TAPS );
+			vec2 u = c.xy * size + 0.5, b = floor( u ), f = u - b, v = 4.0 - 3.0 * f, w = 1.0 + 3.0 * f, p = ( b - 2.5 + ( 3.0 - 2.0 * f ) / v ) / size, o = ( b - 0.5 + ( 3.0 + f ) / 7.0 ) / size, q = ( b + 1.5 + f / w ) / size;
+			return ( v.y * ( v.x * EM_READ( p.x, p.y ) + 7.0 * EM_READ( o.x, p.y ) + w.x * EM_READ( q.x, p.y ) )
+				+ 7.0 * ( v.x * EM_READ( p.x, o.y ) + 7.0 * EM_READ( o.x, o.y ) + w.x * EM_READ( q.x, o.y ) )
+				+ w.y * ( v.x * EM_READ( p.x, q.y ) + 7.0 * EM_READ( o.x, q.y ) + w.x * EM_READ( q.x, q.y ) ) ) / 144.0;
 		#endif
 	}
 	#define EM_CASCADE( k ) { \
@@ -42,10 +52,10 @@ C.shadowmap_pars_fragment += /* glsl */ `
 		vec2 d = abs( c.xy - 0.5 ); float e = max( d.x, d.y ); \
 		if ( e < 0.485 - 0.05 * dither && c.z < 1.0 ) { \
 			c.z += directionalLightShadows[ k ].shadowBias; \
-			return emTap( directionalShadowMap[ k ], c, vec2( directionalLightShadows[ k ].shadowRadius ) / directionalLightShadows[ k ].shadowMapSize, phi ); } }
+			return emTap( directionalShadowMap[ k ], c, directionalLightShadows[ k ].shadowMapSize, vec2( 0.0 ) ); } }
 	/** 0 in shadow … 1 lit. Cascades are nested squares around the player; the smallest one containing the point wins. */
 	float emSunShadow( vec3 wp, vec3 n ) {
-		float dither = interleavedGradientNoise( gl_FragCoord.xy ); float phi = dither * PI2;
+		float dither = interleavedGradientNoise( gl_FragCoord.xy );
 		EM_CASCADE( 0 )
 		#if NUM_DIR_LIGHT_SHADOWS > 1
 			EM_CASCADE( 1 )

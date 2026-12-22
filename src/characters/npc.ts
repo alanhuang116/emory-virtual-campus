@@ -16,7 +16,9 @@ const TAU = Math.PI * 2, clamp = (x: number, a: number, b: number) => (x < a ? a
 /** Metres from the seat's top down to the soles of somebody sitting in the recorded movements. */
 export const SEAT = 0.46;
 /** Where the friends of the first one walk: metres to the right and behind, on wide ways, usual ones and narrow ones. */
-const WIDE = [[0, 0], [-0.82, 0.06], [0.8, 0.18], [-0.4, 1.15], [0.42, 1.28]], PAIRS = [[0, 0], [-0.8, 0.06], [0.06, 1.12], [-0.76, 1.2], [-0.32, 2.25]], FILE = [[0, 0], [-0.26, 0.95], [0.22, 1.85], [-0.2, 2.75], [0.2, 3.6]];
+const WIDE = [[0, 0], [-0.86, 0.06], [0.84, 0.18], [-0.44, 1.2], [0.42, 1.32]], PAIRS = [[0, 0], [-0.84, 0.06], [0.04, 1.2], [-0.8, 1.28], [-0.36, 2.4]], FILE = [[0, 0], [-0.22, 1.05], [0.18, 2.05], [-0.16, 3.05], [0.16, 4]];
+/** Three abreast only where they stay on their own side of the way, two abreast where there is room for two; one behind the other on a narrow way and while somebody comes towards them. */
+const formation = (g: Group, width: number): number[][] => (width < 1.9 || (g.file > 0 && width < 2.9) ? FILE : width < 4.3 || g.members.length < 3 ? PAIRS : WIDE);
 
 export class Agent {
   alive = false; who = 0; row = 0; gender: Gender = 'm'; runner = false; x = 0; y = 0; z = 0; yaw = 0; speed = 0; scale = 1; mode: Mode = 'walk'; unseen = 0; dist = 0;
@@ -30,9 +32,9 @@ export class Agent {
   look = 0; lookP = 0; wantLook = 0; wantLookP = 0; eye = 0; eyeP = 0; eyeT = 0; blinkT = 1; blink = 0; glance = 0; glanceWait = 0; mood = 0; talking = 0; shuffle = 0;
   /** Held by a conversation with the player. */
   hurry = false; held = false; /** Somebody with a role in the game: the stage decides what they do. */ part: Part | null = null; /** Reaction to something the player did: which, and seconds until it shows. */ react = ''; reactIn = 0; aside = 0; asideTo = 1; /** Stepping closer or back in a conversation. */ step = 0;
-  greet = false; umbrella = false; act = 5; bag = ''; layer = 0; lod = 3; dressed = false; /** Distance to the camera, corrected for zoom. */ far = 1e9;
+  greet = false; umbrella = false; act = 5; bag = ''; layer = 0; lod = 3; dressed = false; /** Sits in a vehicle: in nobody's way. */ carried = false; /** Distance to the camera, corrected for zoom. */ far = 1e9;
 }
-export class Group { members: Agent[] = []; x = 0; z = 0; speaker = 0; t = 0; life = 1e9; kind: Mode = 'walk' }
+export class Group { /** Seconds for which they walk one behind the other because somebody has to pass. */ file = 0; members: Agent[] = []; x = 0; z = 0; speaker = 0; t = 0; life = 1e9; kind: Mode = 'walk' }
 /** One of them is talking to the visitor: the others stay. */
 const anyHeld = (g: Group | null): boolean => { if (g) for (const m of g.members) if (m.held || m.part) return true; return false; };
 
@@ -53,7 +55,7 @@ export class Sim {
 
   // ---- appearing and leaving ------------------------------------------------------------------------------------------------------------
   blank(a: Agent): void {
-    a.alive = true; a.speed = 0; a.group = null; a.seat = null; a.rising = false; a.mix = 1; a.queue = null; a.over = null; a.ow = 0; a.overOn = false; a.back = false; a.held = false; a.za = a.zb = 0; a.look = a.lookP = a.wantLook = a.wantLookP = 0; a.dodge = 0; a.unseen = 0; a.goal = 0; a.pause = 0; a.shuffle = 0; a.talking = 0; a.slow = 1; a.part = null; a.react = ''; a.aside = 0; a.step = 0; a.shade = 1; a.gone = false; a.lag = this.rnd() * 0.04; a.moved = true; a.tour = null; a.waits = false; a.late = false; a.hurry = false; a.right = a.behind = 0;
+    a.alive = true; a.speed = 0; a.group = null; a.seat = null; a.rising = false; a.mix = 1; a.queue = null; a.over = null; a.ow = 0; a.overOn = false; a.back = false; a.held = false; a.za = a.zb = 0; a.look = a.lookP = a.wantLook = a.wantLookP = 0; a.dodge = 0; a.unseen = 0; a.goal = 0; a.pause = 0; a.shuffle = 0; a.talking = 0; a.slow = 1; a.part = null; a.react = ''; a.aside = 0; a.step = 0; a.shade = 1; a.gone = false; a.lag = this.rnd() * 0.04; a.moved = true; a.tour = null; a.waits = false; a.late = false; a.hurry = a.carried = false; a.right = a.behind = 0;
     a.glanceWait = this.rnd() * 3; a.glance = 0; a.blinkT = this.rnd() * 4; a.mood = this.rnd(); a.act = 4 + this.rnd() * 10; a.lane = 0.55 + this.rnd() * 0.45; a.bag = ''; a.umbrella = this.rnd() < 0.7; this.alive++; this.newest.push(a);
   }
   remove(a: Agent): void {
@@ -68,9 +70,9 @@ export class Sim {
 
   /** One or more people on a path, `s` metres from its start in the direction they walk. Returns how many were placed. */
   spawnWalkers(e: number, n: number, dir: number, s: number, late = false): number {
-    const g = this.graph!, st = g.start(e, dir), fx = g.ux[e] * dir, fz = g.uz[e] * dir, w = g.width[e], P = w < 1.9 ? FILE : w < 3.3 || n < 3 ? PAIRS : WIDE, pace = 1.22 + this.rnd() * 0.36; let grp: Group | null = null, done = 0, o0 = 0;
+    const g = this.graph!, st = g.start(e, dir), fx = g.ux[e] * dir, fz = g.uz[e] * dir, w = g.width[e], P = w < 1.9 ? FILE : w < 4.3 || n < 3 ? PAIRS : WIDE, pace = 1.22 + this.rnd() * 0.36; let grp: Group | null = null, done = 0, o0 = 0;
     for (let i = 0; i < n; i++) {
-      const a = this.free(); if (!a) break; this.blank(a); if (n > 1) a.lane = 0.3 + a.lane * 0.4; if (i === 0) o0 = Math.max(0, w / 2 - 0.5) * a.lane; const o = o0 + P[i][0], b = s - P[i][1], x = g.nx[st] + fx * b - fz * o, z = g.nz[st] + fz * b + fx * o; if (!this.hooks.dress(a, x, z)) { this.remove(a); break; }
+      const a = this.free(); if (!a) break; this.blank(a); if (n > 1) a.lane = 0.3 + a.lane * 0.4; if (i === 0) o0 = this.offset(w / 2, a.lane, n > 1 && w >= 1.9, n > 1, 0); const o = o0 + P[i][0], b = s - P[i][1], x = g.nx[st] + fx * b - fz * o, z = g.nz[st] + fz * b + fx * o; if (!this.hooks.dress(a, x, z)) { this.remove(a); break; }
       if (n > 1) { grp ??= new Group(); grp.members.push(a); a.group = grp; grp.t = 2 + this.rnd() * 4; a.right = P[i][0]; a.behind = P[i][1]; a.runner = false; } a.pace = (a.runner ? 2.45 + this.rnd() * 0.6 : n > 1 ? pace * 0.92 : pace) * (0.4 + 0.6 * a.scale); if (late && n === 1 && !a.runner && this.rnd() < 0.07) { a.late = true; a.pace = 2.3 + this.rnd() * 0.5; }
       this.startWalk(a, e, dir, s); this.put(a, x, z); a.yaw = Math.atan2(fx, fz); a.speed = a.pace; if (a.late) a.hurry = true; this.snap(a, a.late ? this.clips[a.gender].jog : a.gait); if (this.rnd() < 0.2 && n === 1 && !a.runner && !a.late) this.usePhone(a, this.rnd() < 0.7); done++;
     }
@@ -79,7 +81,7 @@ export class Sim {
   /** Friends in a small circle, or somebody alone, next to a path `s` metres from its first node. */
   spawnStanding(e: number, n: number, s: number): number {
     const g = this.graph!, w = this.world, side = this.rnd() < 0.5 ? -1 : 1, off = side * (g.width[e] / 2 + (g.width[e] > 4 ? -this.rnd() * 1.8 : 0.7 + this.rnd() * 1.2)), cx = g.nx[g.a[e]] + g.ux[e] * s - g.uz[e] * off, cz = g.nz[g.a[e]] + g.uz[e] * s + g.ux[e] * off, r = n === 1 ? 0 : 0.3 + n * 0.095, turn = this.rnd() * TAU;
-    const t = w.surfaceAt(cx, cz); if (g.steps[e] || t === 'mulch' || t === 'water' || t === 'asphalt' || t === 'track' || !this.clear(cx, cz, r + 0.45)) return 0; let grp: Group | null = null, done = 0;
+    const t = w.surfaceAt(cx, cz); if (g.steps[e] || t === 'mulch' || t === 'water' || t === 'asphalt' || t === 'track' || this.kept(cx, cz, r) || !this.clear(cx, cz, r + 0.45)) return 0; let grp: Group | null = null, done = 0;
     for (let i = 0; i < n; i++) {
       const a = this.free(); if (!a) break; this.blank(a); if (!this.hooks.dress(a, cx, cz)) { this.remove(a); break; } a.mode = 'stand'; a.runner = false; a.edge = e; a.pace = 1.2 + this.rnd() * 0.3; const an = turn + ((i + (this.rnd() - 0.5) * 0.16) / n) * TAU, x = cx + Math.sin(an) * r, z = cz + Math.cos(an) * r; this.put(a, x, z);
       a.yaw = n === 1 ? Math.atan2(-(cx - (g.nx[g.a[e]] + g.ux[e] * s)), -(cz - (g.nz[g.a[e]] + g.uz[e] * s))) + (this.rnd() - 0.5) * 1.6 : Math.atan2(cx - x, cz - z) + (this.rnd() - 0.5) * 0.35; const c = this.clips[a.gender];
@@ -99,13 +101,13 @@ export class Sim {
     return done;
   }
   /** Somebody within r metres? Uses the grid of the last step, which is good enough for finding a place. */
-  private crowded(x: number, z: number, r: number): boolean { for (const b of this.agents) if (b.alive && (b.x - x) ** 2 + (b.z - z) ** 2 < r * r) return true; return false; }
+  private crowded(x: number, z: number, r: number): boolean { for (const b of this.agents) if (b.alive && !b.carried && (b.x - x) ** 2 + (b.z - z) ** 2 < r * r) return true; return false; }
   /** Nobody else could be found for this group: it is just one person. */
   private lone(g: Group | null): void { if (g && g.members.length === 1) { g.members[0].group = null; if (g.members[0].mode === 'stand') g.members[0].goal = 25 + this.rnd() * 60; g.members.length = 0; } }
   /** Somebody on this seat, often with friends on the seats beside it. `seats`: those in the neighbourhood. */
   spawnSeated(q: Seat, seats: readonly Seat[]): number {
-    const chair = q.kind === 'chair', r = this.rnd(), many = chair ? (r < 0.34 ? 1 : r < 0.7 ? 2 : r < 0.9 ? 3 : 4) : r < 0.5 ? 1 : r < 0.86 ? 2 : 3, L = [q], reach = chair ? 2 : 1.7;
-    while (L.length < many) { let best: Seat | null = null, bd = reach; for (const s of seats) { if (L.includes(s) || Math.abs(s.y - q.y) > 0.5) continue; const d = Math.hypot(s.x - q.x, s.z - q.z); if (d < bd && d > 0.4 && !this.seatTaken(s)) { bd = d; best = s; } } if (!best) break; L.push(best); }
+    const chair = q.kind === 'chair', r = this.rnd(), many = chair ? (r < 0.34 ? 1 : r < 0.7 ? 2 : r < 0.9 ? 3 : 4) : r < 0.5 ? 1 : r < 0.86 ? 2 : 3, L = [q], reach = chair ? 2 : 1.7; for (const t of this.taken.keys()) if (Math.hypot(t.x - q.x, t.z - q.z) < 0.9) return 0; if (Math.hypot(this.px - q.x, this.pz - q.z) < 1.1) return 0;   // nobody squeezes in beside a stranger
+    while (L.length < many) { let best: Seat | null = null, bd = reach; for (const s of seats) { if (L.includes(s) || Math.abs(s.y - q.y) > 0.5) continue; const d = Math.hypot(s.x - q.x, s.z - q.z); if (d < bd && d > 0.4 && !this.seatTaken(s) && L.every((o) => Math.hypot(o.x - s.x, o.z - s.z) > 0.72)) { bd = d; best = s; } } if (!best) break; L.push(best); }
     let grp: Group | null = null, done = 0; const x = L.reduce((p, s) => p + s.x, 0) / L.length, z = L.reduce((p, s) => p + s.z, 0) / L.length;
     for (const s of L) {
       const a = this.free(); if (!a) break; this.blank(a); if (!this.hooks.dress(a, s.x, s.z)) { this.remove(a); break; } a.runner = false; a.mode = 'sit'; a.seat = s; this.taken.set(s, a); a.scale = Math.min(a.scale, 1.02); a.pace = 1.3; a.yaw = Math.PI - (s.heading * Math.PI) / 180; this.put(a, s.x, s.z, s.y - SEAT * a.scale); const c = this.clips[a.gender]; this.snap(a, this.rnd() < 0.5 ? c.sit : c.sit2);
@@ -115,7 +117,7 @@ export class Sim {
   }
   /** On the grass around x, z: somebody alone sitting or lying on their front, or friends in a circle. */
   spawnLawn(x: number, z: number, n: number): number {
-    const w = this.world, r = n === 1 ? 0 : 0.5 + n * 0.15, turn = this.rnd() * TAU; for (let i = 0; i < 5; i++) { const t = w.surfaceAt(x + Math.cos(i * 1.26) * (r + 0.9), z + Math.sin(i * 1.26) * (r + 0.9)); if (t !== 'grass' && t !== 'turf') return 0; } w.groundNormal(x, z, this.probe); if (this.probe.y < 0.985 || !this.clear(x, z, r + 0.6) || this.crowded(x, z, r + 2.4)) return 0;
+    const w = this.world, r = n === 1 ? 0 : 0.5 + n * 0.15, turn = this.rnd() * TAU; if (this.kept(x, z, r + 1.2)) return 0; for (let i = 0; i < 5; i++) { const t = w.surfaceAt(x + Math.cos(i * 1.26) * (r + 0.9), z + Math.sin(i * 1.26) * (r + 0.9)); if (t !== 'grass' && t !== 'turf') return 0; } w.groundNormal(x, z, this.probe); if (this.probe.y < 0.985 || !this.clear(x, z, r + 0.6) || this.crowded(x, z, r + 2.4)) return 0;
     let grp: Group | null = null, done = 0;
     for (let i = 0; i < n; i++) {
       const a = this.free(); if (!a) break; this.blank(a); if (!this.hooks.dress(a, x, z)) { this.remove(a); break; } a.runner = false; a.mode = 'lawn'; const c = this.clips[a.gender], lie = this.rnd() < (n === 1 ? 0.45 : 0.16), an = turn + ((i + (this.rnd() - 0.5) * 0.2) / n) * TAU, d = n === 1 ? 0 : r + (lie ? 0.75 : 0), px = x + Math.sin(an) * d, pz = z + Math.cos(an) * d; this.put(a, px, pz, w.groundHeight(px, pz)); a.yaw = n === 1 ? this.rnd() * TAU : Math.atan2(x - px, z - pz) + (this.rnd() - 0.5) * 0.4;
@@ -123,6 +125,13 @@ export class Sim {
     }
     if (grp && done === 1) grp.members[0].goal = 200; this.lone(grp); return done;
   }
+  private plots: { x: number; z: number; r: number }[] = [];
+  /** A round place where somebody plays: nobody settles down there, and those who stand or sit there leave. r = 0 gives it back. */
+  keepFree(x: number, z: number, r: number): void { const l = this.plots, i = l.findIndex((p) => Math.hypot(p.x - x, p.z - z) < 1); if (i >= 0) l.splice(i, 1); if (r <= 0) return; l.push({ x, z, r }); for (const a of this.agents) if (a.alive && !a.held && (a.mode === 'stand' || a.mode === 'lawn') && this.kept(a.x, a.z, 0.5)) this.soon(a, 3); }
+  kept(x: number, z: number, more: number): boolean { for (const p of this.plots) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + more) ** 2) return true; return false; }
+  /** They will be off within so many seconds, the whole group together. */
+  private soon(a: Agent, seconds: number): void { if (a.part || a.tour || a.rising) return; const g = a.group; if (g && g.members.length > 1) { if (g.life > seconds) g.life = this.rnd() * seconds; } else if (a.goal > seconds) a.goal = this.rnd() * seconds; }
+  /** Benches with a lamp beside them. */ readonly lit = new Set<Seat>(); /** 1: it gets dark, 2: it is dark. */ private dusk = 0;
   private clear(x: number, z: number, r: number): boolean { this.probe.set(x, this.world.groundHeight(x, z), z); return !this.world.resolveCapsule(this.probe, r, 1.7); }
   freeSeat(a: Agent): void { if (a.seat) this.taken.delete(a.seat); a.seat = null; }
   takeSeat(a: Agent, s: Seat): void { this.freeSeat(a); a.seat = s; this.taken.set(s, a); }
@@ -146,9 +155,11 @@ export class Sim {
   /** Point on the way ahead: `t` metres along the current edge, running over into the next, `o` metres right of the middle. */
   private point(a: Agent, t: number, lane: number): void {
     const g = this.graph!; let e = a.edge, d = a.dir; if (t > g.len[e] && a.next) { t -= g.len[e]; d = Math.sign(a.next); e = Math.abs(a.next) - 1; t = Math.min(t, g.len[e]); }
-    const n = g.start(e, d), fx = g.ux[e] * d, fz = g.uz[e] * d, half = g.width[e] / 2, room = Math.max(0, half - 0.48 - (a.group ? 0.35 : 0)), o = g.road[e] ? half - 0.4 : clamp(room * lane + a.dodge, -half + 0.3, half + 0.55); this.outX = g.nx[n] + fx * t - fz * o; this.outZ = g.nz[n] + fz * t + fx * o;
+    const n = g.start(e, d), fx = g.ux[e] * d, fz = g.uz[e] * d, half = g.width[e] / 2, o = g.road[e] ? half - 0.4 : this.offset(half, lane, a.group !== null && formation(a.group, half * 2) !== FILE, a.group !== null, a.dodge); this.outX = g.nx[n] + fx * t - fz * o; this.outZ = g.nz[n] + fz * t + fx * o;
   }
 
+  /** Metres right of the middle of a way. With somebody at their left they keep far enough over to leave the other half free. */
+  private offset(half: number, lane: number, abreast: boolean, friends: boolean, dodge: number): number { const room = Math.max(0, half - 0.48 - (friends ? 0.2 : 0)); return clamp(Math.max(room * lane, abreast ? Math.min(1.24, half - 0.32) : 0) + dodge, -half + 0.3, half + 0.55); }
   /** The way on after an edge; not into a door right in front of the visitor, who would see them dissolve. */
   private onward(e: number, dir: number): number { const g = this.graph!; let n = g.next(e, dir, this.rnd); for (let i = 0; i < 4; i++) { const q = g.end(Math.abs(n) - 1, Math.sign(n)); if (!g.ends[q] || Math.hypot(g.nx[q] - this.px, g.nz[q] - this.pz) > 24) break; n = g.next(e, dir, this.rnd); } return n; }
   /** Out of the world, together with the friends. */
@@ -158,7 +169,7 @@ export class Sim {
     const g = this.graph!, grp = a.group, lead = grp && grp.members[0] !== a && grp.members[0].mode === 'walk' ? grp.members[0] : null, run = this.storm && !a.umbrella && !a.runner; a.hurry = a.late || run; let want = run ? 2.5 + a.mood * 0.5 : a.pace * this.haste, tx: number, tz: number;
     if (a.gone) { this.steer(a, a.x + Math.sin(a.yaw) * 2, a.z + Math.cos(a.yaw) * 2, Math.max(0.6, Math.min(want, a.speed)), dt); return; } if (a.held || anyHeld(grp)) want = 0; if (a.pause > 0) { a.pause -= dt; want = 0; }
     if (lead) {
-      const w = g.width[lead.edge], q = (w < 1.9 ? FILE : w < 3.3 || grp!.members.length < 3 ? PAIRS : WIDE)[clamp(grp!.members.indexOf(a), 0, 4)], fx = Math.sin(lead.yaw), fz = Math.cos(lead.yaw); a.right = damp(a.right, q[0], 1.4, dt); a.behind = damp(a.behind, q[1], 1.4, dt); const sx = lead.x - fz * a.right - fx * a.behind, sz = lead.z + fx * a.right - fz * a.behind, along = (sx - a.x) * fx + (sz - a.z) * fz;
+      const q = formation(grp!, g.width[lead.edge])[clamp(grp!.members.indexOf(a), 0, 4)], quick = grp!.file > 0 ? 2.8 : 1.4, fx = Math.sin(lead.yaw), fz = Math.cos(lead.yaw); a.right = damp(a.right, q[0], quick, dt); a.behind = damp(a.behind, q[1], quick, dt); const sx = lead.x - fz * a.right - fx * a.behind, sz = lead.z + fx * a.right - fz * a.behind, along = (sx - a.x) * fx + (sz - a.z) * fz;
       if (want > 0) want = clamp(lead.speed + along * 1.3, 0, want * 1.5); tx = sx + fx * 1.5 - fz * a.dodge; tz = sz + fz * 1.5 + fx * a.dodge; a.edge = lead.edge; a.dir = lead.dir; a.next = lead.next; a.s = lead.s;
     } else {
       for (let i = 0; i < 3; i++) {   // where along the path are we now
@@ -195,9 +206,9 @@ export class Sim {
   }
   private avoid(a: Agent, dt: number): void {
     const cx = Math.floor(a.x / 4), cz = Math.floor(a.z / 4), L = this.agents; this.side = this.sx = this.sz = 0; this.slowTo = 1;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = this.head[((cx + i) & 63) * 64 + ((cz + j) & 63)]; k >= 0; k = this.link[k]) { const b = L[k]; if (b === a || Math.abs(b.y - a.y) > 1.5) continue; const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz < 12) this.meet(a, dx, dz, Math.sin(b.yaw) * b.speed, Math.cos(b.yaw) * b.speed, 0.86, (b.group !== null && b.group === a.group) || (b.tour !== null && b.tour === a.tour), 0.5); }
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = this.head[((cx + i) & 63) * 64 + ((cz + j) & 63)]; k >= 0; k = this.link[k]) { const b = L[k]; if (b === a || Math.abs(b.y - a.y) > 1.5) continue; const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz < 12) this.meet(a, dx, dz, Math.sin(b.yaw) * b.speed, Math.cos(b.yaw) * b.speed, 0.98, (b.group !== null && b.group === a.group) || (b.tour !== null && b.tour === a.tour), a.mode === 'walk' && b.mode === 'walk' ? 0.74 : 0.55); }
     const dx = this.px - a.x, dz = this.pz - a.z, far = 5.5 + (this.hustle ? 2.2 * Math.hypot(this.pvx, this.pvz) : 0); if (dx * dx + dz * dz < far * far && Math.abs(this.py - a.y) < 1.6) this.meet(a, dx, dz, this.pvx, this.pvz, this.riding ? 1.5 : 1.05, a.part !== null, 0.56); if (a.aside > 0) { a.aside -= dt; this.side += a.asideTo * 1.5; }
-    const { side, sx, sz } = this, slow = this.slowTo; a.dodge = damp(a.dodge, clamp(side, -1.3, 1.3), side ? 4 : 1.1, dt); a.slow = damp(a.slow, slow, slow < a.slow ? 10 : 3, dt);
+    const { side, sx, sz } = this, slow = this.slowTo; if (a.group && a.mode === 'walk' && Math.abs(side) > 0.4) a.group.file = 1.7; a.dodge = damp(a.dodge, clamp(side, -1.3, 1.3), side ? 4 : 1.1, dt); a.slow = damp(a.slow, slow, slow < a.slow ? 10 : 3, dt);
     if (a.mode === 'walk' || a.mode === 'stand') { const l = Math.hypot(sx, sz); if (l > 0.001) { const m = Math.min(l, 1.3 * dt) / l; a.x += sx * m; a.z += sz * m; } }
     if (a.dist < 30 && a.mode === 'walk' && !a.gone && ((this.frame + a.row) & 7) === 0) { this.probe.set(a.x, a.y, a.z); if (this.world.resolveCapsule(this.probe, 0.26, 1.7)) { a.x += clamp(this.probe.x - a.x, -0.12, 0.12); a.z += clamp(this.probe.z - a.z, -0.12, 0.12); } }
   }
@@ -226,7 +237,7 @@ export class Sim {
 
   /** Conversations: one speaks, the others listen, now and then somebody laughs. */
   private chat(g: Group, dt: number, env: EnvironmentState): void {
-    if (g.members.length < 2) return; const held = anyHeld(g), bad = env.rain > 0.25 || env.snowfall > 0.4; if (held) return; g.t -= dt;
+    if (g.file > 0) g.file -= dt; if (g.members.length < 2) return; const held = anyHeld(g), bad = env.rain > 0.25 || env.snowfall > 0.4; if (held) return; g.t -= dt;
     if (g.kind !== 'walk') { g.life -= dt; if (g.life < 0 || bad) { this.breakUp(g); return; } }
     if (g.t > 0) return; g.t = 3.5 + this.rnd() * 7; let s = Math.floor(this.rnd() * g.members.length); if (s === g.speaker) s = (s + 1) % g.members.length; g.speaker = s;
     for (let i = 0; i < g.members.length; i++) {
@@ -256,7 +267,7 @@ export class Sim {
 
   /** People in a standing or sitting mode, minding their own business. */
   private rest(a: Agent, dt: number, env: EnvironmentState): void {
-    const c = this.clips[a.gender], bad = env.rain > 0.25 || env.snowfall > 0.4; a.act += dt; if (a.held) { this.face(a, dt); return; } if (a.speed !== 0) a.speed = 0;
+    const c = this.clips[a.gender], bad = env.rain > 0.25 || env.snowfall > 0.4; a.act += dt; if (a.held) { this.face(a, dt); return; } if (a.speed !== 0) a.speed = 0; if (this.dusk > 0 && (a.mode === 'lawn' || (a.mode === 'sit' && a.seat !== null && !this.lit.has(a.seat)))) this.soon(a, this.dusk > 1 ? 12 : 90);   // nobody stays on the grass or on a bench without a lamp
     if (a.mode === 'sit') {
       if (a.rising) { if (a.b === c.standup && a.bt > 0.985) { const d = c.standup.travel[1] * a.scale; a.x += Math.sin(a.yaw) * d; a.z += Math.cos(a.yaw) * d; a.zb -= c.standup.travel[1]; a.rising = false; this.freeSeat(a); a.ahead = 0; a.floor = this.world.floorHeight(a.x, a.z, a.y + 0.8); this.onFeet(a, c); } return; }
       a.goal -= dt; if (a.goal < 0 || bad) { a.goal = 1e6; a.rising = true; this.overlay(a, null); this.play(a, c.standup, 0.45, 0); if (a.b !== c.standup) { a.rising = false; a.goal = 0.2; } } return;
@@ -289,8 +300,8 @@ export class Sim {
   // ---- one frame ------------------------------------------------------------------------------------------------------------------------------
   /** People far away move only every few hundredths of a second, by as much as they are behind. */
   step(dt: number, player: PlayerState, env: EnvironmentState): void {
-    this.frame++; this.px = player.position.x; this.py = player.position.y; this.pz = player.position.z; this.pvx = player.velocity.x; this.pvz = player.velocity.z; this.riding = player.mode === 'ride'; this.hustle = Math.hypot(this.pvx, this.pvz) > 4.3; this.time += dt; this.wet = env.rain > 0.12; this.storm = env.weather === 'storm' && env.rain > 0.3; this.haste = 1 + 0.16 * Math.min(1, env.rain * 2) + (this.storm ? 0.1 : 0); const L = this.agents; this.head.fill(-1);
-    for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a.alive) continue; const h = (Math.floor(a.x / 4) & 63) * 64 + (Math.floor(a.z / 4) & 63); this.link[i] = this.head[h]; this.head[h] = i; a.dist = Math.hypot(a.x - this.px, a.z - this.pz); }
+    this.frame++; this.px = player.position.x; this.py = player.position.y; this.pz = player.position.z; this.pvx = player.velocity.x; this.pvz = player.velocity.z; this.riding = player.mode === 'ride'; this.hustle = Math.hypot(this.pvx, this.pvz) > 4.3; this.time += dt; this.wet = env.rain > 0.12; this.storm = env.weather === 'storm' && env.rain > 0.3; this.dusk = env.night > 0.6 ? 2 : env.night > 0.12 ? 1 : 0; this.haste = 1 + 0.16 * Math.min(1, env.rain * 2) + (this.storm ? 0.1 : 0); const L = this.agents; this.head.fill(-1);
+    for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a.alive) continue; a.dist = Math.hypot(a.x - this.px, a.z - this.pz); if (a.carried) continue; const h = (Math.floor(a.x / 4) & 63) * 64 + (Math.floor(a.z / 4) & 63); this.link[i] = this.head[h]; this.head[h] = i; }
     for (let i = 0; i < L.length; i++) {
       const a = L[i]; if (!a.alive) continue; a.lag += dt; if (a.dist > 45 && !a.part && !a.held && a.lag < (a.dist > 110 ? 0.045 : 0.022)) continue; const h = a.lag; a.lag = 0; a.moved = true;
       if (a.gone) { a.shade -= h / 0.7; if (a.shade <= 0) { this.hooks.vanish(a); continue; } } else if (a.shade < 1) a.shade = Math.min(1, a.shade + h / 0.9);
@@ -310,7 +321,7 @@ export class Sim {
       if ((a.over === c.text || a.over === c.call) && a.overOn && (a.act > 45 || a.held)) { a.overOn = false; a.act = 0; } else if (!a.overOn && !a.group && !a.runner && !a.held && !a.hurry && a.act > 30) { a.act = 0; if (this.rnd() < 0.26) this.usePhone(a, this.rnd() < 0.7); }
     } else this.rest(a, dt, env);
     if (a.mode === 'walk' || a.mode === 'stand') { if (this.wet && a.umbrella && !a.runner) { if (a.over !== c.umbrella) this.overlay(a, a.over && a.ow > 0 ? null : c.umbrella, Mask.LeftArm); else a.overOn = true; } else if (a.over === c.umbrella) a.overOn = false; }
-    if (a.dist < 60) { if (!a.part || a.speed > 0.05) this.avoid(a, dt); this.gaze(a, dt, env); } else { a.slow = 1; a.dodge = 0; }
+    if (a.dist < 85) { if (!a.part || a.speed > 0.05) this.avoid(a, dt); if (a.dist < 60) this.gaze(a, dt, env); } else { a.slow = 1; a.dodge = 0; }
     this.advance(a, dt);
   }
   private advance(a: Agent, dt: number): void {

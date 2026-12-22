@@ -65,7 +65,9 @@ export class Herd {
 	if ( vLRec.y > 0.0 && lN < vLRec.y ) discard; if ( vLRec.y < 0.0 && lN >= - vLRec.y ) discard;
 	diffuseColor.rgb = lTex.rgb * vLCol.rgb; if ( lm != 2 && lm != 3 ) diffuseColor.rgb *= vLRec.z; float lAo = vLCol.a; lifeThin = lm == 4 ? 0.6 : lm == 1 ? 0.3 : lm == 6 ? 0.35 : 0.0;`)
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('vec3( 1.05, 1.15, 0.55 )', 'vec3( 1.08, 1.0, 0.86 )'))
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lm == 2 ? 0.045 : lm == 3 ? 0.44 : lm == 7 ? 0.45 : lm == 8 ? 0.52 : lm == 5 || lm == 6 ? 0.66 : 0.82;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lm == 2 ? 0.045 : lm == 3 ? 0.44 : lm == 7 ? 0.45 : lm == 8 ? 0.46 : lm == 5 || lm == 6 ? 0.66 : 0.82;')
+        // barbs and hairs are not a closed surface: they swallow about half of what a smooth skin would reflect
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tif ( lm != 2 && lm != 3 && lm != 7 ) { float lG = lm == 8 ? 0.42 : 0.55; material.specularColor *= lG; material.specularColorBlended *= lG; material.specularF90 = lG; }')
         .replace('#include <normal_fragment_begin>', /* glsl */ `
 	float faceDirection = gl_FrontFacing ? 1.0 : - 1.0; vec3 normal = normalize( vNormal + vec3( 1e-5, 0.0, 1e-5 ) ); if ( lm == 6 ) normal *= faceDirection; vec3 nonPerturbedNormal = normal;`)
         .replace('#include <normal_fragment_maps>', /* glsl */ `
@@ -76,7 +78,7 @@ export class Herd {
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= lAo; reflectedLight.indirectSpecular *= lAo; reflectedLight.directDiffuse *= mix( 1.0, lAo, 0.5 );')
         .replace('#include <fog_fragment>', '#include <fog_fragment>\n\tgl_FragColor = vec4( min( max( gl_FragColor.rgb, vec3( 0.0 ) ), vec3( 40.0 ) ), vLRec.x );');
     };
-    m.customProgramCacheKey = () => 'life-3';
+    m.customProgramCacheKey = () => 'life-4';
     const depth = new THREE.ShaderMaterial({ name: 'life-depth', glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...G, ...u, uLList: { value: this.lists.shadow.first } }, vertexShader: `${VERT(cluster, range)}\nout vec2 vUv; flat out float vM; void main() { lifeVertex(); vUv = lUv; vM = lMat; gl_Position = projectionMatrix * viewMatrix * vec4( lPos, 1.0 ); }`,
       fragmentShader: 'uniform sampler2D uLAtlas; in vec2 vUv; flat in float vM; out vec4 o; void main() { if ( ( vM == 1.0 || vM == 4.0 || vM == 6.0 ) && texture( uLAtlas, vUv ).a < 0.4 ) discard; o = vec4( 1.0 ); }' });
     this.mesh = new THREE.Mesh(this.geo, m); this.mesh.name = 'life'; this.mesh.receiveShadow = true; this.shadow = new THREE.Mesh(this.shGeo, new THREE.MeshBasicMaterial({ name: 'life-shadow', colorWrite: false, depthWrite: false })); this.shadow.name = 'life-shadow'; this.shadow.castShadow = true; this.shadow.customDepthMaterial = depth;
@@ -85,6 +87,8 @@ export class Herd {
   }
   /** Reserves a run of bones for one animal; returns its first bone. */
   reserve(n: number): number { const at = this.used; this.used += n; if (this.used > this.maxBones) throw new Error('life: too many bones'); return at; }
+  /** Moves an animal without a new pose. */
+  shift(slot: number, n: number, x: number, y: number, z: number): void { const S = this.bones; for (let o = slot * 12, e = o + n * 12; o < e; o += 12) { S[o + 3] += x; S[o + 7] += y; S[o + 11] += z; } }
   begin(frame: number): void { this.lists.main.n = this.lists.shadow.n = 0; this.triangles = this.shadowTriangles = 0; this.uniforms.uLPhase.value = (frame * 0.618034) % 1; }
   /** Queues one model. taa: 1 lets the temporal filter average, 0.93 makes it trust this frame (moving animals). fade: 0 solid, + dissolves in, − dissolves out. tone: brightness of the coat. */
   add(lods: [number, number, number][], lod: number, base: number, taa: number, wet: number, tone: number, fade = 0, shadow = false): void {

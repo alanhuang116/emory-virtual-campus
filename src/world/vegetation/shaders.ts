@@ -55,7 +55,7 @@ float swing( vec3 p ) { float h = clamp( p.y / max( P.H, 0.1 ), 0.0, 1.0 ); retu
 
 vec3 flowerTint( int sp, float seed ) { vec4 a = texelFetch( tSpec, ivec2( 8, sp ), 0 ), b = texelFetch( tSpec, ivec2( 9, sp ), 0 ), c = texelFetch( tSpec, ivec2( 10, sp ), 0 ); float s = fract( seed * 13.7 ); return s < a.w ? a.rgb : s < b.w ? b.rgb : c.rgb; }
 /** Distance that decides bough or picture; small plants switch earlier. Same rule in vegetation.ts. */
-float farness() { return distance( P.pos + vec3( 0.0, P.H * 0.5, 0.0 ), uEye.xyz ) * ( P.m1.y < 0.5 ? 1.0 : ${SMALL.toFixed(1)} ); }
+uniform float uWide; float farness() { return distance( P.pos + vec3( 0.0, P.H * 0.5, 0.0 ), uEye.xyz ) * ( P.m1.y < 0.5 ? clamp( 8.0 / ( P.m0.w * P.sc.x ), 1.0 / uWide, 1.0 ) : ${SMALL.toFixed(1)} ); }
 
 /** 1 where no baked sky visibility exists, so that a crowded plant has to darken itself. */
 float unbaked( vec3 wp ) { vec2 q = ( wp.xz - uEmBounceBox.xy ) * uEmBounceBox.zw, e = min( q, 1.0 - q ); return uEmVisGround.w < 0.5 ? 1.0 : 1.0 - smoothstep( 0.0, 0.02, min( e.x, e.y ) ); }
@@ -104,7 +104,7 @@ void loadCard( int rec, vec2 q ) {
 		#endif
 		if ( K.hi <= K.lo ) return;
 	#endif
-	float away = distance( P.pos + place( p ), uEye.xyz ); K.mass = smoothstep( 8.0, 60.0, away ) * ( twig ? 0.7 : 1.0 );
+	float away = distance( P.pos + place( p ), uEye.xyz ); K.mass = smoothstep( 8.0, 60.0, away ) * ( twig ? 0.7 : 1.0 ); if ( ! tree ) K.mass = 0.55 + 0.45 * K.mass; // the twigs of a shrub hold leaves of all directions
 	float open = 0.65 * float( a.w >> 24 ) / 255.0 * 1.5 + 0.35 * clamp( p.y / P.m0.z, 0.0, 1.0 ); loadSeason( K.rnd, open ); float r2 = hash1( K.rnd * 3.1 + P.seed * 0.37 + 0.13 ); vec4 t0 = texelFetch( tSpec, ivec2( 5, P.sp ), 0 ), t1 = texelFetch( tSpec, ivec2( 6, P.sp ), 0 ), t2 = texelFetch( tSpec, ivec2( 7, P.sp ), 0 ); int v = int( fl & 1u ); bool fine = twig || ! tree;
 	K.bare = r2 >= S.amount; K.bloom = ! K.bare && hash1( K.rnd * 5.7 + 0.5 ) < S.bloom;
 	K.tile = int( K.bare ? ( fine ? t1.x : t1[ 1 + v ] ) : K.bloom ? ( fine ? t1.w : t2.x ) : ( fine ? t0[ v ] : t0[ 2 + v ] ) ); if ( K.tile < 0 ) { K.hi = K.lo; return; }
@@ -123,7 +123,7 @@ void loadCard( int rec, vec2 q ) {
 	#ifdef CASTER
 		float flat1 = 0.0;
 	#else
-		float flat1 = smoothstep( 2.5, 12.0, away );
+		float flat1 = tree ? smoothstep( 2.5, 12.0, away ) : smoothstep( 0.4, 2.6, away ); // the small dense twigs of shrubs smear sooner
 	#endif
 	 d = normalize( d - view * dot( d, view ) * 0.72 * flat1 + 1e-5 );
 	vec3 grown = n, f = view - d * dot( view, d ); float fl2 = length( f ); f = fl2 > 1e-3 ? f / fl2 : n; float fd = dot( f, n ); n = normalize( n + f * ( fd * uTurn + ( fd < 0.0 ? - 2.2 : 2.2 ) * flat1 ) ); float face = dot( n, view ); K.shape = smoothstep( 0.10, 0.34, abs( face ) );
@@ -174,7 +174,7 @@ ${o.bake ? '' : /* glsl */ `
 	vec3 at = P.pos + vec3( 0.0, P.H * 0.55, 0.0 ); vec4 vis = emVisCoeffs( P.m1.y < 0.5 ? P.pos + outside( K.wp - P.pos, K.bent ) : K.wp + K.bent * 0.35 );
 	// light that has come through leaves is green
 	float bare1 = unbaked( K.wp ); vec3 occ = pow( vec3( K.light.x ), mix( vec3( 1.12, 1.00, 1.30 ), vec3( 1.00, 1.16, 1.40 ), S.k ) + 0.10 * bare1 ), lamp = emLampIrradiance( K.wp ) * 0.6; occ *= deepness( K.wp, clamp( ( K.wp.y - P.pos.y ) / P.H, 0.0, 1.0 ) ); vAmb0 = emAmbientIrradiance( K.wp, normalize( K.bent * 0.6 + vec3( 0.0, 1.0, 0.0 ) ), vis ) * occ + lamp; vAmb1 = emAmbientIrradiance( K.wp, normalize( K.bent * 0.8 - vec3( 0.0, 1.0, 0.0 ) ), vis ) * occ + lamp;
-	vSelf = vec2( emOpen( vis ) * smoothstep( 0.15, 0.6, K.light.x ), 0.0 ); vMove = trail( K.amp, K.wp ); vCells = max( K.size * P.leaf / 0.085, 2.0 );
+	vSelf = vec2( emOpen( vis ) * smoothstep( 0.15, 0.6, K.light.x ), 0.0 ); vMove = trail( K.amp, K.wp ); vCells = P.m1.y < 0.5 ? max( K.size * P.leaf / 0.085, 2.0 ) : 0.0; // shrubs have real leaves everywhere, no sparkles needed
 	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
 		vec3 c = ( directionalShadowMatrix[ 1 ] * vec4( K.wp, 1.0 ) ).xyz; vec2 e = abs( c.xy - 0.5 ); vSelf.y = max( smoothstep( 0.40, 0.475, max( e.x, e.y ) ), 1.0 - K.near );
 	#endif`}`}
@@ -200,6 +200,8 @@ float fleck( float s, float rel ) { s = smoothstep( 0.12, 0.78, s ); // whole bo
 	 float t = 2.3 * pow( max( 1.0 - s, 0.0 ), 0.75 ) - 0.4; return 0.12 * s + 0.88 * smoothstep( t - 0.22, t + 0.22, rel ) * smoothstep( 0.0, 0.14, s ); }
 /** alb carries the baked play of light and shade between the leaves; under an even sky it is weaker (albSky). */
 vec3 skyAlbedo( vec3 alb, float rel ) { return alb * ( 2.5 / ( 1.5 + rel ) ); }
+/** The leaves of a shrub lie close together, with black gaps between them even under a cloudy sky. */
+vec3 skyAlbedoDense( vec3 alb, float rel ) { return alb * clamp( 0.40 + 0.62 * rel, 0.35, 1.7 ); }
 float cellHash( vec2 g, float seed ) { vec3 q = fract( vec3( g.xyx + seed * 57.0 ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 /** Leaves that happen to mirror the sun: dots of the size of a leaf, or of a pixel where that is larger. cells = leaves along the edge of the tile. */
 float glint( vec2 uv, float seed, float cells ) {
@@ -247,8 +249,8 @@ void main() {
 	sun = mix( fleck( sun, rel ), sun, vCard ) * emCloudShadow( vWp );
 	vec3 glow = uEmSunColor * emCloudShadow( vWp ) * exp( - max( vLight.y - vLight.z * dot( bent, L ), 0.0 ) * 0.55 ) * vec3( 0.028, 0.032, 0.020 );
 	float wet = uEmWeather.x * vSelf.x; alb *= mix( vec3( 1.0 ), vec3( 0.80, 0.98, 0.66 ), wet ); float snow = uEmWeather.z * smoothstep( 0.25, 0.75, N.y * 0.7 + bent.y * 0.4 + ( leaf - 0.5 ) * 0.1 ) * vSelf.x; alb = mix( alb, vec3( 0.84, 0.87, 0.92 ), min( snow * 1.25, 0.95 ) );
-	float g = 0.5 + 0.5 * N.y; vec3 col = leafLight( alb, skyAlbedo( alb, rel ), N, V, mix( vAmb1, vAmb0, g ) + glow, mix( vAmb0, vAmb1, g ) + glow, sun, vMat.y * leaf * ( 1.0 - snow ), vMat.x * leaf, mix( vec3( 1.15, 1.18, 0.60 ), vec3( 1.25, 1.0, 0.6 ), clamp( vTurned.a, 0.0, 1.0 ) ), mass );
-	col += mirrored( glint( vUv, vMat.z, vCells ), normalize( bent + vec3( 0.0, 0.8, 0.0 ) ), V, sun, vMat.x ) * leaf * ( 1.0 - vCard ) * ( 1.0 - snow );
+	float g = 0.5 + 0.5 * N.y; vec3 col = leafLight( alb, vCells > 0.0 ? skyAlbedo( alb, rel ) : skyAlbedoDense( alb, rel ), N, V, mix( vAmb1, vAmb0, g ) + glow, mix( vAmb0, vAmb1, g ) + glow, sun, vMat.y * leaf * ( 1.0 - snow ), vMat.x * leaf, mix( vec3( 1.15, 1.18, 0.60 ), vec3( 1.25, 1.0, 0.6 ), clamp( vTurned.a, 0.0, 1.0 ) ), mass );
+	if ( vCells > 0.0 ) col += mirrored( glint( vUv, vMat.z, vCells ), normalize( bent + vec3( 0.0, 0.8, 0.0 ) ), V, sun, vMat.x ) * leaf * ( 1.0 - vCard ) * ( 1.0 - snow );
 	gl_FragColor = vec4( emAtmosphere( col, vWp ), vMove );
 }`;
 
@@ -346,8 +348,8 @@ export const IMP_VERT = (o: { caster?: boolean }): string => /* glsl */ `
 ${HEAD(o.caster ? '#define CASTER' : '')}
 #define PAD ${PAD.toFixed(3)}
 #include <common>
-${EM_PARS} ${COMMON} in uint aInst; flat out vec2 vSize;
-flat out vec4 vFrame; out vec2 vQ; flat out vec4 vShow; flat out float vGloss, vBare; flat out vec3 vLift; // uv origin of both pictures | mirror a, mirror b, blend, elevation row
+${EM_PARS} ${COMMON} uniform float uSmallEnd; in uint aInst; flat out vec2 vSize;
+flat out vec4 vFrame; out vec2 vQ; flat out vec4 vShow; flat out float vGloss, vBare; flat out vec3 vLift; flat out vec4 vBand; // uv origin of both pictures | mirror a, mirror b, blend, elevation row
 ${o.caster ? '' : /* glsl */ `
 out vec3 vWp; flat out vec4 vLeaf, vAutumn, vWood, vTurn, vPetal; flat out vec3 vR, vU, vD; out vec3 vAmb, vAmbLow, vIns; out vec4 vMisc; flat out vec3 vMid, vRad;
 #ifdef USE_SHADOWMAP
@@ -360,7 +362,7 @@ void main() {
 	#ifdef CASTER
 		vec3 D = uEmSunDir; float show = 1.0;
 	#else
-		vec3 D = uEye.xyz - mid; float dist = length( D ); D /= max( dist, 1e-3 ); float show = smoothstep( uLod.z - uLod.w, uLod.z, farness() ); if ( show <= 0.0 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
+		vec3 D = uEye.xyz - mid; float dist = length( D ); D /= max( dist, 1e-3 ); float show = smoothstep( uLod.z - uLod.w, uLod.z, farness() ); if ( P.m1.y > 0.5 ) show *= 1.0 - smoothstep( uSmallEnd * 0.8, uSmallEnd, dist ); if ( show <= 0.0 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
 	#endif
 	vec2 h = normalize( D.xz + vec2( 1e-5, 0.0 ) ); float el = asin( clamp( D.y, - 1.0, 1.0 ) ) + ( hash1( P.seed + 0.9 ) - 0.5 ) * 0.10; int row = el < 0.38 ? 0 : el < 1.15 ? 1 : 2; float e = float( row ) * 0.7853982;
 	// azimuth of the viewer in the frame of the model
@@ -371,6 +373,7 @@ void main() {
 	vec3 R = vec3( h.y, 0.0, - h.x ), up = vec3( 0.0, cos( e ), 0.0 ) - vec3( h.x, 0.0, h.y ) * sin( e ), N = vec3( h.x * cos( e ), sin( e ), h.y * cos( e ) ); float hv = 0.5 * H * cos( e ) + Rb * sin( e ), hv0 = 0.5 * H0 * cos( e ) + Rb * sin( e );
 	// the picture shows the model as it was grown: move its crown base (seen from this height) to the one of this tree
 	float rim = Rb * sin( e ), m0 = 0.5 + ( ( P.yb * P.sc.y - 0.5 * H0 ) * cos( e ) - rim ) / ( 2.0 * hv0 ), m1 = 0.5 + ( ( P.yt * P.sc.y - 0.5 * H ) * cos( e ) - rim ) / ( 2.0 * hv ); m0 = clamp( m0, 0.002, 0.99 ); m1 = clamp( m1, 0.002, 0.99 ); vLift = row == 2 ? vec3( 0.5, 1.0, 1.0 ) : vec3( m1, m0 / m1, ( 1.0 - m0 ) / ( 1.0 - m1 ) );
+	vBand = vec4( 2.0 * hv / ( 0.055 * H + 0.2 ), row == 2 ? 1.0 : hv * P.sc.y / ( hv0 * P.sc.x ), P.seed * 40.0, P.m1.y < 0.5 ? Rb * 24.0 : 0.0 ); // bands of the crown per frame, picture per frame without squeezing, phase, leaves across
 	if ( row == 2 ) { R = turn( vec3( 1.0, 0.0, 0.0 ) ); up = turn( vec3( 0.0, 0.0, - 1.0 ) ); N = vec3( 0.0, 1.0, 0.0 ); hv = Rb; }
 	vec3 wp = mid + ( R * ( q.x * 2.0 - 1.0 ) * Rb + up * ( q.y * 2.0 - 1.0 ) * hv ) * PAD; if ( row == 0 && q.y > 0.5 ) wp += emSway( wp, uEmTime ) * swing( vec3( 0.0, H, 0.0 ) );
 	vFrame = vec4( cell.xy + o0, cell.xy + o1 ); vQ = ( q - 0.5 ) * PAD + 0.5; vShow = sh; gl_Position = projectionMatrix * ( viewMatrix * vec4( wp, 1.0 ) );
@@ -390,6 +393,13 @@ ${o.caster ? '' : /* glsl */ `
 /** From the picture proper (0 … 1) to its frame with the rim. */
 const FRAMED = `#define PAD ${PAD.toFixed(3)}\n#define INSIDE( q ) clamp( ( ( q ) - 0.5 ) / PAD + 0.5, 0.004, 0.996 )\n`;
 const LIFT = 'float lifted( float y ) { return y < vLift.x ? y * vLift.y : 1.0 - ( 1.0 - y ) * vLift.z; }';
+/** A crown whose base was moved would be squeezed like a picture on rubber, and its leaves drawn out into stripes. So it is laid in bands about a metre high:
+ *  inside a band the leaves keep their shape, from band to band a piece of the picture is left out (or comes twice). The seams wander and are dithered. */
+const BANDS = `float banded( vec2 q, float n ) {
+	if ( q.y < vLift.x ) return q.y * vLift.y;
+	float d = 1.0 - q.y, D = 1.0 - vLift.x, j = 1.0 + 0.40 * sin( q.x * 11.0 + vBand.z ) + 0.18 * sin( q.x * 29.0 - vBand.z * 1.7 ), i = floor( d * vBand.x + j + 0.35 * ( n - 0.5 ) ) - j, a = clamp( ( i + clamp( ( i + 0.5 ) / ( vBand.x * D ), 0.0, 1.0 ) ) / vBand.x, 0.0, D );
+	return clamp( 1.0 - a * vLift.z - ( d - a ) * vBand.y, 0.0, 1.0 );
+}`;
 export const IMP_CUT_FRAG = /* glsl */ `
 uniform sampler2D tImpA; flat in vec2 vSize; flat in vec4 vFrame; in vec2 vQ; flat in vec4 vShow; flat in vec3 vLift; ${NOISE} ${FRAMED} ${LIFT}
 void main() { vec2 q = vec2( vShow.x < 0.0 ? 1.0 - vQ.x : vQ.x, lifted( vQ.y ) ); if ( texture( tImpA, vFrame.xy + INSIDE( q ) * vSize ).a < 0.42 ) discard; gl_FragColor = vec4( 1.0 ); }`;
@@ -398,11 +408,15 @@ export const IMP_FRAG = /* glsl */ `
 ${HEAD('#define EM_SHADOW_TAPS 1')}
 #include <common>
 #include <shadowmap_pars_fragment>
-${EM_PARS} ${NOISE} uniform sampler2D tImpA, tImpB; flat in vec2 vSize; flat in vec4 vFrame; in vec2 vQ; flat in vec4 vShow; in vec3 vWp; flat in vec4 vLeaf, vAutumn, vWood, vTurn, vPetal; flat in vec3 vR, vU, vD; in vec3 vAmb, vAmbLow, vIns; in vec4 vMisc; flat in vec3 vMid, vRad; flat in float vGloss, vBare; flat in vec3 vLift; ${LEAF_LIGHT} ${FRAMED} ${LIFT}
+${EM_PARS} ${NOISE} uniform sampler2D tImpA, tImpB; flat in vec2 vSize; flat in vec4 vFrame; in vec2 vQ; flat in vec4 vShow; in vec3 vWp; flat in vec4 vLeaf, vAutumn, vWood, vTurn, vPetal; flat in vec3 vR, vU, vD; in vec3 vAmb, vAmbLow, vIns; in vec4 vMisc; flat in vec3 vMid, vRad; flat in float vGloss, vBare; flat in vec3 vLift; flat in vec4 vBand; ${LEAF_LIGHT} ${FRAMED} ${BANDS}
+// Single leaves for pictures that are seen larger than they were taken: brightness and whether there is a leaf at all, two layers of small ovals.
+vec2 oval( vec2 p, float s ) { vec2 i = floor( p ), f = p - i - 0.5; float h = cellHash( i, s ), k = h * 3.6 - 1.8; f = vec2( f.x + f.y * k, f.y - f.x * k ) / vec2( 0.60, 0.34 ); return vec2( fract( h * 57.3 ), 1.0 - smoothstep( 0.55, 1.15, dot( f, f ) / ( 1.0 + k * k ) ) ); }
 void main() {
-	float n = veil(); if ( n < 1.0 - vWood.a ) discard; vec2 s = vSize / PAD; bool b = fract( n * 7.31 ) < vShow.z; float mir = b ? vShow.y : vShow.x; vec2 q = vec2( mir < 0.0 ? 1.0 - vQ.x : vQ.x, lifted( vQ.y ) ), uv = ( b ? vFrame.zw : vFrame.xy ) + INSIDE( q ) * vSize, dx = dFdx( vQ ) * s * 0.55, dy = dFdy( vQ ) * s * 0.55; // sharper than one frame can show, the temporal filter resolves it
-	vec4 A = textureGrad( tImpA, uv, dx, dy ); float soft = fract( n + 0.37 ); if ( A.a < mix( 0.22, 0.78, soft ) + ( 1.0 - vTurn.y ) * 0.12 ) discard; vec4 B = textureGrad( tImpB, uv, dx, dy ) / A.a; A.rgb /= A.a;
-	vec2 t = A.gb * 2.0 - 1.0; t.x *= mir; vec3 N = normalize( vR * t.x + vU * t.y + vD * sqrt( max( 1.0 - dot( t, t ), 0.02 ) ) ), L = uEmSunDir, V = normalize( cameraPosition - vWp ), alb = mix( mix( vLeaf.rgb, vAutumn.rgb, smoothstep( 0.34, 0.80, vAutumn.a + 0.42 * B.a * 1.5 * min( vAutumn.a + 0.10, 1.0 ) - 0.12 ) ), vWood.rgb, B.b ) * A.r * 2.5; alb *= mix( 0.78, 1.22, smoothstep( 0.12, 0.62, A.r ) );
+	float n = veil(); if ( n < 1.0 - vWood.a ) discard; vec2 s = vSize / PAD; bool b = fract( n * 7.31 ) < vShow.z; float mir = b ? vShow.y : vShow.x; vec2 q = vec2( mir < 0.0 ? 1.0 - vQ.x : vQ.x, banded( vQ, fract( n * 3.7 + 0.2 ) ) ), uv = ( b ? vFrame.zw : vFrame.xy ) + INSIDE( q ) * vSize; s *= vec2( 0.55, 0.55 * vBand.y ); vec2 dx = dFdx( vQ ) * s, dy = dFdy( vQ ) * s; // sharper than one frame can show, the temporal filter resolves it
+	vec4 A = textureGrad( tImpA, uv, dx, dy ); float soft = fract( n + 0.37 ), grain = 1.0; vec2 pm = vec2( dot( vWp - vMid, vR ), dot( vWp - vMid, vU ) ); float fine = 1.0 - smoothstep( 0.065, 0.135, length( dFdx( pm ) ) );
+	if ( fine > 0.0 ) { vec2 u = oval( mat2( 0.88, 0.47, - 0.47, 0.88 ) * pm * 7.0, vMisc.w ), w = oval( mat2( 0.62, - 0.78, 0.78, 0.62 ) * pm * 6.3 + 9.4, vMisc.w + 0.31 ); float in1 = u.y, in2 = w.y * ( 1.0 - in1 ), gap = ( 1.0 - in1 ) * ( 1.0 - w.y ); grain = mix( 1.0, ( 0.82 + 0.62 * u.x ) * in1 + ( 0.62 + 0.50 * w.x ) * in2 + 0.42 * gap, fine * 0.85 ); soft = mix( soft, clamp( 0.55 - 0.45 * u.x * in1 + 0.5 * gap + ( soft - 0.5 ) * 0.3, 0.0, 1.0 ), fine ); }
+	if ( A.a < mix( 0.22, 0.78, soft ) + ( 1.0 - vTurn.y ) * 0.12 ) discard; vec4 B = textureGrad( tImpB, uv, dx, dy ) / A.a; A.rgb /= A.a;
+	vec2 t = A.gb * 2.0 - 1.0; t.x *= mir; vec3 N = normalize( vR * t.x + vU * t.y + vD * sqrt( max( 1.0 - dot( t, t ), 0.02 ) ) ), L = uEmSunDir, V = normalize( cameraPosition - vWp ), alb = mix( mix( vLeaf.rgb, vAutumn.rgb, smoothstep( 0.34, 0.80, vAutumn.a + 0.42 * B.a * 1.5 * min( vAutumn.a + 0.10, 1.0 ) - 0.12 ) ), vWood.rgb, B.b ) * A.r * 2.5; alb *= mix( 0.78, 1.22, smoothstep( 0.12, 0.62, A.r ) ) * mix( grain, 1.0, B.b );
 	if ( vPetal.a > 0.0 ) alb = mix( alb, vPetal.rgb * clamp( 0.45 + A.r * 1.4, 0.0, 1.15 ), smoothstep( 0.78 - vPetal.a, 0.98 - vPetal.a, B.a * 0.75 + N.y * 0.22 + 0.12 + ( cellHash( floor( q * vRad.x * 5.0 ), vMisc.w ) - 0.5 ) * 0.35 ) * ( 1.0 - B.b ) );
 	float tau = max( B.r * 5.0 - B.g * 3.0 * dot( N, L ), 0.0 ), sun = exp( - tau );
 	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 2
@@ -412,8 +426,8 @@ void main() {
 	sun = mix( fleck( sun, A.r * 2.5 ), sun, B.b ) * vMisc.y;
 	float snow = uEmWeather.z * smoothstep( 0.1, 0.8, N.y ) * smoothstep( 0.2, 0.6, B.a ) * vMisc.z; alb = mix( alb * mix( vec3( 1.0 ), vec3( 0.80, 0.98, 0.66 ), uEmWeather.x * ( 1.0 - B.b ) ), vec3( 0.80, 0.83, 0.88 ), min( snow * 1.2, 0.9 ) );
 	vec3 occ = pow( vec3( max( B.a, 0.02 ) ), mix( vec3( 1.12, 1.00, 1.30 ), vec3( 1.00, 1.16, 1.40 ), vTurn.x ) + 0.10 * vBare ), glow = uEmSunColor * vMisc.y * exp( - tau * 0.55 ) * vec3( 0.028, 0.032, 0.020 ) * ( 1.0 - B.b ), up = mix( vAmbLow, vAmb, 0.5 + 0.5 * N.y ) * occ + glow, dn = mix( vAmb, vAmbLow, 0.5 + 0.5 * N.y ) * occ + glow;
-	vec3 col = leafLight( alb, skyAlbedo( alb, A.r * 2.5 ), N, V, up, dn, sun, vLeaf.a * ( 1.0 - B.b ) * ( 1.0 - snow ), vGloss * ( 1.0 - B.b ), mix( vec3( 1.15, 1.18, 0.60 ), vec3( 1.25, 1.0, 0.6 ), vTurn.x ), 1.0 );
-	col += mirrored( glint( q, vMisc.w, vRad.x * 24.0 ), normalize( N + vec3( 0.0, 0.8, 0.0 ) ), V, sun, vGloss ) * 0.7 * ( 1.0 - B.b ) * ( 1.0 - snow );
+	vec3 col = leafLight( alb, vBand.w > 0.0 ? skyAlbedo( alb, A.r * 2.5 ) : skyAlbedoDense( alb, A.r * 2.5 ), N, V, up, dn, sun, vLeaf.a * ( 1.0 - B.b ) * ( 1.0 - snow ), vGloss * ( 1.0 - B.b ), mix( vec3( 1.15, 1.18, 0.60 ), vec3( 1.25, 1.0, 0.6 ), vTurn.x ), 1.0 );
+	if ( vBand.w > 0.0 ) col += mirrored( glint( q, vMisc.w, vBand.w ), normalize( N + vec3( 0.0, 0.8, 0.0 ) ), V, sun, vGloss ) * 0.7 * ( 1.0 - B.b ) * ( 1.0 - snow );
 	gl_FragColor = vec4( col * vMisc.x + vIns, 1.0 );
 }`;
 

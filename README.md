@@ -9,6 +9,7 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 | | |
 |---|---|
 | ![Autumn sun beside Carlos Hall](docs/images/quad-autumn.jpg) | ![Glenn Memorial in the late afternoon](docs/images/glenn-memorial.jpg) |
+| ![Woodruff Library on a summer morning](docs/images/library.jpg) | ![Cox Bridge at Asbury Circle](docs/images/cox-bridge.jpg) |
 | ![Rain](docs/images/rain.jpg) | ![Snow](docs/images/snow.jpg) |
 | ![Night](docs/images/night.jpg) | ![The campus from the air](docs/images/aerial.jpg) |
 
@@ -37,13 +38,13 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 
 ## What it needs
 
-A current browser with WebGL 2 (Chrome, Edge, Firefox, Safari) and an ordinary laptop. The game picks a quality level, watches the frame rate and lowers its own picture before it stutters. The first visit downloads about 40 MB before you can start; the rest follows while you walk.
+A current browser with WebGL 2 (Chrome, Edge, Firefox, Safari) and an ordinary laptop. The game picks a quality level, watches the frame rate and lowers its own picture before it stutters. The first visit downloads about 45 MB before you can start; the rest follows while you walk.
 
 It was built on a fast computer with the work per frame limited to what a laptop with integrated graphics should manage. If it runs badly on yours, please open an issue and name the computer.
 
 ## How real is it?
 
-The shape of the ground comes from an airborne laser survey with a point about every half metre. 9,136 trees on and around the campus stand at their measured positions with their measured height and crown. Paths, stairs, building outlines, benches, lamps and signs come from OpenStreetMap, the laser survey and aerial photographs of October 2025. Well-known buildings are modelled one by one from photographs and measurements.
+The shape of the ground comes from an airborne laser survey with a point about every half metre. About 9,000 trees on and around the campus stand at their measured positions with their measured height and crown. Paths, stairs, building outlines, benches, lamps and signs come from OpenStreetMap, the laser survey and aerial photographs of October 2025. Well-known buildings are modelled one by one from photographs and measurements.
 
 People are invented, tree species are partly guessed, and buildings away from the centre are simpler. [What is measured, what is estimated, what is missing](docs/KNOWN_GAPS.md) says it exactly.
 

@@ -13,12 +13,17 @@ if os.environ.get("EMORY_KIT"): import kit  # noqa: E401  before the other modul
 os.environ.setdefault("NUMBA_NUM_THREADS", "4")
 
 
+def BUDGET(b, g):
+    """Triangles per stage: large buildings may have more."""
+    return (35000, 9000, 2200) if sum(s.poly.area for s in g.shells) > 1500 else (25000, 4800, 900)
+
+
 def one(a):
     bid, check = a; t = time.time()
     try:
         from build import Gen
         from kit.building import register
-        g = Gen(bid); b = g.build(); b.save(quiet=True, budget=(25000, 4000, 700)); s = b.stats; r = dict(id=bid, slug=b.slug, name=b.name, use=g.sp["use"], tris=s["tris"], s=round(time.time() - t, 1), warn=s["warnings"], doors=len(g.done_doors))
+        g = Gen(bid); b = g.build(); b.save(quiet=True, budget=BUDGET(b, g)); s = b.stats; r = dict(id=bid, slug=b.slug, name=b.name, use=g.sp["use"], tris=s["tris"], s=round(time.time() - t, 1), warn=s["warnings"], doors=len(g.done_doors))
         if not os.environ.get("EMORY_ROOT"): register(b.slug, generated=True)
         if check: import foot; F, _ = foot.check(("_dev-" if os.environ.get("EMORY_ROOT") else "") + b.slug); r["foot"] = [f"rule {f.rule}: x {f['u']:.1f} y {f['v']:.1f} z {f.z:.2f} {f.text}" for f in F if not f.note and not f.get("ok")]
         return r
@@ -32,7 +37,7 @@ def stale():
     n = 0
     for f in glob.glob(os.path.join(table.INDEX, "g-*.json")):
         q = json.load(open(f, encoding="utf8"))
-        if any(i in table.modelled() or i in table.TAKEN for i in q.get("osm", [])): [os.remove(p) for p in (f, os.path.join(os.path.dirname(table.INDEX), q["slug"] + ".npz")) if os.path.exists(p)]; n += 1
+        if any(i in table.modelled() or i in table.TAKEN or i in table.briefed() or (table.table().get(i) or {}).get("skip") for i in q.get("osm", [])): [os.remove(p) for p in (f, os.path.join(os.path.dirname(table.INDEX), q["slug"] + ".npz")) if os.path.exists(p)]; n += 1
     return n
 
 

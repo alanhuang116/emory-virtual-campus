@@ -1,0 +1,70 @@
+{
+ "photos": {
+  ".cache/ref/quad/white-hall/film_mc_whitehall_exterior_back_06.jpg": {
+   "x": -107.57696,
+   "y": 28.54241,
+   "h": -0.12771,
+   "head": -112.57668,
+   "pitch": 2.14164,
+   "roll": 0.02668,
+   "fov": 50.20653,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 2048,
+   "hpx": 1536,
+   "rms": 0.78
+  },
+  ".cache/ref/quad/white-hall/film_mc_whitehall_exterior_back_02.jpg": {
+   "x": -115.90549,
+   "y": 36.55797,
+   "h": -1.3805,
+   "head": -154.50668,
+   "pitch": 6.76879,
+   "roll": 0.39742,
+   "fov": 50.25176,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 2048,
+   "hpx": 1536,
+   "rms": 1.65
+  },
+  ".cache/ref/quad/white-hall/film_mc_whitehall_exterior_back_07.jpg": {
+   "x": -107.63995,
+   "y": 28.76447,
+   "h": -0.16374,
+   "head": -142.31217,
+   "pitch": 0.93107,
+   "roll": -0.87469,
+   "fov": 50.22843,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 2048,
+   "hpx": 1536,
+   "rms": 0.88
+  },
+  ".cache/ref/quad/white-hall/film_mc_whitehall_exterior_back_09.jpg": {
+   "x": -107.65011,
+   "y": 28.97716,
+   "h": -0.22926,
+   "head": -122.10614,
+   "pitch": 2.56105,
+   "roll": 0.09708,
+   "fov": 18.98139,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 0.76108,
+   "w": 1200,
+   "hpx": 900,
+   "rms": 0.58
+  }
+ },
+ "frame": [
+  -112.32,
+  -13.42,
+  124.6,
+  0.0
+ ]
+}

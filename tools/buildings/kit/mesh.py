@@ -76,6 +76,17 @@ class Geo:
         if not self.P: return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)), np.zeros((0, 4), np.uint8), np.zeros((0, 3), np.int64)
         return np.concatenate(self.P), np.concatenate(self.N), np.concatenate(self.T), np.concatenate(self.E), np.concatenate(self.I)
 
+    def larger(self, least, also=None):
+        """A copy without the pieces smaller than `least` metres, plus everything of another one."""
+        g = Geo(); k = 0
+        for q, small in ((self, least), (also, 0)):
+            if q is None: continue
+            k = 0
+            for P, N, T, E, I in zip(q.P, q.N, q.T, q.E, q.I):
+                if len(P) and np.ptp(P, 0).max() >= small: g.add(P, N, T, E, I - k)
+                k += len(P)
+        return g
+
 
 #: `python <script> --where` lists which lines of the script cost how many triangles
 WHERE: dict | None = {} if "--where" in sys.argv else None

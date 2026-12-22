@@ -2,9 +2,9 @@
 Steps: marble layers macro noise rooms encode (default: all, in that order; each can run on its own; `rooms` needs a GPU and about two minutes).
 
   albedo.ktx2   array, sRGB: 7 marbles, then LAYERS; plain RGB        normal.ktx2  array: layers with relief, X in RGB, Y in A
-  walls.ktx2    array, sRGB, 2048×1024: the four complete marble walls as seen from a distance (same slabs as the near shader draws)
+  walls.ktx2    array, sRGB, 2048×1024: the five complete marble walls as seen from a distance (same slabs as the near shader draws)
   rooms.ktx2    array, sRGB, 512²: the rooms behind the windows (rooms.py), a leaded window and the tree line that glass mirrors (panes.py)
-  slabs.bin.gz  every slab of the four walls, 8 bytes each (layout.py)  macro.ktx2   large soft patterns: R clouds, G vertical runs, B blotches, A fine grain
+  slabs.bin.gz  every slab of the five walls, 8 bytes each (layout.py)  macro.ktx2   large soft patterns: R clouds, G vertical runs, B blotches, A fine grain
 """
 import gzip, json, os, subprocess, sys, time
 import numpy as np

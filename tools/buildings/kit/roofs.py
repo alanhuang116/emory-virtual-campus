@@ -15,8 +15,8 @@ from .skeleton import _clean_ring, facets
 #: one barrel (u) and one course (v) of the clay tile as the shader draws it (grid "tile" in src/world/buildings/table.ts); the kit fits a whole
 #: number of barrels to every eave
 TILE_U, TILE_V = .24, 12 / 35
-TILED = {"roof_tile"}
-CAPPED = {"roof_tile", "roof_slate", "roof_shingle_grey", "roof_shingle_brown"}
+TILED = {"roof_tile", "roof_tile_red"}
+CAPPED = {"roof_tile", "roof_tile_red", "roof_slate", "roof_shingle_grey", "roof_shingle_brown"}
 
 
 def stage(run=None, rise=None, pitch=None, to=None, mat=None, ends=None):
@@ -173,9 +173,10 @@ class Roof:
             if max(z) - lo < .02: s.z1 = max(s.z1, lo + .01)
             else: s.z1 = max(z0 for z0 in (z[0], z[-1])) if abs(z[0] - z[-1]) < .02 else min(z[0], z[-1]); s.outline = [(u, h) for u, h in zip(us, z) if 1e-3 < u < s.L - 1e-3]
 
-    def eaves(self, walls, *, drop=.10, slope=True, mat="wood_soffit", fascia=None, fascia_mat=None, rafters=None, lod=ALL):
+    def eaves(self, walls, *, drop=.10, slope=True, mat="wood_soffit", fascia=None, fascia_mat=None, far_mat=None, rafters=None, lod=ALL):
         """Underside of the overhang. slope: boards follow the roof (exposed rafters), else level at the eave. drop: how far below the tiles.
-        fascia: Profile hung on the outer edge (default a plain board that closes the edge). rafters: dict(step, w, h, mat, inset, tail)."""
+        fascia: Profile hung on the outer edge (default a plain board that closes the edge). far_mat: its material in the far stage, that of a gutter
+        which is no longer drawn there. rafters: dict(step, w, h, mat, inset, tail)."""
         from shapely.geometry import Polygon
         gap = self.wall_gap(walls); b = self.b; zlow = self.z - drop
         for f in self.facets:
@@ -184,7 +185,10 @@ class Roof:
                 if q.geom_type != "Polygon" or q.area < 1e-4: continue
                 r = np.array(q.exterior.coords)[:-1]; r = r if q.exterior.is_ccw else r[::-1]
                 b.poly(np.c_[r, self._under(f, r, drop) if slope else np.full(len(r), zlow)][::-1], mat, lod=lod)
-        pr = fascia or Profile(-.02, -drop).to(0, -drop).to(0, -.045).to(-.02, -.045); b.sweep(self.rim(), pr, fascia_mat or mat, closed=True, lod=lod, min_out=(0, 0, 0), tol=(0, .02, .1)); self._drop = drop; self._slope = slope
+        pr = fascia or Profile(-.02, -drop).to(0, -drop).to(0, -.045).to(-.02, -.045); fm = fascia_mat or mat
+        for L in (lod,) if far_mat is None else (tuple(l for l in lod if l < 2), tuple(l for l in lod if l == 2)):
+            if L: b.sweep(self.rim(), pr, far_mat if far_mat is not None and L == (2,) else fm, closed=True, lod=L, min_out=(0, 0, 0), tol=(0, .02, .1))
+        self._drop = drop; self._slope = slope
         if hasattr(walls, "sides"): self.carry(walls, drop)
         if rafters: self.rafters(walls, **rafters)
         return self
@@ -247,15 +251,20 @@ class Roof:
 
     # ------------------------------------------------------------ things on the roof
     def dormer(self, x, y, w, h, *, kind="gable", pitch=35.0, window=None, wall="siding_white", mat=None, over=.12, face=0.0, sill=.0):
-        """A dormer whose front stands at plan point (x, y), w wide and h high to its eave. kind: gable, hip or shed."""
-        f = self._facet_at(x, y); s = self.S[f["k"]]; z0 = self.height(x, y); d = self.F.d[f["e"]]; rot = np.degrees(np.arctan2(d[1], d[0])); m = mat or self.mat; a = w / 2; t = np.tan(np.radians(pitch)); rise = a * t if kind != "shed" else 0
+        """A dormer whose front stands at plan point (x, y), w wide and h high to its eave. kind: gable, hip, shed or segment (flat arched head)."""
+        if not _inside(self.ring, np.array([[x, y]], float))[0]: raise ValueError(f"dormer at ({x:.2f}, {y:.2f}) lies outside the roof '{self.name}'")
+        f = self._facet_at(x, y); s = self.S[f["k"]]; z0 = self.height(x, y); d = self.F.d[f["e"]]; rot = np.degrees(np.arctan2(d[1], d[0])); m = mat or self.mat; a = w / 2; t = np.tan(np.radians(pitch)); rise = a * t if kind in ("gable", "hip") else 0; arc = [(a * np.cos(q), h + (np.sin(q) - np.sin(.62)) / (1 - np.sin(.62)) * w * .15) for q in np.linspace(.62, np.pi - .62, 9)] if kind == "segment" else []; arc = [(xx * a / arc[0][0], zz) for xx, zz in arc] if arc else []
         back = lambda z: (z) / s; b = self.b  # how far into the slope a height z above the sill line runs
         with b.at(x, y, z0, rot=rot) as p:
-            front = [(-a, 0, -.05), (a, 0, -.05), (a, 0, h)] + ([(0, 0, h + rise)] if kind == "gable" else []) + [(-a, 0, h)]
+            front = [(-a, 0, -.05), (a, 0, -.05), (a, 0, h)] + ([(0, 0, h + rise)] if kind == "gable" else [(xx, 0, zz) for xx, zz in arc[1:-1]]) + [(-a, 0, h)]
             if window: x0, x1, v0, v1 = window.cell(0); q = sill + .08; hole = [(x0, 0, q + v0), (x0, 0, q + v1), (x1, 0, q + v1), (x1, 0, q + v0)]; p.poly(front, wall, holes=[hole], lod=MID); p.put(window.part(wall), 0, 0, q, lod=MID); p.poly(front, wall, lod=FAR); xx0, xx1, vv0, vv1 = window.bounds(); p.quad((xx0, -.03, q + vv0), (xx1, -.03, q + vv0), (xx1, -.03, q + vv1), (xx0, -.03, q + vv1), window.glass, lod=FAR)
             else: p.poly(front, wall)
             for sx in (-1, 1): tri = [(sx * a, 0, -.05), (sx * a, 0, h), (sx * a, back(h), h)]; p.poly(tri if sx < 0 else tri[::-1], wall)
             o = over; ov = a + o; e = h - o * (t if kind != "shed" else 0); yb = back(h + rise) + .05; ye = back(e)
+            if arc:
+                k = 1 + o / a; A = np.array([(xx * k, -o, zz + .05) for xx, zz in arc[::-1]]); B = np.array([(xx * k, back(zz) + .05, zz + .05) for xx, zz in arc[::-1]]); p.grid(np.stack([A, B], 1), m); D = A - [0, 0, .11]; p.grid(np.stack([D, A], 1), "paint_white"); E = np.array([(xx * k, 0, zz - .06) for xx, zz in arc[::-1]]); p.grid(np.stack([D, E], 1), "paint_white", lod=MID, flip=True)
+                for sx in (-1, 1): q = [(sx * ov, -o, h - .06), (sx * ov, back(h), h - .06), (sx * ov, back(h), h + .05), (sx * ov, -o, h + .05)]; p.quad(*q[::(1 if sx > 0 else -1)], "paint_white", lod=MID); u = [(sx * ov, -o, h - .06), (sx * ov, back(h), h - .06), (sx * a, back(h), h - .06), (sx * a, -o, h - .06)]; p.quad(*u[::(-1 if sx > 0 else 1)], "paint_white", lod=MID)
+                return
             if kind == "shed": k = .18; p.poly([(-ov, -o, h - o * k), (ov, -o, h - o * k), (ov, h / max(s - k, .05), h + k * h / max(s - k, .05)), (-ov, h / max(s - k, .05), h + k * h / max(s - k, .05))], m); return
             yf = 0.0 if kind == "gable" else a; top = h + rise
             for sx in (-1, 1):

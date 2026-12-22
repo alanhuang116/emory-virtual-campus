@@ -22,17 +22,17 @@ export interface BuildingMaterials {
   /** Approximate video memory of all textures, MB. */ textureMB: number;
 }
 
-/** Rebuild the slab layout (512 × 1024 cells, four walls on top of one another) from the slab list; see tools/buildings/textures/layout.py. */
+/** Rebuild the slab layout (512 × 1280 cells, five walls on top of one another) from the slab list; see tools/buildings/textures/layout.py. */
 export function buildLayout(buf: ArrayBuffer): THREE.DataTexture {
-  const head = new Uint32Array(buf, 0, 4), d = new DataView(buf), out = new Uint8Array(512 * 1024 * 4); let o = 16;
-  for (let p = 0; p < 4; p++) for (let k = 0; k < head[p]; k++, o += 8) {
+  const head = new Uint32Array(buf, 0, 5), d = new DataView(buf), out = new Uint8Array(512 * 1280 * 4); let o = 20;
+  for (let p = 0; p < 5; p++) for (let k = 0; k < head[p]; k++, o += 8) {
     const x = d.getUint16(o, true), y = d.getUint8(o + 2), w = d.getUint8(o + 3), h = d.getUint8(o + 4), c = d.getUint8(o + 5), r = d.getUint8(o + 6);
     for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) {
       const q = ((((y + j) & 255) + p * 256) * 512 + ((x + i) & 511)) * 4;
       out[q] = i | (c & 7) << 5; out[q + 1] = w | (c >> 3) << 5; out[q + 2] = j | h << 4; out[q + 3] = r;
     }
   }
-  const t = new THREE.DataTexture(out, 512, 1024, THREE.RGBAIntegerFormat, THREE.UnsignedByteType); t.internalFormat = 'RGBA8UI'; t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(out, 512, 1280, THREE.RGBAIntegerFormat, THREE.UnsignedByteType); t.internalFormat = 'RGBA8UI'; t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 }
 
 /** Vertex stage: unpack the 24-byte vertex; with B_PLAIN read position, normal, uv (metres) and em (0…1) as the kit's viewer supplies them. */
@@ -77,11 +77,10 @@ const SHADOW = /* glsl */ `
 		if ( max( d.x, d.y ) < 0.485 - 0.05 * dither && c.z < 1.0 ) { \
 			mat3 M = mat3( directionalShadowMatrix[ k ] ); vec3 g = M * n, a = vec3( M[ 0 ].x, M[ 1 ].x, M[ 2 ].x ), b = vec3( M[ 0 ].z, M[ 1 ].z, M[ 2 ].z ); float bb = dot( b, b ); \
 			vec2 slope = g.xy * bb / ( dot( a, a ) * max( - g.z, 0.16 * sqrt( bb ) ) ), px = 1.0 / directionalLightShadows[ k ].shadowMapSize; \
-			c.z += directionalLightShadows[ k ].shadowBias * 0.4 - dot( abs( slope ), px ) * 0.9; float s = 0.0; \
-			for ( int i = 0; i < EM_SHADOW_TAPS; i ++ ) { vec2 o = EM_SHADOW_TAPS > 1 ? vogelDiskSample( i, EM_SHADOW_TAPS, phi ) * directionalLightShadows[ k ].shadowRadius * px : vec2( 0.0 ); s += textureLod( directionalShadowMap[ k ], vec3( c.xy + o, c.z + dot( o, slope ) ), 0.0 ); } \
-			return s / float( EM_SHADOW_TAPS ); } }
+			c.z += directionalLightShadows[ k ].shadowBias * 0.4 - dot( abs( slope ), px ) * 0.9; \
+			return emTap( directionalShadowMap[ k ], c, directionalLightShadows[ k ].shadowMapSize, slope ); } }
 	float bSunShadow( vec3 wp, vec3 n ) {
-		float dither = interleavedGradientNoise( gl_FragCoord.xy ), phi = dither * PI2;
+		float dither = interleavedGradientNoise( gl_FragCoord.xy );
 		B_CASCADE( 0 )
 		#if NUM_DIR_LIGHT_SHADOWS > 1
 			B_CASCADE( 1 )
@@ -147,7 +146,7 @@ async function load(assets: AssetLoader, quality: Pick<QualitySettings, 'texture
     uBAlbedo: { value: albedo }, uBNormal: { value: normal }, uBWalls: { value: walls }, uBMacro: { value: macro }, uBLayout: { value: buildLayout(slabs) }, uBRooms: { value: rooms },
     uBMat: { value: materialUniform() }, uBGrid: { value: gridUniform() }, uBUse: { value: uses }, uBFacade: { value: facadeUniform() },
   };
-  return { uniforms, textureMB: [albedo, normal, walls, macro, rooms].reduce((s, t) => s + (t as THREE.CompressedTexture).mipmaps!.reduce((a, l) => a + (l.data as ArrayBufferView).byteLength, 0), 512 * 1024 * 4) / 1e6 };
+  return { uniforms, textureMB: [albedo, normal, walls, macro, rooms].reduce((s, t) => s + (t as THREE.CompressedTexture).mipmaps!.reduce((a, l) => a + (l.data as ArrayBufferView).byteLength, 0), 512 * 1280 * 4) / 1e6 };
 }
 
 export async function createBuildingMaterial(assets: AssetLoader, quality: Pick<QualitySettings, 'textureScale' | 'anisotropy'>): Promise<BuildingMaterials> {

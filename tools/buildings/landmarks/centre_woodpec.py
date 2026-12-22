@@ -9,7 +9,7 @@ import numpy as np
 from kit import *
 
 RED, RIB = "roof_metal_red", "metal_seam_white"
-CR, TAN, WH, ST, TR, PW, CO = "stucco_cream", "stucco_tan", "stucco_white", "granite_ashlar", "paint_cream", "paint_white", "step_concrete"
+CR, TAN, WH, ST, TR, PW, CO = "stucco_ivory", "stucco_greige", "stucco_white", "granite_ashlar", "paint_cream", "paint_white", "step_concrete"
 
 EAVE = 9.86                                              # upper edge of the main roof
 WX0, WX1, WY0, WY1 = -77.8, 64.5, -.92, 49.3             # upper walls
@@ -42,8 +42,9 @@ def ground_floor(b, x0, x1, y0, y1, mat, nx=3, ny=8, lift=.02, level=None):
     """Paving that lies on the drawn terrain; level(x, y): never lower than this."""
     xs, ys = np.linspace(x0, x1, nx), np.linspace(y0, y1, ny); Z = np.array([[max(b.ground(x, y) + lift, level(x, y) if level else -99) for y in ys] for x in xs])
     G = np.array([[(x, y, Z[i, j]) for j, y in enumerate(ys)] for i, x in enumerate(xs)]); b.grid(G, mat, uv=np.stack([G[..., 0], G[..., 1]], -1), uv_done=True, lod=(0, 1)); c = G[[0, -1]][:, [0, -1]]; b.quad(c[0, 0], c[1, 0], c[1, 1], c[0, 1], mat, lod=FAR)
-    for i in range(nx - 1):
-        for j in range(ny - 1): b.collide_quad(G[i, j], G[i + 1, j], G[i + 1, j + 1], G[i, j + 1])
+    k = 3 if nx * ny == 100 else 1; G = G[::k, ::k]
+    for i in range(len(G) - 1):
+        for j in range(G.shape[1] - 1): b.collide_quad(G[i, j], G[i + 1, j], G[i + 1, j + 1], G[i, j + 1])
     return lambda x, y: float(max(b.ground(x, y) + lift, level(x, y) if level else -99))
 
 
@@ -184,12 +185,12 @@ def slopes(b):
     b.walls([(x0 + 1.6, yb), (x0 + 1.6, ya)], WS(x0), None, WH, closed=False, name="west foot", shadow=False)
     for y, sg in ((ya, 1), (yb, -1)): t = [(x0 + 1.6, y, -8.6), (x1, y, -8.6), (x1, y, WS(x1)), (x0, y, WS(x0)), (x0 + 1.6, y, WS(x0) - .14)]; b.poly(t[::sg], WH); b.collide_quad(*[t[i] for i in (0, 1, 2, 3)][::sg])
     y = b.walls([(-77.8, 12.7), (-77.8, -3.5)], 2.1, -9.0, CR, closed=False, name="yard", shadow=False)[0]
-    y.put(Door(1.9, 2.3, leaves=2, leaf=Leaf("p", (1,), handle="lever"), mat="metal_panel_light", frame=.08, depth=.12, kind="service"), y.u_of(-77.8, 8.6), float(b.ground(-78.6, 8.6)) + .02); y.put(Window(3.0, 1.6, Louver(.12), mat="louver", frame=.05, depth=.1), y.u_of(-77.8, 4.6), -4.6)
+    y.put(Door(2.6, 2.7, leaves=2, leaf=Leaf("p", (1,), handle="lever"), mat="paint_charcoal", frame=.08, depth=.14, kind="service"), y.u_of(-77.8, 5.65), float(b.ground(-78.6, 5.65)) + .02)                              # dark opening in the 2025 aerial photograph
     with b.at(-81.9, .25, float(b.ground(-81.9, .25)), rot=90) as p: p.equipment(6.5, 4.0, 6.3)
     b.box(-85.4, -84.0, -3.5, 12.7, -3.1, -2.55, WH); b.collide_box(-83.9, -79.9, -3, 3.5, -9, -1.8)
     for yy in (1.9, 7.3): b.box(-85.0, -84.6, yy - .2, yy + .2, -9.2, -3.1, WH, skip="TD", collide=True)
-    b.foot_ok(7, "tip of the eave of the white slope, the wall stands behind it", x=-84.4, y=41.3, r=2)
-    b.note("WoodPEC west side: masses from the lidar, no photograph; doors, louvres and the walls below the white slope are guessed")
+    b.foot_ok(7, "tip of the eave of the white slope, the wall stands behind it", x=-84.4, y=41.3, r=2); b.foot_ok(7, "glass wall of the entrance porch, stands on the brick floor, photo woodpec/095", x=67.25, y=46.9, r=2.5)
+    b.note("WoodPEC west side: masses from the lidar, the two glass slots and the dark door of the yard from the 2025 aerial photograph; the wall below the white slope and the plant in the yard are guessed")
     for k in SLOTS: slot(b, *SLOTS[k])
     # large glass panel sunk half a metre into the slope, upstand at its head
     x0, x1, y0, y1 = -29.9, -25.2, -12.1, -8.8; g = lambda y: slope(y) - .55; nn = (0, -.58, .82)
@@ -259,7 +260,7 @@ def entrance(b):
     # west wall with two doors, its sloping coping
     T = lambda y: slope(y) + .66
     w = b.walls([(-18.0, -17.75), (-18.0, -4.35)], [T(-17.75)], -9.9, WH, closed=False, name="notch west", shadow=False)[0]; w.gable((0, T(-17.75)), (w.L, T(-4.35)))
-    D = dict(leaves=2, leaf=Leaf("p", (1,), handle="lever"), mat="metal_panel_light", frame=.13, depth=.16, use="stair")
+    D = dict(leaves=2, leaf=Leaf("p", (1,), handle="lever"), mat="metal_panel_light", frame=.13, depth=.16, use="stair", surround=(P.flat(.07, .02), "bronze_dark"))
     w.put(Door(1.65, 2.55, **D), w.u_of(-18, -8.0), F(-8)); w.put(Door(1.85, 2.55, **D), w.u_of(-18, -5.65), F(-5.7))
     b.slab([(-4.0, T(-4.0) - .3), (-4.0, T(-4.0) + .015), (-17.8, T(-17.8) + .015), (-17.8, T(-17.8) - .5)], -18.65, -17.97, WH)
     b.quad((-18.65, -17.75, -9.9), (-18.0, -17.75, -9.9), (-18.0, -17.75, T(-17.75)), (-18.65, -17.75, T(-17.75)), WH); face(b, [(-18.62, -17.75, -9.9), (-18.62, -12.3, -9.9), (-18.62, -12.3, T(-12.3)), (-18.62, -17.75, T(-17.75))], (-1, 0, 0), WH)
@@ -431,13 +432,14 @@ def stone_cap(b, stone, stucco):
 
 def tower(b):
     """Entrance tower: great arch on the east, unglazed opening in the north, band of windows under the eave; inside it an open porch with the arched glass wall."""
-    fl = ground_floor(b, 67.3, 75.5, 41.15, 48.75, "paver_brick", 4, 5, lift=.015); F = fl(75, 45); Fw = fl(67.4, 45)
+    g0, g1 = max(b.ground(67.4, y) for y in (43, 45, 47)) + .015, float(b.ground(75.5, 45)) + .015; L = lambda x, y: g0 if x < 70.1 else g0 + (g1 - g0) * (x - 70.03) / 5.47    # level before the doors, then a gentle fall to the arch
+    fl = ground_floor(b, 67.3, 75.5, 41.15, 48.75, "paver_brick", 10, 10, lift=.03, level=L); F = fl(75, 45); Fw = fl(67.4, 45)
     t = b.walls(ring(TX0, TY0, TX1, TY1), 13.25, [-3.4, -3.4, -3.4, 4.0], TAN, name="tower", thick=.42, inner=TAN); s, e, n, w = t
     e.put(Void(4.89, 9.9 - F, shape="round", depth=.42), e.u_of(TX1, 44.975), F); n.put(Void(1.87, 3.87, depth=.42), n.u_of(71.975, TY1), 6.51); s.put(Void(3.3, .27 - fl(71.6, 41), depth=.42), s.u_of(71.6, TY0), fl(71.6, 41))
-    ST6 = Window(7.1, .6, Fixed(6, 1), mat=PW, frame=.05, muntin=.05, depth=.1, use="hall", lod2=False); e.put(ST6, e.u_of(TX1, 45.3), 12.42)
+    ST6 = Window(7.1, .6, Fixed(6, 1), mat=PW, glass="glass_dark", frame=.05, muntin=.05, depth=.1, use="hall", lod2=False); e.put(ST6, e.u_of(TX1, 45.3), 12.42)
     for f, sg in ((n, 1), (s, 1)):
         for x0, x1, c in ((71.05, 74.75, [.155, .33, .33, .155]), (67.5, 69.95, [.24, .52, .24]), (65.3, 67.0, [.5, .5]), (62.0, 64.8, [.2, .3, .3, .2])):
-            m = np.cumsum(c)[:-1] - .5; f.put(Window(x1 - x0, .6, Fixed(1, 1), div_x=list(m * (x1 - x0) * (1 if f is s else -1)), mullion=.05, mat=PW, frame=.05, depth=.1, use="hall", lod2=False), f.u_of((x0 + x1) / 2, TY0 if f is s else TY1), 12.42)
+            m = np.cumsum(c)[:-1] - .5; f.put(Window(x1 - x0, .6, Fixed(1, 1), div_x=list(m * (x1 - x0) * (1 if f is s else -1)), mullion=.05, mat=PW, glass="glass_dark", frame=.05, depth=.1, use="hall", lod2=False), f.u_of((x0 + x1) / 2, TY0 if f is s else TY1), 12.42)
     w.put(ST6, w.u_of(TX0, 45.0), 12.42)
     down(b, ring(67.3, 41.1, 74.95, 48.8), 12.2, TR); b.mark("light", 71, 45, 12, light="spot")
     # joints in the stucco
@@ -469,7 +471,7 @@ def tower(b):
     stone_cap(b, [(64.82, 40.565), (75.44, 40.565), (75.44, 42.78), (74.72, 42.78), (74.72, 41.23)], [(64.85, TY0), (TX1, TY0), (TX1, 42.53), (74.87, 42.53)])
     stone_cap(b, [(74.72, 48.67), (74.72, J), (75.44, J), (75.44, 49.335), (70.755, 49.335), (70.755, 60.765), (63.86, 60.765)], [(74.87, 47.42), (TX1, 47.42), (TX1, TY1), (SX1, TY1), (SX1, SY1), (SX0, SY1)])
     up(b, [(75.44, 40.565), (75.44, 42.78), (74.72, 42.78), (74.72, 40.565)], 2.38, TR); up(b, ring(74.72, J, 75.44, 49.335), 2.38, TR); up(b, ring(64.82, 40.565, 75.44, 40.85), 2.38, TR)
-    ground_floor(b, 75.5, 77.45, 42.7, 47.15, "paver_brick", 2, 4, lift=.02)
+    ground_floor(b, 75.5, 77.45, 42.7, 47.15, "paver_brick", 5, 7, lift=.03)
 
 
 def sign(b):

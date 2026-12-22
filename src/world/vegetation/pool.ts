@@ -6,7 +6,7 @@ export function startPass(r: THREE.WebGLRenderer, target: THREE.WebGLRenderTarge
 /** An instanced geometry without vertex data: the shader builds everything from gl_VertexID and one integer pair per instance. */
 export class Pool {
   readonly geometry = new THREE.InstancedBufferGeometry(); readonly data: Uint32Array; private attr: THREE.InstancedBufferAttribute; private range = { start: 0, count: 0 };
-  constructor(index: Uint16Array, readonly capacity: number, private words: 1 | 2) {
+  constructor(index: Uint16Array, readonly capacity: number, private words: 1 | 2 | 4) {
     this.data = new Uint32Array(capacity * words); this.attr = new THREE.InstancedBufferAttribute(this.data, words); this.attr.setUsage(THREE.DynamicDrawUsage);
     this.geometry.setIndex(new THREE.BufferAttribute(index, 1)); this.geometry.setAttribute('aInst', this.attr); this.geometry.instanceCount = 0; this.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
   }

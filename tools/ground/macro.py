@@ -31,7 +31,7 @@ def shrink(a, n): return cv2.resize(a, (n, n), interpolation=cv2.INTER_AREA)
 
 
 def core():
-    im = photo().astype(np.float32); green = (im[3] - im[0]) / np.maximum(im[3] + im[0], 1); im = im[:3].transpose(1, 2, 0); n = im.shape[0]; s = np.frombuffer(gzip.decompress(open(os.path.join(WORLD, "surface.bin.gz"), "rb").read()), np.uint8).reshape(2880, 2880); S = cv2.resize(s, (n, n), interpolation=cv2.INTER_NEAREST)
+    im = photo().astype(np.float32); green = (im[3] - im[0]) / np.maximum(im[3] + im[0], 1); im = im[:3].transpose(1, 2, 0); n = im.shape[0]; s = np.frombuffer(gzip.decompress(open(fresh("world/surface.bin.gz"), "rb").read()), np.uint8).reshape(2880, 2880); S = cv2.resize(s, (n, n), interpolation=cv2.INTER_NEAREST)
     seen = np.load(os.path.join(WORK, "evidence.npz"))["photo_w"] > 0; br = im.mean(-1); L = lin(im); edge = cv2.morphologyEx(S, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) > 0
     def sunlit(m, lo): t, _ = cv2.threshold(br[m].astype(np.uint8).reshape(-1, 1), 0, 255, cv2.THRESH_OTSU); return cv2.erode((br > max(t, lo)).astype(np.uint8), np.ones((3, 3))) > 0
     # ---- lawns: compared with the median of the sports fields, which are all sun and all grass

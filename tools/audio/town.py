@@ -21,7 +21,7 @@ def turns(x):
 
 def murmur(rng, s=19.0):
     """Forty-odd people in small groups across a lawn, from public-domain readings in several languages. Each says a phrase, pauses, listens. Distance takes the consonants away."""
-    n = N(s); near, far = np.zeros(n), np.zeros(n); files = sorted(Path(WAV).glob('librivox_*.wav')); voices = []
+    n = N(s); near, far = np.zeros(n), np.zeros(n); files = sorted(p for p in Path(WAV).glob('librivox_*.wav') if p.stem != 'librivox_English_1'); voices = []  # that one reads an author who died in 1969: free in the United States, not yet everywhere
     for p in files:
         x = band(load(p.stem, 14), 90, 5000); q = turns(x)
         if q: voices.append((x / rms(x), q))

@@ -17,9 +17,7 @@ CODE = {n: i for i, (n, _) in enumerate(CODES)}
 
 
 def write(a):
-    a = a.astype(np.uint8); assert a.shape == (2880, 2880); b = gzip.compress(a.tobytes(), 9, mtime=0); open(os.path.join(WORLD, "surface.bin.gz"), "wb").write(b)
-    f = os.path.join(WORLD, "world.json"); w = json.load(open(f, encoding="utf8")); w["surface"] = dict(file="world/surface.bin.gz", cols=2880, rows=2880, x0=-620, y1=960, res=.5, classes=[c for _, c in CODES], labels=[n for n, _ in CODES])
-    json.dump(w, open(f, "w", encoding="utf8"), indent=1); n = np.bincount(a.ravel(), minlength=len(CODES)) / a.size; print("surface.bin.gz", len(b) // 1000, "kB", {CODES[i][0]: round(float(n[i]) * 100, 2) for i in np.argsort(-n) if n[i] > 0})
+    a = a.astype(np.uint8); assert a.shape == (2880, 2880); b = gzip.compress(a.tobytes(), 9, mtime=0); open(os.path.join(STAGE, "world", "surface.bin.gz"), "wb").write(b); record("surface", dict(file="world/surface.bin.gz", cols=2880, rows=2880, x0=-620, y1=960, res=.5, classes=[c for _, c in CODES], labels=[n for n, _ in CODES])); n = np.bincount(a.ravel(), minlength=len(CODES)) / a.size; print("surface.bin.gz", len(b) // 1000, "kB", {CODES[i][0]: round(float(n[i]) * 100, 2) for i in np.argsort(-n) if n[i] > 0})
 
 
 def woodland(d):

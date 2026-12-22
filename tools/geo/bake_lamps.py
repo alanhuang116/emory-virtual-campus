@@ -26,7 +26,7 @@ def bake(L, solid, ground, out, reach):
 
 if __name__ == "__main__":
     t0 = time.time(); lamps = json.load(open(os.path.join(ROOT, "public", "assets", "props", "lamps.json"), encoding="utf8")); lamps = lamps["lamps"] if isinstance(lamps, dict) else lamps
-    power = {"walk": 7.0, "road": 30.0, "stadium": 0.0, "sconce": 4.0, "bollard": 1.0}
+    power = {"walk": 15.0, "road": 48.0, "stadium": 0.0, "sconce": 8.0, "bollard": 2.0}
     dem = np.load(os.path.join(GEO, "dem_half.npz"))["z"][:2880, :2880] - BASE; g = cv2.resize(dem, (N, N), interpolation=cv2.INTER_AREA).astype(np.float64); roof = np.load(os.path.join(GEO, "roof_half.npz"))["z"]
     s = np.nanmax(np.where(np.isfinite(roof), roof, -99).reshape(N, 2, N, 2), axis=(1, 3)); s = np.where(s > g + 2.2, s, -99.); s = np.minimum(s, cv2.morphologyEx(s, cv2.MORPH_OPEN, np.ones((3, 3)))); L = np.array([[a[0], a[1], a[2], power.get(a[3] if len(a) > 3 else "walk", 7.0)] for a in lamps], float)
     kinds = sorted({a[3] for a in lamps if len(a) > 3}); print("lamps", len(L), "kinds", kinds, "unknown", [k for k in kinds if k not in power]); out = np.zeros((N, N)); bake(L[L[:, 3] > 0], s.astype(np.float64), g, out, 34.0)

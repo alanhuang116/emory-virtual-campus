@@ -8,7 +8,7 @@ import gzip, json, os, pickle, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from campus import ROOT, Campus, vec
-from roads import Net, lanes, at, cum
+from roads import at, campus_lanes, cum
 OUT = os.path.join(ROOT, "public", "assets", "props"); CACHE = os.path.join(ROOT, ".cache", "props"); BOX = (-680, -540, 880, 1020)
 FLAG = dict(ground=1, slope=2, autumn=4)
 
@@ -34,7 +34,10 @@ class Floors:
     def up(s, x, y, reach=1.6, wide=.28):
         """Metres to add to the terrain so that a thing at x, y stands on what is really there."""
         g = float(s.S.height(x, y)); h = [v - g for v in s.at(x, y) if -.05 < v - g < reach]
-        if not h: return 0.
+        if not h:                                                                    # higher terraces, when there is floor all around
+            for h in sorted(v - g for v in s.at(x, y) if reach <= v - g < 2.7):
+                if all(any(abs(v - g - h) < .15 for v in s.at(x + 1.1 * np.cos(a), y + 1.1 * np.sin(a))) for a in np.arange(0, 6.2, np.pi / 4)): return h
+            return 0.
         h = max(h)
         if h > .32:                                                                  # a ledge or sill is no floor: it must reach round the foot
             for e in ((wide, 0), (-wide, 0), (0, wide), (0, -wide)):
@@ -76,7 +79,7 @@ def main():
     kinds = ["span", "wood", "steel"]
     planes["wire"] = np.round(np.array([w[:4] for w in W]) * 100).astype("<i4").reshape(-1); planes["wirekind"] = np.array([kinds.index(w[4]) for w in W], "u1")
     # lanes
-    net = Net(); L = lanes(net, BOX, [np.array(p) for p, _ in S.node("highway", "traffic_signals")], [p for p, t in S.node("highway", "crossing") if t.get("crossing") != "unmarked"], [np.array(p) for p, _ in S.node("highway", "stop")])
+    L = campus_lanes(S)
     B = [b for b in pickle.load(open(os.path.join(ROOT, ".cache", "ground", "bridges.pkl"), "rb")) if b["kind"] == "road"] if os.path.exists(os.path.join(ROOT, ".cache", "ground", "bridges.pkl")) else []
     def lift(p):
         """Height of a bridge deck above the terrain grid, 0 elsewhere."""

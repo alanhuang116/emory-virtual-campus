@@ -20,7 +20,7 @@ TOKTX = os.path.join(ROOT, '.cache', 'tools', 'ktx', 'app', 'bin', 'toktx.exe')
 N, LEVELS = 512, 7
 
 TWIGS = ['white_oak_0', 'white_oak_1', 'willow_oak_0', 'red_maple_0', 'red_maple_1', 'tulip_0', 'sweetgum_0', 'beech_0', 'magnolia_0', 'magnolia_1', 'dogwood_0', 'crape_0', 'cherry_0', 'holly_0', 'cedar_0',
-         'pine_0', 'pine_1', 'dogwood_bloom_0', 'crape_bloom_0', 'cherry_bloom_0', 'bare_oak_0', 'bare_fine_0', 'bare_small_0', 'bare_crape_0', 'box_0', 'box_1', 'azalea_0', 'azalea_bloom_0', 'laurel_0', 'laurel_1', 'liriope_0', 'ivy_0']
+         'pine_0', 'pine_1', 'dogwood_bloom_0', 'crape_bloom_0', 'cherry_bloom_0', 'bare_oak_0', 'bare_fine_0', 'bare_small_0', 'bare_crape_0', 'box_0', 'box_1', 'azalea_0', 'azalea_bloom_0', 'laurel_0', 'laurel_1', 'dwarf_0', 'ivy_0']
 BOUGHS = ['b_white_oak_0', 'b_white_oak_1', 'b_willow_oak_0', 'b_willow_oak_1', 'b_red_maple_0', 'b_red_maple_1', 'b_tulip_0', 'b_tulip_1', 'b_sweetgum_0', 'b_sweetgum_1', 'b_beech_0', 'b_beech_1', 'b_magnolia_0', 'b_magnolia_1',
           'b_pine_0', 'b_pine_1', 'b_dogwood_0', 'b_crape_0', 'b_cherry_0', 'b_holly_0', 'b_cedar_0', 'b_cedar_1', 'b_dogwood_bloom_0', 'b_crape_bloom_0', 'b_cherry_bloom_0', 'b_bare_oak_0', 'b_bare_oak_1', 'b_bare_fine_0', 'b_bare_small_0', 'b_bare_crape_0', 'b_dogwood_1', 'b_holly_1']
 
@@ -146,8 +146,9 @@ def main():
 
     def enc(pre, out, levels, oetf, ql):
         lst = os.path.join(WORK, pre + '.txt'); open(lst, 'w', newline='\n').write('\n'.join(os.path.join(WORK, f'{pre}_{L:03d}_{l}.png') for L in range(len(layers)) for l in range(levels)))
-        r = subprocess.run([TOKTX, '--t2', '--layers', str(len(layers)), '--mipmap', '--levels', str(levels), '--assign_oetf', oetf, '--target_type', 'RGBA', '--encode', 'etc1s', '--clevel', '3', '--qlevel', str(ql), '--threads', '12', os.path.join(OUT, out), '@' + lst], capture_output=True, text=True)
+        r = subprocess.run([TOKTX, '--t2', '--layers', str(len(layers)), '--mipmap', '--levels', str(levels), '--assign_oetf', oetf, '--target_type', 'RGBA', '--encode', 'etc1s', '--clevel', '3', '--qlevel', str(ql), '--threads', '12', os.path.join(WORK, out), '@' + lst], capture_output=True, text=True)
         if r.returncode: raise SystemExit(r.stderr[-2000:] + r.stdout[-500:])
+        os.replace(os.path.join(WORK, out), os.path.join(OUT, out))  # in one step: somebody may be loading it
         print(out, len(layers), 'layers', os.path.getsize(os.path.join(OUT, out)) // 1024, 'KB')
     with ThreadPoolExecutor(2) as ex: list(ex.map(lambda a: enc(*a), [('c', 'leaf.ktx2', LEVELS, 'srgb', q), ('n', 'leafn.ktx2', LEVELS - 1, 'linear', max(q - 50, 60))]))
 

@@ -1,7 +1,8 @@
-"""Run the ground pipeline in order: python tools/ground/build_all.py [first step] [last step].  Work files go to .cache/ground, results to public/assets/ground."""
+"""Run the ground pipeline in order: python tools/ground/build_all.py [first step] [last step].  Work files go to .cache/ground, results to public/assets/ground
+(by the last step, publish)."""
 import os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
-STEPS = ["evidence", "fit_ways", "smooth_ways", "segment", "redness", "layout", "bridges", "footprints", "final", "heights", "kerbs", "mesh2d", "pack", "soil", "macro", "walk"]
+STEPS = ["evidence", "fit_ways", "smooth_ways", "segment", "redness", "layout", "bridges", "footprints", "flats", "walls", "final", "heights", "kerbs", "mesh2d", "pack", "soil", "macro", "walk", "publish"]
 
 if __name__ == "__main__":
     a = STEPS.index(sys.argv[1]) if len(sys.argv) > 1 else 0; b = STEPS.index(sys.argv[2]) + 1 if len(sys.argv) > 2 else len(STEPS)

@@ -28,6 +28,7 @@ export const SHOTS = {
 export interface Subject {
   x: number; /** The ground under it. */ y: number; z: number; vx: number; vz: number; /** Upward speed in the air. */ vy: number; /** Metres per second it climbs a slope or a stair, smoothed. */ rise: number;
   /** Radians: where it is going. */ course: number; speed: number; grounded: boolean; /** Radians to the right. */ roll: number;
+  /** How the thing he sits in stands against the horizon: the whole view leans with it. */ tilt?: THREE.Quaternion;
 }
 
 /** Metres kept between the lens and any surface: the near plane's corners are 0.19 away. */
@@ -49,7 +50,7 @@ export class CameraRig {
   private py = 0; private rise = new Glide(0.9); private sx = 0; private sz = 0; private qx = 0; private qz = 0; private up = 1.5; private side = 0.38; private len = 3.6; private open = 1; private pull = 0; private lift = 0; private tilt = 0; private clear = 0; private wood = 0; private roof = 0; private roofed = false; private n = 0; private whisk = [99, 99, 99, 99]; private wide = 0; private zoom = 1; private roll = 0; private px = 0; private pz = 0;
   private dip = 0; private dipV = 0; private phase = 0; private bob = 0; private drift = 0; private driftT = 0; private at: (() => Spot3 | null) | null = null; private tug = 0; private wy = 0; private wp = 0;
   private o = new THREE.Vector3(); private d = new THREE.Vector3(); private v = new THREE.Vector3(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private f = new THREE.Vector3(0, 0, -1);
-  readonly pivot = new THREE.Vector3();
+  readonly pivot = new THREE.Vector3(); /** A vehicle that is no part of the world: metres along a ray to its wall, 99 when it is not in the way. */ block: ((o: THREE.Vector3, d: THREE.Vector3, max: number) => number) | null = null;
   constructor(private camera: THREE.PerspectiveCamera, public world: WorldQuery) {}
 
   get first(): boolean { return this.reach < 0.2; }
@@ -71,7 +72,7 @@ export class CameraRig {
   update(dt: number, s: Subject, shot: Shot): void {
     const w = this.world, cam = this.camera, first = this.first, calm = this.calm; this.idle += dt; this.n++;
     // ---- the height: exact while in the air when it is the eyes, about half of a jump otherwise ----
-    this.py = this.rise.move(s.y, s.grounded ? s.rise : s.vy * (first ? 1 : 0.45), first ? 16 : 9, dt);
+    if (first && shot.free) this.rise.reset((this.py = s.y)); else this.py = this.rise.move(s.y, s.grounded ? s.rise : s.vy * (first ? 1 : 0.45), first ? 16 : 9, dt); // inside a cabin the eyes are fixed to it
     // ---- where it looks ----
     this.aim(dt, s, shot); this.tilt = damp(this.tilt, first || calm || s.speed < 0.5 ? 0 : clamp((0.5 * s.rise * Math.cos(s.course - this.yaw)) / Math.max(1.5, s.speed), -0.26, 0.16), 2.2, dt); // down the stairs the view tilts with them, and the lens stays over the steps behind
     const fw = shot.fov * (calm ? 0 : 1), zoom = this.near ? 0.45 : 1; this.wide = damp(this.wide, fw, 3.5, dt); this.zoom = calm ? zoom : damp(this.zoom, zoom, 9, dt); const fov = (this.fov + this.wide) * this.zoom; if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
@@ -88,7 +89,7 @@ export class CameraRig {
     const c = cam.position.copy(p).addScaledVector(dir, -this.dist); c.x += this.px; c.z += this.pz; if (!shot.free) this.over(dt, c);
     if (this.dist < 0.4) { const k = (1 - this.dist / 0.4) * 0.09; c.x += fx * k; c.z += fz * k; } // the eyes are in front of the neck
     this.shake(dt, s, fx, fz);
-    cam.quaternion.setFromEuler(this.e); cam.updateMatrixWorld(); this.hidden = Math.hypot(c.x - s.x, c.z - s.z) < (this.hidden ? 0.66 : 0.6) && Math.abs(c.y - head.y) < 0.9;
+    cam.quaternion.setFromEuler(this.e); if (s.tilt) cam.quaternion.premultiply(s.tilt); cam.updateMatrixWorld(); this.hidden = Math.hypot(c.x - s.x, c.z - s.z) < (this.hidden ? 0.66 : 0.6) && Math.abs(c.y - head.y) < 0.9;
   }
 
   /** Keeps the lens a hand's breadth over the ground, and lifts it over steps and low walls it passes. */
@@ -102,7 +103,7 @@ export class CameraRig {
     if (this.at && !t) this.at = null;
     if (t && !Number.isFinite(t.x + t.y + t.z)) return; // one bad number here would leave the picture black for the rest of the visit
     if (t) {
-      const p = this.pivot, dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz); if (l < 0.4) return; const y = wrap(Math.atan2(dx, -dz) - 0.05 - this.yaw), q = clamp(Math.atan2(t.y - p.y, l) - 0.05, -0.55, 0.6) - this.pitch;
+      const p = this.pivot, dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz); if (l < 0.4) return; const y = wrap(Math.atan2(dx, -dz) - 0.05 - this.yaw), q = clamp(Math.atan2(t.y - p.y, l) - 0.05, -0.8, 0.6) - this.pitch;
       if (this.calm) { this.yaw = wrap(this.yaw + y); this.pitch += q; return; }
       // a critically damped spring in closed form: the same at every frame rate
       const om = 4.6, k = Math.exp(-om * dt), ey = clamp(-y, -0.75, 0.75), ep = clamp(-q, -0.5, 0.5), a = (this.wy + om * ey) * dt, b = (this.wp + om * ep) * dt; this.yaw = wrap(this.yaw - ey + (ey + a) * k); this.pitch = clamp(this.pitch - ep + (ep + b) * k, -1.38, 1.3); this.wy = (this.wy - om * a) * k; this.wp = (this.wp - om * b) * k; return;
@@ -123,6 +124,7 @@ export class CameraRig {
       t0 = h.distance; this.wood += dt; if (this.wood > 0.3 || t0 > len - 0.35) { soft = Math.max(0.35, t0 - 0.28); om = 12; } t0 += 0.02; h = w.raycast(this.d.copy(p).addScaledVector(back, t0), back, len + 0.4 - t0, true); if (h?.surface === 'wood') h = null;
     } else this.wood = Math.max(0, this.wood - 2 * dt);
     if (h) { const t = this.stop(h.distance + t0, h.normal, back); if (h.normal.y > 0.5) { if (t < soft) { soft = t; om = 12; } } else hard = t; } // over ground and steps the lens rides up; only a wall stops it dead
+    const q0 = this.block ? this.block(p, back, len + 0.4) : 99; if (q0 < 90) hard = Math.min(hard, Math.max(0.12, q0 - SKIN));
     // Feelers beside the boom shorten it before a wall arrives. One per frame is enough.
     const i = this.n & 3, a = WHISKERS[i], c = Math.cos(a), s = Math.sin(a), q = w.raycast(p, this.d.set(back.x * c - back.z * s, back.y, back.x * s + back.z * c), len + 0.3), wide = Math.abs(a); this.whisk[i] = q && q.surface !== 'wood' && Math.abs(q.normal.y) < 0.7 ? Math.max(len * (wide > 0.3 ? 0.68 : 0.5), (q.distance - SKIN) * (1 + wide)) : 99;
     for (let j = 0; j < 4; j++) soft = Math.min(soft, this.whisk[j]);

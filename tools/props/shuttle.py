@@ -210,7 +210,7 @@ def helm(q):
 
 
 VER = hashlib.md5((inspect.getsource(sys.modules[__name__]) + inspect.getsource(V.Bus) + inspect.getsource(V.skin) + repr(V.SPEC["bus"])).encode()).hexdigest()
-REG["shuttle"] = dict(fn=shuttle, lods=(18, 42, 90, 420), near=2, proxy=0, shade=(2.38, 10.4, .8), ao=2.0, car=1, eyes=eyes(), version=VER)
+REG["shuttle"] = dict(fn=shuttle, lods=(18, 42, 90, 420), near=2, proxy=0, shade=(2.38, 10.4, .8), ao=2.0, car=1, beam=-HALF, eyes=eyes(), version=VER)
 REG["shuttle_door"] = dict(fn=leaf, lods=(12, 42), near=1, ao=.5, ground=False, version=VER)
 REG["shuttle_doorb"] = dict(fn=lambda q: leaf(q).mirror(0), lods=(12, 42), near=1, ao=.5, ground=False, version=VER)
 REG["shuttle_helm"] = dict(fn=helm, lods=(5, 12, 24), ao=.3, ground=False, version=VER)

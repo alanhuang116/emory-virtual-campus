@@ -30,6 +30,7 @@ export interface Mount {
   /** Keys that are pressed, not held: the bell, a hop. */ action?(a: Action): void;
   /** The V key and the wheel, when it has views of its own; true: done. */ view?(): boolean;
   /** Metres per second as the avatar should show it, when that is not the speed over the ground: walking a bicycle backwards. */ pace?(): number;
+  /** What his body does there, when it is not riding: sitting on a seat, walking along an aisle. */ mode?(): PlayerState['mode'];
   /** The visitor goes elsewhere at once, through the map or a task. */ leave(): void;
 }
 
@@ -61,7 +62,7 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   cameraEnabled = true;
   private acc = 0; private wish: Wish = { x: 0, z: -1, speed: 0, face: null, high: false }; private dir = 0; private want = 0; private to: number | null = null; private drawn = new THREE.Vector3(); private bodyY = 0; private body = new Glide(); private yaw0 = 0; private turned = 0; private state: AvatarState = { speed: 0, grounded: true, verticalSpeed: 0, mode: 'walk', turnRate: 0, grade: 0, climb: null }; private climbing = { t: 0, ledge: 0, ahead: 0 };
   private subj: Subject = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, rise: 0, course: 0, speed: 0, grounded: true, roll: 0 }; /** From where the camera still has to come after the body was put somewhere else. */ private off = new THREE.Vector3();
-  private seat: Sitting | null = null; private held = false; private onLeave: (() => void) | null = null; private pushT = 0; private armed = false; private facing: Spot3 | null = null; private faced = 0; private gestures: { t: number; at: number; moment?: () => void; done: () => void; told: boolean }[] = [];
+  private seat: Sitting | null = null; private held = false; private onLeave: (() => void) | null = null; private pushT = 0; private armed = false; private facing: Spot3 | null = null; private faced = 0; private gestures: { t: number; at: number; hold?: () => boolean; moment?: () => void; done: () => void; told: boolean }[] = [];
   private aims = false; private drawnBack = 0; private dashing: { x: number; z: number; t: number } | null = null;
   private thing: THREE.Object3D | null = null; private side: 'left' | 'right' = 'right'; private m = new THREE.Matrix4(); private v = new THREE.Vector3(); private telling = false; private edged = -1e9; private fresh = false; private left = false; private stepped = 0; private gx = 0; private gp = 0; private sway = 0;
 
@@ -101,9 +102,9 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   hold(on: boolean, onLeave?: () => void): void { this.held = on; this.onLeave = on ? onLeave ?? null : null; this.pushT = 0; this.armed = false; if (on) this.autopilot = null; }
   get holding(): boolean { return this.held; }
   gesture(m: Move, at?: Spot3, o?: MoveOptions): Promise<void> {
-    const f = at && !this.mount && !this.seat ? { x: at.x, y: at.y, z: at.z } : null, over = () => { if (f && this.facing === f) this.faced = 0.15; }, a = this.avatar; if (f) { this.facing = f; this.faced = 9; }
+    const f = at && !this.mount && !this.seat ? at : null, over = () => { if (f && this.facing === f) this.faced = 0.15; }, a = this.avatar; if (f) { this.facing = f; this.faced = 9; }
     if (a?.move) return a.move(m, at, o).then(over, over); // a plain figure cannot wave, but whoever waits for the moment gets it
-    return new Promise((done) => this.gestures.push({ t: 0, at: o?.in ?? (m === 'throw' ? 0.75 : 0.5), moment: o?.moment, told: false, done: () => { over(); done(); } }));
+    return new Promise((done) => this.gestures.push({ t: 0, at: o?.in ?? (m === 'throw' ? 0.75 : 0.5), hold: m === 'throw' ? o?.hold : undefined, moment: o?.moment, told: false, done: () => { over(); done(); } }));
   }
   carry(o: THREE.Object3D | null, side: 'left' | 'right' = 'right'): void { if (this.thing && this.thing !== o) { this.thing.removeFromParent(); this.thing.matrixAutoUpdate = true; } this.thing = o; this.side = side; if (o) { o.matrixAutoUpdate = false; this.ctx.scene.add(o); this.hang(0); } }
   get carried(): THREE.Object3D | null { return this.thing; }
@@ -151,7 +152,7 @@ export class PlayerSystem implements GameSystem, PlayerControl {
     if (this.mount) {
       p.mode = 'ride'; this.mount.drive(dt, inp, this.subj); const k = this.mount as Mount | null; // he may have got off just now
       if (this.fresh) { this.fresh = false; const d = this.drawn, q = p.position; this.off.x += d.x - q.x; this.off.y += this.bodyY - q.y; this.off.z += d.z - q.z; } // he is on it at once, the camera follows
-      if (k) { shot = k.shot; this.drawn.copy(p.position); this.bodyY = p.position.y; this.body.reset(this.bodyY); this.yaw0 = p.heading * DEG; const t = this.state; t.mode = 'ride'; t.speed = k.pace ? k.pace() : Math.hypot(p.velocity.x, p.velocity.z); t.grounded = p.grounded; t.verticalSpeed = t.turnRate = 0; t.climb = null; if (a) seen = k.seat(a); } else { shot = SHOTS.walk; this.fill(dt); this.write(); if (a) this.place(a); }
+      if (k) { shot = k.shot; this.drawn.copy(p.position); this.bodyY = p.position.y; this.body.reset(this.bodyY); this.yaw0 = p.heading * DEG; const t = this.state; t.mode = k.mode?.() ?? 'ride'; t.speed = k.pace ? k.pace() : Math.hypot(p.velocity.x, p.velocity.z); t.grounded = p.grounded; t.verticalSpeed = t.turnRate = 0; t.climb = null; if (a) seen = k.seat(a); } else { shot = SHOTS.walk; this.fill(dt); this.write(); if (a) this.place(a); }
     }
     else {
       const q = p.position; if (Math.abs(q.x - this.drawn.x) + Math.abs(q.y - this.drawn.y) + Math.abs(q.z - this.drawn.z) > 1e-4) { this.motor.place(q.x, q.y, q.z); this.settle(); } // somebody else has moved him
@@ -239,7 +240,7 @@ export class PlayerSystem implements GameSystem, PlayerControl {
 
   private waiting(dt: number): void {
     if (this.facing && this.faced < 9 && (this.faced -= dt) <= 0) this.facing = null;
-    for (let i = this.gestures.length - 1; i >= 0; i--) { const g = this.gestures[i]; g.t += dt; if (!g.told && g.t >= g.at) { g.told = true; g.moment?.(); } if (g.t > g.at + 0.5) { this.gestures.splice(i, 1); g.done(); } }
+    for (let i = this.gestures.length - 1; i >= 0; i--) { const g = this.gestures[i]; g.t += dt; if (g.hold && g.t > g.at - 0.31) { if (g.hold()) g.t = g.at - 0.31; else g.hold = undefined; } if (!g.told && g.t >= g.at) { g.told = true; g.moment?.(); } if (g.t > g.at + 0.5) { this.gestures.splice(i, 1); g.done(); } }
   }
   private step(left: boolean): void {
     const m = this.motor; if (!m.grounded || this.seat?.phase === 2 || this.mount) return; this.rig.footfall(left); this.ctx.events.emit('player:step', { surface: m.surface(), speed: m.speed, left, position: this.ctx.player.position });

@@ -75,11 +75,12 @@
 
 /* ---- what is that? ---- */
 .em-ui .names, .em-ui .nm-box, .em-ui .nm-veil { position: absolute; inset: 0; } .em-ui .names { visibility: hidden; transition: visibility .3s; } .em-ui .names.on { visibility: visible; transition: none; }
-.em-ui .nm-veil { opacity: 0; background: linear-gradient(rgb(var(--night) / .58), rgb(var(--night) / .34) 38%, rgb(var(--night) / .08) 68%, transparent); transition: opacity .3s; } .em-ui .names.asked .nm-veil { opacity: 1; }
-.em-ui .nm { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; transition: opacity .3s; } .em-ui .nm.on { opacity: 1; } .em-ui .nm.on.dim { opacity: .6; }
-.em-ui .nm-stem { position: absolute; left: -.6px; bottom: 0; width: 1.2px; height: 1px; background: #fff; transform-origin: 50% 100%; } .em-ui .nm.dim .nm-stem { opacity: .55; }
+.em-ui .nm-veil { opacity: 0; background: linear-gradient(rgb(var(--night) / .58), rgb(var(--night) / .4) 40%, rgb(var(--night) / .14) 70%, transparent); transition: opacity .3s; } .em-ui .names.asked .nm-veil { opacity: 1; }
+.em-ui .nm { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; transition: opacity .3s; } .em-ui .nm.on { opacity: 1; } .em-ui .nm.on.dim { opacity: .76; }
+.em-ui .nm-stem { position: absolute; left: -1.5px; bottom: 0; width: 3px; height: 1px; background: linear-gradient(90deg, rgb(var(--night) / .4) .85px, #fff .85px 2.15px, rgb(var(--night) / .4) 2.15px); transform-origin: 50% 100%; } .em-ui .nm.dim .nm-stem { opacity: .55; }
 .em-ui .nm-dot { position: absolute; left: -.17rem; top: -.17rem; width: .34rem; height: .34rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(var(--night) / .6); } .em-ui .nm.dim .nm-dot { background: none; box-shadow: inset 0 0 0 1.2px #fff; }
 .em-ui .nm-t { position: absolute; left: 0; bottom: 0; display: flex; align-items: baseline; gap: .55rem; width: max-content; padding: 0 .1rem 0 .5rem; white-space: nowrap; text-shadow: var(--soft); } .em-ui .nm.flip .nm-t { flex-direction: row-reverse; padding: 0 .5rem 0 .1rem; }
+.em-ui .nm-t::before { content: ''; position: absolute; z-index: -1; inset: .5rem .3rem .45rem .7rem; --in: rgb(var(--night) / .5); background: var(--in); border-radius: .6rem; box-shadow: 0 0 .75rem .6rem var(--in); } .em-ui .names:not(.asked) .nm-t::before { --in: rgb(var(--night) / .64); } .em-ui .nm.flip .nm-t::before { inset: .5rem .7rem .45rem .3rem; } /* white marble in the sun */
 .em-ui .nm-t b { position: relative; font: 400 1.6rem/1.32 var(--display); letter-spacing: -.012em; } .em-ui .nm.r2 b { font-size: 1.36rem; } .em-ui .nm.r1 b { font-size: 1.2rem; } .em-ui .nm.r0 b { font: 600 .95rem/1.4 'Open Sans', sans-serif; letter-spacing: 0; }
 .em-ui .nm-t small { font-size: .9rem; color: rgb(255 255 255 / .92); }
 .em-ui .nm-t b::after { content: ''; position: absolute; left: 0; right: 0; bottom: .08em; height: .14rem; background: var(--yellow); transform: scaleX(0); transform-origin: left; transition: transform .25s var(--ease); } .em-ui .names.asked .nm.hot b::after { transform: none; } .em-ui .names.asked .nm.hot .nm-dot { background: var(--yellow); }
@@ -138,6 +139,7 @@
 
 /* ---- narrower and lower windows, browser zoom, larger text, phones ---- */
 @container ui (max-width: 88rem) { .em-ui .tool.wide span { display: none; } }
+@container ui (max-width: 92rem) { .em-ui:not(.is-touch) .hud-low { bottom: 3.9rem; } } /* above the line under the round map, which may be long */
 @container ui (max-width: 78rem) { .em-ui .hud-low { width: 48vw; } .em-ui .hud-top { width: 46vw; } }
 @container ui (max-width: 74rem) {
   .em-ui .ph-bar { grid-template-columns: auto auto auto; justify-content: space-between; gap: .8rem; padding: .6rem 1rem; } .em-ui .ph-l { gap: .7rem; } .em-ui .ph-zoom .range { width: 9rem; } .em-ui .ph-zoom input[type=range] { min-width: 3rem; } .em-ui .photo .seg { padding-inline: .5rem; } .em-ui .toasts { top: 4.9rem; right: 1rem; }

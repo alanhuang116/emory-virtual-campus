@@ -18,6 +18,8 @@ SPOTS = [
 ]
 # --- places that stay quiet: centre, radius, what is left of the usual number
 QUIET = [(70, -92, 55, .03), (30, -78, 22, .1), (-20, -95, 30, .3), (20, -150, 45, .2), (263, 566, 60, .1)]
+# --- where white coats and scrubs are at home: the hospital and its tower, the clinics, the School of Medicine, nursing and public health, research
+ZONES = {"medical": [(201, 149, 85), (395, 110, 100), (434, 218, 60), (226, 362, 60), (362, 459, 40), (45, 770, 90), (96, 598, 55)]}
 # --- stops of the tour: where the guide stands, and what they talk about there (a point to look at)
 TOUR = [(-100, -45, -112, -75), (-62, 22, -81, 7), (-14, 6, 12, -39), (30, 44, 71, 55), (104, 58, 112, 10), (72, 140, 103, 178), (22, 181, 18, 190), (-8, 300, 25, 318)]
 
@@ -48,6 +50,12 @@ def stops():
     return out
 
 
-life = dict(spots=[dict(id=i, x=x, z=-y, r=r, share=[d, e, n]) for i, x, y, r, d, e, n in SPOTS], quiet=[[x, -y, r, k] for x, y, r, k in QUIET], doors=doors(), stops=stops(), tour=[[x, -y, lx, -ly] for x, y, lx, ly in TOUR])
+def lamps():
+    """Lamps with something to sit on beside them: people sit there after dark."""
+    seats = [(p["x"], -p["y"]) for p in props if p["type"].startswith(("bench", "chair", "table", "picnic"))]
+    return [[round(x, 1), round(z, 1)] for x, y, z, k in read("public/assets/props/lamps.json") if k in ("walk", "sconce", "road") and any(math.hypot(x - a, z - b) < 8 for a, b in seats)]
+
+
+life = dict(spots=[dict(id=i, x=x, z=-y, r=r, share=[d, e, n]) for i, x, y, r, d, e, n in SPOTS], quiet=[[x, -y, r, k] for x, y, r, k in QUIET], doors=doors(), stops=stops(), tour=[[x, -y, lx, -ly] for x, y, lx, ly in TOUR], lamps=lamps(), zones={k: [[x, -y, r] for x, y, r in v] for k, v in ZONES.items()})
 path = os.path.join(ROOT, "public", "assets", "characters", "life.json"); json.dump(life, open(path, "w", encoding="utf8"), separators=(",", ":"))
 print({k: len(v) for k, v in life.items()}, os.path.getsize(path), "bytes")

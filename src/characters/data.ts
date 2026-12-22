@@ -178,7 +178,7 @@ export class RowTexture {
 export class LayerTexture {
   readonly texture: THREE.CompressedArrayTexture | THREE.DataArrayTexture; private levels: number;
   constructor(private renderer: THREE.WebGLRenderer, private tc: Transcoder, readonly kind: MapKind, readonly size: number, readonly layers: number, readonly srgb: boolean, anisotropy: number) {
-    const t = tc.targets[kind]; this.levels = Math.log2(size) - 1;   // down to 4×4, the smallest block level we store
+    const t = tc.targets[kind]; this.levels = 0; while (size >> this.levels >= 4 && (size >> this.levels) % 4 === 0) this.levels++;   // whole blocks only: down to 4×4, or 12×12 for sizes like 1536
     const mips = Array.from({ length: this.levels }, (_, l) => ({ data: new Uint8Array(0), width: size >> l, height: size >> l }));
     if (tc.compressed) this.texture = new THREE.CompressedArrayTexture(mips as unknown as THREE.CompressedTextureMipmap[], size, size, layers, t.format as THREE.CompressedPixelFormat);
     else { this.texture = new THREE.DataArrayTexture(null, size, size, layers); this.texture.format = THREE.RGBAFormat; (this.texture as unknown as { mipmaps: unknown[] }).mipmaps = mips; }

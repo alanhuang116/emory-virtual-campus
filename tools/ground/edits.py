@@ -59,3 +59,13 @@ _e = np.array([-103.1, 31.0]); _s = np.array([-104.7, 25.4]); LEVELS = [
 ]
 BANDS = [ring(21, 213.5, 14.2, 16.1, 12, .55), strip([(33.5, 201), (36.5, 197), (45.2, 185.3)], .55), strip([(41.5, 182.3), (47.2, 187.6)], .5)]
 CURBED = [Polygon([(308.2, 18.6), (309.6, 20.5), (309.6, 55.5), (308.6, 57.5), (307.2, 55.5), (307.0, 20.5)])]
+# Cannon Chapel, heights given by its modeller in the frame of the building (x along the chapel, y to the north-west, z above 280 m)
+_c = lambda x, y: (round(-78 + .8100 * x - .5864 * y, 2), round(57 + .5864 * x + .8100 * y, 2)); _p = lambda *q: [[*_c(x, y), z] for x, y, z in q]
+SET = [
+    dict(what="Cannon Chapel, level strip, hedge and bank along the north-west side", points=_p((6, 13.8, -3.34), (10, 13.8, -3.45), (14, 13.8, -3.50), (17, 13.8, -3.57), (22.7, 13.8, -3.69), (6, 15.3, -3.34), (10, 15.3, -3.45), (14, 15.3, -3.50), (17, 15.3, -3.57), (22.7, 15.3, -3.69), (6, 16.6, -3.75), (14, 16.6, -3.9), (22.7, 16.6, -4.1), (6, 19.6, -5.3), (14, 19.6, -5.5), (22.7, 19.6, -5.7), (6, 22, -6.6), (14, 22, -7.1), (22.7, 22, -7.4))),
+    dict(what="Cannon Chapel, ground under the magnolia", points=_p((23, 5, -3.6), (30, 5, -3.7), (23, 14, -3.7), (30, 14, -3.8))),
+    dict(what="Cannon Chapel, bed behind the granite wall", points=_p((22.4, 4.4, -3.4), (28, 4.4, -3.4), (22.4, -10, -1.9), (25, -4, -2.7))),
+    dict(what="Cannon Chapel, bed behind the piers", points=_p((-5, 16.2, -3.4), (1.9, 16.2, -3.4), (-5, 19, -3.8), (1.9, 19, -3.9), (-1.5, 21, -4.0))),
+]
+# Soil inside planter walls: (name, outline, height)
+SOIL = [("Cannon Chapel, round planter", Point(-112.29, 31.81).buffer(2.7, quad_segs=8), -2.17)]

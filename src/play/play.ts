@@ -6,7 +6,7 @@ import type { Place } from '../ui/content.ts';
 import type { ArtEntry, Gesture, Marker, Play, PlayerControl, PropSpots, Role, Spot3, Stage, TalkView } from './contracts.ts';
 import type { InteractSystem } from './interact.ts';
 import { landmarks, named, type Landmark, type Street } from './directions.ts';
-import { Doors, front, type Door } from './doors.ts';
+import { Doors, front, onFoot, type Door } from './doors.ts';
 import { PhotoEye } from './photos.ts';
 import { Save } from './save.ts';
 import { pages, People, sound, Talk, type Voice } from './talk.ts';
@@ -77,7 +77,7 @@ export class PlaySystem implements GameSystem, Play, Core {
   }
   async init(_ctx?: GameContext): Promise<void> {
     const files = import.meta.glob('../../data/content/{places,art,dialogue}.json', { import: 'default' }), get = async (n: string): Promise<unknown> => { const k = Object.keys(files).find((f) => f.endsWith(`/${n}.json`)); try { return k ? await files[k]() : undefined; } catch (e) { console.warn(`content ${n}`, e); return undefined; } };
-    const [doors, places, art, dialogue] = await Promise.all([Doors.load(this.ctx.assets), ...['places', 'art', 'dialogue'].map(get)] as const); this.doors = doors as Doors; this.fill(places, art, dialogue);
+    const [doors, places, art, dialogue] = await Promise.all([Doors.load(this.ctx.assets), ...['places', 'art', 'dialogue'].map(get)] as const); this.doors = doors as Doors; onFoot((x, y, z) => this.step(x, y, z)); this.fill(places, art, dialogue);
   }
   /** The content files as they are; what makes no sense in them is left out. */
   fill(places: unknown, art: unknown, dialogue: unknown): void {
@@ -127,6 +127,11 @@ export class PlaySystem implements GameSystem, Play, Core {
   /** Something else stands in front of it. Asked a few times when a conversation begins, never while walking. */
   private hidden(x: number, z: number, d: number): boolean { const c = this.ctx.player.position, o = this.eyes.set(c.x, c.y + 1.7, c.z), v = this.toward.set(x, this.floor(x, z) + 6, z).sub(o).normalize(), h = this.ctx.world.raycast(o, v, d, true); return !!h && h.distance < d - 6; }
   private eyes = new THREE.Vector3(); private toward = new THREE.Vector3();
+  /** A step by the measures of the player's own feet (src/player/motor.ts), who is 0.32 m wide to each side; just enough room is a hand's breadth more. */
+  private step(x: number, y: number, z: number): { x: number; y: number; z: number; room: 0 | 1 | 2 } | null {
+    const w = this.ctx.world, h = w.floorHeight(x, z, y + 0.45); if (h - y > 0.3 || y - h > 0.42) return null; const p = this.toward, free = (r: number): boolean => { w.resolveCapsule(p.set(x, h, z), r, 1.75); return Math.hypot(p.x - x, p.z - z) <= 0.08; };
+    const room = free(0.9) ? 2 : free(0.4) ? 1 : 0; if (room) return { x, y: h, z, room }; free(0.32); return { x: p.x, y: h, z: p.z, room };
+  }
   route(x0: number, z0: number, x1: number, z1: number): Float32Array | null { return this.deps.route?.(x0, z0, x1, z1)?.points ?? null; }
   entrance(id: string): Door | null { const p = this.ctx.player.position; return this.doors.nearest(id, p.x, p.z, (a, b, c, e) => this.deps.route?.(a, b, c, e) ?? null, (d) => this.apart(id, d.x, d.z) < 6); }
   lead(t: { id: string; name: Text; x: number; z: number }): boolean { const d = this.entrance(t.id), m = this.marks.find((q) => q.id === t.id), g = this.deps.guide; if (!g?.start(d ? { ...t, ...front(d), cx: d.x, cz: d.z, door: true } : { ...t, cx: m?.x ?? t.x, cz: m ? -m.y : t.z })) return false; this.meant = { goal: g.target, door: d }; return true; }
@@ -171,7 +176,7 @@ export class PlaySystem implements GameSystem, Play, Core {
     const f = frame && frame.w > 0 && frame.h > 0 ? { w: frame.w > 1.001 ? Math.min(1, frame.w / innerWidth) : frame.w, h: frame.h > 1.001 ? Math.min(1, frame.h / innerHeight) : frame.h } : { w: 1, h: 1 }, names = this.eye.look(f).slice(0, 3).map((q) => q.s.name); return names.length ? { names } : null;
   }
   quit(): boolean { for (const a of this.deps.activities ?? []) if (a.quit?.()) return true; return false; }
-  dispose(): void { this.speech.stop(); for (const f of [...this.off, ...this.found]) f(); this.save.dispose(); }
+  dispose(): void { this.speech.stop(); onFoot(null); for (const f of [...this.off, ...this.found]) f(); this.save.dispose(); }
 }
 const LOOK = T('Look closer', '凑近看看'), INSIDE = T('What’s inside?', '里面有什么？'), DOOR = T('Entrance', '入口');
 /** A thing that has something to tell, and where to look meanwhile. */

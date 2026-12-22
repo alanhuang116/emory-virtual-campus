@@ -32,7 +32,8 @@ STYLE = dict(house="house", flats="residence", dorm="residence", office="office"
 TAKEN = set("""way/41109061 way/41109063 way/167837145 way/41169867 way/41380318 way/51287336 way/43317371 way/51286211 way/288252107 way/51284602 way/41109070 way/51295534 way/171973383 way/41109068 way/41109064 way/167837153
 way/167837151 way/294784067 way/1498123479 way/41109069 relation/1629348 way/41109065 relation/7249634 way/51302619 way/41169860 way/287210916 way/287210917 way/51290398 way/51305052 way/51303656 relation/1629347 way/51300212 way/51294626
 way/51304281 way/65956875 way/41169863 way/61494982 relation/1583249 relation/1629346 way/293658372 way/286360476 way/51310984 way/51301581 way/216261215 way/167837141 way/167837152 way/51313299 way/761840928 way/41109062 way/42614607
-way/41169862 way/43318133 way/40860286 way/51313252 way/112921497 way/167837142 way/65948344 way/167777685 lidar/5574 lidar/5691 lidar/5510 way/40543943 way/40543944 way/293658371 way/1081976392 way/41169861 way/41169866""".split())
+way/41169862 way/43318133 way/40860286 way/51313252 way/112921497 way/167837142 way/65948344 way/167777685 lidar/5574 lidar/5691 lidar/5510 way/40543943 way/40543944 way/293658371 way/1081976392 way/41169861 way/41169866
+way/1118927410 way/167782415 way/190480051 way/167773028 way/1268449466 way/51301588""".split())
 
 
 def rnd(*k): """A fixed random number 0..1 for these words."""; return zlib.crc32("/".join(map(str, k)).encode()) / 2 ** 32
@@ -67,6 +68,16 @@ def modelled():
     return out
 
 
+@functools.lru_cache(None)
+def briefed():
+    """OSM ids of buildings that a brief in docs/buildings describes (named in a heading or in its osm=[...]): a modeller has them or will have them."""
+    out = set(); ID = r"(?:way|relation|lidar)/\d+"
+    for f in glob.glob(os.path.join(ROOT, "docs", "buildings", "*.md")):
+        if os.path.basename(f) in ("KIT.md", "GROUND_FLOOR.md", "MODELLING.md"): continue
+        s = open(f, encoding="utf8").read(); out |= {i for l in s.splitlines() if l.startswith("#") for i in re.findall(ID, l)} | {i for m in re.finditer(r"osm\s*=\s*\[?([^\])]*)", s) for i in re.findall(ID, m[1])}
+    return out
+
+
 def luminance(c): return float(np.dot(np.asarray(c, float), (.2126, .7152, .0722)))
 
 
@@ -89,17 +100,19 @@ def tint(mat, rgb=None, seed=0.5, base=None):
 
 def spec(bid):
     """Everything about one building in one flat dict."""
-    q = dict(table().get(bid, {})); f = facts().get(bid) or {}; b = survey.buildings()[bid]; tag = (b.get("tags") or {}).get("building"); use = q.get("use") or ("house" if tag in ("house", "detached", "bungalow") else STYLE.get(f.get("style"), "office")); k = KIND[use]; s = dict(id=bid, use=use, kind=k, seen=bool(q.get("photo")), facts=f, b=b)
+    q = dict(table().get(bid, {})); f = facts().get(bid) or {}; b = survey.buildings()[bid]; tags = b.get("tags") or {}; tag = tags.get("building"); use = q.get("use") or ("parking" if tags.get("amenity") == "parking" or tag == "parking" else "house" if tag in ("house", "detached", "bungalow") else STYLE.get(f.get("style"), "office")); k = KIND[use]; s = dict(id=bid, use=use, kind=k, seen=bool(q.get("photo")), facts=f, b=b)
     s["name"] = q.get("name") or b.get("name") or f.get("name"); s["sign"] = q.get("sign") if "sign" in q else (s["name"] if use not in ("house", "plant", "shop") and s["name"] else None)
     s["slug"] = slug(bid, s["name"]); s["z0"] = q.get("z0", f.get("floor")); s["floor"] = list(q.get("floor") or k["floor"]); s["floor"] += [k["floor"][1]] if len(s["floor"]) == 1 else []; s["storeys"] = q.get("storeys"); s["window"] = None if k["window"] is None else {**k["window"], **{a: v for a, v in (q.get("window") or {}).items() if v is not None}}
     wall = [dict(w) for w in q.get("wall", [])] or [dict(mat=f.get("wall") or "brick_red", tint=f.get("wallTint"))]
+    for w in wall:  # cast concrete in full light is as pale as the smooth one; the board-marked grey is for dark walls only
+        if w["mat"] == "concrete_cast" and (use == "parking" or w.get("rgb") and luminance(w["rgb"]) > 185): w["mat"] = "concrete_smooth"
     for i, w in enumerate(wall): w["tint"] = tint(w["mat"], w.get("rgb"), rnd(bid, "wall", i), w.get("tint"))
-    s["wall"] = wall; s["garages"] = q.get("garages", True); s["walk"] = q.get("walk")
+    s["wall"] = wall; s["garages"] = q.get("garages", True); s["walk"] = q.get("walk"); s["exits"] = q.get("exits", True)
     for a in ("windows", "axes", "bands", "glass", "low", "blank", "parts", "chimney", "stairs", "canopies"): s[a] = q.get(a) or []
     for a in ("portico", "plinth", "corners", "pipes", "gutter", "pilasters", "roof", "eave", "top", "extra", "drop", "note"): s[a] = q.get(a) or ({} if a in ("roof", "plinth") else None)
     D = [dict(d) for d in q.get("doors", [])]
     auto = [dict(kind={"door": "side", "main": "main", "service": "service", "garage": "garage"}.get(d.get("kind"), "side"), at=[d["x"], -d["z"]], side=d["heading"], z=d["y"], w=d.get("w"), auto=True) for d in f.get("doors", [])]
-    s["doors"] = D if any(d.get("kind") in ("main", "garage") for d in D) else D + [d for d in auto if d["kind"] == "main"] if D else auto; m = next((d for d in s["doors"] if d["kind"] == "main" and d.get("side") is not None), None) or next((d for d in s["doors"] if d.get("side") is not None), None)
+    s["doors"] = D if not s["exits"] or any(d.get("kind") in ("main", "garage") for d in D) else D + [d for d in auto if d["kind"] == "main"] if D else auto; m = next((d for d in s["doors"] if d["kind"] == "main" and d.get("side") is not None), None) or next((d for d in s["doors"] if d.get("side") is not None), None)
     s["heading"] = q.get("front", m["side"] if m else None); return s
 
 
@@ -111,12 +124,23 @@ def slug(bid, name):
 WALKS = [[(35, 20), (82, 111), (128, 190), (150, 260)], [(82, 111), (0, 200), (-40, 290), (-60, 330)], [(-60, 380), (-140, 445), (-290, 450), (-370, 400), (-330, 320)], [(180, -230), (260, 60), (330, 300), (300, 430), (170, 600), (90, 800)], [(-130, -160), (-60, -330), (120, -300), (180, -230)]]
 
 
+def walks():
+    from shapely.geometry import LineString, MultiLineString
+    return MultiLineString([LineString(w) for w in WALKS])
+
+
+def outer(bid):
+    """Stands far from the walks and is not large: one simple stage for everything beyond the near one."""
+    from shapely.geometry import Polygon
+    g = Polygon(survey.buildings()[bid]["footprint"]); return g.area < 1200 and g.distance(walks()) > 160
+
+
 def wanted(most=None):
     """Core buildings without a model or an owner, nearest to the walks (Quad, Asbury Circle, Cox Hall, Eagle Row, Clifton Road, village) first: [(distance, id)]."""
-    from shapely.geometry import LineString, MultiLineString, Polygon
-    W = MultiLineString([LineString(w) for w in WALKS]); T = table(); out = []
+    from shapely.geometry import Polygon
+    W = walks(); T = table(); out = []
     for i, b in survey.buildings().items():
-        if i in TAKEN or i in modelled() or (T.get(i) or {}).get("skip"): continue
+        if i in TAKEN or i in briefed() or i in modelled() or (T.get(i) or {}).get("skip"): continue
         g = Polygon(b["footprint"])
         if not b.get("core") or g.area < 28 or (b.get("tags") or {}).get("building") in ("roof", "bridge"): continue
         out.append((round(g.distance(W), 1) - (25 if i in T else 0), i))

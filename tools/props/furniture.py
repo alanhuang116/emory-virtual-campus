@@ -62,11 +62,11 @@ def _lamp(q, cap, tall=0.):
 
 
 LAMP = dict(lamp=(0, 4.12, 0, "walk"))
-@prop("lamp", (9, 30, 75, 330), post=(.14, 4.6), near=2, **LAMP)
+@prop("lamp", (9, 30, 75, 330), post=(.14, 4.6), shade=1, near=2, **LAMP)
 def lamp(q): return _lamp(q, True)
-@prop("lamp_glass", (9, 30, 75, 330), post=(.14, 4.6), near=2, **LAMP)
+@prop("lamp_glass", (9, 30, 75, 330), post=(.14, 4.6), shade=1, near=2, **LAMP)
 def lamp_glass(q): return _lamp(q, False)
-@prop("lamp_tall", (9, 30, 75, 330), post=(.14, 5.2), near=2, lamp=(0, 4.72, 0, "walk"))
+@prop("lamp_tall", (9, 30, 75, 330), post=(.14, 5.2), shade=1, near=2, lamp=(0, 4.72, 0, "walk"))
 def lamp_tall(q): return _lamp(q, True, .6)
 
 
@@ -94,9 +94,9 @@ def _cobra(q, arms, H=9.1, mat=None):
     return join(m)
 
 
-@prop("cobra", (14, 45, 110, 420), post=(.12, 9), near=1, lamp=(0, 9.38, -2.36, "road"))
+@prop("cobra", (14, 45, 110, 420), post=(.12, 9), shade=1, near=1, lamp=(0, 9.38, -2.36, "road"))
 def cobra(q): return _cobra(q, 1)
-@prop("cobra2", (14, 45, 110, 420), post=(.12, 9), near=1, lamp=(0, 9.38, 0, "road"))
+@prop("cobra2", (14, 45, 110, 420), post=(.12, 9), shade=1, near=1, lamp=(0, 9.38, 0, "road"))
 def cobra2(q): return _cobra(q, 2)
 
 
@@ -110,9 +110,9 @@ def _field(q, H, rows, cols):
     return join(m)
 
 
-@prop("fieldlight", (25, 80, 170, 900), post=(.3, 18), lamp=(0, 17.4, 0, "stadium"))
+@prop("fieldlight", (25, 80, 170, 900), post=(.3, 18), shade=1, lamp=(0, 17.4, 0, "stadium"))
 def fieldlight(q): return _field(q, 18., 2, 3)
-@prop("tracklight", (25, 80, 170, 900), post=(.3, 24), lamp=(0, 23.2, 0, "stadium"))
+@prop("tracklight", (25, 80, 170, 900), post=(.3, 24), shade=1, lamp=(0, 23.2, 0, "stadium"))
 def tracklight(q): return _field(q, 24., 3, 5)
 
 
@@ -543,7 +543,7 @@ def transformer(q): g = I["zinc"]; m = [L([(.20, 8.1), (.215, 8.12), (.215, 8.86
 def padbox(q): g = I["foliagegreen"]; return join([box(1.7, .10, 1.5, .01 if q == 0 else 0, I["concrete"], foot=True), box(1.36, 1.12, 1.16, .02 if q == 0 else 0, g, (0, .10, 0)), box(1.42, .05, 1.22, .015 if q == 0 else 0, g, (0, 1.22, 0))] + ([box(.66, 1.0, .012, .003, g, (s * .335, .14, -.585)) for s in (-1, 1)] + [box(.04, .16, .03, .005, I["black"], (.06, .62, -.60)), panel(.16, .2, I["signyellow"], (-.33, .75, -.5925), R["blank"])] if q == 0 else []))
 
 
-@prop("sigpole", (18, 55, 140, 420), post=(.2, 8.5), near=1)
+@prop("sigpole", (18, 55, 140, 420), post=(.2, 8.5), shade=1, near=1)
 def sigpole(q): k = I["zinc"]; return L([(.24, 0), (.24, .05), (.17, .08), (.16, .25), (.11, 8.6), (0, 8.64)], q, 14, k, cap=False) if q < 2 else thin(lathe([(.17, 0), (.11, 8.6)], 5 if q == 2 else 3, k, cap=False), .1)
 @prop("sighead", (14, 45, 120, 420))
 def sighead(q):

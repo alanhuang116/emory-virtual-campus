@@ -14,6 +14,11 @@ head = lambda d: float(np.degrees(np.arctan2(d[0], d[1])) % 360)
 diff = lambda a, b: abs((a - b + 180) % 360 - 180)
 
 
+def closed(t):
+    """Ways without traffic: closed to cars, or the paved court at the end of a private drive behind its bollards."""
+    return "no" in (t.get("access"), t.get("motor_vehicle"), t.get("vehicle")) or t["highway"] == "living_street" or t["highway"] == "unclassified" and t.get("access") in ("private", "permissive")
+
+
 def cum(p): return np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
 def at(p, s, l=None):
     l = cum(p) if l is None else l; s = np.clip(s, 0, l[-1]); return np.stack([np.interp(s, l, p[:, 0]), np.interp(s, l, p[:, 1])], -1)
@@ -31,7 +36,7 @@ class Net:
         W = [w for w in pickle.load(open(os.path.join(ROOT, ".cache", "ground", "ways_smooth.pkl"), "rb")) if w["road"] and len(w["line"]) > 1]; P = []
         for w in W:
             t = w["tags"]; h = t.get("highway"); n = t.get("name", "")
-            if h not in RANK or (h == "service" and n not in service) or t.get("access") in ("no",) or t.get("tunnel"): continue
+            if h not in RANK or (h == "service" and n not in service) or t.get("tunnel") or closed(t): continue
             ow = {"yes": 1, "1": 1, "-1": -1}.get(t.get("oneway"), 1 if t.get("junction") == "roundabout" else 0); l = np.asarray(w["line"], float)[:, :2]; a, b = w["n0"], w["n1"]
             if ow < 0: l = l[::-1]; a, b = b, a; ow = 1
             wd = float(np.median(w["wid"])) if len(w["wid"]) else float(w["width"]); P.append(dict(a=a, b=b, line=l, w=wd, rank=RANK[h], oneway=ow, ring=t.get("junction") == "roundabout", tags=t))
@@ -94,7 +99,16 @@ def apart(links, room=3.0):
         for l, p in zip(links, new): l["p"] = p
 
 
-def lanes(net, box, signals, crossings, stops):
+def keep_in(p, room, gap=1.15, most=1.6, ends=True):
+    """Bring a lane that runs too near the kerb back onto the asphalt; room(p) = signed distance to the street surface, negative inside."""
+    n = max(4, int(cum(p)[-1] / 1.5) + 1); q0 = q = part(p, 0, cum(p)[-1], cum(p)[-1] / (n - 1)); w = np.exp(-.5 * (np.subtract.outer(cum(q), cum(q)) / 3.) ** 2); w /= w.sum(1, keepdims=True); e = .4; free = np.ones(len(q)) if ends else np.clip(np.minimum(cum(q), cum(q)[-1] - cum(q)) / 6., 0, 1)
+    if (room(q) < -gap).all(): return p
+    for _ in range(40):
+        g = np.stack([room(q + [e, 0]) - room(q - [e, 0]), room(q + [0, e]) - room(q - [0, e])], 1); g /= np.maximum(np.hypot(*g.T), 1e-6)[:, None]; d = q - q0 - g * (np.clip(room(q) + gap, 0, .15) * free)[:, None]; d = w @ d if _ % 4 == 3 else d; m = np.hypot(*d.T); q = q0 + d * np.minimum(1, most / np.maximum(m, 1e-6))[:, None]
+    return q if ends else np.r_[p[:1], q[1:-1], p[-1:]]
+
+
+def lanes(net, box, signals, crossings, stops, room=None):
     """Directed lanes with junction connectors.
 
     box      x0, y0, x1, y1: streets are cut here, cars come and go at the cut
@@ -107,8 +121,13 @@ def lanes(net, box, signals, crossings, stops):
             if not k[i]: i += 1; continue
             j = i
             while j + 1 < len(l) and k[j + 1]: j += 1
-            if j - i >= 2: S.append({**r, "line": l[i:j + 1], "a": r["a"] if i == 0 else ("cut", len(S), 0), "b": r["b"] if j == len(l) - 1 else ("cut", len(S), 1)})
+            if j - i >= 2 or j - i == len(l) - 1: S.append({**r, "line": l[i:j + 1], "a": r["a"] if i == 0 else ("cut", len(S), 0), "b": r["b"] if j == len(l) - 1 else ("cut", len(S), 1)})
             i = j + 1
+    deg = defaultdict(int)
+    for r in S: deg[r["a"]] += 1; deg[r["b"]] += 1
+    for i, r in enumerate(S):                                                        # a main street does not end: there the map data does, and cars come and go
+        for k, e in enumerate("ab"):
+            if r["rank"] >= 4 and deg[r[e]] == 1 and not isinstance(r[e], tuple): r[e] = ("cut", i, k + 2)
     while True:                                                                      # streets that lead nowhere carry no through traffic
         deg = defaultdict(int)
         for r in S: deg[r["a"]] += 1; deg[r["b"]] += 1
@@ -123,7 +142,7 @@ def lanes(net, box, signals, crossings, stops):
         return n
     for r in S:
         L = cum(r["line"])[-1]
-        if not r["ring"] and L < 17. and not any(isinstance(r[e], tuple) for e in "ab"): par[find(r["a"])] = find(r["b"])
+        if (L < 17. and not r["ring"] or L < 3.) and not any(isinstance(r[e], tuple) for e in "ab"): par[find(r["a"])] = find(r["b"])
     S = [r for r in S if find(r["a"]) != find(r["b"]) or cum(r["line"])[-1] >= 40.]; J = defaultdict(list)
     for i, r in enumerate(S): J[find(r["a"])].append((i, 0)); J[find(r["b"])].append((i, 1))
     sig = {}
@@ -152,10 +171,13 @@ def lanes(net, box, signals, crossings, stops):
         for d in ((0,) if r["oneway"] else (0, 1)):
             q = c if d == 0 else c[::-1]; a, b = (r["a"], r["b"]) if d == 0 else (r["b"], r["a"])
             for k, o in enumerate(off):
-                p = shift(q, o); links.append(dict(p=p, kind=0, speed=SPEED[r["rank"]], street=i, dir=d, lane=k, lanes=len(off), rank=r["rank"], ring=r["ring"], w=w, next=[], cross=[], junction=-1, group=-1, rule=0, entry=isinstance(a, tuple), exit=isinstance(b, tuple), conflict=[])); m = len(links) - 1
+                p = shift(q, o); links.append(dict(p=p, out=o, kind=0, speed=SPEED[r["rank"]], street=i, dir=d, lane=k, lanes=len(off), rank=r["rank"], ring=r["ring"], w=w, next=[], cross=[], junction=-1, group=-1, rule=0, entry=isinstance(a, tuple), exit=isinstance(b, tuple), conflict=[])); m = len(links) - 1
                 if not links[m]["exit"]: ends[find(b)][0].append(m)
                 if not links[m]["entry"]: ends[find(a)][1].append(m)
     apart(links)
+    inside = lambda p: room is not None and bool(((p > ROOMBOX[0]) & (p < ROOMBOX[1])).all())
+    for l in links:
+        if inside(l["p"]): l["p"] = keep_in(l["p"], room, most=1.6 if S[l["street"]]["oneway"] else max(.15, l["out"] - 1.05))   # opposite lanes stay two metres apart
     def corner(l): """Front corners of a car that waits at the end of a lane."""; p = l["p"]; t = _tan(p)[-1]; e = p[-1] - .5 * t; r = np.array([t[1], -t[0]]) * .95; return np.stack([e - r, e, e + r])
     def hold(I, others):
         """Take back the ends of lanes whose waiting cars would stand in the way of others."""
@@ -184,14 +206,15 @@ def lanes(net, box, signals, crossings, stops):
                     q = links[o]; same = q["street"] == l["street"] and not (l["ring"] and cum(S[l["street"]]["line"])[-1] < 200 and False)
                     if same and not l["ring"]: continue
                     g = (ho[o] - hi[m] + 180) % 360 - 180                                 # turn: right positive
-                    if abs(g) > 128: continue
+                    if abs(g) > 118: continue
                     if l["lanes"] > 1 and ((abs(g) < 32 and q["lanes"] > 1 and q["lane"] != l["lane"]) or (g > 32 and l["lane"] != 0) or (g < -32 and l["lane"] != l["lanes"] - 1)): continue
-                    if q["lanes"] > 1 and ((g > 32 and q["lane"] != 0) or (g < -32 and q["lane"] != q["lanes"] - 1) or (abs(g) <= 32 and l["lanes"] == 1 and q["lane"] != 0)): continue
+                    if q["lanes"] > 1 and ((g > 32 and q["lane"] != 0) or (g < -32 and q["lane"] != q["lanes"] - 1) or (abs(g) <= 32 and l["lanes"] == 1 and q["lane"] != 0 and l["ring"])): continue
                     a, b = l["p"][-1], q["p"][0]; da, db = np.array([np.sin(np.radians(hi[m])), np.cos(np.radians(hi[m]))]), np.array([np.sin(np.radians(ho[o])), np.cos(np.radians(ho[o]))]); D = np.hypot(*(b - a))
+                    if (b - a) @ da < -1.: continue                                  # it begins behind the end of this lane: no hooks
                     if D < .6: l["next"].append((o, 1. if abs(g) < 32 else .3)); continue
-                    k = D * (.36 if abs(g) < 32 else .40 if abs(g) < 100 else .55); t = np.linspace(0, 1, max(4, int(D / 1.6) + 2))[:, None]; p = (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * (a + da * k) + 3 * t * t * (1 - t) * (b - db * k) + t ** 3 * b
+                    k = D * (.36 if abs(g) < 32 else .40 if abs(g) < 100 else .55); t = np.linspace(0, 1, max(4, int(D / 1.6) + 2))[:, None]; p = (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * (a + da * k) + 3 * t * t * (1 - t) * (b - db * k) + t ** 3 * b; p = keep_in(p, room, ends=False) if inside(p) else p
                     links.append(dict(p=p, kind=1, speed=min(l["speed"], q["speed"]) if abs(g) < 32 else 5.2 if g > 0 else 6.2, street=-1, dir=0, lane=0, lanes=1, rank=l["rank"], ring=False, w=3., next=[(o, 1.)], cross=[], junction=jid[n], group=l["group"], rule=0, entry=False, exit=False, conflict=[], src=m, turn=g)); c = len(links) - 1
-                    con.append(c); wt = (1. if abs(g) < 32 else .28 if g > 0 else .22) * (.35 + .2 * q["rank"]); l["next"].append((c, wt))
+                    con.append(c); wt = (1. if abs(g) < 32 else .28 if g > 0 else .22) * (.35 + .2 * q["rank"]) * (.5 if q["lanes"] > l["lanes"] and q["lane"] else 1.); l["next"].append((c, wt))
             for i, a in enumerate(con):                                                   # paths that cross or merge
                 for b in con[i + 1:]:
                     A, B = links[a], links[b]
@@ -199,7 +222,7 @@ def lanes(net, box, signals, crossings, stops):
                     d = np.hypot(*(A["p"][:, None] - B["p"][None]).transpose(2, 0, 1));
                     if d.min() < 2.3: A["conflict"].append(b); B["conflict"].append(a)
             # a car that waits must not stand on the way of others: take the line back and join the lanes again
-            late = [m for m in I if again < 7 and not links[m]["ring"] and cum(links[m]["p"])[-1] > 7 and any(_near(corner(links[m]), links[c]["p"])[0].min() < 1.3 for c in con if links[c]["src"] != m)]
+            late = [m for m in I if again < 7 and cum(links[m]["p"])[-1] > 7 and any(_near(corner(links[m]), links[c]["p"])[0].min() < 1.6 for c in con if links[c]["src"] != m)]
             if not late: break
             for m in late: links[m]["p"] = part(links[m]["p"], 0, cum(links[m]["p"])[-1] - .8)
             del links[base:]
@@ -212,9 +235,25 @@ def lanes(net, box, signals, crossings, stops):
                 t = g.project(Point(p))
                 if 4 < t < g.length - 1.5: l["cross"].append(round(t, 1))
         l["cross"] = sorted(l["cross"]); l["cross"] = [c for i, c in enumerate(l["cross"]) if i == 0 or c - l["cross"][i - 1] > 4]
-    for l in links:
-        if not l["next"] and not l["exit"]: l["exit"] = True                          # nowhere to go: leave here
-    return links
+    dead = set()
+    while True:                                                                      # lanes from which there is no way out
+        new = {i for i, l in enumerate(links) if i not in dead and not l["next"] and not l["exit"]}
+        if not new: break
+        dead |= new
+        for l in links: l["next"] = [(a, w) for a, w in l["next"] if a not in dead]
+    keep = [i for i in range(len(links)) if i not in dead]; to = {a: b for b, a in enumerate(keep)}
+    for i in keep: l = links[i]; l["next"] = [(to[a], w) for a, w in l["next"]]; l["conflict"] = [to[a] for a in l["conflict"] if a in to]; l["src"] = to.get(l.get("src"))
+    return [links[i] for i in keep]
+
+
+BOX = (-680, -540, 880, 1020); ROOMBOX = np.array([[-617, -477], [817, 957]])         # where traffic drives; where the street surface is known
+def campus_lanes(S):
+    """The lanes of the drawn world; S = campus.Campus(). Crossings paved in concrete or brick belong to the street as well."""
+    from campus import Field
+    from shapely.geometry import box as rect
+    from shapely.ops import unary_union
+    net = Net(); B = rect(*ROOMBOX.ravel()); strip = unary_union([LineString(r["line"]).buffer(r["w"] / 2) for r in net.street if LineString(r["line"]).intersects(B)]); paved = unary_union([S.patch[k] if not isinstance(S.patch[k], list) else unary_union(S.patch[k]) for k in ("concrete", "brick", "stone")]); extra = paved.intersection(strip).buffer(4.).buffer(-4.)
+    room = Field([S.roads if not isinstance(S.roads, list) else unary_union(S.roads), extra], "drive"); return lanes(net, BOX, [np.array(p) for p, _ in S.node("highway", "traffic_signals")], [p for p, t in S.node("highway", "crossing") if t.get("crossing") != "unmarked"], [np.array(p) for p, _ in S.node("highway", "stop")], room)
 
 
 if __name__ == "__main__":

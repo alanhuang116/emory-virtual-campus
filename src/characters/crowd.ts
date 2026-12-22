@@ -183,6 +183,8 @@ export class CrowdSystem implements GameSystem, Stage {
   // ---- for the game ---------------------------------------------------------------------------------------------------------------------------
   /** Places to sit. Heading in degrees, like everywhere: 0 looks north. */
   addSeats(l: readonly Seat[]): void { this.sim?.addSeats(l); this.town?.addSeats(l); }
+  /** A round place where somebody plays: nobody settles down there, and those who stand or sit there leave. r = 0 gives it back. */
+  keepFree(x: number, z: number, r: number): void { this.sim?.keepFree(x, z, r); }
   seatTaken(s: Seat): boolean { return !!this.sim && this.sim.seatTaken(s); }
   /** Somebody of the crowd to talk to; people with a part belong to whoever cast them. The result is reused between calls. */
   nearest(pos: THREE.Vector3, radius: number): NearPerson | null {
@@ -228,7 +230,7 @@ export class CrowdSystem implements GameSystem, Stage {
   noticed(what: 'wave' | 'cheer' | 'bell' | 'frisbee' | 'fall', at: Spot3): void { if (this.ready) this.sim.noticed(what, at.x, at.y, at.z); }
   /** They carry on where they were: in their group, on their seat, or on their way. */
   private letGo(p: Part): void {
-    const a = p.a, g = a.group, s = this.sim; a.part = null; a.unseen = 0; this.parts.delete(p.id); this.roles.delete(a); if (a.mode === 'sit' || a.mode === 'lawn') { if (g?.kind !== a.mode) { if (g) s.leave(a); a.goal = 60; } return; }
+    const a = p.a, g = a.group, s = this.sim, off = a.carried || p.rode; a.carried = false; a.part = null; a.unseen = 0; this.parts.delete(p.id); this.roles.delete(a); if (off) { this.release(a); return; } if (a.mode === 'sit' || a.mode === 'lawn') { if (g?.kind !== a.mode) { if (g) s.leave(a); a.goal = 60; } return; }
     if (g && g.kind === 'stand') { a.mode = 'stand'; return; } if (g && g.kind !== 'walk') s.leave(a); a.mode = 'stand'; s.setOff(a, a.group ? a.group.members[0] : a);
   }
   /** The person a part is played by: the one asked for, otherwise always the same one for the same id, dressed for the weather. */

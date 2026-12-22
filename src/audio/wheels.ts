@@ -30,12 +30,12 @@ export class Bicycle {
 
   /** `pedalling` null: nobody told, so it is judged by the speed: without the feet it falls. */
   update(dt: number, riding: boolean, v: number, pedalling: boolean | null, ground: SurfaceType, env: EnvironmentState): void {
-    if (!riding && !this.on) return; if (!riding) { this.quiet(dt); return; } const n = this.on ?? this.start(), q = GROUND[ground] ?? GROUND.concrete, s = clamp(v / 9, 0, 1), roll = ease(v, 0.1, 1.2) * (0.2 + 1.15 * s ** 1.3), hard = !q.soft, wet = hard ? ease(env.wetness, 0.3, 0.9) : 0, snow = ease(env.snowCover, 0.15, 0.5), dry = 1 - snow; this.idle = 0;
+    if (!riding && !this.on) return; if (!riding) { this.quiet(dt); return; } const n = this.on ?? this.start(), q = GROUND[ground] ?? GROUND.concrete, s = clamp(v / 9, 0, 1), roll = ease(v, 0.1, 1.2) * (0.2 + 0.62 * s ** 1.1), hard = !q.soft, wet = hard ? ease(env.wetness, 0.3, 0.9) : 0, snow = ease(env.snowCover, 0.15, 0.5), dry = 1 - snow; this.idle = 0;
     this.push = clamp(this.push + ((v - this.v0) / Math.max(dt, 0.01) > -0.12 && v > 0.3 ? dt : -dt) * 4); this.v0 = v; const feet = pedalling ?? this.push > 0.5;
     n.hum.set(0.62 * roll * q.hum * (1 - 0.6 * snow), { hz: (600 + 330 * v) * (q.tone ?? 1) }); n.grit.set(0.3 * roll * (q.grit ?? 0) * dry * (1 - 0.6 * wet), { rate: 0.75 + 0.5 * s }); n.soft.set(roll * (0.62 * (q.soft ?? 0) * dry + 0.55 * wet + 0.85 * snow), { rate: 0.7 + 0.65 * s, hz: 2400 + 480 * v });
     n.bricks.set(0.55 * roll * (q.bricks ?? 0) * dry, { rate: clamp(v / BRICKS_AT, 0.2, 2.4), hz: 1500 + 350 * v });
-    if (q.step && dry > 0.5 && v > 0.6) { this.left -= v * dt; while (this.left < v * 0.1) { const t = Math.max(0, this.left / v), g = 0.16 + 0.34 * s; this.knock(t, g); this.knock(t + BASE / v, g * 0.8); this.left += q.step * (0.9 + 0.2 * this.random()); } }
-    let best = 0; TICKS.forEach((t, i) => { if (Math.abs(Math.log(v / t)) < Math.abs(Math.log(v / TICKS[best]))) best = i; }); const tick = feet || v < 0.5 ? 0 : 0.2 * ease(v, 0.5, 1.6) * (1 - 0.35 * s); n.ticks.forEach((t, i) => t.set(i === best ? tick : 0, { rate: clamp(v / TICKS[i], 0.3, 1.6), tc: 0.035 }));
+    if (q.step && dry > 0.5 && v > 0.6) { this.left -= v * dt; while (this.left < v * 0.1) { const t = Math.max(0, this.left / v), g = 0.11 + 0.26 * s; this.knock(t, g); this.knock(t + BASE / v, g * 0.8); this.left += q.step * (0.9 + 0.2 * this.random()); } }
+    let best = 0; TICKS.forEach((t, i) => { if (Math.abs(Math.log(v / t)) < Math.abs(Math.log(v / TICKS[best]))) best = i; }); const tick = feet || v < 0.5 ? 0 : 0.12 * ease(v, 0.5, 1.6) * (1 - 0.3 * s); n.ticks.forEach((t, i) => t.set(i === best ? tick : 0, { rate: clamp(v / TICKS[i], 0.3, 1.6), tc: 0.035 }));
   }
   private start() {
     const { ac, forge: f, random: r } = this, out = ac.createGain(); out.connect(this.out); const t = (n: Loop, hz: number, type?: BiquadFilterType) => new Turn(ac, f.get(n), out, r(), hz, type); this.left = 1; this.v0 = 0; this.push = 1;
@@ -78,7 +78,7 @@ export class Cabin {
   private on: { engine: Turn; road: Turn } | null = null; private idle = 0; running = false;
   constructor(private ac: BaseAudioContext, private out: AudioNode, private forge: Forge) {}
   update(dt: number, v: number): void {
-    if (!this.running && !this.on) return; if (this.running) { const n = (this.on ??= { engine: new Turn(this.ac, this.forge.get('diesel'), this.out, 0, 380), road: new Turn(this.ac, this.forge.get('hum'), this.out, 0.3, 420) }), [rpm, load] = gears(v); this.idle = 0; n.engine.set(0.5 + 0.35 * load, { rate: rpm / IDLE, hz: 300 + 120 * load, tc: 0.25 }); n.road.set(0.7 * clamp(v / 12) ** 1.4, { hz: 300 + 22 * v, tc: 0.25 }); return; }
+    if (!this.running && !this.on) return; if (this.running) { const n = (this.on ??= { engine: new Turn(this.ac, this.forge.get('diesel'), this.out, 0, 380), road: new Turn(this.ac, this.forge.get('hum'), this.out, 0.3, 420) }), [rpm, load] = gears(v); this.idle = 0; n.engine.set(0.32 + 0.2 * load, { rate: rpm / IDLE, hz: 300 + 120 * load, tc: 0.25 }); n.road.set(0.5 * clamp(v / 12) ** 1.4, { hz: 300 + 22 * v, tc: 0.25 }); return; }
     const n = this.on!; n.engine.set(0, { tc: 0.4 }); n.road.set(0, { tc: 0.4 }); if ((this.idle += dt) > 3) { n.engine.stop(); n.road.stop(); this.on = null; }
   }
 }

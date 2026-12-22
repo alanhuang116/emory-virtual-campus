@@ -25,7 +25,7 @@ class Bird:
         """Point of the skin at place z and angle a (0 back … pi belly), pushed out by off mm."""
         z, a, off = np.broadcast_arrays(np.asarray(z, float), np.asarray(a, float), np.asarray(off, float)); q = s.ring(z); w = np.maximum(q[..., 1], wmin); u = np.maximum(q[..., 2], wmin * .8); d = np.maximum(q[..., 3], wmin * .8); x = np.sin(a); y = np.cos(a); return np.stack([(w + off) * x, q[..., 0] + (np.where(y > 0, u, d) + off) * y, z], -1)
     def skin(s, z):
-        t1 = st(s.nz - 14 * s.k, s.nz + 7 * s.k, z); t2 = st(s.nz + 5 * s.k, s.hz + 4 * s.k, z); W = np.zeros((len(z), NB)); W[:, 0] = 1 - t1; W[:, 1] = t1 * (1 - t2); W[:, 2] = t1 * t2; return W
+        t1 = st(s.nz - 27 * s.k, s.nz + 8 * s.k, z); t2 = st(s.nz + 5 * s.k, s.hz + 4 * s.k, z); W = np.zeros((len(z), NB)); W[:, 0] = 1 - t1; W[:, 1] = t1 * (1 - t2); W[:, 2] = t1 * t2; return W
     @property
     def k(s): return s.sp['mm'] / 250
     def body(s, m, zs, half, fly):
@@ -47,10 +47,11 @@ class Bird:
         else: cu2 = np.vstack([cu, cu[:, ::-1]])
         ao = np.clip(.66 + .40 * (nn[:, 1] * .5 + .5), .5, 1); m.add(vv, ff, nn, cu2, s.tile, ww, GLOSS if s.sp.get('gloss') else FEATHER, ao=ao, corner_uv=True)
     def bill(s, m, sides, rings):
-        b = s.sp['bill']; tz, ty = b['tip']; bz = b['base']; yb = s.ring(bz)[0]; rx, ry = b['r']; c = np.array(b['col']); V, N, T, F = [], [], [], []
+        b = s.sp['bill']; tz, ty = b['tip']; bz = b['base']; e = s.ring(bz); yb = e[0]; rx, ry = b['r']; c = np.array(b['col']); V, N, T, F = [], [], [], []; shut = (e[1:4].max() + .3 * s.k) / np.cos(np.pi / sides); full = b.get('full', 0)
         for t, r in rings:
             z = bz - 3 * s.k * (t == 0) + (tz - bz) * t; y = yb + (ty - yb) * t + b['hook'] * (.55 * t * (1 - t) * 1.6 - .45 * t ** 4)
-            for j in range(sides): a = j / sides * 2 * np.pi + (np.pi / 2 if sides == 3 else 0); V.append((rx * r * np.cos(a), y + ry * r * np.sin(a), z)); N.append((np.cos(a), np.sin(a), .12)); T.append(np.array(b.get('cere', c)) if t == 0 else c * (1 - .6 * st(.55, 1, t)))
+            r += full * t * (1 - t) * 4
+            for j in range(sides): a = j / sides * 2 * np.pi + (np.pi / 2 if sides == 3 else 0); V.append(((max(rx, shut) if t == 0 else rx * r) * np.cos(a), y + (max(ry, shut) if t == 0 else ry * r) * np.sin(a), z)); N.append((np.cos(a), np.sin(a), .12)); T.append(np.array(b.get('cere', c)) if t == 0 and (np.sin(a) > -.2 or b.get('around')) else c * (1 - .6 * st(.55, 1, t)))
         V.append((0, ty - b['hook'] * .55, tz)); N.append((0, .2, 1)); T.append(c * .4); n = len(rings)
         for i in range(n - 1):
             for j in range(sides): q = (j + 1) % sides; F += [(i * sides + j, i * sides + q, (i + 1) * sides + q), (i * sides + j, (i + 1) * sides + q, (i + 1) * sides + j)]
@@ -58,7 +59,7 @@ class Bird:
     def eyes(s, m, seg):
         e = s.sp['eye']; c = np.array(e['p'], float); r = e['r']; o = unit(np.array([c[0], (c[1] - s.ring(c[2])[0]) * .5, 1.5])); u = unit(np.cross(o, (0, 1, 0))); v = np.cross(u, o); prof = [(0, .52), (.45, .47), (.50, .46), (1, .05)] if e.get('iris') else [(0, .52), (1, .05)]; col = np.array(e['col']); V, N, T = [c + o * r * prof[0][1]], [o], [(.006, .005, .005)]
         for i, (q, h) in enumerate(prof[1:]):
-            for k in range(seg): a = k / seg * 2 * np.pi; d = u * np.cos(a) + v * np.sin(a); V.append(c + d * r * q + o * r * h); N.append(unit(d * q * 1.1 + o * (1.05 - .6 * q * q))); T.append((.006, .005, .005) if i == 0 and e.get('iris') else col * (.5 if i == len(prof) - 2 else 1) if e.get('iris') else (.016, .009, .006))
+            for k in range(seg): a = k / seg * 2 * np.pi; d = u * np.cos(a) + v * np.sin(a); V.append(c + d * r * q + o * r * h); N.append(unit(d * q * .62 + o)); T.append((.006, .005, .005) if i == 0 and e.get('iris') else col * (.5 if i == len(prof) - 2 else 1) if e.get('iris') else (.016, .009, .006))
         F = [(0, 1 + k, 1 + (k + 1) % seg) for k in range(seg)]
         for i in range(len(prof) - 2):
             for k in range(seg): a, b = 1 + i * seg + k, 1 + i * seg + (k + 1) % seg; F += [(a, a + seg, b + seg), (a, b + seg, b)]
@@ -66,16 +67,26 @@ class Bird:
     def crest(s, m, full):
         c = s.sp.get('crest')
         if not c: return
-        z0, z1 = c['z0'], c['z1']; tz, ty = c['tip']; top = lambda z: s.surf(z, 0)[1]; zs = [z0, z0 * .55 + z1 * .45, z1] if full else [z0, z1]; V = [(0, top(z0) - .5, z0)]; mid = (z0 + z1) / 2
+        z0, z1 = c['z0'], c['z1']; tz, ty = c['tip']; top = lambda z: s.surf(z, 0)[1]; mid = (z0 + z1) / 2; tu = lambda z: np.clip(np.interp(z, s.r[:, 0], s.r[:, 5]), *c['s']) / s.sp['end'] * 256
+        if full:  # a wedge that grows out of the forehead: rounded flanks, a narrow ridge, hollow behind the tip
+            V, U, m_ = [], [], 5; rows = [(0, 0, .45), (.30, .42, .95), (.62, .80, 1.0), (.88, 1.0, .60), (1.0, .42, .30)]
+            for t, h, wd in rows:
+                zb = z0 + (z1 - z0) * t; zr = z0 + (tz - z0) * min(1, t / .88) if t <= .88 else (tz + z1) / 2; yr = top(z0) + (ty - top(z0)) * h if t <= .88 else top(z1) + (ty - top(z1)) * .30
+                for j in range(m_):
+                    a = (j / (m_ - 1) * 2 - 1); e = s.surf(zb, abs(a) * c['w'] / 15 * 1.15 * wd, -.5); f = 1 - abs(a); k = f ** 1.35; V.append((np.sign(a) * e[0] * (1 - .30 * 2 * f) if a else 0, e[1] + (max(yr, top(zb)) - e[1]) * k, zb + (zr - zb) * f)); U.append((tu(zb), 4 + 24 * abs(a)))
+            V.append((0, top(z1) - 1, z1 - 2 * s.k)); U.append((tu(z1), 4)); F = [q for i in range(len(rows) - 1) for j in range(m_ - 1) for q in ((i * m_ + j, i * m_ + j + 1, (i + 1) * m_ + j + 1), (i * m_ + j, (i + 1) * m_ + j + 1, (i + 1) * m_ + j))]; b = (len(rows) - 1) * m_; F += [(b + j, b + j + 1, b + m_) for j in range(m_ - 1)]
+            V, F = np.array(V, float), np.array(F); n = geo.vertex_normals(V, F)
+            if n[2 * m_ + 2, 1] < 0: F = F[:, ::-1]; n = -n
+            m.add(V, F, n, U, s.tile, B['head'], FEATHER, ao=.95); return
         V = [(0, top(z0) - 1, z0), (c['w'], s.surf(mid, .55)[1] - .5, mid), (-c['w'], s.surf(mid, .55)[1] - .5, mid), (0, top(z1) - 1, z1), (0, (top(z0) + ty) / 2 + 2.2 * s.k, z0 * .52 + tz * .48), (0, ty, tz)]
         F = [(0, 1, 4), (0, 4, 2), (1, 5, 4), (4, 5, 2), (1, 3, 5), (3, 2, 5)]; V = np.array(V, float); N = unit(np.array([(0, .5, .8), (1, .4, .1), (-1, .4, .1), (0, .5, -.8), (0, .9, .5), (0, .8, -.3)])); u = np.interp(V[:, 2], s.r[:, 0], s.r[:, 5]) / s.sp['end'] * 256; m.add(V, F, N, np.c_[np.clip(u, c['s'][0] / s.sp['end'] * 256, c['s'][1] / s.sp['end'] * 256), [4, 22, 22, 4, 6, 3]], s.tile, B['head'], FEATHER, ao=.95)
-    def tail(s, m, ns, nw):
+    def tail(s, m, ns, nw, shade=1.0):
         """Fan with its real width; the skeleton narrows it when the bird rests."""
         t = s.tl; px = t.get('px', 90); L = t['mm'] * 1.03; fan = np.radians(t['fan']); V, U = [], []
         for i in range(ns + 1):
             f = i / ns; d = f * L; h = 7 * s.k + d * np.sin(fan) * .97 + 1.5 * s.k * f
             for j in range(nw + 1): a = j / nw * 2 - 1; V.append((a * h, t['y'] - abs(a) ** 1.5 * h * .16 + 1.2 * s.k, t['z'] + 6 * s.k - d * (1 - .05 * a * a))); U.append((160 + 2 + f * (px + 3), 128 + 32 - a * min(31.5, (h / L) * px + 1.5)))
-        F = [q for i in range(ns) for j in range(nw) for q in ((i * (nw + 1) + j, i * (nw + 1) + j + 1, (i + 1) * (nw + 1) + j + 1), (i * (nw + 1) + j, (i + 1) * (nw + 1) + j + 1, (i + 1) * (nw + 1) + j))]; s.sheet(m, V, F, U, B['tail'], ao=.92)
+        F = [q for i in range(ns) for j in range(nw) for q in ((i * (nw + 1) + j, i * (nw + 1) + j + 1, (i + 1) * (nw + 1) + j + 1), (i * (nw + 1) + j, (i + 1) * (nw + 1) + j + 1, (i + 1) * (nw + 1) + j))]; s.sheet(m, V, F, U, B['tail'], ao=np.repeat(np.interp(np.arange(ns + 1) / ns, [0, .35, 1], [.92 * shade, .92 * (shade + 1) / 2, .92]), nw + 1))
     def sheet(s, m, V, F, U, w, ao=1.0, up=(0, 1, 0)):
         """Double-sided feathers: the winding tells the shader which side of the painted tile to show, so the upper side must be the front."""
         V, F = np.array(V, float), np.array(F); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); F = np.where((fn @ np.array(up) < 0)[:, None], F[:, ::-1], F); m.add(V, F, geo.vertex_normals(V, F), U, s.tile, w, WING, ao=ao)
@@ -91,7 +102,7 @@ class Bird:
         for i in range(n + 1):
             for j in range(across + 1):
                 b = j / across; a = np.radians(top[i] + (low[i] - top[i]) * b); off = s.k * (np.interp(b, [0, .5, 1], [.4, 3.2, 1.6]) * np.interp(t[i], [0, .1, .8, 1], [.2, 1, 1, .5])); p = s.surf(z[i], a, off, wm[i]); under = s.ring(np.maximum(z[i], s.z0))[0]; p[1] += max(0, t[i] - .62) * 3.5 * s.k; V.append(p); uu = s0 + (s.sp['end'] * .992 - s0) * t[i]; U.append((uu / s.sp['end'] * 256, (lo + (hi - lo) * b * np.interp(t[i], [0, .75, 1], [1, 1, .75])) * 119.5 + 4))
-        k = across + 1; F = np.array([q for i in range(n) for j in range(across) for q in ((i * k + j, i * k + j + 1, (i + 1) * k + j + 1), (i * k + j, (i + 1) * k + j + 1, (i + 1) * k + j))]); V = np.array(V); nn = geo.vertex_normals(V, F); c = V.copy(); c[:, 1] -= s.ring(V[:, 2])[..., 0]; c[:, 2] = 0
+        s.blade = np.array(V[-across - 1:]); k = across + 1; F = np.array([q for i in range(n) for j in range(across) for q in ((i * k + j, i * k + j + 1, (i + 1) * k + j + 1), (i * k + j, (i + 1) * k + j + 1, (i + 1) * k + j))]); V = np.array(V); nn = geo.vertex_normals(V, F); c = V.copy(); c[:, 1] -= s.ring(V[:, 2])[..., 0]; c[:, 2] = 0
         if (nn * c).sum() < 0: F = F[:, ::-1]; nn = -nn
         nn[across::k] = unit(nn[across::k] + (0, -.45, 0)); two(m, V, F, nn, U, s.tile, B['wingL1'], GLOSS if s.sp.get('gloss') else FEATHER, B['wingR1'], ao=np.tile(np.interp(np.arange(k) / across, [0, .4, 1], [.95, 1, .84]), n + 1))
     def tube(s, m, pts, rad, sides, bones, right, mat, uv, tile, tint=(1, 1, 1), ao=.85, cap=True):
@@ -128,18 +139,21 @@ class Bird:
             for j in range(4): q = (j + 1) % 4; F += [(i * 4 + j, i * 4 + q, i * 4 + 4 + q), (i * 4 + j, i * 4 + 4 + q, i * 4 + 4 + j)]
         m.add(V, F, N, np.zeros((len(V), 2)), s.white, B['prop'], HARD, tint=(.42, .17, .13))
     def rest(s, lod):
-        m = Model(NB); r = s.r[:, 0]; n = len(r); mid = [z for z in (r[:-1] + r[1:]) / 2 if s.nz - 16 * s.k < z < s.hz + 6 * s.k]; zs = [np.unique(np.r_[r, mid]), np.delete(r, [1, 4, n - 2]), r[[0, 2, 4, 7, 9, n - 1]]][lod]; s.body(m, zs, (6, 3, 2)[lod], False); s.bill(m, (6, 4, 3)[lod], (((0, 1), (.35, .80), (.75, .40)), ((0, 1), (.6, .55)), ((0, 1),))[lod]); s.crest(m, lod == 0)
-        if lod < 2: s.eyes(m, (8, 5)[lod])
-        s.tail(m, (3, 2, 1)[lod], (4, 2, 1)[lod]); s.closed(m, (8, 4, 2)[lod], (3, 2, 1)[lod]); s.legs(m, lod)
+        m = Model(NB); r = s.r[:, 0]; n = len(r); mid = [z for z in (r[:-1] + r[1:]) / 2 if z < s.hz + 6 * s.k]; zs = [np.unique(np.r_[r, mid]), np.delete(r, [1, 4, n - 2]), r[[0, 2, 4, 7, 9, n - 1]]][lod]; s.body(m, zs, (8, 3, 2)[lod], False); s.bill(m, (6, 4, 3)[lod], (((0, 1), (.35, .80), (.75, .40)), ((0, 1), (.6, .55)), ((0, 1),))[lod]); s.crest(m, lod == 0)
+        if lod < 2: s.eyes(m, (10, 5)[lod])
+        s.tail(m, (3, 2, 1)[lod], (4, 2, 1)[lod], .55); s.closed(m, (11, 4, 2)[lod], (5, 2, 1)[lod]); s.legs(m, lod)
         if lod == 0 and s.name == 'robin': s.worm(m)
         return m
     def air(s, lod):
-        m = Model(NB); r = s.r[:, 0]; n = len(r); zs = [np.delete(r, [3, n - 2]), r[[0, 2, 5, 7, 9, n - 1]], r[[0, 4, 8, n - 1]]][lod]; s.body(m, zs, (6, 3, 2)[lod], True); s.bill(m, (5, 3, 3)[lod], (((0, 1), (.6, .55)), ((0, 1),), ((0, 1),))[lod]); s.crest(m, lod == 0)
+        m = Model(NB); r = s.r[:, 0]; n = len(r); zs = [r, r[[0, 2, 5, 7, 9, n - 1]], r[[0, 4, 8, n - 1]]][lod]; s.body(m, zs, (7, 3, 2)[lod], True); s.bill(m, (5, 3, 3)[lod], (((0, 1), (.6, .55)), ((0, 1),), ((0, 1),))[lod]); s.crest(m, lod == 0)
         if lod == 0: s.eyes(m, 5)
         s.tail(m, (3, 2, 1)[lod], (4, 2, 2)[lod]); s.spread(m, ([0, .10, .24, .36, .47, .60, .78, 1], [0, .24, .47, .72, 1], [0, .47, 1])[lod], ([0, .32, 1], [0, .32, 1], [0, 1])[lod])
         if lod < 2: s.legs(m, 1 + lod)
         return m
-    def meta(s): return dict(bones=BONES, parents=PARENT, joints=[[round(float(x) * .001, 5) for x in p] for p in s.j], stand=s.sp['stand'], semi=round(s.wing['semi'] * .001, 4), toe=round(s.leg['toe'] * .001, 4), folded=round(s.tl['folded'] / (s.tl['mm'] * np.sin(np.radians(s.tl['fan'])) + 8 * s.k), 3), belly=round(float(s.ring(-10 * s.k)[3]) * .001, 4))
+    def meta(s):
+        """`lay`: how far the resting tail is raised so that it touches the wing tips that lie on it."""
+        e = s.blade; lay = np.arctan2(e[:, 1].mean() - 1.5 * s.k - s.tl['y'], s.tl['z'] - e[:, 2].mean()); print(s.name, 'lay', np.degrees(lay).round(1), e.round(1).tolist())
+        return dict(lay=round(float(np.clip(lay, 0, .2)), 3), bones=BONES, parents=PARENT, joints=[[round(float(x) * .001, 5) for x in p] for p in s.j], stand=s.sp['stand'], semi=round(s.wing['semi'] * .001, 4), toe=round(s.leg['toe'] * .001, 4), folded=round(s.tl['folded'] / (s.tl['mm'] * np.sin(np.radians(s.tl['fan'])) + 8 * s.k), 3), belly=round(float(s.ring(-10 * s.k)[3]) * .001, 4))
 
 def build(atlas, pack, names=None, x0=1536, y0=0):
     """Paints the tiles into the atlas and adds all models to the pack."""

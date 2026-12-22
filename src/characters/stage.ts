@@ -7,6 +7,7 @@ import type { Limbs, V3 } from './limbs.ts';
 import { Moves } from './moves.ts';
 import type { Pose } from './pose.ts';
 import { Mask, type Exact } from './posePass.ts';
+import { drive } from './rider.ts';
 
 /** People with a part in the game. The crowd owns the bodies; a Part decides where one of them goes, looks and what they do with their hands. */
 
@@ -34,6 +35,11 @@ type Job =
   | { kind: 'go'; way: Way; speed: number; yaw: number | null; stuck: number }
   | { kind: 'seat'; seat: Seat | null; phase: number; way: Way | null };
 
+/** A seat that moves: top of the seat, heading in degrees. */
+export interface Ride { x: number; y: number; z: number; heading: number }
+/** A steering wheel: its middle in the world, radius, how far its axis leans towards the driver, radians turned to the left. */
+export interface Helm { x: number; y: number; z: number; rim: number; lean: number; turn: number }
+
 export interface PartHost {
   sim: Sim; anim: AnimSet; /** A way for somebody on foot: straight when it is near and free, else along the footpaths. */ route(x0: number, z0: number, x1: number, z1: number): Float32Array;
   handOf(a: Agent, side: 'left' | 'right', out: THREE.Matrix4): THREE.Matrix4; headOf(a: Agent, out: THREE.Vector3): THREE.Vector3; letGo(p: Part): void;
@@ -45,17 +51,18 @@ export class Part implements Actor, Exact {
   constructor(readonly id: string, readonly a: Agent, private host: PartHost, readonly role?: Role) { this.yaw = a.yaw; this.position.set(a.x, a.y, a.z); }
   get heading(): number { return headingOf(this.a.yaw); }
   head(out: THREE.Vector3): THREE.Vector3 { return this.host.headOf(this.a, out); }
+  /** Carried along on a moving seat, and what was known of it in the last frame. */ private seat: Ride | null = null; private helm: Helm | null = null; private lx = 0; private ly = 0; private lz = 0; private lh = 0; private ldt = 0; private wheel = 0; private grips = new Float32Array(3); private ahead = new THREE.Vector3(); /** Just got off: whoever is let go now leaves with the vehicle. */ rode = false;
   /** Asking for the right hand means that there is something in it: the fingers close, and stay closed while somebody asks. */
   hand(side: 'left' | 'right', out: THREE.Matrix4): THREE.Matrix4 { if (side === 'right') { this.asked = 0; if (!this.moves) this.gestures(); } return this.host.handOf(this.a, side, out); }
 
   // ---- the pose, when it has to be exact ----------------------------------------------------------------------------------------------------------
   private gestures(): Moves { return (this.moves ??= new Moves(this.host.anim, this.a.gender)); }
   /** True while a gesture is going on or something is in the hand: the crowd then solves this body on the CPU. */
-  get exact(): boolean { return this.moves !== null && !this.moves.idle; }
+  get exact(): boolean { return this.helm !== null || (this.moves !== null && !this.moves.idle); }
   get row(): number { return this.a.row; } get nod(): Float32Array { return this.gestures().head; }
   get keen(): number { return this.keener; } private keener = 0;
   body(p: Pose): void { this.gestures().body(p, this.a.mode === 'sit' || this.a.mode === 'lawn' ? 1 : clamp((this.a.speed - 0.1) / 0.7, 0, 1), this.aim); }
-  arms(p: Pose, l: Limbs): void { this.gestures().arms(p, l, this.aim); }
+  arms(p: Pose, l: Limbs): void { if (this.helm) drive(p, l, this.grips, this.helm.rim / this.a.scale, this.helm.lean, this.wheel); this.gestures().arms(p, l, this.aim); }
   /** A point of the world as this body sees it: left, up, forward from between the feet. */
   private aim = (w: Spot3, o: V3): void => { const a = this.a, c = Math.cos(a.yaw) / a.scale, n = Math.sin(a.yaw) / a.scale, x = w.x - a.x, z = w.z - a.z; o[0] = x * c - z * n; o[1] = (w.y - a.y) / a.scale; o[2] = x * n + z * c; };
 
@@ -66,13 +73,26 @@ export class Part implements Actor, Exact {
   private finish(ok: boolean): void { const f = this.done; this.done = null; this.job = null; f?.(ok); }
   speak(seconds: number): void { this.spoken = this.a.talking = Math.max(0, seconds); this.away = 2; }
   goTo(x: number, z: number, o: { speed?: number; heading?: number } = {}): Promise<boolean> {
-    const a = this.a; if (Math.hypot(x - a.x, z - a.z) < 0.3 && this.alive) { void this.give(null); if (o.heading !== undefined) this.yaw = yawOf(o.heading); return Promise.resolve(true); }
+    const a = this.a; this.rode = false; if (Math.hypot(x - a.x, z - a.z) < 0.3 && this.alive) { void this.give(null); if (o.heading !== undefined) this.yaw = yawOf(o.heading); return Promise.resolve(true); }
     return this.give({ kind: 'go', way: new Way(this.host.route(a.x, a.z, x, z)), speed: o.speed ?? a.pace, yaw: o.heading === undefined ? null : yawOf(o.heading), stuck: 0 });
   }
   face(to: 'player' | Spot3 | null): void { this.look = to; if (to === null) this.yaw = this.a.yaw; }
   sit(seat: { x: number; y: number; z: number; heading: number } | 'lawn' | null): void {
     const a = this.a; if (seat === null) { this.job = null; if (a.mode === 'sit' || a.mode === 'lawn') this.rise(); return; } if (seat === 'lawn') { if (a.mode !== 'lawn') void this.give({ kind: 'seat', seat: null, phase: 0, way: null }); return; }
     const f = yawOf(seat.heading), d = this.host.sim.clips[a.gender].sitdown.travel[0] * a.scale, x = seat.x + Math.sin(f) * d, z = seat.z + Math.cos(f) * d; void this.give({ kind: 'seat', seat, phase: 0, way: Math.hypot(x - a.x, z - a.z) > 0.2 ? new Way(this.host.route(a.x, a.z, x, z)) : null });
+  }
+  /**
+   * Sit on something that moves: `seat` is one live object, read in every frame; nobody walks, sits down or gets up. With `helm` both hands hold the wheel.
+   * The vehicle moves after the crowd has been updated, so the place is carried on by one frame. null: standing where they are; `release()` then takes them away with the vehicle.
+   */
+  ride(seat: Ride | null, helm: Helm | null = null): void {
+    const a = this.a, s = this.host.sim, c = s.clips[a.gender]; if (!this.alive || (seat === this.seat && helm === this.helm)) return; if (!seat) { this.seat = this.helm = null; a.carried = false; this.rode = true; a.mode = 'stand'; a.rising = false; s.snap(a, c.idle); a.ahead = 0; a.floor = s.world.floorHeight(a.x, a.z, a.y + 1); this.yaw = a.yaw; return; }
+    void this.give(null); s.freeSeat(a); s.leave(a); if (!this.seat) { this.lx = seat.x; this.ly = seat.y; this.lz = seat.z; this.lh = seat.heading; this.ldt = 0; if (a.b.kind !== 'seat') s.snap(a, helm || s.rnd() < 0.5 ? c.sit : c.sit2); a.za = a.zb = 0; a.overOn = false; } this.seat = seat; this.helm = helm; a.carried = true; a.mode = 'sit'; a.rising = false; a.speed = 0; this.carry(seat, 0);
+  }
+  private carry(q: Ride, dt: number): void {
+    const a = this.a, k = this.ldt > 0 && dt > 0 ? Math.min(2, dt / this.ldt) : 0; let x = q.x - this.lx, y = q.y - this.ly, z = q.z - this.lz, h = q.heading - this.lh; h -= 360 * Math.round(h / 360); if (x * x + z * z > 9) x = y = z = h = 0;   // put down somewhere else
+    a.x = q.x + x * k; a.z = q.z + z * k; a.y = a.floor = q.y + y * k - SEAT * a.scale; a.yaw = wrap(yawOf(q.heading + h * k)); a.speed = 0; a.moved = true; this.lx = q.x; this.ly = q.y; this.lz = q.z; this.lh = q.heading; if (dt > 0) this.ldt = dt;
+    const w = this.helm; if (w) { const f = yawOf(q.heading), c = Math.cos(f) / a.scale, n = Math.sin(f) / a.scale, ex = w.x - q.x, ez = w.z - q.z, t = w.turn - 1.6 * Math.round(w.turn / 1.6); this.grips[0] = ex * c - ez * n; this.grips[1] = (w.y - q.y) / a.scale + SEAT; this.grips[2] = ex * n + ez * c; this.wheel += (t - this.wheel) * (1 - Math.exp(-9 * dt)); this.ahead.set(a.x + Math.sin(a.yaw) * 30, a.y + 0.6, a.z + Math.cos(a.yaw) * 30); }
   }
   /** `at` is read again in every frame. */
   move(m: Move, at?: Spot3, o: MoveOptions = {}): Promise<void> {
@@ -85,7 +105,7 @@ export class Part implements Actor, Exact {
   // ---- every frame ------------------------------------------------------------------------------------------------------------------------------
   /** Where the eyes want to be, or null for looking about. */
   watching(): Spot3 | null {
-    const j = this.job, t = this.moves?.target; if (t) return t; if (j && j.kind !== 'seat' && this.spoken <= 0 && !(this.look !== null && this.look !== 'player')) return null;
+    const j = this.job, t = this.moves?.target; if (t) return t; if (this.helm && this.look === null && this.spoken <= 0) return this.ahead; if (j && j.kind !== 'seat' && this.spoken <= 0 && !(this.look !== null && this.look !== 'player')) return null;
     if (this.look === null) return this.spoken > 0 ? (this.away > -1.1 ? this.playerHead() : null) : null; if (this.look !== 'player') return this.look; return this.away > -0.9 || this.spoken <= 0 ? this.playerHead() : null;
   }
   /** In the middle of a gesture, or with something in the hand. */
@@ -95,7 +115,7 @@ export class Part implements Actor, Exact {
   think(dt: number, env: EnvironmentState): void {
     const a = this.a, s = this.host.sim, j = this.job; if (this.spoken > 0) { this.spoken -= dt; if ((this.away -= dt) < -1.1) this.away = 1.8 + s.rnd() * 3; }
     const M = this.moves; this.asked += dt; if (M) { if (!M.act) M.disc = this.asked < 0.25; M.advance(dt, this.spoken > 0); this.keener += ((M.target ? 1 : 0) - this.keener) * (1 - Math.exp(-6 * dt)); }
-    if (a.mode === 'sit' && a.rising) { const c = s.clips[a.gender]; if (a.b === c.standup && a.bt > 0.985) { const d = c.standup.travel[1] * a.scale; a.x += Math.sin(a.yaw) * d; a.z += Math.cos(a.yaw) * d; a.zb -= c.standup.travel[1]; a.rising = false; s.freeSeat(a); a.mode = 'stand'; a.ahead = 0; a.floor = s.world.floorHeight(a.x, a.z, a.y + 0.8); this.yaw = a.yaw; } }
+    if (this.seat) { this.carry(this.seat, dt); this.wait(dt); } else if (a.mode === 'sit' && a.rising) { const c = s.clips[a.gender]; if (a.b === c.standup && a.bt > 0.985) { const d = c.standup.travel[1] * a.scale; a.x += Math.sin(a.yaw) * d; a.z += Math.cos(a.yaw) * d; a.zb -= c.standup.travel[1]; a.rising = false; s.freeSeat(a); a.mode = 'stand'; a.ahead = 0; a.floor = s.world.floorHeight(a.x, a.z, a.y + 0.8); this.yaw = a.yaw; } }
     else if (!j) this.wait(dt); else if (j.kind === 'go') this.go(j, dt); else this.takeSeat(j, dt);
     this.position.set(a.x, a.y, a.z); void env;
   }

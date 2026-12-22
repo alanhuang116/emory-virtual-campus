@@ -1,0 +1,40 @@
+{
+ "photos": {
+  ".cache/shots/callaway-n/z/u_film_mc_callaway_exterior_02.jpg": {
+   "x": -15.26414,
+   "y": 121.44382,
+   "h": -3.24848,
+   "head": 147.55303,
+   "pitch": 10.09254,
+   "roll": 0.09354,
+   "fov": 31.27588,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 1200,
+   "hpx": 800,
+   "rms": 0.78
+  },
+  ".cache/shots/callaway-n/z/u_tour_8579_Callaway_Center.jpg": {
+   "x": 0.64676,
+   "y": 109.38591,
+   "h": -3.23205,
+   "head": 177.45587,
+   "pitch": 8.04862,
+   "roll": 0.59216,
+   "fov": 45.28877,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 3000,
+   "hpx": 2000,
+   "rms": 3.09
+  }
+ },
+ "frame": [
+  13.0,
+  71.0,
+  36.15,
+  0.0
+ ]
+}

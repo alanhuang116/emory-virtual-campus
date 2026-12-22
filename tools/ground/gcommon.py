@@ -2,10 +2,21 @@
 import json, os, sys
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-GEO = os.path.join(ROOT, ".cache", "geo"); WORK = os.path.join(ROOT, ".cache", "ground"); OUT = os.path.join(ROOT, "public", "assets", "ground"); WORLD = os.path.join(ROOT, "public", "assets", "world")
-for p in (WORK, OUT): os.makedirs(p, exist_ok=True)
+GEO = os.path.join(ROOT, ".cache", "geo"); WORK = os.path.join(ROOT, ".cache", "ground"); WORLD = os.path.join(ROOT, "public", "assets", "world"); SHIP = os.path.join(ROOT, "public", "assets", "ground")
+STAGE = os.path.join(WORK, "stage"); OUT = os.path.join(STAGE, "ground")  # finished files wait here until publish.py puts all of them in place at once
+for p in (WORK, OUT, os.path.join(STAGE, "world"), SHIP): os.makedirs(p, exist_ok=True)
 sys.path.insert(0, os.path.join(ROOT, "tools", "geo"))
 CORE = (-620.0, -480.0, 820.0, 960.0); X0, Y0, X1, Y1 = CORE; SIZE = 1440.0; BASE = 280.0
+
+
+def fresh(name):
+    """A shipped file by its asset name, from the running build if that has made a new one."""
+    f = os.path.join(STAGE, *name.split("/")); return f if os.path.exists(f) else os.path.join(ROOT, "public", "assets", *name.split("/"))
+
+
+def record(key, value):
+    """An entry for world.json ("terrain.core", "surface"); publish.py writes it."""
+    f = os.path.join(STAGE, "record.json"); d = json.load(open(f, encoding="utf8")) if os.path.exists(f) else {}; d[key] = value; json.dump(d, open(f, "w", encoding="utf8"))
 
 
 def buildings(): return json.load(open(os.path.join(ROOT, "data", "geo", "buildings.json"), encoding="utf8"))

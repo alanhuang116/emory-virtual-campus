@@ -17,6 +17,12 @@ Every recording used here is in the public domain or under CC0 1.0 (https://crea
 | `public/assets/audio/town.mp3` | murmur of many people | readings by volunteers of LibriVox, listed below | public domain | short phrases of 48 voices laid over each other and muffled by distance until no word can be made out (`town.py`) |
 | the same file | a small creek | "Stream", U.S. National Park Service, https://www.nps.gov/subjects/sound/sounds-stream.htm | public domain | spread out into an even loop |
 | the same file | far traffic | computed (`town.py`) | part of this project | |
+| `public/assets/audio/things.mp3` | bark and long call of the eastern grey squirrel | recording by Nonbinary-Naturalist in Savannah, Georgia, https://www.inaturalist.org/observations/172949895 (sound 769230) | CC0 1.0 | single calls cut out, hiss removed, a little echo added (`things.py`) |
+| the same file | song of the mourning dove | recording by Anne Parsons (truthseqr) in Joseph D. Grant County Park, California, https://www.inaturalist.org/observations/219983202 (sound 1073774) | CC0 1.0 | one phrase cut out, rumble and other birds filtered away, a little echo added |
+| the same file | bicycle bell, rattle and stand of the bicycle, hands on a flying disc, doors of the shuttle | "100 CC0 SFX" by rubberduck, https://opengameart.org/content/100-cc0-sfx | CC0 1.0 | cut, filtered, laid over each other; thuds and hisses are computed |
+| the same file | a disc that lands in the grass, small feet in dry leaves | "Different steps on wood, stone, leaves, gravel and mud" by TinyWorlds, see below | CC0 1.0 | cut, played faster, filtered |
+| the same file | brakes, the throw of the disc, wings of birds that fly up | computed (`things.py`) | part of this project | |
+| `src/audio/forge.ts` | bicycle tyres on every kind of ground, the freewheel, cars that pass, the engine of the shuttle | computed in the browser | part of this project | |
 | `public/assets/audio/taps.mp3` | pages and book covers | "50 RPG sound effects" by Kenney, https://opengameart.org/content/50-rpg-sound-effects | CC0 1.0 | cut, softened (`taps.py`) |
 | the same file | camera shutter | "100 CC0 SFX" by rubberduck, https://opengameart.org/content/100-cc0-sfx | CC0 1.0 | two switches laid behind each other |
 | the same file | taps and chimes of the interface | computed (`taps.py`) | part of this project | |
@@ -75,7 +81,6 @@ Public-domain readings from https://librivox.org, used only as the sound of many
 | English | Peter Pan, J. M. Barrie | LibriVox volunteers | https://archive.org/details/peter_pan_0707_librivox |
 | English | The Secret Garden, F. H. Burnett | Kara Shallenberg | https://archive.org/details/secret_garden_librivox |
 | English | The Heart of a Mystery, L. T. Meade, R. Eustace | J. M. Smallheer | https://archive.org/details/heartofamystery_2005_librivox |
-| English | William Again, Richmal Crompton | David Wales | https://archive.org/details/williamagain_1902_librivox |
 | Chinese | 孫子兵法 (The Art of War), Sun Tzu | Vivienne Wong | https://archive.org/details/art_of_war_chinese_1506_librivox |
 | Spanish | Don Quijote, Volume 1, Miguel de Cervantes | LibriVox volunteers | https://archive.org/details/don_quijote_vol1_0706_librivox |
 | Spanish | Las Fábulas de Esopo, vol. 02, Aesop | LibriVox volunteers | https://archive.org/details/fabulas_esopo_02_librivox |
