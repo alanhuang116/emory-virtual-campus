@@ -13,3 +13,6 @@ export const cos = (x: number): number => sin(x + Math.PI / 2);
 export const cosOf = (x: number, s: number): number => { const c = Math.sqrt(Math.max(0, 1 - s * s)); return Math.round(x * 0.3183098861837907) & 1 ? -c : c; };
 /** Share of the way made in a step of the length x (time by rate) toward a goal, 1 − e^−x; never too far, whatever the frame rate. */
 export const ease1 = (x: number): number => 1 - 1 / (1 + x * (1 + x * (0.48 + x * 0.235)));
+/** Pauses for work that happens while the visitor walks: goes on at once until `ms` are used up, then with the next picture; `next` waits for it in any case. */
+export type Pause = (next?: boolean) => Promise<void> | undefined;
+export function slices(ms = 2.5): Pause { let t = performance.now(); return (next = false) => (!next && performance.now() - t < ms ? undefined : new Promise<void>((ok) => { requestAnimationFrame(() => setTimeout(() => { t = performance.now(); ok(); })); })); }

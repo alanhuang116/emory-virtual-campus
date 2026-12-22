@@ -68,6 +68,7 @@ def main():
     L = {k: 0.0 for k in kinds}
     for a, b, w, k in E: L[kinds[k]] += math.dist(nodes[a], nodes[b])
     print("nav nodes", len(nodes), "edges", len(E), {k: round(v) for k, v in L.items()}, "kB", os.path.getsize(os.path.join(OUT, "nav.json")) // 1000)
+    print("now run: node tools/geo/cut_paths.mjs   (takes out what runs into walls; it needs the finished buildings)")
     # ---- map
     big = box(CORE[0] - 180, CORE[1] - 180, CORE[2] + 180, CORE[3] + 180); M = dict(buildings=[], areas=[], paths=[])
     for b in B:

@@ -1,3 +1,4 @@
+import type { Pause } from './num.ts';
 import { C, CHANNELS, type Pose, type SquirrelRig } from './rig.ts';
 
 /**
@@ -42,10 +43,10 @@ export const CLING = pose(null, { p: [0, 36, -44], pp: [5, 0, 0], s1: [-3, 0, 0]
 /** Head down on the trunk: hind feet turned round and hooked in above, head lifted off the bark. */
 export const HANG = pose(CLING, { p: [0, 36, -30], pp: [6, 0, 0], s1: [4, 0, 0], s2: [10, 0, 0], n: [34, 0], h: [50, 0, 0], lh: [43, 8, 66], rh: [-45, 8, 80], lf: [53, 10, -112], rf: [-50, 10, -98], lfr: [0, 152, 0], rfr: [0, 152, 0], t: [2, 2, 0, -2, -2, 0, 2] });
 
-const all: Clip[] = [];
+const all: Clip[] = []; let owed: (() => void)[] | null = null;
 /** Samples f at `fps`; loops are closed by construction of f. */
 function clip(name: string, dur: number, loop: boolean, f: (t: number, q: Pose) => void, stride = 0, fps = 30): void {
-  const frames = Math.max(2, Math.round(dur * fps) + 1), data = new Float32Array(frames * CHANNELS); for (let i = 0; i < frames; i++) f((i / (frames - 1)) * dur, data.subarray(i * CHANNELS, (i + 1) * CHANNELS)); all.push({ name, dur, loop, frames, data, stride });
+  const frames = Math.max(2, Math.round(dur * fps) + 1), data = new Float32Array(frames * CHANNELS), fill = (): void => { for (let i = 0; i < frames; i++) f((i / (frames - 1)) * dur, data.subarray(i * CHANNELS, (i + 1) * CHANNELS)); }; if (owed) owed.push(fill); else fill(); all.push({ name, dur, loop, frames, data, stride });
 }
 const add = (q: Pose, c: number, v: number): void => { q[c] += v; };
 /** Bends the tail as a travelling wave, amplitude in degrees. */
@@ -82,6 +83,8 @@ function gait(name: string, g: Gait): void {
 }
 const pair = (on: number, off: number, mid: number, x: number, lift: number, lag: number): [Step, Step] => [{ on, off, mid, x, lift }, { on: on + lag, off: off + lag, mid: mid + lag * 40, x, lift }];
 
+/** The same while the campus is running: a few clips per picture. */
+export async function compileSlowly(rig: SquirrelRig, pause: Pause): Promise<Record<string, Clip>> { const jobs: (() => void)[] = (owed = []), out = compile(rig); owed = null; for (const j of jobs) { await pause(); j(); } return out; }
 export function compile(rig: SquirrelRig): Record<string, Clip> {
   all.length = 0; const M = new Float64Array(3);
   /** Hands up to the mouth: where the wrists go so that the acorn sits `out` mm in front of the teeth. */

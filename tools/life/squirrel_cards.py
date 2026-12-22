@@ -26,7 +26,7 @@ def tail_ramps(rng, n):
     """Tail hair: brown root, black band, pale tip on two hairs of three; the width of the bands varies."""
     S, K = [], []
     for i in range(n):
-        a = rng.uniform(.18, .42); b = a + rng.uniform(.05, .10); c = rng.uniform(.58, .78); e = c + rng.uniform(.03, .07); br = mixc(C(.20, .125, .062), C(.30, .205, .115), rng.random()) * rng.uniform(.75, 1.25); w = mixc(C(.55, .53, .48), C(.80, .78, .74), rng.random()) if i % 4 else mixc(C(.24, .17, .10), C(.36, .28, .19), rng.random()); S.append([0, a * .4, a, b, c, e, 1]); K.append([br * .30, br * .75, br, INK * 1.4, INK * 1.4, w, w])
+        a = rng.uniform(.18, .42); b = a + rng.uniform(.05, .10); c = rng.uniform(.58, .78); e = c + rng.uniform(.03, .07); br = mixc(C(.20, .125, .062), C(.30, .205, .115), rng.random()) * rng.uniform(.75, 1.25); w = mixc(C(.40, .38, .34), C(.62, .60, .56), rng.random()) if i % 4 else mixc(C(.24, .17, .10), C(.36, .28, .19), rng.random()); S.append([0, a * .4, a, b, c, e, 1]); K.append([br * .30, br * .75, br, INK * 1.4, INK * 1.4, w, w])
     return np.array(S), np.array(K)
 
 def tress(rng, w, h, n, reach, sigma, curl, pts=9):

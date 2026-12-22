@@ -3,8 +3,8 @@ import type { MeshBVH } from 'three-mesh-bvh';
 import type { GameContext, QualitySettings } from '../../core/types.ts';
 import { EM_PARS, G } from '../../render/globals.ts';
 import { LAWN_ALBEDO, LAWN_GLSL, lawnBlades } from '../lawn.ts';
-import { startPass } from './pool.ts';
-import { litUniforms, TRAIL } from './shaders.ts';
+import { Hold, startPass } from './pool.ts';
+import { GUARD, litUniforms, TRAIL } from './shaders.ts';
 import { SWAY_GLSL, sway } from './sway.ts';
 
 /**
@@ -25,6 +25,8 @@ const CAPTURE_VERT = /* glsl */ `
 uniform vec4 uWin; in vec4 aMat; in vec4 aMix; out vec4 vMat, vMix; out vec3 vW;
 void main() { vMat = aMat; vMix = aMix; vW = position; gl_Position = vec4( ( position.xz - uWin.xy ) * uWin.z * 2.0 - 1.0, 0.0, 1.0 ); }`;
 const FLAT_VERT = /* glsl */ `uniform vec4 uWin; out vec4 vMat, vMix; out vec3 vW; void main() { vMat = vec4( 0.0 ); vMix = vec4( 1.0, 0.0, 0.0, 0.0 ); vW = vec3( uWin.x, 0.0, uWin.y ) + vec3( position.x * 0.5 + 0.5, 0.0, position.y * 0.5 + 0.5 ) / uWin.z; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`;
+/** Heights alone, drawn first: the map then sees where the ground jumps between two texels. The second number says that there is ground at all. */
+const HEIGHT_FRAG = 'uniform vec4 uWin; in vec3 vW; out vec4 o; void main() { o = vec4( vW.y - uWin.w, 1.0, 0.0, 1.0 ); }';
 /**
  * a: height above the base, share of grass, metres to the edge, sky visibility
  * b: square root of the lawn colour / 2, share of dry blades      c: height of the turf / 2.5, clover, fallen leaves, weeds      d: slope of the soft bumps, coarse grass, sports turf
@@ -32,18 +34,23 @@ const FLAT_VERT = /* glsl */ `uniform vec4 uWin; out vec4 vMat, vMix; out vec3 v
  */
 const CAPTURE_FRAG = /* glsl */ `
 #include <common>
-uniform vec4 uWin; uniform sampler2D tNoise, tMacro; in vec4 vMat, vMix; in vec3 vW;
+uniform vec4 uWin; uniform sampler2D tNoise, tMacro; uniform highp sampler2D tHeight; in vec4 vMat, vMix; in vec3 vW;
 layout( location = 0 ) out vec4 o0; layout( location = 1 ) out vec4 o1; layout( location = 2 ) out vec4 o2; layout( location = 3 ) out vec4 o3; layout( location = 4 ) out vec4 o4;
 ${EM_PARS} ${LAWN_GLSL}
 vec4 grNoise( vec2 p, float metres ) { return textureLod( tNoise, p / metres, 0.0 ); }
+float beside( int x, int y, float h ) { vec2 q = texelFetch( tHeight, clamp( ivec2( gl_FragCoord.xy ) + ivec2( x, y ), ivec2( 0 ), textureSize( tHeight, 0 ) - 1 ), 0 ).rg; return q.g > 0.5 ? q.r : h; }
 void main() {
+	float h0 = vW.y - uWin.w, hl = beside( - 1, 0, h0 ), hr = beside( 1, 0, h0 ), hd = beside( 0, - 1, h0 ), hu = beside( 0, 1, h0 ), bend = max( abs( hl + hr - 2.0 * h0 ), abs( hd + hu - 2.0 * h0 ) ), jump = max( max( abs( hl - h0 ), abs( hr - h0 ) ), max( abs( hd - h0 ), abs( hu - h0 ) ) ), level = 1.0 - max( smoothstep( 0.07, 0.15, bend ), smoothstep( 0.14, 0.22, jump ) ); vec2 hill = vec2( hr - hl, hu - hd ) * 0.5 * float( textureSize( tHeight, 0 ).x ) * uWin.z;
 	vec2 xz = vW.xz; vec4 slow = grNoise( xz, 61.0 ), fine = grNoise( xz, 7.3 ), clouds = vec4( slow.rg, fine.rg ), more = lawnMore( xz ), k = lawnKinds( xz, clouds, more ); float edge = vMix.x * 2.55, cool = lawnCool( xz ), sport = vMat.z / 255.0; int code = int( vMat.x + 0.5 ) % 32; bool lawn = code == 0, paved = code > 0 && code != 6 && code < 11 || code > 13;
 	float forest = lawn ? smoothstep( 0.42, 0.66, vMix.y + ( clouds.y - 0.5 ) * 0.35 ) : 0.0, bare = lawnBare( xz, vMix.z, edge, clouds ), grass = lawn && vMat.x < 31.5 ? ( 1.0 - forest ) * ( 1.0 - bare ) : 0.0; k *= 1.0 - sport;
 	grass *= mix( 1.0, 0.55 + 0.45 * smoothstep( 0.30, 0.62, fine.g * 0.6 + more.g * 0.4 ), ( 1.0 - cool ) * max( smoothstep( 0.10, 0.40, vMix.y ), k.z ) ); // thin under trees and on dry spots
+	// snow as the ground has it (grWinter in terrain/shader.ts): where it covers the tips of the turf, no blade stands
+	float flakes = uEmWeather.z * 1.18 * smoothstep( 0.35, 0.90, inversesqrt( 1.0 + dot( hill, hill ) ) ); if ( flakes > 0.01 ) { flakes *= emOpen( emVisCoeffs( vW + vec3( 0.0, 0.6, 0.0 ) ) ); grass *= 1.0 - 0.996 * smoothstep( 0.02, 0.34, flakes * mix( 1.9, 0.60, vMix.z * 0.6 ) - 0.28 - ( fine.r * 0.36 + fine.g * 0.26 + textureLod( tNoise, xz / 1.9, 1.94 ).g * 0.18 + slow.g * 0.20 - 0.5 ) * 1.6 ); }
+	grass *= level; k *= level;
 	vec3 tone = lawnTone( xz, clouds ) * textureLod( tMacro, ( xz + vec2( 620.0, 960.0 ) ) / 1440.0, 0.0 ).rgb * 2.0; vec4 vis = emVisCoeffs( vW + vec3( 0.0, 0.3, 0.0 ) );
 	float high = mix( 0.72, 1.30, smoothstep( 0.25, 0.75, more.g * 0.55 + fine.r * 0.45 ) ) * mix( 1.0, 1.06, cool ) * ( 1.0 + 0.22 * k.x - 0.20 * k.z ) * mix( 1.0, 0.48, sport );
 	o0 = vec4( vW.y - uWin.w, grass, edge, clamp( vis.x + vis.z, 0.0, 1.0 ) ); o1 = vec4( sqrt( clamp( tone * 0.25, 0.0, 1.0 ) ), clamp( 0.05 + 0.16 * k.z + ( uEmSeason.w * 0.75 + uEmSeason.z * 0.30 ) * ( 0.5 + clouds.w ) * ( 1.0 - 0.6 * cool ), 0.0, 1.0 ) );
-	o2 = vec4( high / 2.5, k.y, min( lawnDrop( xz, vMix.y, clouds, forest ).a * lawnGather( edge, ( int( vMat.w + 0.5 ) & 2 ) != 0, code == 4 || code == 5 || code == 14, paved ), 0.9 ), k.w ); o4 = vec4( code == 6 && vMat.z < 127.5, code == 6 && vMat.z > 127.5, forest, paved ); o3 = vec4( 0.5 + ( slow.ba - 0.5 ) * 0.42 + ( fine.ba - 0.5 ) * 0.58, k.x, sport );
+	o2 = vec4( high / 2.5, k.y, min( lawnDrop( xz, vMix.y, clouds, forest ).a * lawnGather( edge, ( int( vMat.w + 0.5 ) & 2 ) != 0, code == 4 || code == 5 || code == 14, paved ), 0.9 ) * level, k.w ); o4 = vec4( vec3( code == 6 && vMat.z < 127.5, code == 6 && vMat.z > 127.5, forest ) * level, paved ); o3 = vec4( 0.5 + ( slow.ba - 0.5 ) * 0.42 + ( fine.ba - 0.5 ) * 0.58, k.x, sport );
 }`;
 /** Trunks, posts and walls: the mower does not reach the last centimetres, and leaves come to rest there. Drawn over the map with MAX, so everything else must stay below what is there. */
 const STAND_VERT = /* glsl */ `
@@ -64,40 +71,42 @@ export class GroundWindow {
   readonly uWin = { value: new THREE.Vector4(0, 0, 1, 0) }; readonly maps = [0, 1, 2, 3, 4].map(() => ({ value: null as THREE.Texture | null })); size = 60;
   private rt: THREE.WebGLRenderTarget | null = null; private cam = new THREE.OrthographicCamera(); private ground: THREE.BatchedMesh | null = null; private mat: THREE.ShaderMaterial; private stage = new THREE.Scene(); private flat: THREE.Mesh; private stands: THREE.Mesh; private segs = new THREE.InstancedBufferAttribute(new Float32Array(4 * 3000), 4); private radii = new THREE.InstancedBufferAttribute(new Float32Array(3000), 1);
   private clear = new THREE.Color(); private at = new THREE.Vector2(1e9, 0); private tiles = -1; private age = 0; private grey: THREE.DataTexture; private season = new THREE.Vector4(-1); private noise: THREE.Texture | null = null; private solid: unknown = null;
+  private pre: THREE.WebGLRenderTarget | null = null; private heights: THREE.ShaderMaterial; private snow = 0;
   constructor(private ctx: GameContext) {
-    this.grey = new THREE.DataTexture(new Uint8Array([112, 128, 128, 128]), 1, 1); this.grey.needsUpdate = true; const uniforms = { ...G, ...lawnBlades, uWin: this.uWin, tNoise: { value: this.grey as THREE.Texture }, tMacro: { value: this.grey as THREE.Texture } };
-    const o = { glslVersion: THREE.GLSL3, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, side: THREE.DoubleSide } as const; this.mat = new THREE.ShaderMaterial({ name: 'turf-map', vertexShader: CAPTURE_VERT, fragmentShader: CAPTURE_FRAG, ...o });
+    this.grey = new THREE.DataTexture(new Uint8Array([112, 128, 128, 128]), 1, 1); this.grey.needsUpdate = true; const uniforms = { ...G, ...lawnBlades, uWin: this.uWin, tNoise: { value: this.grey as THREE.Texture }, tMacro: { value: this.grey as THREE.Texture }, tHeight: { value: null as THREE.Texture | null } };
+    const o = { glslVersion: THREE.GLSL3, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, side: THREE.DoubleSide } as const; this.mat = new THREE.ShaderMaterial({ name: 'turf-map', vertexShader: CAPTURE_VERT, fragmentShader: CAPTURE_FRAG, ...o }); this.heights = new THREE.ShaderMaterial({ name: 'turf-map-height', vertexShader: CAPTURE_VERT, fragmentShader: HEIGHT_FRAG, ...o });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.flat = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'turf-map-flat', vertexShader: FLAT_VERT, fragmentShader: CAPTURE_FRAG, ...o }));
     const s = new THREE.InstancedBufferGeometry(); s.setAttribute('aAt', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 2)); s.setAttribute('aSeg', this.segs); s.setAttribute('aR', this.radii); s.setIndex([0, 1, 2, 2, 1, 3]);
     this.stands = new THREE.Mesh(s, new THREE.ShaderMaterial({ name: 'turf-map-stands', glslVersion: THREE.GLSL3, vertexShader: STAND_VERT, fragmentShader: STAND_FRAG, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
     for (const m of [this.flat, this.stands]) { m.frustumCulled = false; m.layers.set(LAYER); } this.cam.layers.set(LAYER); this.stage.matrixWorldAutoUpdate = false;
   }
   resize(r: Reach): void {
-    this.rt?.dispose(); this.size = r.window; const t = (this.rt = new THREE.WebGLRenderTarget(r.texels, r.texels, { count: 5, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false, colorSpace: THREE.NoColorSpace }));
+    this.rt?.dispose(); this.pre?.dispose(); this.size = r.window; this.pre = new THREE.WebGLRenderTarget(r.texels, r.texels, { type: THREE.HalfFloatType, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: false, colorSpace: THREE.NoColorSpace }); this.mat.uniforms.tHeight.value = this.pre.texture; const t = (this.rt = new THREE.WebGLRenderTarget(r.texels, r.texels, { count: 5, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false, colorSpace: THREE.NoColorSpace }));
     t.textures[0].type = THREE.HalfFloatType; t.textures.forEach((x, i) => { this.maps[i].value = x; }); this.refresh();
   }
   /** Start the programs, see GameSystem.compile. The ground mesh gets its own one, because it is a batch. */
   compile(): void {
-    if (!this.rt) return; const { ctx, stage } = this, m = (this.ground ??= (ctx.scene.getObjectByName('ground-near') as THREE.BatchedMesh | undefined) ?? null), was = m?.material, go = (o: THREE.Object3D): void => { stage.children.length = 0; stage.children.push(o); startPass(ctx.renderer, this.rt, stage, this.cam); stage.children.length = 0; };
-    if (m) { m.material = this.mat; go(m); m.material = was!; } else go(this.flat); go(this.stands);
+    if (!this.rt) return; const { ctx, stage } = this, m = (this.ground ??= (ctx.scene.getObjectByName('ground-near') as THREE.BatchedMesh | undefined) ?? null), was = m?.material, go = (o: THREE.Object3D, to = this.rt): void => { stage.children.length = 0; stage.children.push(o); startPass(ctx.renderer, to, stage, this.cam); stage.children.length = 0; };
+    if (m) { m.material = this.heights; go(m, this.pre); m.material = this.mat; go(m); m.material = was!; } else go(this.flat); go(this.stands);
   }
   /** Draw the map again when the player has left its middle, the ground tiles have changed or the season has. */
   update(x: number, z: number, radius: number): void {
     const { ctx } = this, w = ctx.world as unknown as Standing; this.ground ??= (ctx.scene.getObjectByName('ground-near') as THREE.BatchedMesh | undefined) ?? null; const m = this.ground, t = m?.userData.textures as { noise?: THREE.Texture; macro?: THREE.Texture } | undefined, s = G.uEmSeason.value, o = this.season;
     if (m && this.age++ % 12 === 0) { let sig = 0; for (let i = 0, n = m.instanceCount; i < n; i++) if (m.getVisibleAt(i)) sig = (sig * 31 + i + 1) % 1000003; if (sig !== this.tiles) { this.tiles = sig; this.refresh(); } }
     if ((t?.noise ?? null) !== this.noise || (w.solid ?? null) !== this.solid) { this.noise = t?.noise ?? null; this.solid = w.solid ?? null; this.refresh(); }
-    if (Math.max(Math.abs(x - this.at.x), Math.abs(z - this.at.y)) < this.size / 2 - radius && Math.abs(s.x - o.x) + Math.abs(s.z - o.z) + Math.abs(s.w - o.w) < 0.03) return;
-    o.copy(s); const cx = Math.round(x / 4) * 4, cz = Math.round(z / 4) * 4, h = this.size / 2, y = m ? w.groundHeight(cx, cz) : 0; this.at.set(cx, cz); this.uWin.value.set(cx - h, cz - h, 1 / this.size, y); this.mat.uniforms.tNoise.value = t?.noise ?? this.grey; this.mat.uniforms.tMacro.value = t?.macro ?? this.grey;
-    const r = ctx.renderer, target = r.getRenderTarget(), auto = r.autoClear, alpha = r.getClearAlpha(), c = this.cam; r.getClearColor(this.clear); r.setClearColor(0, 0); r.autoClear = true; r.setRenderTarget(this.rt); c.left = -h; c.right = h; c.top = h; c.bottom = -h; c.near = 1; c.far = 800; c.position.set(cx, y + 400, cz); c.up.set(0, 0, -1); c.lookAt(cx, y, cz); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    if (Math.max(Math.abs(x - this.at.x), Math.abs(z - this.at.y)) < this.size / 2 - radius && Math.abs(s.x - o.x) + Math.abs(s.z - o.z) + Math.abs(s.w - o.w) < 0.03 && Math.abs(G.uEmWeather.value.z - this.snow) < 0.04) return;
+    o.copy(s); this.snow = G.uEmWeather.value.z; const cx = Math.round(x / 4) * 4, cz = Math.round(z / 4) * 4, h = this.size / 2, y = m ? w.groundHeight(cx, cz) : 0; this.at.set(cx, cz); this.uWin.value.set(cx - h, cz - h, 1 / this.size, y); this.mat.uniforms.tNoise.value = t?.noise ?? this.grey; this.mat.uniforms.tMacro.value = t?.macro ?? this.grey;
+    const r = ctx.renderer, target = r.getRenderTarget(), auto = r.autoClear, alpha = r.getClearAlpha(), c = this.cam; r.getClearColor(this.clear); r.setClearColor(0, 0); c.left = -h; c.right = h; c.top = h; c.bottom = -h; c.near = 1; c.far = 800; c.position.set(cx, y + 400, cz); c.up.set(0, 0, -1); c.lookAt(cx, y, cz); c.updateProjectionMatrix(); c.updateMatrixWorld();
     // a private scene that borrows the ground mesh: no lights, no shadow maps, nothing else to walk through
     const show = (mesh: THREE.Mesh, over: THREE.Material | null): void => { this.stage.children.length = 0; this.stage.children.push(mesh); this.stage.overrideMaterial = over; r.render(this.stage, c); this.stage.children.length = 0; r.autoClear = false; };
-    if (m) { m.layers.enable(LAYER); show(m, this.mat); m.layers.disable(LAYER); } else show(this.flat, null); const n = this.collect(w, cx, cz, h); if (n) { (this.stands.geometry as THREE.InstancedBufferGeometry).instanceCount = n; show(this.stands, null); }
+    const to = (rt: THREE.WebGLRenderTarget | null): void => { r.setRenderTarget(rt); r.autoClear = true; };
+    if (m) { m.layers.enable(LAYER); to(this.pre); show(m, this.heights); to(this.rt); show(m, this.mat); m.layers.disable(LAYER); } else { to(this.pre); r.clear(); to(this.rt); show(this.flat, null); } const n = this.collect(w, cx, cz, h); if (n) { (this.stands.geometry as THREE.InstancedBufferGeometry).instanceCount = n; show(this.stands, null); }
     r.setRenderTarget(target); r.setClearColor(this.clear, alpha); r.autoClear = auto;
   }
   /** Posts and the feet of walls within the map. */
   private collect(w: Standing, cx: number, cz: number, h: number): number {
     const S = this.segs.array as Float32Array, R = this.radii.array as Float32Array, max = R.length; let n = 0; const put = (ax: number, az: number, bx: number, bz: number, r: number): void => { if (n < max) { S.set([ax, az, bx, bz], n * 4); R[n++] = r; } }, p = w.post ?? [];
-    for (let i = 0; i < p.length; i += 5) if (Math.abs(p[i] - cx) < h && Math.abs(p[i + 1] - cz) < h && p[i + 3] < w.groundHeight(p[i], p[i + 1]) + 0.3) put(p[i], p[i + 1], p[i], p[i + 1], p[i + 2]);
+    for (let i = 0; i < p.length; i += 5) if (Math.abs(p[i] - cx) < h && Math.abs(p[i + 1] - cz) < h && p[i + 3] < w.groundHeight(p[i], p[i + 1]) + 0.3) put(p[i], p[i + 1], p[i], p[i + 1], p[i + 2] * (p[i + 2] > 0.12 ? 1.22 : 1)); // the feet of trunks are wider than what stops a walker
     const box = new THREE.Box3(new THREE.Vector3(cx - h, -1e3, cz - h), new THREE.Vector3(cx + h, 1e3, cz + h)); (w.solid ?? null)?.shapecast({
       intersectsBounds: (b: THREE.Box3) => b.intersectsBox(box),
       intersectsTriangle: (t: { a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3 }) => { // where the triangle cuts the height of 12 cm above the ground
@@ -107,7 +116,7 @@ export class GroundWindow {
   }
   /** Something has changed: draw the map again with the next frame. */
   refresh(): void { this.at.x = 1e9; }
-  dispose(): void { this.rt?.dispose(); }
+  dispose(): void { this.rt?.dispose(); this.pre?.dispose(); }
 }
 
 /** Sunlight at a small thing on the ground (turfSun), for vertex shaders with lights: true. */
@@ -134,7 +143,7 @@ float turfSun( vec3 wp ) {
 	return s;
 }
 `;
-export const HASH = /* glsl */ `
+export const HASH = /* glsl */ `${GUARD}
 uvec3 pcg( uvec3 v ) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
 #define LOW( h ) ( vec3( h & 65535u ) / 65535.0 )
 #define HIGH( h ) ( vec3( h >> 16u ) / 65535.0 )
@@ -157,13 +166,13 @@ void main() {
 	vec4 mc = textureLod( tMapC, ( home - uWin.xy ) * uWin.z, 0.0 ); bool rosette = w.z < mc.w * 0.34 && nth < 7, loose = ! rosette && q.y < 0.36; if ( loose ) at = ( vec2( cell ) + r.yz ) * ${S0}; if ( rosette ) at = home + way * 0.008;
 	vec2 m = ( at - uWin.xy ) * uWin.z; vec4 ma = textureLod( tMapA, m, 0.0 ); vec3 p = vec3( at.x, uWin.w + ma.x, at.y );
 	// ---- how much of it: fewer with the distance, at bare spots and along the edge of a walk
-	float d = distance( p, uEye.xyz ), rank = ( float( i ) + q.z ) / ${RANKS}.0, lim = uTurf.y * min( 1.0, pow( uTurf.z / d, 1.4 ) ) * ma.y * ( 1.0 - 0.88 * smoothstep( 0.25, 0.85, uEmWeather.z ) ) * ( 1.0 - 0.75 * mc.z * mc.z );
+	float d = distance( p, uEye.xyz ), rank = ( float( i ) + q.z ) / ${RANKS}.0, lim = uTurf.y * min( 1.0, pow( uTurf.z / d, 1.4 ) ) * ma.y * ( 1.0 - 0.75 * mc.z * mc.z );
 	float s = clamp( ( lim - rank ) / ( 0.30 * lim + 1e-6 ), 0.0, 1.0 ) * ( 1.0 - smoothstep( uTurf.x * ( 0.50 + 0.30 * r.z ), uTurf.x * ( 0.70 + 0.30 * r.z ), d ) ) * smoothstep( 0.012, 0.045, ma.z + ( q.x - 0.5 ) * 0.05 ); vCol = vec4( 0.0 );
 	if ( s <= 0.03 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
 	mc = textureLod( tMapC, m, 0.0 ); vec4 mb = textureLod( tMapB, m, 0.0 ), md = textureLod( tMapD, m, 0.0 ); vec2 bump = ( md.xy - 0.5 ) * 0.38;
 	float bloom = clamp( uEmSeason.x * 1.3 + uEmSeason.y * 0.7, 0.0, 1.0 ), snow = uEmWeather.z, border = 1.0 - smoothstep( 0.03, 0.16, ma.z ), stand = uTurf.w * mc.x * 2.5, edge = max( 0.0, mc.x * 2.5 - 1.5 );
 	bool clover = ! rosette && k.x < mc.y * 0.92, head = clover && i % 23 == 5 && k.y < bloom, gold = rosette && nth == 6 && u.z < 0.42 * bloom, coarse = ! clover && ! rosette && w.x < 0.05 + 0.22 * md.z;
-	float H = stand * ( 0.60 + 0.62 * r.z ) * ( 0.78 + 0.46 * u.z ) * ( 1.0 + border * ( 0.15 + 0.8 * q.x * q.x ) ) * ( coarse ? 1.35 : 1.0 ) * ( rosette ? 1.35 : 1.0 ); H = min( H, stand * 1.9 ) * ( 0.35 + 0.65 * s ) * ( 1.0 - 0.72 * snow );
+	float H = stand * ( 0.60 + 0.62 * r.z ) * ( 0.78 + 0.46 * u.z ) * ( 1.0 + border * ( 0.15 + 0.8 * q.x * q.x ) ) * ( coarse ? 1.35 : 1.0 ) * ( rosette ? 1.35 : 1.0 ); H = min( H, stand * 1.9 ) * ( 0.35 + 0.65 * s ) * ( 1.0 - 0.30 * snow );
 	// ---- posture: tufts open outward, neighbours lean the same way, the mower leaves every second band lying the other way
 	float sport = md.w, band = sin( dot( p.xz, vec2( - 0.581, - 0.814 ) ) * 2.1 ); band /= sqrt( 0.10 + band * band ); vec2 lie = ( loose ? way : way * 0.75 + ( w.xy - 0.5 ) * 1.3 ) + ( md.xy - 0.5 ) * 3.2 + vec2( 0.814, - 0.581 ) * band * 0.22; lie /= max( length( lie ), 1e-3 );
 	float lean = ( 0.24 + 1.15 * q.x * q.x + 0.20 * border ) * mix( 1.0, 0.6, sport ); if ( rosette ) { lean = 1.9; lie = vec2( cos( float( nth ) * 1.05 + phi * 0.12 ), sin( float( nth ) * 1.05 + phi * 0.12 ) ); }
@@ -195,13 +204,13 @@ void main() {
 
 	// ---- light: near by from the blade itself, far away from the ground it stands on
 	vec3 L = uEmSunDir, up3 = normalize( vec3( - bump.x, 1.0, - bump.y ) ); float deep = max( 1.0 - y / ( stand * 1.12 ), 0.0 ), sun = turfSun( P + L * 0.03 + vec3( q.x - 0.5, 0.0, q.y - 0.5 ) * 0.05 ) * emCloudShadow( p ), far1 = flower ? 0.0 : smoothstep( 2.5, 12.0, d );
-	float wet = uEmWeather.x * smoothstep( 0.3, 0.8, ma.w ), fresh = 1.0 - 0.16 * wet, white = min( snow * ( 0.35 + 0.9 * ( clover ? 0.4 : v ) ), 0.92 ); vec3 own = alb / max( lawn, 1e-3 ); alb = mix( alb * fresh, vec3( 0.80, 0.83, 0.88 ), white );
+	float wet = uEmWeather.x * smoothstep( 0.3, 0.8, ma.w ), fresh = 1.0 - 0.16 * wet, white = snow * 0.07 * ( clover ? 0.6 : v ); vec3 own = alb / max( lawn, 1e-3 ); alb = mix( alb * fresh, vec3( 0.80, 0.83, 0.88 ), white );
 	float nl = dot( n, L ), through = exp( - deep * 1.35 / ( 0.32 + L.y ) ), open = ma.w * mix( 1.0, 0.24, deep ), lit = max( nl, 0.0 ) * 0.86 + 0.10, thro = max( - nl, 0.0 ) * 0.92 + 0.05; vec3 E = uEmSunColor * sun, sky = emAmbientIrradiance( p, up3, vec4( 0.5 * ma.w, 0.0, 0.5 * ma.w, 0.0 ) ) + emLampIrradiance( p );
 	vec3 near = alb * RECIPROCAL_PI * ( E * through * ( lit + thro * vec3( 1.22, 1.20, 0.50 ) * ( 1.0 - 0.8 * snow ) ) + sky * open * 1.05 ) * ( flower ? 0.62 : uGain.x );
-	vec3 Hh = normalize( L + V ); float shine = pow( max( dot( n, Hh ), 0.0 ), mix( 22.0, 60.0, wet ) ) * ( 0.05 + 0.95 * pow( 1.0 - max( dot( V, Hh ), 0.0 ), 5.0 ) ) * mix( 1.0, 3.2, wet ) * smoothstep( 0.25, 0.8, v ); near += E * through * shine * 0.9 + sky * RECIPROCAL_PI * open * ( 0.018 + 0.10 * pow( 1.0 - max( dot( n, V ), 0.0 ), 5.0 ) ) * ( 1.0 + 1.5 * wet ) * v;
+	vec3 Hh = HALFWAY( L, V ); float shine = pow( max( dot( n, Hh ), 0.0 ), mix( 22.0, 60.0, wet ) ) * ( 0.05 + 0.95 * pow( GRAZING( dot( V, Hh ) ), 5.0 ) ) * mix( 1.0, 3.2, wet ) * smoothstep( 0.25, 0.8, v ); near += E * through * shine * 0.9 + sky * RECIPROCAL_PI * open * ( 0.018 + 0.10 * pow( GRAZING( dot( n, V ) ), 5.0 ) ) * ( 1.0 + 1.5 * wet ) * v;
 	float gain = 1.0 + uLawnBlades.y * ( 1.0 - lawnCover( d ) ), streak = 0.58 + ${rows > 2 ? '0.80' : '1.26'} * v; vec3 all = mix( lawn * fresh, vec3( 0.80, 0.83, 0.88 ), white ) * mix( vec3( 1.0 ), own, 0.85 * ( 1.0 - white ) );
 	vec3 far = ( all * lawnView( - V ) * RECIPROCAL_PI * ( E * max( dot( up3, L ), 0.0 ) + sky * ma.w ) * gain + ( sky * ma.w * 0.040 + E * max( L.y, 0.0 ) * 0.012 ) * RECIPROCAL_PI ) * mix( 1.0, streak, 0.9 ) * uGain.y;
-	vCol = vec4( emAtmosphere( mix( near, far, far1 ), P ), trail( amp, p ) );
+	vCol = vec4( SANE( emAtmosphere( mix( near, far, far1 ), P ) ), trail( amp, p ) );
 }`;
 const BLADE_FRAG = 'in vec4 vCol; void main() { gl_FragColor = vCol; }';
 
@@ -226,32 +235,30 @@ function pyramid(s: { data: Uint8Array; cols: number; rows: number }): Uint8Arra
 
 export class Turf {
   readonly map: GroundWindow; private meshes: BladeMesh[]; private u: Record<string, THREE.IUniform>; private uEye = { value: new THREE.Vector4() }; private uTurf = { value: new THREE.Vector4() }; private uFoot = { value: new THREE.Vector3() }; readonly uGain = { value: new THREE.Vector2(2.6, 1) };
-  private planes = new Float32Array(20); private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4(); private last = new THREE.Matrix4(); private lawn: Uint8Array[] | null = null; private frame = 0; private R = 0; private full = 0; private e = new THREE.Vector3(); /** height of the ground below the camera */ floor = 0; readonly stats = { blades: 0, tris: 0, cells: 0 }; enabled = true;
+  private held = new Hold(0.18, 0.028); private lawn: Uint8Array[] | null = null; private frame = 0; private R = 0; private full = 0; private e = new THREE.Vector3(); /** height of the ground below the camera */ floor = 0; readonly stats = { blades: 0, tris: 0, cells: 0 }; enabled = true;
   constructor(private ctx: GameContext) {
     this.map = new GroundWindow(ctx); const [a, b, c, d] = this.map.maps, u = (this.u = litUniforms({ tMapA: a, tMapB: b, tMapC: c, tMapD: d, uWin: this.map.uWin, uEye: this.uEye, uTurf: this.uTurf, uFoot: this.uFoot, uGain: this.uGain, uMotion: { value: 1 }, uStep: { value: 1 / 60 }, ...lawnBlades })); this.meshes = [new BladeMesh(4, 5000, u), new BladeMesh(3, 14000, u), new BladeMesh(2, 40000, u)]; for (const m of this.meshes) ctx.scene.add(m.mesh); this.setQuality(ctx.quality);
     const s = (ctx.world as unknown as { surface?: { data: Uint8Array; cols: number; rows: number; x0: number; y1: number } }).surface; if (s?.data) this.lawn = pyramid(s);
   }
   setQuality(q: QualitySettings): void {
-    const low = q.tier === 'low' && !q.grass.density; this.R = low ? 8 : q.grass.density > 0 ? q.grass.radius * (q.tier === 'medium' ? 1.3 : 1) : 0; this.full = Math.min(1, (FULL * (low ? 0.4 : Math.pow(q.grass.density, 0.7)) * S0 * S0) / RANKS); this.last.elements[0] = NaN; if (this.R) this.map.resize(REACH[q.tier]); else this.hide();
+    const low = q.tier === 'low' && !q.grass.density; this.R = low ? 8 : q.grass.density > 0 ? q.grass.radius * (q.tier === 'medium' ? 1.3 : 1) : 0; this.full = Math.min(1, (FULL * (low ? 0.4 : Math.pow(q.grass.density, 0.7)) * S0 * S0) / RANKS); this.held.drop(); if (this.R) this.map.resize(REACH[q.tier]); else this.hide();
   }
   /** The ground has new textures. */
   refresh(): void { this.map.refresh(); }
   compile(): void { this.map.compile(); }
-  private hide(): void { for (const m of this.meshes) { m.n = 0; m.flush(); } lawnBlades.uLawnBlades.value.x = 0; this.last.elements[0] = NaN; }
-  private inside(x: number, y: number, z: number, r: number): boolean { const p = this.planes; for (let i = 0; i < 20; i += 4) if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -r) return false; return true; }
+  private hide(): void { for (const m of this.meshes) { m.n = 0; m.flush(); } lawnBlades.uLawnBlades.value.x = 0; this.held.drop(); }
 
   update(camera: THREE.PerspectiveCamera, foot: THREE.Vector3): void {
     this.frame++; if (!this.R || !this.enabled) { if (this.meshes[2].n) this.hide(); return; } camera.updateMatrixWorld(); const e = this.e.setFromMatrixPosition(camera.matrixWorld), pix = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, this.ctx.renderer.domElement.height); this.floor = this.ctx.world.groundHeight(e.x, e.z); const up = e.y - this.floor;
     if (up > this.R || this.frame < 2) { this.hide(); return; } this.map.update(e.x, e.z, this.R); this.uEye.value.set(e.x, e.y, e.z, pix); this.uTurf.value.set(this.R, this.full, NEAR, HEIGHT); this.uFoot.value.copy(foot); this.u.uMotion.value = sway.motionVectors ? 1 : 0;
     const n0 = (this.full * RANKS) / (S0 * S0); lawnBlades.uLawnBlades.value.set(this.R, 0.6, Math.max(0.1, up), 0); lawnBlades.uLawnStand.value.set(n0 * HEIGHT * HALF * 1.6, n0 * HEIGHT * 0.6 * pix * NEAR ** 1.4 * 0.7);
-    this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); if (this.pv.equals(this.last)) return; this.last.copy(this.pv); // the picture stands still, so do the cells
-    this.frustum.setFromProjectionMatrix(this.pv); for (let i = 0, k = 0; i < 6; i++) { if (i === 4) continue; const p = this.frustum.planes[i]; this.planes[k++] = p.normal.x; this.planes[k++] = p.normal.y; this.planes[k++] = p.normal.z; this.planes[k++] = p.constant; }
-    for (const m of this.meshes) m.n = 0; const s = S0 * 2 ** (LEVELS - 1), R = this.R; let cells = 0; for (let j = Math.floor((e.z - R) / s), j1 = Math.floor((e.z + R) / s); j <= j1; j++) for (let i = Math.floor((e.x - R) / s), i1 = Math.floor((e.x + R) / s); i <= i1; i++) cells += this.visit(LEVELS - 1, i, j); const t = this.stats; t.cells = cells; t.blades = t.tris = 0; for (const m of this.meshes) { m.flush(); t.blades += m.n * BATCH; t.tris += m.n * BATCH * m.tris; }
+    if (!this.held.stale(camera)) return;
+    for (const m of this.meshes) m.n = 0; const s = S0 * 2 ** (LEVELS - 1), R = this.R + this.held.room; let cells = 0; for (let j = Math.floor((e.z - R) / s), j1 = Math.floor((e.z + R) / s); j <= j1; j++) for (let i = Math.floor((e.x - R) / s), i1 = Math.floor((e.x + R) / s); i <= i1; i++) cells += this.visit(LEVELS - 1, i, j); const t = this.stats; t.cells = cells; t.blades = t.tris = 0; for (const m of this.meshes) { m.flush(); t.blades += m.n * BATCH; t.tris += m.n * BATCH * m.tris; }
   }
   private visit(l: number, i: number, j: number): number {
-    const s = S0 * 2 ** l, x = i * s, z = j * s, e = this.e, h = Math.max(0, e.y - this.floor - 0.06), dx = Math.max(x - e.x, 0, e.x - x - s), dz = Math.max(z - e.z, 0, e.z - z - s), d = Math.hypot(dx, dz, h); if (d > this.R) return 0;
+    const s = S0 * 2 ** l, x = i * s, z = j * s, e = this.e, h = Math.max(0, e.y - this.floor - 0.06), dx = Math.max(x - e.x, 0, e.x - x - s), dz = Math.max(z - e.z, 0, e.z - z - s), { held } = this, d = Math.max(0, Math.sqrt(dx * dx + dz * dz + h * h) - held.room); if (d > this.R) return 0;
     if (this.lawn && l > 0) { const n = 2880 >> l, c = i + (1240 >> l), r = j + (1920 >> l); if (c < 0 || r < 0 || c >= n || r >= n) return 0; let any = 0; for (let k = 0; k < 9 && !any; k++) { const a = c + (k % 3) - 1, b = r + ((k / 3) | 0) - 1; if (a >= 0 && b >= 0 && a < n && b < n && this.lawn[l][b * n + a]) any = 1; } if (!any) return 0; }
-    const mx = x + s / 2, mz = z + s / 2; if (!this.inside(mx, l > 1 || Math.abs(mx - e.x) + Math.abs(mz - e.z) > 6 ? this.ctx.world.groundHeight(mx, mz) + 0.03 : this.floor, mz, s * 0.72 + 0.15 + s * 0.12)) return 0;
+    const mx = x + s / 2, mz = z + s / 2; if (held.side(mx, l > 1 || Math.abs(mx - e.x) + Math.abs(mz - e.z) > 6 ? this.ctx.world.groundHeight(mx, mz) + 0.03 : this.floor, mz, s * 0.84 + 0.15 + held.room + (d + s) * held.turn) < 0) return 0;
     if (l > 0 && s > 0.3 * d) return this.visit(l - 1, i * 2, j * 2) + this.visit(l - 1, i * 2 + 1, j * 2) + this.visit(l - 1, i * 2, j * 2 + 1) + this.visit(l - 1, i * 2 + 1, j * 2 + 1);
     const lim = this.full * Math.min(1, (NEAR / Math.max(d, 0.1)) ** 1.4), ranks = Math.min(RANKS, Math.ceil(lim * RANKS)), n = Math.ceil((ranks * 4 ** l) / BATCH), m = this.meshes[d < 1.7 ? 0 : d < 4.6 ? 1 : 2]; for (let b = 0; b < n; b++) m.put(i, j, l, b); return 1;
   }

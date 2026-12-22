@@ -200,7 +200,7 @@ class Gen:
         for d in D:
             if d["kind"] == "main" and d.get("auto"): continue
             self.entrance(dict(d))
-        if not self.done_doors and q["use"] == "plant" and Polygon(self.m["ring"]).area < 90 or not any(r["d"]["kind"] in ("main", "garage") for r in self.done_doors): self.front_door(next((d for d in D if d["kind"] == "main"), None))
+        if q["entrance"] and (not self.done_doors and q["use"] == "plant" and Polygon(self.m["ring"]).area < 90 or not any(r["d"]["kind"] in ("main", "garage") for r in self.done_doors)): self.front_door(next((d for d in D if d["kind"] == "main"), None))
         for f in sorted(self.sides(), key=lambda f: -f.L):  # an emergency exit on every long side that has none
             if q["use"] in ("house", "parking") or not q["exits"] or f.L < 40 or self.seen(f, q["z0"] + 2.5) < 32 or any(e["f"] is f for e in self.done_doors): continue
             self.entrance(dict(kind="exit", side=f.head, at=self.b.campus(f.point(f.L * (.86 if self.rnd("x", f.i) > .5 else .14))).tolist()))

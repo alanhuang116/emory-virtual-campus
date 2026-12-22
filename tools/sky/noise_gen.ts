@@ -2,7 +2,7 @@
 // `node tools/sky/bake_noise.mjs` writes the result to public/assets/sky/noise.bin.gz.  All of it is computed, nothing is traced from pictures.
 import * as THREE from 'three';
 import { colorTarget, passMaterial, type Passes } from '../../src/sky/pass.ts';
-import { CIRRUS_SIZE, DETAIL_SIZE, SHAPE_SIZE, WEATHER_SIZE } from '../../src/sky/noise.ts';
+import { CIRRUS_SIZE, DETAIL_SIZE, NOISE_STEP, SHAPE_SIZE, WEATHER_SIZE } from '../../src/sky/noise.ts';
 
 const HASH = /* glsl */ `
 uvec3 pcg( uvec3 v ) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
@@ -89,7 +89,7 @@ export function packNoise(r: THREE.WebGLRenderer, n: NoiseTargets): Uint8Array {
     for (let z = 0, i = 0; z < depth; z++) for (let y = 0; y < s; y++) for (let x = 0; x < s; x++, i++) o[i] = (v(x, y, z) - v(x - 1, y, z) - v(x, y - 1, z) - v(x, y, z - 1) + v(x - 1, y - 1, z) + v(x - 1, y, z - 1) + v(x, y - 1, z - 1) - v(x - 1, y - 1, z - 1)) & 255; parts.push(o);
   };
   const gl = r.getContext() as WebGL2RenderingContext;
-  for (const t of [n.shape, n.detail]) { const s = t.width, all = new Uint8Array(s * s * s * 4); for (let z = 0; z < s; z++) { r.setRenderTarget(t, z); gl.readPixels(0, 0, s, s, gl.RGBA, gl.UNSIGNED_BYTE, all, z * s * s * 4); } r.setRenderTarget(null); plane(all, s, s, 4, 0); }
+  for (const t of [n.shape, n.detail]) { const s = t.width, all = new Uint8Array(s * s * s * 4); for (let z = 0; z < s; z++) { r.setRenderTarget(t, z); gl.readPixels(0, 0, s, s, gl.RGBA, gl.UNSIGNED_BYTE, all, z * s * s * 4); } r.setRenderTarget(null); for (let i = 0; i < all.length; i += 4) all[i] = Math.round(all[i] / NOISE_STEP); plane(all, s, s, 4, 0); }
   for (const [t, channels] of [[n.weather, 4], [n.cirrus, 3]] as const) { const s = t.width, b = new Uint8Array(s * s * 4); r.readRenderTargetPixels(t, 0, 0, s, s, b); for (let c = 0; c < channels; c++) plane(b, s, 1, 4, c); }
   const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out;
 }

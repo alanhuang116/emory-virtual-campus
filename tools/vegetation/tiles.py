@@ -106,6 +106,19 @@ def T_beech(t, v):
 def T_magnolia(t, v):
     for b, l in branchlets(t, 0.82, 8, (0.30, 0.48), (42, 64), r=0.008, planar=0.35, up=0.2, sub=1):
         t.foliate(b, 12 if l < 1 else 14, S['laurel'], (0.17, 0.235), (38, 78), 0.018, 'rosette', droop=2, roll=20, tilt=22, flat=0.35, curl=0.10, fold=0.30, width=1.15)
+def magnolia_flower(t, c, n):
+    """Open bowl of nine broad petals round a green cone, 20 to 23 cm wide, facing n."""
+    n = unit(n); e = unit(np.cross(n, [0.3, 0.9, 0.2])); g = np.cross(n, e); a0 = t.u(0, 6.28)
+    for ring, (R, rise, cup) in enumerate(((0.120, 0.16, -0.42), (0.114, 0.48, -0.58), (0.092, 1.05, -0.62))):
+        for i in range(3):
+            a = a0 + (i + 0.5 * ring) * 2 * math.pi / 3 + t.g(0.10); q = unit(e * math.cos(a) + g * math.sin(a) + n * (rise + t.g(0.09))); t.leaf(c + n * 0.004 * ring, q, unit(n - q * np.dot(n, q)), R * t.u(0.93, 1.07), 'magnolia_petal', 0, 0.20, cup, 1, tint=1 + t.g(0.03), width=1.42)
+    t.tube([c, c + n * 0.016, c + n * 0.034], 0.0085, 0.0050, 2)
+def T_magnolia_bloom(t, v):
+    T_magnolia(t, v); ax = t.tubes[0][0]; d = unit(ax[-1] - ax[-2]); magnolia_flower(t, ax[-1] + d * 0.030 + UP * 0.02, UP * 0.80 + d * 0.60 + np.array([0.18, 0, 0]))
+def T_b_magnolia_bloom(t, v):
+    # at the end of the last twig, on top of its ring of leaves; what grew in its place goes
+    bough(T_magnolia, *B['magnolia'][1:])(t, v); ax = t.tubes[0][0]; d = unit(ax[-1] - ax[-2]); c = ax[-1] + d * 0.40; near = [l for l in t.leaves if np.hypot(*(l[0] + l[1] * l[3] * 0.5 - c)[:2]) < 0.13]; c[2] = max([(l[0] + l[1] * l[3] * 0.5)[2] for l in near] + [c[2]]) + 0.03
+    magnolia_flower(t, c, UP * 0.85 + d * 0.50 + np.array([0.16, 0, 0])); t.tube([c - d * 0.10 - UP * 0.05, c], 0.005, 0.004)
 def T_dogwood(t, v):
     for b, l in branchlets(t, 0.64, 6, (0.24, 0.40), (46, 66), opp=True, r=0.0035, planar=0.12, up=0.25, sub=1): t.foliate(b, 7 if l < 1 else 9, S['dogwood'], (0.085, 0.13), (45, 75), 0.012, 'opp', t0=0.3, droop=16, roll=16, tilt=16, flat=0.75, curl=0.28)
 def T_dogwood_bloom(t, v):
@@ -222,7 +235,7 @@ def bough(fn, L, n, ln, ang, k, opp=False, planar=0.25, r=0.013, up=0.12, keep=0
 TILES = {
     'white_oak': (T_white_oak, 1.10, 2, (0, 38)), 'willow_oak': (T_willow_oak, 1.06, 2, (0, 35)), 'red_maple': (T_red_maple, 1.02, 2, (0, 42)), 'tulip': (T_tulip, 1.08, 2, (0, 42)), 'sweetgum': (T_sweetgum, 1.06, 2, (0, 40)), 'beech': (T_beech, 1.02, 2, (0, 48)),
     'magnolia': (T_magnolia, 1.02, 2, (0, 40)), 'dogwood': (T_dogwood, 0.76, 2, (0, 45)), 'crape': (T_crape, 0.72, 2, (0, 35)), 'cherry': (T_cherry, 0.88, 2, (0, 40)), 'holly': (T_holly, 0.78, 2, (0, 40)), 'cedar': (T_cedar, 0.96, 2, (0, 40)), 'pine': (T_pine, 0.82, 2, (0, 45)),
-    'dogwood_bloom': (T_dogwood_bloom, 0.76, 2, (0, 38)), 'crape_bloom': (T_crape_bloom, 0.72, 2, (0, 35)), 'cherry_bloom': (T_cherry_bloom, 0.88, 2, (0, 40)),
+    'dogwood_bloom': (T_dogwood_bloom, 0.76, 2, (0, 38)), 'crape_bloom': (T_crape_bloom, 0.72, 2, (0, 35)), 'cherry_bloom': (T_cherry_bloom, 0.88, 2, (0, 40)), 'magnolia_bloom': (T_magnolia_bloom, 1.02, 1, (0,)),
     'bare_oak': (T_bare_oak, 1.10, 2, (0, 0)), 'bare_fine': (T_bare_fine, 1.04, 2, (0, 0)), 'bare_small': (T_bare_small, 0.76, 2, (0, 0)), 'bare_crape': (T_bare_crape, 0.72, 1, (0,)),
     'box': (T_box, 0.42, 2, (0, 45)), 'dwarf': (T_dwarf, 0.38, 2, (0, 45)), 'azalea': (T_azalea, 0.46, 2, (0, 45)), 'azalea_bloom': (T_azalea_bloom, 0.46, 2, (0, 45)), 'laurel': (T_laurel, 0.62, 2, (0, 42)), 'liriope': (T_liriope, 0.56, 2, (0, 0)), 'ivy': (T_ivy, 0.60, 2, (0, 0)),
 }
@@ -234,6 +247,8 @@ B = {'white_oak': (T_white_oak, 1.25, 6, (0.55, 0.95), (38, 60), 0.62), 'willow_
 for k, a in B.items():
     if k == 'pine': TILES['b_pine'] = (T_b_pine, 2.05, 2, (0, 38)); continue
     TILES['b_' + k] = (bough(*a[:6], *(a[6:]), **({'keep': 0.75, 'more': 1.2} if 'bare' in k or 'bloom' in k else {})), {'dogwood': 1.42, 'crape': 1.36, 'cherry': 1.72, 'holly': 1.55, 'dogwood_bloom': 1.42, 'crape_bloom': 1.36, 'cherry_bloom': 1.72, 'bare_small': 1.45, 'bare_crape': 1.42, 'magnolia': 1.95, 'cedar': 1.80}.get(k, 2.05), 2, (0, 38 if not k.startswith('bare') else 0))
+
+TILES['b_magnolia_bloom'] = (T_b_magnolia_bloom, 1.95, 1, (0,))
 
 WOODCOL = {0: (.085, .070, .052), 1: (.075, .100, .035), 2: (.30, .36, .08), 3: (.42, .018, .014), 10: (.050, .080, .024), 11: (.062, .094, .027), 12: (.043, .070, .022), 13: (.070, .100, .030), 14: (.054, .086, .028), 20: (.040, .078, .020), 21: (.052, .095, .024), 22: (.034, .066, .018), 23: (.060, .100, .026), 24: (.046, .086, .022)}
 _sprites = {}

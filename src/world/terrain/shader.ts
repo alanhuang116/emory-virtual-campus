@@ -4,7 +4,8 @@ import { LAWN_ALBEDO, LAWN_GLSL } from '../lawn.ts';
 /**
  * Surface shader of the ground.  One function per kind of surface; each leaves its result in the gr* globals.
  * Four programs are made of it (GroundSet), so that they compile side by side in about a second instead of one in seven: soft ground, paving, streets with sports surfaces, and the distance.
- * What keeps them quick to compile: explicit gradients everywhere, loops with a small constant bound, one call of the relief march per program, no early returns.
+ * What keeps them quick to compile: explicit gradients everywhere, one call of the relief march per program, no early returns, and rain and snow only in a second set of programs (GR_WEATHER),
+ * which are made when the weather turns: they are a good third of the code.
  *
  * Attributes: aMat = (material code, paving direction, seed, flags), aMix = (metres to the edge / 2.55, litter, wear, hollow depth), uv = paving metres along and across.
  * On lawn (code 0) the direction is that of the mowing bands (half turns) and the seed is the weight of sports turf; on concrete the seed holds the joint spacing.
@@ -27,8 +28,8 @@ export type GroundSet = 0 | 1 | 2 | 3;
 const PARS = /* glsl */ `
 varying vec4 vMat; varying vec4 vMix; varying vec2 vPat; varying vec3 vGw;
 uniform sampler2D uGrNoise; uniform float uGrDebug, uGrFrame;
-// result of the surface functions; grWave = strength of soft bumps of 0.5-4 m and of 6-50 cm
-vec3 grC = vec3( 0.2 ), grTilt = vec3( 0.0 ); float grH = 0.5, grRough = 0.92, grCavity = 1.0, grShade = 1.0, grSoft = 0.0, grSnow = 1.0, grWet = 1.0, grPool = 0.0, grCrack = 0.0; vec2 grWave = vec2( 0.0 );
+// result of the surface functions; grWave = strength of soft bumps of 0.5-4 m and of 6-50 cm; grGloss = share of the mirror light that a porous surface keeps while it is dry (at a flat angle a plain rough surface would look like plastic)
+vec3 grC = vec3( 0.2 ), grTilt = vec3( 0.0 ); float grH = 0.5, grRough = 0.92, grCavity = 1.0, grShade = 1.0, grSoft = 0.0, grSnow = 1.0, grWet = 1.0, grPool = 0.0, grCrack = 0.0, grGloss = 0.55; vec2 grWave = vec2( 0.0 );
 vec2 grW, grDx, grDy; float grFoot, grLod; vec4 grSlow, grFine, grClouds;
 ${LAWN_GLSL}
 vec4 grNoise( vec2 p, float metres ) { return textureLod( uGrNoise, p / metres, max( grLod + log2( 512.0 / metres ), 0.0 ) ); }
@@ -40,7 +41,7 @@ uniform sampler2D uGrFar, uGrOuter;
 /** The distance: photo colours without their shadows. */
 void ground( inout vec3 albedo, vec3 N ) {
 	grHere(); vec2 q = vec2( grW.x + 620.0, grW.y + 960.0 ) / 1440.0, e = min( q, 1.0 - q ); vec3 a = texture2D( uGrOuter, vec2( grW.x + 1700.0, grW.y + 2300.0 ) / 3800.0 ).rgb, b = texture2D( uGrFar, q ).rgb, c = mix( a, b, step( 0.0, min( e.x, e.y ) ) );
-	c *= mix( vec3( 1.0 ), lawnTone( grW, grClouds ), clamp( ( c.g - c.r * 0.96 ) / max( c.g, 1e-3 ) * 6.0, 0.0, 1.0 ) * 0.9 ); grRough = 0.95; albedo = c * ( 0.90 + 0.2 * grFine.g );
+	c *= mix( vec3( 1.0 ), lawnTone( grW, grClouds ), clamp( ( c.g - c.r * 0.96 ) / max( c.g, 1e-3 ) * 6.0, 0.0, 1.0 ) * 0.9 ); grRough = 0.95; grGloss = 0.40; float hi = max( c.r, max( c.g, c.b ) ); grSnow = mix( 0.5, 1.0, smoothstep( 0.10, 0.28, ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, 1e-3 ) ) ); albedo = c * ( 0.90 + 0.2 * grFine.g );
 }
 vec3 grDebug( vec3 c ) { return c; }`;
 
@@ -59,7 +60,7 @@ uniform mediump sampler2DArray uGrColor, uGrNormal; uniform sampler2D uGrMacro;
 #define L_LITTER 10.0
 #define L_AGGREGATE 11.0
 // where we are; grEye, grSun = horizontal way per metre of depth along the line of sight, and per metre of rise towards the sun (east, south); grGrad = from the edge inwards, metres of edge distance per metre
-vec2 grPx, grPy, grEye, grSun, grGrad; vec3 grView, grLawnRatio; float grEdge, grLitter, grWear, grDist, grAng, grSide, grDither, grLum; int grCode, grFlags, grKind;
+vec2 grPx, grPy, grEye, grSun, grGrad; vec3 grView, grLawnRatio; float grEdge, grLitter, grWear, grDist, grAng, grSide, grDither, grLum, grTrod = 0.0; int grCode, grFlags, grKind; // grTrod = how much of the snow feet and wheels have cleared
 ${EM_RIPPLES}
 /** Colour (relative, mean 1) and height of a layer; dx, dy = change of p per pixel, s = tiles per metre. */
 vec4 grTex( float k, vec2 p, vec2 dx, vec2 dy, float s ) { vec4 c = textureGrad( uGrColor, vec3( p * s, k ), dx * s, dy * s ); return vec4( c.rgb * 4.5454, c.a ); }
@@ -83,9 +84,26 @@ void grWater( float hollow, float up, float forest ) {
 	float rest = clamp( grH, 0.0, 1.0 ), level = smoothstep( 0.90, 0.985, up ) * ( 1.0 - forest ), fill = mix( 0.040, 0.0015, uEmWeather.y ), pool = uEmWeather.y > 0.01 ? smoothstep( 0.0, 0.0045, hollow - fill + ( grFine.g - 0.5 ) * 0.006 + ( 0.5 - rest ) * 0.003 * ( 1.0 - grSoft * 0.5 ) ) * level : 0.0; if ( grSoft > 0.5 ) pool *= 0.75;
 	float film = grSoft > 0.5 ? 0.0 : uEmWeather.x * smoothstep( 0.50, 0.70, grFine.g * 0.45 + grSlow.g * 0.35 + grCrack * 0.4 + ( 0.5 - rest ) * 0.30 + 0.10 * uEmWeather.w ) * smoothstep( 0.96, 0.995, up ) * 0.85, w = max( pool, film );
 	if ( w > 0.0 ) {
-		grPool = w; grC *= mix( 1.0, 0.42, w ); grC = mix( grC, vec3( 0.040, 0.032, 0.022 ), pool * grSoft * 0.4 ); grRough = mix( grRough, mix( 0.16, 0.04, pool ), w ); grWet = 1.0 - w; grTilt *= 1.0 - mix( 0.80, 0.96, pool ) * w; grCavity = mix( grCavity, 1.0, w ); grShade = mix( grShade, 1.0, w );
+		grPool = w; grWet *= 1.0 - w; grC *= mix( 1.0, 0.42, w ); grC = mix( grC, vec3( 0.040, 0.032, 0.022 ), pool * grSoft * 0.4 ); grRough = mix( grRough, mix( 0.16, 0.04, pool ), w ); grTilt *= 1.0 - mix( 0.80, 0.96, pool ) * w; grCavity = mix( grCavity, 1.0, w ); grShade = mix( grShade, 1.0, w );
 		if ( uEmWeather.w > 0.02 && grDist < 26.0 ) { vec2 r = emRipples( grW ); grTilt += vec3( r.x, 0.0, r.y ) * w * mix( 0.35, 1.0, pool ) * ( 1.0 - smoothstep( 12.0, 26.0, grDist ) ); }
 	}
+}
+/** While it rains everything is wet; afterwards the middle and the high spots dry first, joints, hollows and borders last. */
+void grDry( float hollow ) {
+	float hold = 0.36 + 0.45 * ( 1.0 - smoothstep( 0.0, 0.55, grEdge ) ) + 0.6 * grCrack + ( 0.5 - clamp( grH, 0.0, 1.0 ) ) * 0.5 + hollow * 25.0 + ( grSlow.g - 0.5 ) * 1.4 + ( grFine.r - 0.5 ) * 0.9; if ( grSoft > 0.5 ) hold += 0.25;
+	grWet = smoothstep( 0.0, 0.12 + min( grFoot * 2.0, 0.3 ), uEmWeather.x * 1.15 - ( 1.0 - clamp( hold, 0.0, 1.0 ) ) * 0.95 * ( 1.0 - min( uEmWeather.w * 4.0, 1.0 ) ) ) * 0.95 / max( uEmWeather.x, 0.05 );
+}
+/** Thin snow follows the grain of what it falls on: in brick, soil and turf it fills the low places first, on asphalt and concrete it melts there first.  Feet print it, wheels clear it, bare ground beside it is wet. */
+void grWinter( float up ) {
+	float foot = sqrt( grFoot * min( length( grDx ), length( grDy ) ) ), l = max( log2( foot * 512.0 / 7.3 ), 0.0 ); vec4 f = textureLod( uGrNoise, grW / 7.3, l ), f2 = textureLod( uGrNoise, grW / 1.9, l + 1.94 ); // finer than elsewhere, or its border would smear at a flat view
+	float open = emOpen( emVisCoeffs( vGw + vec3( 0.0, 0.6, 0.0 ) ) ), n = f.r * 0.36 + f.g * 0.26 + f2.g * 0.18 + grSlow.g * 0.20, h = clamp( grH, 0.0, 1.0 ), step_ = 0.0, a = uEmWeather.z * 1.18 * smoothstep( 0.35, 0.90, up ) * open;
+	if ( ( grFlags & 1 ) != 0 && grDist < 24.0 ) for ( int i = 0; i < 3; i ++ ) { // three people have gone along the walk
+		float k = float( i ), u = vPat.x + k * 0.23, s = floor( u / 0.37 ); vec2 e = vec2( ( u - ( s + 0.5 ) * 0.37 ) / 0.145, ( vPat.y - ( k - 1.0 ) * 0.40 - ( grSlow.r - 0.5 ) * 0.8 - ( mod( s, 2.0 ) - 0.5 ) * 0.19 ) / ( 0.052 - 0.010 * smoothstep( 0.0, 0.05, u - ( s + 0.5 ) * 0.37 ) ) ); step_ = max( step_, 1.0 - smoothstep( 0.80, 1.05, length( e ) + ( grFine.g - 0.5 ) * 0.4 ) );
+	}
+	bool top = grCode == 1 || grCode == 4 || grCode == 5; float d = a * mix( 1.9, 0.60, grTrod ) - 0.28 - ( n - 0.5 ) * 1.6 - ( top ? 1.0 - h : h ) * 0.40 - step_ * 0.55 * smoothstep( 0.9, 0.3, grTrod ), soft = 0.03 + min( foot * 4.0, 0.30 ), k = smoothstep( - soft, soft, d ), thick = smoothstep( 0.0, 0.45, d ), pack = clamp( max( grTrod * 1.1 - thick * 0.3, step_ ), 0.0, 1.0 ), damp = ( 1.0 - k ) * smoothstep( 0.1, 0.5, a );
+	vec3 c = mix( vec3( 0.84, 0.87, 0.92 ), vec3( 0.56, 0.58, 0.62 ), pack * 0.75 ); if ( grCode == 4 || grCode == 5 ) c = mix( c, vec3( 0.34, 0.33, 0.32 ), 0.4 * grTrod );
+	grC = mix( grC * ( 1.0 - 0.36 * damp ), c * ( 0.94 + 0.12 * grFine.g ), k ); grRough = mix( mix( grRough, 0.5, damp * 0.6 ), 0.78, k ); grTilt = mix( grTilt, - vec3( grFine.b * 2.0 - 1.0, 0.0, grFine.a * 2.0 - 1.0 ) * mix( 0.25, 0.50, pack ), k );
+	grCavity = mix( grCavity, 1.0 - 0.20 * ( 1.0 - thick ) - 0.22 * step_, k ); grShade = mix( grShade, 1.0, k ); grGloss = mix( grGloss, 0.7, k ); grPool *= 1.0 - k; grWet *= 1.0 - k; grSnow = 0.0;
 }
 void grStart() {
 	grHere(); grPx = dFdx( vPat ); grPy = dFdy( vPat ); grSide = length( vec2( grPx.y, grPy.y ) );
@@ -98,11 +116,16 @@ void grStart() {
 void grFinish( vec3 N, float forest ) {
 	vec4 drop = lawnDrop( grW, grLitter, grClouds, forest ); float fall = ( grFlags & 4 ) != 0 ? 0.0 : clamp( lawnFlat( drop.a * lawnGather( grEdge, ( grFlags & 2 ) != 0, grCode == 4 || grCode == 5 || grCode == 14, grCode != 0 && grCode != 6 ), grDist ), 0.0, 0.88 ); if ( fall > 0.004 ) grLeaves( fall, drop.rgb );
 	vec2 hill = ( grSlow.ba * 2.0 - 1.0 ) * grWave.x + ( grFine.ba * 2.0 - 1.0 ) * grWave.y; grTilt -= vec3( hill.x, 0.0, hill.y ); grRough = clamp( mix( grRough, max( grRough, 0.80 ), smoothstep( 0.02, 0.10, grFoot ) * 0.6 ), 0.05, 1.0 ); // what is too fine to be seen makes the distance rougher
-	if ( uEmWeather.x > 0.02 && ( grFlags & 4 ) == 0 ) grWater( vMix.w * 0.06375, N.y, forest );
+	#ifdef GR_WEATHER
+	if ( ( grFlags & 4 ) == 0 ) { if ( uEmWeather.x > 0.01 ) { grDry( vMix.w * 0.06375 ); grWater( vMix.w * 0.06375, N.y, forest ); } if ( uEmWeather.z > 0.004 ) grWinter( N.y ); }
+	#endif
 }
 vec3 grDebug( vec3 c ) {
+	#ifdef GR_DEBUG
 	if ( uGrDebug == 1.0 ) { vec2 q = abs( fract( vPat / vec2( 0.2032, 0.1016 ) ) - 0.5 ); return c * ( max( q.x, q.y ) > 0.45 ? 0.5 : 1.0 ); }
-	if ( uGrDebug == 2.0 ) return vMix.xyz; if ( uGrDebug == 3.0 ) return vec3( vMix.w * 4.0 ); if ( uGrDebug == 4.0 ) return grLawnRatio * 0.4; if ( uGrDebug == 5.0 ) return grTilt * 0.5 + 0.5; if ( uGrDebug == 6.0 ) return vec3( grRough * grRough ); if ( uGrDebug == 7.0 ) return vec3( fract( vPat * 0.1 ), vMat.y / 255.0 ); if ( uGrDebug == 8.0 ) return vec3( grShade * grCavity * 0.5 ); return c;
+	if ( uGrDebug == 2.0 ) return vMix.xyz; if ( uGrDebug == 3.0 ) return vec3( vMix.w * 4.0 ); if ( uGrDebug == 4.0 ) return grLawnRatio * 0.4; if ( uGrDebug == 5.0 ) return grTilt * 0.5 + 0.5; if ( uGrDebug == 6.0 ) return vec3( grRough * grRough ); if ( uGrDebug == 7.0 ) return vec3( fract( vPat * 0.1 ), vMat.y / 255.0 ); if ( uGrDebug == 8.0 ) return vec3( grShade * grCavity * 0.5 );
+	#endif
+	return c;
 }
 `;
 
@@ -157,7 +180,7 @@ void grTurf( inout vec3 c, inout float h, inout vec2 t ) {
 	}
 }
 void grGround( float forest ) {
-	bool lawn = grCode == 0, bed = grCode == 6, slab = false; vec2 t = vec2( 0.0 ); vec3 c = vec3( 0.0 ), v = grView, tone = vec3( 1.0 ); vec4 g = vec4( 1.0, 1.0, 1.0, 0.5 ); float bare = 1.0, h = 0.5, gap = 1.0; grSoft = 1.0; grRough = 0.95; grWave = vec2( 0.10, 0.20 );
+	bool lawn = grCode == 0, bed = grCode == 6, slab = false; vec2 t = vec2( 0.0 ); vec3 c = vec3( 0.0 ), v = grView, tone = vec3( 1.0 ); vec4 g = vec4( 1.0, 1.0, 1.0, 0.5 ); float bare = 1.0, h = 0.5, gap = 1.0; grSoft = 1.0; grRough = 0.95; grGloss = 0.40; grWave = vec2( 0.10, 0.20 );
 	if ( lawn || bed ) { tone = ${LAWN_ALBEDO} * lawnTone( grW, grClouds ) * grLawnRatio; g = grTex( L_LAWN, grW, grDx * 0.8, grDy * 0.8, 0.7143 ); }
 	if ( lawn && grEdge < 0.20 && grDist < 40.0 ) { // looking towards a walk, one sees the upright side of the slab before its top
 		float worn = smoothstep( 0.50, 0.66, grFine.r * 0.55 + grSlow.g * 0.30 + grWear * 0.8 + grClouds.w * 0.15 ), lip = LIP * mix( 0.15, 1.0, worn ), run = - dot( v.xz, grGrad ) / max( - v.y, 0.03 ), down = grEdge / max( run, 1e-4 ); slab = run > 0.0 && down < lip; down /= lip;
@@ -179,14 +202,15 @@ void grGround( float forest ) {
 		}
 		if ( ! lawn || forest > 0.01 || bare > 0.02 ) { // one loose material: straw, bark, gravel, leaves of the wood, or bare soil
 			bool leaf = lawn && forest > bare * 0.4, bark = bed && vMat.z > 127.5, stones = grCode == 7; float clump = grFine.r + grFine.g - 1.0; vec2 sh;
-			vec4 how = bark ? vec4( L_BARK, 0.62, 0.028, 0.30 ) : bed ? vec4( L_STRAW, 0.8333, 0.034, 0.30 ) : stones ? vec4( L_GRAVEL, 0.7143, 0.016, 0.34 ) : leaf ? vec4( L_LITTER, 0.4167, 0.012, 0.50 ) : vec4( L_SOIL, 0.4167, 0.010, 0.66 ); // layer, tiles per metre, depth, light in its lowest places
+			vec4 how = bark ? vec4( L_BARK, 0.62, 0.028, 0.38 ) : bed ? vec4( L_STRAW, 0.8333, 0.034, 0.44 ) : stones ? vec4( L_GRAVEL, 0.7143, 0.016, 0.34 ) : leaf ? vec4( L_LITTER, 0.4167, 0.012, 0.50 ) : vec4( L_SOIL, 0.4167, 0.010, 0.66 ); // layer, tiles per metre, depth, light in its lowest places
 			vec4 x = grWild( how.x, how.y, grSlow.g * 0.7 + grSlow.r * 0.3, how.z, ! lawn ? 6 : leaf && forest > 0.5 ? 4 : 0, sh ); vec2 b = grBump( how.x, grW + sh, grDx, grDy, how.y ); vec3 f; float k = 1.0, dull = 0.84;
 			if ( bark ) { f = x.rgb * mix( vec3( 0.056, 0.038, 0.027 ), vec3( 0.100, 0.070, 0.048 ), smoothstep( 0.35, 0.75, grSlow.r ) ) * ( 1.0 + clump * 0.6 ); dull = 0.80; }
 			else if ( bed ) { f = x.rgb * mix( vec3( 0.150, 0.088, 0.046 ), vec3( 0.215, 0.115, 0.050 ), smoothstep( 0.45, 0.75, grSlow.r ) ) * ( 1.0 + clump * 0.6 ); dull = 0.70; }
 			else if ( stones ) { f = x.rgb * vec3( 0.235, 0.215, 0.190 ) * ( 0.8 + 0.4 * grSlow.r ); dull = 0.72; }
 			else if ( leaf ) { // leaves of several years, needles, twigs, humus, moss
 				f = x.rgb * vec3( 0.135, 0.088, 0.054 ) * mix( vec3( 0.80, 0.76, 0.74 ), vec3( 1.20, 1.16, 1.10 ), grSlow.g ) * ( 1.0 + ( grFine.g - 0.5 ) * 0.7 ); f = mix( f, grSoil( 0.25 ) * ( 0.55 + 0.5 * x.a ) * ( 0.8 + 0.5 * grFine.g ), smoothstep( 0.60, 0.76, grSlow.r * 0.55 + grFine.r * 0.45 ) * ( 1.0 - x.a * 0.8 ) );
-				f = mix( f, vec3( 0.052, 0.078, 0.022 ) * ( 0.6 + 0.9 * grFine.g ), smoothstep( 0.62, 0.74, grFine.r * 0.55 + grSlow.r * 0.45 ) * ( 1.0 - smoothstep( 0.35, 0.7, x.a ) ) * 0.8 ); k = smoothstep( 0.2, 0.8, forest + ( x.a - h ) * 0.6 * ( 1.0 - abs( forest * 2.0 - 1.0 ) ) ); dull = 0.74;
+				f = mix( f, vec3( 0.052, 0.078, 0.022 ) * ( 0.6 + 0.9 * grFine.g ), smoothstep( 0.62, 0.74, grFine.r * 0.55 + grSlow.r * 0.45 ) * ( 1.0 - smoothstep( 0.35, 0.7, x.a ) ) * 0.8 ); f = mix( f, grSoil( 0.3 ) * ( 0.80 + 0.35 * x.a ) * ( 0.85 + 0.3 * grFine.r ), smoothstep( 0.0, 0.30, 1.0 - grEdge / 0.45 + ( grFine.g - 0.5 ) * 0.8 - x.a * 0.9 ) ); // feet and rain sweep the leaves off the border of a path
+				k = smoothstep( 0.2, 0.8, forest + ( x.a - h ) * 0.6 * ( 1.0 - abs( forest * 2.0 - 1.0 ) ) ); dull = 0.74;
 			} else { f = ( grCode == 11 ? vec3( 0.335, 0.186, 0.108 ) : grCode == 12 ? vec3( 0.50, 0.43, 0.31 ) : grCode == 13 ? vec3( 0.045, 0.040, 0.028 ) : grSoil( clamp( 0.25 + ( grSlow.r - 0.5 ) * 2.0, 0.0, 0.8 ) ) ) * x.rgb * ( 0.85 + 0.3 * grFine.r ); if ( lawn ) k = smoothstep( - 0.14, 0.14, bare * 1.28 - 0.14 - h ); }
 			c = mix( c, f, k ); t = mix( t, b, k ); h = mix( h, x.a, k ); grCavity = mix( grCavity, how.w + ( 1.14 - how.w ) * x.a, k ); grRough = mix( grRough, mix( 0.97, dull, x.a * x.a ), k ); grWave = mix( grWave, bed ? vec2( 0.12, 0.34 ) : stones ? vec2( 0.05, 0.14 ) : vec2( 0.16, 0.26 ), k ); if ( stones ) grSoft = 0.6;
 		}
@@ -201,7 +225,7 @@ const float HALF_WIDTH[ 8 ] = float[ 8 ]( 0.0, 0.025, 0.05, 0.075, 0.10, 0.15, 0
 void ground( inout vec3 albedo, vec3 N ) {
 	grStart(); float forest = grCode == 0 ? smoothstep( 0.42, 0.66, grLitter + ( grSlow.g - 0.5 ) * 0.35 ) : 0.0; grGround( forest );
 	if ( grKind == 1 ) { int w = grFlags >> 4; float h = HALF_WIDTH[ w & 7 ], a = min( grSide * 0.6, w > 7 ? 0.20 : 0.03 ) + 0.0012, m = h > 0.0 ? ( 1.0 - smoothstep( h - a, h + a, abs( vPat.y ) ) ) * min( 1.0, 1.2 * h / a ) : 1.0; grC = mix( grC, vec3( 0.56, 0.58, 0.52 ), m * 0.88 * smoothstep( 0.10, 0.42, grH + ( grFine.g - 0.5 ) * 0.5 ) ); } // chalk lines of a playing field
-	grFinish( N, forest ); albedo = max( grC, 0.0 );
+	grTrod = grWear * 0.6; grFinish( N, forest ); albedo = max( grC, 0.0 );
 }`;
 
 // ================================================================ concrete slabs and kerbs, brick, setts
@@ -210,6 +234,7 @@ const PAVING = /* glsl */ `${RELIEF}${LINES}${OVERGROW}
 vec2 grTurn( vec2 w ) { float c = cos( grAng ), s = sin( grAng ); return vec2( w.x * c - w.y * s, - w.x * s - w.y * c ); }
 void grConcrete( vec2 p, bool framed ) {
 	bool kerb = grCode == 14, walk = ( grFlags & 1 ) != 0, face = ( grFlags & 4 ) != 0; float code = floor( vMat.z + 0.5 ), mid = mod( code, 2.0 ), px = max( length( grPx ), length( grPy ) ); // joints: spacing by the width of the walk (build.ts), wide walks also have one along the middle, plazas a square net, kerb stones 3.05 m
+	if ( face ) { grSlow = grNoise( p + 17.0, 61.0 ); grFine = grNoise( p + 3.0, 7.3 ); } // of the face itself, or its stains would be stripes from top to bottom
 	float span = kerb || code < 8.0 ? 3.0480 : ( code - mid ) * 0.04, u = p.x / span, iu = floor( u ), du = ( 0.5 - abs( u - iu - 0.5 ) ) * span, iv = 0.0, dv = 9.0; vec2 m = vec2( ( u - iu - 0.5 ) * span, p.y ); // m = place on the slab from its middle
 	if ( ! walk && ! kerb ) { float q = p.y / span; iv = floor( q ); dv = ( 0.5 - abs( q - iv - 0.5 ) ) * span; m.y = ( q - iv - 0.5 ) * span; } else if ( mid > 0.5 && ! kerb ) { iv = step( 0.0, p.y ); dv = abs( p.y ); m.y = p.y - ( iv * 2.0 - 1.0 ) * 1.2; }
 	vec4 r = grDice( vec2( iu, iv ) + code ); float d = min( du, dv ), aa = max( dv < du ? length( vec2( grPx.y, grPy.y ) ) : length( vec2( grPx.x, grPy.x ) ), 1e-4 ), near = 1.0 - smoothstep( 0.0025, 0.009, aa );
@@ -272,10 +297,10 @@ void grPlate() {
 	vec2 t = grTurn( q / max( length( q ), 1e-3 ) * smoothstep( 0.004, 0.012, r ) * dome * near * 0.9 ); grTilt = vec3( t.x, 0.0, t.y ); grRough = 0.6; grCavity = 1.0; grH = 0.6;
 }
 void ground( inout vec3 albedo, vec3 N ) {
-	grStart(); bool framed = ( grFlags & 8 ) != 0; vec2 p = framed ? vPat : grW; if ( ! framed ) { grPx = grDx; grPy = grDy; }
+	grStart(); bool framed = ( grFlags & 12 ) != 0; vec2 p = framed ? vPat : grW; if ( ! framed ) { grPx = grDx; grPy = grDy; }
 	if ( grKind == 7 ) grPlate(); else if ( grCode == 1 || grCode == 14 ) grConcrete( p, framed ); else if ( grCode == 8 ) grSetts( p, framed ); else grBrick( p, framed );
-	if ( ( grFlags & 2 ) != 0 && grEdge < 0.25 && grDist < 60.0 ) grOvergrow(); grFinish( N, 0.0 );
-	if ( grSoft < 0.5 ) grSnow = mix( 1.0, 0.42, framed ? smoothstep( 0.15, 0.9, grEdge + ( grFine.r - 0.5 ) * 0.8 ) : 0.8 ); albedo = max( grC, 0.0 );
+	if ( ( grFlags & 2 ) != 0 && grEdge < 0.25 && grDist < 60.0 ) grOvergrow();
+	grTrod = grCode == 14 ? 0.05 : ( grFlags & 1 ) != 0 ? smoothstep( 1.25, 0.35, abs( vPat.y + ( grSlow.r - 0.5 ) * 1.4 ) + ( grFine.r - 0.5 ) * 0.8 ) : smoothstep( 0.30, 0.62, grSlow.r * 0.7 + grFine.r * 0.3 ) * 0.9; grFinish( N, 0.0 ); albedo = max( grC, 0.0 );
 }`;
 
 // ================================================================ asphalt, sports surfaces and what is painted on them
@@ -283,7 +308,7 @@ const STREET = /* glsl */ `${WILD(false)}${LINES}${OVERGROW}
 /** Net of cracks round cells of size 1: distance to the nearest border between two cells. */
 float grNet( vec2 p ) { vec2 c = floor( p ), f = p - c; float a = 8.0, b = 8.0; for ( int i = 0; i < 9; i ++ ) { vec2 g = vec2( i % 3 - 1, i / 3 - 1 ); float h = emHash12( c + g ); g += 0.12 + 0.76 * vec2( h, fract( h * 57.3 ) ) - f; h = dot( g, g ); if ( h < a ) { b = a; a = h; } else b = min( b, h ); } return ( sqrt( b ) - sqrt( a ) ) * 0.5; }
 void grSport() {
-	vec4 s = grTex( L_ASPHALT, grW, grDx, grDy, 1.2 ); vec2 t = grBump( L_ASPHALT, grW, grDx, grDy, 1.2 ); bool court = grCode == 10; grC = ( court ? vec3( 0.205, 0.215, 0.245 ) : vec3( 0.170, 0.195, 0.250 ) ) * grLum * mix( vec3( 1.0 ), vec3( dot( s.rgb, vec3( 0.333 ) ) ), court ? 0.14 : 0.34 ) * ( 1.0 + ( grFine.r - 0.5 ) * 0.14 + ( grSlow.g - 0.5 ) * 0.16 ); grRough = ( court ? 0.74 : 0.90 ) + ( 0.5 - s.a ) * 0.12; grH = s.a; grCavity = 0.88 + 0.16 * s.a; grTilt = vec3( t.x, 0.0, t.y ) * 0.4; grWave = vec2( 0.010, 0.008 );
+	vec4 s = grTex( L_ASPHALT, grW, grDx, grDy, 1.2 ); vec2 t = grBump( L_ASPHALT, grW, grDx, grDy, 1.2 ); bool court = grCode == 10; grC = ( court ? vec3( 0.205, 0.215, 0.245 ) : vec3( 0.170, 0.195, 0.250 ) ) * grLum * mix( vec3( 1.0 ), vec3( dot( s.rgb, vec3( 0.333 ) ) ), court ? 0.14 : 0.34 ) * ( 1.0 + ( grFine.r - 0.5 ) * 0.14 + ( grSlow.g - 0.5 ) * 0.16 ); grRough = ( court ? 0.82 : 0.94 ) + ( 0.5 - s.a ) * 0.12; grGloss = court ? 0.45 : 0.20; grH = s.a; grCavity = 0.88 + 0.16 * s.a; grTilt = vec3( t.x, 0.0, t.y ) * 0.4; grWave = vec2( 0.010, 0.008 );
 	if ( ! court ) { // eight lanes of 1.067 m round two half circles and straight on through both chutes (tools/ground/edits.py, TRACK)
 		vec2 q = vec2( grW.x + 199.5, - grW.y - 183.0 ), n = vec2( sign( q.x ) * max( abs( q.x ) - 45.5, 0.0 ), q.y ); float l = max( length( n ), 1e-3 ); n = vec2( n.x, - n.y ) / l; vec2 k = vec2( l - 34.5, q.x > - 78.0 && q.x < 75.0 ? q.y - 34.5 : - 9.0 ) / 1.067, a = vec2( length( vec2( dot( grDx, n ), dot( grDy, n ) ) ), length( vec2( grDx.y, grDy.y ) ) ) * 0.6 + 0.0015;
 		vec2 m = ( 1.0 - smoothstep( 0.025 - a, 0.025 + a, abs( k - floor( clamp( k, - 0.4, 8.4 ) + 0.5 ) ) * 1.067 ) ) * min( vec2( 1.0 ), 0.032 / a ); grC = mix( grC, vec3( 0.56, 0.57, 0.58 ), max( m.x, m.y ) * 0.85 );
@@ -309,7 +334,7 @@ void grAsphalt() {
 		if ( tired > 0.01 && grDist < 34.0 ) { float z = grCode == 5 ? 1.35 : 0.62, d = grNet( ( grW + ( grFine.rg - 0.5 ) * 0.9 + ( grFine.gr - 0.5 ) * 0.4 ) / z ) * z; crack = max( crack, grLine( d, ( 0.0008 + 0.0050 * grFine.g ) * tired, px ) * smoothstep( 0.1, 0.6, tired ) ); }
 	}
 	float edge = smoothstep( 0.05, 0.6, crack ) * ( 1.0 - crack ); c *= 1.0 - 0.80 * crack - 0.10 * edge; c = mix( c, vec3( 0.026, 0.026, 0.027 ) * ( 0.7 + 0.9 * grSlow.g ) + 0.012 * s.a, seal * 0.86 ); h = mix( h - 1.2 * crack, 0.72, seal ); grRough = mix( mix( grRough, 0.98, crack ), 0.50 + 0.16 * s.a, seal ); t *= 1.0 - 0.8 * seal;
-	grC = c; grH = h; grCrack = crack; grCavity = ( 0.70 + 0.40 * s.a ) * ( 1.0 - 0.6 * crack ); grCavity = mix( grCavity, 1.0, seal ); grTilt = vec3( t.x, 0.0, t.y ) * 1.15; grWave = vec2( 0.020, 0.014 );
+	grC = c; grH = h; grCrack = crack; grCavity = ( 0.70 + 0.40 * s.a ) * ( 1.0 - 0.6 * crack ); grCavity = mix( grCavity, 1.0, seal ); grTrod = 0.95 + 0.40 * track - 0.6 * ( 1.0 - smoothstep( 0.2, 0.9, grEdge ) ); grTilt = vec3( t.x, 0.0, t.y ) * 1.15; grWave = vec2( 0.020, 0.014 );
 }
 const float HALF_WIDTH[ 8 ] = float[ 8 ]( 0.0, 0.025, 0.05, 0.075, 0.10, 0.15, 0.225, 0.30 );
 /** Paint on the surface that is already in the gr* globals. */
@@ -321,7 +346,7 @@ void grPaint() {
 }
 void ground( inout vec3 albedo, vec3 N ) {
 	grStart(); if ( grCode > 5 ) grSport(); else grAsphalt(); if ( grKind > 0 ) grPaint(); if ( ( grFlags & 2 ) != 0 && grEdge < 0.25 && grDist < 60.0 ) grOvergrow();
-	grFinish( N, 0.0 ); if ( grSoft < 0.5 ) grSnow = mix( 1.0, 0.35, 0.8 ); albedo = max( grC, 0.0 );
+	grFinish( N, 0.0 ); albedo = max( grC, 0.0 );
 }`;
 
 /** Declarations and the function `ground` of one program. */

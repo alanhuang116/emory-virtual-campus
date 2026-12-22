@@ -160,3 +160,21 @@ def grow_planes(P, N, nb, order, rough, tol, ca, least):
     for i in range(n):
         if lab[i] == -2: lab[i] = -1
     return lab
+
+
+# ---------------------------------------------------------------------------------------------- the drawn ground (survey.py)
+@njit(cache=True)
+def ground(H, U, V, cell, first, tfirst, vu, vv, vh, T):
+    """Height of a 1 m grid at (U, V) cells east and south of its corner. Cells that a wall or a step crosses have a small mesh of their own (tools/ground/cut.py, src/world/terrain/cut.ts)."""
+    out = np.zeros(len(U)); rows, cols = H.shape
+    for i in range(len(U)):
+        u, v = min(max(U[i], 0.0), cols - 1.0001), min(max(V[i], 0.0), rows - 1.0001); c, r = int(u), int(v); fx, fy = u - c, v - r; k = cell[r * (cols - 1) + c] if len(cell) else -1; best = -1e9
+        if k >= 0:
+            for t in range(tfirst[k], tfirst[k + 1]):
+                a, b, d = first[k] + T[t, 0], first[k] + T[t, 1], first[k] + T[t, 2]; D = (vu[b] - vu[a]) * (vv[d] - vv[a]) - (vu[d] - vu[a]) * (vv[b] - vv[a])
+                if D == 0: continue
+                q = ((fx - vu[a]) * (vv[d] - vv[a]) - (vu[d] - vu[a]) * (fy - vv[a])) / D; w = ((vu[b] - vu[a]) * (fy - vv[a]) - (fx - vu[a]) * (vv[b] - vv[a])) / D; m = min(q, w, 1 - q - w)
+                if m > best: best = m; out[i] = vh[a] + (vh[b] - vh[a]) * q + (vh[d] - vh[a]) * w
+                if m >= 0: break
+        if best < -1e8: a, b, d, e = H[r, c], H[r, c + 1], H[r + 1, c], H[r + 1, c + 1]; out[i] = a + (b - a) * fx + (e - b) * fy if fx >= fy else a + (d - a) * fy + (e - d) * fx
+    return out

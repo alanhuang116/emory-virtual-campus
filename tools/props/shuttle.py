@@ -114,7 +114,7 @@ def cabin(q):
     top = 2.70; ss = np.linspace(.62, 10.25, 11 if q == 0 else 3); m.append(sweep([(1.215, 2.43), (1.06, 2.535), (.90, 2.625), (.865, 2.632), (.755, 2.655), (.735, 2.690), (.70, top), (0, top)] if q == 0 else [(1.215, 2.43), (.90, 2.625), (.755, 2.655), (0, top)], ss, ["buswall", "buswall", "busblack", "buslight", "busblack", "busceil", "busceil"] if q == 0 else ["buswall", "buslight", "busceil"]))
     # wheel boxes
     for sd in (-1, 1):
-        for g in (box(.50, .72, 1.18, .035 * (1 - K), I["buswall"], (sd * 1.01, FLOOR, 2.15 - HALF), foot=True), box(.46, .34, 1.20, .03 * (1 - K), I["buswall"], (sd * 1.02, DECK, 7.75 - HALF), foot=True)): m.append(V.pick(g, face_normals(g.P)[0][:, 0] * sd < .3))
+        for x0, h, l, y, s, b in ((.76, .72, 1.18, FLOOR, 2.15, .035 * (1 - K)), (.79, .34, 1.20, DECK, 7.75, .03 * (1 - K))): x1 = 1.285 + b; g = box(x1 - x0, h, l, b, I["buswall"], (sd * (x0 + x1) / 2, y, s - HALF), foot=True); m.append(V.pick(g, face_normals(g.P)[0][:, 0] * sd < .3))        # their tops run on through the lining, up to the skin
     m += [slab([(-1.23, 9.98), (1.23, 9.98), (1.23, 10.40), (-1.23, 10.40)], DECK, 1.46, "buswall", .02 * (1 - K))]
     # seats
     for sd, s, d in ROWS: m.append(pair(q, sd, d).move(sd * .80, DECK if d else FLOOR, s - HALF))
@@ -153,19 +153,19 @@ def cabin(q):
 
 
 # ---- letters as real shapes, crisp from near ---------------------------------------------------------------------------------------------------------------------------------
-def letters(t, h, mat, face="serif", wght=500, track=.02, eps=.6):
+def letters(t, h, mat, face="serif", wght=500, track=.02, eps=.6, size=320):
     """Flat lettering looking toward -Z, centred, lower edge of the capitals at y = 0; h = height of the capitals."""
     from atlas import font
     from PIL import Image, ImageDraw
     from shapely import affinity as A
-    f = font(face, 320, wght); cap = -f.getbbox("H", anchor="ls")[1]; g, x = [], 0.
+    f = font(face, size, wght); cap = -f.getbbox("H", anchor="ls")[1]; g, x = [], 0.
     for c in t:
         b = f.getbbox(c, anchor="ls"); w, h_ = int(b[2] - b[0]) + 16, int(b[3] - b[1]) + 16
         if c != " ":
             im = Image.new("L", (w, h_), 0); ImageDraw.Draw(im).text((8 - b[0], 8 - b[1]), c, font=f, fill=255, anchor="ls"); cs, hi = cv2.findContours((np.asarray(im) > 127).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE); P = [cv2.approxPolyDP(k, eps, True)[:, 0].astype(float) for k in cs]
             for i, p in enumerate(P):
                 if hi[0, i, 3] < 0 and len(p) > 2: q = Polygon(p, [P[j] for j in range(len(P)) if hi[0, j, 3] == i and len(P[j]) > 2]).buffer(0); g += [A.translate(k, x + b[0] - 8, b[1] - 8) for k in getattr(q, "geoms", [q]) if k.area > 30]
-        x += f.getlength(c) + track * 320
+        x += f.getlength(c) + track * size
     m = join([cutout(A.scale(A.translate(k, -x / 2, 0), -h / cap, -h / cap, origin=(0, 0)), .0, I[mat], wall=False) for k in g]); return V.pick(m, face_normals(m.P)[0][:, 2] < 0)
 
 

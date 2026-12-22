@@ -4,7 +4,7 @@ import { injectCore } from '../../render/shaderCore.ts';
 import type { PropLibrary } from './library.ts';
 
 /** Bits of the material table (tools/props/materials.py). */
-export const FLAG = { TINT: 1, ATLAS: 2, NIGHT: 4, FLEX: 8, GLASS: 16, MESH: 32, COAT: 64, DUST: 128, LAMP: 256, LINES: 512, CLOTH: 1024, CUT: 2048, LIVERY: 4096, INSIDE: 8192, BEAM: 16384 };
+export const FLAG = { TINT: 1, ATLAS: 2, NIGHT: 4, FLEX: 8, GLASS: 16, MESH: 32, COAT: 64, DUST: 128, LAMP: 256, LINES: 512, CLOTH: 1024, CUT: 2048, LIVERY: 4096, INSIDE: 8192, BEAM: 16384, CHALK: 32768 };
 /** Bits 24–31 of an instance's colour word. */
 export const INST = { TILT: 1, VANE: 2, LIGHTS: 4, BRAKE: 8, GROUP: 16, METALLIC: 32 };
 /** How far the road rises above the plane of the vehicle 12.5 m and 25 m ahead of its bumper (m), as bits 8–23 to add to those of a mover: the light of its lamps lies on the road. */
@@ -72,7 +72,7 @@ const VERT_POS = /* glsl */ `
 		if ( id >= PROP_LENS && id < PROP_LENS + 3 ) { float s = propSignal( uPropView.y, ( prI & 16u ) != 0u ? 1.0 : 0.0 ); on = abs( s - float( id - PROP_LENS ) ) < 0.5 ? 1.0 : 0.0; }
 		else if ( id == PROP_TAIL || id == PROP_TAILBAR ) on = ( prI & 8u ) != 0u ? 1.0 : ( prI & 4u ) != 0u ? 0.25 : 0.0; else if ( id == PROP_HEAD ) on = ( prI & 4u ) != 0u ? 0.35 + 0.65 * night : 0.0; else on = 1.0;
 		vPrC.w *= on;
-	} else if ( ( prF & 512u ) != 0u ) vPrC = vec4( ( prI & 8u ) != 0u ? 1.0 : ( prI & 4u ) != 0u ? 0.25 : 0.0, ( prI & 4u ) != 0u ? 0.35 + 0.65 * night : 0.0, 0.0, 0.0 ); else if ( ( prF & 8192u ) != 0u ) vPrC = vec4( vPrA.rgb * vec3( 1.0, 0.92, 0.80 ), night * ( ( prI & 4u ) != 0u ? 1.5 : 0.3 ) * ( 0.25 + 0.75 * prAo ) ); // cabin: the light of its own lamps
+	} else if ( ( prF & 512u ) != 0u ) vPrC = vec4( ( prI & 8u ) != 0u ? 1.0 : ( prI & 4u ) != 0u ? 0.25 : 0.0, ( prI & 4u ) != 0u ? 0.35 + 0.65 * night : 0.0, prN.y, 0.0 ); else if ( ( prF & 8192u ) != 0u ) vPrC = vec4( vPrA.rgb * vec3( 1.0, 0.92, 0.80 ), night * ( ( prI & 4u ) != 0u ? 0.17 : 0.02 ) * ( 0.68 + 0.32 * prN.y ) * ( 0.15 + 0.85 * prAo ) ); // cabin: the light of its own lamps
 	else if ( ( prF & 2u ) == 0u ) vPrC.w = 0.0;
 	if ( ( prF & 16384u ) != 0u && ( ( prI & 4u ) == 0u || night < 0.04 ) ) transformed = vec3( 0.0, - 9e3, 0.0 ); // lamps are off: a quad without area
 	vPrL = vec4( prL, float( prF ) ); vPrB2 = ( prF & 1u ) != 0u && ( prI & 32u ) != 0u ? 0.55 : 0.0;
@@ -128,19 +128,22 @@ const FRAG_BEAM = /* glsl */ `
 	}
 `;
 
-/** Chain-link, nets, glass and the soft patch under each prop: everything that lets the ground show through. */
+/** Chain-link, nets, glass, chalk and paint on the paving, and the soft patch under each prop: everything that lets the ground show through. */
 const FRAG_THIN = /* glsl */ `
 	if ( ( prF & 32u ) != 0u ) { // woven mesh: coverage of the wires, right at every distance
 		bool link = vPrA.a < 0.7; vec2 q = link ? vec2( vPrU.x + vPrU.y, vPrU.x - vPrU.y ) / 0.075 : vPrU.xy / 0.11; vec2 f = abs( fract( q ) - 0.5 ), w = fwidth( q ), t = vec2( link ? 0.05 : 0.035 );
 		vec2 c = clamp( ( t + w * 0.5 - f ) / max( w, 1e-4 ), 0.0, 1.0 ) * min( vec2( 1.0 ), t * 2.0 / max( w, 1e-4 ) + step( w, t * 2.0 ) ); vec2 far = smoothstep( 0.3, 0.9, w ); c = mix( c, t * 2.0, far ); diffuseColor.a = 1.0 - ( 1.0 - c.x ) * ( 1.0 - c.y ); prSpec = diffuseColor.a;
 	} else if ( ( prF & 64u ) != 0u ) { float nv = saturate( dot( normal, normalize( vViewPosition ) ) ); diffuseColor.a = mix( mix( 0.46, 0.88, smoothstep( 0.10, 0.20, prTone ) ), 0.95, pow( 1.0 - nv, 3.0 ) ) * prPane; prSpec = prPane; }
-	else { // how much of the sky a thing hides from the ground, tools/props/build_lib.py contact()
+	else if ( ( prF & 32768u ) != 0u ) { // a mark on the paving: x = -1 to 1 across the stroke; vPrB.z = how much of the grain of the paving stays free of it
+		float k = vPrB.z, w = max( fwidth( vPrL.x ), fwidth( vPrL.z ) ), g = mix( 0.62 * emNoise( vPrL.xz * 240.0 ) + 0.38 * emNoise( vPrL.xz * 63.0 + 5.0 ), 0.5, smoothstep( 0.002, 0.010, w ) );
+		diffuseColor.a = ( 1.0 - smoothstep( 1.0 - 0.55 * k, 1.02, abs( vPrU.x ) + ( g - 0.5 ) * 0.9 * k ) ) * mix( 1.0, smoothstep( 0.30, 0.62, g ), k ); prSpec = diffuseColor.a;
+	} else { // how much of the sky a thing hides from the ground, tools/props/build_lib.py contact()
 		vec2 hs = abs( vPrU.xy ), e = abs( vPrL.xz ) - hs; float s = length( max( e, 0.0 ) ) + min( max( e.x, e.y ), 0.0 ), c = sqrt( hs.x * hs.y ), h = s > 0.0 ? 1.0 : vPrU.x < 0.0 ? 0.42 : 0.2, o = 0.5 - 0.5 * s / sqrt( s * s + h * h );
 		if ( s > 0.0 ) o *= 0.63662 * atan( c, s ) * ( 1.0 - smoothstep( 0.55, 1.0, s / clamp( 2.2 * c, 0.25, 1.0 ) ) ); diffuseColor = vec4( vec3( 0.5 ), o * vPrB.w ); prSpec = 0.0;
 	}
 `;
 const FRAG_THIN_OUT = /* glsl */ `
-	if ( ( prF & 112u ) == 16u ) { // the patch takes away light of the sky, never that of the sun
+	if ( ( prF & 32880u ) == 16u ) { // the patch takes away light of the sky, never that of the sun
 		const vec3 y = vec3( 0.25, 0.65, 0.10 ); float i = dot( reflectedLight.indirectDiffuse, y ) / max( vPrB.w, 0.02 ); diffuseColor.a *= i / max( i + dot( reflectedLight.directDiffuse, y ), 1e-6 ); outgoingLight = vec3( 0.0 );
 	} else outgoingLight = ( totalDiffuse + totalEmissiveRadiance ) * diffuseColor.a + totalSpecular * prSpec;
 	#include <opaque_fragment>
@@ -164,7 +167,7 @@ const FRAG_SKIN = /* glsl */ `
 	if ( ( prF & 512u ) != 0u ) {
 		vec4 a = texture( uPropCars, vec3( vPrU.zw, 0.0 ) ), b = texture( uPropCars, vec3( vPrU.zw, 1.0 ) ); float w = clamp( length( fwidth( vPrL.xyz ) ) * 0.62, 2e-4, 0.035 ), t = b.a;
 		vec4 c = clamp( 0.5 - ( a - 0.50196 ) * 0.0502 / w, 0.0, 1.0 ); prPane = c.x; prTone = t; t *= smoothstep( 0.008, 0.016, ( a.r - 0.50196 ) * 0.0502 ); // coverage of glass, lamp, black, bright metal; map range +-2.5 cm; the tone inside a pane is its tint
-		if ( ( prF & 2048u ) != 0u && c.x > 0.5 ) discard; if ( ( prF & 8192u ) != 0u ) prGlow = diffuseColor.rgb * vec3( 1.0, 0.92, 0.80 ) * uEmNight * ( 0.3 + 1.2 * vPrC.y ) * ( 0.25 + 0.75 * vPrB.w );
+		if ( ( prF & 2048u ) != 0u && c.x > 0.5 ) discard; if ( ( prF & 8192u ) != 0u ) prGlow = diffuseColor.rgb * vec3( 1.0, 0.92, 0.80 ) * uEmNight * ( 0.02 + 0.15 * vPrC.y ) * ( 0.68 + 0.32 * vPrC.z ) * ( 0.15 + 0.85 * vPrB.w );
 		if ( ( prF & 64u ) != 0u && ( prF & 16u ) == 0u ) {
 			vec2 g = abs( b.rg - 0.50196 ) * 0.0502; float gd = min( g.x, g.y ), gap = clamp( ( 0.0028 + 0.5 * w - gd ) / w, 0.0, 1.0 ) * min( 1.0, 0.0075 / w ) * step( gd, 0.022 ), shine = 1.0 - smoothstep( 0.025, 0.06, t ), rear = step( 0.0, vPrL.z ), on = mix( vPrC.y, vPrC.x, rear );
 			vec3 col = diffuseColor.rgb; if ( ( prF & 4096u ) != 0u ) { vec2 l = clamp( 0.5 - ( abs( vPrL.yy - vec2( 1.15, 0.425 ) ) - vec2( 0.019, 0.013 ) ) / w, 0.0, 1.0 ); col = mix( col, vec3( 0.0105, 0.0175, 0.118 ), clamp( 0.5 - ( vPrL.y - 1.14 ) / w, 0.0, 1.0 ) ); col = mix( col, vec3( 0.62, 0.32, 0.018 ), max( l.x, l.y ) ); col = mix( col, vec3( 0.0105, 0.0175, 0.118 ), clamp( 0.5 - ( abs( vPrL.y - 2.475 ) - 0.017 ) / w, 0.0, 1.0 ) ); } // shuttle: white, blue, gold lines
@@ -172,9 +175,9 @@ const FRAG_SKIN = /* glsl */ `
 			col = mix( col, vec3( 0.005 + 0.31 * t * t ), c.z ); prKind = mix( prKind, vec3( mix( 0.55, 0.2, shine ), 0.0, shine ), c.z ); // tone 0 = glossy window surround, more = plastic, then bright bars
 			col = mix( col, vec3( 0.62 ), c.w ); prKind = mix( prKind, vec3( 0.16, 1.0, 0.0 ), c.w );
 			vec3 lens = mix( mix( vec3( 0.015, 0.016, 0.018 ), vec3( 0.62, 0.64, 0.67 ), t ), vec3( 0.30, 0.005, 0.007 ) * ( 0.10 + 1.15 * t ), rear ); lens = mix( lens, vec3( 0.55, 0.17, 0.012 ), clamp( 0.5 - ( b.b - 0.50196 ) * 0.0502 / w, 0.0, 1.0 ) );
-			col = mix( col, lens, c.y ); prKind = mix( prKind, vec3( 0.10, 0.35 * t * ( 1.0 - rear ), 1.0 ), c.y ); prGlow = c.y * on * t * t * mix( vec3( 14.0, 12.4, 10.6 ), vec3( 5.0, 0.13, 0.045 ), rear );
+			col = mix( col, lens, c.y ); prKind = mix( prKind, vec3( 0.10, 0.35 * t * ( 1.0 - rear ), 1.0 ), c.y ); prGlow = c.y * on * t * t * mix( vec3( 14.0, 12.4, 10.6 ), vec3( 5.0, 0.13, 0.045 ) * ( 1.0 - 0.72 * uEmNight ), rear );
 			col = mix( col, vec3( 0.010, 0.012, 0.012 ), c.x ); prKind = mix( prKind, vec3( 0.06, 0.0, 1.0 ), c.x ); diffuseColor.rgb = col;
-			if ( ( prF & 4096u ) != 0u ) { float seat = smoothstep( 0.30, 0.34, abs( fract( vPrL.z * 1.28 ) - 0.5 ) ); prGlow += c.x * step( 0.01, vPrC.y ) * uEmNight * vec3( 1.0, 0.92, 0.80 ) * mix( 0.02 + 0.035 * seat, 0.14, smoothstep( 1.60, 2.15, vPrL.y ) ) * mix( 0.12, 1.0, smoothstep( - 5.25, - 4.95, vPrL.z ) ); } // a shuttle at night: lit ceiling, dark backs of the seats
+			if ( ( prF & 4096u ) != 0u ) { float seat = smoothstep( 0.30, 0.34, abs( fract( vPrL.z * 1.28 ) - 0.5 ) ); prGlow += c.x * step( 0.01, vPrC.y ) * uEmNight * vec3( 1.0, 0.92, 0.80 ) * mix( 0.012 + 0.022 * seat, 0.075, smoothstep( 1.60, 2.15, vPrL.y ) ) * mix( 0.12, 1.0, smoothstep( - 5.25, - 4.95, vPrL.z ) ); } // a shuttle at night: lit ceiling, dark backs of the seats
 		}
 	} else if ( ( prF & 48u ) == 32u ) { // wheel from afar: arms and holes drawn on a plain disc, tools/props/vehicles.py wheel()
 		float s = floor( vPrU.x * 0.25 + 0.5 ); vec2 q = vec2( vPrU.x - 4.0 * s, vPrU.y ); float r = length( q ), w = max( length( fwidth( q ) ) * 0.7, 1e-3 ), n = s > 4.5 ? 10.0 : s > 1.5 && s < 2.5 ? 6.0 : 5.0, k = 6.28318 / n, a = abs( mod( atan( q.y, q.x ) + 0.5 * k, k ) - 0.5 * k ), d;
@@ -198,7 +201,7 @@ const FRAG_MIRROR = /* glsl */ `
 /** The soft patch under a thing lies on ground that is never quite flat: it is tested as if it were a little nearer to the eye. */
 const VERT_SHADE = /* glsl */ `
 	#include <project_vertex>
-	if ( ( prF & 112u ) == 16u ) { float l = length( mvPosition.xyz ); vec4 q = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 - ( prF == 16u ? min( 0.45, 0.02 + 0.035 * l ) / l : 0.06 ) ), 1.0 ); gl_Position.z = q.z / q.w * gl_Position.w; }
+	if ( ( prF & 112u ) == 16u ) { float l = length( mvPosition.xyz ); vec4 q = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 - ( prF == 16u ? min( 0.45, 0.02 + 0.035 * l ) / l : ( prF & 32768u ) != 0u ? ( 0.02 + 0.016 * l ) / l : 0.06 ) ), 1.0 ); gl_Position.z = q.z / q.w * gl_Position.w; }
 `;
 function vertex(shader: Shader, u: PropUniforms, lib: PropLibrary): void {
   Object.assign(shader.uniforms, G, u); const id = (n: string) => lib.mats.indexOf(n);

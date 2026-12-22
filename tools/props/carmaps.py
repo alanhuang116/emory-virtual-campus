@@ -1,9 +1,9 @@
 """Skin maps of the vehicles as one two-layer texture: distance fields of windows, lamps, black trim, panel gaps, amber and bright parts, plus one tone channel.
-Writes public/assets/props/cars.ktx2 and .cache/props/cars.json (view -> u0, v0, u1, v1 with v up).  python -I -X utf8 tools/props/carmaps.py [preview.jpg]"""
-import json, os, subprocess, sys
+Writes public/assets/props/cars*.ktx2 and .cache/props/cars.json (view -> u0, v0, u1, v1 with v up).  python -I -X utf8 tools/props/carmaps.py [preview.jpg]"""
+import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
-import vehicles as VH
+import ktx2, vehicles as VH
 ROOT = VH.ROOT; W, H, GAP = 2048, 1024, 6; RANGE = .025
 
 
@@ -28,8 +28,7 @@ def build(preview=None):
     for i in (0, 1): f = os.path.join(d, f"cars{i}.png"); cv2.imwrite(f, cv2.cvtColor(A[..., i * 4:i * 4 + 4], cv2.COLOR_RGBA2BGRA)); fs.append(f)
     json.dump(R, open(os.path.join(ROOT, ".cache", "props", "cars.json"), "w"), indent=0); print("car maps used to row", used, "of", H, len(R), "cells")
     if preview: cv2.imwrite(preview, np.concatenate([A[:used, :, :3][..., ::-1], cv2.cvtColor(A[:used, :, 7], cv2.COLOR_GRAY2BGR), A[:used, :, 4:7][..., ::-1]]))
-    exe = next(os.path.join(a, f) for a, _, fs_ in os.walk(os.path.join(ROOT, ".cache", "tools", "ktx", "app")) for f in fs_ if f in ("toktx.exe", "toktx")); out = os.path.join(ROOT, "public", "assets", "props", "cars.ktx2")
-    subprocess.run([exe, "--t2", "--genmipmap", "--filter", "box", "--assign_oetf", "linear", "--layers", "2", "--encode", "uastc", "--uastc_quality", "3", "--zcmp", "20", "--", out, *fs], check=True); print(os.path.getsize(out) // 1000, "kB")   # no rate-distortion step: it makes the outlines wavy
+    ktx2.again(["cars"])
 
 
 if __name__ == "__main__": build(*sys.argv[1:2])

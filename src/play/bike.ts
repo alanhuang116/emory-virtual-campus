@@ -4,7 +4,7 @@ import type { Shot, Subject } from '../player/camera.ts';
 import { attitude, Cycle, type Ride } from '../player/cycle.ts';
 import type { Action, Input } from '../player/input.ts';
 import { clamp, damp, HEIGHT, RADIUS, smooth, TICK, wrap } from '../player/motor.ts';
-import type { AvatarLike, Mount, PlayerSystem } from '../player/player.ts';
+import type { AvatarLike, Hull, Mount, PlayerSystem } from '../player/player.ts';
 import type { Text } from '../ui/host.ts';
 import type { Bicycle, Marker, Play, PropSpots, Stage, Usable } from './contracts.ts';
 import type { InteractSystem } from './interact.ts';
@@ -116,9 +116,10 @@ export class BikeSystem implements GameSystem, Mount, Pastime {
     else if (a === 'bell') { const { now } = this.ctx.time; if (now - this.rang < 0.3) return; this.rang = now; this.tell('ride:bell'); const p = this.cur!.at; this.deps.crowd?.noticed?.('bell', { x: p.x, y: p.y + 1, z: p.z }); }
   }
   pace(): number { const v = this.cycle?.v ?? 0; return this.roll.dir || v < 0 ? 0 : v; }
+  /** With its rider. */ private box: Hull = { at: new THREE.Matrix4(), mid: [0, 1.03, 0], half: [0.55, 0.99, 1.05], dry: false }; get hull(): Hull | null { if (!this.cur) return null; this.box.at = this.cur.m.object.matrixWorld; return this.box; }
 
   drive(dt: number, input: Input, s: Subject): void {
-    const c = this.cycle!, m = this.cur!, w = this.wish, a = m.at, p = this.ctx.player, rig = this.deps.player.rig, roll = this.roll; this.input = input; c.folks = this.deps.crowd?.around?.(a.x, a.y, a.z, 16, this.folk) ?? 0;
+    const c = this.cycle!, m = this.cur!, w = this.wish, a = m.at, p = this.ctx.player, rig = this.deps.player.rig, roll = this.roll; this.input = input; c.calm = this.deps.player.calm; c.folks = this.deps.crowd?.around?.(a.x, a.y, a.z, 16, this.folk) ?? 0;
     const go = Math.max(0, input.moveY); w.steer = Math.abs(input.moveX) < 0.05 ? 0 : clamp(input.moveX * (Math.abs(input.moveY) > 0.05 ? 1.42 : 1), -1, 1); // forward and aside together are a full turn of the bars, on keys as on a stick
     w.pedal = go > 0.05 ? Math.min(1, go * 1.42) : 0; w.hard = input.sprint; w.brake = input.brake; if (w.pedal > 0 && input.brake > 0.1) w.pedal = 0; if (!input.enabled || this.leaving) { w.pedal = 0; w.steer = input.enabled ? w.steer : 0; w.brake = c.v > 0.12 ? (this.leaving ? 1 : 0.6) : 0; } // the map is open: he stops
     this.mind(w, c.v);

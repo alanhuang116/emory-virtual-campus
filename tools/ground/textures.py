@@ -7,6 +7,7 @@ import numpy as np, cv2, numba as nb
 from scipy import ndimage as ndi
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gcommon import *
+from ktxsplit import split
 
 SRC, LEAF = os.path.join(WORK, "tex", "src"), os.path.join(ROOT, ".cache", "vegetation", "src"); BUILD = os.path.join(WORK, "tex", "build"); N = 1024; MID = .22
 LAYERS = ["lawn", "straw", "soil", "concrete", "asphalt", "clay", "gravel", "bark", "setts", "scatter", "litter", "aggregate"]
@@ -177,11 +178,12 @@ def main():
 
 
 def pack():
-    """Two array textures for the browser: colour + height 1024 px, normals 512 px."""
+    """Two array textures for the browser: colour + height 1024 px, normals 512 px, each in two files (ktxsplit.py)."""
     f = lambda k: [os.path.join(BUILD, f"{k}_{i:02d}_{n}.png") for i, n in enumerate(LAYERS)]
     if all(map(os.path.exists, f("c") + f("n"))):
         jobs = [subprocess.Popen(["node", os.path.join(ROOT, "tools", "ktx.mjs"), os.path.join(OUT, o), *f(k), *opt]) for o, k, opt in (("detail.ktx2", "c", ["--q", "60"]), ("detail_n.ktx2", "n", ["--normal", "--size", "512", "--q", "110"]))]
         for j in jobs: j.wait()
+        print("small and sharp part, kB:", *(split(os.path.join(OUT, o)) for o in ("detail.ktx2", "detail_n.ktx2")))
 
 
 if __name__ == "__main__": main()

@@ -1,9 +1,13 @@
-"""Write the planar ground mesh for the browser: public/assets/ground/ground.bin.gz (+ ground.json with the section table).
+"""Write the planar ground mesh for the browser in pieces of 256 x 256 m, so that the first picture only needs the few pieces round the start: public/assets/ground/t/<row><column>.bin.gz
+(row 0 = south) and ground.json (what all of them have in common).
 
-Little-endian sections, each value split into byte planes and stored as differences where that helps gzip.  Order: all 32 m tiles (row by row from the
-south-west corner of the core box), then all 64 m tiles.  Per tile: vertices x, y in 1/256 m from the tile's south-west corner, distance to the nearest
+A file: u32 length of a JSON text, the text {"sections": {name: {at, n, w}}, "soil": [first column, first row, columns, rows], "hollow": [the same]}, then the sections; `at` counts from the end of the text.
+Little-endian sections, each value split into byte planes and stored as differences where that helps gzip.  Order: the 8 x 8 tiles of 32 m (row by row from the south-west corner of the
+piece), then its 4 x 4 tiles of 64 m.  Per tile: vertices x, y in 1/256 m from the tile's south-west corner, distance to the nearest
 soft edge in cm (255 = far), kerb upstand in mm; faces with material code, flags (1 = outside the kerb: takes the upstand, 2 = blends into soft ground, 4 = under a building: coarse),
-walk chains (cn points, cw width in 5 cm, cv wear: age 0-3 + 4 x how far the skin has gone 0-3); paving frame (0 none, n > 0 chain n-1, n < 0 fixed direction -(n+1)/250 quarter turns; on beds 0 pine straw, -1 bark) and triangle count; kerb faces (x0 y0 x1 y1, h0 h1 mm).
+paving frame (0 none, n > 0 walk chain n, n < 0 fixed direction -(n+1)/250 quarter turns; on beds 0 pine straw, -1 bark, -2 pine straw in the sunk strip along a wall) and triangle count; kerb faces (x0 y0 x1 y1, h0 h1 mm).
+Walk chains that the piece uses: ci number, cn points, cw width in 5 cm, cv wear (age 0-3 + 4 x how far the skin has gone 0-3), cx, cy.
+soil, hollow: this piece of the maps of soil.py with a border of one cell, differences along the rows.
 Triangles are walked from neighbour to neighbour: op 0-2 = share that edge (a b, b c, c a) of the triangle before and add one vertex, op 3 = three new
 corners.  A vertex code counts back from the next unused vertex: 0 is the next new one.
 Read by src/world/terrain/data.ts.
@@ -54,15 +58,16 @@ def wear(line, k, tone):
     age = 0 if y > 1.28 else 1 if y > 1.06 else 2 if y > .84 else 3; return age + 4 * (0 if age == 0 else 3 if r < 12 else 2 if r < 24 else 1 if r < 45 else 0)
 
 
-def main():
-    T = pickle.load(open(os.path.join(WORK, "tiles.pkl"), "rb")); G = pickle.load(open(os.path.join(WORK, "prep.pkl"), "rb")); S = {}; put = lambda k, a: S.setdefault(k, []).append(np.asarray(a))
-    ntri = [0, 0]; nv = [0, 0]
-    f = os.path.join(WORK, "macro.npy"); tone = np.load(f, mmap_mode="r")[..., 3] if os.path.exists(f) else None  # of the run before: walks hardly move
-    used = sorted({f[1] for t, v in T.items() if v for f in v[0] if f[1] > 0}); remap = {c: i + 1 for i, c in enumerate(used)}
-    for lod, n in ((0, 45), (1, 23)):
-        for iy in range(n):
-            for ix in range(n):
-                v = T.get((lod, ix, iy))
+PIECE = 256; NP = 6  # metres, pieces per side
+
+
+def piece(T, chains, tone, soil, hollow, px, py):
+    S = {}; put = lambda k, a: S.setdefault(k, []).append(np.asarray(a)); used = set(); ntri = [0, 0]
+    for k in ("op", "vx", "tile", "x", "y", "e", "up", "mat", "flag", "frame", "ntri", "kx", "ky", "kdx", "kdy", "kh", "ci", "cn", "cw", "cv", "cx", "cy"): put(k, np.zeros(0, np.uint8))
+    for lod, m in ((0, 8), (1, 4)):
+        for iy in range(m):
+            for ix in range(m):
+                v = T.get((lod, px * m + ix, py * m + iy))
                 if not v or not v[0]: put("tile", np.zeros(4, np.uint32)); continue
                 faces, ks, xy, e, dl = v; xy = xy.astype(np.int64); faces = sorted(faces, key=lambda f: (f[0], f[1])); tri = np.concatenate([f[2] for f in faces]).astype(np.int64)
                 ops, codes, order, seq = [], [], {}, []
@@ -72,17 +77,31 @@ def main():
                     return len(seq) - i
                 for f in faces:
                     for k, t in walk([tuple(int(x) for x in t) for t in f[2]]): ops.append(k); codes.extend([code(t[2])] if k < 3 else [code(v) for v in t])
-                xy, e, dl = xy[seq].astype(np.int64), e[seq], dl[seq]; put("op", np.array(ops, np.uint8)); put("vx", np.array(codes, np.uint32))
+                xy, e, dl = xy[seq].astype(np.int64), e[seq], dl[seq]; put("op", np.array(ops, np.uint8)); put("vx", np.array(codes, np.uint32)); used |= {f[1] for f in faces if f[1] > 0 and f[0] != 6}
                 put("tile", np.array([len(xy), len(faces), len(tri), len(ks)], np.uint32)); d = np.diff(xy, axis=0, prepend=np.zeros((1, 2), np.int64)); put("x", zz(d[:, 0])); put("y", zz(d[:, 1])); put("e", e); put("up", dl)
-                put("mat", np.array([f[0] for f in faces], np.uint8)); put("flag", np.array([f[3] | f[4] * 2 | f[5] * 4 for f in faces], np.uint8)); put("frame", zz([remap[f[1]] if f[1] > 0 else f[1] for f in faces])); put("ntri", np.array([len(f[2]) for f in faces], np.uint32))
+                put("mat", np.array([f[0] for f in faces], np.uint8)); put("flag", np.array([f[3] | f[4] * 2 | f[5] * 4 for f in faces], np.uint8)); put("frame", zz([f[1] for f in faces])); put("ntri", np.array([len(f[2]) for f in faces], np.uint32))
                 if len(ks): k = ks.astype(np.int64); put("kx", zz(k[:, 0])); put("ky", zz(k[:, 1])); put("kdx", zz(k[:, 2] - k[:, 0])); put("kdy", zz(k[:, 3] - k[:, 1])); put("kh", np.clip(k[:, 4:], 0, 255).astype(np.uint8).ravel())
-                ntri[lod] += len(tri); nv[lod] += len(xy)
-    for c in used: q = np.rint((G["chains"][c - 1][0] - [X0, Y0]) * 128).astype(np.int64); d = np.diff(q, axis=0, prepend=np.zeros((1, 2), np.int64)); put("cn", np.array([len(q)], np.uint32)); put("cw", np.array([min(255, round(float(np.median(G["chains"][c - 1][1])) * 20))], np.uint8)); put("cv", np.array([wear(G["chains"][c - 1][0], c, tone)], np.uint8)); put("cx", zz(d[:, 0])); put("cy", zz(d[:, 1]))
+                ntri[lod] += len(tri)
+    for c in sorted(used):
+        l, w = chains[c - 1][:2]; q = np.rint((l - [X0, Y0]) * 128).astype(np.int64); d = np.diff(q, axis=0, prepend=np.zeros((1, 2), np.int64)); put("ci", np.array([c], np.uint32)); put("cn", np.array([len(q)], np.uint32)); put("cw", np.array([min(255, round(float(np.median(w)) * 20))], np.uint8)); put("cv", np.array([wear(l, c, tone)], np.uint8)); put("cx", zz(d[:, 0])); put("cy", zz(d[:, 1]))
+    def window(a, res, more):  # columns from the west, rows from the north
+        n = a.shape[0]; c0 = int(px * PIECE / res) - 1; r1 = int((1440 - py * PIECE) / res) + more; c1, r0 = c0 + int(PIECE / res) + 1 + more, r1 - int(PIECE / res) - 1 - more; c0, r0 = max(c0, 0), max(r0, 0); c1, r1 = min(c1, n), min(r1, n); w = a[r0:r1, c0:c1].astype(np.uint8); d = w.copy(); d[:, 1:] -= w[:, :-1]; return d, [c0, r0, c1 - c0, r1 - r0]
+    d, soilBox = window(soil, 2, 1); [put("soil", d[..., k].ravel()) for k in range(4)]; d, hollowBox = window(hollow, 1, 2); put("hollow", d.ravel())
     blob, table = b"", {}
     for k, a in S.items():
-        a = np.concatenate([np.ravel(x) for x in a]); w = 1 if a.dtype == np.uint8 or a.max(initial=0) < 256 else 2 if a.max(initial=0) < 65536 else 3; a = a.astype(np.uint32); raw = b"".join(((a >> (8 * i)) & 255).astype(np.uint8).tobytes() for i in range(w)); table[k] = dict(at=len(blob), n=len(a), w=w); blob += raw
-    z = gzip.compress(blob, 9, mtime=0); open(os.path.join(OUT, "ground.bin.gz"), "wb").write(z); json.dump(dict(x0=X0, y0=Y0, tiles=[45, 23], size=[32, 64], chains=len(used), sections=table, heights=json.load(open(os.path.join(WORK, "height_core.json")))), open(os.path.join(OUT, "ground.json"), "w"))
-    print("ground.bin.gz", len(z) // 1000, "kB raw", len(blob) // 1000, "kB; vertices", nv, "triangles", ntri, {k: len(gzip.compress(blob[t["at"]:t["at"] + t["n"] * t["w"]], 6)) // 1000 for k, t in table.items()})
+        a = np.concatenate([np.ravel(x) for x in a]); w = 1 if a.max(initial=0) < 256 else 2 if a.max(initial=0) < 65536 else 3; a = a.astype(np.uint32); raw = b"".join(((a >> (8 * i)) & 255).astype(np.uint8).tobytes() for i in range(w)); table[k] = dict(at=len(blob), n=len(a), w=w); blob += raw
+    head = json.dumps(dict(sections=table, soil=soilBox, hollow=hollowBox), separators=(",", ":")).encode(); head += b" " * (-len(head) % 4); z = gzip.compress(len(head).to_bytes(4, "little") + head + blob, 9, mtime=0)
+    return px, py, z, ntri
+
+
+def main():
+    from multiprocessing import Pool
+    T = pickle.load(open(os.path.join(WORK, "tiles.pkl"), "rb")); G = pickle.load(open(os.path.join(WORK, "prep.pkl"), "rb")); f = os.path.join(WORK, "macro.npy"); tone = np.array(np.load(f, mmap_mode="r")[..., 3]) if os.path.exists(f) else None  # of the run before: walks hardly move
+    M = np.load(os.path.join(WORK, "soil.npz")); jobs = [({k: v for k, v in T.items() if k[1] // (8 if k[0] == 0 else 4) == px and k[2] // (8 if k[0] == 0 else 4) == py}, G["chains"], tone, M["soil"], M["hollow"], px, py) for py in range(NP) for px in range(NP)]; d = os.path.join(OUT, "t"); os.makedirs(d, exist_ok=True); sizes = [0] * (NP * NP); nt = np.zeros(2, int)
+    with Pool(12) as p:
+        for px, py, z, n in p.starmap(piece, jobs): open(os.path.join(d, f"{py}{px}.bin.gz"), "wb").write(z); sizes[py * NP + px] = len(z); nt += n
+    json.dump(dict(x0=X0, y0=Y0, tiles=[45, 23], size=[32, 64], piece=PIECE, pieces=NP, heights=json.load(open(os.path.join(WORK, "height_core.json")))), open(os.path.join(OUT, "ground.json"), "w"))
+    print("pieces", sum(sizes) // 1000, "kB together, largest", max(sizes) // 1000, "kB, those round the start", [sizes[py * NP + px] // 1000 for py in (1, 2) for px in (1, 2)], "triangles", nt.tolist())
 
 
 if __name__ == "__main__": main()

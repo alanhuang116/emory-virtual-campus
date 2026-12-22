@@ -670,5 +670,167 @@
   "name": "paver_sage",
   "kind": "ground",
   "note": "the same pavers in grey-green"
+ },
+ {
+  "id": 112,
+  "name": "leaf_green",
+  "kind": "plant",
+  "note": "leaves of low planting, made of geometry; the seed of each piece sets its brightness between 0.55 and 1.45"
+ },
+ {
+  "id": 113,
+  "name": "stucco_bright",
+  "kind": "wall",
+  "note": "freshly painted smooth stucco, neutral white, clearly brighter than stucco_white (Cox Hall)"
+ },
+ {
+  "id": 114,
+  "name": "stucco_taupe",
+  "kind": "wall",
+  "note": "matt grey-brown paint on stucco, no joints: upper wall, brackets, soffits and eave boards (Cox Hall)"
+ },
+ {
+  "id": 115,
+  "name": "terracotta_red",
+  "kind": "trim",
+  "note": "smooth pinkish red-brown band stone, matt, soft clouds, no joints (Cox Hall)"
+ },
+ {
+  "id": 116,
+  "name": "paint_signal_red",
+  "kind": "paint",
+  "note": "orange-red satin film and banner cloth (Cox Hall)"
+ },
+ {
+  "id": 117,
+  "name": "paint_lime",
+  "kind": "paint",
+  "note": "yellow-green satin film and banner cloth (Cox Hall)"
+ },
+ {
+  "id": 118,
+  "name": "road_concrete",
+  "kind": "ground",
+  "note": "worn concrete carriageway, no joints, large soft stains, little lighter than old asphalt (Clifton Road over the railway)"
+ },
+ {
+  "id": 119,
+  "name": "paver_bluestone",
+  "kind": "ground",
+  "note": "quiet blue-grey flags in random rectangles of 0.3-0.6 m, thin joints (terrace of the School of Medicine)"
+ },
+ {
+  "id": 120,
+  "name": "copper_aged",
+  "kind": "trim",
+  "note": "old copper of gutters and downpipes, dark grey-green with sparse light green runs along v, no seams (Callaway north wing)"
+ },
+ {
+  "id": 121,
+  "name": "concrete_mauve",
+  "kind": "wall",
+  "note": "precast concrete dyed old rose, matt, no joints, very soft clouds (Bio Bridge)"
+ },
+ {
+  "id": 122,
+  "name": "concrete_panel",
+  "kind": "wall",
+  "note": "concrete cast in 1.30 x 1.55 m formwork panels with deep joints and four tie holes each, light grey-beige (Woodruff Health Sciences Administration Building); u = 0 and v = 0 on a joint"
+ },
+ {
+  "id": 123,
+  "name": "lamp_amber",
+  "kind": "trim",
+  "note": "glowing amber glass that burns by day as well (hanging lamps in the hall of the School of Theology)"
+ },
+ {
+  "id": 124,
+  "name": "marble_mixed",
+  "kind": "wall",
+  "note": "broken-range marble like marble_calico but calm: white, pale blue-grey, some streaked grey, a few cream stones, nothing orange (Dobbs Hall)"
+ },
+ {
+  "id": 125,
+  "name": "metal_taupe_light",
+  "kind": "trim",
+  "note": "painted metal, light taupe, the same paint as metal_taupe (gutters, fascia and hall frames of the School of Theology)"
+ },
+ {
+  "id": 126,
+  "name": "wood_ipe",
+  "kind": "wood",
+  "note": "new hardwood boards, warm red-brown, 0.146 m wide across u, grain along v (court of Cox Hall)"
+ },
+ {
+  "id": 127,
+  "name": "mulch_pine",
+  "kind": "ground",
+  "note": "dark red-brown pine straw in planters"
+ },
+ {
+  "id": 128,
+  "name": "concrete_formed",
+  "kind": "wall",
+  "note": "smooth neutral grey concrete, form panels 1.22 x 2.44 m, soft joints with stains, tie holes every 0.61 x 0.407 m (Goodrich C. White Hall); u = 0 and v = 0 on a joint"
+ },
+ {
+  "id": 129,
+  "name": "spandrel_mint",
+  "kind": "wall",
+  "note": "opaque enamelled glass, pale grey-green, glossy, no joints (glass wing of Atwood)"
+ },
+ {
+  "id": 130,
+  "name": "marble_pale_rose",
+  "kind": "trim",
+  "note": "veined marble with a touch of rose, between marble_white and marble_blush (porch of Dobbs Hall)"
+ },
+ {
+  "id": 131,
+  "name": "paver_cobble",
+  "kind": "ground",
+  "note": "tumbled mid-grey concrete setts, 0.21 m along u, 0.16 m along v, half bond, rounded corners, dark joints; v = 0 lies on a bed joint (sunken court of Goizueta)"
+ },
+ {
+  "id": 132,
+  "name": "step_granite",
+  "kind": "ground",
+  "note": "sawn dark granite blocks of steps, 2.42 m long, u = 0 on a joint, no joints along v (White Hall)"
+ },
+ {
+  "id": 133,
+  "name": "solar_array",
+  "kind": "roof",
+  "note": "solar panels 2.10 m along u, 1.05 m along v, in aluminium frames; u = v = 0 on the corner of a panel"
+ },
+ {
+  "id": 134,
+  "name": "deck_stalls",
+  "kind": "roof",
+  "note": "top deck of a garage: v runs across the rows, 16.8 m from line to line (v = 0 where two rows meet), stalls 5.2 m deep and 2.60 m wide (u = 0 on a line), lane between"
+ },
+ {
+  "id": 135,
+  "name": "stucco_ochre",
+  "kind": "wall",
+  "note": "matt ochre plaster, frieze and mouldings under the eaves of the Boisfeuillet Jones Center"
+ },
+ {
+  "id": 136,
+  "name": "stucco_brown",
+  "kind": "wall",
+  "note": "matt brown plaster, foot of the terrace walls and piers of the Boisfeuillet Jones Center"
+ },
+ {
+  "id": 137,
+  "name": "paint_brickred",
+  "kind": "paint",
+  "note": "brick-red satin painted aluminium: eaves, trellis and soffits of the Student Center"
+ },
+ {
+  "id": 138,
+  "name": "marble_banded",
+  "kind": "wall",
+  "note": "as marble_veined (same blocks, same cuts), but straight narrow dark streaks 5 to 8 cm apart"
  }
 ]

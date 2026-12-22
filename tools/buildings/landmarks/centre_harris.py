@@ -7,8 +7,6 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np
 from kit import *
-from kit import roofs as _roofs
-_roofs.TILED.add("roof_tile_red"); _roofs.CAPPED.add("roof_tile_red")
 
 W, TILE, DK, PW, PK, IRON, LEAD, MEM = "stucco_white", "roof_tile_red", "paint_umber", "paint_white", "marble_pink", "paint_black", "roof_metal", "roof_membrane"
 T30 = np.tan(np.radians(30))

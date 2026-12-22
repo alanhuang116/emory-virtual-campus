@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 RAW = os.path.join(ROOT, '.cache', 'raw', 'rocketbox')
 WORK = os.path.join(ROOT, '.cache', 'work', 'characters')
-OUT = os.path.join(ROOT, 'public', 'assets', 'characters')
+OUT = os.path.abspath(os.environ.get('CH_OUT') or os.path.join(ROOT, 'public', 'assets', 'characters'))   # CH_OUT: try things out in another folder, as encode.mjs does
 
 # The 38 bones everybody is skinned to. Order matters: a parent always comes before its children.
 _SIDE = ['Clavicle', 'UpperArm', 'Forearm', 'Hand', 'Thumb1', 'Thumb2', 'Index1', 'Index2', 'Mid1', 'Mid2']
@@ -161,13 +161,21 @@ def load_pack(path):
     return head, out
 
 
+# --- how an umbrella is carried: the fist seen from the left shoulder, the top of the canopy seen from the joint at the base of the skull
+UMBRELLA_HAND, UMBRELLA_TOP, FIST = np.array([-0.02, -0.17, 0.23]), np.array([0.07, 0.385, 0.13]), ('Thumb2', 'Index1', 'Mid1', 'Index2', 'Mid2')
+
+
 class Anim:
     """The baked animation file, for tools that need a pose."""
     def __init__(self, path=None):
         import gzip
-        b = gzip.decompress(open(path or os.path.join(ROOT, 'public', 'assets', 'characters', 'anim.bin.gz'), 'rb').read()); n = int(np.frombuffer(b, '<u4', 1)[0]); self.h = h = json.loads(b[4:4 + n]); F, C = h['frames'], h['channels']
-        raw = np.frombuffer(b, 'u1', 2 * F * C, 4 + n).reshape(2, C, F).astype(np.int32); z = raw[0] | raw[1] << 8; d = (z >> 1) ^ -(z & 1); self.f = np.zeros((F, C)); self.clips = {}
-        for c in h['clips']: s = slice(c['start'], c['start'] + c['frames']); self.f[s] = np.cumsum(d[:, s], 1).T; self.clips[c['g'] + c['name']] = c
+        b = gzip.decompress(open(path or os.path.join(OUT, 'anim.bin.gz'), 'rb').read()); n = int(np.frombuffer(b, '<u4', 1)[0]); self.h = h = json.loads(b[4:4 + n]); F, C = h['frames'], h['channels']
+        step = np.array(h.get('step') or [1] * C); use = np.nonzero(step)[0]; N = len(use); raw = np.frombuffer(b, 'u1', 2 * F * N, 4 + n).reshape(2, N, F).astype(np.int32); z = raw[0] | raw[1] << 8; d = (z >> 1) ^ -(z & 1); self.f = np.zeros((F, C)); self.clips = {}
+        for c in h['clips']:
+            s = slice(c['start'], c['start'] + c['frames']); e = d[:, s].copy()
+            if 'step' in h: e[:, 1:] = np.cumsum(e[:, 1:], 1)   # stored is the change of the change
+            self.f[s.start:s.stop][:, use] = (np.cumsum(e, 1) * step[use][:, None]).T; self.clips[c['g'] + c['name']] = c
+        if 'step' in h: w = np.arange(3, C - 3, 4); self.f[:, w] = np.sqrt(np.maximum(0, h['quant'] ** 2 - self.f[:, w - 1] ** 2 - self.f[:, w - 2] ** 2 - self.f[:, w - 3] ** 2))
     def pose(self, g, clip, t):
         """Model-space rotations (n,3,3), joint positions and rest joints at t = 0…1 of a clip."""
         c = self.clips[g + clip]; f = self.f[c['start'] + int(round(t * (c['frames'] - 1)))]; J = np.array(self.h['joints'][g]); D, P = np.zeros((len(J), 3, 3)), np.zeros((len(J), 3))

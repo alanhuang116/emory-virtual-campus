@@ -129,5 +129,29 @@
   "none": true,
   "roof": "underground; on top lies an oval lawn with a brick walk round it",
   "source": "aerial_ne, aerial_mid"
+ },
+ "lidar/5522": {
+  "eaves": -11.3,
+  "slope": 0.42,
+  "band": 3.2,
+  "outline": [
+   [
+    -402.3,
+    410.7
+   ],
+   [
+    -397.8,
+    404.9
+   ],
+   [
+    -402.7,
+    397.8
+   ],
+   [
+    -408.8,
+    402.4
+   ]
+  ],
+  "source": "club house of the ball field: aerial photograph 2025 and lidar 2018 (roof -11.8 to -9.9); the grandstand beside it is no building"
  }
 }

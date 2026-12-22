@@ -19,10 +19,20 @@ def terrain():
     return (np.cumsum(np.cumsum(d, 1), 0) % 65536) * w["scale"] + w["offset"], float(w["x0"]), float(w["y1"]), float(w["res"])
 
 
+@functools.lru_cache(None)
+def steps():
+    """The cells of the ground that a retaining wall, a stair or the rim of a pit cuts, each with a small mesh of its own (cuts.bin.gz of tools/ground/cut.py): (cell numbers, first corner, first triangle, u, v, height, triangles)."""
+    w = json.load(open(os.path.join(ROOT, "public", "assets", "world", "world.json"), encoding="utf8"))["terrain"]["core"]; n = (w["cols"] - 1) * (w["rows"] - 1); none = np.zeros(1, np.int64), np.zeros(1), np.zeros((1, 4), np.int64)
+    if "cut" not in w: return np.zeros(0, np.int64), none[0], none[0], none[1], none[1], none[1], none[2]
+    b = np.frombuffer(gzip.open(os.path.join(ROOT, "public", "assets", w["cut"]["file"])).read(), np.uint8); k, nv, nt = np.frombuffer(b[:12].tobytes(), "<u4").astype(int); o = 12; at = np.frombuffer(b[o:o + 4 * k].tobytes(), "<u4"); o += 4 * k; cv, ct = b[o:o + k].astype(np.int64), b[o + k:o + 2 * k].astype(np.int64); o += 2 * k
+    u, v = b[o:o + nv] / 128, b[o + nv:o + 2 * nv] / 128; h = w["offset"] + w["scale"] * (b[o + 2 * nv:o + 3 * nv].astype(int) | (b[o + 3 * nv:o + 4 * nv].astype(int) << 8)); o += 4 * nv; T = np.stack([b[o + i * nt:o + (i + 1) * nt] for i in range(4)], 1).astype(np.int64); cell = np.full(n, -1, np.int64); cell[at] = np.arange(k)
+    return cell, np.r_[0, np.cumsum(cv)], np.r_[0, np.cumsum(ct)], u, v, h, T
+
+
 def ground_height(x, y):
-    """Drawn ground at campus points."""
-    Z, x0, y1, r = terrain(); u = np.clip((np.asarray(x, float) - x0) / r, 0, Z.shape[1] - 1.001); v = np.clip((y1 - np.asarray(y, float)) / r, 0, Z.shape[0] - 1.001); c, q = u.astype(int), v.astype(int); fx, fy = u - c, v - q
-    a, b, d, e = Z[q, c], Z[q, c + 1], Z[q + 1, c], Z[q + 1, c + 1]; return np.where(fx >= fy, a + (b - a) * fx + (e - b) * fy, a + (d - a) * fy + (e - d) * fx)
+    """Drawn ground at campus points, with its steps."""
+    from . import _fast
+    Z, x0, y1, r = terrain(); x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float)); return _fast.ground(Z, ((x - x0) / r).ravel(), ((y1 - y) / r).ravel(), *steps()).reshape(x.shape)
 
 
 @functools.lru_cache(None)

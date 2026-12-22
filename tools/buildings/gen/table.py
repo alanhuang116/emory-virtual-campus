@@ -101,13 +101,13 @@ def tint(mat, rgb=None, seed=0.5, base=None):
 def spec(bid):
     """Everything about one building in one flat dict."""
     q = dict(table().get(bid, {})); f = facts().get(bid) or {}; b = survey.buildings()[bid]; tags = b.get("tags") or {}; tag = tags.get("building"); use = q.get("use") or ("parking" if tags.get("amenity") == "parking" or tag == "parking" else "house" if tag in ("house", "detached", "bungalow") else STYLE.get(f.get("style"), "office")); k = KIND[use]; s = dict(id=bid, use=use, kind=k, seen=bool(q.get("photo")), facts=f, b=b)
-    s["name"] = q.get("name") or b.get("name") or f.get("name"); s["sign"] = q.get("sign") if "sign" in q else (s["name"] if use not in ("house", "plant", "shop") and s["name"] else None)
+    s["line"] = q; s["name"] = q.get("name") or b.get("name") or f.get("name"); s["sign"] = q.get("sign") if "sign" in q else (s["name"] if use not in ("house", "plant", "shop") and s["name"] else None)
     s["slug"] = slug(bid, s["name"]); s["z0"] = q.get("z0", f.get("floor")); s["floor"] = list(q.get("floor") or k["floor"]); s["floor"] += [k["floor"][1]] if len(s["floor"]) == 1 else []; s["storeys"] = q.get("storeys"); s["window"] = None if k["window"] is None else {**k["window"], **{a: v for a, v in (q.get("window") or {}).items() if v is not None}}
     wall = [dict(w) for w in q.get("wall", [])] or [dict(mat=f.get("wall") or "brick_red", tint=f.get("wallTint"))]
     for w in wall:  # cast concrete in full light is as pale as the smooth one; the board-marked grey is for dark walls only
         if w["mat"] == "concrete_cast" and (use == "parking" or w.get("rgb") and luminance(w["rgb"]) > 185): w["mat"] = "concrete_smooth"
     for i, w in enumerate(wall): w["tint"] = tint(w["mat"], w.get("rgb"), rnd(bid, "wall", i), w.get("tint"))
-    s["wall"] = wall; s["garages"] = q.get("garages", True); s["walk"] = q.get("walk"); s["exits"] = q.get("exits", True)
+    s["wall"] = wall; s["garages"] = q.get("garages", True); s["walk"] = q.get("walk"); s["exits"] = q.get("exits", True); s["entrance"] = q.get("entrance", True)
     for a in ("windows", "axes", "bands", "glass", "low", "blank", "parts", "chimney", "stairs", "canopies"): s[a] = q.get(a) or []
     for a in ("portico", "plinth", "corners", "pipes", "gutter", "pilasters", "roof", "eave", "top", "extra", "drop", "note"): s[a] = q.get(a) or ({} if a in ("roof", "plinth") else None)
     D = [dict(d) for d in q.get("doors", [])]

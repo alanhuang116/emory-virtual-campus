@@ -8,8 +8,6 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np
 from kit import *
-from kit import roofs as _roofs
-_roofs.TILED.add("roof_tile_red"); _roofs.CAPPED.add("roof_tile_red")
 
 W, TILE, DK, AL, PC, MEM, IRON, CON = "stucco_ivory", "roof_tile_red", "paint_umber", "aluminium", "paint_cream", "roof_membrane", "paint_black", "concrete_smooth"
 HX, HY, S = 20.17, 6.1, .41                                             # half length and depth of the walls, slope of the roof

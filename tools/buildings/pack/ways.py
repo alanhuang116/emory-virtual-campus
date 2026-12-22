@@ -11,9 +11,11 @@ ROADS = 'motorway trunk primary secondary tertiary residential unclassified serv
 # Ways that lead under a building although the map does not say so, half the width of the opening: Raoul's drive to the deck below the lawn, Lowergate Drive under the east deck, the arch of Goizueta, the walk in the half ring of the Woodruff Residential Center, the stair street of the Student Center.
 PASS = {286360477: 3.3, 41169857: 4.4, 276603594: 4.85, 1050851909: 1.6, 1050851911: 1.6, 762657469: 5.5}
 # Seen in the aerial photograph of 2025 or in the shape of the returns: canopies (thickness of the roof, height if the lidar missed it) …
-OPEN = {'lidar/5588': (.3, None), 'lidar/5546': (.3, None), 'lidar/5603': (.3, None), 'way/1423358841': (1.1, 7.8)}
+OPEN = {'lidar/5603': (.3, None), 'way/1498123481': (.25, None), 'way/1423358841': (1.1, 7.8)}
 # … and things that are not there: hedges, trees, a terrace, what stood where the Rollins building and the graduate housing are now, the deck of a footbridge (way 171973384).
 GONE = {'lidar/5366', 'lidar/5467', 'lidar/5585', 'lidar/5393', 'lidar/5453', 'lidar/5539', 'lidar/5543', 'lidar/5567', 'lidar/5570'}
+if os.path.exists(f'{gr_.ROOT}/tools/buildings/ordinary/own.json'):          # the same from whoever models the ordinary buildings, checked on the aerial photograph too
+    with open(f'{gr_.ROOT}/tools/buildings/ordinary/own.json', encoding='utf8') as h_: GONE |= {v['id'] for v in json.load(h_) if 'skip' in v} - {'lidar/5522'}
 # Outlines that enclose open ground: only these parts are built. Goizueta: the map follows the eave, the street wall stands 3.3 m behind it.
 KEEP = {'way/40859913': [[(217.7, 376.6), (276.6, 377.4), (275.8, 435.2), (246.8, 405.6), (221.3, 380.2)], [(224.4, 392.9), (240.8, 411.4), (235.6, 415.8), (227, 416.2), (214.2, 401.9)]], 'lidar/5309': [[(1034, 1166), (1075, 1166), (1075, 1201), (1034, 1201)]],
         'way/65956875': [[(135.1, -105.7), (100, -190), (300, -190), (300, -58.9), (200, -58.9)]]}

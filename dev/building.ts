@@ -15,12 +15,13 @@ import * as THREE from 'three';
 import { Assets } from '../src/core/assets.ts';
 import { injectCore } from '../src/render/shaderCore.ts';
 import { attachToStage } from '../src/sky/sky.ts';
+import { addSteps, CutCells, type CutInfo } from '../src/world/terrain/cut.ts';
 import { loadTerrain, type TerrainData } from '../src/world/terrainData.ts';
 import { createStage, num, params } from './stage.ts';
 
 type Arr = Float32Array | Uint8Array | Uint32Array;
 interface Npz { [k: string]: { data: Arr | string; shape: number[] } }
-export interface BuildingMeta { slug: string; name: string; bbox: number[]; tris: number[]; verts: number[]; doors: { x: number; y: number; z: number; heading: number }[]; lights: { x: number; y: number; z: number; kind: string }[]; pits?: Pit[] }
+export interface BuildingMeta { slug: string; name: string; bbox: number[]; tris: number[]; verts: number[]; doors: { x: number; y: number; z: number; heading: number }[]; lights: { x: number; y: number; z: number; kind: string }[]; pits?: Pit[]; paving?: [number, number][][] }
 
 /** Reads a numpy .npz (a zip of .npy files). */
 async function loadNpz(url: string): Promise<Npz> {
@@ -98,10 +99,15 @@ function toMesh(z: Npz, l: number, mats: (id: number, name: string) => THREE.Mat
 // Flat colours of the ground classes in public/assets/world/world.json (lawn, concrete walk, brick, asphalt, mulch, leaf litter, gravel, stone, deck, turf, track, water, metal, garden, golf, sports, clay, sand, court, kerb, meadow, creek).
 const GROUND = [0x66753f, 0xb3aea3, 0x99604f, 0x55565a, 0x6b4c39, 0x7a6850, 0x9f988b, 0xaaa79f, 0x86705a, 0x4f7a3f, 0x8c4a3e, 0x40565e, 0x8f9396, 0x6c7a44, 0x6f8a45, 0x68813f, 0xa9785a, 0xc9b98e, 0x5c6b74, 0xa3a099, 0x7f8050, 0x837a6c];
 let surface: Promise<{ d: Uint8Array; cols: number; rows: number; x0: number; y1: number; res: number }> | null = null;
-async function groundMap(cx: number, cz: number, half: number): Promise<THREE.DataTexture> {
+/** walks: outlines (campus metres) that the building asks tools/ground to pave with the next build of the ground. */
+async function groundMap(cx: number, cz: number, half: number, walks: [number, number][][] = []): Promise<THREE.DataTexture> {
   surface ??= (async () => { const root = `${import.meta.env.BASE_URL}assets/`, w = (await (await fetch(`${root}world/world.json`)).json()).surface as { file: string; cols: number; rows: number; x0: number; y1: number; res: number }; const r = await fetch(root + w.file), b = new Uint8Array(await r.arrayBuffer()); return { ...w, d: b[0] === 0x1f ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : b }; })();
   const s = await surface, n = Math.round((half * 2) / s.res), px = new Uint8Array(n * n * 4);
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const col = Math.floor((cx - half + (c + .5) * s.res - s.x0) / s.res), row = Math.floor((s.y1 - (-(cz + half) + (r + .5) * s.res)) / s.res), k = col >= 0 && row >= 0 && col < s.cols && row < s.rows ? s.d[row * s.cols + col] : 0, h = GROUND[k] ?? 0xff00ff; px.set([h >> 16, (h >> 8) & 255, h & 255, 255], (r * n + c) * 4); }
+  for (const q of walks) {
+    const c0 = Math.min(...q.map((p) => p[0])), c1 = Math.max(...q.map((p) => p[0])), r0 = Math.min(...q.map((p) => p[1])), r1 = Math.max(...q.map((p) => p[1])), u = (x: number) => (x - cx + half) / s.res, v = (y: number) => (y + cz + half) / s.res;
+    for (let r = Math.max(0, Math.floor(v(r0))); r < Math.min(n, v(r1)); r++) for (let c = Math.max(0, Math.floor(u(c0))); c < Math.min(n, u(c1)); c++) if (within(q, cx - half + (c + .5) * s.res, -(cz + half) + (r + .5) * s.res)) px.set([179, 174, 163], (r * n + c) * 4);
+  }
   const t = new THREE.DataTexture(px, n, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
@@ -110,8 +116,25 @@ const within = (r: [number, number][], x: number, y: number): boolean => { let c
 
 /** pits: places under a building (campus outline) where the ground has to lie lower than the drawn terrain, for example the lowest floor of a parking deck; open ones (stairs to a basement) are cut out, the model draws what is in them. */
 function terrainPatch(t: TerrainData, cx: number, cz: number, half: number, map: THREE.Texture | null, pits: Pit[] = []): THREE.Mesh {
-  const n = half * 2, x0 = Math.round(cx) - half, z0 = Math.round(cz) - half, g = new THREE.PlaneGeometry(n, n, n, n).rotateX(-Math.PI / 2), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i) + x0 + half, z = p.getZ(i) + z0 + half; let y = t.height(x, z); for (const q of pits) if (!q.open && y > q.z && within(q.ring, x, -z)) y = q.z; p.setXYZ(i, x, y, z); }
+  // The triangles of the game: 1 m cells split from north-west to south-east, small meshes of their own where a wall or a stair crosses a cell, and the upright faces of those steps.
+  const n = half * 2, x0 = Math.round(cx) - half, z0 = Math.round(cz) - half, { x0: gx, y1: gy, cols, rows } = t.core.info, w = n + 3, H = new Float32Array(w * w), P: number[] = [], N: number[] = [], S: number[] = [];
+  const low = (x: number, y: number, z: number): number => { for (const q of pits) if (!q.open && y > q.z && within(q.ring, x, -z)) y = q.z; return y; };
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const x = x0 + i - 1, z = z0 + j - 1, c = x - gx, r = gy + z; H[j * w + i] = low(x, c >= 0 && r >= 0 && c < cols && r < rows ? t.core.data[r * cols + c] : t.height(x, z), z); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = x0 + i, z = z0 + j, k = steps?.find(x - gx, gy + z) ?? -1;
+    if (k < 0) { for (const [a, b] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) { const m = (j + 1 + b) * w + i + 1 + a; P.push(x + a, H[m], z + b); N.push((H[m - 1] - H[m + 1]) / 2, 1, (H[m - w] - H[m + w]) / 2); } continue; }
+    const s = steps!, seen = new Map<string, [number, number, number]>(), at = (m: number): [number, number, number] => [x + s.u[m], low(x + s.u[m], s.h[m], z + s.v[m]), z + s.v[m]], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let q = s.tfirst[k]; q < s.tfirst[k + 1]; q++) {
+      const v = [0, 1, 2].map((m) => s.tri[q * 3 + m]); a.set(...at(v[0])); b.set(...at(v[1])).sub(a); c.set(...at(v[2])).sub(a); b.cross(c); if (b.y < 0) { v.reverse(); b.negate(); } b.normalize(); for (const m of v) { P.push(...at(m)); N.push(b.x, b.y, b.z); }
+      for (let m = 0; m < 3; m++) {
+        const e = [v[m], v[(m + 1) % 3]].sort((f, h) => s.u[f] - s.u[h] || s.v[f] - s.v[h]), key = e.map((f) => `${s.u[f]},${s.v[f]}`).join(), o = seen.get(key);
+        if (!o) seen.set(key, [s.face[q], e[0], e[1]]); else if (o[0] !== s.face[q]) for (const f of [o[1], o[2], e[1], o[1], e[1], e[0]]) S.push(...at(f));
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry(), top = P.length / 3, all = new Float32Array(P.length + S.length), nr = new Float32Array(all.length), uv = new Float32Array((all.length / 3) * 2); all.set(P); all.set(S, P.length); nr.set(N); for (let i = 0; i < top; i++) { uv[i * 2] = (P[i * 3] - x0) / n; uv[i * 2 + 1] = 1 - (P[i * 3 + 2] - z0) / n; }
+  for (let i = P.length; i < all.length; i += 9) { const a = new THREE.Vector3(...all.subarray(i, i + 3)), b = new THREE.Vector3(...all.subarray(i + 3, i + 6)).sub(a), c = new THREE.Vector3(...all.subarray(i + 6, i + 9)).sub(a); b.cross(c).normalize(); for (let m = 0; m < 9; m += 3) nr.set([b.x, b.y, b.z], i + m); }
+  g.setAttribute('position', new THREE.BufferAttribute(all, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.addGroup(0, top, 0); g.addGroup(top, all.length / 3 - top, 1);
   const mat = new THREE.MeshStandardMaterial({ color: map ? 0xffffff : 0x66753f, map, roughness: 1 }), cut = pits.filter((q) => q.open).flatMap((q) => q.ring.map((a, i) => new THREE.Vector4(...a, ...q.ring[(i + 1) % q.ring.length])));
   if (cut.length) {
     mat.customProgramCacheKey = () => `pits${cut.length}`;
@@ -120,8 +143,9 @@ function terrainPatch(t: TerrainData, cx: number, cz: number, half: number, map:
       s.fragmentShader = `uniform vec4 uPit[${cut.length}]; varying vec2 vCampus;\n${s.fragmentShader.replace('void main() {', `void main() { bool hole = false; for ( int i = 0; i < ${cut.length}; i ++ ) { vec4 e = uPit[ i ]; if ( ( e.y > vCampus.y ) != ( e.w > vCampus.y ) && vCampus.x < ( e.z - e.x ) * ( vCampus.y - e.y ) / ( e.w - e.y ) + e.x ) hole = ! hole; } if ( hole ) discard;`)}`;
     };
   }
-  g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'ground'; return m;
+  const m = new THREE.Mesh(g, [mat, new THREE.MeshStandardMaterial({ color: 0x9a9488, roughness: 1, side: THREE.DoubleSide })]); m.receiveShadow = true; m.name = 'ground'; return m;
 }
+let steps: CutCells | null = null;
 
 const stage = createStage({ ground: false }); const { scene, camera, controls } = stage; const info = document.getElementById('info')!;
 
@@ -130,7 +154,7 @@ interface Cam { x: number; y: number; h: number; head: number; pitch: number; ro
 let fixed: { pos: THREE.Vector3; q: THREE.Quaternion } | null = null;
 function setCam(o: Cam): void {
   const hd = THREE.MathUtils.degToRad(o.head), pt = THREE.MathUtils.degToRad(o.pitch), pos = new THREE.Vector3(o.x, o.h, -o.y), dir = new THREE.Vector3(Math.sin(hd) * Math.cos(pt), Math.sin(pt), -Math.cos(hd) * Math.cos(pt));
-  camera.clearViewOffset(); camera.fov = o.fov; const cx = o.cx ?? 0, cy = o.cy ?? 0;
+  camera.clearViewOffset(); camera.aspect = innerWidth / innerHeight; camera.fov = o.fov; const cx = o.cx ?? 0, cy = o.cy ?? 0;
   if (cx || cy) { const w = innerWidth, h = innerHeight, W = w * (1 + 2 * Math.abs(cx)), H = h * (1 + 2 * Math.abs(cy)); camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(o.fov) / 2) * H / h)); camera.aspect = W / H; camera.setViewOffset(W, H, cx < 0 ? 2 * w * -cx : 0, cy < 0 ? 2 * h * -cy : 0, w, h); }
   camera.updateProjectionMatrix(); if (o.asp && o.asp !== 1) { camera.projectionMatrix.elements[5] *= o.asp; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
   const m = new THREE.Matrix4().lookAt(pos, pos.clone().add(dir), new THREE.Vector3(0, 1, 0)); const q = new THREE.Quaternion().setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(-(o.roll ?? 0))));
@@ -142,7 +166,7 @@ try {
   const slug = params.get('slug') ?? '_example-cottage', assets = new Assets(stage.renderer), show = params.get('show'), src = await materialSource(assets), cache = new Map<number, THREE.Material>();
   const mats = (id: number, name: string): THREE.Material => { let m = cache.get(id); if (!m) cache.set(id, (m = src?.(id, name) ?? simpleMaterial(name, show))); return m; };
   const url = (s: string) => `${import.meta.env.BASE_URL}.cache/buildings/${s}.npz`, z = await loadNpz(url(slug)), meta = JSON.parse(z.meta.data as string) as BuildingMeta, b = meta.bbox, c = new THREE.Vector3((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
-  const lod = params.get('lod') ?? '0', terrain = await loadTerrain(assets), half = num('patch', 140), ground = async (x: number, zz: number, m: BuildingMeta): Promise<THREE.Mesh> => terrainPatch(terrain, x, zz, half, params.get('ground') === 'plain' ? null : await groundMap(Math.round(x), Math.round(zz), half), m.pits); scene.add(await ground(c.x, c.z, meta));
+  const lod = params.get('lod') ?? '0', terrain = await loadTerrain(assets), cut = (terrain.core.info as { cut?: CutInfo }).cut, half = num('patch', 140), ground = async (x: number, zz: number, m: BuildingMeta): Promise<THREE.Mesh> => terrainPatch(terrain, x, zz, half, params.get('ground') === 'plain' ? null : await groundMap(Math.round(x), Math.round(zz), half, m.paving), m.pits); if (cut) addSteps(terrain.core, (steps = new CutCells({ data: await assets.bytes(cut.file), offset: terrain.core.info.offset, scale: terrain.core.info.scale }))); scene.add(await ground(c.x, c.z, meta));
   const levels = lod === 'all' ? [0, 1, 2] : [Number(lod)], w = Math.hypot(b[3] - b[0], b[5] - b[2]) * .95;
   for (const l of levels) { const o = toMesh(z, l, mats); if (levels.length > 1) o.position.x = (l - 1) * w; scene.add(o); if (params.get('wire')) { const k = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: 0x000000, wireframe: true, transparent: true, opacity: .35 })); k.position.copy(o.position); scene.add(k); } }
   const extra = (key: string, colour: number) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(z[`${key}_pos`].data as Float32Array, 3)); g.setIndex(new THREE.BufferAttribute(z[`${key}_idx`].data as Uint32Array, 1)); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: colour, roughness: 1, flatShading: true })), new THREE.LineSegments(new THREE.EdgesGeometry(g, 10), new THREE.LineBasicMaterial({ color: 0x000000 }))); };
@@ -157,7 +181,7 @@ try {
   /** Another building instead of this one, without loading the page again: for contact sheets (tools/buildings/camera.py). */
   const swap = async (name: string, l = levels[0]): Promise<void> => {
     const q = await loadNpz(url(name)), m = JSON.parse(q.meta.data as string) as BuildingMeta, k = m.bbox, old = scene.children.filter((o) => /^(lod\d|ground)$/.test(o.name)) as THREE.Mesh[]; const add = [toMesh(q, l, mats), await ground((k[0] + k[3]) / 2, (k[2] + k[5]) / 2, m)];
-    for (const o of old) { o.removeFromParent(); o.geometry.dispose(); const mt = o.name === 'ground' ? (o.material as THREE.MeshStandardMaterial) : null; mt?.map?.dispose(); mt?.dispose(); } scene.add(...add); stage.shadows.invalidate();
+    for (const o of old) { o.removeFromParent(); o.geometry.dispose(); if (o.name === 'ground') for (const mt of [o.material].flat() as THREE.MeshStandardMaterial[]) { mt.map?.dispose(); mt.dispose(); } } scene.add(...add); stage.shadows.invalidate();
   };
   Object.assign(window, { __building: { meta, npz: z, cam: setCam, swap } }); stage.shadows.invalidate(); stage.ready();
 } catch (e) { info.textContent = String((e as Error).message); console.error(e); (window as unknown as { __ready: string }).__ready = `error: ${(e as Error).message}`; }

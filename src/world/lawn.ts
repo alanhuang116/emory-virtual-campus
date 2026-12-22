@@ -76,16 +76,17 @@ float lawnGather( float edge, bool border, bool street, bool paved ) {
 float lawnGather( float edge, bool border, bool street ) { return lawnGather( edge, border, street, border || street ); }
 /** Share of the lawn covered by fallen leaves (litter 0–1: how many trees shed them here). lawnDrop knows more: which trees. */
 float lawnFall( float litter, vec4 clouds ) {
-	return min( 1.0 - exp( - litter * ( 0.03 + 0.35 * uEmSeason.z + 0.16 * uEmSeason.w + 0.02 * uEmSeason.x ) * lawnDrift( clouds ) ), 0.88 );
+	return min( 1.0 - exp( - litter * ( 0.003 + 0.35 * uEmSeason.z + 0.06 * uEmSeason.w ) * lawnDrift( clouds ) ), 0.88 );
 }
 /**
  * Leaves on the ground: rgb their mean colour (linear), a the share of the ground they hide. Under a red maple they are red, under pines brown needles.
- * litter 0–1 as baked, forest 0 lawn or paving … 1 woodland floor (there it is what has fallen this autumn, on top of the older layer).
+ * litter 0–1 as baked, forest 0 lawn or paving … 1 woodland floor (there it is what has fallen this autumn, on top of the older layer; out of season some brown ones).
+ * In spring there are petals under cherries and dogwoods, in summer under crape myrtles: no leaf has so much blue in it.
  */
 vec4 lawnDrop( vec2 xz, float litter, vec4 clouds, float forest ) {
-	vec4 m = vec4( 0.62, 0.45, 0.20, litter * ( 0.05 + 0.75 * uEmSeason.z + 0.32 * uEmSeason.w ) / 3.0 ); if ( uLawnDropBox.z > 0.0 ) { vec2 q = ( xz + ( clouds.zw - 0.5 ) * 6.0 - uLawnDropBox.xy ) * uLawnDropBox.z; if ( all( equal( q, clamp( q, 0.0, 1.0 ) ) ) ) m = textureLod( uLawnDrop, q, 0.0 ); }
-	float old = clamp( 1.05 - uEmSeason.z + ( clouds.w - 0.44 ) * 1.6 * uEmSeason.z, 0.0, 1.0 ); vec3 c = mix( m.rgb * m.rgb, vec3( 0.160, 0.105, 0.062 ), old * 0.85 );
-	return vec4( c, min( 1.0 - exp( - m.a * 3.0 * mix( 0.32, 1.0, forest ) * lawnDrift( clouds ) ), 0.90 ) );
+	vec4 m = vec4( 0.62, 0.45, 0.20, litter * ( 0.008 + 0.75 * uEmSeason.z + 0.14 * uEmSeason.w ) / 3.0 ); if ( uLawnDropBox.z > 0.0 ) { vec2 q = ( xz + ( clouds.zw - 0.5 ) * 6.0 - uLawnDropBox.xy ) * uLawnDropBox.z; if ( all( equal( q, clamp( q, 0.0, 1.0 ) ) ) ) m = textureLod( uLawnDrop, q, 0.0 ); }
+	float petal = smoothstep( 0.10, 0.18, m.b * m.b ), old = clamp( 1.05 - uEmSeason.z + ( clouds.w - 0.44 ) * 1.6 * uEmSeason.z, 0.0, 1.0 ) * ( 1.0 - petal ); vec3 c = mix( m.rgb * m.rgb, vec3( 0.160, 0.105, 0.062 ), old * 0.85 );
+	return vec4( c, min( 1.0 - exp( - ( m.a * 3.0 * mix( 0.32, 1.0, forest ) + forest * litter * 0.22 * ( 1.0 - uEmSeason.z ) ) * lawnDrift( clouds ) ), 0.90 ) );
 }
 /** Share of leaves that the ground has to draw itself: next to the camera some of them lie there as real ones (uLawnLoose: their share, their distance). */
 float lawnFlat( float share, float dist ) { float r = dist / max( uLawnLoose.y, 0.1 ); return max( share - uLawnLoose.x * ( 1.0 + 2.0 * ( 1.0 - smoothstep( 0.23, 0.60, r ) ) ) * ( 1.0 - smoothstep( 0.55, 1.0, r ) ), share * 0.15 ); }

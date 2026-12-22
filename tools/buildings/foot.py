@@ -36,6 +36,7 @@ class World:
         p = os.path.join(ROOT, "data", "geo", "props.json"); self.props = [(q["x"], q["y"], q["type"]) for q in (json.load(open(p, encoding="utf8")) if os.path.exists(p) else []) if not q["type"].startswith(("flag", "bus", "sign"))]; self.pxy = np.array([q[:2] for q in self.props] or [(1e9, 1e9)], float)
 
     pits = ()  #: places where the building under examination wants the terrain lower (b.pits: the floors of a parking deck)
+    walks = None  #: the walks it asks the ground for (b.paving), paved with the next build of tools/ground
 
     def ground(self, x, y):
         g = survey.ground_height(x, y)
@@ -46,7 +47,7 @@ class World:
         x0, y1, r = self.s; c = np.floor((np.asarray(x, float) - x0) / r).astype(int); q = np.floor((y1 - np.asarray(y, float)) / r).astype(int); H, W = self.S.shape
         return np.where((c >= 0) & (q >= 0) & (c < W) & (q < H), self.S[np.clip(q, 0, H - 1), np.clip(c, 0, W - 1)], 0)
 
-    def paved(self, x, y): return PAVED[self.cls(x, y)]
+    def paved(self, x, y): p = PAVED[self.cls(x, y)]; return p if self.walks is None else p | shapely.contains_xy(self.walks, x, y)
 
 
 @functools.lru_cache(None)
@@ -292,8 +293,8 @@ def doors(m):
 
 def check(name):
     """All findings of a building, worst first. name: slug, OSM id or a Model."""
-    m = name if isinstance(name, Model) else Model.load(name); W = world(); W.pits = [(shapely.Polygon(q["ring"]), q["z"]) for q in m.meta.get("pits", [])]
-    F = windows(m) + walls(m) + doors(m); W.pits = ()
+    m = name if isinstance(name, Model) else Model.load(name); W = world(); W.pits = [(shapely.Polygon(q["ring"]), q["z"]) for q in m.meta.get("pits", [])]; W.walks = shapely.union_all([shapely.Polygon(r).buffer(0) for r in m.meta.get("paving", []) if len(r) > 2]) if m.meta.get("paving") else None
+    F = windows(m) + walls(m) + doors(m); W.pits, W.walks = (), None
     for f in F:
         f["u"], f["v"] = m.local((f.x, f.y))
         for o in m.meta.get("foot", []):

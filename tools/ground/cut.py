@@ -87,8 +87,8 @@ class Cuts:
         b = gzip.compress(raw, 9, mtime=0); open(os.path.join(OUT, "cuts.bin.gz"), "wb").write(b); print("cuts.bin.gz", len(b) // 1000, "kB;", n, "cells", len(V), "corners", len(T), "triangles"); return dict(file="ground/cuts.bin.gz", cells=n, verts=len(V), tris=len(T))
 
 
-def topology(lines, rings=(), log=print):
-    """lines: [n,2] campus metres; rings: closed outlines (shapely polygons or [n,2])."""
+def topology(lines, rings=(), bare=(), log=print):
+    """lines: [n,2] campus metres; rings: closed outlines (shapely polygons or [n,2]); bare: which rings get no upright face, because the building brings its own wall (their inside has 128 added to the number of the face)."""
     L = [grid(l) for l in lines]; R = [grid(np.asarray(g.exterior.coords)[:, :2] if hasattr(g, "exterior") else g) for g in rings]
     ext = []; G = [shapely.linestrings(o) for o in L] + [shapely.linearrings(o) for o in R]; tree = shapely.STRtree(G)
     for i, q in enumerate(L):  # ends that meet another barrier go a little through it, so that no slit stays open
@@ -128,6 +128,7 @@ def topology(lines, rings=(), log=print):
         if sep.get((ax, line, pos), 0) > 1:
             P = [pos // Q * Q, *edge_pts[ax, line, pos // Q], (pos // Q + 1) * Q]; i = P.index(pos, 1); gap = abs(P[i + sg] - pos); w = pos + sg * min(6, gap * .4); return point((ax, line, pos, sg), *((line * Q, w) if ax == 0 else (w, line * Q)))
         i = point((ax, line, pos, 0), *((line * Q, pos) if ax == 0 else (pos, line * Q))); S.tied[i] = (ax, line, pos); return i
+    pits = [g for g, k in zip(ring_poly, bare) if k and not g.is_empty]; B = shapely.STRtree(pits); inside = lambda f: any(pits[j].contains(shapely.Point(*p)) for p in [(X0 + f[:, 0].mean() / Q, Y1 - f[:, 1].mean() / Q)] for j in B.query(shapely.Point(*p))) if pits else False
     for (r, c), F in faces_of.items():
         ox, oy = c * Q, r * Q; V, where, T = [], {}, []
         for n, f in enumerate(F):
@@ -146,7 +147,7 @@ def topology(lines, rings=(), log=print):
                 w = (*key, n)
                 if w not in where: where[w] = len(V); V.append((*key, U, W))
                 ids.append(where[w])
-            t = ears(f)
+            t = ears(f); n += 128 * inside(f)
             if t is None: log("odd face", r, c, f.tolist()); continue
             T += [(*(ids[q] for q in w), n) for w in t]
         S.cells.append((r, c, V, T))
@@ -224,6 +225,7 @@ def _height(H, U, V, cell, first, tfirst, vu, vv, vh, T):
 class Ground:
     """The ground as the game draws it (metres above 280), from the shipped files or from heights in memory."""
     def __init__(s, H=None, cuts=None, stage=False):
+        stage = stage and os.path.exists(os.path.join(STAGE, "record.json"))  # else what is published
         if H is None:
             w = json.load(open(os.path.join(STAGE, "record.json"), encoding="utf8"))["terrain.core"] if stage else json.load(open(os.path.join(WORLD, "world.json"), encoding="utf8"))["terrain"]["core"]; at = STAGE if stage else os.path.join(ROOT, "public", "assets"); b = gzip.decompress(open(os.path.join(at, w["file"]), "rb").read()); n = w["rows"] * w["cols"]; z = np.frombuffer(b, np.uint8, n).astype(np.int64) | (np.frombuffer(b, np.uint8, n, n).astype(np.int64) << 8); d = ((z >> 1) ^ -(z & 1)).reshape(w["rows"], w["cols"]); H = w["offset"] + w["scale"] * (np.cumsum(np.cumsum(d, axis=1), axis=0) & 65535)
             cuts = gzip.decompress(open(os.path.join(at, w["cut"]["file"]), "rb").read()) if "cut" in w else None; s.off, s.scale = w["offset"], w["scale"]
@@ -245,6 +247,18 @@ class Ground:
                     p = tuple(sorted(((s.u[a + t[i]], s.v[a + t[i]]), (s.u[a + t[(i + 1) % 3]], s.v[a + t[(i + 1) % 3]])))); E.setdefault(p, set()).add(int(t[3]))
             out += [(c + p[0][0], N - r - p[0][1], c + p[1][0], N - r - p[1][1]) for p, f in E.items() if len(f) > 1]
         s.steps = np.array(out, float).reshape(-1, 4) + [X0, Y0, X0, Y0]; s.seg, s.sst = buckets(s.steps)
+
+    def faces(s):
+        """The upright faces of the steps: ends a, b [n,2] (campus metres), heights of the lower and of the higher ground at both ends [n,2]."""
+        A, B, lo, hi = [], [], [], []
+        for k in np.flatnonzero(s.cell >= 0):
+            r, c = divmod(int(k), N); q = s.cell[k]; a = s.first[q]; E = {}
+            for t in s.T[s.tfirst[q]:s.tfirst[q + 1]]:
+                for i in range(3):
+                    x, y = sorted(((s.u[a + t[i]], s.v[a + t[i]], s.h[a + t[i]]), (s.u[a + t[(i + 1) % 3]], s.v[a + t[(i + 1) % 3]], s.h[a + t[(i + 1) % 3]]))); E.setdefault((x[:2], y[:2]), {})[int(t[3])] = (x[2], y[2])
+            for (x, y), f in E.items():
+                if len(f) > 1: z = np.array(list(f.values())); A.append((X0 + c + x[0], Y1 - r - x[1])); B.append((X0 + c + y[0], Y1 - r - y[1])); lo.append(z.min(0)); hi.append(z.max(0))
+        return np.array(A).reshape(-1, 2), np.array(B).reshape(-1, 2), np.array(lo).reshape(-1, 2), np.array(hi).reshape(-1, 2)
 
     def edges(s):
         """Which links between neighbouring grid nodes a step cuts: (from a node to the east, from a node to the south), 1441 x 1441."""

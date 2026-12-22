@@ -3,7 +3,7 @@ life.bin.gz  arrays one after the other (see `write`), life.json  skeletons, lev
 import os, json, gzip, numpy as np
 RANGE = .75                 # metres that a 16-bit position covers to either side
 CLUSTER = 64                # triangles per drawn instance
-FUR, CARD, EYE, HARD, TAIL, FEATHER, WING, NUT, GLOSS = range(9)   # materials, see herd.ts
+FUR, CARD, EYE, HARD, TAIL, FEATHER, WING, NUT, GLOSS, LOCK = range(10)   # materials, see MAT in data.ts
 
 def octa(n):
     n = n / (np.abs(n).sum(1, keepdims=True) + 1e-20); p = n[:, :2].copy(); b = n[:, 2] < 0; q = p[b].copy(); p[b] = (1 - np.abs(q[:, ::-1])) * np.where(q >= 0, 1, -1); return np.clip(np.round((p * .5 + .5) * 255), 0, 255).astype(np.uint8)
@@ -35,6 +35,7 @@ class Pack:
             for a, x in zip(s.arr, (np.round((v * .001 / RANGE * .5 + .5) * 65535).astype(np.uint16), octa(n), np.round(uv / np.array(s.size) * 65535).astype(np.uint16), np.round(np.clip(col, 0, 1) * 255).astype(np.uint8), bi.astype(np.uint8), bw.astype(np.uint8), mat.astype(np.uint8), g.astype(np.uint16))): a.append(x)
             out.append([s.nt // CLUSTER, len(g) // CLUSTER, len(f)]); s.nv += len(v); s.nt += len(g)
         s.models[name] = dict(lods=out, **meta); print(name, 'lods (first cluster, clusters, triangles)', out)
+    def same(s, name, other): s.models[name] = s.models[other]
     def write(s, out):
         order = [0, 1, 2, 3, 4, 5, 6, 7]; blob = b''
         for i in order: a = np.concatenate(s.arr[i]); a = a.reshape(len(a), -1).T; d = np.diff(a.astype(np.int32), axis=1, prepend=0) if i in (0, 2, 7) else a.astype(np.int32); blob += d.astype(a.dtype).tobytes() if a.dtype == np.uint8 else np.ascontiguousarray((d & 0xffff).astype(np.uint16)).view(np.uint8).reshape(-1, 2).T.tobytes()   # columns, differences, low bytes before high bytes: gzip likes that

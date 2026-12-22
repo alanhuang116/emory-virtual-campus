@@ -25,17 +25,24 @@ TOUR = [(-100, -45, -112, -75), (-62, 22, -81, 7), (-14, 6, 12, -39), (30, 44, 7
 
 
 def doors():
-    """Ends of footways at a building: somebody comes out here or goes in."""
-    shapes = [Polygon(b["footprint"]) for b in buildings]; shapes = [s if s.is_valid else s.buffer(0) for s in shapes]; tree = STRtree(shapes); deg, last = {}, {}
+    """Ends of footways where somebody comes out or goes in: at a real door (doors.json, from the building models), or at a building for which no door is known at all."""
+    known = read("public/assets/buildings/doors.json"); shapes = [Polygon(b["footprint"]) for b in buildings]; shapes = [s if s.is_valid else s.buffer(0) for s in shapes]; tree = STRtree(shapes); deg, last = {}, {}
+    open_ = {i for d in known for i in tree.query(Point(d["x"], -d["z"]).buffer(1.5)) if shapes[i].distance(Point(d["x"], -d["z"])) < 1.5}   # buildings with doors
     for a, b, w, k in nav["edges"]:
+        if kinds[k] == "indoor": continue
         for n, o in ((a, b), (b, a)): deg[n] = deg.get(n, 0) + 1; last[n] = (o, kinds[k])
-    out = []
+    out, at = [], [0, 0, 0]
     for n, d in deg.items():
         if d != 1 or last[n][1] in ("road", "crossing"): continue
-        x, z = nodes[n]; p = Point(x, -z); near = [shapes[i] for i in tree.query(p.buffer(4))]
-        if not near or min(s.distance(p) for s in near) > 3.2: continue
+        x, z = nodes[n]; p = Point(x, -z)
+        if min(math.hypot(q["x"] - x, q["z"] - z) for q in known) < 4: at[0] += 1
+        else:
+            near = [i for i in tree.query(p.buffer(4)) if shapes[i].distance(p) < 3.2]
+            if not near: continue
+            if any(i in open_ for i in near): at[1] += 1; continue   # a wall: whoever comes here turns round
+            at[2] += 1
         ox, oz = nodes[last[n][0]]; out.append([round(x, 1), round(z, 1), heading(ox - x, oz - z)])
-    return out
+    print("ends at a door", at[0], "| at a wall of a building with doors elsewhere, left out", at[1], "| at a building without known doors", at[2]); return out
 
 
 def stops():
@@ -57,5 +64,5 @@ def lamps():
 
 
 life = dict(spots=[dict(id=i, x=x, z=-y, r=r, share=[d, e, n]) for i, x, y, r, d, e, n in SPOTS], quiet=[[x, -y, r, k] for x, y, r, k in QUIET], doors=doors(), stops=stops(), tour=[[x, -y, lx, -ly] for x, y, lx, ly in TOUR], lamps=lamps(), zones={k: [[x, -y, r] for x, y, r in v] for k, v in ZONES.items()})
-path = os.path.join(ROOT, "public", "assets", "characters", "life.json"); json.dump(life, open(path, "w", encoding="utf8"), separators=(",", ":"))
+path = os.path.join(os.environ.get("CH_OUT") or os.path.join(ROOT, "public", "assets", "characters"), "life.json"); json.dump(life, open(path, "w", encoding="utf8"), separators=(",", ":"))
 print({k: len(v) for k, v in life.items()}, os.path.getsize(path), "bytes")

@@ -23,7 +23,7 @@ def main():
     f = os.path.join(WORK, "cuts.pkl")
     if os.path.exists(f):
         import edits, wishes
-        w = wishes.terrain(); g = [q for q in pickle.load(open(f, "rb"))[0].rings] + [q for q, _ in edits.LEVELS] + [shapely.convex_hull(shapely.multipoints(np.array(q["points"], float)[:, :2])) for q in edits.SET + w["set"]]; g = shapely.union_all(g).buffer(1.5); known |= shapely.contains_xy(g, P[:, 0], P[:, 1]).reshape(1441, 1441)
+        w = wishes.terrain(); g = [q for q in pickle.load(open(f, "rb"))[0].rings] + [q for q, _ in edits.LEVELS] + [shapely.convex_hull(shapely.multipoints(np.array(q["points"], float)[:, :2])) for q in edits.SET + w["set"]] + [shapely.Polygon(q["poly"]).buffer(0) for q in w["level"] if "poly" in q] + [wishes.decks(w)]; g = shapely.union_all(g).buffer(1.5); known |= shapely.contains_xy(g, P[:, 0], P[:, 1]).reshape(1441, 1441)
     off &= ~known
     F = json.load(open(os.path.join(ROOT, "data/geo/buildings.json"), encoding="utf8")); import rasterio.features as rf; from rasterio.transform import from_origin; from shapely.geometry import Polygon
     fp = rf.geometry_mask([Polygon(b["footprint"]).buffer(.7) for b in F if b["core"]], (1441, 1441), from_origin(-620.5, 960.5, 1, 1), invert=True); bad = (fold | off) & ~fp; print(f"far from the survey {n(raw & ~fp)} m2, of it explained {n(raw & ~off & ~fp)}; steps in the mesh {len(G.steps)} pieces, {np.hypot(*(G.steps[:, 2:] - G.steps[:, :2]).T).sum() if len(G.steps) else 0:.0f} m")

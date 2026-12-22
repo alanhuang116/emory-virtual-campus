@@ -58,7 +58,7 @@ export function wireBicycle(): Bicycle {
 }
 /** Where bicycles stand in the lab: a rack of four on the flat lane, facing east, the last one the other way round; one alone on the open grass. */
 export const RACK: [number, number, number][] = [[LANE.flat - 7, 20, 90], [LANE.flat - 7, 20.6, 90], [LANE.flat - 7, 21.2, 90], [LANE.flat - 7, 21.8, 270], [LANE.open + 10, 30, 0]];
-export function wireProps(): Pick<PropSpots, 'bikes' | 'bicycle'> & { taken: Set<number> } { const taken = new Set<number>(), l = RACK.map(([x, z, heading], i) => ({ x, y: labHeight(x, z), z, heading, colour: 0x2f5d73, take: () => void taken.add(i), put: () => void taken.delete(i) })); return { bikes: () => l, bicycle: wireBicycle, taken }; }
+export function wireProps(rack = RACK, height = labHeight): Pick<PropSpots, 'bikes' | 'bicycle'> & { taken: Set<number> } { const taken = new Set<number>(), l = rack.map(([x, z, heading], i) => ({ x, y: height(x, z), z, heading, colour: 0x2f5d73, take: () => void taken.add(i), put: () => void taken.delete(i) })); return { bikes: () => l, bicycle: wireBicycle, taken }; }
 /** People who walk straight on: x, z, vx, vz. */
 export class Folk {
   l: number[][] = []; rang = 0; around(x: number, _y: number, z: number, r: number, out: Float32Array): number { let n = 0; for (const p of this.l) if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < r * r && n * 4 < out.length) out.set(p, n++ * 4); return n; }

@@ -326,6 +326,15 @@ def pieces(G, poly):
     return out
 
 
+def scraps(S):
+    """A tiled piece below 20 m² with roof all round it, or any below 60 m² on a building without one real tiled slope, is a hatch, a rusty tank or a corner of a court: it goes flat and gets the cover of the main roof."""
+    real = any(q.get('tile') and q['poly'].area > 60 for q in S)
+    for q in S:
+        if not q.get('tile') or q['poly'].area > (20 if real else 60) or len(S) < 2: continue
+        o = shapely.unary_union([p['poly'] for p in S if p is not q]).buffer(.4); e = q['poly'].exterior
+        if not real or e.intersection(o).length > .6 * e.length: q.update(tile=False, flat=True, scrap=True)
+
+
 def skyway(i, spec):
     """Glazed bridge: a corridor along a centre line, its roof as high as the lidar says."""
     name, w, h, line, *more = spec; line = np.array(line, float); s = LineString(line); t = np.linspace(.08, .92, 60) * s.length; P = np.array([s.interpolate(v).coords[0] for v in t]); z = load()['roof']; H = []
@@ -480,7 +489,7 @@ def make(job):
     core, close = inside(0), inside(150); poly = poly.simplify(.2 if core else .45 if close else .7).buffer(0); poly = poly if poly.geom_type == 'Polygon' else max(poly.geoms, key=lambda g: g.area); gr, roof = b['ground'], b['roof']; cover_ = b['lidarCover']; seen = (roof.get('points') or 0) >= 6 and roof.get('p50') is not None and cover_ >= (.5 if b['core'] else .06)   # returns per square metre; thinned outside the core
     full = seen; seen = seen or (roof.get('points') or 0) >= 25 and cover_ >= .1 and roof['p90'] - roof['p10'] < 5 and 2.4 < roof['p50'] - gr['mean'] < 16   # half hidden by trees, but what there is agrees
     if poly.area < 9: return None
-    a = b['area']; lv = b['tags'].get('building:levels'); lv = int(float(lv)) if lv and lv.replace('.', '').isdigit() else None; mean = gr['mean']; ang = axis(poly); deck = b['kind'] == 'parking' or 'deck' in (b['name'] or '').lower(); G = segment(poly, ang, load()['roof'], None if deck else tiled, 2.8 if deck else 1.3) if core and full and not measured else None; S = pieces(G, poly) if G else []
+    a = b['area']; lv = b['tags'].get('building:levels'); lv = int(float(lv)) if lv and lv.replace('.', '').isdigit() else None; mean = gr['mean']; ang = axis(poly); deck = b['kind'] == 'parking' or 'deck' in (b['name'] or '').lower(); G = segment(poly, ang, load()['roof'], None if deck else tiled, 2.8 if deck else 1.3) if core and full and not measured else None; S = pieces(G, poly) if G else []; scraps(S)
     if b['source'] == 'lidar' and seen and roof['p50'] - mean > max(22, 1.6 * a ** .5): return None                                          # birds, cranes, tree tops
     if not S:                                                           # one roof over the whole outline
         r = ring(poly.exterior.coords); deep = shapely.maximum_inscribed_circle(poly).length
@@ -511,6 +520,8 @@ def make(job):
     for q in sorted(S, key=lambda q: (not q.get('tile'), -q['poly'].area)):
         q['cover'] = cover(q, q['z'] - mean, core, L, a); q['top'] = cover(q, q['z'] - mean, core, L, a, True) if q.get('cap') and not q['flat'] else None
         if not q['flat']: tilt = tilt or q['cover']; q['cover'] = tilt
+    for q in S:
+        if q.get('scrap') and main_['flat']: q['cover'] = main_['cover']
     deck = next((q['cover'] for q in sorted(S, key=lambda q: -q['poly'].area) if q['flat']), (ID['roof_membrane'], 118)); n0 = None
     for q in S:
         l = {**L, **storeys(L, base, q['z']), 'k': q['k'] if q['k'] or len(S) > 1 else None, 'flat': q['cover'] if q['flat'] else q['top'] or deck, 'pitched': tilt}; n0 = l['n'] if q is main_ else n0

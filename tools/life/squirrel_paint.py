@@ -9,7 +9,7 @@ st = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 
 C = lambda *c: np.array(c, float)
 mixc = lambda a, b, t: a + (b - a) * np.asarray(t)[..., None]
 
-BUFF, ASH, OCHRE, RUST, WHITE, INK, SLATE = C(.31, .235, .145), C(.45, .425, .375), C(.31, .175, .072), C(.34, .165, .06), C(.66, .635, .585), C(.018, .0155, .0135), C(.075, .068, .062)
+BUFF, ASH, OCHRE, RUST, WHITE, INK, SLATE = C(.295, .243, .175), C(.45, .437, .405), C(.31, .175, .072), C(.34, .165, .06), C(.66, .635, .585), C(.018, .0155, .0135), C(.075, .068, .062)
 EYE_AX = np.array([.90, .20, .38]) / np.linalg.norm([.90, .20, .38])
 
 # where each chart lies in the tile: offset in px, px per mm, quarter turns
@@ -43,7 +43,7 @@ COLS = np.array([[SLATE, SLATE * .7, INK, C(1, 1, 1), C(1, 1, 1), INK * 2, INK *
 
 def coat(rng, P, N, W, z):
     """Colour, kind and shape of every hair. Returns arrays."""
-    n = len(P); r = rng.random((n, 6)); kind = np.where(r[:, 0] < .46, 0, np.where(r[:, 0] < .70, 1, 2)); col = np.where((kind == 1)[:, None], ASH, BUFF); col = mixc(col, C(.40, .27, .14), z['spine'] * .55); col = mixc(col, RUST, z['rust']); col = mixc(col, OCHRE, z['tawny'] * .95); col = mixc(col, C(.27, .19, .11), z['crown'] * .7); col = mixc(col, C(.60, .57, .50), z['nape'] * .8); col = mixc(col, C(.40, .33, .24), z['foot'] * .8)
+    n = len(P); r = rng.random((n, 6)); kind = np.where(r[:, 0] < .46, 0, np.where(r[:, 0] < .70, 1, 2)); col = np.where((kind == 1)[:, None], ASH, BUFF); col = mixc(col, C(.39, .28, .16), z['spine'] * .42); col = mixc(col, RUST, z['rust']); col = mixc(col, OCHRE, z['tawny'] * .95); col = mixc(col, C(.27, .19, .11), z['crown'] * .7); col = mixc(col, C(.60, .57, .50), z['nape'] * .8); col = mixc(col, C(.40, .33, .24), z['foot'] * .8)
     plain = np.clip(z['belly'] + z['ring'] * 1.2 + z['nape'] * .55 + z['foot'] * .30 + z['rust'] * .5 + z['tawny'] * .20, 0, 1); p = r[:, 1] < plain; kind = np.where(p, 3, kind); w = mixc(np.broadcast_to(WHITE, (n, 3)), C(.47, .345, .215), z['ring'] * .95); w = mixc(w, C(.36, .30, .23), z['foot']); w = mixc(w, RUST, z['rust'] * .8 * (1 - z['belly'])); w = mixc(w, OCHRE * 1.05, z['tawny'] * .75 * (1 - z['ring']) * (1 - z['belly'])); col = np.where(p[:, None], w, col); col = mixc(col, WHITE, z['belly'] * (kind != 2) * .9)
     kind = np.where((kind != 2) & (r[:, 3] < z['crown'] * .22), 2, kind); kind = np.where((kind == 2) & (r[:, 2] < z['belly'] * 1.0), 3, kind); col = np.where((kind == 3)[:, None] & ~p[:, None], WHITE, col); col = col * np.exp(rng.normal(0, .16, n))[:, None] * (1 + rng.normal(0, .03, (n, 3)))
     L = 9.0 - 4.9 * z['head'] - 2.0 * st(20, 52, P[:, 2] - H[2]) * z['head'] - 4.2 * z['limb'] - 2.0 * z['foot'] + 1.6 * z['belly'] * (1 - z['head']); L = np.clip(L * np.exp(rng.normal(0, .14, n)), 1.2, 14); return kind, col, L

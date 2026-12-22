@@ -4,8 +4,10 @@ heading 0 = north and 90 = east, the way the front of the thing looks.
 `source` says how the position is known:  osm = OpenStreetMap;  photo = read from a photograph with a solved camera (tools/buildings/poses) or beside a landmark in one;
 aerial = seen in the October 2025 aerial photo;  lidar = measured in the 2018 lidar;  inferred = put there by a rule (spacing and side as in the photographs).
 
-    python tools/props/place.py            then    python tools/props/overlay.py out.jpg cx cy half scale     to look at it on the aerial photo"""
-import gzip, json, os, re, struct, sys
+    python tools/props/place.py            then    python tools/props/check.py                                     nothing in the way of people, on a step, in a wall or in something else
+                                           and     python tools/props/overlay.py out.jpg cx cy half scale     to look at it on the aerial photo
+With --dry the list goes to .cache/props/props_dry.json and nothing else changes."""
+import glob, gzip, json, os, re, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from scipy.spatial import cKDTree
@@ -14,21 +16,42 @@ from shapely.ops import unary_union
 import shapely
 from campus import ROOT, Campus, along, head, length, photo, strokes, vec
 from roads import Net, at as station, campus_lanes, cum
+from room import LINE, Room, flat
+from pack_places import Floors
 from sitedata import *
-S = Campus(); RNG = np.random.default_rng(1836); OUT = []; GRID = {}; ATLAS = json.load(open(os.path.join(ROOT, ".cache", "props", "atlas.json")))
+S = Campus(); ROOM = Room(S); FLOOR = Floors(S); RNG = np.random.default_rng(1836); OUT = []; GRID = {}; KIDS = {}; ATLAS = json.load(open(os.path.join(ROOT, ".cache", "props", "atlas.json")))
 SIZE = dict(lamp=.3, lamp_glass=.3, lamp_tall=.3, cobra=.3, cobra2=.3, bench=.95, bench_new=.95, bench_low=.95, bench_stone=.95, bench_white=1.3, bin=.42, hoop=.4, boa=.9, phone=.4, kiosk=1., directory=.5, sign_building=.9, sign_beige=.7, sign_way=.6, sign_street=.2, sign_stop=.3, sign_ped=.4,
-            sign_speed=.3, sign_permit=.2, sign_nopark=.2, sign_visitor=.3, sign_shuttle=.4, shelter=2.4, hydrant=.35, gate=.4, ticket=.4, planter=.6, table_round=.6, table_square=.6, table_teak=.7, table_picnic=1.1, upole=.3, pylon=.6, sigpole=.35, pedhead=.2, flagpole=.4, cpost=.06, padbox=1.1, mailbox=.4, repair=.5,
+            sign_speed=.3, sign_permit=.2, sign_nopark=.2, sign_visitor=.3, sign_shuttle=.4, shelter=2.4, hydrant=.35, gate=.4, ticket=.4, planter=.6, table_round=.6, table_square=.6, table_teak=.7, table_x=.5, table_wicker=.6, table_picnic=1.1, upole=.3, pylon=.6, sigpole=.35, pedhead=.2, flagpole=.4, cpost=.06, padbox=1.1, mailbox=.4, repair=.5,
             car=1.4, umbrella=.3, fieldlight=.5, tracklight=.5, tennislight=.3, utilbox=.5, vent=.4, aboard=.4, manhole=.4, bollard=.25, granitepost=.25, rock=.7, goal=1.5, bleacher=2.5)
 
 
 def near(x, y, r):
     """Things already placed whose circles come within r of (x, y)."""
-    i, j = int(x // 4), int(y // 4); n = int(r // 4) + 1; return [k for a in range(i - n, i + n + 1) for b in range(j - n, j + n + 1) for k in GRID.get((a, b), ()) if (OUT[k]["x"] - x) ** 2 + (OUT[k]["y"] - y) ** 2 < (r + SIZE.get(OUT[k]["type"], .3)) ** 2]
+    i, j = int(x // 4), int(y // 4); n = int(r // 4) + 1; return [k for a in range(i - n, i + n + 1) for b in range(j - n, j + n + 1) for k in GRID.get((a, b), ()) if not OUT[k].get("_gone") and (OUT[k]["x"] - x) ** 2 + (OUT[k]["y"] - y) ** 2 < (r + SIZE.get(OUT[k]["type"], .3)) ** 2]
 def free(x, y, r): return not near(x, y, r)
 
 
-def add(type, x, y, heading=0., source="inferred", **k):
-    o = dict(type=type, x=round(float(x), 2), y=round(float(y), 2), heading=round(float(heading) % 360, 1), source=source); o.update({a: b for a, b in k.items() if b is not None}); OUT.append(o); GRID.setdefault((int(x // 4), int(y // 4)), []).append(len(OUT) - 1); return o
+def add(type, x, y, heading=0., source="inferred", on=None, **k):
+    """`on` = the thing that carries this one or that it belongs to: both move together."""
+    o = dict(type=type, x=round(float(x), 2), y=round(float(y), 2), heading=round(float(heading) % 360, 1), source=source); o.update({a: b for a, b in k.items() if b is not None}); OUT.append(o); GRID.setdefault((int(x // 4), int(y // 4)), []).append(len(OUT) - 1)
+    if on is not None: o["_on"] = on; KIDS.setdefault(id(on), []).append(o)
+    return o
+
+
+def mates(o):
+    """A thing and everything that stands on it, leans on it or hangs from it."""
+    a = [o]
+    for p in a: a += [e for e in KIDS.get(id(p), ()) if not e.get("_gone")]
+    return a
+def shift(o, q):
+    """Move a thing with everything that belongs to it."""
+    d = np.asarray(q, float) - (o["x"], o["y"])
+    for e in mates(o):
+        a = (int(e["x"] // 4), int(e["y"] // 4)); i = next((k for k in GRID.get(a, ()) if OUT[k] is e), None); e["x"], e["y"] = round(float(e["x"] + d[0]), 2), round(float(e["y"] + d[1]), 2); b = (int(e["x"] // 4), int(e["y"] // 4))
+        if i is not None and a != b: GRID[a].remove(i); GRID.setdefault(b, []).append(i)
+def leave(o):
+    """Take a thing out with everything that belongs to it."""
+    for e in mates(o): e["_gone"] = True
 
 
 def clear(x, y, r, walk=None, road=.5, bld=.5, tree=.6, bed=None):
@@ -36,7 +59,14 @@ def clear(x, y, r, walk=None, road=.5, bld=.5, tree=.6, bed=None):
     return S.inside(x, y, 3) and (walk is None or S.walk(x, y) > r + walk) and S.road(x, y) > r + road and S.bld(x, y) > r + bld and S.sport(x, y) > r and (tree is None or S.trunk(x, y) > r + tree) and (bed is None or S.bed(x, y) > r + bed) and free(x, y, r)
 
 
-def drop(type): """Remove all of a type (used when a better source replaces a rule)."""; global OUT; OUT = [o for o in OUT if o["type"] != type]
+def aside(p, need, ok=lambda q: True, reach=2.5, lines=None):
+    """The nearest place to p that lies `need` metres off the lines people walk on, or None."""
+    p = np.asarray(p, float); L = lines or ROOM.foot
+    for r in np.arange(0., reach + .01, .1):
+        for a in (np.arange(0, 360, 15) if r else (0,)):
+            q = p + r * vec(a)
+            if L.gap(Point(q), need)[0] >= need and ok(q): return q
+    return None
 
 
 CAMPUS_WALK = lambda r: not r["road"] and r["tags"].get("highway") in ("footway", "pedestrian", "cycleway", "living_street") and r["tags"].get("footway") != "crossing"
@@ -60,8 +90,8 @@ def push(x, y, gap=.6, walk=None, tries=60):
 
 
 def osm_things():
-    for (x, y), t in S.node("man_made", "flagpole"): add("flagpole", x, y, 0, "osm"); add("flag_us", x, y, 0, "osm", bits=2); add("flag_blue", x, y, 0, "osm", bits=2)
-    for (x, y), t in S.node("emergency", "phone"): p = push(x, y, .5, .25); add("phone", *p, face(S.walk, *p), "osm")
+    for (x, y), t in S.node("man_made", "flagpole"): o = add("flagpole", x, y, 0, "osm"); add("flag_us", x, y, 0, "osm", bits=2, on=o); add("flag_blue", x, y, 0, "osm", bits=2, on=o)
+    for (x, y), t in S.node("emergency", "phone"): p = push(*MOVED.get((round(x), round(y)), (x, y)), .5, .25); add("phone", *p, face(S.walk, *p), "osm")
     for (x, y), t in S.node("amenity", "bicycle_repair_station"): p = push(x, y, .8); add("repair", *p, face(S.walk, *p) if S.walk(*p) > 0 else face(S.road, *p), "osm")
     for (x, y), t in S.node("amenity", "post_box"): p = push(x, y, .55); add("mailbox", *p, face(S.road, *p), "osm")
     for (x, y), t in S.node("amenity", "bench"): p = push(x, y, .8, .55); add("bench", *p, face(S.walk, *p), "osm")
@@ -102,15 +132,16 @@ def osm_things():
 BIKES = ["#1f2a36", "#6d1518", "#22242a", "#c8c9c4", "#2f5d73", "#3d4a2c", "#0f3f7a", "#8b8f93", "#b3541c", "#16181b", "#46307a", "#0d5b52"]
 def bicycles():
     for (x, y), t in S.node("amenity", "bicycle_parking"):
+        if quiet(x, y): continue
         cap = int(re.sub(r"\D", "", t.get("capacity", "")) or 0); p = push(x, y, .9); wall = S.bld(*p) < 6; o = S.bld.out(p, 1.) if wall else S.walk.out(p, 1.); u = np.array([o[1], -o[0]]); h = head(*o)   # row runs along the wall or the walk
-        boa = t.get("bicycle_parking") == "wall_loops" or (cap == 0 and RNG.random() < .22); n = max(2, min(12, round(cap / 2))) if cap else int(RNG.integers(3, 7)); step = 1.75 if boa else .78; n = max(1, n // 3) if boa else n; k = 0
+        row = len(OUT); boa = t.get("bicycle_parking") == "wall_loops" or (cap == 0 and RNG.random() < .22); n = max(2, min(12, round(cap / 2))) if cap else int(RNG.integers(3, 7)); step = 1.75 if boa else .78; n = max(1, n // 3) if boa else n; k = 0
         if S.bld(*p) < 1.1: p = p + o * (1.1 - S.bld(*p))
         for i in range(n):
             q = p + u * (i - (n - 1) / 2) * step
             if S.bld(*q) < .75 or S.road(*q) < .5 or S.trunk(*q) < .5 or not free(*q, .1): continue
-            add("boa" if boa else "hoop", *q, head(*u) - 90 if boa else h + 90, "osm"); fill = RNG.uniform(.3, .7)
+            rack = add("boa" if boa else "hoop", *q, head(*u) - 90 if boa else h + 90, "osm"); rack["_row"] = row; fill = RNG.uniform(.3, .7)
             for s in (np.linspace(-.6, .6, 4) if boa else (-.21, .21)):
-                if RNG.random() < fill * (1. if s < 0 or boa else .55): b = q + u * (s + RNG.normal(0, .02)) + o * RNG.normal(0, .07); add(RNG.choice(["bike", "bike_step", "bike_trail"], p=[.55, .25, .20]).item(), *b, h + (180 if RNG.random() < .5 else 0) + RNG.normal(0, 4), "inferred", color=BIKES[int(RNG.integers(len(BIKES)))])
+                if RNG.random() < fill * (1. if s < 0 or boa else .55): b = q + u * (s + RNG.normal(0, .02)) + o * RNG.normal(0, .07); add(RNG.choice(["bike", "bike_step", "bike_trail"], p=[.55, .25, .20]).item(), *b, h + (180 if RNG.random() < .5 else 0) + RNG.normal(0, 4), "inferred", color=BIKES[int(RNG.integers(len(BIKES)))], on=rack)
 
 
 # ---- lamps -----------------------------------------------------------------------------------------------------------------------------
@@ -134,7 +165,7 @@ def lamps():
     for l, w, t in WALKS:
         m = np.median(l, 0); L = length(l)
         if L < 14 or w < 1.2: continue
-        side = t.get("footway") == "sidewalk"; ok = lambda x, y: in_campus(x, y) and clear(x, y, .22, .3, .55, .7, .7) and far(x, y, 17.) and S.cls(x, y) not in (5, 13, 14)
+        side = t.get("footway") == "sidewalk"; ok = lambda x, y: in_campus(x, y) and clear(x, y, .22, .3, .55, .7, .7) and far(x, y, 17.) and S.cls(x, y) not in (5, 13, 14) and not any(np.hypot(x - u, y - v) < r for u, v, r in NOLAMP)
         for x, y, h, a in line_up(l, 24. if side else 22., 7., .55, .22, ok):
             k = "lamp_tall" if clifton(x, y) else "lamp_glass" if -130 < x < 60 and -110 < y < 110 else "lamp"; o = add(k, x, y, a, "inferred"); o["_walk"] = (h, a, w)
     for name, step, sides, type in ROADLIGHT:                                                                         # tall lights over the public streets
@@ -179,7 +210,7 @@ def lot_lights():
 def banners():
     for o in [o for o in OUT if o["type"] in ("lamp", "lamp_glass", "lamp_tall") and "_walk" in o]:
         h, a, w = o["_walk"]; x, y = o["x"], o["y"]
-        if (w > 3.2 and RNG.random() < .55) or (o["type"] == "lamp_tall" and RNG.random() < .75): c = ("#0a2560", "#0a2560", "#c98a12", "#dcdcd4")[int(RNG.integers(4))]; add("banner", x, y, h + 90, o["source"], color=c, text=("banner0", "banner1")[int(RNG.integers(2))])
+        if (w > 3.2 and RNG.random() < .55) or (o["type"] == "lamp_tall" and RNG.random() < .75): c = ("#0a2560", "#0a2560", "#c98a12", "#dcdcd4")[int(RNG.integers(4))]; add("banner", x, y, h + 90, o["source"], color=c, text=("banner0", "banner1")[int(RNG.integers(2))], on=o)
     for o in OUT: o.pop("_walk", None)
 
 
@@ -211,12 +242,12 @@ def furniture():
     seat = lambda x, y, d: any(OUT[k]["type"].startswith("bench") for k in near(x, y, d)); bins = lambda x, y, d: any(OUT[k]["type"] == "bin" for k in near(x, y, d))
     for l, w, t in WALKS:                                                                                            # benches look at the walk from the lawn side
         if w < 1.7 or t.get("footway") == "sidewalk" and w < 2.4 or length(l) < 25: continue
-        ok = lambda x, y: in_campus(x, y) and S.bld(x, y) < 32 and clear(x, y, .8, .0, 1.2, .9, .5) and not seat(x, y, 19.) and S.cls(x, y) not in (5, 13, 14) and not any(OUT[k]["type"] == "cpost" for k in near(x, y, 2.2)) and abs(S.height(x + 1, y) - S.height(x - 1, y)) + abs(S.height(x, y + 1) - S.height(x, y - 1)) < .26
+        ok = lambda x, y: in_campus(x, y) and not quiet(x, y) and S.bld(x, y) < 32 and clear(x, y, .8, .0, 1.2, .9, .5) and not seat(x, y, 19.) and S.cls(x, y) not in (5, 13, 14) and not any(OUT[k]["type"] == "cpost" for k in near(x, y, 2.2)) and abs(S.height(x + 1, y) - S.height(x - 1, y)) + abs(S.height(x, y + 1) - S.height(x, y - 1)) < .26
         for i, (x, y, h, a) in enumerate(line_up(l, 26., 11., .9, .8, ok)):
             k = "bench" if RNG.random() < .72 else "bench_new"; add(k, x, y, h, "inferred")
             if i % 2 == 0:
                 b = np.array([x, y]) + vec(a) * 1.75
-                if clear(*b, .4, .0, .8, .6, .4) and not bins(*b, 24.): add("bin", *b, h, "inferred", color="#15171a"); c = b + vec(a) * .8; add("bin", *c, h, "inferred", color="#10386e") if RNG.random() < .6 and clear(*c, .3, .0, .8, .6, .4) else None
+                if not quiet(*b) and clear(*b, .4, .0, .8, .6, .4) and not bins(*b, 24.): add("bin", *b, h, "inferred", color="#15171a"); c = b + vec(a) * .8; add("bin", *c, h, "inferred", color="#10386e") if RNG.random() < .6 and clear(*c, .3, .0, .8, .6, .4) else None
 
 
 def chain(rough, side):
@@ -321,6 +352,11 @@ def streets():
                 if q is not None and clear(*q, .2, None, .25, .6, .4): add("sign_nopark", *q, head(-dx, -dy), "inferred")
 
 
+def corner(p, need):
+    """A pole at a street corner leaves the way to the crossing free."""
+    q = aside(p, need, lambda q: S.road(*q) > .4 and S.bld(*q) > .4 and ROOM.step.gap(Point(q), .5)[0] > .45); return np.asarray(p, float) if q is None else q
+
+
 def signals():
     """Span-wire signals: a steel pole on each corner, one wire per approach side, two heads for every approach, walk signals on the poles."""
     wires = []
@@ -328,26 +364,26 @@ def signals():
         p = np.array(p); A = [(h, w) for h, w, i, e in NET.arms(p)]
         A.sort()
         if len(A) < 2: print("signal without arms", p); continue
-        C = []
+        C = []; at = {}
         for i in range(len(A)):                                                                                      # corner between two arms
             a, b = A[i][0], A[(i + 1) % len(A)][0]; k = (a + ((b - a) % 360 or 360) / 2) % 360; q = S.edge(S.road, p, vec(k), 1.3, 34.)
-            if q is not None and S.bld(*q) > .4 and ((b - a) % 360) < 200: C.append((k, push(*q, 1.))); add("sigpole", *C[-1][1], k + 180, "osm")
-            elif q is None or ((b - a) % 360) >= 200: q = S.edge(S.road, p, vec(k), 1.3, 34.); (C.append((k, q)), add("sigpole", *q, k + 180, "osm")) if q is not None and S.bld(*q) > .4 else None
+            if q is not None and S.bld(*q) > .4 and ((b - a) % 360) < 200: C.append((k, corner(push(*q, 1.), .85))); at[k] = add("sigpole", *C[-1][1], k + 180, "osm")
+            elif q is None or ((b - a) % 360) >= 200: q = S.edge(S.road, p, vec(k), 1.3, 34.); q = corner(q, .85) if q is not None else None; (C.append((k, q)), at.update({k: add("sigpole", *q, k + 180, "osm")})) if q is not None and S.bld(*q) > .4 else None
         for h, w in A:                                                                                               # heads hang on the far side of the junction, facing the arm
             far = [c for c in C if np.dot(c[1] - p, vec(h)) < 0]; far = sorted(far, key=lambda c: np.dot(c[1] - p, vec(h + 90)))
             if len(far) < 2: far = sorted(C, key=lambda c: np.dot(c[1] - p, vec(h + 90)))
             if len(far) < 2: continue
-            a, b = far[0][1], far[-1][1]; L = np.hypot(*(b - a)); wires.append((a, b)); n = 2 if w < 11 else 3; g = int(min(abs((h - A[0][0] + 180) % 360 - 180), 180 - abs((h - A[0][0] + 180) % 360 - 180)) > 45); d = vec(h - 90)                  # right-hand lanes of drivers coming from arm h
+            a, b = far[0][1], far[-1][1]; L = np.hypot(*(b - a)); wires.append((at[far[0][0]], at[far[-1][0]])); n = 2 if w < 11 else 3; g = int(min(abs((h - A[0][0] + 180) % 360 - 180), 180 - abs((h - A[0][0] + 180) % 360 - 180)) > 45); d = vec(h - 90)                  # right-hand lanes of drivers coming from arm h
             for j in range(n): c = p + d * (1.7 + j * 3.1) ; s = np.clip(np.dot(c - a, b - a) / L ** 2, .12, .88); q = a + (b - a) * s; add("sighead", *q, h, "inferred", up=round(6.55 - 4 * .35 * s * (1 - s), 2), group=g)
             s = np.clip(np.dot(p + d * (1.7 - 2.2) - a, b - a) / L ** 2, .1, .9); q = a + (b - a) * s; add("lanesign", *q, h, "inferred", up=round(6.5 - 4 * .35 * s * (1 - s), 2)) if w > 9 else None
-        for k, q in C: e = push(*(q + vec(k + 180) * .55), .45); add("pedhead", *e, k + 180 + 45, "inferred") if S.bld(*e) > .3 else None
+        for k, q in C: e = corner(push(*(q + vec(k + 180) * .55), .45), .55); add("pedhead", *e, k + 180 + 45, "inferred") if S.bld(*e) > .3 else None
     return wires
 
 
 # ---- poles and wires -------------------------------------------------------------------------------------------------------------------
 def poles():
     """Wooden poles along the public streets (one side), steel transmission poles from OpenStreetMap. Returns wire spans (point, point, kind)."""
-    spans = []; ok = lambda q: q is not None and S.inside(*q, 4) and S.bld(*q) > .7 and S.trunk(*q) > .45 and S.road(*q) > .3 and free(*q, .3)
+    spans = []; ok = lambda q: q is not None and S.inside(*q, 4) and S.bld(*q) > .7 and S.trunk(*q) > .45 and S.road(*q) > .3 and free(*q, .3) and ROOM.foot.gap(Point(q), .8)[0] > .78 and ROOM.step.gap(Point(q), .3)[0] > .28
     for name, step, sd in UTILITY:
         for l, w, t in strokes([r for r in STREETS if r[2].get("name", "").startswith(name)]):
             if length(l) < 60: continue
@@ -358,35 +394,35 @@ def poles():
                     c = S.edge(S.road, (x + dx * e, y + dy * e), sd * np.array([dy, -dx]), .8, 13.)
                     if ok(c): q = c; break
                 if q is None: prev = None; continue
-                o = add("upole", *q, head(dx, dy), "inferred"); (add("transformer", *q, head(dx, dy), "inferred") if RNG.random() < .3 else None)
-                if prev is not None and np.hypot(*(q - prev)) < step * 1.7: spans.append((prev, q, "wood"))
-                prev = q
+                o = add("upole", *q, head(dx, dy), "inferred"); (add("transformer", *q, head(dx, dy), "inferred", on=o) if RNG.random() < .3 else None)
+                if prev is not None and np.hypot(*(q - prev[0])) < step * 1.7: spans.append((prev[1], o, "wood"))
+                prev = (q, o)
     at = {}
     for i, t in S.osm["ntags"].items():
         if t.get("power") == "tower": q = S.osm["xy"][S.osm["ids"][i]]; at[i] = push(*q, 1., .8) if S.inside(*q, 4) else np.array(q)   # the map draws some of them in the carriageway
-    done = set()
+    done = set(); pole = {}
     for i, (r, t) in S.osm["ways"].items():
         if t.get("power") != "line": continue
         c = [n for n in r if n in S.osm["ids"]]
         for j, n in enumerate(c):
             p = at[n] if n in at else np.array(S.osm["xy"][S.osm["ids"][n]])
             if n in at and n not in done and -1700 < p[0] < 2100 and -1500 < p[1] < 2300:
-                a = np.array(S.osm["xy"][S.osm["ids"][c[max(j - 1, 0)]]]); b = np.array(S.osm["xy"][S.osm["ids"][c[min(j + 1, len(c) - 1)]]]); add("pylon", *p, head(*(b - a)), "osm"); done.add(n)
-            if j and c[j - 1] in at and n in at: spans.append((at[c[j - 1]], p, "steel"))
-    return spans
+                a = np.array(S.osm["xy"][S.osm["ids"][c[max(j - 1, 0)]]]); b = np.array(S.osm["xy"][S.osm["ids"][c[min(j + 1, len(c) - 1)]]]); pole[n] = add("pylon", *p, head(*(b - a)), "osm"); done.add(n)
+            if j and c[j - 1] in at and n in at: spans.append((c[j - 1], n, "steel"))
+    return [(pole.get(a, at[a]), pole.get(b, at[b]), k) if k == "steel" else (a, b, k) for a, b, k in spans]
 
 
 # ---- sport, fences, stairs -------------------------------------------------------------------------------------------------------------
 def panels(line, type, w, source, gap=None):
-    """Fence panels of width w end to end along a line."""
-    c = np.asarray(line, float)
+    """Fence panels of width w end to end along a line, with an opening where a way goes through."""
+    c = np.asarray(line, float); F = LineString(c); doors = [shapely.intersection(F, L.g[k]) for L in (ROOM.foot, ROOM.lane) for k in L.near(F, .01)]; doors = [d for d in doors if not d.is_empty]
     for a, b in zip(c[:-1], c[1:]):
         L = np.hypot(*(b - a))
         if L < .6: continue
         n = max(1, int(round(L / w))); u = (b - a) / L
         for i in range(n):
             p = a + u * L * i / n; m = p + u * L / n / 2
-            if gap and gap(*m): continue
+            if gap and gap(*m) or any(d.distance(LineString([p, p + u * L / n])) < .8 for d in doors): continue
             add(type, *p, head(*u) - 90, source, scale=[round(L / n / w, 3), 1.], tilt=1)
 
 
@@ -405,30 +441,71 @@ def sport():
 
 def stairs():
     """Pipe handrails on both sides of every outdoor stair on the terrain, one more in the middle of wide ones."""
+    e = np.linspace(-.4, .4, 17); level = lambda x, y, dx, dy: float(np.mean(S.height(x + dx * e, y + dy * e)))                                        # the slope of a stair, without its treads
     for r in S.W:
         if r["tags"].get("highway") != "steps" or r["tags"].get("indoor") == "yes": continue
         l = np.asarray(r["line"])[:, :2]; L = length(l); w = float(np.clip(np.median(r["wid"]) if len(r["wid"]) else r["width"], 1.5, 9))
         if L < 1.2 or not S.inside(*l.mean(0)) or S.bld(*l.mean(0)) < -.3: continue
         drop_ = abs(S.height(*l[0]) - S.height(*l[-1]))
         if drop_ < .35: continue
-        n = max(1, int(round(L / 1.5))); a = along(l, L / n * .99999, 0.)
+        n = max(1, int(round(L / 1.5))); a = along(l, L / n * .99999, 0.); z = np.array([level(*q[:4]) for q in a]); steep = np.abs(np.diff(z)) / (L / n) > .10; i, j = 0, len(steep)
+        while i < j and not steep[i]: i += 1                                          # where the ground hardly rises there are no steps and no rails
+        while j > i and not steep[j - 1]: j -= 1
+        while i < j and S.bld(a[i][0] - a[i][2] * 1.5, a[i][1] - a[i][3] * 1.5) < .1: i += 1      # a rail that runs at a wall ends 1.5 m before it, so that one can step aside
+        while j > i and S.bld(a[j][0] + a[j][2] * 1.5, a[j][1] + a[j][3] * 1.5) < .1: j -= 1
+        if i == j: continue
+        g = LineString(a[i:j + 1, :2]); k = [k for k in ROOM.step.near(g, .01) if ROOM.rise[k] > .5]
+        if k: print("  the map draws a stair over a wall, no rails:", np.round(l.mean(0), 1), "rise", round(float(ROOM.rise[k].max()), 1)); continue
         for off in ([-w / 2 + .12, w / 2 - .12] + ([0.] if w > 4.5 else [])):
-            p = np.array([[x + dy * off, y - dx * off] for x, y, dx, dy, s in a])
+            p = np.array([[x + dy * off, y - dx * off] for x, y, dx, dy, s in a[i:j + 1]])
             for u, v in zip(p[:-1], p[1:]):
-                d = v - u; k = np.hypot(*d); add("rail", *u, head(*d) - 90, "osm", scale=[round(k / 1.5, 3), 1.], tilt=2, slope=round(float(S.height(*v) - S.height(*u)) / k, 3))
+                d = v - u; k = np.hypot(*d); z0, z1 = level(*u, *(d / k)), level(*v, *(d / k))
+                if abs(z1 - z0) < .75 * k: add("rail", *u, head(*d) - 90, "osm", scale=[round(k / 1.5, 3), 1.], tilt=2, slope=round((z1 - z0) / k, 3), z=round(z0, 3))
 
 
 # ---- places to sit and eat -------------------------------------------------------------------------------------------------------------
-def cafe(kind, x, y, h=0., source="photo"):
+quiet = lambda x, y: any(np.hypot(x - u, y - v) < r for u, v, r in QUIET)
+def deck(x, y, z):
+    """z when a building model has a floor of that height at x, y (a terrace above lower ground), else None."""
+    return z if any(abs(v - z) < .04 for v in FLOOR.at(x, y)) else None
+
+
+def plazas():
+    """Places that photographs with a solved camera show in detail: the plaza of the Pitts library, Asbury Circle, McDonough Plaza."""
+    for x, y in PITTS["bollard"]: add("bollard", x, y, 0, "photo", scale=[1.07, 1.07])
+    for x, y, h in PITTS["pot"]: add("pot_stone", x, y, h, "photo")
+    for x, y, b in PITTS["lamp"]: z = deck(x, y, PITTS["floor"]); o = add("pedestal", x, y, 53, "photo", z=z); l = add("lamp_glass", x, y, 0, "photo", on=o, up=.45, z=z); add("banner", x, y, 53, "photo", on=l, color="#0a2560", text="banner0", up=.45, z=z) if b else None
+    for x, y in PITTS["wall_lamp"]: add("lamp_glass", x, y, 0, "photo", z=deck(x, y, PITTS["floor"]))
+    for x, y, h in PITTS["rack"]:
+        o = add("boa", x, y, h, "photo", scale=[.8, .96])
+        for i in (-1, 1): add("bike" if i > 0 else "bike_step", *(np.array([x, y]) + vec(h + 90) * i * .33), h + 4 * i, "inferred", on=o, color=BIKES[3 + i])
+    for x, y in PITTS["umbrella"]: add("umbrella_shut", x, y, 53, "photo", color="#a9a8a2", z=deck(x, y, PITTS["floor"]))
+    for x, y, h in ASBURY["dash"]: add("dash_blue", x, y, h, "photo", tilt=1)
+    for x, y, h in ASBURY["grate"]: add("grate", x, y, h, "photo", tilt=1)
+    for x, y, k in ASBURY["manhole"]: add("manhole", x, y, 0, "photo", tilt=1, scale=[k, 1.] if k < 1 else None)
+    for x, y, c in ASBURY["bin"]: add("bin", x, y, face(S.walk, x, y), "photo", color=c)
+    for x, y, c in ASBURY["lamp"]: o = add("lamp", x, y, 0, "photo"); add("banner", x, y, 60, "photo", on=o, color=c, text="banner1")
+    for t, x, y, h in ASBURY["chalk"]: add(t, x, y, h, "inferred", tilt=1)
+    p, h, L = WORD
+    for t, s in L: add(t, *(np.array(p) + vec(h + 90) * s + vec(h) * .87), h, "photo", tilt=1)
+    for t, x, y, h in SINGLE: add(t, x, y, h, "photo")
+
+
+PAVED = lambda p: S.cls(*p) in (1, 2, 3, 6, 7, 8, 12, 17, 18, 19)
+def cafe(kind, x, y, h=0., source="photo", z=None):
+    """A table with its chairs; z = height of the terrace they stand on."""
     t, c, n, u, col, r = CAFE[kind]; p = np.array([x, y])
-    if S.bld(x, y) < .5: return
-    add(t, x, y, h, source); k = RNG.integers(n - 1, n + 1) if n > 2 else n; a0 = h + RNG.uniform(-6, 6)
-    for i in range(k): a = a0 + i * 360 / n; q = p + vec(a) * r * RNG.uniform(.95, 1.15); add(c, *q, a + 180 + RNG.normal(0, 14), source, color=col)
-    if u: add("umbrella", x, y, h, source, color=u)
+    if z is None and S.bld(x, y) < .5: return
+    k = RNG.integers(n - 1, n + 1) if n > 2 else n; a0 = h + RNG.uniform(-6, 6); seats = [(a := a0 + i * 360 / n, vec(a) * r * RNG.uniform(.95, 1.15), a + 180 + RNG.normal(0, 14)) for i in range(k)]; wide = r * 1.1 + .32
+    q = aside(p, wide + .9, (lambda q: free(*q, wide - .35) and all(deck(*(q + vec(a) * wide), z) is not None for a in range(0, 360, 30))) if z is not None else lambda q: S.bld(*q) > min(S.bld(*p), wide + .1) and S.trunk(*q) > min(S.trunk(*p), .9) and (PAVED(q) or not PAVED(p) and S.road(*q) > min(S.road(*p), wide + .5)) and ROOM.step.gap(Point(q), wide + .1)[0] > wide + .05 and free(*q, wide - .35 if source == "photo" else wide - .2), 1.2 if source == "photo" else 4.)
+    if q is None: print("  no room for a table beside the way:", kind, p, source); return
+    if np.hypot(*(q - p)) > .05: print("  table moved off the way:", kind, p, "->", np.round(q, 1))
+    o = add(t, *q, h, source, z=z); [add(c, *(q + d), b, source, color=col, on=o, z=z) for a, d, b in seats]
+    if u: add("umbrella", *q, h, source, color=u, on=o, z=z)
 
 
 def cafes():
-    for kind, L in TABLES.items(): [cafe(kind, x, y, float(RNG.uniform(0, 90)), s) for x, y, s in L]
+    for kind, L in TABLES.items(): [cafe(kind, x, y, float(RNG.uniform(0, 90)), s, deck(x, y, PITTS["floor"]) if kind in ("metal", "wicker") else None) for x, y, s in L]
     for i, t, p in S.poly(lambda t: t.get("leisure") == "outdoor_seating"):
         x0, y0, x1, y1 = p.bounds; c = p.centroid; kind = "teak" if c.x < -180 and c.y > -100 else "square"; k = 0
         for x in np.arange(x0 + 1.4, x1, 3.3):
@@ -447,10 +524,15 @@ def paved(p, h, m, source):
     """Share of the floor under a car that the ground shows as asphalt or gravel (or, where the photo shows a car, concrete and brick)."""
     w, _, l = CARBOX.get(m, (1.9, 1.5, 4.8)); return np.mean([S.cls(*(p + vec(h) * l * .47 * a + vec(h + 90) * w * .46 * b)) in HARD[source] for a in (-1, -.5, 0, .5, 1) for b in (-1, 0, 1)])
 def settle(p, h, m, source):
-    """The nearest place where a car stands wholly on the pavement, or None."""
-    for t, s in sorted(((t, s) for t in np.arange(-2.7, 2.71, .3) for s in (0, -.4, .4, -.8, .8)), key=lambda k: abs(k[0]) + 1.6 * abs(k[1])):
-        q = p + vec(h) * t + vec(h + 90) * s
-        if paved(q, h, m, source) > .93: return q
+    """The nearest place where a car stands wholly on the pavement, not half on a kerb, and leaves walks, crossings and lanes free; or None."""
+    w, _, l = CARBOX.get(m, (1.9, 1.5, 4.8)); f, r = vec(h), vec(h + 90); rim = [f * a * l / 2 + r * b * w / 2 for a in (-1, -.5, 0, .5, 1) for b in (-1, 1)]
+    for t, s in sorted(((t, s) for t in np.arange(-2.7, 2.71, .3) for s in (0, -.4, .4, -.8, .8, *((-1.2, 1.2, -1.6, 1.6) if source == "aerial" else ()))), key=lambda k: abs(k[0]) + 1.6 * abs(k[1])):
+        q = p + f * t + r * s
+        if paved(q, h, m, source) <= .93: continue
+        e = np.array([S.road(*(q + d)) for d in rim])
+        if not ((e < -.04).all() or (e > .12).all()): continue
+        g = Polygon([q + f * a * l / 2 + r * b * w / 2 for a, b in ((-1, -1), (-1, 1), (1, 1), (1, -1))])
+        if ROOM.foot.gap(g, 1.25)[0] >= 1.2 and ROOM.lane.gap(g, .8)[0] >= .75 and ROOM.step.gap(g, .15)[0] >= .12: return q
     return None
 
 
@@ -497,7 +579,7 @@ def parking():
         o = [(r, a_, h + g) for r in np.arange(0, 16, .5) for a_ in np.arange(0, 360, 30 if r < 5 else 15) for g in (0, 90, 45, 135)]
         for r, a_, g in o:                                                               # the nearest paved spot off the street with room beside it
             q = np.array([x, y]) + r * vec(a_)
-            if paved(q, g, "cart", "aerial") > .97 and S.road(*q) > .9 and S.bld(*q) > 1.1 and S.trunk(*q) > 1.5 and free(*q, 1.1): add("cart", *q, g, "inferred", color="#e4e5e2", tilt=1); break
+            if paved(q, g, "cart", "aerial") > .97 and S.road(*q) > .9 and S.bld(*q) > 1.1 and S.trunk(*q) > 1.5 and free(*q, 1.1) and ROOM.foot.gap(Point(q), 3.1)[0] > 3. and ROOM.lane.gap(Point(q), 1.9)[0] > 1.8 and ROOM.step.gap(Point(q), 2.1)[0] > 2.: add("cart", *q, g, "inferred", color="#e4e5e2", tilt=1); break
     for x, y, h in ROWS: OUT.append(dict(type="stall", x=round(x, 2), y=round(y, 2), heading=h % 360, source="aerial"))
     k = [i for i in range(len(ROWS)) if i % 9 == 4]                                                                   # permit signs at the head of every ninth bay
     for i in k:
@@ -519,7 +601,7 @@ def verge():
                 q = base + d * t
                 if S.walk(*q) >= r and S.bld(*q) > r + .25 and S.trunk(*q) > r + .35 and S.road(*q) > .3 and S.sport(*q) > r and not [k for k in near(*q, r) if OUT[k] is not o]: best = q; break
         best = base + d * .45 if best is None else best
-        if np.hypot(*(best - p)) > .08: o["x"], o["y"] = round(float(best[0]), 2), round(float(best[1]), 2); n += 1
+        if np.hypot(*(best - p)) > .08: shift(o, best); n += 1
     print(n, "posts moved off the walks")
 
 
@@ -536,7 +618,7 @@ def offstreet():
         a = np.radians(h); v = Q[k] - p; u = np.abs(v @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])) - (w / 2, d / 2); g = np.hypot(*np.maximum(u, 0).T) + np.minimum(u.max(1), 0); i = int(g.argmin()); return float(g[i]), -v[i] / max(np.hypot(*v[i]), 1e-6)
     for o in list(OUT):
         k = meta.get(o["type"], {}); s = (o.get("scale") or [1, 1])[0]
-        if o["type"] in ("stall", "gate", "footing") or (k.get("hi") or [0, 0, 0])[1] < .3 or o.get("up") or not S.inside(o["x"], o["y"], 4): continue
+        if o.get("_gone") or o.get("_on") or o["type"] in ("stall", "gate", "footing") or (k.get("hi") or [0, 0, 0])[1] < .3 or o.get("up") or not S.inside(o["x"], o["y"], 4): continue
         w, d = (k["box"][0] * s, k["box"][2] * s) if k.get("box") else (2 * (k["post"][0] if k.get("post") else .1) * s,) * 2; p = q = np.array([o["x"], o["y"]]); r = min(w, d) / 2; far = tree.query(p)[0]; auto = o["type"] in CARS
         street = not auto and o["type"] not in ("bollard", "ticket") and far < 9 and S.road(*p) < r + .15 and S.cls(*p) == 3
         if not street and gap(p, o["heading"], w, d)[0] >= 1.25: continue
@@ -545,35 +627,136 @@ def offstreet():
             g, a = gap(q, o["heading"], w, d)
             if g >= 1.25: break
             q = q + a * min(.12, 1.27 - g)
-        if g < 1.2 or S.bld(*q) < r + .1 or auto and (np.hypot(*(q - p)) > .7 or paved(q, o["heading"], o["type"], o["source"]) < .9): OUT.remove(o); gone += 1; print("  out of the street:", o["type"], p, o["source"], "left out"); continue
+        if g < 1.2 or S.bld(*q) < r + .1 or auto and (np.hypot(*(q - p)) > .7 or paved(q, o["heading"], o["type"], o["source"]) < .9): leave(o); gone += 1; print("  out of the street:", o["type"], p, o["source"], "left out"); continue
         if np.hypot(*(q - p)) < .02: continue
         moved += 1; print("  out of the street:", o["type"], p, o["source"], "->", np.round(q, 1))
-        for e in [e for e in OUT if abs(e["x"] - p[0]) < .12 and abs(e["y"] - p[1]) < .12]: e["x"], e["y"] = round(float(e["x"] + q[0] - p[0]), 2), round(float(e["y"] + q[1] - p[1]), 2)
+        shift(o, q)
     print(moved, "things moved out of a street,", gone, "left out")
 
 
+def surfaces():
+    """Points (x, y, height over the ground) strewn over the finest level of every building model, from the ground to 13 m up."""
+    out = []; rng = np.random.default_rng(3)
+    for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "buildings", "*.npz"))):
+        if os.path.basename(f).startswith("_"): continue
+        d = np.load(f, allow_pickle=False); t = d["pos0"][d["idx0"]].astype(float); g = S.height(t[:, :, 0].mean(1), -t[:, :, 2].mean(1)); t = t[(t[:, :, 1].min(1) < g + 13) & (t[:, :, 1].max(1) > g + .1)]
+        k = np.clip(np.ceil(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) / 2 / .012), 1, 4000).astype(int); i = np.repeat(np.arange(len(t)), k); u, v = rng.random((2, len(i))); m = u + v > 1; u[m], v[m] = 1 - u[m], 1 - v[m]
+        q = t[i, 0] + (t[i, 1] - t[i, 0]) * u[:, None] + (t[i, 2] - t[i, 0]) * v[:, None]; h = q[:, 1] - S.height(q[:, 0], -q[:, 2]); m = (h > .25) & (h < 12); out.append(np.c_[q[m, 0], -q[m, 2], h[m]].astype(np.float32))
+    return np.concatenate(out) if out else np.zeros((0, 3), np.float32)
+
+
 def walls():
-    """Nothing may stand in a wall of the modelled buildings, whose plans differ a little from the map's: such things step aside or go."""
+    """Nothing may stand in a wall of the modelled buildings, whose plans differ a little from the map's, or reach into a bridge or a canopy: such things step aside or go."""
     f = os.path.join(ROOT, "public", "assets", "buildings", "colliders.bin.gz"); m = os.path.join(ROOT, ".cache", "props", "types.json")
     if not os.path.exists(f) or not os.path.exists(m): return
     b = gzip.open(f).read(); nv, ni = struct.unpack("<II", b[:8]); t = np.frombuffer(b, "<f4", nv * 3, 8).reshape(-1, 3).astype(float)[np.frombuffer(b, "<u4", ni, 8 + nv * 12).reshape(-1, 3)]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); l = np.linalg.norm(n, axis=1); t = t[(np.abs(n[:, 1]) < .3 * l) & (l > 1e-6)]
     g = S.height(t[:, :, 0].mean(1), -t[:, :, 2].mean(1)); t = t[(t[:, :, 1].max(1) - g > .5) & (t[:, :, 1].min(1) - g < 2.2)]; P = t[:, :, [0, 2]] * [1, -1]; k = np.argmax([np.hypot(*(P[:, i] - P[:, (i + 1) % 3]).T) for i in range(3)], 0); I = np.arange(len(P)); A, B = P[I, k], P[I, (k + 1) % 3]
     q = np.maximum(1, np.ceil(np.hypot(*(B - A).T) / 2)).astype(int); own = np.repeat(I, q); part = np.concatenate([(np.arange(c) + .5) / c for c in q]); tree = cKDTree(A[own] + (B - A)[own] * part[:, None]); meta = json.load(open(m))["meta"]
+    U = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, [0, 2]] * [1, -1]; RAYS = np.array([vec(a) for a in np.arange(4., 360, 22.5)])
+    def within(c):
+        """Is the point inside something solid? Then every ray that leaves it meets the back of a wall first."""
+        k = np.unique(own[tree.query_ball_point(c, 40.)])
+        if len(k) < 3: return False
+        a, e = A[k] - c, B[k] - A[k]; m = 0
+        for r in RAYS:
+            q = r[0] * e[:, 1] - r[1] * e[:, 0]; ok = np.abs(q) > 1e-9; q = np.where(ok, q, 1.); s_ = (a[:, 0] * e[:, 1] - a[:, 1] * e[:, 0]) / q; u = (a[:, 0] * r[1] - a[:, 1] * r[0]) / q; ok &= (s_ > 0) & (u >= 0) & (u <= 1)
+            if not ok.any(): return False
+            i = np.nonzero(ok)[0]; i = i[np.argmin(s_[i])]; m += float(U[k[i]] @ r) > 0
+        return m >= 13
     def hit(c, h, w, d):
         k = tree.query_ball_point(c, np.hypot(w, d) / 2 + 1.1)
+        if within(c): return True
         if not k: return False
         k = np.unique(own[k]); a = np.radians(h); R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); p0, p1 = (A[k] - c) @ R, (B[k] - c) @ R; v = p1 - p0; v = np.where(np.abs(v) < 1e-9, 1e-9, v); H = np.array([w / 2, d / 2]); e, f_ = (-H - p0) / v, (H - p0) / v; return bool((np.maximum(np.minimum(e, f_).max(1), 0) < np.minimum(np.maximum(e, f_).min(1), 1)).any())
+    F = surfaces(); fine = cKDTree(F[:, :2]) if len(F) else None; solid = hit
+    def hit(c, h, w, d, top=2.1):
+        """In a wall of the collision model, in any surface of the finest model, or with its head in something."""
+        if solid(c, h, w, d): return True
+        q = np.array(fine.query_ball_point(c, max(np.hypot(w, d) / 2, .3)) if fine else [], int)
+        if not len(q): return False
+        r = F[q, :2] - c; m = (np.abs(r @ vec(h + 90)) < w / 2 - .03) & (np.abs(r @ vec(h)) < d / 2 - .03) & (F[q, 2] < min(top, 2.1)); return m.sum() > 2 or top > 2.6 and (F[q, 2] < top + .15).sum() > 2 and bool(((np.abs(r) < .3).all(1) & (F[q, 2] > 2.1) & (F[q, 2] < top + .15)).sum() > 2)
     moved = gone = 0
     for o in list(OUT):
-        k = meta.get(o["type"], {}); s = (o.get("scale") or [1, 1])[0]
-        if o["type"] in ("gate", "rail", "pier") or not (k.get("box") or k.get("post")): continue
+        k = meta.get(o["type"], {}); s = (o.get("scale") or [1, 1])[0]; top = (k.get("box") or [0, 2, 0])[1] if k.get("box") else (k.get("post") or [0, 2])[1]
+        if o.get("_gone") or "z" in o or o["type"] in ("gate", "rail", "pier") or not (k.get("box") or k.get("post")): continue
         w, d = (k["box"][0] * s, k["box"][2] * s) if k.get("box") else (2 * k["post"][0] * s,) * 2; p = np.array([o["x"], o["y"]])
-        if not hit(p, o["heading"], w, d): continue
+        if not hit(p, o["heading"], w, d, top): continue
         for r in np.arange(.1, 1.65, .1):
-            c = [q for q in (p + r * vec(a) for a in ((o["heading"], o["heading"] + 180) if o["type"] in CARS else np.arange(0, 360, 22.5))) if not hit(q, o["heading"], w + .1, d + .1) and (S.road(*q) > .3 or S.road(*p) < .3) and S.trunk(*q) > .4]
-            if c: q = max(c, key=lambda q: S.bld(*q)); o["x"], o["y"] = round(float(q[0]), 2), round(float(q[1]), 2); moved += 1; break
-        else: OUT.remove(o); gone += 1
+            c = [q for q in (p + r * vec(a) for a in ((o["heading"], o["heading"] + 180) if o["type"] in CARS else np.arange(0, 360, 22.5))) if not hit(q, o["heading"], w + .1, d + .1, top) and (S.road(*q) > .3 or S.road(*p) < .3) and S.trunk(*q) > .4]
+            if c: shift(o, max(c, key=lambda q: S.bld(*q))); moved += 1; break
+        else: leave(o); gone += 1
+    for o in OUT:                                                                                                     # under a ramp or a footbridge where nobody can stand upright
+        if o.get("_gone") or "z" in o or o["type"] == "gate" or o["type"] in LINE or o.get("up", 0) > .2: continue
+        u = float(S.height(o["x"], o["y"])) + FLOOR.up(o["x"], o["y"])
+        if any(.3 < v - u < 2.2 for v in FLOOR.at(o["x"], o["y"])): print("  under a floor:", o["type"], o["x"], o["y"], o["source"], "left out"); leave(o); gone += 1
     print(moved, "things stepped out of a wall,", gone, "left out")
+
+
+RANK = dict(photo=0, osm=1, lidar=1, aerial=1, inferred=2)
+def aisles(reach=2.2):
+    """Everybody can walk: nothing stands closer to the middle of a way than ROOM.need says, on a step or on the coping of a wall, and no two things stand in each other. What does steps aside, up to
+    `reach` metres; what finds no place goes. Works of art and things read from photographs stay where they are and are only listed."""
+    live = [o for o in OUT if not o.get("_gone")]; shape = {}; count = {}
+    for o in live:
+        if o["type"] in ("stall", "banner") or flat(o["type"]) or (o.get("up", 0) > .2 and not o["type"].startswith("lamp")): continue
+        g = ROOM.shape(o)
+        if g is not None: shape[id(o)] = g
+    body = [o for o in live if id(o) in shape]; tree = shapely.STRtree([shape[id(o)] for o in body]); top = lambda o: top(o["_on"]) if o.get("_on") else o; rack = ("hoop", "boa"); bike = lambda t: t.startswith("bike") or t in rack; away = []
+    def meets(o, g, mine):
+        for k in tree.query(g):
+            e = body[k]
+            if e is o or e.get("_gone") or id(e) in mine or bike(e["type"]) and bike(o["type"]) or e["type"] in LINE and o["type"] in LINE: continue
+            if shapely.area(shapely.intersection(shape[id(e)], g)) > .003: return e                                 # the tree finds things near their first place: nobody moves further than `reach`
+        for e in away:
+            if e is not o and not e.get("_gone") and id(e) not in mine and not (bike(e["type"]) and bike(o["type"])) and shapely.intersects(shape[id(e)], g): return e
+        return None
+    def why(o, g, q, mine):
+        """What is wrong with thing o when its footprint is g."""
+        n = ROOM.need(o, g)
+        if n:
+            if ROOM.foot.gap(g, n)[0] < n - .01: return "way"
+            if o["type"] not in ROW_KINDS and ROOM.lane.gap(g, .45)[0] < .44: return "lane"
+        if o["type"] not in LINE and "z" not in o:                                                                    # on a terrace of a building the ground below does not matter
+            if ROOM.step.gap(g, .06)[0] < .05: return "step"
+            if o["type"] not in ROW_KINDS and FLOOR.up(*q) > .3: return "coping"
+            if ROOM.walled(g): return "wall"
+        return None
+    ROWS_ = {}; [ROWS_.setdefault(o["_row"], []).append(o) for o in body if "_row" in o]
+    for o in sorted(body, key=lambda o: RANK[o["source"]]):
+        if o.get("_gone") or o.get("_on"): continue
+        row = [e for e in ROWS_.get(o.get("_row"), [o]) if not e.get("_gone")]; crew = [e for r in row for e in mates(r) if id(e) in shape]; mine = {id(e) for e in crew}; p = np.array([o["x"], o["y"]]); w = None
+        for e in mates(o):
+            if id(e) not in shape: continue
+            w = why(e, shape[id(e)], (e["x"], e["y"]), mine)
+            if w: break
+            m = meets(e, shape[id(e)], mine)
+            if m is not None and (RANK[top(m)["source"]], -shapely.area(shape[id(m)])) <= (RANK[o["source"]], -shapely.area(shape[id(e)])): w = "in a " + m["type"]; break
+        if not w: continue
+        real = o["source"] == "photo"; to = None                                                                     # half a metre is how well a photograph tells where a thing stands
+        if o.get("id") or o["type"] in LINE: print(f"  {w}: {o['type']} {p} {o['source']} stays"); count["stay"] = count.get("stay", 0) + 1; continue
+        far = min(reach, .6) if real and o["type"] != "planter" else reach * (2. if o["type"] in ("phone", "pylon", "shelter", "repair", "mailbox") else 1.)
+        def fits(q, some):
+            for r in {id(top(e)): top(e) for e in some}.values():                                                    # every table, bench or hoop of the crew on its new place
+                x0, y0, x1, y1 = shapely.bounds(shape[id(r)]); ri = min(x1 - x0, y1 - y0) / 2; a = np.array([r["x"], r["y"]]); v = a + (q - p); was = [f(*a) for f in (S.bld, S.road, S.trunk, S.walk, S.bed)]
+                if S.bld(*v) < min(was[0] - .02, ri + .15) or S.road(*v) < min(was[1] - .02, ri + .3) or S.trunk(*v) < min(was[2] - .02, ri + .4) or S.walk(*v) < min(was[3] - .02, .05) or S.bed(*v) < min(was[4] - .02, .05) or not S.inside(*v, 3): return False
+                if r["type"].startswith("table") and was[3] < 0 and S.walk(*v) > -.3: return False
+            for e in some:
+                g = shapely.transform(shape[id(e)], lambda c: c + (q - p)); z = (e["x"] + q[0] - p[0], e["y"] + q[1] - p[1])
+                if why(e, g, z, mine) or meets(e, g, mine) is not None: return False
+            return True
+        for some in ([crew] if len(row) == 1 else [crew, [e for e in mates(o) if id(e) in shape]]):                  # the whole row of hoops, else the one that is in the way
+            if o["type"] in ROW_KINDS: break
+            if len(some) < len(crew): mine = {id(e) for e in some}
+            for r in np.arange(.1, (far if some is crew else reach / 2) + .01, .1):
+                to = next((q for a in np.arange(0, 360, 15 if r > .5 else 30) if fits(q := p + r * vec(a), some)), None)
+                if to is not None: break
+            if to is not None: break
+        if to is None and (real or o["type"] in ("pylon", "sigpole") or not S.inside(*p, 3)): print(f"  {w}: {o['type']} {p} {o['source']} stays"); count["stay"] = count.get("stay", 0) + 1; continue
+        if to is None: leave(o); count["gone"] = count.get("gone", 0) + 1; print(f"  {w}: {o['type']} {p} {o['source']} left out"); continue
+        d = to - p; [shift(r, (r["x"] + d[0], r["y"] + d[1])) for r in ([o] if some is not crew else row)]; count["moved"] = count.get("moved", 0) + 1; print(f"  {w}: {o['type']} {p} {o['source']} -> {np.round(to, 1)}" + (f" with {len(row)} in the row" if some is crew and len(row) > 1 else ""))
+        for e in some: shape[id(e)] = shapely.transform(shape[id(e)], lambda c: c + d); away.append(e)
+    print("room for people:", count)
+ROW_KINDS = {a for a, _ in MODELS} | {"cart", "bus"}
 
 
 def footings():
@@ -581,17 +764,17 @@ def footings():
     SOIL = dict(lamp=.62, lamp_glass=.62, lamp_tall=.70, cobra=.95, cobra2=.95, upole=1.05, sigpole=1.0, directory=.55, phone=.95, hydrant=.8); BARK = dict(sign_building=3.0, sign_beige=2.6, statue_dream=5.6)
     for o in list(OUT):
         k = o["type"]; s = SOIL.get(k) or BARK.get(k)
-        if not s or S.walk(o["x"], o["y"]) < .12 or S.road(o["x"], o["y"]) < .12 or S.cls(o["x"], o["y"]) not in (0, 4, 5): continue
+        if o.get("_gone") or not s or S.walk(o["x"], o["y"]) < .12 or S.road(o["x"], o["y"]) < .12 or S.cls(o["x"], o["y"]) not in (0, 4, 5): continue
         OUT.append(dict(type="footing" if k in SOIL else "mulchring", x=o["x"], y=o["y"], heading=round(float(RNG.uniform(0, 360)), 1), source=o["source"], tilt=1, scale=[round(s * float(RNG.uniform(.9, 1.12)), 2), 1.]))
 
 
 # ---- small things that make a place look used ------------------------------------------------------------------------------------------
 def clutter():
-    for o in [o for o in OUT if o["type"] in ("bench", "bench_new", "bench_stone", "table_round", "table_square", "table_teak")]:
+    for o in [o for o in OUT if not o.get("_gone") and o["type"] in ("bench", "bench_new", "bench_stone", "table_round", "table_square", "table_teak")]:
         r = RNG.random(); p = np.array([o["x"], o["y"]]); f, s = vec(o["heading"]), vec(o["heading"] + 90); top = {"bench": .435, "bench_new": .435, "bench_stone": .46, "table_round": .74, "table_square": .745, "table_teak": .725}[o["type"]]; table = o["type"].startswith("table")
-        if r < .10 and not table: add("bag", *(p + s * RNG.choice([-.5, .5]) - f * .04), o["heading"] + RNG.normal(0, 25), "inferred", up=top, color=("#1a2740", "#2a2b2e", "#5a1f22", "#3d4a34", "#8a8d8f")[int(RNG.integers(5))])
-        elif r < (.42 if table else .17): add("cup", *(p + s * RNG.uniform(-.28, .28) + f * RNG.uniform(-.12, .2)), RNG.uniform(0, 360), "inferred", up=top)
-        elif r < .24: add("books", *(p + s * RNG.uniform(-.2, .2)), o["heading"] + RNG.normal(0, 30), "inferred", up=top)
+        if r < .10 and not table: add("bag", *(p + s * RNG.choice([-.5, .5]) - f * .04), o["heading"] + RNG.normal(0, 25), "inferred", on=o, up=top, color=("#1a2740", "#2a2b2e", "#5a1f22", "#3d4a34", "#8a8d8f")[int(RNG.integers(5))])
+        elif r < (.42 if table else .17): add("cup", *(p + s * RNG.uniform(-.28, .28) + f * RNG.uniform(-.12, .2)), RNG.uniform(0, 360), "inferred", on=o, up=top)
+        elif r < .24: add("books", *(p + s * RNG.uniform(-.2, .2)), o["heading"] + RNG.normal(0, 30), "inferred", on=o, up=top)
     for x, y, h, t in ABOARDS: add("aboard", x, y, h, "inferred", text=t) if S.bld(x, y) > .4 else None
     for l, w, t, i in STREETS:                                                                                        # manholes: near the middle of a lane, every 60 m or so
         if t["highway"] == "service": continue
@@ -613,12 +796,15 @@ def planters():
 
 
 def main():
-    osm_things(); furniture(); bicycles(); cafes(); planters(); wires = [(a, b, "span") for a, b in signals()]; signs(); streets(); lamps(); banners(); wires += poles(); sport(); stairs(); lot_lights(); parking(); verge(); clutter(); offstreet(); walls(); footings()
+    osm_things(); plazas(); furniture(); bicycles(); cafes(); planters(); wires = [(a, b, "span") for a, b in signals()]; signs(); streets(); lamps(); banners(); wires += poles(); sport(); stairs(); lot_lights(); parking(); verge(); clutter(); offstreet(); aisles(); walls(); aisles(0.); footings(); OUT[:] = [o for o in OUT if not o.get("_gone")]
     for o in OUT:
         for k, v in list(o.items()):
-            if isinstance(v, (np.floating, np.integer)): o[k] = v.item()
-    with open(os.path.join(ROOT, "data", "geo", "props.json"), "w", encoding="utf8") as f: f.write("[\n" + ",\n".join(json.dumps(o, ensure_ascii=False) for o in OUT) + "\n]\n")
-    json.dump([[*map(lambda v: round(float(v), 2), (*a, *b)), k] for a, b, k in wires], open(os.path.join(ROOT, ".cache", "props", "wires.json"), "w"))
+            if k[0] == "_" and k != "_gone": del o[k]
+            elif isinstance(v, (np.floating, np.integer)): o[k] = v.item()
+    dry = "--dry" in sys.argv
+    with open(os.path.join(ROOT, *((".cache", "props", "props_dry.json") if dry else ("data", "geo", "props.json"))), "w", encoding="utf8") as f: f.write("[\n" + ",\n".join(json.dumps(o, ensure_ascii=False) for o in OUT) + "\n]\n")
+    end = lambda p: (p["x"], p["y"]) if isinstance(p, dict) else p; wires = [(end(a), end(b), k) for a, b, k in wires if not any(isinstance(p, dict) and p.get("_gone") for p in (a, b))]
+    json.dump([[*map(lambda v: round(float(v), 2), (*a, *b)), k] for a, b, k in wires], open(os.path.join(ROOT, ".cache", "props", "wires_dry.json" if dry else "wires.json"), "w"))
     from collections import Counter
     c = Counter((o["type"], o["source"]) for o in OUT); t = {}
     for (a, b), n in c.items(): t.setdefault(a, {})[b] = n

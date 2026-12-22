@@ -3,9 +3,16 @@ import type { EnvironmentState, SurfaceType, WorldQuery } from '../core/types.ts
 import { clamp, smooth, TICK, wrap } from './motor.ts';
 
 const G = 9.81, /** Rider and bicycle, kg. */ MASS = 85, /** ½ρ·CdA/m of somebody sitting upright. */ AIR = 0.0042;
-/** Rolling resistance and grip. */
-const TYRE: Record<SurfaceType, [number, number]> = { asphalt: [0.006, 0.8], concrete: [0.006, 0.78], track: [0.01, 0.75], brick: [0.009, 0.72], stone: [0.01, 0.7], metal: [0.007, 0.5], wood: [0.009, 0.6], turf: [0.022, 0.6], gravel: [0.024, 0.5], dirt: [0.03, 0.52], grass: [0.042, 0.52], mulch: [0.07, 0.42], water: [0.2, 0.3] };
+/** Rolling resistance, grip, how fast one rides on it compared with asphalt, and how uneven it is (metres up and down). */
+const TYRE: Record<SurfaceType, [number, number, number, number]> = {
+  asphalt: [0.006, 0.8, 1, 0], concrete: [0.006, 0.78, 1, 0], track: [0.01, 0.75, 1, 0], metal: [0.007, 0.5, 1, 0], wood: [0.009, 0.6, 0.96, 0.001], brick: [0.009, 0.72, 0.96, 0.0015], stone: [0.01, 0.7, 0.94, 0.002],
+  turf: [0.022, 0.6, 0.9, 0.002], gravel: [0.024, 0.5, 0.82, 0.004], dirt: [0.03, 0.52, 0.8, 0.008], grass: [0.042, 0.52, 0.75, 0.009], mulch: [0.07, 0.42, 0.56, 0.013], water: [0.2, 0.3, 0.4, 0],
+};
 export const CRUISE = 4, FAST = 8.5;
+/** Unevenness finer than the height map knows, −1…1: tufts and hollows between 35 cm and a metre. The same place is always the same, so the rear wheel follows the front one. */
+const hash = (i: number, j: number): number => { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2147483648 - 1; };
+const wave = (x: number, z: number): number => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b; };
+const tufts = (x: number, z: number): number => 0.62 * wave(x * 1.15, z * 1.15) + 0.38 * wave(x * 2.9 + 7.3, z * 2.9);
 /** Tightest circle at walking pace: 1.3 m. */
 const TIGHT = 0.77, BRAKE = 5.5;
 /** A step up to this height is rolled over; more within 80 cm is a stair, a bank or a wall, and he stops before it. */
@@ -49,7 +56,7 @@ export class Cycle {
   /** Contact of the rear wheel. */ rx = 0; rz = 0; yaw = 0; /** Metres per second along the frame. */ v = 0; /** 1/m, right positive. */ bend = 0; lean = 0; steer = 0; yF = 0; yR = 0; /** Metres rolled. */ gone = 0;
   onF = true; onR = true; pedalling = false; /** 0…1 now. */ braking = 0; /** Free way ahead, metres. */ block = 99; surface: SurfaceType = 'asphalt'; bounds: [number, number, number, number] = [-600, -940, 800, 460];
   /** People near by: x, z, vx, vz each, and how many. */ folk = new Float32Array(0); folks = 0; /** Moves a point out of moving cars. */ push: ((p: THREE.Vector3, radius: number) => boolean) | null = null; onBump: (strength: number) => void = () => undefined; onEdge: () => void = () => undefined;
-  private bendV = 0; private turn = 0; private vF = 0; private vR = 0; private gF = 0; private gR = 0; private back = 0; private down = 0; private hopT = -1; private n = 0; private t = 0; private grace = 0;
+  private bendV = 0; private turn = 0; private vF = 0; private vR = 0; private gF = 0; private gR = 0; private back = 0; private down = 0; private hopT = -1; private n = 0; private t = 0; private grace = 0; /** How fast one gets on here, and how it shakes: both change within a metre or two, not at the edge of the lawn. */ private ease = 1; private rough = 0; /** The rider wants no shaking. */ calm = false;
   private front = new Track(); private rear = new Track(); private bins = new Int32Array(FAR).fill(-1); private prof = new Float32Array(FAR); private next = 0; /** Feelers to the left, in the middle and to the right: distance; 1 a trunk, 2 a wall met at an angle, 3 a wall across the way; which way round. */ private feel = new Float32Array(3); private kind = new Uint8Array(3); private bow = new Float32Array(3); private first = 0; private side = 0; private clear = 0; private care = false; /** The heading he had before he went round something, and whether he is on the way back to it. */ private aim = 0; private astray = 0;
   private o = new THREE.Vector3(); private d = new THREE.Vector3(); private q = new THREE.Vector3(); private hit = { y: 0, deck: false };
   private was = attitude(); private now = attitude();
@@ -59,7 +66,7 @@ export class Cycle {
   place(x: number, z: number, yaw: number, from: number, free = 0, lean = LEAN): void {
     const s = Math.sin(yaw), c = -Math.cos(yaw), h = this.base / 2; this.rx = x - s * h; this.rz = z - c * h; this.yaw = yaw; this.v = this.bend = this.bendV = this.turn = this.vF = this.vR = this.back = this.braking = 0; this.hopT = -1; this.onF = this.onR = true; this.gone = 1000; this.grace = free;
     this.front.clear(); this.rear.clear(); this.bins.fill(-1); this.floor(x + s * h, z + c * h, from + 0.45); this.yF = this.gF = this.hit.y; this.floor(this.rx, this.rz, from + 0.45); this.yR = this.gR = this.hit.y;
-    this.down = 1; this.lean = lean; this.steer = 0; this.fill(this.now); this.fill(this.was); this.block = 99; this.feel.fill(99); this.kind.fill(0); this.side = 0;
+    this.down = 1; this.ease = TYRE[this.world.surfaceAt(this.rx, this.rz)][2]; this.rough = 0; this.lean = lean; this.steer = 0; this.fill(this.now); this.fill(this.was); this.block = 99; this.feel.fill(99); this.kind.fill(0); this.side = 0;
   }
   /** Both wheels off the ground for a moment, the front one first. */
   hop(): void { if (this.onF && this.onR && this.hopT < 0 && Math.abs(this.v) > 0.6) this.hopT = 0; }
@@ -71,12 +78,12 @@ export class Cycle {
 
   step(w: Ride): void {
     const { base: L, radius: r } = this, dt = TICK; Object.assign(this.was, this.now); this.n++; this.t += dt; const sx = Math.sin(this.yaw), sz = -Math.cos(this.yaw), fx = this.rx + sx * L, fz = this.rz + sz * L; this.sense(fx, fz, sx, sz);
-    const pitch = Math.atan2(this.yF - this.yR, L), air = this.air, env = this.env; this.surface = this.world.surfaceAt(this.rx, this.rz); const [drag, dry] = TYRE[this.surface], grip = dry * (1 - 0.35 * env.wetness) * (1 - 0.55 * env.snowCover);
+    const pitch = Math.atan2(this.yF - this.yR, L), air = this.air, env = this.env; this.surface = this.world.surfaceAt(this.rx, this.rz); const [drag, dry, pace, tuft] = TYRE[this.surface], near = Math.min(1, (0.6 + Math.abs(this.v)) * dt); this.ease += (pace - this.ease) * near; this.rough += ((this.calm || air ? 0 : tuft) - this.rough) * near; const grip = dry * (1 - 0.35 * env.wetness) * (1 - 0.55 * env.snowCover);
     // ---- along: legs, hill, air, tyres, brakes ----
-    let v = this.v; this.pedalling = w.pedal > 0.05 && w.brake < 0.05 && this.block > 0.55 && !air; const top = (w.hard ? FAST : CRUISE) * Math.min(1, w.pedal), rel = v - (env.wind.x * sx + env.wind.z * sz);
+    let v = this.v; this.pedalling = w.pedal > 0.05 && w.brake < 0.05 && this.block > 0.55 && !air; const top = (w.hard ? FAST : CRUISE) * this.ease * Math.min(1, w.pedal), rel = v - (env.wind.x * sx + env.wind.z * sz);
     if (w.shove && !air) { v += clamp(w.shove - v, -3 * dt, 3 * dt); this.braking = this.back = 0; this.pedalling = false; } else if (!air) {
       let a = -G * Math.sin(pitch) - AIR * rel * Math.abs(rel), b = w.brake * (v > 0 ? 1 : 0); if (v > 0.2) { // he minds the stairs, the people and his own speed
-        const need = (v * v) / (2 * Math.max(0.06, this.block - 0.3)); this.care = need > (this.care ? 0.4 : this.side ? 3.6 : 2.2); if (this.care) b = Math.max(b, need / BRAKE); if (v > w.limit) b = Math.max(b, clamp((v - w.limit) * 0.9, 0, 0.8)); const keep = w.hard ? 12.5 : 9.5; if (v > keep && w.pedal > 0) b = Math.max(b, (v - keep) * 0.4);
+        const need = (v * v) / (2 * Math.max(0.06, this.block - 0.3)); this.care = need > (this.care ? 0.4 : this.side ? 3.6 : 2.2); if (this.care) b = Math.max(b, need / BRAKE); if (v > w.limit) b = Math.max(b, clamp((v - w.limit) * 0.9, 0, 0.8)); const keep = (w.hard ? 12.5 : 9.5) * this.ease; if (v > keep && w.pedal > 0) b = Math.max(b, (v - keep) * 0.4);
       }
       if (b > 0.05) this.pedalling = false; const watt = (w.hard ? 520 : 230) * (1 + 0.6 * (1 - smooth(1, 4.5, v))); if (this.pedalling && v < top) a += (Math.min(w.hard ? 330 : 210, watt / Math.max(0.8, v)) * clamp((top - v) / 0.5, 0, 1)) / MASS;
       this.braking = Math.min(1, b); const stop = Math.min(BRAKE, grip * G * 0.8) * this.braking + (drag + 0.02 * env.snowCover) * G + (!this.pedalling && Math.abs(v) < 1.4 ? 0.5 : 0); v += a * dt; const k = stop * dt; v = Math.abs(v) <= k ? 0 : v - Math.sign(v) * k;
@@ -112,7 +119,8 @@ export class Cycle {
   private fill(a: Attitude): void { const h = this.base / 2, s = Math.sin(this.yaw), c = -Math.cos(this.yaw); a.x = this.rx + s * h; a.z = this.rz + c * h; a.y = (this.yF + this.yR) / 2; a.yaw = this.yaw; a.pitch = Math.atan2(this.yF - this.yR, this.base); a.lean = this.lean; a.steer = this.steer; a.gone = this.gone; }
   /** Between the last two ticks. */
   attitude(k: number, o: Attitude): Attitude {
-    const a = this.was, b = this.now, m = (x: number, y: number): number => x + (y - x) * k; o.x = m(a.x, b.x); o.y = m(a.y, b.y); o.z = m(a.z, b.z); o.yaw = wrap(a.yaw + wrap(b.yaw - a.yaw) * k); o.pitch = m(a.pitch, b.pitch); o.lean = m(a.lean, b.lean); o.steer = m(a.steer, b.steer); o.gone = m(a.gone, b.gone); return o;
+    const a = this.was, b = this.now, m = (x: number, y: number): number => x + (y - x) * k; o.x = m(a.x, b.x); o.y = m(a.y, b.y); o.z = m(a.z, b.z); o.yaw = wrap(a.yaw + wrap(b.yaw - a.yaw) * k); o.pitch = m(a.pitch, b.pitch); o.lean = m(a.lean, b.lean); o.steer = m(a.steer, b.steer); o.gone = m(a.gone, b.gone);
+    if (this.rough > 1e-4) { const h = this.base / 2, s = Math.sin(o.yaw) * h, c = -Math.cos(o.yaw) * h, f = tufts(o.x + s, o.z + c) * this.rough, r = tufts(o.x - s, o.z - c) * this.rough; o.y += (f + r) / 2; o.pitch += (f - r) / this.base; } return o; // only what is seen: the way he rides stays as it is
   }
 
   /** Looks at the ground in front of the wheels and at the way ahead, one or two rays a tick. */

@@ -65,7 +65,7 @@ void main() {
 
 const RESOLVE_FRAG = /* glsl */ `${COMMON}
 uniform highp float uEmTime, uTimeBefore; uniform vec4 uEmWind; uniform highp mat4 uWorld, uBefore; ${SWAY_GLSL}
-uniform sampler2D tColor, tHist, tAo; uniform mat4 uReproj; uniform vec4 uPrev; uniform float uBlend, uAo, uNear; flat in float vExposure;
+uniform sampler2D tColor, tHist, tAo; uniform mat4 uReproj; uniform highp mat4 uEmCarried, uCarry; uniform vec4 uPrev; uniform float uBlend, uAo, uNear; flat in float vExposure;
 vec3 toY( vec3 c ) { return vec3( dot( c, vec3( 0.25, 0.5, 0.25 ) ), c.r * 0.5 - c.b * 0.5, dot( c, vec3( - 0.25, 0.5, - 0.25 ) ) ); }
 vec3 fromY( vec3 c ) { return vec3( c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z ); }
 vec3 squash( vec3 c ) { return c / ( 1.0 + vExposure * max( c.r, max( c.g, c.b ) ) ); }
@@ -91,7 +91,9 @@ void main() {
 	for ( int i = 0; i < 8; i ++ ) { ivec2 o = i < 4 ? ivec2( i & 1, i >> 1 ) * 2 - 1 : ( i < 6 ? ivec2( i * 2 - 9, 0 ) : ivec2( 0, i * 2 - 13 ) ), q = clamp( p + o, ivec2( 0 ), hi ); vec3 s = toY( squash( texelFetch( tColor, q, 0 ).rgb * ao ) ); m1 += s; m2 += s * s; if ( i < 4 ) { float e = texelFetch( tDepth, q, 0 ).r; if ( ( e - bd ) * uNear > 0.0 ) { bd = e; best = q; } } }
 	m1 /= 9.0; vec3 sd = sqrt( max( m2 / 9.0 - m1 * m1, vec3( 0.0 ) ) );
 	vec2 bu = ( vec2( best ) + 0.5 ) / uSize.xy; vec4 r = uReproj * vec4( bu * 2.0 - 1.0, bd, 1.0 );
-	float sw = texelFetch( tColor, best, 0 ).a - 1.0; if ( sw > 0.0005 ) { vec4 g = uWorld * vec4( bu * 2.0 - 1.0, bd, 1.0 ); vec3 at = g.xyz / g.w; r -= uBefore * vec4( sw * ( emSway( at, uEmTime ) - emSway( at, uTimeBefore ) ) * g.w, 0.0 ); }
+	float sw = texelFetch( tColor, best, 0 ).a - 1.0; vec4 g = uWorld * vec4( bu * 2.0 - 1.0, bd, 1.0 ); vec3 at = g.xyz / g.w, box = abs( ( uEmCarried * vec4( at, 1.0 ) ).xyz );
+	if ( sw > 0.0005 ) r -= uBefore * vec4( sw * ( emSway( at, uEmTime ) - emSway( at, uTimeBefore ) ) * g.w, 0.0 );
+	else if ( max( box.x, max( box.y, box.z ) ) < 1.0 ) r = uBefore * ( uCarry * g ); // what travels with the lens was there before, too
 	vec2 uv = gl_FragCoord.xy / uSize.xy + ( r.xy / r.w * 0.5 + 0.5 - bu ) ;
 	float move = length( ( uv - gl_FragCoord.xy / uSize.xy ) * uSize.xy ), k = uBlend * mix( 0.75, 1.6, clamp( move * 0.25, 0.0, 1.0 ) ); k = max( k, smoothstep( 0.004, 0.07, 1.0 - mid.a ) * 0.92 );
 	if ( uPrev.z < 0.5 || any( lessThan( uv, vec2( 0.0 ) ) ) || any( greaterThan( uv, vec2( 1.0 ) ) ) ) { outColor = vec4( expand( mid.rgb ), 1.0 ); return; }
@@ -131,9 +133,11 @@ const EYE_FRAG = /* glsl */ `uniform sampler2D tMeter, tWas; uniform vec4 uAim; 
 void main() {
 	vec2 was = texelFetch( tWas, ivec2( 0 ), 0 ).rg; if ( ! ( was.r > 0.05 && was.r < 20.0 && was.g > 0.05 && was.g < 20.0 ) ) was = vec2( 1.0 );
 	if ( uGo.z > 0.5 ) {
-		float s = 0.0, n = 0.0, z = 0.0, m = 0.0;
-		for ( int y = 0; y < 18; y ++ ) for ( int x = 0; x < 32; x ++ ) { vec4 b = texelFetch( tMeter, ivec2( x, y ), 0 ); float e = ( float( x ) - 15.5 ) / 16.0, g = ( float( y ) - 6.5 ) / 12.0, k = exp( - 1.6 * e * e - 1.3 * g * g ), q = exp( - 1.2 * e * e ); s += b.x * k; n += b.y * k; z += b.z * q; m += b.w * q; }
+		float s = 0.0, n = 0.0, z = 0.0, m = 0.0, h = 0.0;
+		for ( int y = 0; y < 18; y ++ ) for ( int x = 0; x < 32; x ++ ) { vec4 b = texelFetch( tMeter, ivec2( x, y ), 0 ); float e = ( float( x ) - 15.5 ) / 16.0, g = ( float( y ) - 6.5 ) / 12.0, k = exp( - 1.6 * e * e - 1.3 * g * g ), q = exp( - 1.2 * e * e ); s += b.x * k; n += b.y * k; z += b.z * q; m += b.w * q; if ( b.y > 0.0 ) h += b.y * k * exp2( 6.0 * b.x / b.y ); }
 		float ground = n > 20.0 ? min( uAim.y, max( 0.72, pow( uAim.x / ( exp2( s / n ) * uAim.w ), 0.6 ) ) ) : 1.0;
+		// From under a tree a wall in the sun would turn white: the brightest things on the ground (a mean of the sixth power) hold the exposure back. By day only, at night they are lamps.
+		if ( n > 20.0 ) ground = max( min( ground, 0.72 ), ground * exp2( - 0.75 * clamp( ( 3.2 - uAim.y ) / 0.6, 0.0, 1.0 ) * max( 0.0, log2( pow( h / n, 1.0 / 6.0 ) * uAim.w * ground / 0.75 ) ) ) );
 		// A bright sky that fills the view pulls the exposure down, so that sunsets keep their colours and overcast skies their clouds.
 		float over = m > 1.0 ? max( 0.0, log2( exp2( z / m ) * uAim.w / uAim.z ) ) : 0.0, share = min( 1.0, m / max( n * 0.9 + m, 1.0 ) / 0.5 ), want = ground * max( 0.36, exp2( - 0.62 * over * share ) ); if ( want > 0.05 && want < 20.0 ) was.g = want;
 	}
@@ -201,12 +205,12 @@ export class PostChain {
   private meterRT = colorTarget(32, 18, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); private eyes = [0, 1].map(() => colorTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private eye = 0; private flash = 0; private cut = 2;
   private common = { tDepth: { value: null as THREE.Texture | null }, uSize: v4(), uProj: v4(), uZ: { value: new THREE.Vector2() } };
   private mAo; private mBlur; private mResolve; private mDown; private mUp; private mMeter; private mEye; private mShaft; private mFinal;
-  private proj = new THREE.Matrix4(); private inv = new THREE.Matrix4(); private now = new THREE.Matrix4(); private before = new THREE.Matrix4(); private prevSize = new THREE.Vector2(); private p = new THREE.Vector3(); private far = new THREE.Vector3();
+  private proj = new THREE.Matrix4(); private inv = new THREE.Matrix4(); private now = new THREE.Matrix4(); private before = new THREE.Matrix4(); /** Where the box around the visitor was in the last frame. */ private carried = new THREE.Matrix4().multiplyScalar(0); private prevSize = new THREE.Vector2(); private p = new THREE.Vector3(); private far = new THREE.Vector3();
 
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, q: QualitySettings) {
     renderer.toneMapping = THREE.NoToneMapping; this.passes = new Passes(renderer); this.q = q; const c = this.common, t = () => ({ value: null as THREE.Texture | null }), f = (v = 0) => ({ value: v });
     this.mAo = passMaterial('post-ao', AO_FRAG, { ...c, uRadius: f(1.3), uPixels: f(1), uPhase: f(), uN: f(8) }); this.mBlur = passMaterial('post-ao-blur', AO_BLUR_FRAG, { tAo: t(), uSize: c.uSize });
-    this.mResolve = passMaterial('post-resolve', RESOLVE_FRAG, { ...c, tColor: t(), tHist: t(), tAo: t(), uReproj: { value: new THREE.Matrix4() }, uPrev: v4(), uBlend: f(0.1), uExposure: f(1), uAo: f(1), uNear: f(-1), uEmTime: G.uEmTime, uEmWind: G.uEmWind, uTimeBefore: f(), uWorld: { value: new THREE.Matrix4() }, uBefore: { value: this.before }, tEye: t(), uEye: f() }, { vertexShader: RESOLVE_VERT }); sway.motionVectors = true;
+    this.mResolve = passMaterial('post-resolve', RESOLVE_FRAG, { ...c, tColor: t(), tHist: t(), tAo: t(), uReproj: { value: new THREE.Matrix4() }, uPrev: v4(), uBlend: f(0.1), uExposure: f(1), uAo: f(1), uNear: f(-1), uEmTime: G.uEmTime, uEmWind: G.uEmWind, uTimeBefore: f(), uWorld: { value: new THREE.Matrix4() }, uBefore: { value: this.before }, uEmCarried: G.uEmCarried, uCarry: { value: new THREE.Matrix4() }, tEye: t(), uEye: f() }, { vertexShader: RESOLVE_VERT }); sway.motionVectors = true;
     this.mDown = passMaterial('post-down', DOWN_FRAG, { tSrc: t(), uTo: v4(), uFrom: v4(), uClampTo: f(1e4) }); this.mUp = passMaterial('post-up', UP_FRAG, { tSrc: t(), uTo: v4(), uFrom: v4(), uGain: f(1) }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
     this.mMeter = passMaterial('post-meter', METER_FRAG, { ...c, tColor: t(), uFar: f(1) }); this.mEye = passMaterial('post-eye', EYE_FRAG, { tMeter: { value: this.meterRT.texture }, tWas: t(), uAim: v4(), uGo: { value: new THREE.Vector3() } }); this.mShaft = passMaterial('post-shafts', SHAFT_FRAG, { tSrc: t(), tDepth: c.tDepth, uSun: { value: new THREE.Vector2() }, uTo: v4(), uFrom: v4(), uFar: f(1), uStep: f(1), uAspect: f(1), uFirst: f(1) });
     this.mFinal = passMaterial('post-final', FINAL_FRAG, { tColor: t(), tBloom: t(), tShaft: t(), uSize: c.uSize, uOut: v4(), uUsed: { value: new THREE.Vector2(1, 1) }, uBloomUsed: { value: new THREE.Vector4(1, 1, 1, 1) }, uExposure: f(1), uBloom: f(), uBloomNorm: f(1), uSharpen: f(), uSaturation: f(1), uContrast: f(1), uVignette: f(), uFrame: f(), uFade: f(1), uBalance: { value: new THREE.Color(1, 1, 1) }, uShade: { value: new THREE.Color(1, 1, 1) }, uReach: f(2), tEye: t(), uEye: f(), uShaft: { value: new THREE.Color(0, 0, 0) } }, { vertexShader: FINAL_VERT });
@@ -245,7 +249,9 @@ export class PostChain {
       const u = this.mAo.uniforms; u.uPixels.value = (P[5] * h) / 2; u.uPhase.value = (this.frame % 8) / 8; u.uN.value = q.ao === 'full' ? 14 : 8; this.sub(this.mAo, this.aoRT[0], w / 2, h / 2); this.mBlur.uniforms.tAo.value = this.aoRT[0].texture; this.sub(this.mBlur, this.aoRT[1], w / 2, h / 2);
     }
     const a = this.resolved[this.hist], b = this.resolved[(this.hist ^= 1)], m = this.mResolve.uniforms; // a = last frame, b = this frame
-    m.tColor.value = t.texture; m.tHist.value = a.texture; m.tAo.value = this.aoRT[1]?.texture ?? null; m.uAo.value = this.aoRT.length ? look.ao : 0; m.uPrev.value.set(this.prevSize.x, this.prevSize.y, this.valid ? 1 : 0, 0); m.uExposure.value = x; m.tEye.value = this.eyes[this.eye].texture; m.uEye.value = daylight.exposure > 0 ? 1 : 0; m.uNear.value = reversed ? 1 : -1; m.uBlend.value = 0.1 + 0.8 * Math.min(1, Math.abs(daylight.flash - this.flash) * 3); this.flash = daylight.flash; this.sub(this.mResolve, b, w, h); this.valid = true; this.prevSize.set(w, h); this.before.copy(this.now); m.uTimeBefore.value = G.uEmTime.value;
+    m.tColor.value = t.texture; m.tHist.value = a.texture; m.tAo.value = this.aoRT[1]?.texture ?? null; m.uAo.value = this.aoRT.length ? look.ao : 0; m.uPrev.value.set(this.prevSize.x, this.prevSize.y, this.valid ? 1 : 0, 0); m.uExposure.value = x; m.tEye.value = this.eyes[this.eye].texture; m.uEye.value = daylight.exposure > 0 ? 1 : 0; m.uNear.value = reversed ? 1 : -1; m.uBlend.value = 0.1 + 0.8 * Math.min(1, Math.abs(daylight.flash - this.flash) * 3); this.flash = daylight.flash;
+    const box = G.uEmCarried.value, was = this.carried; if (this.valid && was.determinant() !== 0) m.uCarry.value.copy(was).invert().multiply(box); else m.uCarry.value.identity(); was.copy(box);
+    this.sub(this.mResolve, b, w, h); this.valid = true; this.prevSize.set(w, h); this.before.copy(this.now); m.uTimeBefore.value = G.uEmTime.value;
 
     const f = this.mFinal.uniforms; f.uBloom.value = 0; const used = USED.set(w / this.w, h / this.h);
     if (this.bloom.length) {

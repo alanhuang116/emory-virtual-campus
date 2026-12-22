@@ -48,11 +48,11 @@ def look(d, H, tall=1.6, r=12):
 
 
 def main():
-    import shapely
+    import shapely, wishes
     H = np.load(os.path.join(WORK, "heights.npz")); H = (H["raw"] if "raw" in H.files else H["z"]).astype(float); B = {o["id"]: Polygon(o["footprint"], o["holes"]).buffer(0) for o in buildings()}; out = {}
     for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "buildings", "*.npz"))):
         n = os.path.basename(f)[:-4]
-        if n[0] == "_" or n.startswith("ground-"): continue
+        if n[0] == "_" or n.startswith("ground-") or wishes.bridge(n): continue
         d = np.load(f, allow_pickle=False); ids = [i for i in json.loads(str(d["meta"])).get("osmIds", []) if i in B]; A = shapely.union_all([B[i] for i in ids]) if ids else Polygon()
         for tall, r in ((1.6, 1), (1.6, 3), (1.6, 6), (1.6, 12), (3.5, 6), (6.0, 12)):  # the least change that closes the outline
             W, F, at = look(d, H, tall, r); share = shapely.union_all(W).intersection(A.buffer(1)).area / max(A.area, 1) if ids else 1.0

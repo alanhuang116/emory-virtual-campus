@@ -11,11 +11,12 @@ from numba import njit, prange
 from scipy import ndimage as ndi
 from shapely.geometry import Polygon
 from gcommon import *
+import edits
 # x, z (game coordinates) of a point on the region, and what the photo shows there
 WALKED = [(-177, -933, "plaza with a round lawn"), (-528, -944, "forecourt on a deck"), (377, -218, "court"), (-409, -889, "curved terraces and walk"), (412, -168, "parking circle"), (222, -88, "court between buildings"), (254, -102, "forecourt on a deck"),
     (97, 80, "end of a drive"), (-50, -801, "lawn on a wall"), (692, -466, "drive"), (385, -288, "ground under trees"), (324, -329, "planted strip on a wall"), (-400, -395, "drive to a parking deck"), (147, 246, "apron of a parking deck"),
     (164, -556, "bank"), (131, -627, "strip between walls"), (135, -613, "landing of the raised walk"), (52, -648, "raised walk along a parking deck"), (-81, -242, "terrace"), (18, -181, "brick landing"), (-152, 100, "ground"), (30, 54, "drive"), (523, 172, "drive"), (83, -357, "planted strip"),
-    (68, -283, "walk on a wall"), (120, -213, "landing"), (15, -365, "walk"), (100, -877, "parking apron"), (213, -570, "ground"), (568, -31, "drive"), (141, -155, "drive"), (-242, -836, "drive")]
+    (68, -283, "walk on a wall"), (120, -213, "landing"), (15, -365, "walk"), (100, -877, "parking apron"), (213, -570, "ground"), (568, -31, "drive"), (141, -155, "drive"), (-242, -836, "drive"), (-18, -144, "terrace on the roof of the energy plant"), (-44, -125, "court between Tarbutton Hall and Modern Languages")]
 
 BRIDGED = [Polygon([(-402.3, 893), (-402.3, 878), (-372, 866), (-368, 884)])]  # decks that hang above other ground: the footbridge east of the curved terraces, way 887077469
 
@@ -124,7 +125,7 @@ def roads(P, z, cl, nr, S, laid, on, foot=False, tell=False):
 
 def main():
     from heights import bins
-    t0 = time.time(); L = lidar(); P = L["xyz"]; z = P[:, 2] - BASE; cl, nr = L["cls"], L["nr"]; S = dem(); x, y = P[:, 0] - X0, P[:, 1] - Y0; s = bilinear(S, P[:, 0], P[:, 1], .5); B = [Polygon(o["footprint"]).buffer(.6) for o in buildings() if o["core"]]; fp = fill_poly(B, .5) > 0
+    t0 = time.time(); L = lidar(); P = L["xyz"]; z = P[:, 2] - BASE; cl, nr = L["cls"], L["nr"]; S = dem(); x, y = P[:, 0] - X0, P[:, 1] - Y0; s = bilinear(S, P[:, 0], P[:, 1], .5); B = [Polygon(o["footprint"]).buffer(.6) for o in buildings() if o["core"] and o["id"] not in edits.UNDERGROUND]; fp = fill_poly(B, .5) > 0
     inb = fp[np.clip(((Y1 - P[:, 1]) * 2).astype(int), 0, 2879), np.clip((x * 2).astype(int), 0, 2879)]; ok = ~np.isin(cl, (2, 7, 9, 20)) & (nr == 1) & ~inb & (z > s - 1) & (z < s + 9) & (x > 1) & (x < 1439) & (y > 1) & (y < 1439); I = np.flatnonzero(ok); Q, st = bins(np.c_[x[I], y[I], z[I], I])
     sh, cn, sl = planar(Q[:, :3].copy(), st, 1440, 1.6, .07); G = Q[(sh > .75) & (cn >= 9) & (sl < .22)]; n = 2880; r = (2879 - np.floor(G[:, 1] * 2)).astype(int); c = np.floor(G[:, 0] * 2).astype(int); A, C = np.zeros((n, n)), np.zeros((n, n)); np.add.at(A, (r, c), G[:, 2]); np.add.at(C, (r, c), 1)
     Z = np.where(C > 0, A / np.maximum(C, 1), np.nan); lab = np.zeros((n, n), np.int32); k = grow(Z, lab, 2, .09); at = lab[r, c]; out, keep, reg = [], np.zeros(len(G), bool), np.zeros(len(G), np.int32); xy = np.c_[G[:, 0] + X0, -(G[:, 1] + Y0)]; big = np.bincount(lab.ravel(), minlength=k + 1) > 11
@@ -139,7 +140,7 @@ def main():
     import final
     air = shapely.union_all([*BRIDGED, final.decks(True).buffer(.3)])
     for i, o in enumerate(out, 1):  # without the parapets and edges of roofs that hang on to them, and without what a bridge carries
-        g = o["poly"].buffer(-1.1).buffer(1.15) if o["area"] > 60 else o["poly"]; o["poly"] = g.difference(air); m = reg == i; keep[m] &= shapely.contains_xy(o["poly"].buffer(.3), G[m, 0] + X0, G[m, 1] + Y0)
+        g = o["poly"].buffer(-1.6, join_style="mitre").buffer(1.65, join_style="mitre") if o["area"] > 60 else o["poly"]; o["poly"] = g.difference(air); m = reg == i; keep[m] &= shapely.contains_xy(o["poly"].buffer(.3), G[m, 0] + X0, G[m, 1] + Y0)
     laid, mask = overlay(S, np.c_[G[keep, 0] + X0, G[keep, 1] + Y0, G[keep, 2]], out); on = mask[:2880, :2880] > 0; n = 0
     while True:  # a piece of road that is known holds the next one
         R = np.r_[roads(P, z, cl, nr, S, laid, on), roads(P, z, cl, nr, S, laid, on, True)]

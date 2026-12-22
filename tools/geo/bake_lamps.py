@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 from numba import njit, prange
 from build_terrain import CORE, BASE, ROOT, GEO, OUT
+from common import flat
 N = 1440
 
 
@@ -30,6 +31,6 @@ if __name__ == "__main__":
     dem = np.load(os.path.join(GEO, "dem_half.npz"))["z"][:2880, :2880] - BASE; g = cv2.resize(dem, (N, N), interpolation=cv2.INTER_AREA).astype(np.float64); roof = np.load(os.path.join(GEO, "roof_half.npz"))["z"]
     s = np.nanmax(np.where(np.isfinite(roof), roof, -99).reshape(N, 2, N, 2), axis=(1, 3)); s = np.where(s > g + 2.2, s, -99.); s = np.minimum(s, cv2.morphologyEx(s, cv2.MORPH_OPEN, np.ones((3, 3)))); L = np.array([[a[0], a[1], a[2], power.get(a[3] if len(a) > 3 else "walk", 7.0)] for a in lamps], float)
     kinds = sorted({a[3] for a in lamps if len(a) > 3}); print("lamps", len(L), "kinds", kinds, "unknown", [k for k in kinds if k not in power]); out = np.zeros((N, N)); bake(L[L[:, 3] > 0], s.astype(np.float64), g, out, 34.0)
-    out = cv2.GaussianBlur(out, (0, 0), .8); v = np.rint(np.sqrt(np.clip(out, 0, 1)) * 255).astype(np.uint8); b = gzip.compress(v.tobytes(), 9, mtime=0); open(os.path.join(OUT, "lamps.bin.gz"), "wb").write(b); p = os.path.join(OUT, "world.json"); j = json.load(open(p))
+    out = cv2.GaussianBlur(out, (0, 0), .8); v = np.rint(np.sqrt(np.clip(out, 0, 1)) * 255).astype(np.uint8); b = gzip.compress(flat(v[..., None]).tobytes(), 9, mtime=0); open(os.path.join(OUT, "lamps.bin.gz"), "wb").write(b); p = os.path.join(OUT, "world.json"); j = json.load(open(p))
     j["lamps"] = dict(file="world/lamps.bin.gz", size=[N, N], boxXZ=[CORE[0], -CORE[3], CORE[2], -CORE[1]], enc="sqrt"); json.dump(j, open(p, "w"), indent=1); cv2.imwrite(os.path.join(ROOT, ".cache", "shots", "lamps.jpg"), v)
     print("max", round(out.max(), 2), "lit share", round(float((out > .02).mean()), 3), "kB", len(b) // 1000, round(time.time() - t0, 1), "s")

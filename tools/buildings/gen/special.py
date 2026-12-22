@@ -105,7 +105,7 @@ def clifton_1462(g):
     with f.on(u, 0) as p: p.letters("1462", .62, "sign_dark", z=19.13, raised=.05, width=1.75)
     g.done_doors.append(dict(d=dict(kind="main"), f=f, u=u, z=zf, op=Door(1.9, 2.4), w=1.9)); lamps = []
     for k, (u, w) in enumerate(B[1:], 1):
-        gr = float(f.gr[g.over(f, u - w / 2, u + w / 2)].max()); zb = max(11.34, gr + (.03 if k == 3 else .12)); hh = 14.4 - zb; lib = k == 3
+        gr = float(f.gr[g.over(f, u - w / 2, u + w / 2)].max()); zb = max(11.34, gr + (.0 if k == 3 else .12)); hh = 14.4 - zb; lib = k == 3
         f.put(Curtain(w, hh, cols=[.17, .335, .5, .665, .83] if lib else 5, rows=[2.45 / hh] if lib else [.33], cap=(.06, .07), mat="paint_black", glass="glass_curtain", doors={c: Leaf("g", (), handle="pull", stile=.09, hand="left" if c % 2 else "right") for c in (1, 2, 3, 4)} if lib else None, depth=.5), u, zb, use="lobby" if lib else "library", floor=zb); g.reserve(f, u - w / 2, u + w / 2, zb, 19.0)
         with f.on(u, 0) as p:
             hood(p, w - .25, 14.45, 17.0, 18.45, tint=white); p.quad((-w / 2, -.004, 18.5), (w / 2, -.004, 18.5), (w / 2, -.004, 18.9), (-w / 2, -.004, 18.9), "louver", lod=MID)
@@ -145,7 +145,7 @@ def eagle_15(g):
     f = next(f for f in g.shell("main").w if turn(f.head, 167) < 10); u0 = f.u_of(17.0, 0); a, D = 3.8, float(f.a[1]) + 1.0; z0, z1, zb, za, zt = -6.315, -3.2, -2.55, -.3, 1.33; W = "paint_white"
     box4 = lambda h, z, y: np.array([(-h, y - h, z), (h, y - h, z), (h, y + h, z), (-h, y + h, z)])
     with f.on(u0, 0) as p:
-        low = min(g.ground(f, u0 + k * a, D) for k in (-1, 0, 1)) - .5; p.extrude([(-a - .1, -D - .15), (a + .1, -D - .15), (a + .1, 0), (-a - .1, 0)], min(low, z0 - .3), z0, "step_concrete", collide=True)
+        low = min(g.ground(f, u0 + k * a, o) for k in (-1.03, -.5, 0, .5, 1.03) for o in (.3, D * .5, D, D + .5)) - .5; p.extrude([(-a - .1, -D - .15), (a + .1, -D - .15), (a + .1, 0), (-a - .1, 0)], min(low, z0 - .3), z0, "step_concrete", collide=True)
         for x in (-a + .38, -1.28, 1.28, a - .38):
             with p.at(x, -D + .4, 0) as q: q.box(-.42, .42, -.42, .42, z0, z0 + .28, W, skip="D", lod=MID); q.loft([box4(.37, z0 + .02, 0), box4(.28, z1, 0)], W, smooth_u=False); q.collide_box(-.37, .37, -.37, .37, z0, z0 + 2.5)
         p.box(-a, a, -D, 0, z1, zb - .1, W, skip="TB"); p.box(-a - .07, a + .07, -D - .07, 0, zb - .1, zb, W, skip="TB"); p.quad((-a - .07, -D - .07, zb), (a + .07, -D - .07, zb), (a + .07, 0, zb), (-a - .07, 0, zb), "step_concrete")
@@ -161,7 +161,7 @@ def eagle_15(g):
         gz = max(g.ground(f, u0 + a + k, D - .3) for k in (.2, 1.5, 2.8)); p.handrail([(a + .1, -D + .25), (a + 2.9, -D + .25)], h=1.0, kind="pickets", mat=W, z=gz - .02, spacing=.15)
         p.letters("15", .22, "sign_dark", x=-1.28, z=z1 - .42, y=-D + .09)
         p.quad((-.7, -D * .5 - .08, z1 - .02), (-.7, -D * .5 + .08, z1 - .02), (.7, -D * .5 + .08, z1 - .02), (.7, -D * .5 - .08, z1 - .02), "lamp_glow", lod=MID); p.mark("light", 0, -D * .5, z1 - .1, light="ceiling")
-    k = g.over(f, u0 - a, u0 + a); f.gr[k] = np.minimum(f.gr[k], z0); f.paved[k] = True; w = dict(g.sp["window"])
+    b_note = g.b.foot_ok(4, "photograph fraternity/005: the window beside the porch stands low over its floor", x=18.9, y=1.3, r=1.0); k = g.over(f, u0 - a, u0 + a); f.gr[k] = np.minimum(f.gr[k], z0); f.paved[k] = True; w = dict(g.sp["window"])
     for s in (-1, 1): g.window_at(f, u0 + s * 2.55, 0, {**w, "w": 1.5, "h": 2.1, "sill": .35}, room=7 + s)
     for i, x in enumerate((-2.1, 0, 2.1)): g.window_at(f, u0 + x, 1, {**w, "w": 1.5, "h": 2.25, "sill": max(.02, zb + .03 - g.level[1]), "panes": "2 leaves of 2x4"}, room=20 + i)
     g.reserve(f, u0 - a - .1, u0 + a + .1, -99, zt + .3); g.pad(f, u0 - a - .1, u0 + a + .1, D + .2)

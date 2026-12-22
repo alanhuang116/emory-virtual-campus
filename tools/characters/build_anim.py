@@ -66,6 +66,21 @@ def plant(d, root, J, S, speed, fps, cyclic):
     return root, speed, moved, low
 
 
+def carry(d, root, J):
+    """An umbrella is carried close: the left hand in front of the shoulder, the forearm up, the shaft past the cheek.  Everything but the arm stays as it was recorded."""
+    unit = lambda v: v / np.linalg.norm(v); turn = lambda k, a: np.eye(3) + np.sin(a) * (K := np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])) + (1 - np.cos(a)) * K @ K
+    axes = lambda x, y: (lambda x, y: np.stack([x, y, np.cross(x, y)], 1))(unit(x), unit(y - unit(x) * (y @ unit(x)))); angle = lambda R: np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))
+    a, f, h, m = BI['L UpperArm'], BI['L Forearm'], BI['L Hand'], len(d) // 2; D, P = fk(d, root, J); D0 = D[m]; fist = D0[h].T @ (np.mean([P[m, BI['L ' + b]] for b in FIST], 0) - P[m, h]); rod = D0[h].T @ unit(P[m, BI['Head']] + [0.07, 0.62, 0.05] - P[m, h] - D0[h] @ fist)   # the middle of the fist and the way a shaft lies in it, in the axes of the hand
+    u0, v0 = J[f] - J[a], J[h] - J[f]; l1, l2 = np.linalg.norm(u0), np.linalg.norm(v0); bend = unit(np.cross(D0[a] @ u0, D0[f] @ v0)); na, nf = D0[a].T @ bend, D0[f].T @ bend
+    def arm(i, phi):
+        S, H = P[i, a], P[i, BI['Head']]; G = S + UMBRELLA_HAND; s = unit(H + UMBRELLA_TOP - G); r = D0[h] @ rod; k = np.cross(r, s); R = turn(unit(k), np.arcsin(min(1, np.linalg.norm(k)))) @ D0[h]; Dh = turn(s, phi) @ R; W = G - Dh @ fist
+        x = unit(W - S); q = min(np.linalg.norm(W - S), l1 + l2 - 1e-3); c = (l1 * l1 + q * q - l2 * l2) / (2 * l1 * q); hint = np.array([0.42, -1, -0.35]); E = S + x * l1 * c + unit(hint - x * (hint @ x)) * l1 * np.sqrt(max(0, 1 - c * c)); u, v = unit(E - S), unit(W - E); n = np.cross(u, v)
+        Da, Df = axes(u, n) @ axes(u0, na).T, axes(v, n) @ axes(v0, nf).T; rel = Df.T @ Dh; w = unit(v0); tw = np.arctan2(np.array([rel[2, 1] - rel[1, 2], rel[0, 2] - rel[2, 0], rel[1, 0] - rel[0, 1]]) @ w, 1 + np.trace(rel)) * 2; Df = Df @ turn(w, tw * 0.7); return Da, Df, Dh, Df.T @ Dh, S, E, W, G
+    best = min(np.radians(np.arange(-180, 180, 3)), key=lambda t: angle(arm(m, t)[3])); out = d.copy()
+    for i in range(len(d)): Da, Df, Dh, *_ = arm(i, best + 0.03 * np.sin(i / 23)); out[i, a] = D[i, PARENT[a]].T @ Da; out[i, f] = Da.T @ Df; out[i, h] = Df.T @ Dh
+    _, _, _, rel, S, E, W, G = arm(m, best); e = np.degrees; up = P[m, BI['Head']] + UMBRELLA_TOP - G; print(f"   umbrella: elbow {e(np.pi - np.arccos(unit(E - S) @ unit(W - E))):.0f}, wrist {e(angle(rel)):.0f}, forearm {e(np.arcsin(unit(W - E)[1])):.0f} up, shaft leans {e(np.arccos(unit(up)[1])):.0f} degrees; hand at {G.round(2)}, shoulder {S.round(2)}, head joint {P[m, BI['Head']].round(2)}, {np.linalg.norm(up):.2f} m from hand to top"); return out
+
+
 def main():
     clips = json.load(open(os.path.join(HERE, 'clips.json'), encoding='utf8'))['clips']
     B = {g: skeleton(g) for g in 'mf'}; J = {g: B[g][:, :3, 3] for g in 'mf'}; S = {g: sole(g) for g in 'mf'}; Q, roots, meta = [], [], []; at = 0
@@ -100,6 +115,7 @@ def main():
         if c['kind'] == 'move' or (c['kind'] in ('once', 'loop') and c['name'] not in ('jump', 'leap', 'fall', 'land', 'landhard', 'prone', 'climb')):
             root, v_, mv, low = plant(d, root, J[g], S[g], info.get('speed', 0), 30, c['kind'] == 'move'); print(f'   planted: sole was {low.min() * 1000:.0f} … {low.max() * 1000:.0f} mm, pelvis moved {mv * 1000:.0f} mm fore and aft' + (f", speed {info['speed']} → {v_:.3f}" if 'speed' in info else ''))
             if 'speed' in info: info['speed'] = round(float(v_), 4)
+        if c['name'] == 'umbrella': d = carry(d, root, J[g])
         fps = c['fps']
         if fps != 30:
             t = np.linspace(0, n - 1, max(2, int(round((n - 1) * fps / 30)) + 1)); i = np.minimum(np.floor(t).astype(int), n - 2); f = (t - i)[:, None]; q = quat(d); q = q[i] * (1 - f[..., None]) + q[i + 1] * f[..., None]; q /= np.linalg.norm(q, axis=-1, keepdims=True)
@@ -108,14 +124,13 @@ def main():
         q[q[0, :, 3] < 0] if False else None; q *= np.where(q[:1, :, 3:] < 0, -1, 1)
         info.update(start=at, frames=n); at += n; meta.append(info); Q.append(q); roots.append(root)
         print(f"{g} {c['name']:9s} {n:4d} frames {info['fps']:5.1f} fps {(n - 1) / info['fps']:5.1f} s  fk error {err * 1000:4.1f} mm" + (f"  {info['speed']:.2f} m/s, right foot at {info['right']}" if 'speed' in info else '') + (f"  travel {info['travel']}" if 'travel' in info else ''))
-    q = np.round(np.concatenate(Q) * QUANT).astype(np.int16); r = np.round(np.concatenate(roots) * POS).astype(np.int16)
-    # per bone and component: time differences, then split into low and high bytes; gzip likes that
-    blobs = []
-    rows = np.concatenate([q.reshape(len(q), -1), r], 1)
-    first = np.zeros(len(rows), bool); first[[m['start'] for m in meta]] = True
-    dl = np.diff(rows, axis=0, prepend=0).astype(np.int16); dl[first] = rows[first]; z = ((dl.astype(np.int32) << 1) ^ (dl.astype(np.int32) >> 31)).astype(np.uint16).T.copy()
-    body = (z & 255).astype(np.uint8).tobytes() + (z >> 8).astype(np.uint8).tobytes()
-    head = json.dumps({'bones': BONES, 'parent': PARENT, 'joints': {g: np.round(J[g], 5).tolist() for g in 'mf'}, 'quant': QUANT, 'pos': POS, 'frames': len(rows), 'channels': rows.shape[1], 'clips': meta, 'blink': 0.62}).encode()
+    # Stored: x, y, z of every bone (w is positive and follows from them) in steps as coarse as nobody can see: 0.03 degrees where a whole limb hangs on the joint, 0.06 at forearms, 0.12 at fingers and toes.
+    # Per channel the change of the change from frame to frame, zigzag, then split into low and high bytes; gzip likes that
+    q = np.concatenate(Q); assert q[..., 3].min() > 0.15, q[..., 3].min(); rows = np.concatenate([q.reshape(len(q), -1) * QUANT, np.concatenate(roots) * POS], 1); step = np.full(rows.shape[1], 8); step[-3:] = 4
+    for b, name in enumerate(BONES): step[b * 4:b * 4 + 3] = 4 if any(k in name for k in ('Pelvis', 'Spine', 'Neck', 'Clavicle', 'UpperArm', 'Thigh', 'Calf')) else 16 if any(k in name for k in ('Thumb', 'Index', 'Mid', 'Toe')) else 8
+    step[3:-3:4] = 0; use = step > 0; r = np.round(rows[:, use] / step[use]).astype(np.int32); starts = [m['start'] for m in meta]; dl = np.diff(r, axis=0, prepend=0); dl[starts] = r[starts]; dd = np.diff(dl, axis=0, prepend=0); dd[starts] = dl[starts]; two = [m['start'] + 1 for m in meta if m['frames'] > 1]; dd[two] = dl[two]
+    dd = dd.astype(np.int16).astype(np.int32); z = ((dd << 1) ^ (dd >> 31)).astype(np.uint16).T.copy(); body = (z & 255).astype(np.uint8).tobytes() + (z >> 8).astype(np.uint8).tobytes()
+    head = json.dumps({'bones': BONES, 'parent': PARENT, 'joints': {g: np.round(J[g], 5).tolist() for g in 'mf'}, 'quant': QUANT, 'pos': POS, 'frames': len(rows), 'channels': rows.shape[1], 'step': step.tolist(), 'clips': meta, 'blink': 0.62}).encode()
     head += b' ' * ((8 - (len(head) + 4) % 8) % 8); os.makedirs(OUT, exist_ok=True); f = os.path.join(OUT, 'anim.bin.gz'); open(f, 'wb').write(gzip.compress(np.uint32(len(head)).tobytes() + head + body, 9, mtime=0))
     print(f'{len(rows)} frames, {len(rows) * 39 * 8 / 1e6:.2f} MB on the GPU, {os.path.getsize(f) / 1024:.0f} KB download')
 

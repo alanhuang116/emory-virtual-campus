@@ -1,8 +1,10 @@
-import { GroundData, type GroundTable } from './data.ts';
+import { GroundData, type GroundTable, type Soil } from './data.ts';
 import { noiseTexture } from './noise.ts';
-import { Mesher, setOf, type Heights, type Soil, type TileMesh } from './build.ts';
+import { Mesher, setOf, type Heights, type TileMesh } from './build.ts';
+import { CutCells, type CutSource } from './cut.ts';
 
-export interface InitMessage { init: true; table: GroundTable; ground: ArrayBuffer; heights: Heights; soil: Soil }
+export interface InitMessage { init: true; table: GroundTable; heights: Heights; cuts: CutSource | null }
+export interface PieceMessage { piece: number; data: ArrayBuffer }
 export interface TileRequest { id: number; lod: 0 | 1; ix: number; iy: number; maxVerts: number; maxIndex: number }
 export interface TileReply { id: number; parts: TileMesh[]; ms: number; noise?: Uint8Array }
 
@@ -28,9 +30,10 @@ export function chop(m: TileMesh, maxV: number, maxI: number): TileMesh[] {
   flush(); return out;
 }
 
-let mesher: Mesher | null = null;
-if (typeof self !== 'undefined' && 'postMessage' in self && typeof document === 'undefined') self.onmessage = (e: MessageEvent<InitMessage | TileRequest>): void => {
-  const d = e.data; if ('init' in d) { mesher = new Mesher(new GroundData(d.table, d.ground), d.heights, d.soil); const n = noiseTexture(); (self as unknown as { postMessage(m: TileReply, t: Transferable[]): void }).postMessage({ id: -1, parts: [], ms: 0, noise: n }, [n.buffer as ArrayBuffer]); return; }
-  const t = performance.now(), m = mesher!.build(d.lod, d.ix, d.iy), parts = m ? chop(m, d.maxVerts, d.maxIndex) : [];
-  (self as unknown as { postMessage(m: TileReply, t: Transferable[]): void }).postMessage({ id: d.id, parts, ms: performance.now() - t }, parts.flatMap((p) => [p.pos.buffer, p.nrm.buffer, p.uv.buffer, p.mat.buffer, p.mix.buffer, p.idx.buffer]));
+let mesher: Mesher | null = null, ground: GroundData, soil: Soil, side = 0; const say = (m: TileReply, t: Transferable[]): void => (self as unknown as { postMessage(m: TileReply, t: Transferable[]): void }).postMessage(m, t);
+if (typeof self !== 'undefined' && 'postMessage' in self && typeof document === 'undefined') self.onmessage = (e: MessageEvent<InitMessage | PieceMessage | TileRequest>): void => {
+  const d = e.data;
+  if ('init' in d) { side = d.heights.cols; soil = { data: new Uint8Array(720 * 720 * 4 + side * d.heights.rows), cols: 720, rows: 720, res: 2 }; ground = new GroundData(d.table); mesher = new Mesher(ground, d.heights, soil, d.cuts ? new CutCells(d.cuts) : null); const n = noiseTexture(); say({ id: -1, parts: [], ms: 0, noise: n }, [n.buffer as ArrayBuffer]); return; }
+  if ('piece' in d) { ground.add(d.piece, d.data, soil, side); return; }
+  const t = performance.now(), m = mesher!.build(d.lod, d.ix, d.iy), parts = m ? chop(m, d.maxVerts, d.maxIndex) : []; say({ id: d.id, parts, ms: performance.now() - t }, parts.flatMap((p) => [p.pos.buffer, p.nrm.buffer, p.uv.buffer, p.mat.buffer, p.mix.buffer, p.idx.buffer]));
 };

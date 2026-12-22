@@ -1,7 +1,7 @@
 """Where the stand-ins meet the ground: the drawn terrain, what lies around a house, its entrances; then plinths, doors, landings and steps.
 Rules: docs/buildings/GROUND_FLOOR.md. Coordinates are campus metres (x east, y north); heights are world Y. Used by massing.py.
 """
-import gzip, json, math, os, pickle, re, zlib
+import gzip, json, math, os, pickle, re, sys, zlib
 import mapbox_earcut, numpy as np, shapely
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
@@ -55,30 +55,14 @@ def kind(x, y):
 
 
 def drawn():
-    """Paving as it is drawn, to the centimetre: triangles of ground.bin.gz (format: src/world/terrain/data.ts) with a search tree. Decoded once per version of the file."""
+    """Paving as it is drawn, to the centimetre: the triangles of public/assets/ground/t (read by tools/ground/drawn.py) with a search tree. Decoded once per version of the pieces."""
     if 'drawn' in L: return L['drawn']
-    f = f'{ROOT}/public/assets/ground/ground.bin.gz'; s = os.stat(f); c = f'{ROOT}/.cache/work/bpack/cache/paving-{s.st_mtime_ns:x}-{s.st_size:x}.npz'
+    if f'{ROOT}/tools/ground' not in sys.path: sys.path.insert(0, f'{ROOT}/tools/ground')
+    import drawn as pieces
+    c = f'{ROOT}/.cache/work/bpack/cache/paving-{pieces.stamp()}.npz'
     if not os.path.exists(c):
-        import numba
-        with open(f'{ROOT}/public/assets/ground/ground.json', encoding='utf8') as h: G = json.load(h)
-        with open(f, 'rb') as h: b = np.frombuffer(gzip.decompress(h.read()), np.uint8)
-        def sec(n): q = G['sections'][n]; return sum(b[q['at'] + k * q['n']:q['at'] + (k + 1) * q['n']].astype(np.int64) << 8 * k for k in range(q['w']))
-        @numba.njit
-        def triangles(op, vx, o, c, nt, out):
-            n = 0; a = e = d = 0
-            for t in range(nt):
-                k = op[o + t]; a, e = (a, e) if k == 3 else (e, a) if k == 0 else (d, e) if k == 1 else (a, d); v = [a, e, d]
-                for q in range(0 if k == 3 else 2, 3):
-                    j = vx[c]; c += 1; v[q] = n - j if j else n; n += 0 if j else 1
-                a, e, d = v; out[t, 0] = a; out[t, 1] = e; out[t, 2] = d
-            return c
-        op, vx, tile, x, y, mat, flag, ntri = (sec(k) for k in ('op', 'vx', 'tile', 'x', 'y', 'mat', 'flag', 'ntri')); x, y = (q >> 1 ^ -(q & 1) for q in (x, y)); v = f_ = t = c_ = 0; n = G['tiles'][0]; P, M = [], []
-        for i, (nv, nf, nt, _) in enumerate(tile.reshape(-1, 4)[:n * n]):
-            if nt:
-                T = np.zeros((nt, 3), np.int64); c_ = triangles(op, vx, t, c_, nt, T); X = np.cumsum(x[v:v + nv]) / 256 + i % n * G['size'][0] + G['x0']; Y = np.cumsum(y[v:v + nv]) / 256 + i // n * G['size'][0] + G['y0']
-                m = np.repeat(np.where(flag[f_:f_ + nf] & 4, 0, mat[f_:f_ + nf]), ntri[f_:f_ + nf]); k = np.isin(m, PAVED + ROADS); P.append(np.stack([X[T], Y[T]], -1)[k]); M.append(m[k])
-            v += nv; f_ += nf; t += nt
-        os.makedirs(os.path.dirname(c), exist_ok=True); tmp = f'{c[:-4]}.{os.getpid()}.npz'; np.savez(tmp, P=np.concatenate(P), M=np.concatenate(M).astype(np.uint8)); os.replace(tmp, c)
+        P, M = pieces.triangles(); k = np.isin(M, PAVED + ROADS)
+        os.makedirs(os.path.dirname(c), exist_ok=True); tmp = f'{c[:-4]}.{os.getpid()}.npz'; np.savez(tmp, P=P[k], M=M[k].astype(np.uint8)); os.replace(tmp, c)
     with np.load(c) as z: T = shapely.polygons(z['P']); L['drawn'] = shapely.STRtree(T), T, z['M']
     return L['drawn']
 

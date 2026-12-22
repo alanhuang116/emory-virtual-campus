@@ -50,7 +50,7 @@ class Building(Part):
 
     def __init__(self, slug, name=None, *, osm=(), origin=(0, 0), angle=0.0, datum=0.0, floors=(0.0,)):
         super().__init__(seed=zlib.crc32(slug.encode())); self.exact = [None, Geo(), Geo()]; self.slug, self.name, self.osm, self.origin, self.angle, self.datum = slug, name or slug, [osm] if isinstance(osm, str) else list(osm), np.asarray(origin, float), float(angle), float(datum)
-        self.floors = sorted(float(f) for f in floors); self._walls: list[Walls] = []; self._roofs: list[Roof] = []; self._t0 = time.time(); self._survey = None; a = np.radians(angle); self.R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); self.notes = []; self.foot = []; self.paving = []; self.pits = []
+        self.floors = sorted(float(f) for f in floors); self._walls: list[Walls] = []; self._roofs: list[Roof] = []; self._t0 = time.time(); self._survey = None; a = np.radians(angle); self.R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); self.notes = []; self.foot = []; self.paving = []; self.pits = []; self.cars = []  # cars: places on a deck where the game may park one, [x east, y north, height of the floor, compass heading of the nose]
 
     @contextmanager
     def middle_only(self):
@@ -72,12 +72,14 @@ class Building(Part):
     def ground_along(self, a, b, step=1.0): """Terrain heights along a wall, half a metre in front of it."""; a, b = np.asarray(a, float), np.asarray(b, float); d = b - a; L = max(np.hypot(*d), 1e-6); o = np.array([d[1], -d[0]]) / L * .5; t = np.linspace(0, 1, max(2, int(L / step) + 1))[:, None]; q = a + d * t + o; return self.ground(q[:, 0], q[:, 1])
 
     # ------------------------------------------------------------ big pieces
-    def walls(self, path, z1, z0=None, mat="marble_white", *, closed=True, name=None, tint=None, thick=0.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL) -> Walls:
+    def walls(self, path, z1, z0=None, mat="marble_white", *, closed=True, name=None, tint=None, thick=0.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL, uv0=(0, 0), uvk=(1, 1)) -> Walls:
         """Walls along a plan path that goes counter-clockwise round the building, up to z1 (one height or one per side). z0: their foot; None = `below` metres under the
         lowest ground along each side. closed=False: an open run (porch, wing against another wall). name: shows up in messages. tint: 0..255, 128 neutral.
         thick + inner: also draw the inside, that far behind, in this material (arcades, parapets seen from within). shadow, collide: leave out of the shadow proxy or the
-        collision mesh. lod: levels of detail it appears in."""
-        return Walls(self, path, z1, z0, mat, closed=closed, name=name, tint=tint, thick=thick, inner=inner, shadow=shadow, collide=collide, below=below, lod=lod)
+        collision mesh. lod: levels of detail it appears in. uv0: shifts the pattern of the wall material (courses, panel joints) to the left and down by this many
+        metres, so that joints meet sills at measured heights; one side alone: f.uv0 = np.array([du, dv]). uvk: scale of the pattern along and up the wall: 1.049 draws
+        courses of 0.438 m as 0.4175 m (drawn / wanted); one side: f.uvk = np.array([ku, kv]). Rooms behind windows stay where they are."""
+        return Walls(self, path, z1, z0, mat, closed=closed, name=name, tint=tint, thick=thick, inner=inner, shadow=shadow, collide=collide, below=below, lod=lod, uv0=uv0, uvk=uvk)
 
     def roof(self, ring=None, z=0.0, pitch=None, *, walls=None, overhang=0.0, stages=None, mat="roof_tile", to=None, gables=(), pitches=None, deck=None, holes=(), name=None, tint=None, tiles=None, caps=True, shadow=True) -> Roof:
         """Roof over an eave line `ring`, or over `walls` plus `overhang`. z: height of the covering at the eave. pitch in degrees (up to the ridge, or to the height `to`), or a
@@ -94,7 +96,7 @@ class Building(Part):
     def _ground_tris(self, P, margin=7.0, step=1.5):
         lo, hi = P[:, :2].min(0) - margin, P[:, :2].max(0) + margin; nx, ny = [max(2, int(np.ceil(v / step))) for v in hi - lo]; X, Y = np.meshgrid(np.linspace(lo[0], hi[0], nx + 1), np.linspace(lo[1], hi[1], ny + 1), indexing="ij"); Z = self.ground(X.ravel(), Y.ravel()).reshape(X.shape); G = np.dstack([X, Y, Z])
         T = np.concatenate([np.stack([G[:-1, :-1], G[1:, :-1], G[1:, 1:]], 2), np.stack([G[:-1, :-1], G[1:, 1:], G[:-1, 1:]], 2)]).reshape(-1, 3, 3)
-        for q in self.pits: T = self._cut_pit(T, self.local(np.asarray(q["ring"], float)), None if q["open"] else q["z"] - self.datum)
+        for q in self.pits: T = self._cut_pit(T, self.local(np.asarray(q["ring"], float)), None if q.get("open") else q["z"] - self.datum)
         return T
 
     @staticmethod
@@ -133,7 +135,7 @@ class Building(Part):
         for l in ALL:
             P, N, T, E, I = self.geo[l].arrays(); I = bake.drop_slivers(P, I); n = 0
             if l == 0: P, N, T, E, I, n = bake.close_tjunctions(P, N, T, E, I)  # the coarser levels overlap their pieces a little instead
-            P, N, T, E, I = bake.weld(*(bake.compact(P, N, T, E, I, 1 / 32 if l == 2 else 1 / 64) if l and self.thrift else bake.mend_uv(P, N, T, E, I))); I = bake.drop_slivers(P, I); tj.append(n); lv.append((P, N, T, E, I))
+            P, N, T, E, I = bake.weld(*bake.range_uv(*bake.weld(*(bake.compact(P, N, T, E, I, 1 / 32 if l == 2 else 1 / 64) if l and self.thrift else bake.mend_uv(P, N, T, E, I))))); I = bake.drop_slivers(P, I); tj.append(n); lv.append((P, N, T, E, I))
             if len(P) == 0:
                 if not (one and l == 1): warn.append(f"LOD{l} is empty")
                 continue
@@ -158,10 +160,21 @@ class Building(Part):
             pts.setdefault(q["kind"], []).append(e)
         e = None if self.entrance is None else self.to_world(np.array([[*self.entrance[:2], 0.0]]))[0]; pts["door"].sort(key=lambda d: -d.get("w", 0) if e is None else np.hypot(d["x"] - e[0], d["z"] - e[2]))
         W = out["pos0"] if len(out["pos0"]) else np.zeros((1, 3)); tri = [len(out[f"idx{2 if one and l == 1 else l}"]) for l in ALL]
-        meta = dict(slug=self.slug, name=self.name, osmIds=self.osm, bbox=[round(float(v), 2) for v in np.r_[W.min(0), W.max(0)]], doors=pts["door"], lights=pts["light"], seats=pts["seat"], views=pts["view"], clocks=pts.get("clock", []), tris=tri, verts=[len(out[f"pos{2 if one and l == 1 else l}"]) for l in ALL], origin=self.origin.tolist(), angle=self.angle, datum=self.datum, floors=self.floors, notes=self.notes, foot=self.foot, paving=self.paving, pits=self.pits)
+        meta = dict(slug=self.slug, name=self.name, osmIds=self.osm, bbox=[round(float(v), 2) for v in np.r_[W.min(0), W.max(0)]], doors=pts["door"], lights=pts["light"], seats=pts["seat"], views=pts["view"], clocks=pts.get("clock", []), tris=tri, verts=[len(out[f"pos{2 if one and l == 1 else l}"]) for l in ALL], origin=self.origin.tolist(), angle=self.angle, datum=self.datum, floors=self.floors, notes=self.notes, foot=self.foot, paving=self.paving, pits=self.pits, cars=self.cars)
         os.makedirs(OUT, exist_ok=True); f = os.path.join(OUT, f"{PREFIX}{self.slug}.npz"); tmp = f + f".{os.getpid()}.tmp.npz"; np.savez_compressed(tmp, meta=np.array(json.dumps(meta, ensure_ascii=False)), **out); os.replace(tmp, f); self.stats = dict(tris=tri, seconds=round(time.time() - self._t0, 2), warnings=warn, tjunctions=tj)
         if not PREFIX and self.slug[:1] != "_": register(self.slug, True, name=self.name, tris=tri, osm=self.osm, bbox=meta["bbox"], notes=self.notes)
         if check:
             for l in (0, 2 if one else 1):
                 P, N, T, E, I = lv[l]; z = bake.coplanar_overlaps(P, E, I); inv = bake.inverted(P, I, g)
-                if z: warn.append
+                if z: warn.append(f"LOD{l}: {len(z)} coplanar overlaps, worst {z[:4]}")
+                if len(inv): c = P[I[inv]].mean(1); warn.append(f"LOD{l}: {len(inv)} faces show their back to the open air, e.g. {[(MAT_NAME[int(E[I[k, 0], 0])], np.round(q, 2).tolist()) for k, q in list(zip(inv, c))[:4]]}")
+        if check:
+            try: import foot; F, _ = foot.check(f"{PREFIX}{self.slug}"); F = [q for q in F if not q.note and not q.get("ok")]; warn += [f"ground floor, rule {q.rule}: x {q['u']:.2f} y {q['v']:.2f} z {q.z:.2f}: {q.text}" for q in F[:12]] + ([f"... and {len(F) - 12} more: python tools/buildings/foot.py {PREFIX}{self.slug} --pic"] if len(F) > 12 else [])
+            except ImportError: pass
+        if not quiet:
+            print(f"{self.slug}: LOD0 {tri[0]}  LOD1 {tri[1]}  LOD2 {tri[2]} triangles, {meta['verts'][0]} vertices, shadow {len(out['shadow_idx'])}, collision {len(out['col_idx'])}, {os.path.getsize(f) / 1e6:.2f} MB, {self.stats['seconds']} s (bake {time.time() - t1:.1f})")
+            for w in warn: print("  !", w)
+            if WHERE:
+                print("  triangles   LOD0   LOD1   LOD2")
+                for k, v in sorted(WHERE.items(), key=lambda q: -q[1][0] - 6 * q[1][1] - 40 * q[1][2]): print(f"            {v[0]:6d} {v[1]:6d} {v[2]:6d}  {k}")
+        return self

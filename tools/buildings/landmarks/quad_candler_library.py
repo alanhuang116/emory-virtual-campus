@@ -199,7 +199,7 @@ def rear_wing(b):
     # steps between two pedestals with lamps, the three lowest ones in front of them
     L = lampstand(1.21, .205, fat=2); gz = .70
     with b.at(c, pf, v0, rot=180) as p:
-        t, h = .292, .1645; p.steps(4.16, 8, h, t, W, landing=.14, cheeks=dict(w=0.0, h=0), below=.7); lo = -11 * h - .4
+        t, h = .292, .1645; p.steps(4.16, 8, h, t, W, landing=.14, cheeks=dict(w=0.0, h=0), below=.7); lo = -11 * h - 1.5  # the ground falls towards the wing beside the pedestals
         for j, a in enumerate((2.47, 2.79, 3.11)): y0, y1, z = -.14 - (8 + j) * t, -2.15 if j == 0 else -.14 - (7 + j) * t, -(8 + j) * h; p.box(-a, a, y0, y1 if j else -.14 - 7 * t, lo, z, W, skip="D"); p.collide_box(-a, a, y0, y1, lo, z)
         for s in (-1, 1):
             u = lambda a, e: (min(s * a, s * e), max(s * a, s * e)); wall, cap = u(2.09, 2.74), u(2.05, 2.79); p.box(*wall, -2.15, 0, lo, .72, W, skip="D", collide=True); p.box(*cap, -1.5, 0, .72, .93, W); p.box(*u(2.03, 2.85), -2.21, -1.5, .70, .95, W)

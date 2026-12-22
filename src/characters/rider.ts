@@ -8,13 +8,14 @@ export interface Bike { seat: THREE.Vector3; bars: [THREE.Vector3, THREE.Vector3
 export interface Riding { crank: number; lean: number; steer: number; coasting: boolean }
 const SIDES: Side[] = ['left', 'right'], A = new Float32Array(3), B = new Float32Array(3), LAT = new Float32Array(3), UP = new Float32Array(3), FWD = new Float32Array(3), OUT = new Float32Array(3), POLE = new Float32Array(3), Q = new Float32Array(4), X = new Float32Array(3), Y = new Float32Array(3), Z = new Float32Array(3);
 
-/** Both hands on a steering wheel: its middle (left, up, forward of the feet), radius, how far its axis leans back towards the driver, and how far it is turned (to the left, radians). */
-export function drive(p: Pose, l: Limbs, m: V3, rim: number, lean: number, turned: number): void {
-  const n = Math.sin(lean), o = Math.cos(lean), P = l.sk.P; UP[0] = 0; UP[1] = o; UP[2] = -n;
+/** Both hands on a steering wheel: its middle (left, up, forward of the feet), radius, how far its axis leans back towards the driver, and how far it is turned (to the left, radians). Returns how much further forward the shoulders should be, in metres. */
+export function drive(p: Pose, l: Limbs, m: V3, rim: number, lean: number, turned: number): number {
+  const n = Math.sin(lean), o = Math.cos(lean), P = l.sk.P; UP[0] = 0; UP[1] = o; UP[2] = -n; let lack = -1;
   for (const side of SIDES) {
-    const sg = side === 'left' ? 1 : -1, g = sg * 1.1 + turned, s = Math.sin(g), c = Math.cos(g), a = l.arm[side].a * 3; X[0] = s; X[1] = c * n; X[2] = c * o; LAT[0] = c; LAT[1] = -s * n; LAT[2] = -s * o;   // out to the rim, and along it
-    for (let i = 0; i < 3; i++) { A[i] = m[i] + X[i] * rim; B[i] = A[i] - P[a + i]; } norm(B); const d = B[0] * LAT[0] + B[1] * LAT[1] + B[2] * LAT[2]; for (let i = 0; i < 3; i++) { B[i] += UP[i] * 0.35 - LAT[i] * d; OUT[i] = -UP[i] - X[i] * 0.35; } POLE[0] = sg * 0.6; POLE[1] = -1; POLE[2] = -0.1; l.place(p, side, A, B, OUT, 1, POLE, 0.8); l.grip(p, side, 0.55, 0.62, 0.8, 1);
+    const sg = side === 'left' ? 1 : -1, g = sg * 1.45 + turned, s = Math.sin(g), c = Math.cos(g), a = l.arm[side].a * 3; X[0] = s; X[1] = c * n; X[2] = c * o; LAT[0] = c; LAT[1] = -s * n; LAT[2] = -s * o;   // out to the rim, and along it
+    for (let i = 0; i < 3; i++) { A[i] = m[i] + X[i] * rim; B[i] = A[i] - P[a + i]; } norm(B); const d = B[0] * LAT[0] + B[1] * LAT[1] + B[2] * LAT[2]; for (let i = 0; i < 3; i++) { B[i] += UP[i] * 0.35 - LAT[i] * d; OUT[i] = -UP[i] - X[i] * 0.35; } POLE[0] = sg * 0.6; POLE[1] = -1; POLE[2] = -0.1; lack = Math.max(lack, l.place(p, side, A, B, OUT, 1, POLE, 0.8)); l.grip(p, side, 0.55, 0.62, 0.8, 1); l.sk.solve(p, l.arm[side].c, l.arm[side].last);
   }
+  return lack + 0.05 * l.armLength;
 }
 
 /** Somebody on a bicycle: hips on the saddle, hands round the grips, the balls of the feet on the pedals wherever the cranks are. */

@@ -63,19 +63,21 @@ def folded(sp, im):
     P = sp['wing']; W = 256; k = SS; c = Canvas(256, 128); c.rgb = cv2.resize(im.astype(np.float32), (c.w, c.h), interpolation=cv2.INTER_LINEAR).astype(float); t0, t1 = sp['band']; X0 = sp['rings'][6][5] / sp['end'] * W - 6; top, low = t0 * 128, t1 * 128; h = low - top; L = W - X0
     for i in range(8): f = i / 7; c.feather(X0 + .34 * L, low - .10 * h - f * .34 * h, 4 + 5 * f, L * (.70 - .012 * i), .085 * h, P['p'](.2 + .6 * f), tip=.10, shade=.5)
     for i in range(9): f = i / 8; c.feather(X0 + .26 * L, low - .16 * h - f * .72 * h, 3 - 3 * f, L * (.50 - .13 * abs(f - .35)), .115 * h, P['s'](f), tip=.10, shade=.5)
-    for name, x, reach, w, n, tp in (('g', .15, .32, .10, 10, .22), ('m', .06, .24, .10, 9, .4), ('l', .0, .18, .11, 9, .5), ('l', -.05, .16, .12, 8, .5)):
+    for name, x, reach, w, n, tp in sp.get('rows', (('g', .15, .32, .10, 10, .22), ('m', .06, .24, .10, 9, .4), ('l', .0, .18, .11, 9, .5), ('l', -.05, .16, .12, 8, .5))):
         for i in range(n): f = i / (n - 1); c.feather(X0 + (x + .05 * np.sin(f * np.pi)) * L, low - .07 * h - f * .86 * h, 2 - 4 * f, L * reach, w * h, P[name](1 - f), tip=tp, shade=.35, shaft=.15)
+    for i, (x, y, ang, l, w, col) in enumerate(sp.get('scapulars', ())): c.feather(X0 + x * L, top + y * h, ang, l * L, w * h, col, tip=.35, shade=.3, shaft=.1)    # feathers of the shoulder that lie on the wing
     a = c.a.reshape(128, k, 256, k).mean((1, 3)); return mixc(im, c.rgb.reshape(128, k, 256, k, 3).mean((1, 3)), a), a, c.relief()
 
 def contour(sp, im):
-    """Feathers of head, neck and trunk, laid like tiles from the tail to the bill: small on the head, larger on the back, soft on breast and belly. Returns the picture with their edges, and the relief."""
-    c = Canvas(256, 128); r = np.array(sp['rings'], float)[::-1]; mm, end = sp['mm'], sp['end']; g = (mm / 250) ** .72; order = np.argsort(r[:, 5]); rs = lambda s, k: np.interp(s, r[order, 5], r[order, k]); s = end; rows = []
+    """Feathers of head, neck and trunk, laid like tiles from the tail to the bill: small on the head, larger on the back, soft on breast and belly. Returns the picture with their edges, and the relief.
+    A species without a scan paints every one of them itself (`own`: place along the body, angle, random numbers)."""
+    c = Canvas(256, 128); own = sp.get('own'); d = Canvas(256, 128, (.2, .18, .16)); dice = np.random.default_rng(23); r = np.array(sp['rings'], float)[::-1]; mm, end = sp['mm'], sp['end']; g = (mm / 250) ** .72; order = np.argsort(r[:, 5]); rs = lambda s, k: np.interp(s, r[order, 5], r[order, k]); s = end; rows = []
     while s > r[:, 5].min() * .9: L = g * np.interp(s, [.10, .17, .26, .40, .8], [3.4, 5.0, 9.5, 13.5, 15]); rows.append((s, L)); s -= .40 * L / mm
     rng = np.random.default_rng(11)
     for i, (s, L) in enumerate(rows):
         R = max(3.0, (rs(s, 2) + rs(s, 3) + rs(s, 4)) / 3); W = L * .50; n = max(4, int(round(np.pi * R / (1.45 * W)))); px, py = 256 / (end * mm), 128 / (np.pi * R)
-        for j in range(-1, n + 1): a = (j + .5 * (i % 2) + rng.uniform(-.16, .16)) / n; soft = sp.get('relief', 1) * np.interp(a, [0, .45, .7, 1], [1, .85, .5, .35]) * np.interp(s, [.1, .2, .3], [.5, .7, 1]); c.scale((s * mm - L * .5) * px, a * 128, L * px * rng.uniform(.92, 1.12), W * py, rng.normal(0, 1), soft)
-    q = c.rgb.reshape(128, SS, 256, SS, 3).mean((1, 3)); f = sp.get('fringe', .10); im = im * (1 + .055 * q[..., :1]) * (1 + f * q[..., 1:2]) * (1 - .16 * q[..., 2:3]); return im, c.relief()
+        for j in range(-1, n + 1): a = (j + .5 * (i % 2) + rng.uniform(-.16, .16)) / n; soft = sp.get('relief', 1) * np.interp(a, [0, .45, .7, 1], [1, .85, .5, .35]) * np.interp(s, [.1, .2, .3], [.5, .7, 1]); c.scale((s * mm - L * .5) * px, a * 128, L * px * rng.uniform(.92, 1.12), W * py, rng.normal(0, 1), soft); own and own(d, (s * mm - L * .5) * px, a * 128, L * px, W * py, s + .22 * L / mm, a, dice)
+    q = c.rgb.reshape(128, SS, 256, SS, 3).mean((1, 3)); f = sp.get('fringe', .10); im = im if not own else d.rgb.reshape(128, SS, 256, SS, 3).mean((1, 3)); im = im * (1 + .055 * q[..., :1]) * (1 + f * q[..., 1:2]) * (1 - .16 * q[..., 2:3]); return im, c.relief()
 
 def spot(sp, p):
     """Pixel of the body tile under a point (x, y, z) of the body, and the size of a pixel there in mm."""
@@ -83,7 +85,9 @@ def spot(sp, p):
 
 def body(name, sp):
     """Unrolled scan, 256 px from the bill to `end` of the length, 128 px from back to belly, with everything taken out that a living bird does not show."""
-    R, I, ok = K.unwrap(name, sp.get('side', 0)); s = np.linspace(0, sp['end'], 256, endpoint=False) * K.NS; t = np.linspace(0, 1, 128, endpoint=False) * K.NA; sh = sp.get('roll', 0) / 180 * K.NA; X, Y = np.meshgrid(s, t); Y = (Y + sh * np.sin(np.pi * Y / K.NA)); im = cv2.remap(I.transpose(1, 0, 2).astype(np.float32), X.astype(np.float32), Y.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(float)
+    if 'own' in sp: im = np.zeros((128, 256, 3)); I = None
+    else: R, I, ok = K.unwrap(name, sp.get('side', 0))
+    s = np.linspace(0, sp['end'], 256, endpoint=False) * K.NS; t = np.linspace(0, 1, 128, endpoint=False) * K.NA; sh = sp.get('roll', 0) / 180 * K.NA; X, Y = np.meshgrid(s, t); Y = (Y + sh * np.sin(np.pi * Y / K.NA)); im = im if I is None else cv2.remap(I.transpose(1, 0, 2).astype(np.float32), X.astype(np.float32), Y.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(float)
     S, A = np.meshgrid(np.linspace(0, sp['end'], 256), np.linspace(0, 1, 128)); m = np.zeros(im.shape[:2], bool)
     for x0, x1, a0, a1 in sp.get('cut', []): m |= (S > x0) & (S < x1) & (A > a0) & (A < a1)
     if 'bad' in sp: m |= sp['bad'](im, S, A)

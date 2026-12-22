@@ -3,7 +3,9 @@
   .cache/buildings/<slug>.npz (meta) and index/<slug>.json    doors; pits = [{ring, z, open}]: inside the ring the ground is not higher than z, with a sharp edge along the ring, and with `open` nothing of it is drawn;
                                                               paving = polygons that the model paves itself (the ground below is treated as paving: no lawn, no litter)
   public/assets/buildings/doors.json                          doors of buildings that have no model yet
-  .cache/work/**/*_terrain.json                               lower = [{what, poly, max}], level = [{what, poly or point, h}], planting = [{what, poly}], set = [{what, points [x, y, z]}]
+  .cache/work/**/*_terrain.json                               lower = [{what, poly, max}], level = [{what, poly or point, h}], planting = [{what, poly}], set = [{what, points [x, y, z]}],
+                                                              paving = [{what, poly, mat}] to be drawn by the ground, deck = [{what, way, poly}] outline of a bridge model that paves itself,
+                                                              meet = [{what, line, h}] where road and deck meet, walls = [{what, xy (higher side on the left), top [n], foot [n]}] retaining walls that the model draws
   tools/ground/pits.json                                      pits handed over before their model carried them
 
 Coordinates: campus metres, x east, y north, heights in metres above 280."""
@@ -18,7 +20,7 @@ def models():
     out = {}
     for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "buildings", "*.npz"))):
         n = os.path.basename(f)[:-4]
-        if n[0] == "_" or n.startswith("ground-"): continue
+        if n[0] == "_" or n.startswith("ground-") or bridge(n): continue
         try: m = json.loads(str(np.load(f, allow_pickle=False)["meta"]))
         except Exception as e: print("  unreadable", n, e); continue
         g = os.path.join(ROOT, ".cache", "buildings", "index", n + ".json")
@@ -28,13 +30,32 @@ def models():
 
 
 def terrain():
-    """All *_terrain.json files together: {lower, level, planting, set}, every entry with its file."""
-    out = dict(lower=[], level=[], planting=[], set=[])
+    """All *_terrain.json files together: {lower, level, planting, set, paving, deck, meet, walls}, every entry with its file."""
+    out = dict(lower=[], level=[], planting=[], set=[], paving=[], deck=[], meet=[], walls=[])
     for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "work", "**", "*_terrain.json"), recursive=True)):
         d = json.load(open(f, encoding="utf8"))
         for k in out: out[k] += [dict(q, file=os.path.basename(f)) for q in d.get(k, [])]
         if set(d) - set(out) - {"note", "comment", "what"}: print("  not understood in", os.path.basename(f), sorted(set(d) - set(out)))
     return out
+
+
+MATS = dict(brickHerr="brick", brickRun="brick", brick="brick", concrete="concrete", asphalt="asphalt", stone="stone", gravel="gravel", bed="bed", grass="grass", lawn="grass", woodland="wild")
+
+
+def bridge(slug): return slug.endswith(("-bridge", "-footbridge"))
+
+
+def orders(T):
+    """Surfaces that modellers ask for: [(material of final.py, "grass" or "wild" (no paving, back to what grows there), polygon, name)]."""
+    out = []
+    for q in T["paving"]:
+        m = MATS.get(q.get("mat") or q.get("surface")); g = Polygon(q.get("poly") or q["polygon"]).buffer(0)
+        if m is None: print("  unknown surface in", q["file"], q.get("mat") or q.get("surface")); continue
+        out.append((m, g, q["what"]))
+    return out
+
+
+def decks(T): return shapely.union_all([Polygon(q["poly"]).buffer(0) for q in T["deck"]]) if T["deck"] else Polygon()
 
 
 def pits(M=None):

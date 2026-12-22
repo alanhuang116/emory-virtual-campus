@@ -1,7 +1,7 @@
 """Soft maps sampled at the ground vertices, 2 m cells over the core box, row 0 = north: litter (woodland floor, fallen leaves under crowns), wear
 (thin grass: deep shade under big crowns, corners people cut), sports turf and the direction of its mowing bands.  Then the hollows of the 1 m height grid where rain stands: every basin holds
-at most 5 cm above its lowest point, as if drains took the rest.  Output public/assets/ground/soil.bin.gz, uint8 [720, 720, 4] + [1441, 1441] (0.25 mm)."""
-import gzip, os, pickle
+at most 5 cm above its lowest point, as if drains took the rest.  Output .cache/ground/soil.npz: soil uint8 [720, 720, 4], hollow uint8 [1441, 1441] (0.25 mm); pack.py puts them into the pieces of the ground mesh, so run it after this."""
+import os, pickle
 import numpy as np, cv2, shapely
 from scipy import ndimage as ndi
 from gcommon import *
@@ -42,7 +42,7 @@ def main():
     yy, xx = np.mgrid[0:1440, 0:1440]; X, Y = X0 + .5 + xx, Y1 - .5 - yy
     for px, py, ra, rb, k in edits.WORN: wear = np.maximum(wear, k * np.clip(1.6 - 1.2 * np.hypot((X - px) / ra, (Y - py) / rb), 0, 1).astype(np.float32))  # goal mouths
     a = np.stack([cv2.resize(v.astype(np.float32), (720, 720), interpolation=cv2.INTER_AREA) for v in (litter, wear)], -1); b = np.rint(a * 51).astype(np.uint8) * 5; b = np.dstack([b, np.rint(sp * 51).astype(np.uint8) * 5, np.rint(ang / np.pi * 255).astype(np.uint8)])
-    z = gzip.compress(b.tobytes() + hollows().tobytes(), 9, mtime=0); open(os.path.join(OUT, "soil.bin.gz"), "wb").write(z); print("soil.bin.gz", len(z) // 1000, "kB; litter mean", round(float(a[..., 0].mean()), 3), "wear mean", round(float(a[..., 1].mean()), 3), "corner cuts", round(float((cut > .3).sum())), "m2, sports turf", round(float(sp.sum() * 4)), "m2")
+    np.savez_compressed(os.path.join(WORK, "soil.npz"), soil=b, hollow=hollows()); print("soil.npz; litter mean", round(float(a[..., 0].mean()), 3), "wear mean", round(float(a[..., 1].mean()), 3), "corner cuts", round(float((cut > .3).sum())), "m2, sports turf", round(float(sp.sum() * 4)), "m2")
 
 
 if __name__ == "__main__": main()

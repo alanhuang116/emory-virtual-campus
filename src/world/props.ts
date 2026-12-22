@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { GameContext, GameSystem, QualitySettings } from '../core/types.ts';
 import type { PropSpots } from '../play/contracts.ts';
-import { loadTerrain, type TerrainData } from './terrainData.ts';
+import { HeightGrid, loadTerrain, type TerrainData } from './terrainData.ts';
 import { PropField, type Placed } from './props/field.ts';
-import { loadLibrary, type PropLibrary } from './props/library.ts';
+import { loadLibrary, stack, type PropLibrary } from './props/library.ts';
 import { INST } from './props/material.ts';
 import { loadPlaces, type Places } from './props/places.ts';
 import { makeBicycle, makeDisc, makeShuttle, type CampusShuttle, type CityBicycle } from './props/rides.ts';
@@ -19,20 +19,30 @@ const PANEL: Record<string, [number, number, number, number]> = { fence_tennis: 
 /** Street furniture, signs, works of art, parked and moving cars. Everything is drawn by a handful of instanced calls (see props/field.ts). */
 export class PropSystem implements GameSystem, PropSpots {
   readonly name = 'props'; private ctx!: GameContext; private lib!: PropLibrary; private places!: Places; private ground!: TerrainData; field!: PropField; traffic!: Traffic; private wires!: Wires; private items: Placed[] = []; private ys = new Float32Array(0);
-  private autumn: number[] = []; private leaves = false; private bikeList: Bike[] = []; private sightList: Sight[] = []; private size = new THREE.Vector2(); private q!: QualitySettings;
+  private autumn: number[] = []; private leaves = false; private bikeList: Bike[] = []; private sightList: Sight[] = []; private size = new THREE.Vector2(); private q!: QualitySettings; private age = 0;
 
   async init(ctx: GameContext): Promise<void> {
-    this.ctx = ctx; const a = ctx.assets, [lib, places, ground, detail, signs, cars] = await Promise.all([loadLibrary(a), loadPlaces(a), loadTerrain(a), a.texture('props/detail.ktx2', { repeat: true }), a.texture('props/signs.ktx2'), a.texture('props/cars.ktx2')]);
+    this.ctx = ctx; const a = ctx.assets, [lib, places, ground, detail, signs, cars] = await Promise.all([loadLibrary(a, false), loadPlaces(a), loadTerrain(a), a.texture('props/detail.ktx2', { repeat: true }), a.texture('props/signs.ktx2'), a.texture('props/cars.ktx2')]);
     this.lib = lib; this.places = places; this.ground = ground; const f = (this.field = new PropField(lib, ctx.scene)), max = Math.min(8, ctx.quality.anisotropy * 2); for (const t of [detail, signs, cars]) t.anisotropy = max; f.uniforms.uPropDetail.value = detail; f.uniforms.uPropSigns.value = signs; f.uniforms.uPropCars.value = cars;
     this.items = this.build(); f.set(this.items); this.wires = new Wires(places, (x, z) => ground.height(x, z)); f.group.add(this.wires.mesh); this.traffic = new Traffic(ctx, f, lib, places, (x, z) => ground.height(x, z));
     this.leaves = true; this.season(); this.index(); this.setQuality(ctx.quality); ctx.events.on('env:changed', () => this.season()); ctx.events.on('player:teleport', () => this.traffic.reset());
   }
 
+  /** The start only needs coarse models, those near its place, and textures of half the size. The rest comes while the visitor already walks, one file after another. */
+  private async refine(): Promise<void> {
+    const a = this.ctx.assets, u = this.field.uniforms, fine = this.q.textureScale >= 1; try { await this.lib.rest(); } catch (e) { console.warn('props: the closest models are missing', e); }
+    for (const [slot, name] of [['uPropSigns', 'signs'], ['uPropDetail', 'detail'], ['uPropCars', 'cars']]) if (fine || name === 'signs') try {
+      const old = u[slot].value as THREE.Texture; u[slot].value = stack(await a.texture(`props/${name}_top.ktx2`), old); old.dispose(); await new Promise((r) => setTimeout(r, 200)); // one upload per moment
+    } catch (e) { console.warn(`props: ${name} stays at half size`, e); }
+  }
+
   private build(): Placed[] {
-    const p = this.places, n = p.n, rect = p.texts.map((t) => Math.max(0, this.lib.rects.indexOf(t || 'blank'))), type = p.types.map((t) => this.lib.index.get(t) ?? -1), out: Placed[] = []; this.ys = new Float32Array(n); const g = this.ground, nr = new THREE.Vector3();
+    const p = this.places, n = p.n, rect = p.texts.map((t) => Math.max(0, this.lib.rects.indexOf(t || 'blank'))), type = p.types.map((t) => this.lib.index.get(t) ?? -1), out: Placed[] = []; this.ys = new Float32Array(n); const { core, outer } = this.ground;
+    // `up` counts from the plain grid; the ground adds its steps to `core.height` some time during the start
+    const plain = (x: number, z: number) => (core.contains(x, z) ? HeightGrid.prototype.height.call(core, x, z) : outer.height(x, z));
     for (let i = 0; i < n; i++) {
-      const x = p.x[i] / 100, z = p.z[i] / 100, y = g.height(x, z) + p.up[i] / 1000, heading = (p.heading[i] / 65535) * 360, h = (heading * Math.PI) / 180, fl = p.flags[i]; this.ys[i] = y; let tilt: [number, number] | undefined;
-      if (fl & SQUARE) { g.normal(x, z, nr); const gx = -nr.x / nr.y, gz = -nr.z / nr.y, c = Math.cos(h), s = Math.sin(h), cap = (v: number) => Math.max(-0.35, Math.min(0.35, v)); tilt = [cap(gx * c + gz * s), cap(-gx * s + gz * c)]; } else if (fl & SLOPE) tilt = [p.slope[i] / 10000, 0];
+      const x = p.x[i] / 100, z = p.z[i] / 100, y = plain(x, z) + p.up[i] / 1000, heading = (p.heading[i] / 65535) * 360, h = (heading * Math.PI) / 180, fl = p.flags[i]; this.ys[i] = y; let tilt: [number, number] | undefined;
+      if (fl & SQUARE) { const gx = (plain(x + 0.6, z) - plain(x - 0.6, z)) / 1.2, gz = (plain(x, z + 0.6) - plain(x, z - 0.6)) / 1.2, c = Math.cos(h), s = Math.sin(h), cap = (v: number) => Math.max(-0.35, Math.min(0.35, v)); tilt = [cap(gx * c + gz * s), cap(-gx * s + gz * c)]; } else if (fl & SLOPE) tilt = [p.slope[i] / 10000, p.slope2[i] / 10000];
       if (fl & AUTUMN) this.autumn.push(i);
       out.push({ type: Math.max(0, type[p.type[i]]), x, y, z, heading, sx: p.sx[i] / 1000, sy: p.sy[i] / 1000, tilt, color: (p.color[i] << 16) | (p.color[n + i] << 8) | p.color[2 * n + i], bits: p.bits[i] | (tilt ? INST.TILT : 0), a: rect[p.a[i]], b: rect[p.b[i]] });
     }
@@ -49,7 +59,7 @@ export class PropSystem implements GameSystem, PropSpots {
 
   setQuality(q: QualitySettings): void { this.q = q; this.field.setQuality(q); this.traffic.setQuality(q.tier); this.wires.mesh.visible = q.tier !== 'low'; }
   update(dt: number): void {
-    const { camera, renderer } = this.ctx; renderer.getDrawingBufferSize(this.size); camera.updateMatrixWorld(); this.traffic.update(dt); this.field.update(camera, this.ctx.player.position.lengthSq() > 0 ? this.ctx.player.position : camera.position, this.size.y); this.wires.update((2 * Math.tan((camera.fov * Math.PI) / 360)) / this.size.y);
+    const { camera, renderer } = this.ctx; if (this.age < 3 && (this.age += dt) >= 3) void this.refine(); renderer.getDrawingBufferSize(this.size); camera.updateMatrixWorld(); this.traffic.update(dt); this.field.update(camera, this.ctx.player.position.lengthSq() > 0 ? this.ctx.player.position : camera.position, this.size.y); this.wires.update((2 * Math.tan((camera.fov * Math.PI) / 360)) / this.size.y);
   }
 
   // ---- what others ask -------------------------------------------------------------------------------------------------------------
@@ -67,7 +77,7 @@ export class PropSystem implements GameSystem, PropSpots {
   colliders(): { posts: Float32Array; pos: Float32Array; idx: Uint32Array } {
     const posts: number[] = [], pos: number[] = [], idx: number[] = [];
     const box = (t: Placed, x: number, y: number, z: number, w: number, h: number, d: number) => {
-      const a = (t.heading * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), sx = t.sx ?? 1, sy = t.sy ?? 1, b = pos.length / 3; for (const v of [0, 1]) for (const [i, k] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const lx = (x + (i * w) / 2) * sx, lz = (z + (k * d) / 2) * sx; pos.push(t.x + c * lx - s * lz, t.y + (y + v * h) * sy - (v ? 0 : 0.2), t.z + s * lx + c * lz); }
+      const a = (t.heading * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), sx = t.sx ?? 1, sy = t.sy ?? 1, b = pos.length / 3; for (const v of [0, 1]) for (const [i, k] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const lx = (x + (i * w) / 2) * sx, lz = (z + (k * d) / 2) * sx; pos.push(t.x + c * lx - s * lz, t.y + (y + v * h) * sy - (v ? 0 : 0.2) + (t.tilt ? t.tilt[0] * lx + t.tilt[1] * lz : 0), t.z + s * lx + c * lz); }
       for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; idx.push(b + i, b + j, b + 4 + j, b + i, b + 4 + j, b + 4 + i); } idx.push(b + 4, b + 5, b + 6, b + 4, b + 6, b + 7);
     };
     for (const t of this.items) {

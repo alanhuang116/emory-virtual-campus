@@ -30,7 +30,7 @@ with np.errstate(over='ignore'): u, v = rnd(1), rnd(2)
 x, z = x + dx, z + dz  # the foot of the trunk
 q = ((x + 25) / 120) ** 2 + ((z + 15) / 95) ** 2; quad = q < 1.05  # the Quadrangle and the lawns round it
 around = np.stack([code(x + np.cos(a) * d, z + np.sin(a) * d) for d in (.4, 1.6) for a in np.arange(6) * np.pi / 3]); lawn = np.isin(around, [0]).mean(0); garden = np.isin(around, [13, 14, 15]).mean(0); woods = np.isin(around, [5, 20, 21]).mean(0)
-chance = np.where(quad, 1.0, np.where(garden > .4, .30, np.where(st == 2, .82, .74))); keep = there & (st != 0) & (dbh > .07) & (woods < .35) & (lawn + garden > .3) & (u < chance)
+chance = np.where(quad, 1.0, np.where(garden > .4, .15, np.where(st == 2, .82, .74))); keep = there & (st != 0) & (dbh > .07) & (woods < .35) & (lawn + garden > .3) & (u < chance)
 size = np.clip(.75 + 1.75 * dbh, .9, 2.5) * (.86 + .34 * v) * np.where(quad, 1.18, 1.0); skirt = np.isin(kind, ['magnolia_l', 'magnolia_s', 'holly', 'cedar']); size = np.where(skirt, np.maximum(size, r * .62), size)  # under low evergreens nothing is mown
 out = np.stack([x, z, size], 1)[keep].astype(np.float32); f = os.path.join(A, 'vegetation', 'rings.bin.gz')
 with open(f, 'wb') as fh:

@@ -16,6 +16,22 @@ from kit.survey import ROOT
 def data(): return {w["id"]: w for w in pickle.load(open(os.path.join(ROOT, ".cache", "ground", "bridges.pkl"), "rb"))}
 
 
+@functools.lru_cache(None)
+def _drawn():
+    sys.path.insert(0, os.path.join(ROOT, "tools", "ground"))
+    from cut import Ground
+    return Ground()
+
+
+def stand(b):
+    """Let a building ask the drawn ground with its upright steps (tools/ground/cut.py) instead of the smooth metre grid."""
+    G = _drawn()
+    def ground(x, y): p = b.campus(np.c_[np.atleast_1d(np.asarray(x, float)).ravel(), np.atleast_1d(np.asarray(y, float)).ravel()]); g = G.height(p[:, 0], p[:, 1]) - b.datum; return float(g[0]) if np.ndim(x) == 0 else g.reshape(np.shape(x))
+    ring = [(0, 0), *[(np.cos(a), np.sin(a)) for a in np.arange(8) * np.pi / 4]]
+    def high(x, y, r=.14): """The highest ground within r metres."""; x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float)); return np.max([ground(np.atleast_1d(x + r * i), np.atleast_1d(y + r * j)) for i, j in ring], 0).reshape(x.shape)
+    b.ground, b.high = ground, high; return b
+
+
 def thin(P, tol):
     """Douglas-Peucker in all columns at once, the same as in tools/ground/walk.py; returns the kept indices."""
     keep = np.zeros(len(P), bool); keep[[0, -1]] = True; todo = [(0, len(P) - 1)]
@@ -66,7 +82,7 @@ def back_height(back, x):
 class Bridge:
     def __init__(self, ID, slug, name, a=None, b=None):
         w = data()[ID]; self.w = w; k = np.arange(w["a"] if a is None else a, (w["b"] if b is None else b) + 1); q = w["q"][k]; d = q[1] - q[0]
-        self.b = B = Building(slug, name, osm=(), origin=q[0], angle=float(np.degrees(np.arctan2(d[1], d[0])))); B.services = None
+        self.b = B = Building(slug, name, osm=(), origin=q[0], angle=float(np.degrees(np.arctan2(d[1], d[0])))); B.services = None; stand(B)
         self.q = B.local(q); self.n = w["n"][k] @ B.R.T; self.z = w["z"][k].astype(float); self.left, self.right = w["left"][k].astype(float), w["right"][k].astype(float); self.s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(self.q, axis=0), axis=1))]; self.L = float(self.s[-1])
         l, r = self.q + self.n * self.left[:, None], self.q + self.n * self.right[:, None]; self.k = thin(np.c_[l, self.z, r], np.array([.08, .08, .015, .08, .08]))
 
@@ -90,6 +106,13 @@ class Bridge:
         s = np.arange(0, self.L + .01, .25); O = np.arange(o0, o1 + .01, .5); g = np.stack([np.asarray(self.ground(s, o)) for o in O]).max(0) > self.h(s) - clear; half = s < self.L / 2; a = s[half & g]; c = s[~half & g]
         return (float(a.max()) + .6 if len(a) else 0.0), (self.L - float(c.min()) + .6 if len(c) else 0.0)
 
+    def reach(self, o0, o1, end, least=.5, far=3.5, low=.12):
+        """How far beyond the first (end=0) or last (end=1) sample the paving must go until the drawn ground carries it over the whole width."""
+        T = np.arange(0, far + .01, .1); O = np.linspace(o0 + .2, o1 - .2, 13); s = -T if end == 0 else self.L + T; g = np.stack([np.asarray(self.ground(s, o)) for o in O]).min(0) > float(self.h(0 if end == 0 else self.L)) - low
+        for i, t in enumerate(T):
+            if g[i:i + 5].all(): return max(least, float(t) + .4)
+        return least
+
     def cover(self, bands, s0, s1, *, prof=None, dive0=False, dive1=False, step=.5, floor=False, lod=ALL):
         """Paving that lies on the deck or, where the ground is higher, 12 mm above the ground: what people really walk on near the ends of a bridge.
         bands: (o0, o1, material, tint). prof: heights over s in front of or behind the deck; None = only the ground. dive: the outermost row runs into the ground."""
@@ -111,25 +134,29 @@ class Bridge:
         for o0, o1, mat, tint in bands: self.top(o0, o1, mat, tint=tint, s0=a, s1=self.L - c)
         self.cover(bands, -reach, a, dive0=True, floor=floor); self.cover(bands, self.L - c, self.L + reach, dive1=True, floor=floor); return a, c
 
-    def street(self, bands, reach=.5, ramp=1.2, s0=None, s1=None):
+    def street(self, bands, ramp=1.2, ends=(None, None)):
         """The whole top of a road bridge with raised walks. bands from right to left: (o0, o1, material, tint, height above the road). Toward both ends the walks sink to the road within `ramp` metres,
-        because the kerbs of the drawn ground do the same; the ends themselves are fitted to the ground as in paving()."""
-        a, c = self.poke(bands[0][0], bands[-1][1]); a, c = max(a, .5, ramp), max(c, .5, ramp); rise = lambda s: np.clip(np.minimum(s, self.L - s) / ramp, 0, 1)
-        n = lambda u, v: max(1, int(round((v - u) / .5))); mid = lambda l: np.unique(np.r_[a, (lambda S: S[(S > a + .02) & (S < self.L - c - .02)])(self.s[self.k if l < 2 else thin(np.c_[self.q, self.z, self.z, self.z], np.array([.3, .3, .12, .12, .12]))]), self.L - c])
+        because the kerbs of the drawn ground do the same; the height may also be a function of s. ends: s where the paving stops, a hand's breadth beyond the outline in which the ground draws no paving of its own; near them it stays above the ground everywhere."""
+        r0, r1 = (self.reach(bands[0][0], bands[-1][1], e) if v is None else abs(v - (0, self.L)[e]) for e, v in enumerate(ends)); a, c = self.poke(bands[0][0], bands[-1][1]); a, c = max(a, .5, ramp), max(c, .5, ramp); rise = lambda s: np.clip(np.minimum(s, self.L - s) / ramp, 0, 1)
+        n = lambda u, v: max(1, int(round((v - u) / .36))); W = np.linspace(bands[0][0] + .1, bands[-1][1] - .1, 17)
+        level = lambda s: float(np.median(self.b.high(*np.moveaxis(self.pt(np.full(17, s), W), -1, 0)[:2]))) + .014; zs = level(-r0), level(self.L + r1)
+        mid = lambda l: np.unique(np.r_[a, (lambda S: S[(S > a + .02) & (S < self.L - c - .02)])(self.s[self.k if l < 2 else thin(np.c_[self.q, self.z, self.z, self.z], np.array([.3, .3, .12, .12, .12]))]), self.L - c])
+        up = lambda dz: dz if callable(dz) else (lambda s: dz * rise(s))
         def height(S, o0, o1, dz, m):
-            O = np.linspace(o0, o1, m + 1); P = np.stack([self.pt(S, o) for o in O], 1); g = np.stack([np.asarray(self.ground(S, o)) for o in O], 1); z = P[:, :, 2]; out = (S < -1e-6) | (S > self.L + 1e-6); z[out] = -99.0; end = (S <= a + 1e-6) | (S >= self.L - c - 1e-6)
-            z = np.where(end[:, None], np.maximum(z, g + .012), z) + dz * rise(S)[:, None]
-            for i in (0, -1): z[i] = g[i] - .03
-            P[:, :, 2] = z; return P
+            O = np.linspace(o0, o1, m + 1); P = np.stack([self.pt(S, o) for o in O], 1); g = self.b.high(P[:, :, 0], P[:, :, 1]) + .014; z = P[:, :, 2]; end = (S <= a + 1e-6) | (S >= self.L - c - 1e-6)
+            for i, k, r, u in ((0, S < -1e-6, r0, -S), (-1, S > self.L + 1e-6, r1, S - self.L)): z[k] += (np.clip(g[i], zs[i] - .03, zs[i] + .03) - z[k]) * (u[k] / r)[:, None]  # beyond the deck: evenly down (or up) to the ground
+            P[:, :, 2] = np.where(end[:, None], np.maximum(z, g), z) + up(dz)(S)[:, None]; return P
         for l in ALL:
-            S = np.r_[np.linspace(-reach, a, n(-reach, a) + 1), mid(l)[1:-1], np.linspace(self.L - c, self.L + reach, n(-reach, c) + 1)] if l == 0 else np.unique(np.r_[-reach, 0, ramp, a, mid(l)[1:-1], self.L - c, self.L - ramp, self.L, self.L + reach])
+            S = np.r_[np.linspace(-r0, a, n(-r0, a) + 1), mid(l)[1:-1], np.linspace(self.L - c, self.L + r1, n(-r1, c) + 1)] if l == 0 else np.unique(np.r_[-r0, 0, ramp, a, mid(l)[1:-1], self.L - c, self.L - ramp, self.L, self.L + r1])
             for i, (o0, o1, mat, tint, dz) in enumerate(bands):
                 P = height(S, o0, o1, dz if l < 2 else 0, max(1, int(round(o1 - o0))) if l == 0 else 1); self.b.grid(P, mat, tint=tint, lod=(l,))
-                if l < 2 and i and bands[i - 1][4] != dz:           # the face of the kerb
-                    lo, hi = sorted((bands[i - 1][4], dz)); A, B = height(S, o0, o0 + 1e-3, lo, 1)[:, 0], height(S, o0, o0 + 1e-3, hi, 1)[:, 0]; k = np.flatnonzero(rise(S) > 0); k = k[(k > 0) & (k < len(S) - 1)]; k = np.r_[k[0] - 1, k, k[-1] + 1]; G = np.stack([A[k], B[k]], 1); self.b.grid(G, "step_concrete", flip=dz > bands[i - 1][4], lod=(l,))
-                if l == 1 and dz:
-                    F = P - [0, 0, .012]
-                    for j in range(len(S) - 1): self.b.collide([F[j, 0], F[j + 1, 0], F[j + 1, -1], F[j, -1]], [[0, 1, 2], [0, 2, 3]])
+                if l < 2: self.b.grid(np.stack([P[0] - [0, 0, .08], P[0]], 0), mat, tint=tint, lod=(l,)); self.b.grid(np.stack([P[-1], P[-1] - [0, 0, .08]], 0), mat, tint=tint, lod=(l,))   # the edges of the paving at both ends
+                if l < 2 and i and bands[i - 1][4] is not dz and bands[i - 1][4] != dz:   # the face of the kerb
+                    A, B = (height(S, o0, o0 + 1e-3, v, 1)[:, 0] for v in (bands[i - 1][4], dz)); d = B[:, 2] - A[:, 2]; k = np.flatnonzero(np.abs(d) > 1e-4); k = np.arange(max(k[0] - 1, 0), min(k[-1] + 2, len(S))); left = d[len(d) // 2] > 0; G = np.stack([A[k], B[k]] if left else [B[k], A[k]], 1); self.b.grid(G, "step_concrete", flip=not left, lod=(l,))
+            if l == 1:                                           # the floor to walk and drive on, bands of one height in one piece; tools/ground/walk.py leaves out the decks of modelled bridges
+                for run in np.split(np.arange(len(bands)), [i for i in range(1, len(bands)) if bands[i][4] != bands[i - 1][4]]):
+                        F = height(S, bands[run[0]][0], bands[run[-1]][1], bands[run[0]][4], 1) - [0, 0, .012]
+                        for j in range(len(S) - 1): self.b.collide([F[j, 0], F[j + 1, 0], F[j + 1, -1], F[j, -1]], [[0, 1, 2], [0, 2, 3]])
         return a, c
 
     def line(self, o, dz=0.0, s0=None, s1=None, step=None):
@@ -179,33 +206,32 @@ def far_rails(b, p0, p1, mat, *, h, foot, top, t, over, tint2=112):
         bar(t / 2 + over, h - top, h, (1,)); bar(t / 2, -.02, foot, (1,)); bar(t / 2, -.02, h, (2,), tint2)
 
 
-def foliage(p, r, h, seed=7, leaves=195, flowers=(), size=(.075, .125)):
+def foliage(p, r, h, seed=7, leaves=210, flowers=(), size=(.075, .125)):
     """A low mound of single leaves, r wide and h high, on z = 0; flowers: materials of the few small blossoms between them. Beyond 60 m a flat dome."""
-    g = np.random.default_rng(seed); up = np.array([0, 0, 1.0])
+    g = np.random.default_rng(seed); up = np.array([0, 0, 1.0]); P, N, I, C = [], [], [], []
     def frame(d): s = np.cross(d, up); s /= np.linalg.norm(s) + 1e-9; return s, np.cross(s, d)
-    for part, tint in ((0, 84), (1, 128), (2, 186)):
-        P, I = [], []
-        for i in range(leaves // 3):
-            a, q = g.uniform(0, 2 * np.pi), np.sqrt((i + g.uniform(0, 1)) / (leaves // 3)); e = np.radians(62 * (1 - q) - 12 * q + g.uniform(-14, 14)); w = a + g.uniform(-.9, .9); d = np.array([np.cos(w) * np.cos(e), np.sin(w) * np.cos(e), np.sin(e)]); s, n = frame(d)
-            l, m = g.uniform(*size), g.uniform(.30, .42); b0 = np.array([q * r * .92 * np.cos(a), q * r * .92 * np.sin(a), h * (1 - .8 * q ** 2) * (.45 + .2 * part) ]); k = len(P)
-            P += [b0, b0 + d * l * .5 + s * l * m + n * l * .13, b0 + d * l - up * l * .22, b0 + d * l * .5 - s * l * m + n * l * .13, b0 + d * l * .5]; I += [[k, k + 4, k + 1], [k + 1, k + 4, k + 2], [k, k + 3, k + 4], [k + 3, k + 2, k + 4]]
-        I = np.array(I); P = np.array(P); u = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])[:, 2] < 0; I[u] = I[u][:, ::-1]; p.tris(P, I, "paint_green", tint=tint, crease=80, lod=FINE)
+    for i in range(leaves):
+        a, q = g.uniform(0, 2 * np.pi), np.sqrt((i + g.uniform(0, 1)) / leaves); e = np.radians(62 * (1 - q) - 12 * q + g.uniform(-14, 14)); w = a + g.uniform(-.9, .9); d = np.array([np.cos(w) * np.cos(e), np.sin(w) * np.cos(e), np.sin(e)]); s, n = frame(d)
+        l, m, f = g.uniform(*size), g.uniform(.30, .42), .45 + .2 * (i % 3); b0 = np.array([q * r * .92 * np.cos(a), q * r * .92 * np.sin(a), h * (1 - .8 * q ** 2) * f]); k = len(P)
+        P += [b0, b0 + d * l * .5 + s * l * m + n * l * .13, b0 + d * l - up * l * .22, b0 + d * l * .5 - s * l * m + n * l * .13, b0 + d * l * .5]; v = up * 1.1 + n * .5 + d * .25; N += [v + s * .35, v + s * .5, v, v - s * .5, v]; C += [int(np.clip(g.normal(60 + 75 * f, 42), 0, 255))] * 5
+        for T in ([k, k + 4, k + 1], [k + 1, k + 4, k + 2], [k, k + 3, k + 4], [k + 3, k + 2, k + 4]): I.append(T if np.cross(P[T[1]] - P[T[0]], P[T[2]] - P[T[0]])[2] > 0 else T[::-1])
+    P = np.array(P); p.emit(P, np.array(I), np.array(N), P[:, :2], "leaf_green", None, np.array(C), FINE)
     for i in range(16 if flowers else 0):
         a, q = 2.4 * i, np.sqrt((i + .5) / 16) * .92; o = np.array([q * r * np.cos(a), q * r * np.sin(a), h * (1.12 - .72 * q ** 2) + .02]); d = np.array([np.cos(a) * q * .7, np.sin(a) * q * .7, 1.0]); d /= np.linalg.norm(d); s, n = frame(d); w = g.uniform(.026, .036); t = np.linspace(0, 2 * np.pi, 8, endpoint=False)
-        R = o + (np.cos(t)[:, None] * s + np.sin(t)[:, None] * n) * w * np.where(np.arange(8) % 2, .72, 1.0)[:, None] + d * .008; T = np.array([[8, j, (j + 1) % 8] for j in range(8)]); V = np.vstack([R, o]); 
+        R = o + (np.cos(t)[:, None] * s + np.sin(t)[:, None] * n) * w * np.where(np.arange(8) % 2, .72, 1.0)[:, None] + d * .008; T = np.array([[8, j, (j + 1) % 8] for j in range(8)]); V = np.vstack([R, o])
         if np.cross(V[T[0, 1]] - V[T[0, 0]], V[T[0, 2]] - V[T[0, 0]])[2] < 0: T = T[:, ::-1]
         p.tris(V, T, flowers[i % len(flowers)], crease=70, lod=FINE)
     t = np.linspace(0, 2 * np.pi, 8, endpoint=False)
-    for l, k, tint in ((0, .78, 20), (1, 1.0, 110)): V = np.vstack([np.c_[r * np.cos(t), r * np.sin(t), np.full(8, h * .12 * k)], np.c_[r * .55 * np.cos(t), r * .55 * np.sin(t), np.full(8, h * .72 * k)], [[0, 0, h * k]]]); p.tris(V, [[j, (j + 1) % 8, 8 + (j + 1) % 8] for j in range(8)] + [[j, 8 + (j + 1) % 8, 8 + j] for j in range(8)] + [[16, 8 + j, 8 + (j + 1) % 8] for j in range(8)], "paint_green", crease=70, tint=tint, lod=(l,))
+    for l, k, sd in ((0, .78, 0), (1, 1.0, 110)): V = np.vstack([np.c_[r * np.cos(t), r * np.sin(t), np.full(8, h * .12 * k)], np.c_[r * .55 * np.cos(t), r * .55 * np.sin(t), np.full(8, h * .72 * k)], [[0, 0, h * k]]]); p.tris(V, [[j, (j + 1) % 8, 8 + (j + 1) % 8] for j in range(8)] + [[j, 8 + (j + 1) % 8, 8 + j] for j in range(8)] + [[16, 8 + j, 8 + (j + 1) % 8] for j in range(8)], "leaf_green", crease=70, seed=sd, lod=(l,))
 
 
-def planter(p, r=.86, h=1.40, mat="concrete_white", flowers=(), below=.5, seed=7):
+def planter(p, r=.86, h=1.40, mat="concrete_white", flowers=(), below=.5, seed=7, leaves=210):
     """Octagonal planter with a round-edged rim, standing on the origin, with soil and a low mound of leaves."""
     R = lambda k, z: np.c_[polygon(k, 8), np.full(8, z)]
     S = [(r, -below), (r, .24), (r - .03, .27), (r - .09, .29), (r - .13, h * .70), (r - .07, h * .73), (r - .07, h * .79), (r - .12, h * .80), (r - .10, h * .86), (r + .02, h * .90), (r + .05, h * .945), (r + .02, h * .985), (r - .05, h), (r - .16, h)]
     p.loft([R(*v) for v in S], mat, smooth_u=False, smooth_v=False, caps=False, lod=FINE); p.loft([R(*S[i]) for i in (0, 1, 3, 4, 8, 10, 12)], mat, smooth_u=False, smooth_v=False, caps=True, lod=(1,)); p.box(-r * .8, r * .8, -r * .8, r * .8, -below, h, mat, skip="D", lod=FAR)
     p.loft([R(r - .16, h), R(r - .16, h - .07)], mat, smooth_u=False, smooth_v=False, caps=False, lod=FINE); p.poly(R(r - .16, h - .07), "wood_door", tint=20, lod=FINE)
-    with p.at(0, 0, h - .07) as c: foliage(c, r - .20, .22, seed, flowers=flowers)
+    with p.at(0, 0, h - .07) as c: foliage(c, r - .20, .22, seed, leaves, flowers=flowers)
     p.collide(*_prism(polygon(r * .93, 8), -below, h))
 
 

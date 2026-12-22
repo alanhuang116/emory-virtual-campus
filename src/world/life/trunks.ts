@@ -1,6 +1,6 @@
 import type { AssetLoader, WorldQuery } from '../../core/types.ts';
 import type { WorldInfo } from '../terrainData.ts';
-import { clamp, cos, len2, len3, sin } from './num.ts';
+import { clamp, cos, len2, len3, sin, type Pause } from './num.ts';
 
 /**
  * Bark and boughs as the vegetation module draws them: the same files and the same formulas as WOOD_VERT in vegetation/shaders.ts,
@@ -17,22 +17,24 @@ export class Trunks {
   /** radius at breast height; height up to which the trunk is bare enough to run on (0: nothing to climb) */ girth!: Float32Array; bare!: Float32Array;
   private kinds: Kind[] = []; private cells = new Map<number, number[]>();
 
-  async load(assets: AssetLoader, world: Pick<WorldQuery, 'groundHeight'>): Promise<void> {
+  async load(assets: AssetLoader, world: Pick<WorldQuery, 'groundHeight'>, pause?: Pause): Promise<void> {
     const w = await assets.json<WorldInfo>('world/world.json'), N = w.trees.count, V = 'vegetation/', [tb, pb, js, mb] = await Promise.all([assets.bytes(w.trees.file), assets.bytes(V + 'placement.bin.gz').catch(() => null), assets.json<{ models: ModelInfo[] }>(V + 'models.json').catch(() => null), assets.bytes(V + 'models.bin.gz').catch(() => null)]);
     const f = new Float32Array(tb, 0, N * 5), fits = !!pb && !!js && !!mb && new Uint32Array(pb, 0, 1)[0] === N, core: number[] = [], X: number[] = [], Y: number[] = [], Z: number[] = [];
     // trees that placement.bin.gz moves beside a walk (decimetres, core trees come first) or takes out (model 255), exactly as in vegetation.ts: turn and seed of a tree hang on its final place
     const K = w.trees.core, gone = fits ? new Uint8Array(pb!, 8, N) : null, foot = fits && pb!.byteLength >= 8 + 3 * N + 2 * K ? new Int8Array(pb!, 8 + 3 * N, 2 * K) : null;
     for (let i = 0; i < N; i++) {
-      if (gone?.[i] === 255) continue; let x = f[i], z = f[N + i], y = f[2 * N + i]; if (foot && i < K && (foot[i] || foot[K + i])) { const g = world.groundHeight(x, z); x += foot[i] / 10; z += foot[K + i] / 10; y += world.groundHeight(x, z) - g; }
+      if (!(i & 255)) await pause?.(); if (gone?.[i] === 255) continue; let x = f[i], z = f[N + i], y = f[2 * N + i]; if (foot && i < K && (foot[i] || foot[K + i])) { const g = world.groundHeight(x, z); x += foot[i] / 10; z += foot[K + i] / 10; y += world.groundHeight(x, z) - g; }
       if (x > -620 && x < 820 && z > -960 && z < 480) { core.push(i); X.push(x); Y.push(y); Z.push(z); }
     }
-    const n = (this.n = core.length), pick = (k: number): Float32Array => Float32Array.from(core, (i) => f[k * N + i]); this.x = Float64Array.from(X); this.y = Float64Array.from(Y); this.z = Float64Array.from(Z); this.h = pick(3); this.r = pick(4); this.girth = new Float32Array(n); this.bare = new Float32Array(n);
+    await pause?.(); const n = core.length, pick = (k: number): Float32Array => Float32Array.from(core, (i) => f[k * N + i]); this.x = Float64Array.from(X); this.y = Float64Array.from(Y); this.z = Float64Array.from(Z); this.h = pick(3); this.r = pick(4); this.girth = new Float32Array(n); this.bare = new Float32Array(n);
     const byte = (k: number): Uint8Array => { const a = fits && pb!.byteLength >= 8 + (k + 1) * N ? new Uint8Array(pb!, 8 + k * N, N) : null; return Uint8Array.from(core, (i) => a?.[i] ?? 0); }; this.model = byte(0); this.base = byte(2);
-    if (fits) { const raw = new Uint32Array(mb!); this.kinds = js!.models.map((m) => this.digest(m, raw)); }
+    if (fits) { const raw = new Uint32Array(mb!); for (const m of js!.models) { await pause?.(); this.kinds.push(this.digest(m, raw)); } }
     for (let i = 0; i < n; i++) {
+      if (!(i & 127)) await pause?.();
       const k = this.kinds[this.model[i]]; if (k) { const s = this.scale(i, S); this.girth[i] = (k.m.dbh / 2) * Math.sqrt(s.sx * s.sy); this.bare[i] = k.m.id === 'crape' || !k.segs ? 0 : Math.min(9, s.yt * s.sy * 0.92, (k.trunk[(k.segs - 1) * 14 + 4] < s.yb ? s.yt : 99) * s.sy); } else { this.girth[i] = 0.012 * this.h[i]; this.bare[i] = Math.min(6, this.h[i] * 0.3); }
       const c = this.key(this.x[i], this.z[i]), l = this.cells.get(c); if (l) l.push(i); else this.cells.set(c, [i]);
     }
+    this.n = n;
   }
   private key(x: number, z: number): number { return (Math.floor(x / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512; }
   /** Trees whose foot lies within r of a point, into `out` (reused); returns their number. */

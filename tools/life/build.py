@@ -7,6 +7,6 @@ def step(*names):
 STEPS = dict(m=('squirrel_mesh.py', 'squirrel_uv.py', 'squirrel_paint.py'), p=('squirrel_paint.py',), c=('squirrel_cards.py',))
 for a in ('m', 'p', 'c') if len(sys.argv) < 2 else [x for x in sys.argv[1:] if x in 'mpc']:
     if not (a == 'p' and len(sys.argv) < 2): step(*STEPS[a])
-import squirrel_build as S, bird_build as Q
-at = Atlas(2048, 1024); pk = Pack((2048, 1024)); lods, y = S.build(at); print('cards end at', y); pk.model('squirrel', lods, **S.META()); Q.build(at, pk)
+import squirrel_build as S, bird_build as Q, insect_paint as I
+at = Atlas(2048, 1024); pk = Pack((2048, 1024)); lods, y = S.build(at); print('cards end at', y); pk.model('squirrel', lods, **S.META()); Q.build(at, pk); I.build(at, pk)
 pk.meta['tiles'] = {k: v for k, v in at.tiles.items() if k in ('body',)}; pk.write(OUT); at.save(OUT)

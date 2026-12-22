@@ -1,10 +1,11 @@
 """Text and pictogram atlas as a distance field (one channel). 2048 x 1024, 128 = outline, about 5 px per 0.1 of range.
-Plain wording in open fonts only: no logo, shield or seal. Writes public/assets/props/signs.ktx2 and .cache/props/atlas.json (name -> u0, v0, u1, v1 with v up)."""
-import json, os, subprocess, sys
+Plain wording in open fonts only: no logo, shield or seal. Writes public/assets/props/signs*.ktx2 and .cache/props/atlas.json (name -> u0, v0, u1, v1 with v up)."""
+import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
+import ktx2
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); W, H, SS, SPREAD = 2048, 1024, 4, 5.
 F = {"sans": "LibreFranklin.ttf", "serif": "SortsMillGoudy-Regular.ttf", "cond": "opensans/OpenSans[wdth,wght].ttf"}
 
@@ -140,6 +141,10 @@ def cells():
     c = Cell(96, 64)
     for i, w in enumerate((70, 84, 60, 78)): c.rect(6, 6 + i * 15, 6 + w, 12 + i * 15, 1)
     C["lines"] = c
+    for k, t in dict(hstudy="STUDY GROUP", hroom="ROOM TO SHARE", hchess="CHESS CLUB", hlost="LOST: KEYS", hmic="OPEN MIC", hbike="BIKE FOR SALE", hvol="VOLUNTEER", hlang="LANGUAGE TABLE").items(): c = Cell(104, 30); c.text(52, 15, t, 22, "cond", 800, maxw=94); C[k] = c       # headings of the sheets on the kiosks
+    c = Cell(96, 32); c.text(48, 16, "NEWS", 28, "sans", 800, track=.04, maxw=86); C["news"] = c; c = Cell(64, 32); c.text(32, 16, "FDC", 27, "sans", 700, track=.04, maxw=56); C["fdc"] = c
+    c = Cell(172, 30); c.text(86, 15, "FARMERS MARKET", 21, "sans", 800, maxw=160); C["market"] = c; c = Cell(172, 30); c.text(86, 9, "Tuesdays", 13, "sans", 600); c.text(86, 22, "McDonough Plaza", 13, "sans", 600); C["plaza"] = c
+    c = Cell(230, 34); c.text(115, 17, "WELCOME", 44, "serif", track=.05, maxw=220); C["welcome"] = c; c = Cell(204, 34); c.text(102, 17, "CAMPUS", 44, "serif", track=.05, maxw=194); C["campus"] = c
     c = Cell(16, 16); C["blank"] = c; c = Cell(16, 16); c.rect(-9, -9, 30, 30); C["full"] = c
     return C
 
@@ -150,7 +155,7 @@ def build():
         w = c.w + g; top = np.array([sky[i:i + w].max() for i in range(0, W - w + 1, 4)]); i = int(np.argmin(top)); x0, y0 = i * 4, int(top[i]); assert y0 + c.h + g <= H, "atlas full"; sky[x0:x0 + w] = y0 + c.h + g; x, y = x0 + g // 2, y0 + g // 2
         A[y0:y0 + c.h + g, x0:x0 + w] = np.pad(c.sdf(), g // 2, mode="edge"); R[k] = [round(x / W, 6), round(1 - (y + c.h) / H, 6), round((x + c.w) / W, 6), round(1 - y / H, 6)]
     p = os.path.join(ROOT, ".cache", "props", "tex", "signs.png"); os.makedirs(os.path.dirname(p), exist_ok=True); cv2.imwrite(p, cv2.merge([A, A, A])); json.dump(dict(rects=R, build=BUILD, streets=STREETS), open(os.path.join(ROOT, ".cache", "props", "atlas.json"), "w"), indent=0); print("atlas used to row", sky.max(), "of", H, len(R), "cells")
-    subprocess.run(["node", os.path.join(ROOT, "tools", "ktx.mjs"), os.path.join(ROOT, "public", "assets", "props", "signs.ktx2"), p, "--linear", "--uastc", "2"], check=True)
+    ktx2.again(["signs"])
 
 
 if __name__ == "__main__": build()

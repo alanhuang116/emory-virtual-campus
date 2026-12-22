@@ -2,9 +2,10 @@
 // People and bags → the files the game loads (public/assets/characters/).
 //   node tools/characters/encode.mjs --bags               simplify bag and prop meshes (before fit_bags.py), encode their textures
 //   node tools/characters/encode.mjs [id …] [--jobs N]    people, then people.json from everything that exists (--manifest: people.json only)
-//   … --try '[".hi",[0,1],1536,1024,512,1024,200]' --out <dir>   one version of these people somewhere else, to compare
-// Each person becomes a few gzipped containers: p/<id>.bin.gz light, for the crowd (mesh of levels 1 to 3, 512 px colour, 256 px for levels 2 and 3); p/<id>.mesh.bin.gz, the mesh of levels 0 and 1, with
-// p/<id>.near.bin.gz, 1k maps for somebody who stands close, or p/<id>.hi.bin.gz, 1.5k maps for the player's own figure (only of people one can play as).
+//   node tools/characters/encode.mjs --mesh [id …]        the fine meshes alone, when no picture has changed
+//   … --try '[".near",null,"",1536,1024,512,1024,150,130,150]' --out <dir>   one version of these people somewhere else, to compare
+// Each person becomes a few gzipped containers, loaded as they come closer: p/<id>.far.bin.gz (levels 2 and 3, 256 px colour, about 50 KB), p/<id>.bin.gz (level 1, 512 px), and p/<id>.mesh.bin.gz
+// (levels 0 and 1, and what the face can do) with p/<id>.near.bin.gz (1k maps) for somebody who stands close and for the visitor's own figure.
 // Container: [u32 header length][JSON header][chunks]; chunks are meshopt vertex / index streams and KTX2 files.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -75,9 +76,73 @@ function makeLods(m, target) {
   return [{ opaque: m.opaque, cards: all }, { opaque, cards, err }];
 }
 
-/** Put the vertices of the coarse levels first, drop unused ones, and pack everything into small integer streams. */
-export function packMesh(m, lods) {
-  const n = m.pos.length / 3, map = new Int32Array(n).fill(-1); let c = 0;
+/** The baked animation (anim.bin.gz), as far as a tool needs it: skinning matrices, 12 numbers per bone, at t = 0 … 1 of a clip. */
+let anim = null;
+function moves() { if (!anim) { const b = gunzipSync(readFileSync(join(OUT, 'anim.bin.gz'))), n = b.readUInt32LE(0), h = JSON.parse(b.toString('utf8', 4, 4 + n)); anim = { h, raw: b.subarray(4 + n), use: h.step.flatMap((s, k) => (s ? [k] : [])) }; } return anim; }
+function posed(g, clip, t) {
+  const { h, raw, use } = moves(), F = h.frames, C = h.channels, c = h.clips.find((x) => x.g === g && x.name === clip), at = Math.round(t * (c.frames - 1)), f = new Float64Array(C), J = h.joints[g], n = J.length, D = [], P = [], M = new Float32Array(n * 12);
+  use.forEach((k, j) => { let v = 0, s = 0; for (let i = c.start; i <= c.start + at; i++) { const z = raw[j * F + i] | (raw[(use.length + j) * F + i] << 8), e = (z >> 1) ^ -(z & 1); if (i === c.start) v = e; else { s += e; v += s; } } f[k] = v * h.step[k]; });   // the change of the change was stored; w follows from the rest
+  for (let b = 0; b < n; b++) f[b * 4 + 3] = Math.sqrt(Math.max(0, h.quant ** 2 - f[b * 4] ** 2 - f[b * 4 + 1] ** 2 - f[b * 4 + 2] ** 2));
+  for (let b = 0; b < n; b++) {
+    const l = Math.hypot(f[b * 4], f[b * 4 + 1], f[b * 4 + 2], f[b * 4 + 3]), x = f[b * 4] / l, y = f[b * 4 + 1] / l, z = f[b * 4 + 2] / l, w = f[b * 4 + 3] / l, R = [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], u = h.parent[b];
+    if (u < 0) { D.push(R); P.push([0, 1, 2].map((k) => f[C - 3 + k] / h.pos)); } else { const A = D[u], o = [0, 1, 2].map((k) => J[b][k] - J[u][k]); D.push(R.map((_, k) => A[(k / 3 | 0) * 3] * R[k % 3] + A[(k / 3 | 0) * 3 + 1] * R[3 + (k % 3)] + A[(k / 3 | 0) * 3 + 2] * R[6 + (k % 3)])); P.push([0, 1, 2].map((r) => P[u][r] + A[r * 3] * o[0] + A[r * 3 + 1] * o[1] + A[r * 3 + 2] * o[2])); }
+    for (let r = 0; r < 3; r++) { const A = D[b]; for (let k = 0; k < 3; k++) M[b * 12 + r * 4 + k] = A[r * 3 + k]; M[b * 12 + r * 4 + 3] = P[b][r] - (A[r * 3] * J[b][0] + A[r * 3 + 1] * J[b][1] + A[r * 3 + 2] * J[b][2]); }
+  }
+  return M;
+}
+
+/**
+ * What the face can do (FACE in build_people.py): eight shapes, for each vertex an offset and a change of the normal.  Of every shape the jaw bone takes the part that it can do: chin, lower lip
+ * and teeth turn about their hinge.  What is left is a matter of millimetres and fits signed bytes: x of the eight shapes, then y, then z, then the same for the normals.  `jaw`: radians per shape.
+ */
+const STEP = 8e-5, BEND = 0.01;   // metres and parts of a unit vector per step; people.ts knows them too
+function faces(m) {
+  const n = m.pos.length / 3, S = m.faces.length, { h } = moves(), jaw = h.bones.indexOf('Jaw'), O = h.joints[m.gender][jaw], hang = new Float64Array(n), jaws = [], out = new Int8Array(n * S * 6), teeth = [], first = new Map(), weld = new Uint32Array(n), step = (x) => Math.max(-127, Math.min(127, Math.round(x))); let top = 0;
+  for (let v = 0; v < n; v++) { for (let k = 0; k < 4; k++) if (m.joints[v * 4 + k] === jaw) hang[v] += m.weights[v * 4 + k] / 255; if (hang[v] > 0.9) teeth.push(v); const key = [0, 1, 2].map((k) => Math.round(m.pos[v * 3 + k] * 2e4)).join(); if (!first.has(key)) first.set(key, v); weld[v] = first.get(key); }
+  const skin = []; for (let t = 0; t < m.opaque.length; t += 3) { const k = m.kind[m.opaque[t]]; if (k !== 2 && k !== 3) skin.push(m.opaque[t], m.opaque[t + 1], m.opaque[t + 2]); }
+  const normals = (P) => { const N = new Float64Array(n * 3); for (let t = 0; t < skin.length; t += 3) { const [a, b, c] = [skin[t], skin[t + 1], skin[t + 2]].map((v) => v * 3), ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const v of [skin[t], skin[t + 1], skin[t + 2]]) { const o = weld[v] * 3; N[o] += x; N[o + 1] += y; N[o + 2] += z; } } for (let v = 0; v < n; v++) { const o = v * 3, l = Math.hypot(N[o], N[o + 1], N[o + 2]); if (l > 0) for (let k = 0; k < 3; k++) N[o + k] /= l; } return N; }, N0 = normals(m.pos);
+  for (let s = 0; s < S; s++) {
+    const off = (a) => { let e = 0; const sn = Math.sin(a), cs = Math.cos(a) - 1; for (const v of teeth) { const y = m.pos[v * 3 + 1] - O[1], z = m.pos[v * 3 + 2] - O[2], q = (v * S + s) * 3; e += (m.face[q + 1] - (y * cs - z * sn)) ** 2 + (m.face[q + 2] - (y * sn + z * cs)) ** 2; } return e; };
+    let lo = -0.1, hi = 0.5; for (let i = 0; i < 40; i++) { const a = lo + (hi - lo) * 0.382, b = lo + (hi - lo) * 0.618; if (off(a) < off(b)) hi = b; else lo = a; } let a = (lo + hi) / 2; if (Math.abs(a) < 0.004 || !teeth.length) a = 0; jaws.push(+a.toFixed(4)); const sn = Math.sin(a), cs = Math.cos(a) - 1, P = Float64Array.from(m.pos);
+    for (let v = 0; v < n; v++) { const y = m.pos[v * 3 + 1] - O[1], z = m.pos[v * 3 + 2] - O[2], q = (v * S + s) * 3, w = hang[v], d = [m.face[q], m.face[q + 1] - w * (y * cs - z * sn), m.face[q + 2] - w * (y * sn + z * cs)]; for (let k = 0; k < 3; k++) { if (Math.abs(d[k]) < 1.2e-4) d[k] = 0; top = Math.max(top, Math.abs(d[k])); P[v * 3 + k] += d[k]; out[(v * 6 + k) * S + s] = step(d[k] / STEP); } }
+    const N = normals(P); for (let v = 0; v < n; v++) if (m.kind[v] !== 2 && m.kind[v] !== 3 && m.kind[v] < 6) for (let k = 0; k < 3; k++) { const o = weld[v] * 3 + k, d = N[o] - N0[o]; out[(v * 6 + 3 + k) * S + s] = Math.abs(d) < 0.025 ? 0 : step(d / BEND); }
+  }
+  return { face: out, jaw: jaws, top };
+}
+/** Teeth and tongue were baked in a closed mouth, where it is dark; what one sees of them is lit through the open lips, less and less towards the throat. */
+function mouth(m) { let front = -9; for (let v = 0; v < m.kind.length; v++) if (m.kind[v] === 3) front = Math.max(front, m.pos[v * 3 + 2]); for (let v = 0; v < m.kind.length; v++) if (m.kind[v] === 3) m.ao[v] = Math.round(255 * 0.8 * Math.exp(-(front - m.pos[v * 3 + 2]) / 0.045)); }
+
+/** Clothes are single sheets: through the gap between collar and neck, under a hem or into an open jacket one would look at nothing and see the campus behind. Triangles whose back
+ *  can be seen from anywhere around somebody who stands, walks, talks or sits (drawn from 192 sides on a 2.5 mm grid) get a second, dark face on the inside. */
+const MOMENTS = [['idle', 0.2, 16], ['walk', 0.02, 8], ['walk', 0.52, 8], ['talk', 0.4, 8], ['text', 0.5, 8], ['sit', 0.5, 16], ['look', 0.3, 8]];
+function lining(m, lods) {
+  const n0 = m.pos.length / 3, twin = new Map(), W = 640, H = 860, C = 0.0025, depth = new Float32Array(W * H), who = new Int32Array(W * H), hits = lods.map((l) => new Uint32Array(l.opaque.length / 3)), X = new Float32Array(n0 * 3), q = new Float32Array(n0 * 3);
+  for (const [clip, moment, sides] of MOMENTS) {
+    const M = posed(m.gender, clip, moment); let cx = 0, cy = 0, cz = 0;
+    for (let v = 0; v < n0; v++) { const x = m.pos[v * 3], y = m.pos[v * 3 + 1], z = m.pos[v * 3 + 2]; let a = 0, b = 0, c = 0; for (let k = 0; k < 4; k++) { const w = m.weights[v * 4 + k] / 255; if (!w) continue; const o = m.joints[v * 4 + k] * 12; a += w * (M[o] * x + M[o + 1] * y + M[o + 2] * z + M[o + 3]); b += w * (M[o + 4] * x + M[o + 5] * y + M[o + 6] * z + M[o + 7]); c += w * (M[o + 8] * x + M[o + 9] * y + M[o + 10] * z + M[o + 11]); } X[v * 3] = a; X[v * 3 + 1] = b; X[v * 3 + 2] = c; cx += a / n0; cy += b / n0; cz += c / n0; }
+    for (const el of [-14, 9, 34]) for (let k = 0; k < sides; k++) {
+      const e = (el * Math.PI) / 180, a = (k + (el === 9 ? 0.5 : 0)) * ((2 * Math.PI) / sides), d = [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)], r = [Math.cos(a), 0, -Math.sin(a)], u = [d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]];   // towards the eye, to its right, up
+      for (let v = 0; v < n0; v++) { const x = X[v * 3] - cx, y = X[v * 3 + 1] - cy, z = X[v * 3 + 2] - cz; q[v * 3] = (x * r[0] + y * r[1] + z * r[2]) / C + W / 2; q[v * 3 + 1] = (x * u[0] + y * u[1] + z * u[2]) / C + H * 0.45; q[v * 3 + 2] = x * d[0] + y * d[1] + z * d[2]; }
+      for (const [l, lod] of lods.entries()) {
+        const idx = lod.opaque, nt = idx.length / 3, seen = hits[l]; depth.fill(-1e9); who.fill(-1);
+        for (let t = 0; t < nt; t++) {
+          const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3, ax = q[a], ay = q[a + 1], bx = q[b] - ax, by = q[b + 1] - ay, cx = q[c] - ax, cy = q[c + 1] - ay, det = bx * cy - cx * by; if (Math.abs(det) < 1e-6) continue;
+          const x0 = Math.max(0, Math.ceil(ax + Math.min(0, bx, cx) - 0.5)), x1 = Math.min(W - 1, Math.floor(ax + Math.max(0, bx, cx) - 0.5)), y0 = Math.max(0, Math.ceil(ay + Math.min(0, by, cy) - 0.5)), y1 = Math.min(H - 1, Math.floor(ay + Math.max(0, by, cy) - 0.5)), za = q[a + 2], zb = q[b + 2] - za, zc = q[c + 2] - za;
+          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x + 0.5 - ax, py = y + 0.5 - ay, v = (px * cy - cx * py) / det, w = (bx * py - px * by) / det; if (v < 0 || w < 0 || v + w > 1) continue; const z = za + v * zb + w * zc, k = y * W + x; if (z > depth[k]) { depth[k] = z; who[k] = det > 0 ? -1 : t; } }
+        }
+        for (let k = 0; k < who.length; k++) if (who[k] >= 0) seen[who[k]]++;
+      }
+    }
+  }
+  const out = lods.map((lod, l) => { const idx = lod.opaque, add = []; let c = 0; for (let t = 0; t < idx.length / 3; t++) { const k = m.kind[idx[t * 3]]; if (hits[l][t] < (k === 4 && m.pos[idx[t * 3] * 3 + 1] > (m.gender === 'f' ? 1.5 : 1.56) ? 60 : 4) || k === 2 || k === 3 || k > 6) continue; c++; for (const j of [0, 2, 1]) { const v = idx[t * 3 + j]; if (!twin.has(v)) twin.set(v, n0 + twin.size); add.push(twin.get(v)); } } return { ...lod, opaque: Uint32Array.from([...idx, ...add]), lined: c }; });   // not eyes, teeth, lashes and glasses; the inside of hair only where a lot of it shows
+  const from = [...twin.keys()], o = { ...m }; for (const k of keys(m)) { const w = m[k].length / n0, z = new m[k].constructor(from.length * w); from.forEach((v, i) => { for (let j = 0; j < w; j++) z[i * w + j] = k === 'nrm' || (k === 'face' && j >= w / 2) ? -m[k][v * w + j] : k === 'ao' ? Math.round(m[k][v] * 0.34) : m[k][v * w + j]; }); o[k] = join2(m[k], z); }
+  return { m: o, lods: out };
+}
+
+/** Put the vertices of the coarse levels first (with `moving`: those of the face before all others), drop unused ones, and pack everything into small integer streams. */
+export function packMesh(m, lods, moving = false) {
+  const n = m.pos.length / 3, map = new Int32Array(n).fill(-1), F = moving ? m.face.length / n : 0; let c = 0, some = 0;
+  if (F) { for (let l = lods.length - 1; l >= 0; l--) for (const k of ['opaque', 'cards']) for (const v of lods[l][k]) if (map[v] < 0) for (let j = v * F; j < v * F + F; j++) if (m.face[j]) { map[v] = c++; break; } some = c; }
   for (let l = lods.length - 1; l >= 0; l--) for (const k of ['opaque', 'cards']) { const [r] = lods[l][k].length ? MeshoptEncoder.reorderMesh(new Uint32Array(lods[l][k]), true, false) : [null]; if (r) { const idx = lods[l][k]; const re = optimise(idx, n); lods[l][k] = re; for (const v of re) if (map[v] < 0) map[v] = c++; } }
   const fine = (x, step) => Math.max(0, Math.min(65532, Math.round(x / step) * step));   // 0.13 mm, an eighth of a texel and a twentieth of a degree are enough, and even numbers pack better
   const old = new Uint32Array(c); for (let i = 0; i < n; i++) if (map[i] >= 0) old[map[i]] = i;
@@ -92,10 +157,11 @@ export function packMesh(m, lods) {
   const add = (name, bytes) => { streams[name] = chunks.length; chunks.push(Buffer.from(bytes)); };
   add('pos', MeshoptEncoder.encodeVertexBuffer(u8(pos), c, 8)); add('nrm', MeshoptEncoder.encodeVertexBuffer(u8(nr), c, 4)); add('uv', MeshoptEncoder.encodeVertexBuffer(u8(uv), c, 4));
   add('joints', MeshoptEncoder.encodeVertexBuffer(u8(jo), c, 4)); add('weights', MeshoptEncoder.encodeVertexBuffer(u8(we), c, 4));
+  if (some) { const f = new Int8Array(some * F); for (let i = 0; i < some; i++) f.set(m.face.subarray(old[i] * F, old[i] * F + F), i * F); add('face', MeshoptEncoder.encodeVertexBuffer(u8(f), some, F)); }
   const all = [], ranges = []; let at = 0;
   for (const l of lods) { const r = {}; for (const k of ['opaque', 'cards']) { const idx = Uint32Array.from(l[k], (v) => map[v]); r[k] = [at, idx.length]; at += idx.length; all.push(idx); } ranges.push(r); }
   const index = new Uint32Array(at); let q = 0; for (const a of all) { index.set(a, q); q += a.length; }
-  add('index', MeshoptEncoder.encodeIndexBuffer(u8(index), at, 4)); return { count: c, indexCount: at, lods: ranges, streams, chunks, index };
+  add('index', MeshoptEncoder.encodeIndexBuffer(u8(index), at, 4)); return { count: c, indexCount: at, lods: ranges, streams, chunks, index, moving: some };
 }
 function optimise(idx, n) { const [remap] = MeshoptEncoder.reorderMesh(new Uint32Array(idx), true, false); void remap; return idx.slice(); }
 
@@ -105,25 +171,30 @@ function container(head, chunks) {
   return gzipSync(Buffer.concat([n, h, ...chunks.map((c) => Buffer.concat([c, Buffer.alloc((8 - (c.length & 7)) & 7)]))]), { level: 9 });
 }
 
-const KEYS = ['pos', 'nrm', 'uv', 'joints', 'weights', 'ao', 'slot', 'kind'], join2 = (x, y) => { const z = new x.constructor(x.length + y.length); z.set(x); z.set(y, x.length); return z; };
+const KEYS = ['pos', 'nrm', 'uv', 'joints', 'weights', 'ao', 'slot', 'kind'], keys = (m) => (m.face ? [...KEYS, 'face'] : KEYS), join2 = (x, y) => { const z = new x.constructor(x.length + y.length); z.set(x); z.set(y, x.length); return z; };
+/** Vertices of `f` after those of `m`; only faces move on their own. */
+const append = (m, f) => { const o = { ...m }, n = m.pos.length / 3, a = f.pos.length / 3; for (const k of keys(m)) o[k] = join2(m[k], k === 'face' ? new Int8Array((m.face.length / n) * a) : f[k]); return o; };
 /** Append the wrapped figure (far.py) as levels 2 and 3. */
 function withFar(m, lods, file) {
-  const f = readPack(file), base = m.pos.length / 3, o = { ...m }; for (const k of KEYS) o[k] = join2(m[k], f[k]); return { m: o, lods: [...lods, ...[f.lod2, f.lod3].map((l) => ({ opaque: Uint32Array.from(l, (v) => v + base), cards: new Uint32Array(0) }))] };
+  const f = readPack(file), base = m.pos.length / 3; return { m: append(m, f), lods: [...lods, ...[f.lod2, f.lod3].map((l) => ({ opaque: Uint32Array.from(l, (v) => v + base), cards: new Uint32Array(0) }))] };
 }
 /** First vertex and number of those that only these levels use. */
 function span(g, levels) { let a = Infinity, b = -1; for (const l of levels) { const [i, n] = g.lods[l].opaque; for (let k = i; k < i + n; k++) { a = Math.min(a, g.index[k]); b = Math.max(b, g.index[k]); } } for (const [l, r] of g.lods.entries()) if (!levels.includes(l)) for (const [i, n] of [r.opaque, r.cards]) for (let k = i; k < i + n; k++) if (g.index[k] >= a && g.index[k] <= b) throw new Error('levels share vertices'); return [a, b - a + 1]; }
 
 /** Append further meshes (bags) to a person's vertex arrays; every part brings its own four levels of detail. */
 function withParts(m, lods, file) {
-  if (!existsSync(file)) return { m, lods, names: [] }; const b = readPack(file), all = [...lods], o = { ...m };
+  if (!existsSync(file)) return { m, lods, names: [] }; const b = readPack(file), all = [...lods]; let o = m;
   for (const n of b.parts) {
-    const base = o.pos.length / 3; for (const k of KEYS) o[k] = join2(o[k], b[`${n}.${k}`]);
+    const base = o.pos.length / 3; o = append(o, Object.fromEntries(KEYS.map((k) => [k, b[`${n}.${k}`]])));
     for (let l = 0; l < 4; l++) all.push({ opaque: Uint32Array.from(b[`${n}.lod${l}`], (v) => v + base), cards: new Uint32Array(0) });
   }
   return { m: o, lods: all, names: b.parts };
 }
 /** Ranges of the parts that follow the first `skip` ones, `per` levels each. */
 const split = (ranges, names, skip = 4, per = 4) => Object.fromEntries(names.map((n, i) => [n, ranges.slice(skip + i * per, skip + i * per + per)]));
+
+/** Roughness of skin: the scans' gloss maps make it look like wax (0.32 … 0.62), measured skin lies between 0.41 and 0.64. */
+const dull = (rough, skin) => Math.round(rough + (Math.min(163, Math.max(105, 105 + (rough - 82) * 0.76)) - rough) * (skin / 255) * (rough > 60 ? 1 : 0));
 
 /** Colour, normal and data maps of one atlas → KTX2 chunks. */
 async function maps(D, tmp, chunks, tex, set, c, n, d, q, qn = q, src = '') {
@@ -132,10 +203,10 @@ async function maps(D, tmp, chunks, tex, set, c, n, d, q, qn = q, src = '') {
   const pair = async (name, size, of = (r, g) => g, calm = false) => {   // two independent numbers, the first in rgb, the second in alpha: ETC1S keeps those apart, but cannot store an edge between two channels of rgb; BC5 / EAC RG on the GPU
     const at = (px) => sharp(join(D, name + '.png')).resize(px, px, { kernel: 'cubic', fit: 'fill' }).removeAlpha().raw().toBuffer(), data = await at(size), n = size * size, o = Buffer.alloc(n * 4);
     const first = calm ? await sharp(await at(size / 2), { raw: { width: size / 2, height: size / 2, channels: 3 } }).resize(size, size, { kernel: 'cubic' }).raw().toBuffer() : data;   // fine grain in the roughness costs bytes and nobody sees it
-    for (let i = 0; i < n; i++) { o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = first[i * 3]; o[i * 4 + 3] = Math.max(0, Math.min(255, of(data[i * 3], data[i * 3 + 1], data[i * 3 + 2]))); }
+    for (let i = 0; i < n; i++) { o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = calm ? dull(first[i * 3], data[i * 3 + 2]) : first[i * 3]; o[i * 4 + 3] = Math.max(0, Math.min(255, of(data[i * 3], data[i * 3 + 1], data[i * 3 + 2]))); }
     const f = join(tmp, `${name}_${size}.png`); await sharp(o, { raw: { width: size, height: size, channels: 4 } }).png({ compressionLevel: 1 }).toFile(f); return f;
   };
-  put(src + 'color', await ktx(join(tmp, `${src}c${set}.ktx2`), await ry(src + 'color', c), { q })); put(src + 'normal', await ktx(join(tmp, `${src}n${set}.ktx2`), await pair(src + 'normal', n), { q: qn, linear: true, rgba: true })); put(src + 'data', await ktx(join(tmp, `${src}d${set}.ktx2`), await pair(src + 'data', d, (_, dyed, skin) => 127.5 + (dyed - skin) / 2, true), { q: 150, linear: true, rgba: true })); return put;   // roughness; skin 0 … plain 0.5 … takes the dye 1
+  put('color', await ktx(join(tmp, `${src}c${set}.ktx2`), await ry(src + 'color', c), { q })); put('normal', await ktx(join(tmp, `${src}n${set}.ktx2`), await pair(src + 'normal', n), { q: qn, linear: true, rgba: true })); put('data', await ktx(join(tmp, `${src}d${set}.ktx2`), await pair(src + 'data', d, (_, dyed, skin) => 127.5 + (dyed - skin) / 2, true), { q: 150, linear: true, rgba: true })); return put;   // roughness; skin 0 … plain 0.5 … takes the dye 1
 }
 
 async function bags() {
@@ -154,19 +225,17 @@ async function bags() {
   rmSync(tmp, { recursive: true, force: true });
 }
 
-/** Name, levels of detail, then the sizes of colour, normal, data and hair maps, and the quality of ETC1S (1 … 255) for colour, normal and hair. */
-const SETS = [['', [1, 2, 3], 512, 256, 256, 256, 170, 160, 170], ['.near', null, 1024, 512, 512, 512, 130, 120, 130], ['.hi', null, 1536, 1024, 512, 1024, 150, 130, 150]], FINE = [0, 1];
-const NPC = new Set(JSON.parse(readFileSync(join(root, 'tools/characters/cast.json'), 'utf8')).people.filter((p) => p.player === false).map((p) => p.id));
-async function person(id, SETS_ = SETS, OUT_ = join(OUT, 'p')) {
+/** Name, levels of detail (null: the fine mesh, in a file of its own), which pictures, then the sizes of colour, normal, data and hair maps, and the quality of ETC1S (1 … 255) for colour, normal and hair. */
+const SETS = [['.far', [2, 3], 'far_', 256, 128, 128, 0, 190, 190, 0], ['', [1], '', 512, 256, 256, 256, 170, 160, 170], ['.near', null, '', 1024, 512, 512, 512, 130, 120, 130]], FINE = [0, 1];
+async function person(id, SETS_ = SETS, OUT_ = join(OUT, 'p'), fine = SETS_.some((s) => !s[1])) {
   const D = join(WORK, 'people', id), tmp = join(WORK, 'tmp', `${id}_${process.pid}`); mkdirSync(tmp, { recursive: true }); mkdirSync(OUT_, { recursive: true });
-  const raw = readPack(join(D, 'mesh.bin')), body = withFar(raw, makeLods(raw, { opaque: 2300, cards: 420 }), join(D, 'far.bin')), { m, lods, names } = withParts(body.m, body.lods, join(D, 'bags.bin')), sizes = {}, info = [];
-  const some = (levels) => { const use = [], many = lods.length / 4; for (let p = 0; p < many; p++) for (const l of levels) use.push(lods[p * 4 + l]); return packMesh(m, use); };
+  const raw = readPack(join(D, 'mesh.bin')), acts = faces(raw); raw.face = acts.face; mouth(raw); const lined = lining(raw, makeLods(raw, { opaque: 2300, cards: 420 })), body = withFar(lined.m, lined.lods, join(D, 'far.bin')), { m, lods, names } = withParts(body.m, body.lods, join(D, 'bags.bin')), sizes = {}, info = [];
+  const some = (levels, moving = false) => { const use = [], many = lods.length / 4; for (let p = 0; p < many; p++) for (const l of levels) use.push(lods[p * 4 + l]); return packMesh(m, use, moving); };
   const meshHead = (g, levels) => ({ levels, vertices: g.count, indices: g.indexCount, lods: g.lods.slice(0, levels.length), parts: split(g.lods, names, levels.length, levels.length), streams: g.streams }), kb = (n) => (n / 1024).toFixed(0);
-  if (SETS_.some((s) => !s[1])) { const g = some(FINE), file = container({ id, ...meshHead(g, FINE) }, g.chunks); writeFileSync(join(OUT_, `${id}.mesh.bin.gz`), file); sizes.mesh = `${kb(file.length)} KB`; info.push(`${g.count} v ${g.lods.slice(0, 2).map((l) => l.opaque[1] / 3 + '+' + l.cards[1] / 3).join(' ')}`); }
-  for (const [set, levels, c, n, d, h, q, qn, qh] of SETS_) {
-    if (set === '.hi' && NPC.has(id)) { rmSync(join(OUT_, `${id}.hi.bin.gz`), { force: true }); continue; }
-    const g = levels ? some(levels) : null, chunks = g ? [...g.chunks] : [], tex = {}, put = await maps(D, tmp, chunks, tex, set, c, n, d, q, qn), far = levels?.includes(2) ? { far: span(g, [levels.indexOf(2), levels.indexOf(3)]) } : {}; if (far.far) await maps(D, tmp, chunks, tex, set, 256, 128, 128, 190, 190, 'far_');
-    if (m.hair) put('hair', await ktx(join(tmp, `h${set}.ktx2`), await coverageMips(join(D, 'hair.png'), h, tmp), { q: qh, rgba: true, levels: true }));
+  if (fine) { const g = some(FINE, true), file = container({ id, ...meshHead(g, FINE), face: { vertices: g.moving, jaw: acts.jaw } }, g.chunks); writeFileSync(join(OUT_, `${id}.mesh.bin.gz`), file); sizes.mesh = `${kb(file.length)} KB, face ${g.moving} v ${kb(g.chunks[g.streams.face].length)}, jaw ${acts.jaw.map((a) => a.toFixed(2)).join(' ')}, rest up to ${(acts.top * 1e3).toFixed(1)} mm`; info.push(`${g.count} v ${g.lods.slice(0, 2).map((l) => l.opaque[1] / 3 + '+' + l.cards[1] / 3).join(' ')}, lined ${lined.lods.map((l) => l.lined).join(' ')}`); }
+  for (const [set, levels, src, c, n, d, h, q, qn, qh] of SETS_) {
+    const g = levels ? some(levels) : null, chunks = g ? [...g.chunks] : [], tex = {}, put = await maps(D, tmp, chunks, tex, set, c, n, d, q, qn, src), far = levels?.includes(2) ? { far: span(g, [0, 1]) } : {};
+    if (m.hair && h) put('hair', await ktx(join(tmp, `h${set}.ktx2`), await coverageMips(join(D, 'hair.png'), h, tmp), { q: qh, rgba: true, levels: true }));
     const file = container({ id, gender: m.gender, tints: m.tints, ...(g ? meshHead(g, levels) : {}), ...far, tex }, chunks);
     writeFileSync(join(OUT_, `${id}${set}.bin.gz`), file); sizes[set || 'light'] = `${kb(file.length)} KB (${Object.entries(tex).map(([k, i]) => `${k} ${kb(chunks[i].length)}`).join(', ')}${g ? `, mesh ${kb(g.chunks.reduce((a, b) => a + b.length, 0))}` : ''})`;
   }
@@ -175,18 +244,18 @@ async function person(id, SETS_ = SETS, OUT_ = join(OUT, 'p')) {
 }
 
 function manifest() {
-  const cast = JSON.parse(readFileSync(join(root, 'tools/characters/cast.json'), 'utf8')).people, people = [], near = [0, 0];
+  const cast = JSON.parse(readFileSync(join(root, 'tools/characters/cast.json'), 'utf8')).people, people = [], near = [0, 0, 0];
   for (const c of cast) {
-    const f = join(OUT, 'p', `${c.id}.bin.gz`), fine = join(OUT, 'p', `${c.id}.near.bin.gz`), mesh = join(OUT, 'p', `${c.id}.mesh.bin.gz`); if (![f, fine, mesh].every(existsSync)) continue; const headOf = (x) => { const b = gunzipSync(readFileSync(x)); return JSON.parse(b.toString('utf8', 4, 4 + b.readUInt32LE(0))); }, h = headOf(mesh), light = headOf(f); near[0] = Math.max(near[0], h.vertices); near[1] = Math.max(near[1], h.indices); const m = readPack(join(WORK, 'people', c.id, 'mesh.bin'));
-    people.push({ id: c.id, gender: c.g, role: c.role, label: c.label, wear: c.wear, outfits: (c.outfits ?? [{}]).map((o) => ({ ...c.base, ...o })), tints: m.tints, hair: !!m.hair, bags: c.bags ?? [], height: c.h ?? [0.96, 1.04], pace: c.pace ?? 1, runner: c.runner || undefined, player: c.player ?? true, zone: c.zone, mesh: [light.vertices, light.indices], bytes: statSync(f).size, nearBytes: statSync(fine).size + statSync(mesh).size });
+    const [f, dist, fine, mesh] = ['', '.far', '.near', '.mesh'].map((x) => join(OUT, 'p', `${c.id}${x}.bin.gz`)); if (![f, dist, fine, mesh].every(existsSync)) continue; const headOf = (x) => { const b = gunzipSync(readFileSync(x)); return JSON.parse(b.toString('utf8', 4, 4 + b.readUInt32LE(0))); }, h = headOf(mesh), light = headOf(f), far = headOf(dist); near[0] = Math.max(near[0], h.vertices); near[1] = Math.max(near[1], h.indices); near[2] = Math.max(near[2], h.face?.vertices ?? 0); const m = readPack(join(WORK, 'people', c.id, 'mesh.bin'));
+    people.push({ id: c.id, gender: c.g, role: c.role, label: c.label, wear: c.wear, outfits: (c.outfits ?? [{}]).map((o) => ({ ...c.base, ...o })), tints: m.tints, hair: !!m.hair, bags: c.bags ?? [], height: c.h ?? [0.96, 1.04], pace: c.pace ?? 1, runner: c.runner || undefined, player: c.player ?? true, zone: c.zone, mesh: [light.vertices, light.indices], far: [far.vertices, far.indices], farBytes: statSync(dist).size, bytes: statSync(f).size, nearBytes: statSync(fine).size + statSync(mesh).size });
   }
-  writeFileSync(join(OUT, 'people.json'), JSON.stringify({ near, people })); console.log(`people.json: ${people.length} people, near versions up to ${near}, light set ${(people.reduce((a, p) => a + p.bytes, 0) / 1e6).toFixed(1)} MB`);
+  const mb = (k) => (people.reduce((a, p) => a + p[k], 0) / 1e6).toFixed(1); writeFileSync(join(OUT, 'people.json'), JSON.stringify({ near, people })); console.log(`people.json: ${people.length} people, near versions up to ${near}, distant ${mb('farBytes')}, light ${mb('bytes')}, near ${mb('nearBytes')} MB`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--bags')) { await bags(); process.exit(0); } if (process.argv.includes('--manifest')) { manifest(); process.exit(0); }
-  const a = process.argv.slice(2), j = a.indexOf('--jobs'); let jobs = Math.min(8, cpus().length); if (j >= 0) { jobs = +a[j + 1]; a.splice(j, 2); }
+  const a = process.argv.slice(2), alone = a.indexOf('--mesh'); if (alone >= 0) a.splice(alone, 1); const j = a.indexOf('--jobs'); let jobs = Math.min(8, cpus().length); if (j >= 0) { jobs = +a[j + 1]; a.splice(j, 2); }
   const opt = (k) => { const i = a.indexOf(k); return i < 0 ? null : a.splice(i, 2)[1]; }, sets = opt('--try'), out = opt('--out');
   const ids = a.length ? a : readdirSync(join(WORK, 'people')).filter((d) => existsSync(join(WORK, 'people', d, 'mesh.bin'))), q = [...ids];
-  await Promise.all(Array.from({ length: jobs }, async () => { for (let id; (id = q.shift()); ) await (sets ? person(id, [JSON.parse(sets)], out) : person(id)); })); if (!sets) manifest();
+  await Promise.all(Array.from({ length: jobs }, async () => { for (let id; (id = q.shift()); ) await (sets ? person(id, [JSON.parse(sets)], out) : alone >= 0 ? person(id, [], undefined, true) : person(id)); })); if (!sets) manifest();
 }

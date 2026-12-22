@@ -165,16 +165,16 @@ def loop_of(tv, P):
 
 
 def fit_neck(H, hv, hd, B, bv):
-    """Move the lower rim of a foreign head onto this body's collar, fading out up the neck; tuck it 1.5 mm under the cloth."""
+    """Move the lower rim of a foreign head onto this body's collar, fading out up the neck."""
     lh, _ = loop_of(hd, H); lb, _ = loop_of(bv, B)
     ph, pb = H[lh], B[lb]; pb = np.concatenate([pb, pb[:1]]); c = pb[:-1].mean(0)
     seg = np.concatenate([pb[i] + (pb[i + 1] - pb[i]) * np.linspace(0, 1, 24, endpoint=False)[:, None] for i in range(len(pb) - 1)])
     ang = lambda p: np.arctan2(p[:, 0] - c[0], p[:, 2] - c[2])
     sa, ha = ang(seg), ang(ph); d = np.abs(np.angle(np.exp(1j * (ha[:, None] - sa[None])))); tgt = seg[np.argmin(d, 1)]
-    inward = (c - tgt) * np.array([1, 0, 1]); inward /= np.linalg.norm(inward, axis=1)[:, None] + 1e-9; tgt = tgt + inward * 0.0015 + np.array([0, -0.0015, 0])
+    inward = (c - tgt) * np.array([1, 0, 1]); inward /= np.linalg.norm(inward, axis=1)[:, None] + 1e-9; tgt = tgt + inward * 0.0003 + np.array([0, -0.0003, 0])
     disp = tgt - ph; ids = np.unique(hv); D = np.linalg.norm(H[ids][:, None] - ph[None], axis=2); w = 1 / (D ** 3 + 1e-9); u = (w[..., None] * disp[None]).sum(1) / w.sum(1)[:, None]
     f = np.clip(1 - D.min(1) / 0.075, 0, 1); f = f * f * (3 - 2 * f); out = H.copy(); out[ids] += u * f[:, None]
-    print(f'   neck: rim moved {np.linalg.norm(disp, axis=1).mean() * 1000:.1f} mm mean, {np.linalg.norm(disp, axis=1).max() * 1000:.1f} max'); return out, seg, c, np.repeat(lb, 24)
+    print(f'   neck: rim moved {np.linalg.norm(disp, axis=1).mean() * 1000:.1f} mm mean, {np.linalg.norm(disp, axis=1).max() * 1000:.1f} max'); return out, seg, c, (np.repeat(lb, 24), np.repeat(np.roll(lb, -1), 24), np.tile(np.linspace(0, 1, 24, endpoint=False), len(lb)))
 
 
 def tone_match(color, mask, src_stats, dst_stats):
@@ -190,6 +190,21 @@ def natural_skin(maps, masks, ref):
     for key, m in masks.items():
         L = lab(maps[key]); x, y = L[..., 1].copy(), L[..., 2].copy(); L[..., 1] = (x * np.cos(dh) - y * np.sin(dh)) * k; L[..., 2] = (x * np.sin(dh) + y * np.cos(dh)) * k; o = cv2.cvtColor(L, cv2.COLOR_LAB2RGB) * 255; m = m[..., None]; maps[key] = np.clip(maps[key] * (1 - m) + o * m, 0, 255).astype(np.uint8)
     return float(c), float(np.rad2deg(h))
+
+
+def bare_rim(maps, head, hsk, rim, reach=0.03):
+    """Somebody else's head brings the edge of its own collar along: the last centimetres above the seam become skin like the neck above them."""
+    S = 2048; loop, inv = loop_of(head['tv'], head['P']); own = np.isin(head['lab'], np.unique(head['lab'][np.isin(inv[head['tv']], inv[loop]).any(1)])); pos = raster_attr(head['uv'][own], head['P'][head['tv'][own]], S); on = raster(head['uv'][own] * S).astype(bool); k = np.nonzero(on & (pos[..., 1] < rim[:, 1].max() + reach) & (pos[..., 1] > rim[:, 1].min() - reach)); q = pos[k]; d = np.full(len(q), 9.0)
+    for i in range(0, len(rim), 3): d = np.minimum(d, np.linalg.norm(q - rim[i], axis=1))
+    D = np.full((S, S), 9.0); D[k] = d; near = D < reach; bad = near & (hsk < 0.8); n = int(bad.sum())
+    if n < 60: return
+    bad = cv2.dilate(bad.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool) & (D < reach * 1.3); good = on & (hsk > 0.92) & ~bad & (pos[..., 1] < rim[:, 1].max() + 0.09); good = cv2.erode(good.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+    a = cv2.GaussianBlur((bad | ~on).astype(np.float32), (0, 0), 3.0) * 2; a = np.where(bad, 1, np.clip(a - 0.4, 0, 1) * near * on)[..., None]
+    for m in ('color', 'normal', 'specular'):
+        im = maps['head_' + m]
+        if im is None: continue
+        f = cv2.GaussianBlur(nearest_fill(im, good).astype(np.float32), (0, 0), 14); maps['head_' + m] = np.clip(im * (1 - a) + f * a + 0.5, 0, 255).astype(np.uint8)
+    hsk[bad] = 1; print(f'   collar on the neck painted over: {n} texels')
 
 
 def match_seam(maps, body, head, bsk, hsk, rim, c):
@@ -255,6 +270,45 @@ def coils(pos, cell):
     return run(pos.astype(np.float64), cell)
 
 
+def bare(body, bsk, loop, inv):
+    """How much of the edge of this body is skin (a low neckline), and the way its surface continues from there: for each vertex of the rim."""
+    ring = inv[loop]; at = {int(r): i for i, r in enumerate(ring)}; nxt = {int(a): int(b) for a, b in zip(ring, np.roll(ring, -1))}; w = inv[body['tv']]; go, sk, n = np.zeros((len(ring), 3)), np.zeros(len(ring)), np.zeros(len(ring)); X = body['P'][body['tv']]; uv = np.clip((body['uv'].mean(1) * bsk.shape[0]).astype(int), 0, bsk.shape[0] - 1)
+    for t in range(len(w)):
+        for k in range(3):
+            if nxt.get(int(w[t, k])) != int(w[t, (k + 1) % 3]): continue
+            a, b, c = X[t, k], X[t, (k + 1) % 3], X[t, (k + 2) % 3]; e = (b - a) / (np.linalg.norm(b - a) + 1e-9); m = c - (a + b) / 2; m = m - e * (m @ e); m /= np.linalg.norm(m) + 1e-9
+            for q in (k, (k + 1) % 3): i = at[int(w[t, q])]; go[i] += m; sk[i] += bsk[uv[t, 1], uv[t, 0]]; n[i] += 1
+    return go / (np.linalg.norm(go, axis=1)[:, None] + 1e-9), sk / np.maximum(n, 1)
+
+
+def seam(v, loop, inv, tv, rim, way, skin, body, bsk, reach=0.02, sink=0.003):
+    """The neck gets the corners of the collar it meets (where one edge has a corner and the other has not, a crack opens at the shoulder), and where skin meets skin two centimetres more
+    of it continue just under the chest. rim: 24 points along each edge of the body's loop. Returns the neck and that strip, corner by corner."""
+    from scipy.spatial import cKDTree
+    ring = inv[loop]; nxt = dict(zip(ring.tolist(), np.roll(ring, -1).tolist())); w = inv[tv].reshape(-1, 3); E = [(3 * t + k, 3 * t + (k + 1) % 3) for t in range(len(w)) for k in range(3) if nxt.get(int(w[t, k])) == int(w[t, (k + 1) % 3])]; near = cKDTree(rim); n = len(rim) // 24
+    g = {k: list(x) for k, x in v.items()}; T = np.arange(len(tv)).reshape(-1, 3).tolist(); last = {t: [t] for t in range(len(T))}; edges = []
+    for A, B in E:
+        ia, ib = near.query(g['pos'][A])[1], near.query(g['pos'][B])[1]; ua, ub = ia / 24, ib / 24; d = (ub - ua + n / 2) % n - n / 2; s = 1 if d > 0 else -1; k = np.floor(ua * s + 0.06) + 1; cut = []
+        while k < ua * s + abs(d) - 0.06: cut.append(int(k)); k += 1
+        prev = A; oa, ob = g['pos'][A] - rim[ia], g['pos'][B] - rim[ib]
+        for c in cut:
+            f = (c - ua * s) / abs(d); m = len(g['pos']); x = rim[(c * s) % n * 24] + oa * (1 - f) + ob * f
+            for q in g: g[q].append(x if q == 'pos' else g[q][A] if np.ndim(g[q][A]) == 0 else g[q][A] * (1 - f) + g[q][B] * f)
+            g['nrm'][m] = g['nrm'][m] / (np.linalg.norm(g['nrm'][m]) + 1e-12); fam = last[A // 3]; t = next(t for t in fam if any(T[t][j] == prev and T[t][(j + 1) % 3] == B for j in range(3))); j = next(j for j in range(3) if T[t][j] == prev); C = T[t][(j + 2) % 3]
+            T[t] = [m, B, C]; fam.append(len(T)); T.append([prev, m, C]); edges.append((prev, m)); prev = m
+        edges.append((prev, B))
+    a = {k: np.array(x) for k, x in g.items()}; ix = np.array(T).reshape(-1); neck = {k: x[ix] for k, x in a.items()}
+    uv = np.clip((body['uv'].mean(1) * bsk.shape[0]).astype(int), 0, bsk.shape[0] - 1); S = body['P'][body['tv'][bsk[uv[:, 1], uv[:, 0]] > 0.5]]; N = np.cross(S[:, 1] - S[:, 0], S[:, 2] - S[:, 0]); N /= np.linalg.norm(N, axis=1)[:, None] + 1e-12; h = np.array([(x, y, 6 - x - y) for x in range(7) for y in range(7 - x)]) / 6; cloud = (h @ S).reshape(-1, 3); own = np.repeat(np.arange(len(S)), len(h)); tree = cKDTree(cloud) if len(cloud) else None
+    def tip(q): x = a['pos'][q]; i = near.query(x)[1]; y = x + way[i] * reach; e, k = tree.query(y); m = N[own[k]]; return y - m * ((y - cloud[k]) @ m) - m * sink, skin[i] > 0.5 and e < 0.009
+    ids, pos, und = [], [], []
+    for A, B in edges if tree is not None else []:
+        (x, sa), (y, sb) = tip(A), tip(B)
+        if not (sa and sb): continue
+        for q, z, u in ((B, a['pos'][B], 0), (A, a['pos'][A], 0), (A, x, 1), (B, a['pos'][B], 0), (A, x, 1), (B, y, 1)): ids.append(q); pos.append(z); und.append(u)
+    if not ids: return neck, None
+    o = {k: x[ids] for k, x in a.items()}; o['pos'] = np.array(pos); o['under'] = np.array(und, float); return neck, o
+
+
 def refine(vt, tri, grp, budget):
     """Round off coarse silhouettes: split the edges whose chord misses the smooth surface by most, new points on the arc between the two normals."""
     for _ in range(2):
@@ -318,6 +372,15 @@ def lifted(lin, d, lum, stored):
 def figure(P, N, W, q, h):
     """Heavier or slighter: metres outwards (all, chest, belly, hips, arms, legs, neck) at the places where people differ.  h: height of the person."""
     k = np.round(P * 5000).astype(np.int64); _, inv = np.unique(k, axis=0, return_inverse=True); inv = inv.ravel(); sn = np.zeros((inv.max() + 1, 3)); np.add.at(sn, inv, N); sn /= np.linalg.norm(sn, axis=1)[:, None] + 1e-9; n = sn[inv]
+    # collars, plackets and lapels are thin and have two faces: both have to go the way the outer one goes, or a slimmer body turns them inside out
+    from scipy.spatial import cKDTree
+    U = np.zeros((inv.max() + 1, 3)); U[inv] = P; tw = np.zeros(len(U)); tw[inv] = sum(W[:, BI[x]] for x in ('Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck')); t = np.nonzero(tw > 0.5)[0]; yb = np.clip((U[t, 1] / 0.04).astype(int), 0, 60); z0 = np.bincount(yb, U[t, 2], 61) / np.maximum(1, np.bincount(yb, minlength=61)); r = np.stack([U[t, 0], 0 * yb, U[t, 2] - z0[yb]], 1); r /= np.linalg.norm(r, axis=1)[:, None] + 1e-9
+    tree = cKDTree(U[t]); close = tree.query_ball_point(U[t], 0.022); near = tree.query_ball_point(U[t], 0.009); m = sn.copy()
+    for i, (c, e) in enumerate(zip(close, near)):
+        if not (sn[t[e]] @ sn[t[i]] < -0.3).any(): continue
+        g_ = np.maximum(0, sn[t[c]] @ r[i]) ** 2; v = (sn[t[c]] * g_[:, None]).sum(0); l = np.linalg.norm(v)
+        if l > 1e-3: m[t[i]] = v / l
+    n = m[inv]
     w = lambda *b: sum(W[:, BI[x]] for x in b); y = P[:, 1] / h; bell = lambda c, lo, hi: np.exp(-((y - c) / np.where(y < c, lo, hi)) ** 2); flat = np.array([1, 0.15, 1.0])
     torso = w('Pelvis', 'Spine', 'Spine1', 'Spine2') + 0.5 * w('L Thigh', 'R Thigh'); g = lambda s: q.get(s, 0.0)
     a = g('all') * (w('Pelvis', 'Spine1') + 1.1 * w('Spine') + 0.7 * w('Spine2') + 0.55 * w('L UpperArm', 'R UpperArm') + 0.75 * w('L Thigh', 'R Thigh') + 0.35 * w('L Calf', 'R Calf') + 0.25 * w('L Forearm', 'R Forearm') + 0.3 * w('Neck'))
@@ -393,6 +456,7 @@ def build(p, debug=True):
         d = np.sqrt((((sub - m2) / [30, 13, 13]) ** 2).sum(-1)); bsk[y0:y1, x0:x1] = np.maximum(bsk[y0:y1, x0:x1], np.clip((1.5 - d) * 2, 0, 1))
     bsk = cv2.morphologyEx(bsk, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)); bsk[hands] = 1; bsk = cv2.GaussianBlur(bsk, (0, 0), 1.0)
     hsk = head_skin(maps['head_color'], p.get('headSkin'))
+    if rim is not None: bare_rim(maps, head, hsk, rim)
     if 'face' in p:   # shift the face's skin in Lab (dL, da, db) and multiply its colourfulness
         L = lab(maps['head_color']); dL, da, db, sat = p['face']; o = L.copy(); o[..., 0] += dL; o[..., 1] = o[..., 1] * sat + da; o[..., 2] = o[..., 2] * sat + db; o = cv2.cvtColor(o, cv2.COLOR_LAB2RGB) * 255; m_ = hsk[..., None]
         maps['head_color'] = np.clip(maps['head_color'] * (1 - m_) + o * m_, 0, 255).astype(np.uint8)
@@ -523,22 +587,38 @@ def build(p, debug=True):
         if qi == 1 and rim is not None:   # foreign head: share the collar's normals so the seam does not catch the light
             nb_ = np.zeros((len(Bm['pos']), 3)); bk = part(Bm, 'body'); np.add.at(nb_, Bm['tri_v'][bk].ravel(), Bm['nrm'][bk].reshape(-1, 3)); x = q['P'][tv]; d = np.full(len(x), 9.0); at = np.zeros(len(x), int)
             for i in range(0, len(rim), 4): e_ = np.linalg.norm(x - rim[i], axis=1); k = e_ < d; d[k] = e_[k]; at[k] = i
-            t = np.clip(1 - d / 0.03, 0, 1)[:, None]; t = t * t * (3 - 2 * t); rn = nb_[rim_n[at]]; rn /= np.linalg.norm(rn, axis=1)[:, None] + 1e-9; nr = nr * (1 - t) + rn * t; nr /= np.linalg.norm(nr, axis=1)[:, None] + 1e-12
+            nb_ /= np.linalg.norm(nb_, axis=1)[:, None] + 1e-9; ra, rb_, rf = rim_n
+            way, bald = bare(body, bsk, *loop_of(body['tv'], body['P'])); way, bald = (way[np.repeat(np.arange(len(way)), 24)] * (1 - rf)[:, None] + np.roll(way, -1, 0)[np.repeat(np.arange(len(way)), 24)] * rf[:, None]), np.repeat(bald, 24) * (1 - rf) + np.repeat(np.roll(bald, -1), 24) * rf
+            t = np.clip(1 - d / 0.03, 0, 1)[:, None] * (bald[at][:, None] > 0.5); t = t * t * (3 - 2 * t); rn = nb_[ra[at]] * (1 - rf[at])[:, None] + nb_[rb_[at]] * rf[at][:, None]; rn /= np.linalg.norm(rn, axis=1)[:, None] + 1e-9; nr = nr * (1 - t) + rn * t; nr /= np.linalg.norm(nr, axis=1)[:, None] + 1e-12
         if qi == 2:   # cut-out strands are lit like the volume of hair they belong to, not like flat strips of paper
             x = q['P'][tv]; e_ = c + np.array([0, 0.02, -0.075]); d = x - np.stack([np.full(len(x), e_[0]), np.minimum(e_[1], x[:, 1] - 0.005), np.full(len(x), e_[2])], 1); d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9
             f = np.where((nr * d).sum(1) < 0, -1.0, 1.0)[:, None]; k = np.repeat(q['kind'], 3)[:, None] != KIND['lash']; b = nr * f * 0.35 + d * 0.65; nr = np.where(k, b / np.linalg.norm(b, axis=1)[:, None], nr)
-        V.append(dict(pos=q['P'][tv], nrm=nr, uv=uv, W=Wr[tv], slot=np.repeat(q['slot'], 3), kind=np.repeat(q['kind'], 3), grp=np.full(len(tv), 1 if qi == 2 else 0), face=acts[tv] if qi > 0 else np.zeros((len(tv), acts.shape[1]))))
+        V.append(dict(pos=q['P'][tv], nrm=nr, uv=uv, W=Wr[tv], slot=np.repeat(q['slot'], 3), kind=np.repeat(q['kind'], 3), grp=np.full(len(tv), 1 if qi == 2 else 0), face=acts[tv] if qi > 0 else np.zeros((len(tv), acts.shape[1])), under=np.zeros(len(tv))))
+        if qi == 1 and rim is not None:
+            from scipy.spatial import cKDTree
+            tree = cKDTree(V[0]['pos']); wl = np.array([V[0]['W'][k].mean(0) if k else np.zeros(len(BONES)) for k in tree.query_ball_point(rim[::24], 2e-5)]); f = np.tile(np.arange(24) / 24, len(wl))[:, None]; wl = np.repeat(wl, 24, 0) * (1 - f) + np.repeat(np.roll(wl, -1, 0), 24, 0) * f
+            d, i = cKDTree(rim).query(V[-1]['pos']); t = np.clip(1 - d / 0.05, 0, 1)[:, None]; t = np.where(d[:, None] < 0.002, 1, t * t * (3 - 2 * t)) * (wl[i].sum(1)[:, None] > 0.5); V[-1]['W'] = V[-1]['W'] * (1 - t) + wl[i] * t
+            V[-1], t_ = seam(V[-1], *loop_of(tv.reshape(-1, 3), q['P']), tv, rim, way, bald, body, bsk)
+            if t_ is not None: V.append(t_)
+            necks = sum(len(x['pos']) for x in V[1:])
     if plastic is not None:
-        gp, gn_, gt = glasses(p['glasses'], eyeL, eyeR, HP[np.unique(parts[1]['tv'])]); gt = gt.reshape(-1); W_ = np.zeros((len(gt), len(BONES))); W_[:, BI['Head']] = 1
-        V.append(dict(pos=gp[gt], nrm=gn_[gt], uv=np.repeat(plastic[None], len(gt), 0), W=W_, slot=np.full(len(gt), SLOT['accent']), kind=np.full(len(gt), KIND['glass']), grp=np.zeros(len(gt), int), face=np.zeros((len(gt), acts.shape[1]))))
+        hd = parts[1]['lab'] == np.bincount(parts[1]['lab']).argmax(); hv, hu = parts[1]['tv'][hd].ravel(), np.clip(parts[1]['auv'][hd].reshape(-1, 2) * A, 0, A - 1).astype(int); hn_ = np.zeros((len(HP), 2)); np.add.at(hn_, hv, np.stack([dat[hu[:, 1], hu[:, 0], 2], np.ones(len(hv))], 1)); hi_ = np.unique(hv); gp, gn_, gt = glasses(p['glasses'], eyeL, eyeR, HP[hi_], hn_[hi_, 0] / hn_[hi_, 1]); gt = gt.reshape(-1); W_ = np.zeros((len(gt), len(BONES))); W_[:, BI['Head']] = 1
+        V.append(dict(pos=gp[gt], nrm=gn_[gt], uv=np.repeat(plastic[None], len(gt), 0), W=W_, slot=np.full(len(gt), SLOT['accent']), kind=np.full(len(gt), KIND['glass']), grp=np.zeros(len(gt), int), face=np.zeros((len(gt), acts.shape[1])), under=np.zeros(len(gt))))
     cat = {k: np.concatenate([v[k] for v in V]) for k in V[0]}
-    if p.get('build'): cat['pos'] = figure(cat['pos'], cat['nrm'], cat['W'], p['build'], 1.80 if g == 'm' else 1.74)
+    if p.get('build'):
+        was = cat['pos']; cat['pos'] = figure(was, cat['nrm'], cat['W'], p['build'], 1.80 if g == 'm' else 1.74)
+        if rim is not None:   # the neck goes where the collar goes
+            from scipy.spatial import cKDTree
+            n0 = len(V[0]['pos']); go = cat['pos'] - was; tree = cKDTree(was[:n0]); c_ = np.array([go[:n0][k].mean(0) if k else np.zeros(3) for k in tree.query_ball_point(rim[::24], 2e-5)]); f = np.tile(np.arange(24) / 24, len(c_))[:, None]; along = np.repeat(c_, 24, 0) * (1 - f) + np.repeat(np.roll(c_, -1, 0), 24, 0) * f
+            nk = slice(n0, n0 + necks); d, i = cKDTree(rim).query(was[nk]); t = np.clip(1 - d / 0.045, 0, 1)[:, None]; t = np.where(d[:, None] < 0.004, 1, t * t * (3 - 2 * t)); cat['pos'][nk] = was[nk] + go[nk] * (1 - t) + along[i] * t
     key = np.concatenate([np.round(cat['pos'] * 50000), np.round(cat['nrm'] * 200), np.round(cat['uv'] * 8192), cat['slot'][:, None], cat['kind'][:, None], cat['grp'][:, None]], 1).astype(np.int64)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); vt = {k: v[first] for k, v in cat.items()}; tri = inv.reshape(-1, 3)
     grp = vt['grp'][tri[:, 0]]; P = vt['pos']; bad = (tri[:, 0] == tri[:, 1]) | (tri[:, 1] == tri[:, 2]) | (tri[:, 0] == tri[:, 2]); tri = tri[~bad]; grp = grp[~bad]
     n0 = int((grp == 0).sum()); vt, tri, grp = refine(vt, tri, grp, p.get('refine', max(0, 9300 - n0))); P = vt['pos']
     ao = ao_bake(P, vt['nrm'], P[tri], np.where(grp == 1, 0.55, 1.0)); cards = vt['grp'] == 1
     if cards.any(): ao[cards] = np.maximum(ao[cards], ao_bake(P[cards], -vt['nrm'][cards], P[tri], np.where(grp == 1, 0.55, 1.0)))
+    u_ = vt['under'] > 0
+    if u_.any(): from scipy.spatial import cKDTree; ao[u_] = np.maximum(ao[u_], 0.9 * ao[~u_ & (vt['grp'] == 0)][cKDTree(P[~u_ & (vt['grp'] == 0)]).query(P[u_] + vt['nrm'][u_] * 0.004)[1]])   # as light as the skin around it: it is there to be seen through a crack
     o = np.argsort(-vt['W'], axis=1)[:, :4]; w = np.take_along_axis(vt['W'], o, 1); w /= w.sum(1)[:, None]; wi = np.floor(w * 255 + 0.5).astype(int); wi[:, 0] += 255 - wi.sum(1)
     save_pack(os.path.join(out, 'mesh.bin'), {'id': pid, 'gender': g, 'tints': tints, 'bones': BONES, 'hair': len(parts) > 2, 'texels': scale, 'faces': [n for n, _ in FACE]},
               {'pos': P.astype('<f4'), 'nrm': vt['nrm'].astype('<f4'), 'uv': vt['uv'].astype('<f4'), 'joints': o.astype('u1'), 'weights': wi.astype('u1'), 'ao': np.clip(ao * 255, 0, 255).astype('u1'),

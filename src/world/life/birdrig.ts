@@ -1,8 +1,8 @@
 import type { ModelMeta } from './data.ts';
-import { cos, cosOf, sin } from './num.ts';
+import { clamp, cos, cosOf, sin } from './num.ts';
 import { euler, Limb, mul, Rig, type Mat } from './rig.ts';
 
-export interface BirdMeta extends ModelMeta { /** pitch of the resting body, and how much further the neck is raised, degrees */ stand: [number, number]; semi: number; toe: number; /** width of the resting tail, 1 = open fan */ folded: number; belly: number; /** how far the closed tail is raised to touch the wing tips on it, radians */ lay: number }
+export interface BirdMeta extends ModelMeta { /** pitch of the resting body, and how much further the neck is raised, degrees */ stand: [number, number]; semi: number; toe: number; /** from its joint to its end */ tail: number; /** width of the resting tail, 1 = open fan */ folded: number; belly: number; /** how far the closed tail is raised to touch the wing tips on it, radians */ lay: number }
 
 /** Channels of a bird. Metres and radians in its own frame: X left, Y up, Z ahead; only the yaw of the world is outside of it. */
 export const B = {
@@ -29,8 +29,13 @@ export class BirdRig extends Rig {
   private reachGround(): void {
     const q = new Float32Array(BIRD_CHANNELS); this.rest(q); let best = 9; for (let p = 0.35; p > -1.0; p -= 0.03) for (let h = 0.62; h < 1.0; h += 0.06) { q[B.Y] = this.tall * h; q[B.P] = p; q[B.NP] = p - 0.55; q[B.HP] = Math.max(-1.45, p - 0.95); this.solve(q); const y = this.P[49], z = this.P[50], e = Math.abs(y) + Math.max(0, 0.02 - z) + Math.max(0, this.strain - 0.985) * 3 + Math.abs(p + 0.25) * 0.004 + Math.abs(h - 0.86) * 0.01; if (e < best) { best = e; this.peckP = p; this.peckY = this.tall * h; } }
   }
-  /** Standing at ease. */
-  rest(q: Float32Array): Float32Array { q.fill(0); q[B.Y] = this.tall; q[B.P] = this.pitch; q[B.NP] = this.pitch + this.neck; q[B.TS] = this.m.folded; q[B.TP] = -this.m.lay; q[B.LEGS] = 1; q[B.SPAN] = 1; for (const [f, s] of [[B.LF, 1], [B.RF, -1]]) { q[f] = this.track * s; q[f + 2] = 0.004; q[f + 4] = 0.12; } return q; }
+  /** Body and tail pitch as `keep` left them. */ okP = 0; okT = 0;
+  /** A bird on level ground holds its tail clear of it: first the tail is raised against the back, then the body leans forward. Y: height of the body above the ground. */
+  keep(P: number, Y: number, T: number): void {
+    const j = this.j, L = this.m.tail; for (let i = 0; i < 6; i++) { const a = Math.asin(clamp((Y + j[10] * cos(P) + j[11] * sin(P) - 0.006) / L, -1, 1)); if (P + T <= a) break; T = Math.min(T, Math.max(-0.3, a - P)); const over = P + T - a; if (over < 1e-3) break; P -= over * 0.6; } this.okP = P; this.okT = T;
+  }
+  /** Standing at ease on the ground. */
+  rest(q: Float32Array): Float32Array { q.fill(0); this.keep(this.pitch, this.tall, -this.m.lay); q[B.Y] = this.tall; q[B.P] = this.okP; q[B.NP] = this.pitch + this.neck; q[B.TS] = this.m.folded; q[B.TP] = this.okT; q[B.LEGS] = 1; q[B.SPAN] = 1; for (const [f, s] of [[B.LF, 1], [B.RF, -1]]) { q[f] = this.track * s; q[f + 2] = 0.004; q[f + 4] = 0.12; } return q; }
   /** Tip of the bill after `solve`. */
   bill(o: Float64Array): Float64Array { return this.joint(16, o); }
 

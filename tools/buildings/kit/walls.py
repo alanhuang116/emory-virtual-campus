@@ -35,7 +35,7 @@ class Facade:
     def __init__(self, run, i, a, b, u0):
         self.run, self.b, self.i, self.u0 = run, run.b, i, float(u0); self.a, self.e = np.asarray(a, float), np.asarray(b, float); d = self.e - self.a
         self.L = float(np.hypot(*d)); self.dir = d / self.L; self.out = np.array([self.dir[1], -self.dir[0]]); self.rot = float(np.degrees(np.arctan2(d[1], d[0])))
-        self.ops = []; self._zones = []; self.outline = None; self.lines = []; self.marks = []; self.skip = False; self.z0 = self.z1 = 0.0; self.ease = [None, None]  # ease: neighbours with which the start and end corner is rounded off
+        self.uv0 = run.uv0; self.uvk = run.uvk; self.ops = []; self._zones = []; self.outline = None; self.lines = []; self.marks = []; self.skip = False; self.z0 = self.z1 = 0.0; self.ease = [None, None]  # ease: neighbours with which the start and end corner is rounded off
 
     # ------------------------------------------------------------ placing things
     def on(self, u=0.0, z=0.0, y=0.0):
@@ -137,7 +137,7 @@ class Facade:
             m = (a + c) / 2; r = self._ease_at(m, 0); mat, tint = self._mat_at(m, 0)
             if not r: continue
             A, B = q - g.dir * r, q + self.dir * r; N = np.array([[*g.out, 0], [*self.out, 0], [*self.out, 0], [*g.out, 0]])
-            with self.b.at(uv=(self.u0, 0)) as p: p.emit([(*A, a), (*B, a), (*B, c), (*A, c)], [[0, 1, 2], [0, 2, 3]], N, [(-r * .7, a), (r * .7, a), (r * .7, c), (-r * .7, c)], mat, tint, lod=FINE)
+            with self.b.at(uv=(self.uv0 + [self.u0, 0]) * self.uvk) as p: p.emit([(*A, a), (*B, a), (*B, c), (*A, c)], [[0, 1, 2], [0, 2, 3]], N, np.array([(-r * .7, a), (r * .7, a), (r * .7, c), (-r * .7, c)]) * self.uvk, mat, tint, lod=FINE)
 
     def surface(self, l, only=None, soft=False):
         """Cells of the wall at level l: yields (points (u, z), triangles, material, tint). soft: leave room for eased corners and arrises."""
@@ -185,7 +185,7 @@ class Facade:
         _LABEL.append(f"wall surface '{self.run.name.split('-')[0]}'")
         if l == 0: self._arrises(); self._corner_strip() if self.ease[0] is not None else None
         with self.on() as p:
-            for P, T, mat, tint in self.surface(l, soft=l == 0): p.emit(np.c_[P[:, 0], np.zeros(len(P)), P[:, 1]], T, np.broadcast_to([0, -1.0, 0], (len(P), 3)), P, mat, tint, lod=(l,))
+            for P, T, mat, tint in self.surface(l, soft=l == 0): p.emit(np.c_[P[:, 0], np.zeros(len(P)), P[:, 1]], T, np.broadcast_to([0, -1.0, 0], (len(P), 3)), (P + self.uv0) * self.uvk, mat, tint, lod=(l,))
             if self.run.thick and self.run.inner:
                 for P, T, mat, tint in self.surface(l): p.emit(np.c_[P[:, 0], np.full(len(P), self.run.thick), P[:, 1]], T[:, ::-1], np.broadcast_to([0, 1.0, 0], (len(P), 3)), P * [-1, 1], self.run.inner, tint, lod=(l,))
             for o in self.ops:
@@ -216,8 +216,8 @@ class Facade:
 class Walls:
     """A run of walls along a plan path, counter-clockwise round the building. Made by b.walls()."""
 
-    def __init__(self, b, path, z1, z0=None, mat="marble_white", *, closed=True, name=None, tint=None, thick=0.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL):
-        pts = np.asarray(path, float); pts = pts[:-1] if closed and np.linalg.norm(pts[0] - pts[-1]) < 1e-6 else pts
+    def __init__(self, b, path, z1, z0=None, mat="marble_white", *, closed=True, name=None, tint=None, thick=0.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL, uv0=(0, 0), uvk=(1, 1)):
+        self.uv0 = np.asarray(uv0, float); self.uvk = np.asarray(uvk, float); pts = np.asarray(path, float); pts = pts[:-1] if closed and np.linalg.norm(pts[0] - pts[-1]) < 1e-6 else pts
         if closed and (np.roll(pts[:, 1], -1) * pts[:, 0] - np.roll(pts[:, 0], -1) * pts[:, 1]).sum() < 0: raise ValueError(f"walls '{name}': go round the building counter-clockwise")
         self.b, self.pts, self.closed, self.mat, self.tint, self.thick, self.inner, self.shadow, self.collide, self.levels = b, pts, closed, mat, tint, thick, inner, shadow, collide, lod
         self.name = name or f"walls{len(b._walls)}"; self._zones = []; self.lines = []; self._bands = []; m = len(pts) if closed else len(pts) - 1; u = 0.0; self.sides = []

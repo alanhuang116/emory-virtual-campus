@@ -1,9 +1,9 @@
 """Cox Bridge: Asbury Circle in front of Cox Hall, a brick plaza over the ravine. Way 224613291. x along the deck from the south-east end, y toward the ravine (south-west), deck top at -2.20.
 
-MEASURED in the lidar of 2018: deck height, coping of the balustrade (1.10 above the deck, its middle at y = 5.70), south-east planter, plaza edge toward Cox Hall, the bank.
+MEASURED in the lidar of 2018: deck height, coping of the balustrade (1.10 above the deck, its middle at y = 5.70), south-east planter, the bank. From pictures of August 2025: the edge toward Cox Hall.
 SEEN on photographs (.cache/ref/centre/coxhall 015, 018, 019, 027): octagonal planters, granite base wall, cast star panels 2 - 6 - 6 - 2, dark granite piers with lamp posts.
 GUESSED: the arch side below the cornice, after Hornbostel's sister bridges of 1915-1920 (nobody publishes a picture of it); see the notes.
-Everything north-east of the line NE (sunken walk, its wall and railing, ramp, steps) belongs to Cox Hall."""
+Everything north-east of the line NE (sunken court, its wall with coping and railing, canopy, ramp, steps) belongs to Cox Hall."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _bridges import *
@@ -14,9 +14,10 @@ Z = -2.20                                                     # the plaza
 B, W, S0 = 2.87, .92, -7.45                                   # one panel, one pier, start of the first panel (at the planter); panels 2 - 6 - 6 - 2
 PIERS = [S0 + 2 * B, S0 + 8 * B + W, S0 + 14 * B + 2 * W]; END = S0 + 16 * B + 3 * W; CEN = PIERS[1] + W / 2
 Y, YI, YO = 5.70, 5.38, 6.02                                  # middle, inner and outer face of the base wall
-NE = lambda s: -6.65 - .1205 * s                              # edge toward the sunken walk of Cox Hall
-WELL = [(19.235, NE(19.235)), (19.27, -4.80), (22.32, -4.83), (22.28, NE(22.28))]     # Cox Hall's stair down to the sunken walk (photographs 001, 011, 015)
-RING = [(-1.2, 5.6), (-1.2, -4.9), (-7.0, -4.9), (-7.0, NE(-7.0)), *WELL, (22.5, NE(22.5)), (23.49, -13.04), (29.6, -13.04), (29.6, -2.6), (32.5, -1.6), (45.8, 4.7), (45.8, 5.6)]
+NE = lambda s: -5.626 - .00887 * s                            # edge toward the sunken court of Cox Hall, rebuilt for August 2025 parallel to the hall (line agreed with its modeller: campus (64.74, 163.17) to (80.31, 142.01))
+TOWER = lambda s: -6.65 - .1205 * s                           # edge beside the clock tower
+WELL = [(19.262, NE(19.262)), (19.27, -4.80), (22.32, -4.83), (22.28, TOWER(22.28))]  # Cox Hall's stair down to the sunken walk (photographs 001, 011, 015)
+RING = [(-1.2, 5.6), (-1.2, -4.9), (-7.0, -4.9), (-7.0, NE(-7.0)), *WELL, (22.5, TOWER(22.5)), (23.49, -13.04), (29.6, -13.04), (29.6, -2.6), (32.5, -1.6), (45.8, 4.7), (45.8, 5.6)]
 RIM = [(0, 1), (1, 2), (10, 11), (11, 12), (12, 13), (13, 14)]  # edges that meet the ground
 CREAM, GRANITE, DARK, CONC, WALL = "concrete_white", "granite_ashlar", "granite", "concrete_cast", "concrete_stained"
 
@@ -67,7 +68,7 @@ def build():
     for y in ys: b.box(3.2, 31.2, y - .19, y + .19, zb, Z - .35, "concrete_cast", skip="TLR", bevel=0, lod=MID)
     st = [CEN + k * B / 2 for k in range(-10, 11)]
     for x in st:
-        b.box(x - .15, x + .15, (-4.7 if 18.9 < x < 22.7 else -6.4) if x < 29 else -2.0, 5.3, Z - .68, Z - .35, "concrete_cast", skip="TLR", bevel=0, lod=FINE); bracket(b, x, 5.70, 6.30, Z - .85, .5, CONC)
+        b.box(x - .15, x + .15, (-5.4 if x < 18.9 else -4.7 if x < 22.7 else -6.4) if x < 29 else -2.0, 5.3, Z - .68, Z - .35, "concrete_cast", skip="TLR", bevel=0, lod=FINE); bracket(b, x, 5.70, 6.30, Z - .85, .5, CONC)
         on = x0 + .3 < x < x1 - .3; zt = float(back_height(back, x)) if on else None
         if on and zb - zt < .12: continue
         for i, y in enumerate(ys):
@@ -79,10 +80,13 @@ def build():
     # ------------------------------------------------------------ abutments and wing walls, at least 0.6 m into the bank
     def wall_y(s0, s1, y0, y1, zt, lod=ALL):
         s = np.linspace(s0, s1, max(2, int((s1 - s0) / 2)) + 1); g = np.array([min(b.ground(u, y1 + .3), b.ground(u, y1 + 1.0), b.ground(u, y0)) for u in s]) - .6; b.solid(prism_y([(s0, zt), *zip(s, np.minimum(g, zt - .3)), (s1, zt)], y0, y1), WALL, crease=20, lod=lod); return float(g.min())
-    wall_y(-2.4, 3.4, 5.3, F, Z - .30); wall_y(31.0, 45.2, 5.3, F, Z - .30)
-    for x, y0 in ((3.2, -7.0), (31.0, -1.5)):                  # the faces that close the bank under the deck
+    wall_y(-2.4, 3.46, 5.3, F, Z - .30); wall_y(31.0, 45.2, 5.3, F, Z - .30)
+    for x, y0 in ((3.2, -5.6), (31.0, -1.5)):                  # the faces that close the bank under the deck
         o = np.linspace(y0, 5.4, 8); g = np.array([min(b.ground(x + (.4 if x < 9 else -.4), v), b.ground(x, v)) for v in o]) - .6; b.solid(prism_x([(y0, Z - .35), *zip(o, np.minimum(g, Z - .6)), (5.4, Z - .35)], x - .2, x + .2), CONC, crease=20)
-    b.collide_box(-2.4, 3.4, 4.9, 6.0, -5.2, Z - .3); b.collide_box(31.0, 45.2, 4.9, 6.0, -6.3, Z - .3); b.collide_box(3.0, 3.4, -7, 5.4, -4.6, Z - .3); b.collide_box(30.8, 31.2, -1.5, 5.4, -6.2, Z - .3)
+    # toward the court, the stair and the tower the space under the plaza ends at a plain wall; its other side is Cox Hall's
+    path = np.array([(3.2, NE(3.2)), (7.5, NE(7.5)), (12, NE(12)), (15.5, NE(15.5)), (19.262, NE(19.262)), (19.27, -4.80), (22.32, -4.83), (22.28, TOWER(22.28)), (22.5, TOWER(22.5)), (23.49, -13.04), (29.6, -13.04)]); d = np.gradient(path, axis=0); inn = path + np.c_[-d[:, 1], d[:, 0]] / np.linalg.norm(d, axis=1)[:, None] * .6
+    g = np.minimum(np.minimum(b.ground(*path.T), b.ground(*inn.T)), Z - .5) - .5; b.grid(np.stack([np.c_[path, g], np.c_[path, np.full(len(path), Z - .35)]], 1), WALL, flip=True, lod=MID)
+    b.collide_box(-2.4, 3.4, 4.9, 6.0, -5.2, Z - .3); b.collide_box(31.0, 45.2, 4.9, 6.0, -6.3, Z - .3); b.collide_box(3.0, 3.4, -5.6, 5.4, -4.6, Z - .3); b.collide_box(30.8, 31.2, -1.5, 5.4, -6.2, Z - .3)
     for x in (x0, x1):
         for y in ys: b.collide_box(x - .5, x + 1.1, y - .25, y + .25, -7.5, -4.6) if x == x0 else b.collide_box(x - 1.1, x + .5, y - .25, y + .25, -7.5, -4.6)
 

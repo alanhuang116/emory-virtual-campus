@@ -47,6 +47,7 @@ export class Engine {
 
   constructor(host: HTMLElement, tier: QualityTier | 'auto' = 'auto') {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true, alpha: false }); const gl = this.renderer.getContext();
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking a program for its log makes the page wait for the graphics card
     const dbg = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     this.auto = tier === 'auto'; const q = { ...QUALITY[tier === 'auto' ? firstTier(this.gpu) : tier] };
     host.append(this.renderer.domElement); this.renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none'; this.renderer.domElement.tabIndex = -1;

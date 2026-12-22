@@ -1,6 +1,6 @@
-"""Walks from the foot of the steps to the nearest path of the map: the easiest way round trees, benches and corners, drawn as a slab on the terrain."""
+"""Walks from the foot of the steps to the nearest path of the map: the easiest way round trees, benches and corners. Only their outlines are kept (meta.paving): tools/ground paves them."""
 from __future__ import annotations
-import heapq
+import heapq, json, os
 import numpy as np, shapely
 from shapely.geometry import LineString, Polygon
 import foot
@@ -14,7 +14,7 @@ def route(g, start, out, reach=34.0, forbid=None):
     """Campus points of the easiest way from `start` (first metre along `out`) to paving; [] if it begins on paving, None if there is none."""
     W = foot.world(); n = int(2 * reach / R); c = np.round(start / R) * R; x0, y0 = c - reach; X, Y = np.meshgrid(x0 + (np.arange(n) + .5) * R, y0 + (np.arange(n) + .5) * R); P = np.c_[X.ravel(), Y.ravel()]
     from scipy import ndimage as ndi
-    pv = W.paved(X, Y); L, k = ndi.label(pv); a = np.bincount(L.ravel()); goal = pv & (a[L] * R * R > 14)
+    pv = W.paved(X, Y); pv[shapely.contains_xy(g.paved_before, P[:, 0], P[:, 1]).reshape(X.shape)] = False; L, k = ndi.label(pv); a = np.bincount(L.ravel()); goal = pv & (a[L] * R * R > 14)
     for q in g.paved_now: goal |= shapely.contains_xy(q, P[:, 0], P[:, 1]).reshape(X.shape)
     j, i = int((start[0] - x0) / R), int((start[1] - y0) / R); s2 = start + out * .8; ja, ia = int((s2[0] - x0) / R), int((s2[1] - y0) / R)
     if goal[ia, ja]: return []
@@ -50,22 +50,24 @@ def smooth(q, n=2):
     return q
 
 
-def ribbon(g, q, w, mat):
-    """Slab of width w along campus points, laid on the terrain."""
-    b = g.b; ln = LineString(q); n = max(2, int(ln.length / .4) + 1); C = np.array([ln.interpolate(t).coords[0] for t in np.linspace(0, ln.length, n)]); T = np.gradient(C, axis=0); T /= np.maximum(np.hypot(*T.T), 1e-9)[:, None]; N = np.c_[-T[:, 1], T[:, 0]]
-    ks = (.5, .25, 0, -.25, -.5); cols = [C + N * w * k for k in ks]; H = np.array([survey.ground_height(*c.T) for c in cols])
-    for k in range(5): H[k] = np.max([H[k]] + [survey.ground_height(*(C + N * w * (ks[k] + a) + T * s).T) for a in (-.2, -.1, 0, .1, .2) for s in (-.5, -.25, 0, .25, .5)], 0)  # the terrain must not look through between the corners
-    H += .028; L = [np.c_[b.local(c), h] for c, h in zip(cols, H)]; b.grid(np.stack(L, 0), mat, lod=MID); d = [0, 0, .16]; b.grid(np.stack([L[0], L[0] - d], 0), mat, lod=FINE, flip=True); b.grid(np.stack([L[4], L[4] - d], 0), mat, lod=FINE)
-    r = np.unique(np.linspace(0, n - 1, max(2, int(ln.length / 2.4) + 1)).round().astype(int)); top = np.array([H[:, max(0, i - 4):i + 5].max() for i in r]) + .05; b.grid(np.stack([np.c_[L[0][r, :2], top], np.c_[L[4][r, :2], top]], 0), mat, lod=(2,))
-    r = Polygon(np.vstack([cols[0], cols[3][::-1]])).buffer(0); g.paved_now.append(r); g.b.paving.append(np.round(np.vstack([cols[0], cols[3][::-1]]), 2).tolist())
+def ribbon(g, q, w):
+    """Outline of a walk of width w along campus points, for the ground."""
+    ln = LineString(q); n = max(2, int(ln.length / .8) + 1); C = np.array([ln.interpolate(t).coords[0] for t in np.linspace(0, ln.length, n)]); T = np.gradient(C, axis=0); T /= np.maximum(np.hypot(*T.T), 1e-9)[:, None]; N = np.c_[-T[:, 1], T[:, 0]] * w / 2; r = np.vstack([C + N, (C - N)[::-1]])
+    g.paved_now.append(Polygon(r).buffer(0)); g.b.paving.append(np.round(r, 2).tolist())
+
+
+def before(slug):
+    """The walks this building asked for last time: the ground may have them already, but they must not count as paths of the map, or the next model would ask for none."""
+    f = os.path.join(foot.OUT, slug + ".npz")
+    if not os.path.exists(f): return Polygon()
+    return shapely.union_all([Polygon(r).buffer(.35) for r in json.loads(str(np.load(f)["meta"])).get("paving", []) if len(r) > 2])
 
 
 def walks(g):
     """One walk per door, main doors first; later ones may end at an earlier one."""
-    g.paved_now = []; b = g.b; house = g.sp["use"] == "house"; mat = {**dict(house=("step_stone", "paver_brick", "step_concrete")[int(g.rnd("walk") * 3)])}.get(g.sp["use"], "step_concrete" if g.rnd("walk") < .6 else "paver_brick")
-    if g.sp.get("walk") in MAT: mat = g.sp["walk"]
+    g.paved_now = []; g.paved_before = before(g.b.slug); b = g.b
     for k in sorted(g.walks, key=lambda k: not k["main"]):
         f = k["f"]; o = f.dir * k["along"] if k.get("along") else f.out; p = b.campus(f.point(k["u"], k["out"])); d = b.R.T @ o; q = route(g, p, d)
         if q is None: b.note("No footpath of the map lies within 34 m of a door."); continue
         if len(q) < 2 or LineString(q).length < .7: continue
-        ribbon(g, smooth(q), max(1.2, k["w"]) if k["main"] else 1.2, mat)
+        ribbon(g, smooth(q), max(1.2, k["w"]) if k["main"] else 1.2)

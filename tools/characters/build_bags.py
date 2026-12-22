@@ -148,7 +148,7 @@ def kit_maps():
         put(name, C, R, T, H, 0.5)
     b = BOX['web']; strap_strip(col, nor, dat, b, 0.20, 9, True, 1)
     # umbrella cloth seen from above: eight panels, seams on the ribs
-    b = BOX['canopy']; n = b[2] - b[0]; yy, xx = np.mgrid[0:n, 0:n]; X, Y = (xx + 0.5) / n * 2 - 1, (yy + 0.5) / n * 2 - 1; R_ = np.hypot(X, Y); th = (np.arctan2(Y, X) / (np.pi / 4)) % 1; seam = np.minimum(th, 1 - th) * R_ * n * 0.39; g = weave(n, 31, 2.2); c = 0.2 * (1 + 0.04 * g) * (0.80 + 0.20 * np.clip(seam / 7, 0, 1)) * (0.9 + 0.1 * np.clip((1 - R_) * 60, 0, 1)); H = np.clip(seam / 10, 0, 1) * 2 + g * 0.04; put('canopy', np.repeat(c[..., None], 3, 2).astype(np.float32), 0.42, 1, H, 0.4)
+    b = BOX['canopy']; n = b[2] - b[0]; yy, xx = np.mgrid[0:n, 0:n]; X, Y = (xx + 0.5) / n * 2 - 1, (yy + 0.5) / n * 2 - 1; R_ = np.hypot(X, Y); th = (np.arctan2(Y, X) / (np.pi / 4)) % 1; seam = np.minimum(th, 1 - th) * R_ * n * 0.39; g = weave(n, 31, 2.2); c = 0.2 * (1 + 0.04 * g) * (0.80 + 0.20 * np.clip(seam / 7, 0, 1)) * (0.9 + 0.1 * np.clip((1 - R_) * 60, 0, 1)); H = np.clip(seam / 10, 0, 1) * 2 + g * 0.04; put('canopy', np.repeat(c[..., None], 3, 2).astype(np.float32), 0.62, 1, H, 0.4)
     # phone: lit screen with a chat, dark case
     b = BOX['screen']; h, w = b[3] - b[1], b[2] - b[0]; im = np.full((h, w, 3), 0.012, np.float32); cv2.rectangle(im, (7, 7), (w - 8, h - 8), (0.55, 0.60, 0.66), -1); y = 50
     for k, (side, wd, hh) in enumerate(((0, 100, 26), (1, 120, 40), (0, 130, 40), (0, 70, 24), (1, 90, 26), (1, 126, 56), (0, 110, 26))): x = 18 if side == 0 else w - 18 - wd; cv2.rectangle(im, (x, y), (x + wd, y + hh), (0.80, 0.82, 0.84) if side == 0 else (0.10, 0.30, 0.75), -1); y += hh + 12
@@ -186,7 +186,7 @@ def props():
     k = Kit(); th = np.linspace(0, np.pi / 2, 4); q = np.concatenate([np.stack([sx * (w - r) + r * np.cos(th + o), sy * (h - r) + r * np.sin(th + o)], 1) for sx, sy, o in ((1, 1, 0), (-1, 1, np.pi / 2), (-1, -1, np.pi), (1, -1, 1.5 * np.pi))]); n = len(q); fan = np.array([(0, i, i + 1) for i in range(1, n - 1)]); uv = np.stack([q[:, 0] / w / 2 + 0.5, 0.5 - q[:, 1] / h / 2], 1)
     k.add(np.column_stack([q, np.full(n, d)]), uv, fan, BOX['screen'], out=lambda c: np.array([0, 0, 1.0])); k.add(np.column_stack([q, np.full(n, -d)]), uv, fan, BOX['case'], out=lambda c: np.array([0, 0, -1.0]))
     i = np.arange(n); j = (i + 1) % n; k.add(np.concatenate([np.column_stack([q, np.full(n, d)]), np.column_stack([q, np.full(n, -d)])]), np.full((2 * n, 2), 0.5), np.concatenate([np.stack([i, i + n, j], 1), np.stack([j, i + n, j + n], 1)]), BOX['case'], out=lambda c: c * [1, 1, 0]); write(out, 'phone', k, KIND_HARD)
-    # umbrella: grip centre at the origin, shaft along +y, canopy 0.86 m above the hand
+    # umbrella: grip centre at the origin, shaft along +y; fit_bags.py makes the shaft as long as its bearer needs it
     k = Kit(); R, top, ribs, rise = 0.53, 0.90, 8, 0.20
     def dome(u, v, dz=0.0):
         th = u * 2 * np.pi; rho = v; f = (u * ribs) % 1; sag = 1 - 0.055 * np.sin(np.pi * f) * rho ** 2; y = top - rise * (1 - np.sqrt(np.maximum(1 - (rho * 0.93) ** 2, 0))) / (1 - np.sqrt(1 - 0.93 ** 2)) - 0.012 * np.sin(np.pi * f) * rho ** 1.5; return np.stack([np.cos(th) * rho * R * sag, y + dz, np.sin(th) * rho * R * sag], 1)

@@ -13,6 +13,8 @@ interface Snap { edge: number; t: number; x: number; z: number; d: number }
 const COST: Record<string, number> = { footway: 1, sidewalk: 1, crossing: 1.05, steps: 1.25, path: 1.05, plaza: 1, road: 1.45 };
 
 export class WalkGraph {
+  /** The last stretch from the walkway to a door, round walls and rails: the corners in between as x, z pairs. ui.ts sets it. */
+  tail: ((x0: number, z0: number, x1: number, z1: number) => readonly number[] | null) | null = null;
   readonly x: Float32Array; readonly z: Float32Array;
   private a: Uint16Array | Uint32Array; private b: Uint16Array | Uint32Array; private kind: Uint8Array; private len: Float32Array; private cost: Float32Array;
   private first: Uint32Array; private next: Int32Array; private to: Uint32Array; private via: Uint32Array; private isStep: Uint8Array; private comp: [Int32Array, Int32Array];
@@ -64,7 +66,7 @@ export class WalkGraph {
   /** A* with walking comfort as cost. Returns null when the two ends are not connected. The way ends on the walkway nearest to the goal, or at the goal itself when that lies within `reach` metres of it. */
   route(x0: number, z0: number, x1: number, z1: number, noSteps = false, reach = 0): Path | null {
     const s = this.snap(x0, z0, noSteps), t = this.snap(x1, z1, noSteps); if (!s || !t) return null; const off = Math.max(s.d, t.d);
-    const done = (p: number[], steps: number): Path => { const q = simplify(t.d > 0.4 && t.d <= reach ? [x0, z0, ...p, x1, z1] : [x0, z0, ...p]); let l = 0; for (let i = 2; i < q.length; i += 2) l += Math.hypot(q[i] - q[i - 2], q[i + 1] - q[i - 1]); return { points: Float32Array.from(q), length: l, steps, off }; };
+    const done = (p: number[], steps: number): Path => { const q = simplify(t.d > 0.4 && t.d <= reach ? [x0, z0, ...p, ...(this.tail?.(t.x, t.z, x1, z1) ?? []), x1, z1] : [x0, z0, ...p]); let l = 0; for (let i = 2; i < q.length; i += 2) l += Math.hypot(q[i] - q[i - 2], q[i + 1] - q[i - 1]); return { points: Float32Array.from(q), length: l, steps, off }; };
     if (s.edge === t.edge) return done([s.x, s.z, t.x, t.z], this.isStep[s.edge]);
     const { a, b, cost, g, seen, from, fromEdge, first, next, to, via } = this, pass = ++this.pass, heap: number[] = [], hv: number[] = [];
     const push = (n: number, f: number) => { let i = heap.length; heap.push(n); hv.push(f); while (i) { const p = (i - 1) >> 1; if (hv[p] <= hv[i]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; [hv[p], hv[i]] = [hv[i], hv[p]]; i = p; } };

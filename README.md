@@ -17,9 +17,12 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 
 ## What you can do
 
-* Walk, run, sprint and jump, sit on benches and lawns, ride a bicycle, throw a frisbee with students.
-* Read what a building is, when it was built and what you may enter, with links to the sources.
-* Ask a student for the way, or choose a place on the map and follow the line on the ground.
+* Walk, run and jump, sit on benches and lawns, or look through your own eyes.
+* Take a bicycle from any rack, or ride the campus shuttle: 13 stops on two lines along the real streets.
+* Talk with students, professors and staff, wave to them, and ask for the way.
+* Throw a frisbee with students on the Quad.
+* Read what 55 buildings and places are and what is behind the entrances of 32 of them, with links to the sources. Look closely at 14 works of outdoor art.
+* Find your way with the map, the small map and the compass; dots on the ground lead to the door you choose. Four suggested walks, none of them compulsory.
 * Change the time of day, the season and the weather: sun, clouds, rain, thunderstorm, fog, snow.
 * Take photographs with a free camera.
 * Use it in English or Chinese, with mouse and keyboard or on a touch screen.
@@ -29,16 +32,20 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> and mouse | walk and look |
 | <kbd>Shift</kbd> | run faster |
 | <kbd>Space</kbd> | jump |
-| <kbd>E</kbd> | use, sit, talk, read |
+| <kbd>E</kbd> | use, sit, talk, read, get on |
+| <kbd>V</kbd> | through your own eyes, or from behind |
+| <kbd>Q</kbd> | wave, cheer, clap, point, sit down, selfie |
 | <kbd>M</kbd> | map |
+| <kbd>N</kbd> (hold) | names of what you see |
 | <kbd>T</kbd> | time and weather |
 | <kbd>P</kbd> | photo mode |
-| <kbd>N</kbd> (hold) | names of what you see |
+| <kbd>G</kbd> | end what you are doing: the route, the bicycle, the frisbee |
+| <kbd>H</kbd> | help |
 | <kbd>Esc</kbd> | menu |
 
 ## What it needs
 
-A current browser with WebGL 2 (Chrome, Edge, Firefox, Safari) and an ordinary laptop. The game picks a quality level, watches the frame rate and lowers its own picture before it stutters. The first visit downloads about 45 MB before you can start; the rest follows while you walk.
+A current browser with WebGL 2 (Chrome, Edge, Firefox, Safari) and an ordinary laptop. The game picks a quality level, watches the frame rate and lowers its own picture before it stutters. The first visit downloads about 27 MB before you can start; the rest follows while you walk.
 
 It was built on a fast computer with the work per frame limited to what a laptop with integrated graphics should manage. If it runs badly on yours, please open an issue and name the computer.
 

@@ -11,8 +11,8 @@ Layout: uint32 count, uint32 number of models, uint8 model[count] (255 = no tree
 (height of the crown base x 255 / height of the tree; the runtime stretches the model so that its crown starts there), int8 dx[core], int8 dz[core] (the trunk
 stands so many decimetres beside the middle of the crown, because nobody plants a tree in a walk).
 Trees that really stand in paving are listed in tools/vegetation/pits.json as [x, z, radius of the pit] for the ground tools, which cut them into the paving.
-No trunk stands in a lane or in a wall: the lanes are the lines and widths that the ground tools measured (.cache/ground/ways_smooth.pkl), the walls are the
-footprints in .cache/ground/final.pkl. Echoes of buildings that were taken for trees are listed in no_tree.json (echoes.py).
+No trunk stands in a lane or in a wall: the lanes are the lines and widths that the ground tools measured (.cache/ground/ways_smooth.pkl), the walls are what the
+modelled buildings enclose near the ground (maps.py; courts and terraces are open). Echoes of buildings that were taken for trees are listed in no_tree.json (echoes.py).
 """
 import gzip, json, os, pickle, sys
 import cv2, shapely
@@ -100,7 +100,8 @@ def burn(shapes):
     return m > 0
 spot = shapely.points(old[:, 0], -old[:, 1]); strip = shapely.union_all(shapely.buffer(spot, old[:, 2] + .9)).buffer(1.6).buffer(-1.6); hard = ~np.isin(sf, [0, 4, 5, 13, 14, 15, 20, 21])
 hard |= (sf == 4) & burn(shapely.union_all([*shapely.buffer(spot, old[:, 2] + .6), *[g for g in shapely.get_parts(strip) if g.area > 24]]))  # pits found by an earlier run are beds in the ground by now: here they count as the paving round them
-F = os.path.join(ROOT, '.cache', 'ground', 'final.pkl'); wall = burn(pickle.load(open(F, 'rb'))['buildings']) if os.path.exists(F) else np.zeros(sf.shape, bool); hard |= wall; off = (distance_transform_edt(~wall) - distance_transform_edt(wall)) * SF['res']  # metres from the next wall, negative inside
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from maps import houses
+F = os.path.join(ROOT, '.cache', 'ground', 'final.pkl'); wall = cv2.resize(houses(pickle.load(open(F, 'rb'))).astype(np.float32), sf.shape[::-1], interpolation=cv2.INTER_AREA) > .5 if os.path.exists(F) else np.zeros(sf.shape, bool); hard |= wall; off = (distance_transform_edt(~wall) - distance_transform_edt(wall)) * SF['res']  # metres from the next wall, negative inside
 room = distance_transform_edt(~hard) * SF['res']; CO = np.arange(N) < world['trees']['core']; col, row = np.floor((x - SF['x0']) / SF['res']).astype(int).clip(0, SF['cols'] - 1), np.floor((SF['y1'] + z) / SF['res']).astype(int).clip(0, SF['rows'] - 1)
 gone = np.zeros(N, bool); dx, dz = np.zeros(N), np.zeros(N); lim = np.maximum(2.0, .45 * r)
 for a, c in NO_TREE: gone |= CO & (np.hypot(x - a, z - c) < 1.6)

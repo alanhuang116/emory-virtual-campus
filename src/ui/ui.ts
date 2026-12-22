@@ -2,6 +2,7 @@ import './base.css';
 import './pages.css';
 import './hud.css';
 import FILES from 'virtual:assets';
+import FIRST from './first.json';
 import type { GameContext, GameEvents, GameSystem, QualitySettings, Season } from '../core/types.ts';
 import { Doors, front } from '../play/doors.ts';
 import type { App, PageId } from './app.ts';
@@ -36,8 +37,8 @@ const BASE = `${import.meta.env.BASE_URL}assets/`;
 const ANSWER: Partial<Record<UIAction, number>> = { one: 0, two: 1, three: 2, four: 3 };
 /** The same address the game's loader uses, so that nothing is downloaded twice. */
 const at = (path: string): string => (FILES[path] ? `${BASE}${path}?${FILES[path][1]}` : BASE + path);
-/** Bytes that have to arrive before the first step, judged by the file list of this build: everything but the variants for other machines, and a dozen people and the nearest houses out of many. Later visits remember their own sum. */
-function expect(low: boolean): number { let n = 4.2e6; for (const p in FILES) if (/^(world|props|sky|basis|vegetation|ground|buildings|characters)\/(?!near\/|p\/|portraits\/)/.test(p) && !(low ? p.replace(/(?=\.)/, '_half') in FILES : /_(half|low)\./.test(p))) n += FILES[p][0]; return n > 5e6 ? n : 40e6; }
+/** Bytes that have to arrive before the first step, measured (`node tools/loading.mjs --write`). Later visits remember their own sum. */
+const expect = (quality: string): number => (FIRST as Record<string, number>)[quality] ?? FIRST.medium;
 /** The interface fetches its own small files before the engine exists, so the map is there when the campus is. */
 async function json<T>(path: string): Promise<T> { for (let i = 0; ; i++) try { const r = await fetch(at(path), FILES[path] ? { cache: i ? 'reload' : 'force-cache' } : undefined); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return (await r.json()) as T; } catch (e) { if (i > 1) throw e; await new Promise((ok) => setTimeout(ok, 500 * 2 ** i)); } }
 const maybe = <T>(path: string): Promise<T | null> => json<T>(path).catch((e: unknown) => { console.warn(`map: ${path}`, e); return null; });
@@ -62,7 +63,7 @@ export class UISystem implements GameSystem, App {
   constructor(readonly host: UIHost, private opts: UIOptions = {}) {
     setLang(this.settings.lang); setUnits(unitsOf(this.settings)); this.wall = new Wall(at('ui/ashlar.webp')); this.lang = langSwitch((l) => this.setLanguage(l));
     this.start = new StartPage({ start: () => this.begin(), avatar: (id) => { this.host.setAvatar(id); this.save((s) => { s.avatar = id; }); }, credits: () => this.openPage('credits'), settings: () => this.openPage('settings'), tick: () => this.sound('tick') }, this.touch);
-    this.expected = read('bytes', 0) || expect(this.settings.quality === 'low'); this.start.progress(0, this.expected);
+    this.expected = read('bytes', 0) || expect(this.settings.quality); this.start.progress(0, this.expected);
     this.nav = new PadNav({ root: () => ({ start: this.start.el, menu: this.menu?.el, book: this.book?.el, sheet: this.sheet, sky: this.sky?.el })[this.screen as 'start'] ?? null, back: () => { if (this.screen !== 'start') this.act('pause'); }, tab: (d) => this.book?.turn(d) });
     this.content0 = opts.content ? Promise.resolve(opts.content) : loadContent(); this.files = this.content0.then((c) => Promise.all([Atlas.load({ json }, c), maybe<NavFile>('world/nav.json'), maybe<NamesFile>('world/names.json')])); void Doors.load({ json }).then((d) => { this.doors = d; });
   }
@@ -87,12 +88,12 @@ export class UISystem implements GameSystem, App {
   private told = 0;
 
   async init(ctx: GameContext): Promise<void> {
-    this.ctx = ctx; this.wall.progress = 1; this.start.almost(); this.know(await this.content0); const [atlas, nav, names] = await this.files; this.atlas = atlas; this.graph = nav && new WalkGraph(nav); this.where = names && new Where(names, atlas); this.carto = new Cartographer(atlas); if (this.graph) this.guide.bind(ctx, this.graph);
+    this.ctx = ctx; this.wall.progress = 1; this.start.almost(); this.know(await this.content0); const [atlas, nav, names] = await this.files; this.atlas = atlas; this.graph = nav && new WalkGraph(nav); this.where = names && new Where(names, atlas); this.carto = new Cartographer(atlas); if (this.graph) { this.graph.tail = (a, b, c, d) => this.doors.tail(a, b, c, d); this.guide.bind(ctx, this.graph); }
     const play = () => this.host.play, mini = (this.mini = new MiniMap(atlas, this.carto, this.guide, play)); mini.season = ctx.env.season;
     const hud = (this.hud = new Hud({ ctx, atlas, content: this.content, mini, guide: this.guide, where: this.where, touch: this.touch, play, sound: (s) => this.sound(s), open: (id) => this.openPlace(id), reduced: () => this.reduced, taught: () => write('taught', true) })); this.el.prepend(hud.el); this.el.append(hud.toasts);
     if (this.touch) { hud.setTouch(); const p = hud.promptElement(), hold = (on: boolean) => () => this.host.controls.touchUse?.(on); p.addEventListener('click', () => this.act('use')); p.addEventListener('pointerdown', hold(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) p.addEventListener(n, hold(false)); hud.leadElement().addEventListener('click', () => this.act('guide')); mini.el.firstElementChild!.addEventListener('click', () => this.act('map')); hud.arriveElement().addEventListener('click', () => { const a = hud.arriving; if (a) this.openPlace(a.id); }); }
     this.guide.onArrive = (to) => this.arrived(to.id, to.name); this.guide.onChange = () => { const g = this.guide.target, k = this.walk; if (!g) this.host.autopilot?.(null); else if (k && k.w.stops[k.at]?.placeId !== g.id) this.leaveWalk(); /* somebody asked for another way */ };
-    const on = ctx.events; on.on('poi:open', (e) => this.openPlace(e.id)); on.on('npc:talk', (e) => { if (!this.host.play?.talk()) this.say('', e.line); }); on.on('env:changed', (e) => this.season(e.season)); on.on('player:teleport', () => { this.near = this.front = null; this.slower = 0.6; });
+    const on = ctx.events; on.on('poi:open', (e) => this.openPlace(e.id)); on.on('npc:talk', (e) => { if (!this.host.play?.talk()) this.say('', e.line); }); on.on('env:changed', (e) => this.season(e.season)); on.on('player:teleport', () => { this.near = this.front = null; this.slower = 0.6; this.hud?.setArrival(null); });
     this.apply(); await Promise.race([this.fonts(), new Promise((ok) => setTimeout(ok, 2500))]); hud.resize(); hud.language(); if (this.book?.current === 'map') this.book.open('map');
   }
   /** Relief and trees for the map come after everything else; the map is complete without them, only plainer. */

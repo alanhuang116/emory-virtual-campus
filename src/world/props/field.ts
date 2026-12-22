@@ -64,9 +64,16 @@ export class PropField {
     const T = lib.types, k = T.length; this.lodStart = new Int32Array(k * MAXLOD * 3); this.lodCount = new Int32Array(k * MAXLOD * 3); this.lodDist = new Float32Array(k * MAXLOD); this.lods = new Uint8Array(k); this.castNear = new Uint8Array(k); this.castFar = new Uint8Array(k); this.radius = new Float32Array(k); this.mid = new Float32Array(k); this.high = new Float32Array(k);
     T.forEach((t, i) => {
       this.lods[i] = t.lod.length; this.castNear[i] = t.near ?? 0; this.castFar[i] = t.proxy ?? 0; const hx = Math.max(-t.lo[0], t.hi[0]), hz = Math.max(-t.lo[2], t.hi[2]), hy = (t.hi[1] - t.lo[1]) / 2; this.radius[i] = Math.hypot(hx, hz, hy); this.mid[i] = (t.hi[1] + t.lo[1]) / 2; this.high[i] = t.hi[1];
-      t.lod.forEach((l, j) => { for (let g = 0; g < 3; g++) { this.lodStart[(i * MAXLOD + j) * 3 + g] = l[g * 2]; this.lodCount[(i * MAXLOD + j) * 3 + g] = l[g * 2 + 1]; } this.lodDist[i * MAXLOD + j] = t.d[j]; });
-    });
+      t.d.forEach((d, j) => { this.lodDist[i * MAXLOD + j] = d; });
+    }); this.levels();
     for (const l of this.lists) l.mesh.onBeforeRender = this.sync; for (const l of this.near) l.mesh.onBeforeShadow = this.sync; scene.add(this.group);
+  }
+
+  /** Where the pieces of every level are. A level that has not arrived yet is drawn as the next coarser one. */
+  private levels(): void {
+    const { types, have } = this.lib; types.forEach((t, i) => t.lod.forEach((_, j) => {
+      const l = t.lod.find((r, k) => k >= j && [0, 2, 4].every((g) => !r[g + 1] || r[g] + r[g + 1] <= have)); for (let g = 0; g < 3; g++) { const o = (i * MAXLOD + j) * 3 + g; this.lodStart[o] = l ? l[g * 2] : 0; this.lodCount[o] = l ? l[g * 2 + 1] : 0; }
+    }));
   }
 
   set(items: Placed[]): void {
@@ -118,6 +125,7 @@ export class PropField {
 
   update(cam: THREE.PerspectiveCamera, focus: THREE.Vector3, height: number): void {
     cam.updateMatrixWorld(); cam.getWorldPosition(this.pos); cam.getWorldDirection(this.dir); this.uniforms.uPropView.value.x = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, height); this.uniforms.uPropView.value.y = this.uniforms.uEmTime?.value ?? 0;
+    if (this.lib.step()) { this.levels(); this.dirty = true; }
     const moved = this.pos.distanceToSquared(this.lastPos) > 0.06 || this.dir.dot(this.lastDir) < 0.99995 || cam.fov !== this.lastFov || this.dirty;
     if (moved) { this.lastPos.copy(this.pos); this.lastDir.copy(this.dir); this.lastFov = cam.fov; this.frustum(cam); this.build(); }
     this.showing(); this.moving(moved); this.shadows(focus); this.dirty = false;

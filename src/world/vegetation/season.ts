@@ -14,7 +14,7 @@ interface Look {
   /** Share of branches in flower. */
   spring?: number; summer?: number; flowers?: [RGB, number, RGB, number, RGB];
 }
-const WHITE: RGB = [0.76, 0.75, 0.70], PINK: RGB = [0.68, 0.30, 0.42], ROSE: RGB = [0.58, 0.075, 0.20], LILAC: RGB = [0.46, 0.27, 0.52], CORAL: RGB = [0.70, 0.15, 0.13], BLUSH: RGB = [0.78, 0.60, 0.63];
+const WHITE: RGB = [0.76, 0.75, 0.70], PINK: RGB = [0.68, 0.30, 0.42], ROSE: RGB = [0.58, 0.075, 0.20], LILAC: RGB = [0.46, 0.27, 0.52], CORAL: RGB = [0.70, 0.15, 0.13], BLUSH: RGB = [0.78, 0.60, 0.63], CREAM: RGB = [0.56, 0.495, 0.345];
 const EVER = { a: [0.1, 0.1, 0.03] as RGB, b: [0.1, 0.1, 0.03] as RGB, c: [0.1, 0.1, 0.03] as RGB, turn: 0, drop: 0, winter: 1 };
 const LOOK: Record<string, Look> = {
   white_oak: { a: [0.202, 0.076, 0.030], b: [0.170, 0.090, 0.037], c: [0.128, 0.112, 0.034], turn: 0.94, drop: 0.24, winter: 0.015, gloss: 0.12, trans: 0.55 },
@@ -26,11 +26,15 @@ const LOOK: Record<string, Look> = {
   dogwood: { a: [0.205, 0.048, 0.030], b: [0.215, 0.080, 0.034], c: [0.130, 0.092, 0.032], turn: 1.2, drop: 0.32, winter: 0, gloss: 0.08, trans: 0.65, spring: 0.9, flowers: [WHITE, 0.86, WHITE, 0.86, PINK] },
   crape: { a: [0.330, 0.115, 0.032], b: [0.345, 0.180, 0.036], c: [0.240, 0.055, 0.028], turn: 1.08, drop: 0.32, winter: 0, gloss: 0.2, trans: 0.65, summer: 0.55, flowers: [ROSE, 0.36, WHITE, 0.62, PINK] },
   cherry: { a: [0.330, 0.170, 0.040], b: [0.265, 0.100, 0.034], c: [0.205, 0.165, 0.038], turn: 1.18, drop: 0.5, winter: 0, gloss: 0.12, trans: 0.7, spring: 0.92, flowers: [BLUSH, 0.6, WHITE, 0.8, PINK] },
-  magnolia: { ...EVER, gloss: 0.95, trans: 0.12 }, holly: { ...EVER, gloss: 0.85, trans: 0.12 }, pine: { ...EVER, green: [0.70, 0.90, 0.82], gloss: 0.30, trans: 0.35 }, cedar: { ...EVER, gloss: 0.10, trans: 0.2 },
+  magnolia: { ...EVER, gloss: 0.95, trans: 0.12, summer: 0.075, flowers: [CREAM, 1, CREAM, 1, CREAM] }, holly: { ...EVER, gloss: 0.85, trans: 0.12 }, pine: { ...EVER, green: [0.70, 0.90, 0.82], gloss: 0.30, trans: 0.35 }, cedar: { ...EVER, gloss: 0.10, trans: 0.2 },
   box: { ...EVER, green: [1.22, 1.20, 0.92], gloss: 0.16, trans: 0.36 }, dwarf: { ...EVER, green: [1.20, 1.16, 0.95], gloss: 0.12, trans: 0.36 }, laurel: { ...EVER, green: [1.10, 1.10, 0.95], gloss: 0.5, trans: 0.28 }, ivy: { ...EVER, gloss: 0.4, trans: 0.3 },
   azalea: { ...EVER, a: [0.10, 0.075, 0.03], turn: 0.4, gloss: 0.2, trans: 0.45, spring: 0.93, flowers: [WHITE, 0.30, ROSE, 0.62, CORAL] },
 };
-const COLS = 12;
+/** Foot of the trunk: how far the roots spread, how much moss, how much pale lichen. */
+const FOOT: Record<string, [number, number, number]> = {
+  white_oak: [1, 0.62, 0.75], willow_oak: [1.05, 0.55, 0.4], red_maple: [0.9, 0.55, 0.7], tulip: [0.8, 0.48, 0.42], sweetgum: [0.85, 0.48, 0.38], beech: [1.2, 0.62, 0.62], dogwood: [0.55, 0.5, 0.55], crape: [0.25, 0.12, 0.1], cherry: [0.75, 0.42, 0.5], magnolia: [0.85, 0.38, 0.5], holly: [0.65, 0.4, 0.6], pine: [0.45, 0.22, 0.12], cedar: [0.95, 0.32, 0.38],
+};
+const COLS = 13;
 
 /** Writes the species table for the current season weights. Returns the texture used by every plant shader. */
 export class SeasonTable {
@@ -49,7 +53,7 @@ export class SeasonTable {
       const bloom = (L.spring ?? 0) * THREE.MathUtils.smoothstep(sp, 0.35, 0.95) + (L.summer ?? 0) * THREE.MathUtils.smoothstep(su, 0.4, 0.95); put(4, bloom, L.gloss, L.trans * (1 + 0.25 * fresh), s.name === 'crape' ? 0.42 : 0.85);
       const b = T(`b_${s.name}_0`), bare = BARE[s.name]; put(5, T(`${s.name}_0`), T2(s.name), b >= 0 ? b : T(`${s.name}_0`), b >= 0 ? T2(`b_${s.name}`) : T2(s.name));
       const bt = bare ? T(bare[0]) : -1, bb = bare ? T(`${bare[1]}_0`) : -1, bb2 = bare ? T2(bare[1]) : -1, ft = T(`${s.name}_bloom_0`), fb = T(`b_${s.name}_bloom_0`); put(6, bt, bb, bb2, ft); put(7, fb >= 0 ? fb : ft, s.bark, bark.width, 0);
-      const f = L.flowers ?? [WHITE, 1, WHITE, 1, WHITE]; put(8, ...f[0], f[1]); put(9, ...f[2], f[3]); put(10, ...f[4], 1); put(11, ...bark.rgb, 0);
+      const f = L.flowers ?? [WHITE, 1, WHITE, 1, WHITE]; put(8, ...f[0], f[1]); put(9, ...f[2], f[3]); put(10, ...f[4], 1); put(11, ...bark.rgb, 0); const g = FOOT[s.name] ?? [0.5, 0.4, 0.4]; put(12, g[0], bark.relief, g[1], g[2]);
     });
     this.texture.needsUpdate = true; return true;
   }

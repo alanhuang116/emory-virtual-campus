@@ -46,6 +46,10 @@ export const G = {
   uEmLampTex: { value: solid(0, 0, 0) as THREE.Texture },
   uEmLampBox: { value: new THREE.Vector4(0, 0, 0, 0) },
   uEmLampColor: { value: new THREE.Color(1.0, 0.72, 0.42) },
+  /** World to the unit box (±1) around what travels with the lens: the visitor, a bicycle, the cabin somebody sits in. The default holds nothing. */
+  uEmCarried: { value: new THREE.Matrix4().set(0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1) },
+  /** 1: no rain falls inside that box. */
+  uEmDry: { value: 0 },
 } satisfies Record<string, { value: unknown }>;
 
 export type GlobalUniforms = typeof G;

@@ -10,6 +10,7 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from common import *
+from build_bags import A, BOX, tube
 
 ARM = [i for i, b in enumerate(BONES) if any(k in b for k in ('Forearm', 'Hand', 'Thumb', 'Index', 'Mid'))]
 unit = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
@@ -141,14 +142,17 @@ def hold(D, P, J, bone, X, N):
 
 def props(meta, lods):
     a = Anim(); phone = load_pack(os.path.join(WORK, 'bags', 'kit', 'phone.bin'))[1]; umb = load_pack(os.path.join(WORK, 'bags', 'kit', 'umbrella.bin'))[1]; out = {}
-    grip = lambda P, s: np.mean([P[BI[f'{s} {f}']] for f in ('Thumb2', 'Index1', 'Mid1', 'Index2', 'Mid2')], 0); frame = lambda up, z: (lambda y: np.stack([np.cross(y, unit(z - y * (z @ y))), y, unit(z - y * (z @ y))], 1))(unit(up))
+    grip = lambda P, s: np.mean([P[BI[f'{s} {f}']] for f in FIST], 0); frame = lambda up, z: (lambda y: np.stack([np.cross(y, unit(z - y * (z @ y))), y, unit(z - y * (z @ y))], 1))(unit(up))
     for g in 'mf':
         ts = np.linspace(0.05, 0.95, 19)
         D, P, J = a.pose(g, 'text', 0.5); c = grip(P, 'R'); eyes = 0.5 * (P[BI['LEye']] + P[BI['REye']]); n = unit(eyes - c); f = unit(P[BI['R Mid1']] - P[BI['R Hand']]); F = frame(f * 0.8 + np.array([0, 0.35, 0.2]), n); x = phone['pos'] @ F.T + c + n * 0.012 + f * 0.022
         for name, (X, Nn) in {'phone_text': (x, phone['nrm'] @ F.T)}.items(): X, Nn = hold(D, P, J, 'R Hand', X, Nn); q = Part(); q.add(X, Nn, phone['uv'], rigid(R_Hand=1), lods['phone'], phone['ao'] / 255., phone['kind']); out.update(q.arrays(f'{name}_{g}'))
         # at the ear: flat against the cheek, lower end at the mouth
         best = min(ts, key=lambda t: (lambda q: np.linalg.norm(grip(q[1], 'R') - q[1][BI['Head']] - q[0][BI['Head']] @ np.array([-0.09, 0.07, 0.0])))(a.pose(g, 'call', t))); D, P, J = a.pose(g, 'call', best); hd = D[BI['Head']]; ear = P[BI['Head']] + hd @ (J[BI['REye']] - J[BI['Head']] + np.array([-0.052, -0.012, -0.080])); ax = unit(hd @ np.array([0.10, 0.80, -0.55])); F = frame(ax, hd @ np.array([1.0, 0, 0.12])); X = phone['pos'] @ F.T + ear - ax * 0.045; X, Nn = hold(D, P, J, 'R Hand', X, phone['nrm'] @ F.T); q = Part(); q.add(X, Nn, phone['uv'], rigid(R_Hand=1), lods['phone'], phone['ao'] / 255., phone['kind']); out.update(q.arrays(f'phone_call_{g}')); print(g, 'call: grip to phone', np.linalg.norm(grip(P, 'R') - (ear - ax * 0.045)).round(3), 'at', round(float(best), 2))
-        D, P, J = a.pose(g, 'umbrella', 0.5); c = grip(P, 'L'); tgt = P[BI['Head']] + [0.07, 0.62, 0.05]; F = frame(tgt - c, np.array([0, 0, 1.0])); X, Nn = hold(D, P, J, 'L Hand', umb['pos'] @ F.T + c, umb['nrm'] @ F.T); q = Part(); q.add(X, Nn, umb['uv'], rigid(L_Hand=1), lods['umbrella'], umb['ao'] / 255., umb['kind']); out.update(q.arrays(f'umbrella_{g}'))
+        D, P, J = a.pose(g, 'umbrella', 0.5); c = grip(P, 'L'); up = P[BI['Head']] + UMBRELLA_TOP - c; F = frame(up, np.array([0, 0, 1.0])); x = umb['pos'].copy(); x[:, 1] += (np.linalg.norm(up) - x[:, 1].max() + 0.045) * np.clip((x[:, 1] - 0.10) / 0.55, 0, 1)   # the shaft as long as it has to be
+        q = Part(); X, Nn = hold(D, P, J, 'L Hand', x @ F.T + c, umb['nrm'] @ F.T); q.add(X, Nn, umb['uv'], rigid(L_Hand=1), lods['umbrella'], umb['ao'] / 255., umb['kind']); u = [(BOX['metal'][k] + BOX['metal'][k + 2]) / 2 / A for k in (0, 1)]
+        for l, r in ((2, 0.009), (3, 0.016)): t, _, i, n = tube([[0, -0.03, 0], [0, 0.3, 0], [0, np.linalg.norm(up) - 0.03, 0]], r, 3); X, Nn = hold(D, P, J, 'L Hand', t @ F.T + c, n @ F.T); q.add(X, Nn, np.tile(u, (len(t), 1)), rigid(L_Hand=1), [i if k == l else None for k in range(4)], 1.0, 5)   # from a distance a real shaft is thinner than a pixel, and the canopy would float
+        out.update(q.arrays(f'umbrella_{g}'))
     names = sorted({k.split('.')[0] for k in out}); save_pack(os.path.join(WORK, 'bags', 'kit', 'props.bin'), {'parts': names}, out); print('props', names)
 
 

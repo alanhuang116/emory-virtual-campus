@@ -20,6 +20,8 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * **Kinds of trees.** The survey gives position, height and shape, not the species. Species are chosen from those that grow on campus, by height, shape and evergreen or not. A given tree may be a different kind in reality.
 * **Trees planted since 2018**: height is derived from the width of the crown in the photo of 2025.
 * **Backs and courtyards** of buildings that no public photograph shows follow the visible sides.
+* **Bridges from below.** Line, width, height and parapets of every bridge are measured in the lidar. What carries them (arches, beams, posts) is certain only where a photograph shows it, as for the footbridge at the old depot; for Cox Bridge and the Mizell Drive bridge it follows pictures of their sister bridges of about 1920, for the others common practice.
+* **Ordinary buildings** (offices, clinics, parking decks, houses) that are not modelled one by one get walls, windows and doors from rules: number of floors, use, year and the colours seen from the air. Their main entrances are where the map, a photograph or the footpaths show them.
 * **Colours** come from photographs taken in different light, compared with each other.
 * **Small things** such as bins, parked cars, bicycles, signs without position data and people stand where such things usually stand.
 * **Sculptures** are simplified; they show where a work stands and roughly what it looks like. The works belong to their artists.
@@ -34,7 +36,6 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * The inside of buildings.
 * Beyond the detailed area (about 1.4 by 1.4 km around the Quad) there is only scenery: ground, trees and simple buildings. The Clairmont campus, Lullwater House and Oxford College are not included.
 * Building sites and changes after October 2025.
-* Some bridges. Cox Bridge and the bridge of Mizell Drive are modelled; the others (Clifton Road, Starvine Way, footbridges over the creeks) can be crossed but are not drawn yet.
 * Step-free routes use what OpenStreetMap knows. For a visit that depends on it, please ask Emory's accessibility office.
 
 ## Computers

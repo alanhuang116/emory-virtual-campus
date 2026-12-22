@@ -8,6 +8,7 @@ import { COMMON } from './shaders.ts';
 /**
  * What the trees of the campus have dropped: one picture of the core area from above, drawn again when the season changes.
  *   colour: square root of the mean colour of the fallen leaves, alpha = amount / 3 (1 = below the crown of one tree at the height of autumn)
+ *           In spring and summer lawns and walks are clean but for petals (known by their blue, see lawnDrop) and pine straw, in winter some brown oak leaves are left.
  *   kinds:  share of pine needles, of oak leaves, of lobed leaves (maple, tulip poplar, sweetgum), of small smooth ones
  * The ground and the grass read the first through lawnDrop() in src/world/lawn.ts, the loose leaves round the player read both.
  */
@@ -17,8 +18,9 @@ const VERT = /* glsl */ `
 ${EM_PARS} ${COMMON} uniform vec4 uBox, uKinds[ 24 ]; out vec2 vQ; flat out vec4 vTone, vKind;
 void main() {
 	loadPlant( gl_InstanceID ); vec2 q = vec2( gl_VertexID & 1, ( gl_VertexID >> 1 ) & 1 ) * 2.0 - 1.0; float R = P.m0.w * P.sc.x; loadSeason( 0.5, 0.75 ); vec4 kind = uKinds[ P.sp ];
-	float ever = texelFetch( tSpec, ivec2( 0, P.sp ), 0 ).w, gone = clamp( 1.0 - S.amount, 0.0, 1.0 ), full = min( P.H / 9.0, 1.0 ), much = ( uEmSeason.z * ( 0.35 + 1.7 * gone ) + uEmSeason.w * 0.60 + uEmSeason.x * 0.12 + uEmSeason.y * 0.07 ) * full; vec3 c = mix( S.turned * 1.20, vec3( 0.235, 0.150, 0.080 ), 0.30 );
+	float gone = clamp( 1.0 - S.amount, 0.0, 1.0 ), full = min( P.H / 9.0, 1.0 ), much = ( uEmSeason.z * ( 0.35 + 1.7 * gone ) + uEmSeason.w * dot( kind, vec4( 0.0, 0.30, 0.10, 0.10 ) ) + uEmSeason.x * 0.008 + uEmSeason.y * 0.012 ) * full; bool bract = kind.w > 2.5; if ( bract ) kind.w = 1.0; vec3 c = mix( S.turned * 1.20, vec3( 0.235, 0.150, 0.080 ), 0.30 );
 	if ( kind.x > 0.5 ) { much = 0.80 + 0.30 * uEmSeason.z; c = vec3( 0.168, 0.094, 0.047 ); } else if ( kind.w > 1.5 ) { much = 0.30; c = vec3( 0.185, 0.105, 0.052 ); kind.w = 1.0; } else if ( dot( kind, vec4( 1.0 ) ) < 0.5 ) much = 0.0;
+	if ( S.bloom > 0.15 ) { much = 0.34 * S.bloom; c = flowerTint( P.sp, P.seed ); kind = bract ? vec4( 0.0, 0.0, 1.0, 0.0 ) : vec4( 0.0, 0.0, 0.0, 1.0 ); } // petals, large ones count as lobed leaves
 	vQ = q * 2.4; vTone = vec4( c, much ); vKind = kind; vec2 at = P.pos.xz + q * ( R * 2.4 + 0.9 ) + vec2( 0.10, 0.06 ) * R; // the wind of autumn comes from the north-west
 	gl_Position = vec4( ( at - uBox.xy ) * uBox.z * 2.0 - 1.0, 0.0, 1.0 ); if ( much <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
 }`;
@@ -29,8 +31,8 @@ const DONE = /* glsl */ `
 precision highp float; precision highp sampler2D; uniform sampler2D a, b; layout( location = 0 ) out vec4 o0; layout( location = 1 ) out vec4 o1;
 void main() { ivec2 p = ivec2( gl_FragCoord.xy ); vec4 s = texelFetch( a, p, 0 ), k = texelFetch( b, p, 0 ); float w = max( s.a, 1e-4 ); o0 = vec4( sqrt( clamp( s.rgb / w, 0.0, 1.0 ) ), min( s.a / 3.0, 1.0 ) ); o1 = clamp( k / w, 0.0, 1.0 ); }`;
 
-/** Leaf shapes of a species: needles, oak, lobed, small; 2 in the last place = large leathery leaves all the year (magnolia); all zero = drops nothing. */
-const KINDS: Record<string, [number, number, number, number]> = { white_oak: [0, 1, 0, 0], willow_oak: [0, 0, 0, 1], red_maple: [0, 0, 1, 0], tulip: [0, 0, 1, 0], sweetgum: [0, 0, 1, 0], beech: [0, 0, 0, 1], dogwood: [0, 0, 0, 1], crape: [0, 0, 0, 1], cherry: [0, 0, 0, 1], magnolia: [0, 0, 0, 2], pine: [1, 0, 0, 0], cedar: [1, 0, 0, 0] };
+/** Leaf shapes of a species: needles, oak, lobed, small; in the last place 2 = large leathery leaves all the year (magnolia), 3 = small ones and in spring large petals (dogwood); all zero = drops nothing. */
+const KINDS: Record<string, [number, number, number, number]> = { white_oak: [0, 1, 0, 0], willow_oak: [0, 0, 0, 1], red_maple: [0, 0, 1, 0], tulip: [0, 0, 1, 0], sweetgum: [0, 0, 1, 0], beech: [0, 0, 0, 1], dogwood: [0, 0, 0, 3], crape: [0, 0, 0, 1], cherry: [0, 0, 0, 1], magnolia: [0, 0, 0, 2], pine: [1, 0, 0, 0], cedar: [1, 0, 0, 0] };
 
 export class FallenMap {
   readonly uKind = { value: null as THREE.Texture | null }; private rt: THREE.WebGLRenderTarget; private temp: THREE.WebGLRenderTarget | null = null; private last = new THREE.Vector4(-9); private stage = new THREE.Scene(); private cam = new THREE.Camera(); private mesh: THREE.Mesh; private done: THREE.Mesh; private clear = new THREE.Color(); private uBox = { value: new THREE.Vector4() };

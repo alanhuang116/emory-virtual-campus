@@ -4,8 +4,9 @@ import { colorTarget } from './pass.ts';
 
 /** GLSL: 1 where falling drops arrive, 0 behind a roof or wall. Needs the uniforms of `Shelter`. */
 export const SHELTER_GLSL = /* glsl */ `
-uniform highp sampler2D uRoofTex; uniform highp mat4 uRoofMat; uniform float uRoof;
+uniform highp sampler2D uRoofTex; uniform highp mat4 uRoofMat; uniform float uRoof; uniform highp mat4 uEmCarried; uniform float uEmDry;
 float unsheltered( vec3 p ) {
+	if ( uEmDry > 0.5 ) { vec3 b = abs( ( uEmCarried * vec4( p, 1.0 ) ).xyz ); if ( max( b.x, max( b.y, b.z ) ) < 1.0 ) return 0.0; }
 	if ( uRoof < 0.5 ) return 1.0; vec3 q = ( uRoofMat * vec4( p, 1.0 ) ).xyz; vec2 d = abs( q.xy - 0.5 );
 	return max( d.x, d.y ) > 0.495 ? 1.0 : step( q.z, textureLod( uRoofTex, q.xy, 0.0 ).r );
 }

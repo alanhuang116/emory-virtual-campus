@@ -229,7 +229,7 @@ def hoop(q): p = fillet([(-.30, 0, 0), (-.30, .86, 0), (.30, .86, 0), (.30, 0, 0
 
 @prop("boa", (7, 20, 55, 120), box=(1.5, .88, .7), near=2)
 def boa(q):
-    n = (18, 10, 7, 5)[q]; N = 4; t = np.linspace(0, N, N * n + 1); p = np.c_[(t / N - .5) * 1.5, .435 - .41 * np.cos(2 * np.pi * t), .41 * np.sin(2 * np.pi * t)]; m = T(p, .024, q, I["black"], 8); return thin(m, .022) if q > 1 else m
+    n = (26, 12, 7, 5)[q]; N = 4; t = np.linspace(0, N, N * n + 1); p = np.c_[(t / N - .5) * 1.5, .435 - .41 * np.cos(2 * np.pi * t), .41 * np.sin(2 * np.pi * t)]; m = T(p, .024, q, I["black"], 8); return thin(m, .022) if q > 1 else m
 
 
 @prop("bike", (6, 18, 50, 110), near=2, shade=.9)
@@ -519,7 +519,7 @@ def fence_picket(q):
 @prop("rail", (9, 28, 75, 150), near=2)
 def rail(q):
     """Black pipe handrail, 1.5 m along +X, one post; the instance shear follows stairs."""
-    k = I["black"]; f = (lambda m: thin(m, .02)) if q > 1 else (lambda m: m); return join([f(T([(0, 0, 0), (0, .90, 0)], .021, q, k, 8, cap=False)), f(T([(0, .91, 0), (1.5, .91, 0)], .021, q, k, 8, cap=False)), f(T([(0, .48, 0), (1.5, .48, 0)], .016, q, k, 6, cap=False))])
+    k = I["black"]; f = (lambda m: thin(m, .02)) if q > 1 else (lambda m: m); return join([f(T([(0, -.14, 0), (0, .90, 0)], .021, q, k, 8, cap=False)), f(T([(0, .91, 0), (1.5, .91, 0)], .021, q, k, 8, cap=False)), f(T([(0, .48, 0), (1.5, .48, 0)], .016, q, k, 6, cap=False))])
 
 
 @prop("pier", (14, 40, 100, 300), box=(.75, 1.7, .75), near=2, proxy=1, shade=1.)

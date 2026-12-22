@@ -1,13 +1,13 @@
-"""Pack the baked twig and bough tiles into two KTX2 texture arrays.
+"""Pack the baked twig and bough tiles into two texture arrays (PNG levels here, encode.py makes the KTX2 files of them).
 
-  leaf.ktx2   512 x 512 x L, sRGB, RGBA   albedo x inner occlusion, alpha
-  leafn.ktx2  256 x 256 x L, linear       normal.x in RGB, normal.y in A
+  leaf   512 x 512 x L, sRGB, RGBA   albedo x inner occlusion, alpha
+  leafn  256 x 256 x L, linear       normal.x in RGB, normal.y in A
 
 Twigs get a layer each, boughs (seen from farther away) share a layer in 2 x 2 cells, loose leaves in 4 x 4 cells.
 Mip levels are made here because alpha-tested foliage thins out with ordinary mipmaps: every level is rescaled so
 that the share of texels above the 0.5 threshold stays what it was at full size.
 
-  python -I -X utf8 tools/vegetation/pack_tiles.py [--quality 160]
+  python -I -X utf8 tools/vegetation/pack_tiles.py [--out folder]     then: node tools/vegetation/build.mjs (the table of the tiles)
 """
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -16,13 +16,12 @@ import cv2, numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SRC, OUT, WORK = (os.path.join(ROOT, *p.split('/')) for p in ('.cache/vegetation/tiles', 'public/assets/vegetation', '.cache/vegetation/pack'))
 SPR = os.path.join(ROOT, '.cache', 'vegetation', 'sprites')
-TOKTX = os.path.join(ROOT, '.cache', 'tools', 'ktx', 'app', 'bin', 'toktx.exe')
 N, LEVELS = 512, 7
 
 TWIGS = ['white_oak_0', 'white_oak_1', 'willow_oak_0', 'red_maple_0', 'red_maple_1', 'tulip_0', 'sweetgum_0', 'beech_0', 'magnolia_0', 'magnolia_1', 'dogwood_0', 'crape_0', 'cherry_0', 'holly_0', 'cedar_0',
-         'pine_0', 'pine_1', 'dogwood_bloom_0', 'crape_bloom_0', 'cherry_bloom_0', 'bare_oak_0', 'bare_fine_0', 'bare_small_0', 'bare_crape_0', 'box_0', 'box_1', 'azalea_0', 'azalea_bloom_0', 'laurel_0', 'laurel_1', 'dwarf_0', 'ivy_0']
+         'pine_0', 'pine_1', 'dogwood_bloom_0', 'crape_bloom_0', 'cherry_bloom_0', 'magnolia_bloom_0', 'bare_oak_0', 'bare_fine_0', 'bare_small_0', 'bare_crape_0', 'box_0', 'box_1', 'azalea_0', 'azalea_bloom_0', 'laurel_0', 'laurel_1', 'dwarf_0', 'ivy_0']
 BOUGHS = ['b_white_oak_0', 'b_white_oak_1', 'b_willow_oak_0', 'b_willow_oak_1', 'b_red_maple_0', 'b_red_maple_1', 'b_tulip_0', 'b_tulip_1', 'b_sweetgum_0', 'b_sweetgum_1', 'b_beech_0', 'b_beech_1', 'b_magnolia_0', 'b_magnolia_1',
-          'b_pine_0', 'b_pine_1', 'b_dogwood_0', 'b_crape_0', 'b_cherry_0', 'b_holly_0', 'b_cedar_0', 'b_cedar_1', 'b_dogwood_bloom_0', 'b_crape_bloom_0', 'b_cherry_bloom_0', 'b_bare_oak_0', 'b_bare_oak_1', 'b_bare_fine_0', 'b_bare_small_0', 'b_bare_crape_0', 'b_dogwood_1', 'b_holly_1']
+          'b_pine_0', 'b_pine_1', 'b_dogwood_0', 'b_crape_0', 'b_cherry_0', 'b_holly_0', 'b_cedar_0', 'b_cedar_1', 'b_dogwood_bloom_0', 'b_crape_bloom_0', 'b_cherry_bloom_0', 'b_bare_oak_0', 'b_bare_oak_1', 'b_bare_fine_0', 'b_bare_small_0', 'b_bare_crape_0', 'b_dogwood_1', 'b_magnolia_bloom_0']
 
 srgb = lambda x: np.where(x <= 0.0031308, x * 12.92, 1.055 * np.maximum(x, 1e-8) ** (1 / 2.4) - 0.055)
 lin = lambda x: np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
@@ -120,7 +119,8 @@ def pick_singles():
 
 
 def main():
-    q = int(sys.argv[sys.argv.index('--quality') + 1]) if '--quality' in sys.argv else 225
+    global OUT
+    if '--out' in sys.argv: OUT = os.path.abspath(sys.argv[sys.argv.index('--out') + 1])
     os.makedirs(OUT, exist_ok=True); os.makedirs(WORK, exist_ok=True)
     for f in os.listdir(WORK): os.remove(os.path.join(WORK, f))
     with ThreadPoolExecutor(12) as ex: tw, bo = list(ex.map(tile, TWIGS)), list(ex.map(tile, BOUGHS))
@@ -144,13 +144,7 @@ def main():
     with ThreadPoolExecutor(12) as ex: list(ex.map(work, jobs))
     json.dump(dict(layers=len(layers), tiles=info), open(os.path.join(ROOT, '.cache', 'vegetation', 'tiles.json'), 'w'), indent=1)
 
-    def enc(pre, out, levels, oetf, ql):
-        lst = os.path.join(WORK, pre + '.txt'); open(lst, 'w', newline='\n').write('\n'.join(os.path.join(WORK, f'{pre}_{L:03d}_{l}.png') for L in range(len(layers)) for l in range(levels)))
-        r = subprocess.run([TOKTX, '--t2', '--layers', str(len(layers)), '--mipmap', '--levels', str(levels), '--assign_oetf', oetf, '--target_type', 'RGBA', '--encode', 'etc1s', '--clevel', '3', '--qlevel', str(ql), '--threads', '12', os.path.join(WORK, out), '@' + lst], capture_output=True, text=True)
-        if r.returncode: raise SystemExit(r.stderr[-2000:] + r.stdout[-500:])
-        os.replace(os.path.join(WORK, out), os.path.join(OUT, out))  # in one step: somebody may be loading it
-        print(out, len(layers), 'layers', os.path.getsize(os.path.join(OUT, out)) // 1024, 'KB')
-    with ThreadPoolExecutor(2) as ex: list(ex.map(lambda a: enc(*a), [('c', 'leaf.ktx2', LEVELS, 'srgb', q), ('n', 'leafn.ktx2', LEVELS - 1, 'linear', max(q - 50, 60))]))
+    subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'encode.py'), 'leaf', 'leafn', '--out', OUT], check=True)
 
 
 def make_singles():

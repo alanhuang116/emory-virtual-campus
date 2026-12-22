@@ -71,8 +71,9 @@ mat3 ppFrame( vec3 eye, vec3 n, vec2 uv ) {
  * Hair: highlights run across the strands (Kajiya-Kay), one white from the surface and a wider one that has picked up the hair colour.
  */
 const FRAG_LIGHT = /* glsl */ `
-void RE_Direct_People( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
-	float nl = dot( geometryNormal, directLight.direction );
+void RE_Direct_People( const in IncidentLight incoming, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	float nl = dot( geometryNormal, incoming.direction ); IncidentLight directLight = incoming;
+	directLight.color *= mix( 0.3, 1.0, smoothstep( 0.03, 0.42, vPp.z ) );   // creases too narrow for the shadow map (under a collar, between fingers) keep the sun out
 	if ( ppHair > 0.5 ) {
 		vec3 h = normalize( directLight.direction + geometryViewDir ); float sh = ( ppStrand - 1.0 ) * 0.09;
 		float a = dot( normalize( ppFlow + geometryNormal * ( sh - 0.05 ) ), h ), b = dot( normalize( ppFlow + geometryNormal * ( sh + 0.13 ) ), h ); float wrap = saturate( ( nl + 0.3 ) / 1.3 ), lit = smoothstep( -0.1, 0.35, nl );
@@ -103,15 +104,15 @@ function fragment(src: string, xy: string, hair: boolean): string {
     .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <normal_fragment_maps>', '');
   else s = s.replace('#include <map_fragment>', /* glsl */ `
 	PP_FADED vec3 ppUv = vec3( vPp.xy, vPLayer.x ); ppKind = vPLayer.y;
-	vec3 ppC = texture( uPColor, ppUv ).rgb; vec3 ppD = texture( uPData, ppUv ).rgb; if ( ppKind == 2.0 ) ppC = pow( ppC, vec3( 1.32 ) ); diffuseColor.rgb = ppDye( ppC, ppD.g ); ppSkin = ppKind > 1.5 && ppKind < 3.5 ? 0.0 : ppD.b;
-	if ( ppKind == 4.0 ) { ppHair = step( 0.45, ppD.g ) * step( ppD.b, 0.5 ); if ( vPTint.a > 0.0 ) ppStrand = dot( ppC, vec3( 0.2126, 0.7152, 0.0722 ) ) * vPTint.a; }`)
-    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = ppKind == 2.0 ? 0.07 : ppD.r;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.0;')
+	vec3 ppC = texture( uPColor, ppUv ).rgb; vec2 ppD = texture( uPData, ppUv ).${xy}; float ppM = saturate( ( ppD.y - 0.53 ) / 0.44 ); if ( ppKind == 2.0 ) ppC = pow( ppC, vec3( 1.32 ) ); diffuseColor.rgb = ppDye( ppC, ppM ); ppSkin = ppKind > 1.5 && ppKind < 3.5 ? 0.0 : saturate( ( 0.47 - ppD.y ) / 0.44 );   // skin 0 … plain 0.5 … takes the dye 1
+	if ( ppKind == 4.0 ) { ppHair = step( 0.6, ppD.y ); if ( vPTint.a > 0.0 ) ppStrand = dot( ppC, vec3( 0.2126, 0.7152, 0.0722 ) ) * vPTint.a; }`)
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = ppKind == 2.0 ? 0.07 : ppD.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.0;')
     .replace('#include <normal_fragment_maps>', /* glsl */ `
 	if ( ppKind != 2.0 ) { vec2 ppN = texture( uPNormal, ppUv ).${xy} * 2.0 - 1.0; normal = normalize( ppFrame( - vViewPosition, normal, vPp.xy ) * vec3( ppN, sqrt( saturate( 1.0 - dot( ppN, ppN ) ) ) ) ); }`);
   s = s.replace('#include <lights_physical_fragment>', /* glsl */ `#include <lights_physical_fragment>
 	if ( ppHair > 0.5 ) { vec3 g = ( viewMatrix * vec4( 0.0, -1.0, 0.0, 0.0 ) ).xyz; ppFlow = normalize( g - normal * dot( g, normal ) + 1e-4 ); }
 	ppFuzz = ( 1.0 - ppSkin ) * ( ppKind < 0.5 ? 0.16 : 0.0 ) * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-	{ float f0 = ppKind == 2.0 ? 0.045 : mix( ppKind < 0.5 ? 0.024 : 0.04, 0.028, ppSkin ); material.specularColor = vec3( f0 ); material.specularColorBlended = vec3( f0 ); }`);
+	{ float f0 = ppKind == 2.0 ? 0.045 : mix( ppKind < 0.5 ? 0.024 : 0.04, 0.028, ppSkin ); material.specularColor = vec3( f0 ); material.specularColorBlended = vec3( f0 ); material.specularF90 = mix( 1.0, 0.4, ppSkin ); }   // down and pores: skin does not turn into a mirror along the jaw`);
   if (hair) s = s.replace('#include <alphatest_fragment>', /* glsl */ `
 	#ifdef ALPHA_TO_COVERAGE
 		diffuseColor.a = smoothstep( 0.10, 0.66, diffuseColor.a ); if ( diffuseColor.a < 0.04 ) discard;   // strands thin out over the samples instead of ending in a saw edge
@@ -135,7 +136,7 @@ export class PeopleTextures {
   readonly color: LayerTexture; readonly normal: LayerTexture; readonly data: LayerTexture; readonly hair: LayerTexture;
   constructor(renderer: THREE.WebGLRenderer, tc: Transcoder, o: { color: number; normal: number; data: number; hair: number; layers: number; hairLayers: number; anisotropy: number }) {
     this.color = new LayerTexture(renderer, tc, 'rgb', o.color, o.layers, true, o.anisotropy); this.normal = new LayerTexture(renderer, tc, 'xy', o.normal, o.layers, false, Math.min(4, o.anisotropy));
-    this.data = new LayerTexture(renderer, tc, 'rgb', o.data, o.layers, false, 2); this.hair = new LayerTexture(renderer, tc, 'rgba', o.hair, Math.max(1, o.hairLayers), true, Math.min(4, o.anisotropy));
+    this.data = new LayerTexture(renderer, tc, 'xy', o.data, o.layers, false, 2); this.hair = new LayerTexture(renderer, tc, 'rgba', o.hair, Math.max(1, o.hairLayers), true, Math.min(4, o.anisotropy));
   }
   dispose(): void { this.color.dispose(); this.normal.dispose(); this.data.dispose(); this.hair.dispose(); }
 }
@@ -164,6 +165,8 @@ export interface MeshSlot { lods: LodRange[]; parts: Record<string, LodRange[]>;
 /** A stretch of the store that belongs to one mesh; it can be filled again with another one of at most the same size. */
 export interface Room { v: number; i: number; vertices: number; indices: number }
 const up = (n: number, to: number): number => Math.ceil(n / to) * to;
+/** Vertices and indices a store needs for meshes of these sizes. */
+export const spaceFor = (l: readonly (readonly [number, number])[]): [number, number] => l.reduce<[number, number]>((a, m) => [a[0] + up(m[0], ROW * 2), a[1] + up(m[1], ROW * 4)], [0, 0]);
 
 /**
  * All meshes of a group of people in one texture, filled as they arrive.  Three parts: vertices (one texel each: position, occlusion and material, normal, uv),
@@ -178,10 +181,10 @@ export class MeshPool {
   get texture(): THREE.Texture { return this.rows.texture; }
   /** Set space aside; null when the store is full. */
   reserve(vertices: number, indices: number): Room | null { const V = up(vertices, ROW * 2), I = up(indices, ROW * 4); if (this.v + V > this.maxV || this.i + I > this.maxI) return null; const r = { v: this.v, i: this.i, vertices: V, indices: I }; this.v += V; this.i += I; return r; }
-  /** Fills a room in steps of well under a millisecond, to be run in order, one a frame if there is time. null: too big for it. */
-  fill(r: Room, m: MeshData): { steps: (() => void)[]; slot: MeshSlot } | null {
+  /** Fills a room in steps of well under a millisecond, to be run in order, one a frame if there is time. null: too big for it. `quarter`: which fourth of its layer holds the small picture for the distance. */
+  fill(r: Room, m: MeshData, quarter = 0): { steps: (() => void)[]; slot: MeshSlot } | null {
     const n = m.vertices, l = m.index.length, T = this.rows; if (n > r.vertices || l > r.indices) return null; const steps = [
-      (): void => { const a = new Uint16Array(up(n, ROW) * 8), P = m.position, N = new Uint16Array(m.normal.buffer, m.normal.byteOffset, n * 2), U = m.uv; for (let k = 0, o = 0, p = 0, q = 0; k < n; k++, o += 8, p += 4, q += 2) { a[o] = P[p]; a[o + 1] = P[p + 1]; a[o + 2] = P[p + 2]; a[o + 3] = P[p + 3]; a[o + 4] = N[q]; a[o + 5] = N[q + 1]; a[o + 6] = U[q]; a[o + 7] = U[q + 1]; } T.write(r.v / ROW, a.length / (ROW * 8), new Uint32Array(a.buffer)); },
+      (): void => { const a = new Uint16Array(up(n, ROW) * 8), P = m.position, N = new Uint16Array(m.normal.buffer, m.normal.byteOffset, n * 2), U = m.uv; for (let k = 0, o = 0, p = 0, q = 0; k < n; k++, o += 8, p += 4, q += 2) { a[o] = P[p]; a[o + 1] = P[p + 1]; a[o + 2] = P[p + 2]; a[o + 3] = P[p + 3]; a[o + 4] = N[q]; a[o + 5] = N[q + 1]; a[o + 6] = U[q]; a[o + 7] = U[q + 1]; } if (m.far) for (let k = m.far[0], o = k * 8, e = k + m.far[1]; k < e; k++, o += 8) { a[o + 6] = (a[o + 6] >> 1) + (quarter & 1) * 32768; a[o + 7] = (a[o + 7] >> 1) + (quarter >> 1) * 32768; } T.write(r.v / ROW, a.length / (ROW * 8), new Uint32Array(a.buffer)); },
       (): void => { const b = new Uint32Array(up(n, ROW * 2) * 2), J = new Uint32Array(m.joints.buffer, m.joints.byteOffset, n), W = new Uint32Array(m.weights.buffer, m.weights.byteOffset, n); for (let k = 0; k < n; k++) { b[k * 2] = J[k]; b[k * 2 + 1] = W[k]; } T.write(this.base.x / ROW + r.v / (ROW * 2), b.length / (ROW * 4), b); },
       (): void => { const ix = new Uint32Array(up(l, ROW * 4)), I = m.index; for (let k = 0; k < l; k++) ix[k] = I[k] + r.v; T.write(this.base.y / ROW + r.i / (ROW * 4), ix.length / (ROW * 4), ix); }];
     const move = (q: LodRange): LodRange => ({ opaque: [r.i + q.opaque[0], q.opaque[1]], cards: [r.i + q.cards[0], q.cards[1]] }); return { steps, slot: { vertices: n, lods: m.lods.map(move), parts: Object.fromEntries(Object.entries(m.parts).map(([k, v]) => [k, v.map(move)])) } };
@@ -191,8 +194,8 @@ export class MeshPool {
   dispose(): void { this.geometry.dispose(); this.rows.dispose(); }
 }
 
-/** How much of a body dissolves when its middle is `d` metres from the lens: nothing from 1.1 m on, all of it at half a metre. */
-export const melt = (d: number): number => { const t = Math.min(1, Math.max(0, (1.1 - d) / 0.6)); return t * t * (3 - 2 * t); };
+/** How much of a body dissolves when its middle is `d` metres from the lens: nothing from 0.88 m on, all of it at 0.42 m. */
+export const melt = (d: number): number => { const t = Math.min(1, Math.max(0, (0.88 - d) / 0.46)); return t * t * (3 - 2 * t); };
 
 // --- draw lists --------------------------------------------------------------------------------------------------------------------------------
 

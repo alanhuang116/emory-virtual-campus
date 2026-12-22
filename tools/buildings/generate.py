@@ -56,6 +56,7 @@ def main(argv):
     for r in R:
         if "error" in r: bad += 1; print(f"FAILED {r['id']}: {r['error']}\n{r['trace']}"); continue
         print(f"{r['slug'][:44]:44s} {r['use']:9s} {r['tris'][0]:6d} {r['tris'][1]:5d} {r['tris'][2]:4d}  {r['doors']} doors  {r['s']:4.1f} s" + (f"  ground floor: {len(r['foot'])}" if "foot" in r else "")); [print("    !", w[:200]) for w in r["warn"]]; [print("    ", w[:170]) for w in r.get("foot", [])[:14]]
+    if not os.environ.get("EMORY_ROOT") and stale(): print("files of buildings that are modelled by hand or left out by now have been removed")
     print(f"{len(R) - bad} built, {bad} failed, {sum(r['tris'][0] for r in R if 'tris' in r)} triangles near, {time.time() - t:.0f} s"); return bad
 
 

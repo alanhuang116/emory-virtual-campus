@@ -8,7 +8,8 @@ One RGBA8 texel per cell, read by the shader with texelFetch and by bake() below
 r2 also chooses the bed: a quarter of the white slabs have ochre seams, a third of the pink ones are peach, see kind().
 Rows count upward from the building datum. Patterns are stacked: 0 coursed (Callaway), 1 broken range "calico" (Convocation Hall),
 2 large panels of one veined bed (Candler Library, trim, columns), 3 long pink pieces (friezes, bands, surrounds), 4 small broken
-ashlar of white, blue-grey and pink stones (old wings of the School of Medicine), whose class 2 is light pink. In patterns
+ashlar of white, blue-grey and pink stones (old wings of the School of Medicine), whose class 2 is light pink. Number 5 is the wall of number 1 in calmer
+stones (Dobbs Hall): white, blue-grey and a few cream ones, nothing orange. In patterns
 2 and 3 a cell is 10 cm, so they repeat every 51.2 × 25.6 m, and the class bits are unused: each has a single kind of stone.
 """
 import numpy as np
@@ -16,7 +17,7 @@ from noise import smooth
 
 CELL, NX, NY = .05, 512, 256
 WHITE, GREY, DARK, PINK, FLOW, GOLD, PEACH = 0, 1, 2, 3, 4, 5, 6
-PATTERN = [dict(cell=.05, scale=1.0), dict(cell=.05, scale=1.0), dict(cell=.10, scale=.50), dict(cell=.10, scale=.70), dict(cell=.05, scale=1.0)]
+PATTERN = [dict(cell=.05, scale=1.0), dict(cell=.05, scale=1.0), dict(cell=.10, scale=.50), dict(cell=.10, scale=.70), dict(cell=.05, scale=1.0), dict(cell=.05, scale=1.0)]
 
 
 class Wall:
@@ -64,7 +65,7 @@ def split_course(r, total, mean, lo, hi, avoid):
 
 
 def coursed(seed=3):
-    """Callaway: courses of 25–35 cm right across the wall, some slabs two courses high, white, cream and pale grey, a few with golden veins."""
+    """Callaway: courses of 25–35 cm right across the wall, some slabs two courses high, white, cream and pale grey, every ninth pale salmon, a few with golden veins."""
     W = Wall(seed); r = W.r; hs = []
     while sum(hs) < NY:
         hs.append(int(r.choice([5, 6, 7], p=[.36, .40, .24])))
@@ -99,14 +100,14 @@ def near(W, x, y, cls):
 
 
 def cls_coursed(r, W, x, y):
-    c = pick(r, [.60, .31, .07, .02])
-    if c in (DARK, PINK) and near(W, x, y, c) >= 2 and r.random() < .7: c = GREY
+    c = pick(r, [.535, .265, .08, .12])
+    if c in (DARK, PINK) and near(W, x, y, c) >= (2 if c == DARK else 3) and r.random() < .7: c = GREY
     return c
 
 
 def broken(seed=5):
     """Carlos Hall, Convocation Hall: random ashlar without courses. Pieces of 20–60 cm, roughly square to twice as long as high, laid wherever
-    the lowest gap is; one in twenty-five is pink to orange, mostly the smaller ones."""
+    the lowest gap is; one in ten is pink to orange, mostly the smaller ones, one in six is dark with blue-grey veins (measured on photographs of both)."""
     W = Wall(seed); r = W.r; H = np.array([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]); P = np.array([.05, .08, .10, .12, .13, .14, .12, .10, .07, .05, .02, .02])
     for y in range(NY):
         while True:
@@ -123,8 +124,8 @@ def broken(seed=5):
             if 0 < abs(up - h) < 4 and 4 <= up <= 14 and (left - up == 0 or left - up >= 4): h = up if r.random() < .75 or up <= 6 else h
             w = int(np.clip(round(r.lognormal(np.log(1.35 * h + 1.2), .34)), 4, 24))
             if run - w < 4: w = run if run <= 26 else run - 5
-            small = w * h <= 60; c = pick(r, [.52, .26, .14, .08] if small else [.58, .29, .11, .02])
-            if c == PINK and near(W, x, y, PINK) >= 2 and r.random() < .7: c = GREY
+            small = w * h <= 60; c = pick(r, [.41, .26, .17, .16] if small else [.47, .29, .165, .075])
+            if c == PINK and near(W, x, y, PINK) >= 3 and r.random() < .7: c = GREY
             W.put(x, y, w, h, c)
     return W
 
@@ -174,6 +175,7 @@ def all_layouts(): return [w.pack() for w in all_walls()]
 
 def kind(cls, r2, p):
     """Sheet of a slab: class and three random bits. Same rule as bKind() in opaque.glsl.ts."""
+    if p == 5: return np.where(cls == PINK, np.where(r2 < 3, PEACH, WHITE), np.where((cls == WHITE) & (r2 > 6), GOLD, cls))
     if p == 4: return np.where(cls == 2, PEACH, np.where(cls == GREY, np.where(r2 < 3, DARK, GREY), cls))
     return np.where(p == 2, FLOW, np.where((p == 3) | (cls == PINK), np.where(r2 < (2 if p == 3 else 3), PEACH, PINK), np.where((cls == WHITE) & (r2 > 5), GOLD, cls)))
 
@@ -181,9 +183,13 @@ def kind(cls, r2, p):
 def slab(c, r1, r2, k, p):
     """Colour of one slab from its sheet; mirrors bSlab() in src/world/buildings/opaque.glsl.ts. A power deepens the stone and its veins together; the tint goes from cool to
     creamy, on pink stone from rose to orange."""
-    a = (r1 / 255. - .5)[..., None]; b = (r2 / 7.)[..., None]; k = k[..., None]; amp = np.float32([.55, .80, .45, .60, .80, .40, .50])[k]; g = 2 ** (a * amp * (.8 if p == 0 else .6 if p == 4 else 1.)); pink = (k == PINK) | (k == PEACH)
-    if p == 4: c = np.clip(c, 1e-4, 1) ** g; g = 1.; c = c * np.where((k == GREY) | (k == DARK), .86, np.where(k == PINK, C(1.12, 1.06, 1.16), C(1., 1., 1.04)))
-    return np.clip(c, 1e-4, 1) ** g * np.where(pink, mix(C(1.01, .99, .97), C(1.0, .955, .88), b), mix(C(.985, 1., 1.02), C(1.005, .997, .97), b))
+    a = (r1 / 255. - .5)[..., None]; b = (r2 / 7.)[..., None]; k = k[..., None]; amp = np.float32([.55, .80, .45, .60, .80, .40, .50])[k]; g = 2 ** (a * amp * (.8 if p == 0 else .6 if p > 3 else 1.)); pink = (k == PINK) | (k == PEACH)
+    grey = (k == GREY) | (k == DARK); f = C(1., 1., 1.)
+    if p == 0: f = np.where(k == PINK, C(1.29, 1.26, 1.34), np.where(k == PEACH, C(1.05, .84, .82), f))   # pale salmon beside the white
+    if p == 1: f = np.where(pink, C(1.05, 1.06, 1.17), np.where(grey, C(.97, 1., 1.06), f))
+    if p == 5: f = np.where(pink, C(.98, 1.03, 1.06), np.where(grey, C(.93, .97, 1.), C(.985, 1., 1.01)))
+    if p == 4: f = np.where(grey, .86, np.where(k == PINK, C(1.12, 1.06, 1.16), C(1., 1., 1.04)))
+    return np.clip(c, 1e-4, 1) ** g * f * np.where(pink, mix(C(1.01, .99, .97), C(1.0, .955, .88), b), mix(C(.985, 1., 1.02), C(1.005, .997, .97), b))
 
 
 def C(*v): return np.float32(v)
@@ -202,7 +208,7 @@ def bake(L, sheets, pattern, n=(1024, 2048), sheet_m=1.28, region=None, ss=2):
     cls = kind(cls, r2, pattern)
     px = (dx + (u / cell - ci)[None, :]) * cell; py = (dy + (v / cell - cj)[:, None]) * cell
     ox, oy = ((r1 * 97 + r2 * 41) % 256) / 256., ((r1 * 57 + r2 * 113) % 256) / 256.
-    ang = ((r1 * 13 + r2) & 15) / 15. * 2 - 1; ang = ang * (1., 1., .9, .35, 1.)[pattern]; ca, sa = np.cos(ang), np.sin(ang)   # every slab was cut at its own angle
+    ang = ((r1 * 13 + r2) & 15) / 15. * 2 - 1; ang = ang * (1., 1., .9, .35, 1., 1.)[pattern]; ca, sa = np.cos(ang), np.sin(ang)   # every slab was cut at its own angle
     qx, qy = px * ca + py * sa, py * ca - px * sa
     su = np.where(mir == 1, -qx, qx) * scale / sheet_m + ox; sv = qy * scale / sheet_m + oy
     m = sheets[0].shape[0]; out = np.zeros((H, W, 3), np.float32)
@@ -216,9 +222,9 @@ def bake(L, sheets, pattern, n=(1024, 2048), sheet_m=1.28, region=None, ss=2):
         x0, y0 = np.floor(fx).astype(int), np.floor(fy).astype(int); tx, ty = (fx - x0)[:, None], (fy - y0)[:, None]
         q = lambda a, b: s[b % mm, a % mm]
         out[k] = (q(x0, y0) * (1 - tx) + q(x0 + 1, y0) * tx) * (1 - ty) + (q(x0, y0 + 1) * (1 - tx) + q(x0 + 1, y0 + 1) * tx) * ty
-    out = slab(out, r1, r2, cls, pattern); joint = .005 if pattern == 1 else .003
+    out = slab(out, r1, r2, cls, pattern); joint = .005 if pattern in (1, 5) else .003
     d = np.minimum(np.minimum(px, sw * cell - px), np.minimum(py, sh * cell - py)); fw = w / W
-    cov = (np.clip((joint * .5 - d) / fw + .5, 0, 1) * min(1, joint / fw))[..., None]; out = mix(out, C(.50, .455, .385), cov) if pattern == 1 else out * (1 - cov * .35)
+    cov = (np.clip((joint * .5 - d) / fw + .5, 0, 1) * min(1, joint / fw))[..., None]; out = mix(out, C(.50, .455, .385), cov) if pattern in (1, 5) else out * (1 - cov * .35)
     if ss > 1: out = out.reshape(n[0], ss, n[1], ss, 3).mean((1, 3))
     return out.astype(np.float32)
 

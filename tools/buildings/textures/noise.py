@@ -65,6 +65,12 @@ def fbm(x, y, fx, fy, octaves=4, gain=.5, seed=0, ridged=False):
     return s / tot
 
 
+def clouds(n, lo, slope, seed):
+    """Soft clouds without any direction: white noise whose waves fall off as frequency ** -slope, none longer than 1/lo of the square. Lattice noise shows upright and level lines once it is enlarged."""
+    w = np.fft.rfft2(np.random.default_rng(seed).standard_normal((n, n))); f = np.hypot(np.fft.fftfreq(n)[:, None] * n, np.fft.rfftfreq(n)[None] * n); f[0, 0] = 1
+    a = np.fft.irfft2(w * f ** -slope / (1 + (lo / f) ** 6), (n, n)); return ((a - a.mean()) / a.std()).astype(np.float32)
+
+
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 

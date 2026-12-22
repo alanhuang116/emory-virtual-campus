@@ -1,6 +1,6 @@
 """Material table shared by every prop. Order = id (append only). Colours are sRGB hex of the real, dry surface; the exporter converts them to linear."""
 LAYERS = ["wood", "timber", "concrete", "rock", "marble", "coat", "zinc", "bronze", "cloth", "plastic", "perf", "soil"]          # detail texture array
-F = dict(TINT=1, ATLAS=2, NIGHT=4, FLEX=8, GLASS=16, MESH=32, COAT=64, DUST=128, LAMP=256, LINES=512, CLOTH=1024, CUT=2048, LIVERY=4096, INSIDE=8192, BEAM=16384)
+F = dict(TINT=1, ATLAS=2, NIGHT=4, FLEX=8, GLASS=16, MESH=32, COAT=64, DUST=128, LAMP=256, LINES=512, CLOTH=1024, CUT=2048, LIVERY=4096, INSIDE=8192, BEAM=16384, CHALK=32768)
 _M = [
     # name, colour, roughness, metalness, layer, tiles per metre, flags, second colour (text, light), light strength
     ("black", "#17181a", .42, 0, "coat", 3, "DUST"), ("bronzepaint", "#3a322b", .5, 0, "coat", 3, "DUST"), ("zinc", "#9a9d9f", .48, .75, "zinc", 3, "DUST"),
@@ -34,6 +34,13 @@ _M = [
     ("busfabric", "#1f3573", .92, 0, "cloth", 6, "INSIDE"), ("busyellow", "#d2a01c", .36, 0, None, 1, "INSIDE"), ("bussteel", "#b9bbbd", .28, .9, "coat", 4, "INSIDE"), ("busblack", "#17181a", .55, 0, "plastic", 14, "INSIDE"), ("buslight", "#f2f1ea", .4, 0, None, 1, "NIGHT", "#fff0d6", 3.2), ("busdoor", "#b9bcbe", .38, .35, None, 1, "INSIDE"),
     ("busink", "#1a2f66", .35, 0, None, 1, ""), ("extinguisher", "#9c1518", .30, 0, None, 1, "INSIDE"),
     ("beam", "#ffffff", 1., 0, None, 1, "GLASS BEAM"),                                       # light of the headlamps on the road, only there at night
+    # small things of daily life
+    ("signamber", "#dc9a30", .45, 0, None, 1, "ATLAS", "#f3f0e6"), ("signpaper", "#e6e5e0", .72, 0, None, 1, "ATLAS", "#1f2f57"), ("redpaint", "#9a1e1a", .48, 0, "coat", 3, "DUST"), ("brass", "#a8874a", .36, .85, "bronze", 3, ""), ("hose", "#2c5a3c", .5, 0, "plastic", 8, ""),
+    # marks on paving: the fourth number is how much of the grain of the paving shows through (1 = chalk, 0 = inlaid stone), see FRAG_THIN
+    ("chalkwhite", "#e8e6de", .95, 0, None, 1., "GLASS CHALK"), ("chalkpink", "#dd8fa3", .95, 0, None, 1., "GLASS CHALK"), ("chalkblue", "#8fb6dc", .95, 0, None, 1., "GLASS CHALK"), ("chalkyellow", "#e6d06c", .95, 0, None, 1., "GLASS CHALK"),
+    ("sprayblue", "#2b62b4", .7, 0, None, .5, "GLASS CHALK"), ("sprayorange", "#d9652c", .7, 0, None, .5, "GLASS CHALK"), ("spraywhite", "#dddcd6", .7, 0, None, .5, "GLASS CHALK"), ("wornblue", "#4f7ba6", .38, 0, None, .3, "GLASS CHALK"), ("inlay", "#37312d", .4, 0, None, 0., "GLASS CHALK"),
+    # flower pots and terrace of the theology school
+    ("petalorange", "#d8611c", .8, 0, None, 1, "FLEX"), ("petalyellow", "#e2b93a", .8, 0, None, 1, "FLEX"), ("petalpink", "#cc6485", .8, 0, None, 1, "FLEX"), ("petaleye", "#3a2314", .9, 0, None, 1, "FLEX"), ("grasstan", "#8a7455", .9, 0, None, 1, "FLEX"), ("wicker", "#4a2d20", .62, 0, "cloth", 2.2, ""), ("signorange", "#cb431c", .45, 0, None, 1, "ATLAS", "#f3efe4"),
 ]
 NAMES = [m[0] for m in _M]; ID = {n: i for i, n in enumerate(NAMES)}
 ATLAS_IDS = {i for i, m in enumerate(_M) if {"ATLAS", "LINES"} & set(m[6].split())}

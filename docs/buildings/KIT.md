@@ -273,8 +273,8 @@ other buildings profit. The kit only grows; names and parameters that exist keep
   OSM outline in local coordinates (follows the eaves round the Quad).
 * `ground(x, y)`  
   Height of the drawn terrain above the datum at a local point.
-* `walls(path, z1, z0=None, mat='marble_white', *, closed=True, name=None, tint=None, thick=.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL)`  
-  Walls along a plan path that goes counter-clockwise round the building, up to z1 (one height or one per side). z0: their foot; None = `below` metres under the lowest ground along each side. closed=False: an open run (porch, wing against another wall). name: shows up in messages. tint: 0..255, 128 neutral. thick + inner: also draw the inside, that far behind, in this material (arcades, parapets seen from within). shadow, collide: leave out of the shadow proxy or the collision mesh. lod: levels of detail it appears in.
+* `walls(path, z1, z0=None, mat='marble_white', *, closed=True, name=None, tint=None, thick=.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL, uv0=(0, 0), uvk=(1, 1))`  
+  Walls along a plan path that goes counter-clockwise round the building, up to z1 (one height or one per side). z0: their foot; None = `below` metres under the lowest ground along each side. closed=False: an open run (porch, wing against another wall). name: shows up in messages. tint: 0..255, 128 neutral. thick + inner: also draw the inside, that far behind, in this material (arcades, parapets seen from within). shadow, collide: leave out of the shadow proxy or the collision mesh. lod: levels of detail it appears in. uv0: shifts the pattern of the wall material (courses, panel joints) to the left and down by this many metres, so that joints meet sills at measured heights; one side alone: f.uv0 = np.array([du, dv]). uvk: scale of the pattern along and up the wall: 1.049 draws courses of 0.438 m as 0.4175 m (drawn / wanted); one side: f.uvk = np.array([ku, kv]). Rooms behind windows stay where they are.
 * `roof(ring=None, z=.0, pitch=None, *, walls=None, overhang=.0, stages=None, mat='roof_tile', to=None, gables=(), pitches=None, deck=None, holes=(), name=None, tint=None, tiles=None, caps=True, shadow=True)`  
   Roof over an eave line `ring`, or over `walls` plus `overhang`. z: height of the covering at the eave. pitch in degrees (up to the ridge, or to the height `to`), or a list of stages. gables: numbers of the edges that rise as gables. pitches: {edge: degrees} for slopes steeper or flatter than the rest. deck: material of the flat top. holes: plan polygons cut out. tiles: False = no modelled tile ends. caps: tiles on ridges and hips. Edge i of the roof lies over side i of the walls.
 * `note(text)`  
@@ -660,7 +660,7 @@ other buildings profit. The kit only grows; names and parameters that exist keep
 * `footprint(osm_id)`  
   Outline from data/geo/buildings.json in campus metres. Around the Quad it follows the eaves, not the walls.
 * `ground_height(x, y)`  
-  Drawn ground at campus points.
+  Drawn ground at campus points, with its steps.
 * `emory_outline(number)`  
   Emory's own outlines by building number, campus metres. A third source, for measuring only; some are shifted by a metre or two.
 * `main_angle(ring)`  

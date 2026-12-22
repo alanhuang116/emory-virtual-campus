@@ -7,15 +7,15 @@ import { CELL, type WalkGraph } from './walkGraph.ts';
 export interface LifeFile {
   /** Busy places; share of the people there by day, in the evening and late at night. */ spots: { id: string; x: number; z: number; r: number; share: [number, number, number] }[];
   /** x, z, radius, what is left of the usual number. */ quiet: number[][]; /** x, z, heading out of the building. */ doors: number[][]; /** x, z, heading to the road. */ stops: number[][];
-  /** Where a tour stops: x, z, and the point the guide talks about. */ tour: number[][]; /** Lamps beside benches: x, z. */ lamps?: number[][];
+  /** Where a tour stops: x, z, and the point the guide talks about. */ tour: number[][]; /** Lamps beside benches: x, z. */ lamps?: number[][]; /** Where some people work (x, z, radius): they are met there and seldom elsewhere. */ zones?: Record<string, number[][]>;
 }
 export type Doing = 'walk' | 'stand' | 'sit' | 'lawn';
 const KINDS: Doing[] = ['walk', 'stand', 'sit', 'lawn'], clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x), smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const DAY: [number, number][] = [[0, 0.06], [2, 0.03], [5.5, 0.03], [7, 0.16], [8, 0.42], [8.6, 0.64], [9.2, 0.68], [17, 0.68], [18, 0.5], [19, 0.34], [20, 0.26], [22, 0.24], [23, 0.13], [24, 0.06]];
+const DAY: [number, number][] = [[0, 0.07], [2, 0.03], [5.5, 0.03], [7, 0.18], [8, 0.5], [8.6, 0.76], [9.2, 0.82], [17, 0.82], [18, 0.6], [19, 0.42], [20, 0.32], [22, 0.29], [23, 0.15], [24, 0.07]];
 
 /** 0 … 1: classes are changing. The ways fill up in the ten minutes before each full hour from 9 to 17 o'clock. */
 export function rush(hour: number): number { const full = Math.ceil(hour - 0.05), m = (hour - full) * 60; return full < 9 || full > 17 ? 0 : smooth(-12, -8.5, m) * (1 - smooth(-0.5, 3, m)); }
-/** Share of the largest crowd that is out: quiet mornings, two thirds of it during the day, all of it at class changes, a calm evening, hardly anybody at night. */
+/** Share of the largest crowd that is out: quiet mornings, four fifths of it during the day, all of it (and most of them walking) at class changes, a calm evening, hardly anybody at night. */
 export function busy(hour: number): number { const h = ((hour % 24) + 24) % 24; let i = 1; while (DAY[i][0] < h) i++; const [a, x] = DAY[i - 1], [b, y] = DAY[i], v = x + ((y - x) * (h - a)) / (b - a); return v + (1 - v) * rush(h); }
 
 interface Cell { key: number; x: number; z: number; load: number; /** How well the visitor sees it. */ view: number; /** Share of flat grass; −1: nobody has looked yet. */ grass: number; seats: Seat[]; /** Those under a lamp. */ lit: Seat[]; doors: { e: number; dir: number; x: number; z: number }[]; stop: number[] | null; /** Life there in the evening. */ late: number; raw: number; want: number; have: number; plan: number; /** The open middle of a lawn, where no way passes. */ open: boolean }
@@ -24,6 +24,8 @@ export interface TownHost {
 }
 /** Metres around the visitor in which most people live. */
 const NEAR = 120;
+/** Seconds after the start (or a jump to another place) in which campus fills up quickly, also where the visitor looks, but never closer than EAGER_NEAR metres. */
+const EAGER = 12, EAGER_NEAR = 16;
 
 /**
  * Who is where.  Campus is divided into cells of 24 m; each gets a wanted number of people from the ways through it, how well the visitor sees it, the hour,
@@ -48,8 +50,8 @@ export class Town {
   // ---- how many, and where ------------------------------------------------------------------------------------------------------------------
   /** `total`: how many people there should be in all. Works through cells for at most a few milliseconds a call. */
   update(dt: number, eye: THREE.Vector3, x: number, z: number, total: number): void {
-    this.eye.copy(eye); this.age += dt; this.since += dt; this.target = total; const h = this.ctx.env.hour, step = Math.abs(h - this.hour); this.hour = h; if (step > 0.2 && step < 23.8) this.renew(); if (this.age > 1.5 || Math.hypot(x - this.x, z - this.z) > 8) { this.age = 0; this.plan(x, z, total); } if (this.fresh) { this.refill(); return; } this.look(6); if ((this.wait -= dt) > 0) return; this.wait = 0.1; this.tally(); this.leave(0.1);
-    const lack = total - this.sim.alive; if (lack > 0) for (let i = 0, n = 0; i < (lack > 25 ? 8 : 4) && n < 2; i++) if (this.arrive(false)) n++;
+    this.eye.copy(eye); this.age += dt; this.since += dt; this.target = total; const h = this.ctx.env.hour, step = Math.abs(h - this.hour); this.hour = h; if (step > 0.2 && step < 23.8) this.renew(); if (this.age > 1.5 || Math.hypot(x - this.x, z - this.z) > 8) { this.age = 0; this.plan(x, z, total); } if (this.fresh) { this.refill(); return; } this.look(6); if ((this.wait -= dt) > 0) return; const quick = this.since < EAGER; this.wait = quick ? 0.06 : 0.1; this.tally(); this.leave(this.wait);
+    const lack = total - this.sim.alive; if (lack > 0) for (let i = 0, n = 0; i < (quick ? 12 : lack > 25 ? 8 : 4) && n < 2; i++) if (this.arrive(false, quick)) n++;
   }
   /** Everybody new: people beyond reach are let go, then places are filled for some milliseconds a frame until there are enough. */
   private refill(): void {
@@ -93,26 +95,28 @@ export class Town {
   private away(a: Agent): void { const l = a.group && a.group.members.length > 1 ? a.group.members.slice() : [a]; for (const m of l) { if (m.held || m.part) continue; if (m.unseen > 0.2) this.host.release(m); else m.gone = true; } }
 
   // ---- arriving -------------------------------------------------------------------------------------------------------------------------------
-  private arrive(open: boolean): boolean {
-    if (this.sum <= 0) return false; const s = this.sim, rnd = s.rnd; let t = rnd() * this.sum, c: Cell | null = null; for (const q of this.list) { t -= Math.max(0, q.want - q.have); if (t <= 0) { c = q; break; } } if (!c) return false;
+  /** `open`: anywhere, because nobody has looked yet. `quick`: also in sight, from a certain distance on, and there first of all. */
+  private arrive(open: boolean, quick = false): boolean {
+    if (this.sum <= 0) return false; const s = this.sim, rnd = s.rnd, first = (q: Cell): number => { if (!quick) return 1; const d = Math.hypot(q.x - this.eye.x, q.z - this.eye.z); return d > EAGER_NEAR && d < 90 && q.view > 0 && this.host.inView(q.x, this.eye.y - 1.6, q.z, CELL / 2) ? 4 : 1; }; let all = this.sum; if (quick) { all = 0; for (const q of this.list) if (q.want > q.have) all += (q.want - q.have) * first(q); }
+    let t = rnd() * all, c: Cell | null = null; for (const q of this.list) { if (q.want <= q.have) continue; t -= (q.want - q.have) * first(q); if (t <= 0) { c = q; break; } } if (!c) return false;
     let doing: Doing = c.open ? 'lawn' : 'walk', top = -1e9; for (const k of KINDS) { if (this.mix[k] <= 0 || (c.open && k !== 'lawn') || (k === 'sit' && !this.benches(c).length) || (k === 'lawn' && this.lawn(c) < 0.3)) continue; const v = this.mix[k] * this.target - this.count[k] + rnd() * 4; if (v > top) { top = v; doing = k; } }
-    const n = this.place(c, doing, open); if (n) { c.have += n; this.count[doing] += n; this.sum = Math.max(0, this.sum - n); } return n > 0;
+    const n = this.place(c, doing, open, quick); if (n) { c.have += n; this.count[doing] += n; this.sum = Math.max(0, this.sum - n); } return n > 0;
   }
   /** How far from the visitor, and how, somebody may appear at x, z: 0 not at all, 1 at once, 2 fading in. */
   private may(x: number, z: number, open: boolean, near = 66): 0 | 1 | 2 { const p = this.eye, y = this.ctx.world.groundHeight(x, z), d = Math.hypot(x - p.x, y + 1 - p.y, z - p.z); if (open) return d > 4 ? 1 : 0; if (d < 12) return 0; if (this.host.hidden(x, y, z)) return 1; return d > near ? 2 : 0; }
-  private place(c: Cell, k: Doing, open: boolean): number {
-    const s = this.sim, g = this.graph, rnd = s.rnd, r = rush(this.ctx.env.hour), at = this.at; s.newest.length = 0; let n = 0, how: 0 | 1 | 2 = 0;
+  private place(c: Cell, k: Doing, open: boolean, quick: boolean): number {
+    const s = this.sim, g = this.graph, rnd = s.rnd, r = rush(this.ctx.env.hour), at = this.at, still = quick ? EAGER_NEAR : 66; s.newest.length = 0; let n = 0, how: 0 | 1 | 2 = 0;
     if (k === 'walk') {
       const many = (): number => { const q = rnd(); return q < 0.46 ? 1 : q < 0.78 ? 2 : q < 0.92 ? 3 : q < 0.98 ? 4 : 5; }; if (c.doors.length && !open && rnd() < 0.3 + 0.45 * r) { const d = c.doors[Math.floor(rnd() * c.doors.length)]; how = this.may(d.x, d.z, false, 16); if (how) n = s.spawnWalkers(d.e, Math.min(3, many()), d.dir, 0.2 + rnd() * 0.6, r > 0.5); }
-      else { if (!g.within(c.key, rnd, at)) return 0; how = this.may(g.nx[g.a[at.e]] + g.ux[at.e] * at.s, g.nz[g.a[at.e]] + g.uz[at.e] * at.s, open); if (how) { const dir = rnd() < 0.5 ? 1 : -1; n = s.spawnWalkers(at.e, many(), dir, dir > 0 ? at.s : g.len[at.e] - at.s, r > 0.5); } }
+      else { if (!g.within(c.key, rnd, at)) return 0; how = this.may(g.nx[g.a[at.e]] + g.ux[at.e] * at.s, g.nz[g.a[at.e]] + g.uz[at.e] * at.s, open, quick ? 36 : 66); if (how) { const dir = rnd() < 0.5 ? 1 : -1; n = s.spawnWalkers(at.e, many(), dir, dir > 0 ? at.s : g.len[at.e] - at.s, r > 0.5); } }
     } else if (k === 'stand') {
-      if (c.stop && rnd() < 0.7) { how = this.may(c.stop[0], c.stop[1], open); if (how) n = s.spawnWaiting(c.stop[0], c.stop[1], c.stop[2], 1 + Math.floor(rnd() * 4)); }
-      else { if (!g.within(c.key, rnd, at)) return 0; how = this.may(g.nx[g.a[at.e]] + g.ux[at.e] * at.s, g.nz[g.a[at.e]] + g.uz[at.e] * at.s, open); if (how) { const q = rnd(); n = s.spawnStanding(at.e, q < 0.24 ? 1 : q < 0.56 ? 2 : q < 0.82 ? 3 : q < 0.95 ? 4 : 5, at.s); } }
-    } else if (k === 'sit') { const l = this.benches(c), q = l[Math.floor(rnd() * l.length)]; if (s.seatTaken(q)) return 0; how = this.may(q.x, q.z, open); if (how) n = s.spawnSeated(q, l); }
-    else { const x = c.x + (rnd() - 0.5) * CELL, z = c.z + (rnd() - 0.5) * CELL; how = this.may(x, z, open); if (how) { const q = rnd(); n = s.spawnLawn(x, z, q < 0.42 ? 1 : q < 0.64 ? 2 : q < 0.82 ? 3 : q < 0.94 ? 4 : 5); } }
+      if (c.stop && rnd() < 0.7) { how = this.may(c.stop[0], c.stop[1], open, still); if (how) n = s.spawnWaiting(c.stop[0], c.stop[1], c.stop[2], 1 + Math.floor(rnd() * 4)); }
+      else { if (!g.within(c.key, rnd, at)) return 0; how = this.may(g.nx[g.a[at.e]] + g.ux[at.e] * at.s, g.nz[g.a[at.e]] + g.uz[at.e] * at.s, open, still); if (how) { const q = rnd(); n = s.spawnStanding(at.e, q < 0.24 ? 1 : q < 0.56 ? 2 : q < 0.82 ? 3 : q < 0.95 ? 4 : 5, at.s); } }
+    } else if (k === 'sit') { const l = this.benches(c), q = l[Math.floor(rnd() * l.length)]; if (s.seatTaken(q)) return 0; how = this.may(q.x, q.z, open, still); if (how) n = s.spawnSeated(q, l); }
+    else { const x = c.x + (rnd() - 0.5) * CELL, z = c.z + (rnd() - 0.5) * CELL; how = this.may(x, z, open, still); if (how) { const q = rnd(); n = s.spawnLawn(x, z, q < 0.42 ? 1 : q < 0.64 ? 2 : q < 0.82 ? 3 : q < 0.94 ? 4 : 5); } }
     if (how === 2) for (const a of s.newest) a.shade = 0; return n;
   }
   private lawn(c: Cell): number {
-    if (c.grass < 0) { const w = this.ctx.world; let n = 0; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = c.x + ((i + 0.5) / 4 - 0.5) * CELL, z = c.z + ((j + 0.5) / 4 - 0.5) * CELL, t = w.surfaceAt(x, z); if ((t === 'grass' || t === 'turf') && w.groundNormal(x, z, this.dir).y > 0.985) n++; } c.grass = n / 16; } return c.grass;
+    if (c.grass < 0) { const w = this.ctx.world; let n = 0; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = c.x + ((i + 0.5) / 4 - 0.5) * CELL, z = c.z + ((j + 0.5) / 4 - 0.5) * CELL, t = w.surfaceAt(x, z); if ((t === 'grass' || t === 'turf') && !this.sim.indoors(x, z) && w.groundNormal(x, z, this.dir).y > 0.985) n++; } c.grass = n / 16; } return c.grass;
   }
 }

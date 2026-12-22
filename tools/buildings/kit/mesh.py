@@ -23,8 +23,8 @@ MAT_KIND = {m["id"]: m["kind"] for m in _MJ}
 GLASS = frozenset(i for i, k in MAT_KIND.items() if k == "glass")
 _GLASS = np.array(sorted(GLASS))
 #: materials whose edges are worked stone, plaster or concrete: at LOD0 the kit takes a small bevel (metres) off every edge that catches light
-BEVEL = {MAT[n]: r for r, names in ((.012, "marble_slab marble_calico marble_white marble_grey marble_pink limestone step_stone terracotta_cream"), (.014, "granite granite_ashlar rubble_stone"),
-                                    (.010, "stucco_cream stucco_white stucco_tan stucco_grey"), (.016, "concrete_cast concrete_smooth concrete_white precast_panel step_concrete")) for n in names.split()}
+BEVEL = {MAT[n]: r for r, names in ((.012, "marble_slab marble_calico marble_mixed marble_white marble_grey marble_pink marble_pale_rose limestone step_stone terracotta_cream"), (.014, "granite granite_ashlar rubble_stone"),
+                                    (.010, "stucco_cream stucco_white stucco_tan stucco_grey"), (.016, "concrete_cast concrete_smooth concrete_white concrete_formed concrete_panel concrete_mauve precast_panel step_concrete")) for n in names.split() if n in MAT}
 BEVEL_HIGH = 7.5  # metres above the ground from which on nobody can see it
 #: glass tint = use of the room behind it (convention of the shader, see docs/buildings/KIT.md)
 ROOM_USE = {"office": 10, "classroom": 30, "lab": 50, "library": 70, "lobby": 90, "atrium": 90, "stair": 90, "bedroom": 110, "church": 150, "hall": 150, "unspecified": 128}

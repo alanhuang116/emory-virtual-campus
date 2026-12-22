@@ -9,10 +9,11 @@ import gzip, json, os, subprocess, sys
 import numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gcommon import *
+from ktxsplit import split
 OUTB = os.path.join(WORK, "tex", "map"); NODE = ["node", os.path.join(ROOT, "tools", "ktx.mjs")]
 #  linear albedo of every surface class of surface.py, in the order of its CODES
-ALBEDO = np.array([(.072, .100, .030), (.37, .34, .29), (.255, .105, .068), (.098, .097, .095), (.150, .080, .045), (.115, .076, .046), (.235, .22, .20), (.36, .35, .34), (.20, .15, .10), (.06, .10, .035),
-                   (.17, .195, .25), (.03, .04, .04), (.25, .25, .25), (.078, .102, .036), (.075, .108, .033), (.070, .104, .031), (.36, .19, .10), (.50, .43, .31), (.10, .16, .20), (.38, .36, .32), (.10, .11, .045), (.17, .13, .09)], np.float32)
+ALBEDO = np.array([(.074, .110, .031), (.37, .34, .29), (.255, .105, .068), (.158, .152, .143), (.150, .088, .046), (.115, .076, .046), (.235, .22, .20), (.36, .35, .34), (.20, .15, .10), (.06, .10, .035),
+                   (.17, .195, .25), (.03, .04, .04), (.25, .25, .25), (.078, .102, .036), (.075, .108, .033), (.070, .104, .031), (.335, .186, .108), (.50, .43, .31), (.205, .215, .245), (.38, .36, .32), (.10, .11, .045), (.17, .13, .09)], np.float32)
 SOFT = [0, 13, 14, 15, 20]; HARD = [1, 2, 3, 7, 10, 16, 17, 18, 19]
 lin = lambda v: ((np.asarray(v, np.float32) / 255 + .055) / 1.055) ** 2.4
 srgb = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 0, None) ** (1 / 2.4) - .055)
@@ -64,7 +65,7 @@ def outer(far):
 
 def main():
     far = core(); outer(far)
-    for name, opt in (("macro", ["--linear", "--q", "150"]), ("far", ["--q", "130"]), ("outer", ["--q", "130"])): r = subprocess.run([*NODE, os.path.join(OUT, name + ".ktx2"), os.path.join(OUTB, name + ".png"), *opt], capture_output=True, text=True, cwd=ROOT); print(r.stdout.strip() or r.stderr[-400:])
+    for name, opt in (("macro", ["--linear", "--q", "150"]), ("far", ["--q", "130"]), ("outer", ["--q", "130"])): r = subprocess.run([*NODE, os.path.join(OUT, name + ".ktx2"), os.path.join(OUTB, name + ".png"), *opt], capture_output=True, text=True, cwd=ROOT); print(r.stdout.strip() or r.stderr[-400:], split(os.path.join(OUT, name + ".ktx2")))
 
 
 if __name__ == "__main__": main()

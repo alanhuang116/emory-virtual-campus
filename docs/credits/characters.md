@@ -6,7 +6,7 @@ The people in this game are invented. Nobody shown is a real member of Emory, an
 
 | File | What | Source and author | Licence | What we changed |
 |---|---|---|---|---|
-| `public/assets/characters/p/f*.bin.gz`, `m*.bin.gz`, `p*.bin.gz` | 38 people: bodies, clothes, hair, faces, skin and cloth textures | **Microsoft Rocketbox Avatar Library**, Mar Gonzalez-Franco, Eyal Ofek and others, © 2020 Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox | MIT, full text in `public/assets/characters/LICENSE-rocketbox.txt` | some heads put on other bodies; prints and brand marks painted out; textures cleaned, sharpened and made recolourable; new glasses; hair edges and eyes made anew; one mesh and one material per person, several levels of detail, a skeleton of 38 bones (`tools/characters/build_people.py`, `glasses.py`, `encode.mjs`) |
+| `public/assets/characters/p/f*.bin.gz`, `m*.bin.gz`, `p*.bin.gz` | 64 people: bodies, clothes, hair, faces, skin and cloth textures | **Microsoft Rocketbox Avatar Library**, Mar Gonzalez-Franco, Eyal Ofek and others, © 2020 Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox | MIT, full text in `public/assets/characters/LICENSE-rocketbox.txt` | some heads put on other bodies; prints and brand marks painted out; textures cleaned, sharpened and made recolourable; new glasses; hair edges and eyes made anew; older faces and heavier or slighter bodies from the same scans; one mesh and one material per person, several levels of detail, for the distance a closed figure wrapped around the original and painted from it, a skeleton of 38 bones (`tools/characters/build_people.py`, `glasses.py`, `far.py`, `encode.mjs`) |
 | `public/assets/characters/anim.bin.gz` | movements: walking, running, standing, talking, phoning, sitting, waving, nodding, laughing, clapping | motion capture of the same library | MIT, the same text | cut into loops, foot contacts and speeds measured, moved to our skeleton, compressed (`tools/characters/build_anim.py`, `retarget.py`) |
 | the same file | jumping, landing, falling, climbing, sitting and lying on the grass, folded arms | **Mesh2Motion**, Scott Petrovic and contributors, https://github.com/Mesh2Motion/mesh2motion-app | CC0 1.0 | moved to our skeleton, cut, corrected |
 | no file | riding a bicycle, throwing and catching the disc, pointing, taking a picture, feet on slopes and stairs | computed while the game runs by our own code (`src/characters/rider.ts`, `moves.ts`, `limbs.ts`, `feet.ts`) | part of this project | |
@@ -18,6 +18,77 @@ The people in this game are invented. Nobody shown is a real member of Emory, an
 The scan of the backpack shows the shape of a product; the maker has nothing to do with this game.
 Photographs of students and of campus life were only looked at for comparison, none is shipped and none was traced.
 
+## The 64 people and the models they are made of
+
+The names are those of the Microsoft Rocketbox Avatar Library (MIT); 53 of its models are used. "Body" also stands for the clothes, "head" for face and hair.
+
+| Person | Clothes as shown | Body | Head |
+|---|---|---|---|
+| f01 | Shirt and jeans | Female_Adult_01 | the same |
+| f02 | Sweater and denim skirt | Female_Adult_02 | Female_Adult_11 |
+| f03 | Scoop tee and light jeans | Female_Adult_17 | Female_Adult_03 |
+| f04 | Leather jacket, cargo trousers | Female_Adult_04 | the same |
+| f05 | Blazer and jeans | Female_Adult_05 | the same |
+| f06 | Long tunic and headscarf | Female_Adult_06 | the same |
+| f07 | Belted jacket, jeans, boots | Female_Adult_07 | the same |
+| f08 | Grey tee and jeans | Female_Adult_08 | the same |
+| f09 | Long cardigan and trousers | Female_Adult_09 | Female_Adult_02 |
+| f12 | Zip hoodie and denim shorts | Female_Adult_12 | the same |
+| f13 | Tank top and cargo pants | Sports_Female_02 | the same |
+| f14 | Wrap cardigan and jeans | Female_Adult_14 | the same |
+| f15 | Long hair, tee and jeans | Female_Adult_17 | Female_Adult_15 |
+| f16 | Blue shirt, skirt and boots | Female_Adult_15 | Medical_Female_01 |
+| f17 | Green tee and light jeans | Female_Adult_17 | the same |
+| f31 | Knit cardigan and jeans | Female_Adult_14 | Business_Female_01 |
+| f32 | White shirt and jeans | Female_Adult_01 | Business_Female_01 |
+| f33 | Olive jacket and jeans | Female_Adult_07 | Female_Adult_11 |
+| f34 | Hoodie and shorts | Female_Adult_12 | Sports_Female_02 |
+| f35 | Natural curls, tee and jeans | Female_Adult_08 | Female_Party_02 |
+| f36 | Navy tee and jeans | Female_Adult_17 | Female_Adult_08 |
+| m01 | Striped polo and shorts | Male_Adult_01 | the same |
+| m02 | V-neck sweater | Male_Adult_02 | the same |
+| m04 | Dark jacket over a hoodie | Male_Adult_04 | the same |
+| m06 | Henley and dark jeans | Male_Adult_06 | the same |
+| m07 | Wool jacket and jeans | Male_Adult_07 | the same |
+| m08 | Blue shirt, sleeves rolled | Male_Adult_08 | the same |
+| m09 | Dark tee and light jeans | Male_Adult_09 | the same |
+| m10 | Track jacket | Male_Adult_10 | the same |
+| m11 | Short-sleeved shirt and jeans | Male_Adult_11 | the same |
+| m12 | Denim jacket | Male_Adult_12 | the same |
+| m16 | Blue tee and jeans | Male_Adult_16 | the same |
+| m17 | Windbreaker and cap | Male_Adult_17 | the same |
+| m18 | Hoodie, hood up | Male_Adult_18 | the same |
+| m20 | Hoodie and dark jeans | Male_Adult_20 | the same |
+| m21 | Hoodie, long locs | Male_Adult_20 | Sports_Male_03 |
+| m22 | Tee and jeans | Male_Adult_16 | Business_Male_05 |
+| m23 | Shirt and dark jeans | Male_Adult_08 | Business_Male_02 |
+| m24 | Long-sleeved top and jeans | Male_Adult_06 | Male_Adult_07 |
+| m25 | Running kit | Sports_Male_04 | the same |
+| m26 | Flannel shirt and beanie | Delivery_Male_01 | the same |
+| m27 | Plain tee and light jeans | Male_Adult_09 | Medical_Male_01 |
+| m28 | Zip jacket and jeans | Male_Adult_17 | Business_Male_01 |
+| m29 | Tee and jeans | Male_Adult_16 | Business_Male_06 |
+| p03 | Tweed jacket | Male_Adult_03 | the same |
+| p05 | Travel vest | Male_Adult_05 | the same |
+| p13 | Waistcoat and jeans | Female_Adult_13 | the same |
+| p14 | Shirt and khakis | Male_Adult_14 | the same |
+| p15 | Wool blazer and glasses | Business_Female_02 | the same |
+| p16 | Cardigan and dark trousers | Female_Adult_09 | the same |
+| p17 | Suit jacket and skirt | Business_Female_03 | the same |
+| p18 | Waistcoat and shirt | Business_Male_04 | the same |
+| p19 | Shirt, tie and jeans | Business_Male_07 | the same |
+| p20 | White shirt, black trousers | Business_Male_06 | the same |
+| p21 | Argyle jumper and jeans | Male_Adult_13 | the same |
+| p22 | White coat | Medical_Female_02 | the same |
+| p23 | Scrubs | Medical_Female_01 | the same |
+| p24 | White coat and tie | Medical_Male_03 | the same |
+| p25 | Scrubs | Medical_Male_04 | the same |
+| p26 | Denim shirt and cap | Wood_Male_01 | the same |
+| p27 | Blazer and dark trousers | Business_Female_02 | Female_Party_02 |
+| p28 | Shirt, khakis and glasses | Male_Adult_14 | Business_Male_04 |
+| p29 | Sweater and dark trousers | Male_Adult_02 | Business_Male_02 |
+| p30 | Light jacket and jeans | Female_Adult_05 | Sports_Female_02 |
+
 ## Published knowledge behind our own code
 
 * The avatars: M. Gonzalez-Franco, E. Ofek, Y. Pan, A. Antley, A. Steed, B. Spanlang, A. Maselli, D. Banakou, N. Pelechano, S. Orts-Escolano, V. Orvalho, L. Trutoiu, M. Wojcik, M. V. Sanchez-Vives, J. Bailenson, M. Slater and J. Lanier, "The Rocketbox Library and the Utility of Freely Available Rigged Avatars", Frontiers in Virtual Reality 1, 2020.
@@ -28,4 +99,4 @@ Photographs of students and of campus life were only looked at for comparison, n
 
 Models are reduced and packed with meshoptimizer by Arseny Kapoulkine, https://github.com/zeux/meshoptimizer, MIT licence.
 Textures are packed with KTX-Software by the Khronos Group, https://github.com/KhronosGroup/KTX-Software, Apache License 2.0, and unpacked in the browser by Basis Universal, Binomial LLC, https://github.com/BinomialLLC/basis_universal, Apache License 2.0.
-Blender, NumPy and OpenCV were used when building; none of their code is shipped.
+Blender, NumPy, SciPy, scikit-image, Numba, OpenCV, Pillow and sharp were used when building; none of their code is shipped.

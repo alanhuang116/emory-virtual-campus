@@ -25,7 +25,8 @@ export async function loadWorld(engine: Engine): Promise<World> {
   const terrain = await loadTerrain(engine.assets), world = new World(terrain), info = terrain.world as WorldInfo; engine.ctx.world = world;
   const s = info.surface, jobs: Promise<unknown>[] = [loadBakedLight(engine.assets)];
   if (s) jobs.push(engine.assets.bytes(s.file).then((b) => world.setSurface({ data: new Uint8Array(b), cols: s.cols, rows: s.rows, x0: s.x0, y1: s.y1, res: s.res, names: s.classes as SurfaceType[] })));
-  await Promise.all(jobs); void loadLamps(engine.assets); return world;
+  let n = 0; engine.onFrame(() => { if (++n === 45) void loadLamps(engine.assets); }); // half a megabyte nobody needs before the first picture
+  await Promise.all(jobs); return world;
 }
 
 export async function createCampus(host: HTMLElement, tier: QualityTier | 'auto', progress?: (done: number, total: number) => void): Promise<Campus> {

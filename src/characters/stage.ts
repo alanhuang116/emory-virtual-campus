@@ -5,7 +5,7 @@ import { SEAT, type Agent, type Seat, type Sim } from './npc.ts';
 import type { AnimSet } from './data.ts';
 import type { Limbs, V3 } from './limbs.ts';
 import { Moves } from './moves.ts';
-import type { Pose } from './pose.ts';
+import { turn, type Pose } from './pose.ts';
 import { Mask, type Exact } from './posePass.ts';
 import { drive } from './rider.ts';
 
@@ -51,7 +51,7 @@ export class Part implements Actor, Exact {
   constructor(readonly id: string, readonly a: Agent, private host: PartHost, readonly role?: Role) { this.yaw = a.yaw; this.position.set(a.x, a.y, a.z); }
   get heading(): number { return headingOf(this.a.yaw); }
   head(out: THREE.Vector3): THREE.Vector3 { return this.host.headOf(this.a, out); }
-  /** Carried along on a moving seat, and what was known of it in the last frame. */ private seat: Ride | null = null; private helm: Helm | null = null; private lx = 0; private ly = 0; private lz = 0; private lh = 0; private ldt = 0; private wheel = 0; private grips = new Float32Array(3); private ahead = new THREE.Vector3(); /** Just got off: whoever is let go now leaves with the vehicle. */ rode = false;
+  /** Carried along on a moving seat, and what was known of it in the last frame. */ private seat: Ride | null = null; private helm: Helm | null = null; private lx = 0; private ly = 0; private lz = 0; private lh = 0; private ldt = 0; private wheel = 0; /** How far they lean towards the wheel, so that the hands reach round it. */ private stoop = 0; private grips = new Float32Array(3); private ahead = new THREE.Vector3(); /** Just got off: whoever is let go now leaves with the vehicle. */ rode = false;
   /** Asking for the right hand means that there is something in it: the fingers close, and stay closed while somebody asks. */
   hand(side: 'left' | 'right', out: THREE.Matrix4): THREE.Matrix4 { if (side === 'right') { this.asked = 0; if (!this.moves) this.gestures(); } return this.host.handOf(this.a, side, out); }
 
@@ -61,8 +61,8 @@ export class Part implements Actor, Exact {
   get exact(): boolean { return this.helm !== null || (this.moves !== null && !this.moves.idle); }
   get row(): number { return this.a.row; } get nod(): Float32Array { return this.gestures().head; }
   get keen(): number { return this.keener; } private keener = 0;
-  body(p: Pose): void { this.gestures().body(p, this.a.mode === 'sit' || this.a.mode === 'lawn' ? 1 : clamp((this.a.speed - 0.1) / 0.7, 0, 1), this.aim); }
-  arms(p: Pose, l: Limbs): void { if (this.helm) drive(p, l, this.grips, this.helm.rim / this.a.scale, this.helm.lean, this.wheel); this.gestures().arms(p, l, this.aim); }
+  body(p: Pose): void { const s = this.stoop; if (this.helm) { turn(p, 1, s * 0.3, 0); turn(p, 2, s * 0.35, 0); turn(p, 3, s * 0.35, 0); turn(p, 4, -s * 0.5, 0); turn(p, 5, -s * 0.4, 0); } this.gestures().body(p, this.a.mode === 'sit' || this.a.mode === 'lawn' ? 1 : clamp((this.a.speed - 0.1) / 0.7, 0, 1), this.aim); }
+  arms(p: Pose, l: Limbs): void { if (this.helm) this.stoop = clamp(this.stoop + drive(p, l, this.grips, this.helm.rim / this.a.scale, this.helm.lean, this.wheel) * 1.1, 0, 0.45); this.gestures().arms(p, l, this.aim); }
   /** A point of the world as this body sees it: left, up, forward from between the feet. */
   private aim = (w: Spot3, o: V3): void => { const a = this.a, c = Math.cos(a.yaw) / a.scale, n = Math.sin(a.yaw) / a.scale, x = w.x - a.x, z = w.z - a.z; o[0] = x * c - z * n; o[1] = (w.y - a.y) / a.scale; o[2] = x * n + z * c; };
 

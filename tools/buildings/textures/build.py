@@ -1,15 +1,16 @@
 """Builds every texture of the building material and encodes it.   .cache/tools/venv/Scripts/python.exe -X utf8 tools/buildings/textures/build.py [step…]
 Steps: marble layers macro noise rooms encode (default: all, in that order; each can run on its own; `rooms` needs a GPU and about two minutes).
 
-  albedo.ktx2   array, sRGB: 7 marbles, then LAYERS; plain RGB        normal.ktx2  array: layers with relief, X in RGB, Y in A
-  walls.ktx2    array, sRGB, 2048×1024: the five complete marble walls as seen from a distance (same slabs as the near shader draws)
-  rooms.ktx2    array, sRGB, 512²: the rooms behind the windows (rooms.py), a leaded window and the tree line that glass mirrors (panes.py)
+Each array is two files: <name>_half.ktx2 with every level but the largest, which is all that the start needs, and <name>_top.ktx2 with the largest alone, loaded while the game runs.
+  albedo        array, sRGB: 7 marbles, then LAYERS; plain RGB        normal       array: layers with relief, X in RGB, Y in A
+  walls         array, sRGB, 2048×1024: the five complete marble walls as seen from a distance (same slabs as the near shader draws)
+  rooms         array, sRGB, 512²: the rooms behind the windows (rooms.py), a leaded window and the tree line that glass mirrors (panes.py)
   slabs.bin.gz  every slab of the five walls, 8 bytes each (layout.py)  macro.ktx2   large soft patterns: R clouds, G vertical runs, B blotches, A fine grain
 """
 import gzip, json, os, subprocess, sys, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from noise import fbm, grid, perlin, save, smooth, srgb, blur
+from noise import blur, clouds, fbm, grid, save, srgb
 import cv2
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..'))
@@ -41,14 +42,14 @@ def macro():
     from marble import sheet, KINDS
     from layout import all_walls, bake
     S = [sheet(k, 1024, s)[0] for k, s in KINDS]; Ws = all_walls(); Ls = [w.pack() for w in Ws]
-    T = [w.table() for w in Ws]; raw = np.array([len(t) for t in T], '<u4').tobytes() + b''.join(t.tobytes() for t in T); open(f'{OUT}/slabs.bin.gz', 'wb').write(gzip.compress(raw, 9, mtime=0)); print('slabs', [len(t) for t in T], os.path.getsize(f'{OUT}/slabs.bin.gz'), 'bytes')
-    for i, L in enumerate(Ls): im = bake(L, S, i); save(f'{TMP}/w{i}.png', srgb(im)); save(f'{TMP}/v{i}.png', srgb(im.reshape(512, 2, 1024, 2, 3).mean((1, 3)))); print('wall', i, im.mean((0, 1)).round(3))
+    T = [w.table() for w in Ws]; raw = np.array([len(t) for t in T], '<u4').tobytes() + b''.join(t.tobytes() for t in T); os.makedirs(f'{TMP}/out', exist_ok=True); z = gzip.compress(raw, 9, mtime=0); open(f'{TMP}/out/slabs.bin.gz', 'wb').write(z); print('slabs', [len(t) for t in T], len(z), 'bytes; they reach the game with the next `encode`')
+    for i, L in enumerate([*Ls, Ls[1]]): im = bake(L, S, i); save(f'{TMP}/w{i}.png', srgb(im)); save(f'{TMP}/v{i}.png', srgb(im.reshape(512, 2, 1024, 2, 3).mean((1, 3)))); print('wall', i, im.mean((0, 1)).round(3))
 
 
 def noise():
     n = 512; x, y = grid(n); f = lambda a: np.clip(.5 + a, 0, 1)
-    cloud = fbm(x, y, 3, 3, 6, .58, 401); runs = .62 * fbm(x, y, 26, 2, 4, .62, 402) + .38 * fbm(x, y, 60, 5, 3, .6, 403) + .25 * fbm(x, y, 3, 2, 3, .5, 404)
-    blot = fbm(x, y, 9, 9, 5, .62, 405); r = np.random.default_rng(406); fine = blur(r.standard_normal((n, n)).astype(np.float32), .8); fine /= fine.std()
+    cloud = clouds(n, 3, 1.8, 401); runs = .62 * fbm(x, y, 26, 2, 4, .62, 402) + .38 * fbm(x, y, 60, 5, 3, .6, 403) + .25 * fbm(x, y, 3, 2, 3, .5, 404)
+    blot = clouds(n, 8, 1.6, 405); r = np.random.default_rng(406); fine = blur(r.standard_normal((n, n)).astype(np.float32), .8); fine /= fine.std()
     eq = lambda a, s: f((a - a.mean()) / a.std() * s); save(f'{TMP}/macro.png', np.dstack([eq(cloud, .17), eq(runs, .17), eq(blot, .17), eq(fine, .17)]))
 
 
@@ -58,17 +59,24 @@ def rooms():
 
 
 def encode(only=os.environ.get('ONLY', '')):
-    """All arrays, or with ONLY=rooms (part of a name) just those."""
+    """All arrays, or with ONLY=rooms (part of a name) just those. Everything goes to a folder of its own; the finished files then take the place of the old ones together."""
     rm = [f'{TMP}/../rooms/{n}.png' for n in 'office_a office_b meeting class_a class_b lab stacks reading lobby corridor bedroom_a bedroom_b lounge hall stained trees'.split()]
-    ls = lambda p: [f'{TMP}/{f}' for f in sorted(os.listdir(TMP)) if f.startswith(p) and f.endswith('.png')]
-    alb = [f for f in ls('a')]; nor = [f for f in ls('n')]; jobs = []
-    for suffix, size in (('', 1024), ('_half', 512)):
-        jobs += [[f'albedo{suffix}', '--size', str(size), '--q', '140'] + alb, [f'normal{suffix}', '--normal', '--linear', '--size', str(size), '--q', '110'] + nor, [f'walls{suffix}', '--q', '140'] + ls('v' if suffix else 'w'), [f'rooms{suffix}', '--size', str(size // 2), '--q', '170'] + rm]
-    jobs.append(['macro', '--linear', '--uastc', '1', f'{TMP}/macro.png']); jobs = [j for j in jobs if only in j[0]]; run = []
-    os.makedirs(f'{TMP}/out', exist_ok=True)
-    for j in jobs: run.append((j[0], subprocess.Popen(['node', f'{ROOT}/tools/ktx.mjs', f'{TMP}/out/{j[0]}.ktx2'] + j[1:], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)))
+    ls = lambda p: [f'{TMP}/{f}' for f in sorted(os.listdir(TMP)) if f.startswith(p) and f.endswith('.png')]; exe = next(os.path.join(d, f) for d, _, fs in os.walk(f'{ROOT}/.cache/tools/ktx/app') for f in fs if f in ('toktx', 'toktx.exe'))
+    alb, nor, out = ls('a'), ls('n'), f'{TMP}/out'; os.makedirs(out, exist_ok=True)
+    half = lambda n, *a: ['node', f'{ROOT}/tools/ktx.mjs', f'{out}/{n}.ktx2', *a]
+    top = lambda n, q, files, *a: [exe, '--t2', *(a or ('--assign_oetf', 'srgb')), '--layers', str(len(files)), '--encode', 'etc1s', '--clevel', '2', '--qlevel', str(q), '--', f'{out}/{n}.ktx2', *files]
+    jobs = {'albedo_half': half('albedo_half', '--size', '512', '--q', '140', *alb), 'albedo_top': top('albedo_top', 140, alb), 'normal_half': half('normal_half', '--normal', '--linear', '--size', '512', '--q', '110', *nor),
+            'normal_top': top('normal_top', 110, nor, '--assign_oetf', 'linear', '--normal_mode', '--normalize'), 'walls_half': half('walls_half', '--q', '140', *ls('v')), 'walls_top': top('walls_top', 140, ls('w')),
+            'rooms_half': half('rooms_half', '--size', '256', '--q', '170', *rm), 'rooms_top': top('rooms_top', 170, rm), 'macro': half('macro', '--linear', '--uastc', '1', f'{TMP}/macro.png')}
+    jobs = {k: v for k, v in jobs.items() if only in k}; run = [(k, subprocess.Popen(v, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for k, v in jobs.items()]; good = True
     for k, p in run:
-        o = p.communicate()[0].decode(errors='replace').strip().splitlines(); f = f'{OUT}/{k}.ktx2'; os.replace(f'{TMP}/out/{k}.ktx2', f) if p.returncode == 0 else None; print(f'{k:14s} {os.path.getsize(f) / 1e6 if os.path.exists(f) else -1:.2f} MB', '' if p.returncode == 0 else '\n'.join(o[-6:]))
+        o = p.communicate()[0].decode(errors='replace').strip().splitlines(); good &= p.returncode == 0; print(f'{k:14s} {os.path.getsize(f"{out}/{k}.ktx2") / 1e6 if p.returncode == 0 else -1:.2f} MB', '' if p.returncode == 0 else '\n'.join(o[-6:]))
+    if good: publish()
+
+
+def publish():
+    """The files of one build belong together: slab list and pictures of the walls, for example."""
+    for f in os.listdir(f'{TMP}/out'): os.replace(f'{TMP}/out/{f}', f'{OUT}/{f}')
 
 
 if __name__ == '__main__':

@@ -64,9 +64,9 @@ export class Limbs {
 
   /**
    * Bend a limb so that its end joint comes to a point.  The elbow or knee stays in the plane it is in, or turns towards `pole` (a direction) by `pull`.
-   * Points out of reach are approached with an almost straight limb.
+   * Points out of reach are approached with an almost straight limb.  Returns how much is missing: metres beyond the length of the limb, negative if there is some to spare.
    */
-  private bend(p: Pose, l: Limb, hinge: V3, x: number, y: number, z: number, w: number, pole: V3 | null, pull: number): void {
+  private bend(p: Pose, l: Limb, hinge: V3, x: number, y: number, z: number, w: number, pole: V3 | null, pull: number): number {
     const { P, D } = this.sk, { u, v, n, t } = T, A = l.a * 3, B = l.b * 3, C = l.c * 3; for (let k = 0; k < 3; k++) { u[k] = P[B + k] - P[A + k]; v[k] = P[C + k] - P[B + k]; } const a = Math.hypot(u[0], u[1], u[2]), b = Math.hypot(v[0], v[1], v[2]);
     t[0] = P[C] + (x - P[C]) * w - P[A]; t[1] = P[C + 1] + (y - P[C + 1]) * w - P[A + 1]; t[2] = P[C + 2] + (z - P[C + 2]) * w - P[A + 2]; const reach = Math.hypot(t[0], t[1], t[2]) || 1e-3, d = clamp(reach, Math.abs(a - b) + 0.02, (a + b) * 0.9985); for (let k = 0; k < 3; k++) t[k] /= reach;
     cross(u, v, n); if (norm(n) < 0.03 * a * b) { rotate(D, l.a * 4, hinge, n); }   // a straight limb has no plane of its own
@@ -75,15 +75,16 @@ export class Limbs {
     if (pole && pull > 0) {   // swing the middle joint round the line from root to end
       for (let k = 0; k < 3; k++) u[k] = P[B + k] - P[A + k]; const c = dot(u, t), e = dot(pole, t); for (let k = 0; k < 3; k++) { u[k] -= t[k] * c; v[k] = pole[k] - t[k] * e; } if (norm(u) > 0.01 && norm(v) > 0.05) { cross(u, v, n); const s = dot(n, t), g = Math.atan2(s, dot(u, v)); this.turn(p, l.a, this.axis(t, g * pull)); this.sk.solve(p, l.a, l.last); }
     }
+    return reach - a - b;
   }
-  reach(p: Pose, side: Side, x: number, y: number, z: number, w = 1, pole: V3 | null = null, pull = 1): void { this.bend(p, this.arm[side], this.hinge[side], x, y, z, w, pole, pull); }
+  reach(p: Pose, side: Side, x: number, y: number, z: number, w = 1, pole: V3 | null = null, pull = 1): number { return this.bend(p, this.arm[side], this.hinge[side], x, y, z, w, pole, pull); }
   step(p: Pose, side: Side, x: number, y: number, z: number, w = 1, pole: V3 | null = null, pull = 1): void { this.bend(p, this.leg[side], KNEE, x, y, z, w, pole, pull); }
 
-  /** Put the palm somewhere: `at` its origin, `fingers` where the fingers point, `out` where the palm looks (made square to the fingers). */
-  place(p: Pose, side: Side, at: V3, fingers: V3, out: V3, w = 1, pole: V3 | null = null, pull = 1): void {
-    if (w <= 0) return; const h = this.palm[side], l = this.arm[side], y = Y, z = Z, x = X, q = Q; for (let k = 0; k < 3; k++) y[k] = fingers[k]; norm(y); const c = dot(out, y); for (let k = 0; k < 3; k++) z[k] = out[k] - y[k] * c; if (norm(z) < 1e-4) { z[0] = 0; z[1] = -1; z[2] = 0; } cross(y, z, x);
+  /** Put the palm somewhere: `at` its origin, `fingers` where the fingers point, `out` where the palm looks (made square to the fingers). Returns what the arm lacks to get there, in metres. */
+  place(p: Pose, side: Side, at: V3, fingers: V3, out: V3, w = 1, pole: V3 | null = null, pull = 1): number {
+    if (w <= 0) return -1; const h = this.palm[side], l = this.arm[side], y = Y, z = Z, x = X, q = Q; for (let k = 0; k < 3; k++) y[k] = fingers[k]; norm(y); const c = dot(out, y); for (let k = 0; k < 3; k++) z[k] = out[k] - y[k] * c; if (norm(z) < 1e-4) { z[0] = 0; z[1] = -1; z[2] = 0; } cross(y, z, x);
     basis(x, y, z, q); const r = h.q, d = R; Q2[0] = -r[0]; Q2[1] = -r[1]; Q2[2] = -r[2]; Q2[3] = r[3]; mul(q, 0, Q2, 0, d, 0); const J = this.sk.J, o = l.c * 3; for (let k = 0; k < 3; k++) W[k] = h.origin[k] - J[o + k]; rotate(d, 0, W, W);
-    this.reach(p, side, at[0] - W[0], at[1] - W[1], at[2] - W[2], w, pole, pull); this.orient(p, l.c, d, w); this.sk.solve(p, l.c, l.last);
+    const gap = this.reach(p, side, at[0] - W[0], at[1] - W[1], at[2] - W[2], w, pole, pull); this.orient(p, l.c, d, w); this.sk.solve(p, l.c, l.last); return gap;
   }
   /** Where the palm is now, and its axes. */
   palmAt(side: Side, at: V3, y?: V3, z?: V3): void { const h = this.palm[side], c = this.arm[side].c, { D, P, J } = this.sk; for (let k = 0; k < 3; k++) W[k] = h.origin[k] - J[c * 3 + k]; rotate(D, c * 4, W, W); for (let k = 0; k < 3; k++) at[k] = P[c * 3 + k] + W[k]; if (y) rotate(D, c * 4, h.y, y); if (z) rotate(D, c * 4, h.z, z); }

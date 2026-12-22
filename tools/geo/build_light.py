@@ -10,6 +10,7 @@ from rasterio.transform import from_origin
 from scipy import ndimage as ndi
 from shapely.geometry import Polygon
 from build_terrain import CORE, BASE, ROOT, GEO, OUT
+from common import flat
 RES, N, NL, H0, HM = 4.0, 360, 12, 6.0, 60.0
 
 
@@ -82,17 +83,17 @@ def main():
     wl2 = np.where(fpn, 0, wl); al = np.where(fpn, 0, al); num = np.stack([ndi.gaussian_filter(c, 1.6) for c in al]) + .15 * np.stack([ndi.gaussian_filter(c, 6) for c in al]); den = ndi.gaussian_filter(wl2, 1.6) + .15 * ndi.gaussian_filter(wl2, 6); alb = num / np.maximum(den, 1e-5)
     near = ndi.gaussian_filter(fpn.astype(np.float32), 1.5); wall = np.array([.46, .42, .36])[:, None, None]; alb = alb * (1 - .45 * near) + wall * .45 * near; alb = np.clip(alb, .02, .7)
     off, sc = float(np.floor(g4.min())), float(np.ceil(g4.max() - np.floor(g4.min()))); bt = np.dstack([np.rint(np.sqrt(alb[i]) * 255) for i in range(3)] + [np.rint((g4 - off) / sc * 255)]).astype(np.uint8)
-    for nm, v in (("visibility.bin.gz", coded(vol)), ("bounce.bin.gz", bt)): z = gzip.compress(v.tobytes(), 9, mtime=0); open(os.path.join(OUT, nm), "wb").write(z); print(nm, v.shape, round(len(z) / 1e6, 2), "MB")
+    for nm, v in (("visibility.bin.gz", coded(vol)), ("bounce.bin.gz", flat(bt))): z = gzip.compress(v.tobytes(), 9, mtime=0); open(os.path.join(OUT, nm), "wb").write(z); print(nm, v.shape, round(len(z) / 1e6, 2), "MB")
     p = os.path.join(OUT, "world.json"); j = json.load(open(p)); box = [CORE[0], -CORE[3], CORE[2], -CORE[1]]
     j["visibility"] = dict(file="world/visibility.bin.gz", size=[N, N, NL], step=STEP, boxXZ=box, h0=H0, hMax=HM); j["bounce"] = dict(file="world/bounce.bin.gz", size=[N, N], boxXZ=box, groundOffset=off, groundScale=sc); json.dump(j, open(p, "w"), indent=1)
     sh = lambda k: np.clip((a[k] + b[k, ..., 1]) * 255, 0, 255).astype(np.uint8); cv2.imwrite(os.path.join(ROOT, ".cache", "shots", "vis.jpg"), cv2.resize(np.hstack([sh(1), sh(5)]), None, fx=2.4, fy=2.4)); cv2.imwrite(os.path.join(ROOT, ".cache", "shots", "bounce.jpg"), cv2.resize(bt[..., [2, 1, 0]], None, fx=2.4, fy=2.4))
     q = a[1] + b[1, ..., 1]; print("open-sky share for flat ground, layer 1: pct", np.round(np.percentile(q, [1, 10, 25, 50, 75, 90, 99]), 2), round(time.time() - t0, 1), "s")
 
 
-STEP = 4                                                                  # 1.6 % of the sky per step; the shader interpolates between points 4 m apart
+STEP = 8, 4                                                               # direction, mean: 3 % and 1.6 % of the sky per step; the shader interpolates between points 4 m apart
 def coded(vol):
     """Channel after channel, every layer as the difference to the one below, in steps of STEP. Undone by volume() in src/render/bakedLight.ts."""
-    p = ((vol.astype(np.int32) + STEP // 2) // STEP).transpose(3, 0, 1, 2); d = p.copy(); d[:, 1:] -= p[:, :-1]; return d.astype(np.uint8)
+    s = np.array([STEP[0]] * 3 + [STEP[1]]); p = ((vol.astype(np.int32) + s // 2) // s).transpose(3, 0, 1, 2); d = p.copy(); d[:, 1:] -= p[:, :-1]; return d.astype(np.uint8)
 
 
 if __name__ == "__main__": main()

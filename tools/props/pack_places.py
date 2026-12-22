@@ -3,7 +3,7 @@
     python tools/props/place.py && python tools/props/pack_places.py          again whenever ground, buildings or placement change
 
 places.bin.gz: u32 length of a JSON header, the header (padded to 4 bytes), then the planes listed in header.planes as [name, dtype, offset, count].
-Heights: `up` is metres above the terrain grid the game stands on; it already contains kerbs, steps and terraces found in the collision meshes of ground and buildings."""
+Heights: `up` is metres above the plain height grid of the ground; it already contains kerbs, steps, walls and terraces found in the cut ground and in the collision meshes of ground and buildings."""
 import gzip, json, os, pickle, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -55,7 +55,10 @@ def signs_of_life(types, items):
 
 
 def main():
-    S = Campus(); F = Floors(S); lib = json.load(open(os.path.join(CACHE, "types.json"))); P = json.load(open(os.path.join(ROOT, "data", "geo", "props.json"), encoding="utf8")); gone = {}
+    """With --dry: takes .cache/props/props_dry.json and writes to .cache/props/dry (look at it with tools/shot.mjs --swap places.bin.gz=.cache/props/dry/places.bin.gz)."""
+    global OUT; src = os.path.join(ROOT, "data", "geo", "props.json")
+    if "--dry" in sys.argv: OUT = os.path.join(CACHE, "dry"); os.makedirs(OUT, exist_ok=True); src = os.path.join(CACHE, "props_dry.json")
+    S = Campus(); F = Floors(S); lib = json.load(open(os.path.join(CACHE, "types.json"))); P = json.load(open(src, encoding="utf8")); gone = {}
     A = []
     for p in P:
         if p["type"] == "stall": continue
@@ -63,7 +66,7 @@ def main():
         A.append(p)
     if gone: print("not in the library:", gone)
     A.sort(key=lambda p: (int((p["x"] + 2000) // 64), int((p["y"] + 2000) // 64), p["type"], p["y"])); types = sorted({p["type"] for p in A}); texts = [""] + sorted({p[k] for p in A for k in ("text", "text2") if p.get(k)}); n = len(A); g = lambda f, dt: np.array([f(p) for p in A], dt)
-    W = [w for w in json.load(open(os.path.join(CACHE, "wires.json"))) if abs(w[0]) < 1600]
+    W = [w for w in json.load(open(os.path.join(CACHE, "wires_dry.json" if "--dry" in sys.argv and os.path.exists(os.path.join(CACHE, "wires_dry.json")) else "wires.json"))) if abs(w[0]) < 1600]
     def hang(p):
         """What hangs on a signal wire follows the wire, not the ground below it (6.55 m at the poles, 0.35 m of sag: src/world/props/wires.ts)."""
         q = np.array([p["x"], p["y"]]); best = (1e9, 0.)
@@ -72,10 +75,17 @@ def main():
             a, b = np.array([x0, y0]), np.array([x1, y1]); t = np.clip((q - a) @ (b - a) / max((b - a) @ (b - a), 1e-6), 0, 1); d = float(np.hypot(*(a + (b - a) * t - q)))
             if d < best[0]: best = (d, float(S.height(*a)) * (1 - t) + float(S.height(*b)) * t + 6.55 - 1.4 * t * (1 - t))
         return best[1] - float(S.height(*q)) - p.get("up", 0.)
-    up = np.array([hang(p) if p["type"] in ("sighead", "lanesign") else F.up(p["x"], p["y"]) for p in A]); print("raised by kerbs, steps and terraces:", int((np.abs(up) > .02).sum()), "highest", round(float(up.max()), 2), [(p["type"], round(p["x"], 1), round(p["y"], 1), round(float(u), 2)) for p, u in zip(A, up) if u > .32 and p["type"] not in ("sighead", "lanesign")][:40]); col = lambda p: tuple(int(p.get("color", "#ffffff")[k:k + 2], 16) for k in (1, 3, 5))
-    planes = dict(type=g(lambda p: types.index(p["type"]), "u1"), x=g(lambda p: round(p["x"] * 100), "<i4"), z=g(lambda p: round(-p["y"] * 100), "<i4"), up=np.round((np.array([p.get("up", 0.) for p in A]) + up) * 1000).astype("<i2"), heading=g(lambda p: round((p["heading"] % 360) / 360 * 65535), "<u2"),
+    def wheels(p):
+        """A car stands on its four wheels: height above the ground under its middle, slopes to its right and to its back.  Also for flat things beside a step, where the grid knows no slope."""
+        t = lib["meta"][p["type"]]; ax = t.get("axles"); r, b = vec(p["heading"] + 90), -vec(p["heading"]); q = [(x, z) for x in ((-ax[2], ax[2]) if ax else (-.75, .75) if t.get("car") else (-.3, .3)) for z in ((ax[0], ax[1]) if ax else (-1.4, 1.4) if t.get("car") else (-.3, .3))]
+        c = np.array([p["x"], p["y"]]); w = [c + r * x + b * z for x, z in q]; h = [float(S.height(*v)) + F.up(*v, reach=.35) for v in w]; s, *_ = np.linalg.lstsq(np.array([(1., x, z) for x, z in q]), np.array(h), rcond=None); return float(s[0]) - float(S.height(*c)), float(np.clip(s[1], -.3, .3)), float(np.clip(s[2], -.3, .3))
+    cut = lambda p: any(S.ground.cell[int(np.clip(960. - p["y"] - v, 0, 1439)) * 1440 + int(np.clip(p["x"] + u + 620., 0, 1439))] >= 0 for u in (-.7, 0, .7) for v in (-.7, 0, .7))
+    stand = [wheels(p) if p.get("tilt") == 1 and (lib["meta"][p["type"]].get("car") or cut(p)) else None for p in A]
+    up = np.array([hang(p) if p["type"] in ("sighead", "lanesign") else p["z"] - float(S.height(p["x"], p["y"])) if "z" in p else w[0] if w else F.up(p["x"], p["y"]) for p, w in zip(A, stand)]); steps = np.array([float(S.height(p["x"], p["y"]) - S.plain(p["x"], p["y"])) for p in A]); print("raised by kerbs, steps and terraces:", int((np.abs(up) > .02).sum()), "highest", round(float(up.max()), 2), [(p["type"], round(p["x"], 1), round(p["y"], 1), round(float(u), 2)) for p, u in zip(A, up) if u > .32 and p["type"] not in ("sighead", "lanesign")][:40]); col = lambda p: tuple(int(p.get("color", "#ffffff")[k:k + 2], 16) for k in (1, 3, 5))
+    planes = dict(type=g(lambda p: types.index(p["type"]), "u1"), x=g(lambda p: round(p["x"] * 100), "<i4"), z=g(lambda p: round(-p["y"] * 100), "<i4"), up=np.round((np.array([p.get("up", 0.) for p in A]) + up + steps) * 1000).astype("<i2"), heading=g(lambda p: round((p["heading"] % 360) / 360 * 65535), "<u2"),
                   sx=g(lambda p: round((p.get("scale") or [1, 1])[0] * 1000), "<u2"), sy=g(lambda p: round((p.get("scale") or [1, 1])[1] * 1000), "<u2"), color=np.array([col(p) for p in A], "u1").T.reshape(-1), bits=g(lambda p: p.get("bits", 0) | (32 if p.get("metal") else 0) | (16 if p.get("group") else 0), "u1"),
-                  a=g(lambda p: texts.index(p.get("text", "") or ""), "u1"), b=g(lambda p: texts.index(p.get("text2", "") or ""), "u1"), slope=g(lambda p: round(p.get("slope", 0.) * 10000), "<i2"), flags=g(lambda p: (FLAG["ground"] if p.get("tilt") == 1 else 0) | (FLAG["slope"] if p.get("tilt") == 2 else 0) | (FLAG["autumn"] if p.get("season") == "autumn" else 0), "u1"))
+                  a=g(lambda p: texts.index(p.get("text", "") or ""), "u1"), b=g(lambda p: texts.index(p.get("text2", "") or ""), "u1"), slope=np.array([round((w[1] if w else p.get("slope", 0.)) * 10000) for p, w in zip(A, stand)], "<i2"), slope2=np.array([round((w[2] if w else 0.) * 10000) for w in stand], "<i2"),
+                  flags=np.array([(FLAG["slope"] if w or p.get("tilt") == 2 else FLAG["ground"] if p.get("tilt") == 1 else 0) | (FLAG["autumn"] if p.get("season") == "autumn" else 0) for p, w in zip(A, stand)], "u1"))
     kinds = ["span", "wood", "steel"]
     planes["wire"] = np.round(np.array([w[:4] for w in W]) * 100).astype("<i4").reshape(-1); planes["wirekind"] = np.array([kinds.index(w[4]) for w in W], "u1")
     # lanes

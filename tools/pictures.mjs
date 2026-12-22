@@ -4,11 +4,11 @@
 import { createServer } from 'vite'; import { chromium } from 'playwright-core'; import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { resolve } from 'node:path';
 /** x, z, height above ground, heading, pitch, field of view (vertical), hour, weather, season. */
 const SHOTS = {
-  'quad-autumn': [-26, 30, 1.7, 205, 3, 52, 14, 'partly', 'autumn'],
+  'quad-autumn': [-31, 24, 1.7, 214, 4, 54, 14.6, 'partly', 'autumn'],
   'quad-spring': [-20, 30, 1.8, 330, 3, 50, 10.4, 'clear', 'spring'],
   'library': [113, -41, 1.9, 190, 6, 56, 8.2, 'clear', 'summer'],
   'cox-bridge': [77, -138, 1.7, 316, 0, 58, 15.5, 'partly', 'autumn'],
-  'glenn-memorial': [-52.1, 222.9, 1.7, 103.0, 13, 58, 16.8, 'partly', 'autumn'],
+  'glenn-memorial': [-47.5, 224.5, 1.7, 104.0, 13, 58, 15.8, 'partly', 'autumn'],
   'rain': [-26, 30, 1.7, 205, 3, 52, 14, 'rain', 'autumn'],
   'snow': [0, -20, 1.7, 250, 4, 52, 14, 'snow', 'winter'],
   'night': [-38, -8, 1.7, 40, 4, 52, 21.6, 'clear', 'summer'],
@@ -22,7 +22,7 @@ const shots = want.filter((n) => SHOTS[n]); if (want.includes('share') && !shots
 const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage(); const faults = []; page.on('console', (m) => { if (m.type() === 'error') faults.push(m.text().slice(0, 300)); }); page.on('pageerror', (e) => faults.push(String(e).slice(0, 300))); await page.goto(`${base}/dev/world.html?quality=ultra`, { waitUntil: 'commit' }); await page.waitForFunction(() => window.__ready, null, { timeout: 90000 }); const raw = {};
 for (const n of shots) {
   const [x, z, h, yaw, pitch, fov, hour, w, s] = SHOTS[n]; await page.evaluate(([a, b]) => { window.__sky(...a); window.__view(...b); }, [[hour, w, s], [x, z, h, yaw, pitch, fov]]); await page.waitForTimeout(['rain', 'snow'].includes(w) ? 14000 : 7000);
-  raw[n] = await page.screenshot({ type: 'png' });
+  await page.evaluate(() => window.__settled?.().then(() => 0)); raw[n] = await page.screenshot({ type: 'png' });
 }
 // A file that was being written while the page loaded leaves a hole in the campus (once all the buildings): no picture is better than a wrong one.
 if (faults.length) { console.error(`nothing written, the page reported:\n${[...new Set(faults)].join('\n')}`); await browser.close(); await server.close(); process.exit(1); }

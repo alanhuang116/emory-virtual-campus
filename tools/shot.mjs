@@ -61,7 +61,8 @@ try {
   log({ ready, readyMs: Date.now() - t0 }); if (String(ready).startsWith('error')) code = 2;
   await page.waitForTimeout(Number(arg.settle ?? 600));
   if (arg.eval) log({ eval: await page.evaluate(async (s) => await (0, eval)(`(async()=>{${s.includes('return') ? s : 'return (' + s + ')'}})()`), arg.eval).catch((e) => 'error: ' + e.message) });
-  const shot = async (f) => { const p = resolve(root, f); mkdirSync(dirname(p), { recursive: true }); await page.screenshot({ path: p, type: /\.jpe?g$/.test(p) ? 'jpeg' : 'png', ...(/\.jpe?g$/.test(p) ? { quality: 90 } : {}) }); log({ saved: f }); };
+  // a page that loads its surroundings piece by piece says when they are complete (dev/world.ts)
+  const shot = async (f) => { const p = resolve(root, f); mkdirSync(dirname(p), { recursive: true }); await page.evaluate(() => window.__settled?.().then(() => 0)).catch(() => 0); await page.screenshot({ path: p, type: /\.jpe?g$/.test(p) ? 'jpeg' : 'png', ...(/\.jpe?g$/.test(p) ? { quality: 90 } : {}) }); log({ saved: f }); };
   if (arg.out) await shot(arg.out);
   if (arg.steps) for (const s of JSON.parse(readFileSync(resolve(root, arg.steps), 'utf8'))) {
     if (s.eval) { const r = await page.evaluate(async (c) => await (0, eval)(`(async()=>{${c}})()`), s.eval).catch((e) => 'error: ' + e.message); if (r !== undefined && r !== null) log({ step: r }); }

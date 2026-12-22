@@ -3,7 +3,7 @@
 //                                 ?mode=crowd&n=200&x=-60&z=30&hour=11.4&rain=0  (the real footpaths on a flat plane)
 import * as THREE from 'three';
 import { Assets } from '../src/core/assets.ts';
-import { AvatarLibrary, BAG_COLOURS, type PlayerAvatar } from '../src/characters/avatars.ts';
+import { AvatarLibrary, BAG_COLOURS, fetchPerson, PlayerAvatar } from '../src/characters/avatars.ts';
 import { PlayerAnimator } from '../src/characters/playerAnimator.ts';
 import { sample } from '../src/characters/pose.ts';
 import type { EnvironmentState, GameContext, SurfaceType, WeatherId, Season } from '../src/core/types.ts';
@@ -14,7 +14,7 @@ import { createStage, num, params } from './stage.ts';
 
 const mode = params.get('mode') ?? 'lineup', info = document.getElementById('info')!;
 const st = createStage({ dist: 6, el: 6, target: [0, 1, 0], fov: 40 });
-const assets = new Assets(st.renderer); if (params.has('from')) { const get = assets.bytes.bind(assets), D = params.get('from')!; assets.bytes = async (p) => { if (!p.includes('.hi.')) return get(p); const b = await fetch(D + p.slice(p.lastIndexOf('/') + 1)).then((r) => r.arrayBuffer()); return new Uint8Array(b, 0, 2)[0] === 0x1f ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }; }   // &from=/.cache/…/: other versions of the player's figures
+const assets = new Assets(st.renderer); if (params.has('from')) { const get = assets.bytes.bind(assets), D = params.get('from')!; assets.bytes = async (p) => { if (!p.includes('.near.')) return get(p); const b = await fetch(D + p.slice(p.lastIndexOf('/') + 1)).then((r) => r.arrayBuffer()); return new Uint8Array(b, 0, 2)[0] === 0x1f ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }; }   // &from=/.cache/…/: other versions of the player's figures
 const lib = await AvatarLibrary.shared(st.renderer, assets, st.quality);
 const ids = mode === 'crowd' || mode === 'booth' ? [] : params.has('ids') ? params.get('ids')!.split(',') : lib.people.map((p) => p.id), outfit = num('outfit', 0);
 const all: PlayerAvatar[] = await Promise.all(ids.map((id, i) => lib.load(id, outfit, params.get('bag') === '0' ? null : BAG_COLOURS[i % BAG_COLOURS.length])));
@@ -29,6 +29,10 @@ if (mode === 'lineup' || mode === 'portrait') {
   if (!clip) st.onFrame((dt) => all.forEach((a) => a.update(dt, { speed: 0, grounded: true, verticalSpeed: 0, mode: 'walk', turnRate: 0 })));
 }
 if (mode === 'lod') { const a = all[0]; for (let l = 0; l < 4; l++) { const b = l === 0 ? a : await lib.load(a.info.id, 100 + l); b.debugLod(l); b.object3D.position.x = (l - 1.5) * gap; st.scene.add(b.object3D); freeze(b, clip ?? 'walk', num('t', 0.1)); info.textContent += `LOD${l} ${b.triangles}\n`; } }
+if (mode === 'light') for (const [i, id] of ids.entries()) for (let l = 0; l < 3; l++) {   // what the crowd shows of them: the light body (level 1) and the distant one (levels 2 and 3)
+  const p = lib.info(id), f = await fetchPerson(assets, lib.transcoder, p, l ? '.far' : ''); f.mesh.far = undefined;   // the small picture alone instead of a quarter of a layer
+  const b = new PlayerAvatar(st.renderer, lib, f, st.quality, { ...p.outfits[outfit] }); b.debugLod(Math.max(0, l - 1)); b.object3D.position.set((l - 1) * gap, 0, -i * num('row', 2)); st.scene.add(b.object3D); b.object3D.rotation.y = THREE.MathUtils.degToRad(num('yaw', 0)); freeze(b, clip ?? 'idle', num('t', 0.1));
+}
 if (mode === 'motion') {   // several moments of one clip side by side, feet on a 1 m grid
   const grid = new THREE.GridHelper(20, 40, 0x222222, 0x555555); grid.position.y = 0.002; st.scene.add(grid); const n = num('n', 8), a = all[0];
   for (let i = 0; i < n; i++) { const b = i === 0 ? a : await lib.load(a.info.id, 200 + i); b.object3D.position.x = (i - (n - 1) / 2) * gap; b.object3D.rotation.y = THREE.MathUtils.degToRad(num('yaw', 90)); st.scene.add(b.object3D); freeze(b, clip ?? 'walk', i / n); }

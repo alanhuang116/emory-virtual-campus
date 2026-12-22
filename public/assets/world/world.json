@@ -22,7 +22,13 @@
    "res": 1.0,
    "offset": -25.0,
    "scale": 0.0025,
-   "enc": "delta2"
+   "enc": "delta2",
+   "cut": {
+    "file": "ground/cuts.bin.gz",
+    "cells": 15653,
+    "verts": 129933,
+    "tris": 66027
+   }
   },
   "outer": {
    "file": "world/terrain_outer.bin.gz",
@@ -48,7 +54,10 @@
    360,
    12
   ],
-  "step": 4,
+  "step": [
+   8,
+   4
+  ],
   "boxXZ": [
    -620,
    -960,

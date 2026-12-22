@@ -1,0 +1,25 @@
+{
+ "photos": {
+  ".cache/ref/quad/anthropology/Emory_university_anthropology.jpg": {
+   "x": -9.5526,
+   "y": 138.7362,
+   "h": -2.9027,
+   "head": 27.5192,
+   "pitch": 6.9651,
+   "roll": 0.966,
+   "fov": 39.6616,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 1920,
+   "hpx": 1440,
+   "rms": 3.0
+  }
+ },
+ "frame": [
+  -34,
+  131,
+  35.9,
+  0.0
+ ]
+}

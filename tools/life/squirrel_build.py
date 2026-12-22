@@ -2,7 +2,7 @@
 import os, sys, pickle, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geo, fur
-from pack import Model, FUR, CARD, EYE as MEYE, HARD, TAIL as MTAIL, NUT
+from pack import Model, FUR, CARD, EYE as MEYE, HARD, TAIL as MTAIL, NUT, LOCK
 from squirrel_mesh import BUILD, BONES, B, J, H, TAIL_LEN, tail_axis, tail_weights, hand_digits, foot_digits, mir
 from squirrel_clay import ear, eye, grid, ear_frame, EYE as EYE_C
 from squirrel_uv import ARM, LEG
@@ -31,7 +31,7 @@ def carry_uv(V, F, v0, f0, uv0, chart):
             if len(k): P = (V[F[k]] * .94 + c[k][:, None] * .06).reshape(-1, 3); j, b = closest(P, v0, f0[g]); out[k] = (uv0[g][j] * b[..., None]).sum(1).reshape(-1, 3, 2)
     return out
 
-def tail_core(m, tile, seg, sides, r=(9, 7.5, 6, 5, 3)):
+def tail_core(m, tile, seg, sides, r=(7.5, 5.5, 4, 3, 2)):
     s = np.linspace(-.02, .97, seg + 1); c = tail_axis(s); R = np.interp(s, np.linspace(0, 1, len(r)), r); a = np.arange(sides + 1) / sides * 2 * np.pi; V, N, U = [], [], []
     for i in range(seg + 1):
         for k in range(sides + 1): d = np.array([np.cos(a[k]), np.sin(a[k]), 0]); V.append(c[i] + d * R[i]); N.append(d); U.append((k / sides * (tile[2] - 1) + .5, (1 - i / seg) * (tile[3] - 1) + .5))
@@ -44,18 +44,19 @@ def tail_locks(m, tiles, n, rng, wide=27.0, long=52.0):
     """Hair locks all around the tail: long to the sides, shorter above and below, swept toward the tip."""
     g = 2.399963; V, N, U, W, F, A = [], [], [], [], [], []; group = np.array([0, 1, 2, 0, 1, 2, 0, 1])[np.arange(n) % 8]; order = [rng.permutation((group == k).sum()) for k in range(3)]; seen = [0, 0, 0]   # left, right, above and below: each spread evenly along the tail
     for i in range(n):
-        k = group[i]; q = order[k][seen[k]]; seen[k] += 1; s = ((q + rng.random()) / len(order[k])) ** .94 * .985 + .012; flank = k < 2; th = (rng.normal(0, .50) + (np.pi if k else 0)) if flank else q * g + rng.normal(0, .4); e = np.array([np.cos(th), np.sin(th), 0]); lat = abs(e[0]); L = long * (1.0 if flank else .60) * (.52 + .48 * min(1, s / .16)) * rng.uniform(.88, 1.08) * (1 - .12 * max(0, (s - .8) / .2)); sweep = np.radians(np.interp(s, [0, .5, .85, 1], [56, 54, 42, 14]) + rng.normal(0, 9)); T = np.array([0, .10, -.995]); d = e * np.sin(sweep) + T * np.cos(sweep); tw = rng.normal(0, .55); side = np.cross(T, e); side = side * np.cos(tw) + np.cross(d, side) * np.sin(tw); w = wide * rng.uniform(.85, 1.15) * (.8 + .2 * min(1, s / .2)); o = tail_axis(s)[0] + e * 2.0; nn = e * .9 + d * .25 + np.array([0, .15, 0]); nn /= np.linalg.norm(nn); t = tiles[rng.integers(4) if flank else 4 + rng.integers(2)]; fl = rng.random() < .5; b = len(V)
+        k = group[i]; q = order[k][seen[k]]; seen[k] += 1; s = ((q + rng.random()) / len(order[k])) ** .94 * .985 + .012; flank = k < 2; th = (rng.normal(0, .50) + (np.pi if k else 0)) if flank else q * g + rng.normal(0, .4); e = np.array([np.cos(th), np.sin(th), 0]); lat = abs(e[0]); L = long * (1.0 if flank else .60) * (.52 + .48 * min(1, s / .16)) * rng.uniform(.74, 1.12) * (1 - .12 * max(0, (s - .8) / .2)); sweep = np.radians(np.interp(s, [0, .5, .85, 1], [56, 54, 42, 14]) + rng.normal(0, 9)); T = np.array([0, .10, -.995]); d = e * np.sin(sweep) + T * np.cos(sweep); tw = rng.normal(0, .55); side = np.cross(T, e); side = side * np.cos(tw) + np.cross(d, side) * np.sin(tw); w = wide * rng.uniform(.85, 1.15) * (.8 + .2 * min(1, s / .2)); o = tail_axis(s)[0] + e * 2.0; nn = e * .9 + d * .25 + np.array([0, .15, 0]); nn /= np.linalg.norm(nn); t = tiles[rng.integers(4)]; fl = rng.random() < .5; b = len(V)
         for a, h in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1)): V.append(o + side * (a * w * (1 if h else .8)) + d * (h * L)); N.append(nn); U.append((t[0] + ((a + .5) if not fl else (.5 - a)) * t[2], t[1] + (1 - h) * t[3])); W.append(tail_weights(s + h * L * np.cos(sweep) * .45 / TAIL_LEN)[0]); A.append(.30 if h == 0 else 1.0)
         F += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
-    m.add(V, F, N, U, (0, 0), np.array(W), MTAIL, ao=A)
+    m.add(V, F, N, U, (0, 0), np.array(W), LOCK, ao=A)   # the shader reads from the ao how far out on the lock it is
 
-def tail_strips(m, top, side, seg):
-    """Two crossed ribbons with the painted tail, for the far models."""
-    s = np.linspace(-.02, 1.13, seg + 1); c = tail_axis(s); W = tail_weights(np.clip(s, 0, 1))
-    for tile, ax, w in ((top, np.array([1.0, 0, 0]), 84.0), (side, np.array([0, 1.0, .1]), 64.0)):
+def tail_strips(m, seg, ribbons):
+    """Crossed ribbons with the painted tail, for the farther models: single locks would flicker there, and the fringe has to run along the tail."""
+    s = np.linspace(-.02, 1.13, seg + 1); axis = tail_axis(s); W = tail_weights(np.clip(s, 0, 1))
+    for tile, turn, w, *up in ribbons:
+        c = axis + np.array([0, up[0] if up else 0, 0]); ax = np.array([np.cos(np.radians(turn)), np.sin(np.radians(turn)), .1 * np.sin(np.radians(turn))])
         V, U, N = [], [], []
         for i in range(seg + 1):
-            for a in (-.5, .5): V.append(c[i] + ax * w * a); U.append((tile[0] + (a + .5) * tile[2], tile[1] + (1 - (i / seg)) * (tile[3] - 1))); N.append((ax * a * 1.4 + np.array([0, .75, 0])))
+            for a in (-.5, .5): V.append(c[i] + ax * w * a); U.append((tile[0] + (a + .5) * tile[2], tile[1] + (1 - (i / seg)) * (tile[3] - 1))); N.append(ax * a * 1.6 + np.array([0, .75 if len(ribbons) < 3 else .6, 0]))
         F = [t for i in range(seg) for t in ((2 * i, 2 * i + 1, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 2))]; N = np.array(N); m.add(V, F, N / np.linalg.norm(N, axis=1, keepdims=True), U, (0, 0), np.repeat(W, 2, 0), MTAIL, ao=.9)
 
 def tufts(m, tiles, n, rng, d0, size, body_rgb, mean):
@@ -102,9 +103,9 @@ def build(atlas, x0=0, y0=0, cx=1032, cy=0, cx1=1536):
                 for v, f, s in digits: n = geo.vertex_normals(v, f); k = np.arange(len(v)) % 4; two(m, v, f, n, np.c_[k * 9 + 2, (1 - s) * (tile[3] - 1)], tile, B[bl], FUR, right=B[br], ao=.9)
             elif lod == 1:  # one flat wedge instead of single toes
                 a = np.array([x[0][[0, 1, 2, 3]].mean(0) for x in digits]); e = np.array([x[0][-1] for x in digits]); l, r = a[0], a[-1]; v = np.array([l + (-2, 1.5, 0), r + (2, 1.5, 0), r + (2, -1.5, 0), l + (-2, -1.5, 0), e[0] * .6 + e[1] * .4, e[-1] * .6 + e[-2] * .4, e[len(e) // 2]]); f = [(0, 5, 1), (0, 4, 6), (0, 6, 5), (3, 2, 5), (3, 6, 4), (3, 5, 6)]; f = np.array(f)[:, ::-1]; n = np.tile([0, 1.0, .2], (7, 1)); n[[2, 3]] = (0, -1, 0); two(m, v, f, n, np.c_[[2, 30, 30, 2, 4, 28, 16], [70, 70, 70, 70, 14, 14, 4]], tile, B[bl], FUR, right=B[br], ao=.9)
-        if lod == 0: tail_core(m, T['core'], 8, 5); tail_locks(m, locks, 160, rng); tufts(m, tf, 220, rng, (V, F, N, W, d['flow0'], uv0, None or [0]), (16.5, 13.5), body, mean); whiskers(m, T['whisker']); acorn(m, T['nut'])
-        elif lod == 1: tail_core(m, T['core'], 5, 3, (10, 9, 8, 7, 3)); tail_locks(m, locks, 46, rng, 44, 50); tufts(m, tf, 84, rng, (d['v0'], d['f0'], d['n0'], d['w0'], d['flow0'], uv0, None or [0]), (27, 14.5), body, mean); acorn(m, T['nut'], 4)
-        else: tail_strips(m, T['tailtop'], T['tailside'], 5)
+        if lod == 0: tail_core(m, T['core'], 8, 5); tail_strips(m, 11, ((T['tailtop'], 0, 84, 8.5), (T['tailtop'], 0, 84, -8.5), (T['tailside'], 30, 80), (T['tailside'], 150, 80))); tail_locks(m, locks, 130, rng, 23, 50); tufts(m, tf, 220, rng, (V, F, N, W, d['flow0'], uv0, None or [0]), (16.5, 13.5), body, mean); whiskers(m, T['whisker']); acorn(m, T['nut'])
+        elif lod == 1: tail_strips(m, 9, ((T['tailtop'], 0, 86), (T['tailside'], 48, 76), (T['tailside'], 132, 76))); tufts(m, tf, 84, rng, (d['v0'], d['f0'], d['n0'], d['w0'], d['flow0'], uv0, None or [0]), (27, 14.5), body, mean); acorn(m, T['nut'], 4)
+        else: tail_strips(m, 5, ((T['tailtop'], 0, 84), (T['tailside'], 90, 64)))
         out.append(m)
     return out, bottom
 

@@ -2,7 +2,7 @@
 (by the last step, publish)."""
 import os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
-STEPS = ["evidence", "fit_ways", "smooth_ways", "segment", "redness", "layout", "bridges", "footprints", "flats", "walls", "final", "heights", "kerbs", "mesh2d", "pack", "soil", "macro", "walk", "publish"]
+STEPS = ["evidence", "fit_ways", "smooth_ways", "segment", "redness", "layout", "footprints", "flats", "walls", "final", "heights", "bridges", "kerbs", "mesh2d", "soil", "pack", "macro", "walk", "publish"]
 
 if __name__ == "__main__":
     a = STEPS.index(sys.argv[1]) if len(sys.argv) > 1 else 0; b = STEPS.index(sys.argv[2]) + 1 if len(sys.argv) > 2 else len(STEPS)

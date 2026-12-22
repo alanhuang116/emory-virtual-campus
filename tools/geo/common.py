@@ -19,3 +19,11 @@ def to_local(lon, lat):
 
 def to_lonlat(x, y):
     return _inv.transform(x, y)
+
+
+def flat(v):
+    """An H x W x C byte picture for gzip: one channel after the other, every byte minus what its neighbours to the left and above predict.
+    Undone by planes() in src/render/bakedLight.ts."""
+    import numpy as np
+    p = np.moveaxis(np.asarray(v, np.uint8), -1, 0); d = p.copy(); d[..., 1:] -= p[..., :-1]; e = d.copy(); e[:, 1:] -= d[:, :-1]
+    return np.ascontiguousarray(e)

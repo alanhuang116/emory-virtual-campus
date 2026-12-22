@@ -122,14 +122,15 @@ export function convert(file, F, U, ground, kindOf, move) {
     // g = 0…7 opaque with the code of its wall, 8 = glass
     const seen = Array.from({ length: 9 }, () => null), id = (v, g) => { const s = (seen[g] ??= new Int32Array(n).fill(-1)); return s[v] >= 0 ? s[v] : (s[v] = pick(g > 7 ? b : a, v, g)); }, clean = (t, code) => { const o = []; for (let i = 0; i < t.length; i += 3) { const g = code(i / 3), p = id(t[i], g), q = id(t[i + 1], g), r = id(t[i + 2], g); if (p !== q && q !== r && p !== r) o.push(p, q, r); } return o; };
     const O = clean(op, (t) => (wall ? wall[t] : 0)), G = clean(gl, () => 8), m = rec.length / 2, P = new Float32Array(m * 3); for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = pos[rec[i * 2] * 3 + k];
-    const every = Uint32Array.from([...O, ...G]), split = O.length / 3, parts = L === 0 ? pieces(every, P, PIECE, occ) : [Uint32Array.from({ length: every.length / 3 }, (_, i) => i)], idx = new Uint32Array(every.length), chunks = []; let at = 0;
+    const every = Uint32Array.from([...O, ...G]), split = O.length / 3, odd = (t) => F.SPECIAL.has(em2[rec[every[t * 3] * 2] * 4]), parts = L === 0 ? pieces(every, P, PIECE, occ) : [Uint32Array.from({ length: every.length / 3 }, (_, i) => i)], idx = new Uint32Array(every.length), chunks = []; let at = 0;
     for (const p of parts) {
       const box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], put = (sel) => {
         const sub = new Uint32Array(sel.length * 3); sel.forEach((t, i) => { for (let k = 0; k < 3; k++) { const v = every[t * 3 + k]; sub[i * 3 + k] = v; for (let c = 0; c < 3; c++) { box[c] = Math.min(box[c], P[v * 3 + c]); box[c + 3] = Math.max(box[c + 3], P[v * 3 + c]); } } });
         if (sub.length) { const local = new Map(), back = [], l2 = sub.map((v) => { let q = local.get(v); if (q === undefined) { q = back.length; local.set(v, q); back.push(v); } return q; }), r = MeshoptEncoder.reorderMesh(l2, true, true), inv = new Uint32Array(back.length); r[0].forEach((q, i) => { if (q !== 0xffffffff) inv[q] = back[i]; }); for (let i = 0; i < l2.length; i++) sub[i] = inv[l2[i]]; }
         idx.set(sub, at); at += sub.length; return sub.length;
       };
-      const s = at, o = put(p.filter((t) => t < split)), g = put(p.filter((t) => t >= split)); chunks.push([s, o, g, ...box]);
+      // plain materials, those with patterns of their own (F.SPECIAL, another program), glass
+      const s = at, o = put(p.filter((t) => t < split && !odd(t))), x = put(p.filter((t) => t < split && odd(t))), g = put(p.filter((t) => t >= split)); chunks.push([s, o, x, g, ...box]);
     }
     // vertices in the order of their first use
     const order = new Int32Array(m).fill(-1); let used = 0; for (let i = 0; i < idx.length; i++) { const v = idx[i]; if (order[v] < 0) order[v] = used++; idx[i] = order[v]; }

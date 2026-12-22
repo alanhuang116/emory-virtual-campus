@@ -1,7 +1,7 @@
 """From drawn parts to finished meshes: close T-junctions, weld, ambient occlusion, checks."""
 from __future__ import annotations
 import numpy as np
-from .mesh import GLASS, MAT_KIND, MAT_NAME, unit
+from .mesh import GLASS, MAT, MAT_KIND, MAT_NAME, unit
 from . import _fast
 
 AO_RADIUS = 5.0      # metres; the runtime's baked sky visibility takes over beyond that
@@ -104,13 +104,30 @@ def flat_uv(P, T, I):
     a, b, c = (P[I[:, k]] for k in range(3)); A = np.linalg.norm(np.cross(b - a, c - a), axis=1); p, q, r = (T[I[:, k]] for k in range(3)); e, f = q - p, r - p; return np.flatnonzero((A > 1e-9) & (np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) < 1e-3 * A))
 
 
+V_MIN, V_MAX = -32.0, 95.9  # the packed form keeps texture heights in this range (format.ts, 16 bits at 1/512 m); beyond it they stand still and the texture turns into streaks
+
+
+def range_uv(P, N, T, E, I):
+    """Faces whose texture height leaves the packed range get it back by whole 2.4 m (deck_stalls: by its rows): each connected surface as one, very long ones in bands of 96 m."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    g = ~np.isin(E[:, 0], sorted(GLASS)) & (T[:, 0] > -16000); bad = g & ((T[:, 1] < V_MIN) | (T[:, 1] > V_MAX))
+    if not bad.any(): return P, N, T, E, I
+    n = len(P); _, k = connected_components(coo_matrix((np.ones(2 * len(I), np.int8), (np.r_[I[:, 0], I[:, 0]], np.r_[I[:, 1], I[:, 2]])), shape=(n, n)), directed=False); m = int(k.max()) + 1; lo, hi = np.full(m, np.inf), np.full(m, -np.inf); np.minimum.at(lo, k, T[:, 1]); np.maximum.at(hi, k, T[:, 1]); hit = np.zeros(m, bool); hit[k[bad]] = True
+    step = np.where(E[:, 0] == MAT["deck_stalls"], 16.8, 2.4) if "deck_stalls" in MAT else np.full(n, 2.4); T = T.copy(); s1 = np.zeros(m); s1[k] = step; one = hit & (hi - lo < V_MAX - V_MIN - 2 * s1 - .5); move = np.where(one, np.round((32 - (lo + hi) / 2) / np.maximum(s1, .1)) * s1, 0.0); T[:, 1] += move[k]
+    long = np.flatnonzero((hit & ~one)[k[I[:, 0]]])
+    if not len(long): return P, N, T, E, I
+    W = np.floor(96 / step[I[long, 0]]) * step[I[long, 0]]; band = np.floor((T[I[long], 1].min(1) - V_MIN) / W).astype(int); key = np.c_[I[long].ravel(), np.repeat(band, 3)]; u, inv = np.unique(key, axis=0, return_inverse=True); w = u[:, 0]; I = I.copy(); I[long] = n + inv.reshape(-1, 3); t = T[w].copy(); t[:, 1] -= u[:, 1] * np.floor(96 / step[w]) * step[w]; return np.r_[P, P[w]], np.r_[N, N[w]], np.r_[T, t], np.r_[E, E[w]], I
+
+
+DRAWN = ("solar_array", "deck_stalls")  # their pattern lies where the script puts it, so the farther stages keep the texture coordinates
 NO_UV = (-16384.0, -32.0)  # the runtime takes texture coordinates from the position where it finds these (format.ts: u = v = 0)
 
 
 def compact(P, N, T, E, I, step):
     """Farther stages of ordinary buildings: positions on a grid of `step` metres along the building's own axes and no texture coordinates on walls and
     roofs. Such numbers repeat, so the stage takes about a third of the room; the game loads these stages of all buildings at the start."""
-    T = T.copy(); T[~np.isin(E[:, 0], np.array(sorted(GLASS)))] = NO_UV; return np.round(P / step) * step, N, T, E, I
+    T = T.copy(); T[~np.isin(E[:, 0], np.array(sorted(set(GLASS) | {MAT[m] for m in DRAWN if m in MAT})))] = NO_UV; return np.round(P / step) * step, N, T, E, I
 
 
 def compact_ao(a, I):

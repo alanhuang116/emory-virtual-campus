@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { GameContext, GameSystem, PlayerState } from '../core/types.ts';
 import type { AvatarMoves, Move, MoveOptions, PlayerControl, Spot3 } from '../play/contracts.ts';
+import { G } from '../render/globals.ts';
 import { CameraRig, SHOTS, type Shot, type Subject } from './camera.ts';
 import type { Action, Input } from './input.ts';
 import { clamp, damp, Glide, HEIGHT, Motor, RADIUS, smooth, SPEED, TICK, wrap, type Wish } from './motor.ts';
+import { Pilot } from './pilot.ts';
 export { SPEED } from './motor.ts';
 
 const DEG = Math.PI / 180;
@@ -21,6 +23,9 @@ export interface AvatarLike extends Partial<AvatarMoves> {
   /** Metres the pelvis travels while sitting down and getting up. */ readonly sitTravel?: { down: number; up: number };
 }
 
+/** A box around what travels with the visitor: where it is, its middle and half its size in its own frame, metres; `dry`: no rain falls inside. */
+export interface Hull { at: THREE.Matrix4; mid: readonly [number, number, number]; half: readonly [number, number, number]; dry: boolean }
+
 /** Something that carries the player instead of his feet: a bicycle, a seat in the shuttle. */
 export interface Mount {
   /** The camera's manner; read every frame. */ readonly shot: Shot;
@@ -31,6 +36,7 @@ export interface Mount {
   /** The V key and the wheel, when it has views of its own; true: done. */ view?(): boolean;
   /** Metres per second as the avatar should show it, when that is not the speed over the ground: walking a bicycle backwards. */ pace?(): number;
   /** What his body does there, when it is not riding: sitting on a seat, walking along an aisle. */ mode?(): PlayerState['mode'];
+  /** What travels with him. */ readonly hull?: Hull | null;
   /** The visitor goes elsewhere at once, through the map or a task. */ leave(): void;
 }
 
@@ -48,6 +54,8 @@ const SEEN = { right: grip(0.35, -0.3, -0.63, [-0.5, 0.12, -0.86], [-0.86, 0.02,
 /** Hanging beside a figure that has no hands of its own. */
 /** The same hand drawn back to throw: across the body, to the left. */
 const BACK = grip(-0.23, -0.27, -0.74, [-0.95, 0.05, 0.15], [0.1, -0.3, 0.95]);
+/** The smoothing of edges compares every picture with the one before and takes the world for standing still. What moves along with the lens has to be named: this matrix brings it into a box of ±1. */
+const CARRIED = G as unknown as { uEmCarried?: THREE.IUniform<THREE.Matrix4>; uEmDry?: THREE.IUniform<number> }, NOTHING = new THREE.Matrix4().set(0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1), BODY: Hull = { at: new THREE.Matrix4(), mid: [0, 1.04, 0], half: [0.62, 1, 0.62], dry: false }, INTO = new THREE.Matrix4();
 const HANGING = { right: grip(-0.3, 0.8, 0.06, [0, -1, 0], [1, 0, 0]), left: grip(0.3, 0.8, 0.06, [0, -1, 0], [-1, 0, 0]) };
 
 /**
@@ -57,7 +65,7 @@ const HANGING = { right: grip(-0.3, 0.8, 0.06, [0, -1, 0], [1, 0, 0]), left: gri
 export class PlayerSystem implements GameSystem, PlayerControl {
   readonly name = 'player'; motor!: Motor; rig!: CameraRig; private ctx!: GameContext; private avatar: AvatarLike | null = null; private mount: Mount | null = null;
   /** When set, the player walks along these points (guided tour); any movement key takes over. */
-  autopilot: THREE.Vector3[] | null = null; private pilotT = 0; private pilotD = 1e9; private pilotAt: THREE.Vector3 | null = null;
+  autopilot: THREE.Vector3[] | null = null; private pilot!: Pilot;
   /** The menu and photo mode take the camera away from the player. */
   cameraEnabled = true;
   private acc = 0; private wish: Wish = { x: 0, z: -1, speed: 0, face: null, high: false }; private dir = 0; private want = 0; private to: number | null = null; private drawn = new THREE.Vector3(); private bodyY = 0; private body = new Glide(); private yaw0 = 0; private turned = 0; private state: AvatarState = { speed: 0, grounded: true, verticalSpeed: 0, mode: 'walk', turnRate: 0, grade: 0, climb: null }; private climbing = { t: 0, ledge: 0, ahead: 0 };
@@ -68,7 +76,7 @@ export class PlayerSystem implements GameSystem, PlayerControl {
 
   constructor(private input: Input) { input.onAction((a) => this.act(a)); }
   async init(ctx: GameContext): Promise<void> {
-    this.ctx = ctx; const m = this.motor = new Motor(ctx.world), r = this.rig = new CameraRig(ctx.camera, ctx.world), { events, player: p } = ctx, q = matchMedia('(prefers-reduced-motion: reduce)'); r.calm = q.matches; q.addEventListener('change', () => { r.calm = q.matches; });
+    this.ctx = ctx; const m = this.motor = new Motor(ctx.world); this.pilot = new Pilot(m); const r = this.rig = new CameraRig(ctx.camera, ctx.world), { events, player: p } = ctx, q = matchMedia('(prefers-reduced-motion: reduce)'); r.calm = q.matches; q.addEventListener('change', () => { r.calm = q.matches; });
     m.onJump = () => events.emit('player:jump', { position: p.position }); m.onLand = (impact) => { events.emit('player:land', { surface: m.surface(), impact, position: p.position }); r.land(impact); if (impact > 7) this.input.rumble(clamp((impact - 6) / 8, 0, 0.8), 0.3, 130); }; m.onClimb = (height) => events.emit('player:climb', { height, position: p.position }); m.onEdge = () => this.edge();
     events.on('player:teleport', (e) => { if (!this.telling) this.put(e.x, e.z, e.heading); });
   }
@@ -159,20 +167,25 @@ export class PlayerSystem implements GameSystem, PlayerControl {
       shot = this.seat && this.seat.phase === 2 ? this.resting(dt) : this.walking(dt); this.fill(dt); this.write(); if (a) this.place(a);
     }
     this.off.multiplyScalar(Math.exp(-5 * dt)); if (a && seen) { this.gaze(a, dt); a.update(dt, this.state); if (!a.onFoot) this.steps(dt); }
-    if (this.cameraEnabled) { const s = this.subj, o = this.off; s.x += o.x; s.y += o.y; s.z += o.z; rig.update(dt, s, shot); s.x -= o.x; s.y -= o.y; s.z -= o.z; } if (a) a.object3D.visible = seen && !(this.cameraEnabled && rig.hidden); if (this.thing) this.hang(dt);
+    if (this.cameraEnabled) { const s = this.subj, o = this.off; s.x += o.x; s.y += o.y; s.z += o.z; rig.update(dt, s, shot); s.x -= o.x; s.y -= o.y; s.z -= o.z; } if (a) a.object3D.visible = seen && !(this.cameraEnabled && rig.hidden); if (this.thing) this.hang(dt); this.wrap();
+  }
+  /** For the smoothing of edges and for the rain: the bicycle, the cabin or his own body, whatever goes along with the lens. */
+  private wrap(): void {
+    const u = CARRIED.uEmCarried, o = this.avatar?.object3D; if (!u) return; let h = this.mount?.hull ?? null; if (!h && !this.mount && o?.visible) { h = BODY; h.at.compose(o.position, o.quaternion, o.scale); } if (CARRIED.uEmDry) CARRIED.uEmDry.value = h?.dry ? 1 : 0; if (!h) { u.value.copy(NOTHING); return; }
+    const [x, y, z] = h.mid, [a, b, c] = h.half; u.value.makeScale(1 / a, 1 / b, 1 / c).multiply(INTO.makeTranslation(-x, -y, -z)).multiply(INTO.copy(h.at).invert());
   }
 
   /** The visitor's wish, or the guided walk's, handed to the body in ticks of the same length whatever the frame rate. */
   private walking(dt: number): Shot {
-    const { input: inp, motor: m, rig, wish: w } = this, mag = Math.hypot(inp.moveX, inp.moveY); let go = mag > 0.06 ? mag : 0; this.dir = rig.yaw; this.want = 0; this.to = null;
+    const { input: inp, motor: m, rig, wish: w } = this, mag = Math.hypot(inp.moveX, inp.moveY); let go = mag > 0.06 ? mag : 0; this.dir = rig.yaw; this.want = 0; this.to = null; let high = inp.jumpHeld;
     if (this.held) { this.push(mag, dt); go = 0; } if (this.aims && !this.seat) go = 0; const q = this.dashing; if (q) go = 0; if (go && this.seat) this.seat = null; if (go) this.autopilot = null;
     if (q) this.hurry(q, dt); else if (go) {
       const turn = Math.atan2(inp.moveX, inp.moveY); this.dir += turn; let speed = inp.walk ? SPEED.walk * Math.min(1, go / 0.6) : go < 0.6 ? (SPEED.walk * go) / 0.6 : SPEED.walk + ((go - 0.6) / 0.4) * (SPEED.run - SPEED.walk); if (inp.sprint && (!rig.first || Math.abs(turn) < 1.1)) speed = SPEED.sprint * Math.max(0.8, go);
       if (rig.first) speed *= 1 - 0.32 * smooth(1.2, 2.6, Math.abs(turn)); this.want = speed; // nobody runs backwards as fast
-    } else if (this.seat) this.approach(this.seat, dt); else if (this.autopilot) this.pilot(dt);
+    } else if (this.seat) this.approach(this.seat, dt); else if (this.autopilot) { const k = this.pilot; if (k.follow(this.autopilot, dt, inp.sprint)) { this.dir = k.dir; this.want = k.want; high = k.high; } else this.autopilot = null; }
     if (!this.want && this.to === null) { const t = this.facing ?? (this.held ? rig.attending?.() : null); if (t) this.to = Math.atan2(t.x - m.pos.x, -(t.z - m.pos.z)); }
     if (this.aims && !this.facing) this.to = rig.yaw; if (rig.first && this.cameraEnabled && this.to === null && !this.autopilot) this.to = rig.yaw;
-    w.x = Math.sin(this.dir); w.z = -Math.cos(this.dir); w.speed = this.want; w.face = this.to; w.high = inp.jumpHeld;
+    w.x = Math.sin(this.dir); w.z = -Math.cos(this.dir); w.speed = this.want; w.face = this.to; w.high = high;
     this.acc += dt; while (this.acc >= TICK - 1e-9) { this.acc -= TICK; m.step(w); } this.acc = Math.max(0, this.acc); // the last tick may already be a little ahead of the picture
     const k = clamp(this.acc / TICK, 0, 1); this.drawn.lerpVectors(m.was, m.pos, k); const y = wrap(m.yawWas + wrap(m.yaw - m.yawWas) * k); this.turned = wrap(y - this.yaw0) / dt; this.yaw0 = y;
     const fast = m.speed > 4.6 && m.grounded, pad = inp.device !== 'mouse'; return this.aims ? SHOTS.aim : this.held ? SHOTS.talk : this.autopilot ? LED : fast ? (pad ? PAD.sprint : SHOTS.sprint) : pad ? PAD.walk : SHOTS.walk;
@@ -199,14 +212,6 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   }
   private resting(dt: number): Shot {
     const s = this.seat!, inp = this.input; s.t += dt; this.turned = 0; this.motor.vel.set(0, 0, 0); const mag = Math.hypot(inp.moveX, inp.moveY); if (this.held) this.push(mag, dt); else if (mag > 0.3 && s.t > 0.4) this.stand(); return s.lawn ? SHOTS.lawn : SHOTS.sit;
-  }
-  /** Follows the way like somebody who knows it: aims a little ahead, cuts no corner that matters, slows down for sharp ones, and gives up what cannot be reached. */
-  private pilot(dt: number): void {
-    const l = this.autopilot!, p = this.motor.pos; while (l.length > 1 && Math.hypot(l[0].x - p.x, l[0].z - p.z) < 0.8) l.shift();
-    const t = l[0]; if (!t) { this.autopilot = null; return; } const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz); if (l.length === 1 && d < 0.35) { this.autopilot = null; return; }
-    if (t !== this.pilotAt) { this.pilotAt = t; this.pilotD = 1e9; this.pilotT = 0; } if (d < this.pilotD - 0.25) { this.pilotD = d; this.pilotT = 0; } else if ((this.pilotT += dt) > 2.5) { if (l.length > 1) l.shift(); else this.autopilot = null; return; }
-    let ax = dx / (d || 1), az = dz / (d || 1); const n = l[1]; if (n && d < 2) { const ex = n.x - t.x, ez = n.z - t.z, e = Math.hypot(ex, ez) || 1, k = 0.5 * (1 - d / 2); ax += (ex / e) * k; az += (ez / e) * k; }
-    this.dir = Math.atan2(ax, -az); this.want = (this.input.sprint ? SPEED.run : SPEED.walk * 1.12) * (1 - 0.5 * smooth(0.6, 1.8, Math.abs(wrap(this.dir - this.motor.yaw)))) * (l.length === 1 ? clamp(d / 0.9, 0.35, 1) : 1);
   }
   /** In a conversation: leaning on a key for a moment means he wants to go. A key still down from walking up does not count. */
   private push(mag: number, dt: number): void { if (mag < 0.3) { this.armed = true; this.pushT = 0; return; } this.pushT += dt; if (this.pushT > (this.armed ? 0.28 : 1.3) && this.onLeave) { const f = this.onLeave; this.onLeave = null; f(); } }

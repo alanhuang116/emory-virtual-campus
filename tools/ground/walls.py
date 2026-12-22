@@ -167,6 +167,57 @@ def straighten(q, tol=.4, turns=6):
     keep = np.r_[True, np.linalg.norm(np.diff(c, axis=0), axis=1) > .25]; return c[keep] if keep.sum() > 1 else c[[0, -1]]
 
 
+def attach(p, q):
+    """For points p: nearest place on the polyline q: signed distance (left positive), segment."""
+    a, d = q[:-1], np.diff(q, axis=0); l2 = np.maximum((d * d).sum(1), 1e-9); v = p[:, None] - a[None]; t = np.clip((v * d[None]).sum(2) / l2, 0, 1); e = v - t[..., None] * d[None]; r = np.hypot(e[..., 0], e[..., 1]); k = r.argmin(1); i = np.arange(len(p)); s = np.sign(d[k, 0] * v[i, k, 1] - d[k, 1] * v[i, k, 0]); return s * r[i, k], k
+
+
+def meet(c, off):
+    """Polyline whose segments are shifted by off (left positive); corners where neighbours cross."""
+    d = np.diff(c, axis=0); u = d / np.maximum(np.hypot(*d.T), 1e-9)[:, None]; n = np.c_[-u[:, 1], u[:, 0]]; a = c[:-1] + n * off[:, None]; o = [a[0]]
+    for i in range(1, len(u)):
+        x = u[i - 1, 0] * u[i, 1] - u[i - 1, 1] * u[i, 0]; mid = (c[i] + n[i - 1] * off[i - 1] + c[i] + n[i] * off[i]) / 2
+        if abs(x) > .25: s = ((a[i] - a[i - 1])[0] * u[i, 1] - (a[i] - a[i - 1])[1] * u[i, 0]) / x; e = a[i - 1] + u[i - 1] * s; o.append(e if np.hypot(*(e - mid)) < 1. else mid)
+        else: o.append(mid)
+    o.append(c[-1] + n[-1] * off[-1]); return np.array(o)
+
+
+def settle(q, X, tree, Q, st, tols=(2.2, 1.3, .9, .6, .4)):
+    """A wall as straight as the returns allow: few corners, put into the middle of the strip between the returns of the higher and of the lower ground."""
+    c0 = straighten(q, .4); t, p, n = stations(c0); T = np.gradient(p, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9; z = sides(p, left(T), Q, st); ok = np.isfinite(z[:, 0]) & np.isfinite(z[:, 3]) & (z[:, 0] - z[:, 3] > .3)
+    if ok.sum() < 2 or len(q) < 4: return c0, None
+    top, foot = (ndi.median_filter(np.interp(t, t[ok], z[ok, k]), 5, mode="nearest") for k in (0, 3)); near = np.unique(np.concatenate(tree.query_ball_point(p, 2.0))).astype(int)
+    if len(near) < 8: return c0, None
+    R = X[near]; j = cKDTree(p).query(R[:, :2])[1]; rel = (R[:, 2] - foot[j]) / np.maximum(top[j] - foot[j], .3); hi, lo = rel > .62, rel < .38; R, hi, lo = R[hi | lo, :2], hi[hi | lo], lo[hi | lo]
+    def cost(s): return np.where(hi, np.clip(-s, 0, 1), np.clip(s, 0, 1))
+    L = max(length(c0), 1.); best = None; ref = None
+    for tol in tols[::-1]:
+        c = straighten(q, tol)
+        for _ in range(2):
+            s, k = attach(R, c); off = np.zeros(len(c) - 1)
+            for i in range(len(c) - 1):
+                m = k == i
+                if m.sum() < 6: continue
+                D = np.arange(-.6, .601, .1); v = np.array([np.where(hi[m], np.clip(d - s[m], 0, 1), np.clip(s[m] - d, 0, 1)).sum() for d in D]); g = np.flatnonzero(v <= v.min() + .15); off[i] = D[g[np.abs(g - g.mean()).argmin()]] if len(g) else 0
+            c = meet(c, off)
+        e = cost(attach(R, c)[0]).sum() / L
+        if ref is None: ref = e; best = (tol, c, e); continue
+        if e <= ref * 1.25 + .06: best = (tol, c, e)
+    return best[1], (best[0], ref, best[2])
+
+
+def tidy(c):
+    """Without teeth (a corner that turns back between two short pieces) and without hooks at the ends."""
+    c = np.asarray(c, float)
+    while len(c) > 2:
+        d = np.diff(c, axis=0); l = np.hypot(*d.T); a = np.degrees(np.abs((np.diff(np.arctan2(d[:, 1], d[:, 0])) + np.pi) % (2 * np.pi) - np.pi)); tooth = np.flatnonzero((a > 95) & (np.minimum(l[:-1], l[1:]) < 3.2))
+        if len(tooth): c = np.delete(c, tooth[a[tooth].argmax()] + 1, 0)
+        elif l[0] < 1.7 and a[0] > 45: c = c[1:]
+        elif l[-1] < 1.7 and a[-1] > 45: c = c[:-1]
+        else: break
+    return c
+
+
 def curve(c, limit=32.):
     """Walls that bend a little at every corner are curved: round those corners, leave real corners alone."""
     for _ in range(2):
@@ -270,6 +321,47 @@ def shove(p, W, tree, margin=.22, most=1.3):
     return p
 
 
+def aside(p, W, tree, S, log, margin=.25, off=2.0):
+    """A line that wavers across a walk which goes the same way does not cross it: the wall stands on one side, and only the lines are a little off.  It is put on the side where the survey has the step."""
+    from shapely.geometry import LineString
+    p = p.copy()
+    for j in tree.query(LineString(p), predicate="intersects"):
+        l, w, t, way = W[j]
+        if t.get("highway") == "steps": continue
+        v, hw, D, on = beside(p, l, w); lab, n = ndi.label(on & (np.abs(v) < hw + off)); T = np.gradient(p, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9; N = left(T)
+        for k in range(1, n + 1):
+            i = np.flatnonzero(lab == k)
+            if len(i) < 4 or (np.sign(v[i]) == np.sign(v[i[0]])).all(): continue
+            along = abs((np.diff(p[i], axis=0) * D[i[:-1]]).sum())
+            if along < 5 or abs(v[i[-1]] - v[i[0]]) > .45 * along: continue
+            best = None
+            for sg in (1, -1):
+                m = np.where(sg * v[i] < hw[i] + margin, sg * (hw[i] + margin) - v[i], 0); q = p[i] + left(D[i]) * m[:, None]; rise = bilinear(S, q[:, 0] + 1.6 * N[i, 0], q[:, 1] + 1.6 * N[i, 1], .5) - bilinear(S, q[:, 0] - 1.6 * N[i, 0], q[:, 1] - 1.6 * N[i, 1], .5); c = float(rise.mean() - .3 * np.abs(m).mean())
+                if best is None or c > best[0]: best = (c, q, sg)
+            p[i] = best[1]; log.append((best[0], p[i[0]], t.get("highway"), way, 0., "aside"))
+    return p
+
+
+def close(O, W, tree, reach=5.5):
+    """Short gaps between the end of a wall and the next wall are closed (longer ones between higher walls), if no walk leads through."""
+    from shapely.geometry import LineString, Point
+    g = [LineString(o["xy"]) for o in O]; T = shapely.STRtree(g); n = 0
+    for i, o in enumerate(O):
+        for e in (0, -1):
+            q = Point(o["xy"][e]); best = None
+            for j in T.query(q.buffer(reach)):
+                d = g[j].distance(q)
+                if j == i or min(o["J"], O[j]["J"]) < .8 or d > min(2.6 + 1. * min(o["J"], O[j]["J"]), reach): continue
+                if best is None or d < best[0]: best = (d, j)
+            if best is None or best[0] < .05: continue
+            d, j = best; a = np.array(g[j].interpolate(g[j].project(q)).coords[0]); c = LineString([q, a])
+            if any(LineString(W[k][0]).distance(c) < .3 for k in tree.query(c.buffer(1))): continue
+            k = np.linalg.norm(O[j]["xy"] - a, axis=1).argmin(); tp, ft = O[j]["top"][k], O[j]["foot"][k]
+            if min(o["top"][e], tp) - max(o["foot"][e], ft) < .3: continue  # they do not separate the same two levels
+            o["xy"], o["top"], o["foot"] = (np.r_[[a], o["xy"]], np.r_[tp, o["top"]], np.r_[ft, o["foot"]]) if e == 0 else (np.r_[o["xy"], [a]], np.r_[o["top"], tp], np.r_[o["foot"], ft]); n += 1
+    return n
+
+
 def openings(p, drop, W, tree, log):
     """Stations of a wall that stay: gaps where walks, drives and steps lead through."""
     from shapely.geometry import LineString
@@ -284,19 +376,26 @@ def openings(p, drop, W, tree, log):
     return keep
 
 
-def rims(S, L, houses):
+def rims(S, L):
     """Edges of the raised surfaces of flats.py that lie well above the measured ground beside them: decks and forecourts end at a wall, too, even where no return fell close to it.  Higher side on the left."""
-    from shapely.geometry import LineString, Polygon
+    from shapely.geometry import LineString, Point, Polygon
     B = np.load(os.path.join(WORK, "base.npz")); on = B["on"]; m = np.zeros(on.shape, bool); m[:] = on; F = [o["poly"] for o in pickle.load(open(os.path.join(WORK, "flats.pkl"), "rb"))]; import cv2
     rest = ndi.binary_opening(m & ~(fill_poly(F, .5)[:m.shape[0], :m.shape[1]] > 0 if fill_poly(F, .5).shape == m.shape else np.pad(fill_poly(F, .5) > 0, ((0, m.shape[0] - 2880), (0, m.shape[1] - 2880)))), iterations=1); rib = []
     for c in cv2.findContours(rest.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
         if len(c) > 7: rib.append(Polygon(np.c_[X0 + (c[:, 0, 0] + .5) * .5, Y1 - (c[:, 0, 1] + .5) * .5]).buffer(.35))
-    U = shapely.union_all(F + rib).buffer(.5).buffer(-.5).simplify(.6); old = shapely.union_all([LineString(q + [X0, Y0]) for q in L]).buffer(1.7); Z = dem(); out = []
+    U = shapely.union_all(F + rib).buffer(.5).buffer(-.5).simplify(.8); lines_ = shapely.union_all([LineString(q + [X0, Y0]) for q in L]); old = lines_.buffer(1.3); Z = dem(); out = []
     for g in getattr(U, "geoms", [U]):
         if g.area < 25: continue
-        for r in [g.exterior, *g.interiors]:
-            t, p, n = stations(np.asarray(r.coords)[:, :2] if shapely.is_ccw(r) == (r is g.exterior) else np.asarray(r.coords)[::-1, :2]); q = p - n * 1.3; i = p + n * .8; hi, lo = bilinear(S, i[:, 0], i[:, 1], .5), bilinear(Z, q[:, 0], q[:, 1], .5); o = np.clip(((Y1 - q[:, 1]) * 2).astype(int), 0, on.shape[0] - 1), np.clip(((q[:, 0] - X0) * 2).astype(int), 0, on.shape[1] - 1)
-            ok = (hi - lo > .8) & ~on[o] & ~shapely.contains_xy(houses, q[:, 0], q[:, 1]) & ~shapely.contains_xy(old, p[:, 0], p[:, 1]); lab, k = ndi.label(ndi.binary_closing(np.pad(ok, 3), iterations=2)[3:-3]); out += [p[lab == j] - [X0, Y0] for j in range(1, k + 1) if (lab == j).sum() > 3]
+        for e, r in enumerate([g.exterior, *g.interiors]):
+            t, p, n = stations(np.asarray(r.coords)[:, :2] if shapely.is_ccw(r) == (e == 0) else np.asarray(r.coords)[::-1, :2]); q = p - n * 1.3; i = p + n * .8; hi, lo = bilinear(S, i[:, 0], i[:, 1], .5), bilinear(Z, q[:, 0], q[:, 1], .5); o = np.clip(((Y1 - q[:, 1]) * 2).astype(int), 0, on.shape[0] - 1), np.clip(((q[:, 0] - X0) * 2).astype(int), 0, on.shape[1] - 1)
+            ok = (hi - lo > .8) & ~on[o] & ~shapely.contains_xy(old, p[:, 0], p[:, 1]); lab, k = ndi.label(ndi.binary_closing(np.pad(ok, 3), iterations=2)[3:-3])
+            for j in range(1, k + 1):
+                if (lab == j).sum() < 4: continue
+                q = p[lab == j]
+                for e in (0, -1):  # it runs on to the wall beside it
+                    g = Point(q[e]); a = np.array(shapely.ops.nearest_points(lines_, g)[0].coords[0]); d = np.linalg.norm(a - q[e])
+                    if d < 3.2: a = a + (a - q[e]) / max(d, 1e-6) * .3; q = np.r_[[a], q] if e == 0 else np.r_[q, [a]]
+                out.append(q - [X0, Y0])
     return out
 
 
@@ -311,12 +410,16 @@ def main():
         gy, gx = np.gradient(S, .5); r, c = np.nonzero(ndi.maximum_filter(np.hypot(gx, gy), 3) > .6); k = (r > 4) & (c > 4) & (r < 2876) & (c < 2876); r, c = r[k], c[k]; xy = np.c_[c * .5, 1440 - r * .5]; k = ~shapely.contains_xy(houses.buffer(-1), xy[:, 0] + X0, xy[:, 1] + Y0); xy = xy[k]; E = edges(xy, Q, st); print("steep places", len(xy), round(time.time() - t0, 1), "s")
         J, r2, r1, gap = E[:, 0], E[:, 4], E[:, 5], E[:, 6]; strong = (J > .5) & (r2 < .55 * r1) & (r2 < .10 + .07 * J) & (gap < 1.7); weak = (J > 1.2) & (r2 < .6 * r1) & (r2 < .12 + .08 * J) & (gap < 3.6) & ~strong; P = xy + E[:, 1:3] * np.where(strong, E[:, 3], E[:, 3] + E[:, 9])[:, None]; k = strong | weak; k &= ~shapely.contains_xy(houses.buffer(-1), P[:, 0] + X0, P[:, 1] + Y0)
         L = lines(P[k], E[k, 1:3], np.where(strong, 1., .35)[k]); L = join(L, S); L = carry(L, S, houses); L = join(L, S); pickle.dump(L, open(f, "wb"))
-    print("lines", len(L), round(sum(map(length, L))), "m", round(time.time() - t0, 1), "s"); E = rims(S, L, houses); print("edges of raised surfaces", len(E), round(sum(map(length, E))), "m"); L = L + E
-    F = pickle.load(open(os.path.join(WORK, "final.pkl"), "rb")); near = shapely.union_all([F["patch"][m] for m in ("concrete", "brick", "asphalt", "stone", "track", "court")] + [F["road"], houses]).buffer(4); shapely.prepare(near); d = osm.load(); creek = shapely.union_all([LineString(osm.coords(d, n)) for n, t in d["ways"].values() if t.get("waterway") in ("stream", "river", "ditch") and len(n) > 1]).buffer(3.5); shapely.prepare(creek); W = paths(); tree = shapely.STRtree([LineString(l) for l, *_ in W]); out, nat, log = [], [], []; edge = houses.boundary; shapely.prepare(houses)
-    for q in L:
-        c = curve(straighten(q))
+    print("lines", len(L), round(sum(map(length, L))), "m", round(time.time() - t0, 1), "s"); E = rims(S, L); print("edges of raised surfaces", len(E), round(sum(map(length, E))), "m"); L = [(q, False) for q in L] + [(q, True) for q in E]; Z = dem()
+    F = pickle.load(open(os.path.join(WORK, "final.pkl"), "rb")); near = shapely.union_all([F["patch"][m] for m in ("concrete", "brick", "asphalt", "stone", "track", "court")] + [F["road"], houses]).buffer(4); shapely.prepare(near); d = osm.load(); creek = shapely.union_all([LineString(osm.coords(d, n)) for n, t in d["ways"].values() if t.get("waterway") in ("stream", "river", "ditch") and len(n) > 1]).buffer(3.5); shapely.prepare(creek); W = paths(); tree = shapely.STRtree([LineString(l) for l, *_ in W]); out, nat, log = [], [], []; edge = houses.boundary; shapely.prepare(houses); flat = ndi.binary_dilation(np.load(os.path.join(WORK, "base.npz"))["on"], iterations=3)
+    near_ = cKDTree(np.c_[X[:, 0] - X0, X[:, 1] - Y0]); XL = np.c_[X[:, 0] - X0, X[:, 1] - Y0, X[:, 2]]
+    for q, rim in L:
+        c = curve(tidy(straighten(q, .8) if rim else settle(q, XL, near_, Q, st)[0]))
         if length(c) < 2.5: continue
-        t, p, n = stations(c); p = shove(p + [X0, Y0], W, tree); T = np.gradient(p, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9; z = sides(p - [X0, Y0], left(T), Q, st); ok = np.isfinite(z[:, 0]) & np.isfinite(z[:, 3])
+        t, p, n = stations(c); T = np.gradient(p, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9; z = sides(p, left(T), Q, st); p = p + [X0, Y0]  # heights where the returns have the step
+        if not rim: p = shove(aside(p, W, tree, S, log), W, tree); T = np.gradient(p, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9
+        if rim: i, o = p + left(T) * .8, p - left(T) * 1.5; z[:, 0] = bilinear(S, i[:, 0], i[:, 1], .5); lo = bilinear(Z, o[:, 0], o[:, 1], .5); z[:, 3] = np.where(np.isfinite(z[:, 3]) & (z[:, 3] < z[:, 0] - .5), z[:, 3], lo)  # few returns below: the survey knows the ground there
+        ok = np.isfinite(z[:, 0]) & np.isfinite(z[:, 3])
         if ok.sum() < 2: continue
         top, foot = (ndi.gaussian_filter1d(ndi.median_filter(np.interp(t, t[ok], z[ok, k]), 5, mode="nearest"), 1.2, mode="nearest") for k in (0, 3)); keep = openings(p, top - foot, W, tree, log)
         for x, y, r in FALSE: keep &= np.hypot(*(p - (x, y)).T) > r
@@ -324,11 +427,12 @@ def main():
         for k in range(1, m + 1):
             i = np.flatnonzero(lab == k)
             if len(i) < 3: continue
-            xy, tp, ft = p[i], top[i], foot[i]; j = tp - ft; ln = length(xy); man = float(shapely.contains_xy(near, xy[:, 0], xy[:, 1]).mean()); wet = float(shapely.contains_xy(creek, xy[:, 0], xy[:, 1]).mean()); own = float((shapely.contains_xy(houses, xy[:, 0], xy[:, 1]) | (shapely.distance(shapely.points(xy), edge) < .3)).mean())
+            xy, tp, ft = p[i], top[i], foot[i]; j = tp - ft; ln = length(xy); man = float((shapely.contains_xy(near, xy[:, 0], xy[:, 1]) | flat[np.clip(((Y1 - xy[:, 1]) * 2).astype(int), 0, 2879), np.clip(((xy[:, 0] - X0) * 2).astype(int), 0, 2879)]).mean()); wet = float(shapely.contains_xy(creek, xy[:, 0], xy[:, 1]).mean()); own = float((shapely.contains_xy(houses, xy[:, 0], xy[:, 1]) | (shapely.distance(shapely.points(xy), edge) < .3)).mean())
             for e in (0, -1):  # reaches a building: carried on into it, where the ground may close the step unseen
                 g = Point(xy[e]); dd = houses.distance(g)
                 if dd < .8: a = np.array(shapely.ops.nearest_points(houses, g)[0].coords[0]) if dd > 0 else xy[e]; b = xy[e] - xy[2 if e == 0 else -3]; b = b / (np.linalg.norm(b) + 1e-9); a = a + b * 1.3 if houses.contains(Point(a + b * .6)) else a; xy, tp, ft = (np.r_[[a], xy], np.r_[tp[0], tp], np.r_[ft[0], ft]) if e == 0 else (np.r_[xy, [a]], np.r_[tp, tp[-1]], np.r_[ft, ft[-1]])
             o = dict(xy=xy, top=tp, foot=ft, J=float(np.median(j)), len=ln, man=man, house=own > .7); (out if o["J"] > .6 and np.percentile(j, 80) > .75 and ln > 3.0 and man > .4 and not (wet > .5 and o["J"] < 2.5) else nat).append(o)
+    print("gaps closed", close(out, W, tree))
     for name, a in (("walls", out), ("left out", nat)): print(name, len(a), round(sum(o["len"] for o in a)), "m; heights p10 p50 p90", np.percentile(np.concatenate([o["top"] - o["foot"] for o in a]), [10, 50, 90]).round(2))
     for dr, c, h, way, a, what in sorted(log, key=lambda q: -q[0]): print(f"  {what:6s} {dr:4.1f} m at x {c[0]:.0f} z {-c[1]:.0f} {h} way {way} angle {a:.2f}")
     pickle.dump(out, open(os.path.join(WORK, "walls.pkl"), "wb")); pickle.dump(nat, open(os.path.join(WORK, "walls_nat.pkl"), "wb")); print(round(time.time() - t0, 1), "s")

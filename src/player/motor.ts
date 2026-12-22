@@ -12,10 +12,14 @@ export const RADIUS = 0.32, HEIGHT = 1.75;
 const GRAVITY = 13.5, JUMP = 4.85;
 /** A drop up to this is walked down like a stair, a deeper one is a fall. */
 const DROP = 0.42;
+/** A crack narrower than this is stepped over, metres. */
+const STRIDE = 0.62;
 /** The top of a bench or a low wall higher than this stops the feet, although a stair or a slope may rise by STEP: nobody walks up on a bench by mistake. */
 const SHIN = 0.3;
 /** Ledges somebody pulls himself up on. */
 const LEDGE_MIN = 0.42, LEDGE_MAX = 1.32;
+/** Over the edge of a height he could not climb again nobody walks or runs by mistake: he stops this far from it or goes along it, and only a jump takes him over. */
+const BRINK = 1.35, KEEP = 0.22, /** and he brakes for it, m/s². */ HALT = 8;
 /** Ground steeper than this (cosine) cannot be climbed and carries nobody. */
 const STEEP = 0.66;
 const DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
@@ -39,6 +43,8 @@ export class Glide {
 }
 /** What the body is asked to do in this tick. */
 export interface Wish { /** Unit direction. */ x: number; z: number; /** 0 stands still. */ speed: number; /** The body faces this way whatever the feet do (first person, a gesture, a seat); null: the way it goes. */ face: number | null; /** The jump key is still down. */ high: boolean }
+/** An edge near him: a point on it, the direction in which the ground falls away, ticks since it was felt (−1: none), whether the direction is measured or only the way he came, and where he stood. */
+interface Rim { x: number; z: number; nx: number; nz: number; age: number; sure: number; px: number; pz: number }
 export interface Climb { t: number; time: number; from: THREE.Vector3; to: THREE.Vector3; /** Height of the edge. */ edge: number; /** Unit direction over it. */ x: number; z: number; /** Metres from the body's middle to the edge at the start. */ ahead: number; /** Speed he keeps. */ keep: number }
 
 /** A walking, running, jumping body between the walls of the world. Knows nothing of cameras, keys or avatars. */
@@ -57,9 +63,11 @@ export class Motor {
   get speed(): number { return Math.hypot(this.vel.x, this.vel.z); }
   /** Radians per second the body turns. */
   get turning(): number { return this.turned; }
-  place(x: number, y: number, z: number, yaw = this.yaw): void { this.pos.set(x, y, z); this.was.copy(this.pos); this.safe.copy(this.pos); this.base = y; this.yaw = this.yawWas = yaw; this.vel.set(0, 0, 0); this.grounded = true; this.climb = null; this.grade = this.grade0 = this.roundT = this.rate = this.airTime = this.jumpWish = this.recover = this.turned = 0; this.effort = 1; }
+  place(x: number, y: number, z: number, yaw = this.yaw): void { this.pos.set(x, y, z); this.was.copy(this.pos); this.safe.copy(this.pos); this.base = y; this.yaw = this.yawWas = yaw; this.vel.set(0, 0, 0); this.grounded = true; this.climb = null; this.held = false; this.forget(); this.grade = this.grade0 = this.roundT = this.rate = this.airTime = this.jumpWish = this.recover = this.turned = 0; this.effort = 1; }
   /** Remembered for a moment, so that a key pressed just before the landing still counts. */
   jump(): void { this.jumpWish = 0.14; }
+  /** A step or two aside while going on, −1 left, 1 right: round somebody who stands in the way. */
+  sidestep(side: number): void { this.round = side; this.roundT = 0.5; }
 
   step(w: Wish): void {
     this.was.copy(this.pos); this.yawWas = this.yaw; this.tick++; this.face(w); if (this.climb) { this.pull(this.climb, w); return; }
@@ -67,7 +75,7 @@ export class Motor {
     this.jumpWish -= TICK; this.coyote = this.grounded ? 0.1 : this.coyote - TICK;
     if (this.jumpWish > 0) { if (this.reach(w, LEDGE_MIN)) return; if (this.coyote > 0) this.leap(); }
     else if (!this.grounded && w.speed > 0 && v.y < 1.4 && this.tick % 3 === 0 && this.reach(w, 0.12)) return; // caught the edge in mid-air
-    this.travel(w);
+    if (this.grounded && (w.speed > 0 || this.speed > 0.3)) this.brink(w); this.travel(w);
     if (p.y < this.world.groundHeight(p.x, p.z) - 25 || !Number.isFinite(p.x + p.y + p.z)) { p.copy(this.safe); v.set(0, 0, 0); this.grounded = true; } else if (this.grounded && (this.safeT += TICK) > 0.5) { this.safeT = 0; this.safe.copy(p); }
   }
 
@@ -84,6 +92,7 @@ export class Motor {
       if (w.speed <= 0) return; const s = Math.max(w.speed, now * 0.9); let ax = (w.x * s - v.x) * 2, az = (w.z * s - v.z) * 2; const l = Math.hypot(ax, az); if (l > 5.5) { ax *= 5.5 / l; az *= 5.5 / l; } v.x += ax * TICK; v.z += az * TICK; return;
     }
     let s = w.speed * this.slow(); if (s > 0) this.dodge(w, now); let wx = w.x, wz = w.z; if (this.roundT > 0) { this.roundT -= TICK; const c = 0.62, q = 0.78 * this.round; wx = w.x * c - w.z * q; wz = w.z * c + w.x * q; }
+    if (s > 0) for (const r of this.rims) if (r.age >= 0 && r.sure > 1 && wx * r.nx + wz * r.nz > 0) { const o = (wx * r.nx + wz * r.nz) * clamp((KEEP + 0.3 - this.off(r)) / 0.2, 0, 1); if (o <= 0) continue; wx -= o * r.nx; wz -= o * r.nz; const l = Math.hypot(wx, wz); s *= l; if (l > 1e-4) { wx /= l; wz /= l; } } // at an edge the wish leads along it
     if (s <= 0) { if (now > 0) { const k = Math.max(0, 1 - Math.min(10 * now + 0.8, 16) * TICK / now); v.x *= k; v.z *= k; } return; }
     if (w.face === null && now < 1.6) s *= clamp(0.62 + 0.55 * Math.cos(wrap(Math.atan2(wx, -wz) - this.yaw)), 0.25, 1); // turn round first, then go
     const ax = wx * s - v.x, az = wz * s - v.z, al = ax * wx + az * wz, lx = ax - al * wx, lz = az - al * wz, ll = Math.hypot(lx, lz), fast = smooth(2.6, 4.2, now);
@@ -113,7 +122,7 @@ export class Motor {
     if (this.onTerrain && y - this.world.groundHeight(x, z) < 0.3 && this.world.surfaceAt(x, z) === 'water' && this.world.surfaceAt(this.was.x, this.was.z) !== 'water') return false;
     const f = this.floor(x, z, y + STEP); this.f = f; if (f > y + STEP + 0.02) return false; return f - y <= (this.grounded ? SHIN : 0.12) || this.world.floorHeight(x, z, y + STEP) > f - 0.05;
   }
-  private f = 0;
+  private f = 0; /** The last place where he had ground under him, and whether there was one since he was put down. */ private hx = 0; private hz = 0; private held = false;
   private level(k: number): void { this.grade0 *= 1 - k * TICK; this.grade *= 1 - k * TICK; }
 
   private travel(w: Wish): void {
@@ -129,15 +138,67 @@ export class Motor {
     if (!this.open(p.x, p.z, p.y)) { // a ledge in the way: go along it if one of the axes is free
       const tx = p.x, tz = p.z; if (this.open(tx, oz, p.y)) { p.z = oz; v.z = 0; } else if (this.open(ox, tz, p.y)) { p.x = ox; v.x = 0; } else { p.x = ox; p.z = oz; v.x = v.z = 0; this.f = this.floor(ox, oz, p.y + STEP); }
     }
-    const f = this.f, ds = Math.hypot(p.x - ox, p.z - oz);
+    let f = this.f; const ds = Math.hypot(p.x - ox, p.z - oz);
     if (this.grounded) {
+      if (p.y - f <= DROP) { this.held = true; this.hx = p.x; this.hz = p.z; } else f = this.span(w, f, ds);
+      if (p.y - f > DROP && this.held && (this.gone(p.x, p.z) || this.gone(p.x + w.x * 0.12, p.z + w.z * 0.12))) { // not over this edge: he stays, or draws his foot back from over a crack
+        this.along(v); p.x = ox + v.x * TICK; p.z = oz + v.z * TICK; f = this.floor(p.x, p.z, oy + STEP); if (p.y - f > DROP) { p.x = ox; p.z = oz; v.x = v.z = 0; f = this.floor(ox, oz, oy + STEP); }
+        if (p.y - f > DROP) { const x = this.hx - ox, z = this.hz - oz, l = Math.hypot(x, z); if (l > 0.04) { p.x += (x * 0.04) / l; p.z += (z * 0.04) / l; f = p.y; } else { p.x = this.hx; p.z = this.hz; f = this.floor(p.x, p.z, oy + STEP); } }
+      }
       if (p.y - f > DROP) { this.grounded = false; v.y = 0; this.airTime = 0; this.base = p.y; } else { p.y = f; if (ds > 1e-5) { const k = 1 - Math.exp(-ds / 0.36); this.grade0 += ((f - oy) / ds - this.grade0) * k; this.grade += (this.grade0 - this.grade) * k; } else this.level(4); }
     } else {
       v.y -= GRAVITY * TICK * (v.y > 0 && !w.high ? 1.25 : 1); p.y += v.y * TICK; this.airTime += TICK; this.level(3);
-      if (p.y <= f && v.y <= 0) { const hit = -v.y; p.y = f; v.y = 0; this.grounded = true; const hard = clamp((hit - 5.6) / 6, 0, 1); if (hard > 0) { v.x *= 1 - 0.6 * hard; v.z *= 1 - 0.6 * hard; this.recover = 0.15 + 0.35 * hard; } if (this.airTime > 0.12) this.onLand(hit); this.airTime = 0; }
+      if (p.y <= f && v.y <= 0) { const hit = -v.y; p.y = f; v.y = 0; this.grounded = true; this.forget(); const hard = clamp((hit - 5.6) / 6, 0, 1); if (hard > 0) { v.x *= 1 - 0.6 * hard; v.z *= 1 - 0.6 * hard; this.recover = 0.15 + 0.35 * hard; } if (this.airTime > 0.12) this.onLand(hit); this.airTime = 0; }
     }
     // Wedged somewhere no rule foresaw: after two seconds of pushing in vain, back to the last good place.
     this.stuck = w.speed > 0 && this.grounded && l > 0.02 && ds < 0.002 ? this.stuck + TICK : 0; if (this.stuck > 2 && this.safe.distanceToSquared(p) > 0.04) { this.stuck = 0; p.copy(this.safe); }
+  }
+
+  /** There is nothing under him. Is it only a crack in his way, with a floor before and behind him at about this height? Then he goes on as if it were not there. */
+  private span(w: Wish, below: number, ds: number): number {
+    const p = this.pos, x = w.speed > 0 ? w.x : Math.sin(this.yaw), z = w.speed > 0 ? w.z : -Math.cos(this.yaw), a = this.side(x, z, STRIDE); if (a >= STRIDE) return below;
+    const y = this.f; if (this.side(-x, -z, STRIDE - a) >= STRIDE) return below; this.onTerrain = false; return p.y + (y - p.y) * Math.min(1, ds / 0.3);
+  }
+  /** Metres to the next floor at his height in a direction, STRIDE when there is none within `far`. Its height is left in `f`. */
+  private side(x: number, z: number, far: number): number { const p = this.pos; for (let d = 0.1; d <= far; d += 0.1) { this.f = this.floor(p.x + x * d, p.z + z * d, p.y + STEP); if (Math.abs(this.f - p.y) < DROP) return Math.min(d, STRIDE - 0.01); } return STRIDE; }
+
+  private rims: [Rim, Rim] = [{ x: 0, z: 0, nx: 0, nz: 0, age: -1, sure: 0, px: 0, pz: 0 }, { x: 0, z: 0, nx: 0, nz: 0, age: -1, sure: 0, px: 0, pz: 0 }]; private calm = 0;
+  private forget(): void { this.rims[0].age = this.rims[1].age = -1; }
+  /** Metres from him to the line of an edge. */
+  private off(r: Rim): number { return (r.x - this.pos.x) * r.nx + (r.z - this.pos.z) * r.nz; }
+  /** Takes the part of a speed that leads over the edges he knows. */
+  private along(v: THREE.Vector3): void { let any = false; for (const r of this.rims) if (r.age >= 0) { const o = v.x * r.nx + v.z * r.nz; any = true; if (o > 0) { v.x -= o * r.nx; v.z -= o * r.nz; } } if (!any) v.x = v.z = 0; }
+  /** Lies the floor at a point that much deeper than his feet? On open ground this costs no ray. */
+  private gone(x: number, z: number, depth = BRINK): boolean { const y = this.pos.y; return this.world.groundHeight(x, z) < y - depth && !this.world.raycast(this.o.set(x, y + STEP, z), DOWN, STEP + depth); }
+  private top(x: number, z: number, y: number): number { const g = this.world.groundHeight(x, z); return Math.abs(g - y) < 0.3 ? g : this.world.floorHeight(x, z, y + STEP); }
+  /** Where between two distances in a direction (firm, deep) does the ground break off? NaN when it only slopes away, as a bank or a stair does, or is there again after a crack. */
+  private edge(x: number, z: number, dx: number, dz: number, a: number, b: number): number {
+    for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (this.gone(x + dx * m, z + dz * m, BRINK - 0.3)) b = m; else a = m; }
+    const y = this.top(x + dx * (a - 0.12), z + dz * (a - 0.12), this.pos.y), c = b + 0.12, e = b + STRIDE; if (y - this.world.floorHeight(x + dx * c, z + dz * c, y + 0.1) < BRINK - 0.02) return NaN;
+    return y - this.top(x + dx * e, z + dz * e, y) < DROP ? NaN : b;
+  }
+  /** Before such an edge he slows down in time; what is left of his speed takes him along it. */
+  private brink(w: Wish): void {
+    const p = this.pos, v = this.vel, s = this.speed, k = this.tick & 3, own = w.speed <= 0 || (s > 0.5 && k < 3), dx = own ? v.x / s : w.x, dz = own ? v.z / s : w.z, far = KEEP + 0.3 + (s * s) / (2 * HALT);
+    let d = k === 0 ? far : k === 1 ? 0.55 * far : 0.5; // the far end of the way he needs to stop, half of it, right before his feet, and where he wants to go, by turns
+    for (const r of this.rims) if (r.age >= 0) { r.age++; const c = dx * r.nx + dz * r.nz; if (c > 0.05) d = Math.min(d, this.off(r) / c - 0.15); } // only what is nearer than the edges he knows
+    if (d > 0.05 && this.tick > this.calm && this.gone(p.x + dx * d, p.z + dz * d, BRINK - 0.3)) {
+      const e = this.edge(p.x, p.z, dx, dz, 0, d); if (e !== e) this.calm = this.tick + 6; else { const [a, b] = this.rims, r = a.age < 0 ? a : b.age < 0 ? b : this.off(a) > this.off(b) ? a : b; r.x = p.x + dx * e; r.z = p.z + dz * e; r.nx = dx; r.nz = dz; r.px = p.x; r.pz = p.z; r.age = r.sure = 0; }
+    } else this.feel();
+    for (let i = 0; i < 2; i++) for (const r of this.rims) if (r.age >= 0) { const o = this.off(r), over = v.x * r.nx + v.z * r.nz - Math.sqrt(2 * HALT * Math.max(0, o - KEEP)); if (o > far + 1.5) r.age = -1; else if (over > 0) { const c = o > 0.1 ? Math.min(over, 11 * TICK) : over; v.x -= c * r.nx; v.z -= c * r.nz; } }
+  }
+  /** One look at one of the edges he knows: how does it run (a second point of it, a step to the side), and is it still there after he has gone on? */
+  private feel(): void {
+    const p = this.pos; for (const r of this.rims) {
+      if (r.age < 0) continue; if (r.sure < 2) {
+        const c = (r.sure ? 1 : -1) * ((this.tick >> 2) & 1 ? 0.4 : -0.4), x = r.x - r.nz * c, z = r.z + r.nx * c; r.sure++; if (!this.gone(x + r.nx * 0.7, z + r.nz * 0.7, BRINK - 0.3)) return;
+        const e = this.gone(x - r.nx * 0.7, z - r.nz * 0.7, BRINK - 0.3) ? -0.7 : this.edge(x, z, r.nx, r.nz, -0.7, 0.7); if (e !== e) return;
+        const tx = -r.nz * c + r.nx * e, tz = r.nx * c + r.nz * e, l = Math.hypot(tx, tz) * Math.sign(c), nx = tz / l, nz = -tx / l; r.nx = nx; r.nz = nz; r.sure = 2; return;
+      }
+      if (r.age > 60 || (r.age > 6 && Math.hypot(p.x - r.px, p.z - r.pz) > 0.2 + 0.06 * this.speed) || (r.age > 25 && this.speed < 0.3)) {
+        const o = Math.max(0.1, this.off(r)) + 0.4; if (!this.gone(p.x + r.nx * o, p.z + r.nz * o, BRINK - 0.3)) { r.age = -1; return; } const e = this.edge(p.x, p.z, r.nx, r.nz, 0, o); if (e !== e) { r.age = -1; return; } r.x = p.x + r.nx * e; r.z = p.z + r.nz * e; r.px = p.x; r.pz = p.z; r.age = r.sure = 0; return;
+      }
+    }
   }
 
   // ---- up and down -------------------------------------------------------------------------------------------------------
@@ -162,7 +223,7 @@ export class Motor {
   private pull(c: Climb, w: Wish): void {
     c.t = Math.min(1, c.t + TICK / c.time); const p = this.pos, u = c.t, up = smooth(0, 0.74, u), over = smooth(0.5, 1, u), near = (c.ahead - 0.3) * smooth(0, 0.3, u); // step up to the wall while the arms reach
     p.y = c.from.y + (c.edge - c.from.y) * up; const bx = c.from.x + c.x * near, bz = c.from.z + c.z * near; p.x = bx + (c.to.x - bx) * over; p.z = bz + (c.to.z - bz) * over;
-    if (u >= 1) { this.climb = null; this.grounded = true; this.onTerrain = false; p.copy(c.to); this.grade = 0; const s = w.speed > 0 ? Math.min(w.speed, Math.max(1.2, c.keep)) : 0; this.vel.set(w.x * s, 0, w.z * s); this.airTime = 0; }
+    if (u >= 1) { this.climb = null; this.grounded = true; this.held = false; this.forget(); this.onTerrain = false; p.copy(c.to); this.grade = 0; const s = w.speed > 0 ? Math.min(w.speed, Math.max(1.2, c.keep)) : 0; this.vel.set(w.x * s, 0, w.z * s); this.airTime = 0; }
   }
   /** For the avatar: height of the edge over the feet now, and metres to it. */
   get ledge(): number { return this.climb ? Math.max(0, this.climb.edge - this.pos.y) : 0; }

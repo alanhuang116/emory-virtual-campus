@@ -9,19 +9,19 @@ export interface Tint { mean: [number, number, number]; lum: number; stored?: nu
 export interface Outfit { top?: string; bottom?: string; shoes?: string; hair?: string; accent?: string; bag?: string }
 export interface PersonInfo {
   id: string; gender: Gender; role: 'student' | 'faculty' | 'staff' | 'visitor'; label: { en: string; zh: string }; wear?: ('warm' | 'mild' | 'cool')[];
-  outfits: Outfit[]; tints: Record<string, Tint>; hair: boolean; bags: string[]; player: boolean; /** Sizes of the light and the near file. */ bytes: number; nearBytes: number;
+  outfits: Outfit[]; tints: Record<string, Tint>; hair: boolean; bags: string[]; player: boolean; /** Where they work, if it is not everywhere. */ zone?: string; /** Vertices and indices of the light and of the distant mesh. */ mesh: [number, number]; far: [number, number]; /** Sizes of the distant, the light and the near files. */ farBytes: number; bytes: number; nearBytes: number;
   /** Range of body height scale. */
   height: [number, number]; pace: number; runner?: boolean;
 }
 export interface PeopleManifest { people: PersonInfo[]; /** Most vertices and indices in any near file. */ near: [number, number] }
-/** Three files per person: light for the crowd (levels of detail 1 to 3, small maps), near for somebody who stands close and hi for the player's figure (levels 0 and 1). */
-export type FileSet = '' | '.near' | '.hi';
+/** Files per person: a distant body (levels 2 and 3), a light one for some metres away (level 1), the fine one (levels 0 and 1, its mesh in a file of its own) for somebody who stands close and for the visitor's own figure. */
+export type FileSet = '.far' | '' | '.near';
 /** [first index, index count] per level of detail; cards are cut-out hair and lashes. */
 export interface LodRange { opaque: [number, number]; cards: [number, number] }
-export interface MeshData { position: Uint16Array; normal: Int16Array; uv: Uint16Array; joints: Uint8Array; weights: Uint8Array; index: Uint32Array; vertices: number; lods: LodRange[]; parts: Record<string, LodRange[]> }
+export interface MeshData { position: Uint16Array; normal: Int16Array; uv: Uint16Array; joints: Uint8Array; weights: Uint8Array; index: Uint32Array; vertices: number; lods: LodRange[]; parts: Record<string, LodRange[]>; /** First vertex and number of those that show the small picture of a distant body (not its bags). */ far?: [number, number] }
 export interface PartHead { id: string; vertices: number; indices: number; lods: LodRange[];
   /** Things carried, fitted to this body: bag name → levels of detail. */
-  parts?: Record<string, LodRange[]>; streams: Record<string, number>; tex: Record<string, number>; chunks?: [number, number][] }
+  parts?: Record<string, LodRange[]>; far?: [number, number]; streams: Record<string, number>; tex: Record<string, number>; chunks?: [number, number][] }
 export interface PersonHead extends PartHead { gender?: Gender; levels?: number[]; tints: Record<string, Tint> }
 
 /** Container: [u32 header length][JSON][chunks]. */
@@ -39,7 +39,7 @@ export async function decodeMesh(c: Container<PartHead>): Promise<MeshData> {
   if (!decoders) { decoders = true; try { MeshoptDecoder.useWorkers(1); } catch { /* without workers it is done here */ } }
   const h = c.head, n = h.vertices, get = (name: string, stride: number, count = n, mode = 'ATTRIBUTES'): Promise<Uint8Array> => MeshoptDecoder.decodeGltfBufferAsync(count, stride, c.chunk(h.streams[name]), mode);
   const [pos, nrm, uv, joints, weights, index] = await Promise.all([get('pos', 8), get('nrm', 4), get('uv', 4), get('joints', 4), get('weights', 4), get('index', 4, h.indices, 'TRIANGLES')]);
-  return { position: new Uint16Array(pos.buffer), normal: new Int16Array(nrm.buffer), uv: new Uint16Array(uv.buffer), joints, weights, index: new Uint32Array(index.buffer), vertices: n, lods: h.lods, parts: h.parts ?? {} };
+  return { position: new Uint16Array(pos.buffer), normal: new Int16Array(nrm.buffer), uv: new Uint16Array(uv.buffer), joints, weights, index: new Uint32Array(index.buffer), vertices: n, lods: h.lods, parts: h.parts ?? {}, far: h.far };
 }
 
 // --- animation ------------------------------------------------------------------------------------------------------------------------------
@@ -61,14 +61,14 @@ export class AnimSet {
   private tex: THREE.DataTexture | null = null;
 
   constructor(buf: ArrayBuffer) {
-    const n = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { bones: string[]; parent: number[]; joints: Record<Gender, number[][]>; quant: number; pos: number; frames: number; channels: number; blink: number; clips: (Partial<Clip> & { name: string; g: Gender; kind: Clip['kind']; start: number; frames: number; fps: number })[] };
+    const n = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { bones: string[]; parent: number[]; joints: Record<Gender, number[][]>; quant: number; pos: number; frames: number; channels: number; step: number[]; blink: number; clips: (Partial<Clip> & { name: string; g: Gender; kind: Clip['kind']; start: number; frames: number; fps: number })[] };
     this.bones = h.bones; this.parent = Int8Array.from(h.parent); this.joints = { m: Float32Array.from(h.joints.m.flat()), f: Float32Array.from(h.joints.f.flat()) }; this.blink = h.blink;
     this.frameCount = h.frames; this.channels = h.channels; this.qScale = 1 / h.quant; this.pScale = 1 / h.pos;
-    const F = h.frames, C = h.channels, lo = new Uint8Array(buf, 4 + n, F * C), hi = new Uint8Array(buf, 4 + n + F * C, F * C), out = new Int16Array(F * C), first = new Uint8Array(F);
-    for (const c of h.clips) first[c.start] = 1;
-    for (let c = 0; c < C; c++) {   // channel by channel: zigzag, then running sum inside each clip
-      let v = 0, o = c * F; for (let f = 0; f < F; f++, o++) { const z = lo[o] | (hi[o] << 8), d = (z >>> 1) ^ -(z & 1); v = first[f] ? d : v + d; out[f * C + c] = v; }
-    }
+    const F = h.frames, C = h.channels, use = h.step.flatMap((s, k) => (s ? [k] : [])), N = use.length, lo = new Uint8Array(buf, 4 + n, F * N), hi = new Uint8Array(buf, 4 + n + F * N, F * N), out = new Int16Array(F * C), Q = h.quant * h.quant;
+    use.forEach((k, j) => {   // channel by channel, inside each clip: the change of the change from frame to frame, zigzag
+      const st = h.step[k]; for (const c of h.clips) { let v = 0, s = 0; for (let i = 0, o = j * F + c.start, p = c.start * C + k; i < c.frames; i++, o++, p += C) { const z = lo[o] | (hi[o] << 8), e = (z >>> 1) ^ -(z & 1); if (i) { s += e; v += s; } else v = e; out[p] = v * st; } }
+    });
+    for (let f = 0; f < F; f++) for (let o = f * C, e = o + BONE_COUNT * 4; o < e; o += 4) out[o + 3] = Math.sqrt(Math.max(0, Q - out[o] * out[o] - out[o + 1] * out[o + 1] - out[o + 2] * out[o + 2]));   // w is positive and follows from the others
     this.frames = out;
     this.clips = h.clips.map((c) => ({ speed: 0, right: 0.5, travel: [0, 0], ...c, duration: (c.frames - 1) / c.fps } as Clip)); for (const c of this.clips) this.byName.set(c.g + c.name, c);
   }
@@ -185,15 +185,15 @@ export class LayerTexture {
     const x = this.texture as THREE.Texture; x.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.wrapS = x.wrapT = THREE.ClampToEdgeWrapping; x.anisotropy = anisotropy; x.generateMipmaps = false;
     x.source.dataReady = false; x.needsUpdate = true; renderer.initTexture(x);
   }
-  /** Fill one layer. Larger images than the array are accepted: their top levels are skipped. */
-  set(layer: number, m: Mips): void {
+  /** Fill one layer, or with `quarter` 0 … 3 a fourth of it. Larger images than the place are accepted: their top levels are skipped. */
+  set(layer: number, m: Mips, quarter = -1): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext, p = this.renderer.properties.get(this.texture) as { __webglTexture?: WebGLTexture }, t = this.tc.targets[this.kind]; if (!p.__webglTexture) return;
     this.renderer.state.activeTexture(gl.TEXTURE0); this.renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, p.__webglTexture);
-    const skip = Math.max(0, Math.log2(m.width / this.size)), n = Math.min(this.levels, m.levels.length - skip);
+    const part = quarter < 0 ? this.size : this.size >> 1, skip = Math.max(0, Math.log2(m.width / part)), n = Math.min(quarter < 0 ? this.levels : this.levels - 1, m.levels.length - skip);
     for (let l = 0; l < n; l++) {
-      const d = m.levels[l + skip], s = this.size >> l;
-      if (this.tc.compressed) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, layer, s, s, 1, this.srgb ? t.gl : t.glLinear, d);
-      else { plain(this.renderer, gl); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, layer, s, s, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); }
+      const d = m.levels[l + skip], s = part >> l, x = quarter > 0 && quarter & 1 ? s : 0, y = quarter > 1 ? s : 0;
+      if (this.tc.compressed) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, l, x, y, layer, s, s, 1, this.srgb ? t.gl : t.glLinear, d);
+      else { plain(this.renderer, gl); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, l, x, y, layer, s, s, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); }
     }
     this.renderer.state.unbindTexture();
   }

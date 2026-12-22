@@ -30,10 +30,13 @@ export interface PersonFiles extends Maps { info: PersonInfo; mesh: MeshData }
 
 export async function fetchMaps(assets: AssetLoader, tc: Transcoder, id: string, set: FileSet = ''): Promise<Maps & { file: Container<PersonHead> }> {
   const f = `characters/p/${id}${set}.bin.gz`, c = new Container<PersonHead>(await assets.bytes(f), f), t = c.head.tex, map = (k: string, kind: 'rgb' | 'rgba' | 'xy') => tc.decode(c.chunk(t[k]), kind);
-  const [color, normal, data, hair] = await Promise.all([map('color', 'rgb'), map('normal', 'xy'), map('data', 'rgb'), t.hair === undefined ? null : map('hair', 'rgba')]).catch((e) => { throw new Error(`${f}: ${(e as Error).message ?? e}`); });
+  const [color, normal, data, hair] = await Promise.all([map('color', 'rgb'), map('normal', 'xy'), map('data', 'xy'), t.hair === undefined ? null : map('hair', 'rgba')]).catch((e) => { throw new Error(`${f}: ${(e as Error).message ?? e}`); });
   return { file: c, color, normal, data, hair, tints: c.head.tints };
 }
-export async function fetchPerson(assets: AssetLoader, tc: Transcoder, info: PersonInfo, set: FileSet): Promise<PersonFiles> { const m = await fetchMaps(assets, tc, info.id, set); return { ...m, info, mesh: await decodeMesh(m.file) }; }
+export async function fetchPerson(assets: AssetLoader, tc: Transcoder, info: PersonInfo, set: FileSet): Promise<PersonFiles> {
+  const maps = fetchMaps(assets, tc, info.id, set), f = `characters/p/${info.id}.mesh.bin.gz`; if (set !== '.near') { const m = await maps; return { ...m, info, mesh: await decodeMesh(m.file) }; }
+  const [m, mesh] = await Promise.all([maps, assets.bytes(f).then((b) => decodeMesh(new Container<PersonHead>(b, f)))]); return { ...m, info, mesh };
+}
 
 /** The people a visitor can play as, plus everything needed to load them. */
 export class AvatarLibrary {
@@ -56,7 +59,7 @@ export class AvatarLibrary {
   load(id: string, outfit = 0, bag: string | null = BAG_COLOURS[0]): Promise<PlayerAvatar> {
     const key = `${id}:${outfit}:${bag}`; let p = this.cache.get(key);
     if (!p) { const info = this.info(id), pack = bag && info.bags.includes('backpack') ? fetchMaps(this.assets, this.transcoder, 'backpack') : null;
-      p = Promise.all([fetchPerson(this.assets, this.transcoder, info, this.quality.tier === 'low' ? '.near' : '.hi'), pack]).then(([f, b]) => new PlayerAvatar(this.renderer, this, f, this.quality, { ...info.outfits[outfit], bag: bag ?? undefined }, b)); this.cache.set(key, p); p.catch(() => this.cache.delete(key)); }
+      p = Promise.all([fetchPerson(this.assets, this.transcoder, info, '.near'), pack]).then(([f, b]) => new PlayerAvatar(this.renderer, this, f, this.quality, { ...info.outfits[outfit], bag: bag ?? undefined }, b)); this.cache.set(key, p); p.catch(() => this.cache.delete(key)); }
     return p;
   }
   private things: Promise<PersonFiles> | null = null;

@@ -28,7 +28,8 @@ def _plaza():
 
 FIXED = _plaza() + [
     ("bench", 49.6, 186.6, 226), ("bench", 52.6, 183.2, 226), ("bench", 56.0, 179.2, 226),                            # along the brick walk to Cox Hall (aerial)
-    ("bench_white", -21.2, 306.4, 90), ("bench_white", -21.2, 302.2, 90), ("bench_white", -20.8, 297.6, 75), ("bench_white", -3.0, 302.4, 270),   # McDonough Plaza
+    ("bench_white", -3.0, 302.4, 270), (("bin", dict(color="#10386e")), -16.34, 293.31, 95), (("bin", dict(color="#15171a")), -16.61, 294.07, 95),   # McDonough Plaza: woodpec/094
+    *[(("adirondack", dict(color="#1c4f9c")), x, y, h) for x, y, h in ((-19.41, 306.66, 118), (-18.62, 307.35, 140), (-17.92, 308.23, 128))], (("lamp", {}), -25.81, 281.54, 0), (("lamp", {}), -35.16, 294.97, 0),
     *[("granitepost", x, 310.9, 0) for x in np.arange(-20.6, -5.2, 1.9)],
     ("bench_low", -20.1, 319.4, 90), ("bench_low", -19.6, 316.6, 90),
 ]
@@ -37,11 +38,13 @@ FIXED = _plaza() + [
 CHAINS = [([(37.5, 50), (47, 38.5), (57, 25.5)], 1), ([(-104, -33.5), (-85, -20.5), (-68, -8.5), (-46, 6.5), (-28, 16), (-6, 24), (6, 31.5), (15, 38)], 1), ([(-107, -50), (-97, -67), (-88, -78)], -1), ([(17.5, 37), (28, 22), (38, 8.5)], -1)]
 
 SIGN_AT = {}
+MOVED = {(-161, 115): (-153.6, 117.7)}                                               # places of the map that lie in the middle of a drive: the next kerb island
 WAYSIGNS = [(-112, -26, "directory"), (31, 203, "directory"), (77, 146, "directory"), (-12, 312, "directory"), (214, 287, "directory"), (-34, 446, "directory"), (103, 80, "directory"), (176, -96, "directory"), (-168, -28, "directory"),
             (-31, 84, "sign_way"), (62, 18, "sign_way"), (-94, 166, "sign_way"), (-178, -24, "sign_way"), (291, -34, "sign_way"), (277, 474, "sign_way"), (58, 176, "sign_way"), (-22, 322, "sign_way"), (168, 384, "sign_way"), (292, 250, "sign_way"), (34, 246, "sign_way"),
             (24, 241, "kiosk"), (-27, 27, "kiosk")]
 
 # Tall lights over public streets: name, spacing, sides (+1 right of the mapped direction), model
+NOLAMP = [(-101, -244, 24), (-122, 47, 31)]                                                         # no lamp posts here in the photographs: Haygood-Hopkins gate (its lantern hangs in the arch)
 ROADLIGHT = [("Clifton Road", 40, (1, -1), "cobra"), ("North Decatur Road", 46, (1,), "cobra"), ("Haygood", 44, (1, -1), "cobra"), ("Michael Street", 40, (1,), "cobra"), ("Houston Mill", 48, (1,), "cobra"), ("Oxford Road", 48, (-1,), "cobra"), ("Gambrell", 40, (1,), "cobra"), ("Gatewood", 44, (1,), "cobra")]
 # Streets with wooden poles and overhead wires: name, spacing, side
 UTILITY = [("North Decatur Road", 41, -1), ("Oxford Road", 40, 1), ("Houston Mill Road", 43, -1), ("Burlington Road", 41, 1), ("Emory Road", 41, 1), ("Ridgewood Drive", 41, 1), ("Harvard Road", 41, 1), ("Cornell Road", 41, -1), ("Westminster Way", 41, 1), ("Vickers Drive", 41, 1)]
@@ -61,13 +64,15 @@ def _oval(a0, a1, cx, n=26, r=44.7): t = np.radians(np.linspace(a0, a1, n)); ret
 TRACK_FENCE = _oval(163, 270, -245.) + _oval(270, 415, -154.)
 
 # Places to eat outdoors. kind -> table, chair, chairs, umbrella, chair colour, distance of the chairs
-CAFE = dict(cox=("table_round", "chair", 4, "#1c4f86", "#8d9196", .84), goizueta=("table_round", "chair", 4, "#1c4f86", "#2a5f9e", .84), square=("table_square", "chair_shell", 4, None, "#21508c", .70), health=("table_round", "chair", 4, "#d9d2bd", "#9aa0a4", .84), teak=("table_teak", "chair_teak", 4, None, None, .98))
+CAFE = dict(cox=("table_round", "chair", 4, "#1c4f86", "#8d9196", .84), goizueta=("table_round", "chair", 4, "#1c4f86", "#2a5f9e", .84), square=("table_square", "chair_shell", 4, None, "#21508c", .70), health=("table_round", "chair", 4, "#d9d2bd", "#9aa0a4", .84), teak=("table_teak", "chair_teak", 4, None, None, .98),
+            metal=("table_x", "chair_slat", 4, None, "#77787a", .74), wicker=("table_wicker", "chair_wicker", 4, None, None, .93))
 TABLES = dict(
-    cox=[(84.4, 196.6, "aerial"), (87.7, 199.0, "aerial"), (90.9, 201.2, "aerial"), (94.0, 203.4, "aerial"), (66.4, 184.6, "aerial")],
+    cox=[(85.3, 195.3, "aerial"), (88.6, 197.7, "aerial"), (91.8, 199.9, "aerial"), (94.9, 202.1, "aerial"), (66.4, 184.6, "aerial")],
     goizueta=[(256.9, -88.8, "aerial"), (257.1, -92.2, "aerial"), (266.8, -89.6, "aerial"), (257.6, -96.2, "aerial"), (262.8, -94.2, "aerial"), (260.4, -98.0, "aerial"), (264.2, -98.6, "aerial")],
     square=[(-7.6, 316.4, "inferred"), (-7.4, 325.6, "inferred"), (-7.9, 335.2, "inferred"), (-8.6, 345.0, "inferred"), (3.4, 306.6, "inferred")],
     health=[(134.4, 606.2, "aerial"), (128.0, 611.0, "aerial"), (137.6, 601.0, "inferred"), (112.0, 662.0, "aerial"), (118.4, 660.6, "aerial"), (125.0, 659.0, "aerial")],
-    teak=[(-105.6, 47.4, "inferred"), (-111.6, 44.2, "inferred"), (18.0, 52.0, "inferred")])
+    teak=[(18.0, 52.0, "inferred")],
+    metal=[(x, y, "photo") for x, y in ((-128.6, 43.2), (-130.2, 45.6), (-133.7, 50.0), (-135.7, 52.7), (-138.6, 57.1), (-141.3, 60.6), (-125.7, 43.5), (-129.0, 48.9), (-134.0, 55.5), (-139.0, 62.5), (-126.2, 49.6), (-129.7, 54.0), (-132.2, 58.6), (-135.0, 60.9))], wicker=[(-119.9, 57.2, "photo"), (-113.9, 61.0, "photo")])
 PLANTERS = [(-3.6, 311.8), (-3.6, 304.6), (47.0, 186.6), (71.6, 195.4), (66.6, 188.4), (291.0, 262.0), (216.6, 283.0), (219.6, 260.8), (101.0, 78.6), (104.4, 74.8), (-14.6, 275.6), (-22.4, 294.0), (260.4, -84.8), (253.4, -84.8), (127.0, 600.0), (141.0, 596.0)]
 ABOARDS = [(-9.4, 332.8, 200, "open"), (70.6, 187.6, 300, "coffee"), (-236.6, -221.4, 40, "open"), (-206.4, -246.0, 45, "coffee"), (-186.0, -312.6, 340, "open"), (-226.6, -181.6, 45, "coffee"), (95.6, 78.4, 60, "open")]
 
@@ -102,3 +107,20 @@ SEEN = [
 # Rows of one kind: Emory's own vans and trucks behind the steam plant, service vehicles
 FLEET = [((-181, 556.6), (-150.6, 543.4), 11, 148, .95, "van", W), ((-146, 541.4), (-103.6, 523.6), 15, 148, .85, "pickup", W), ((-192.4, 567), (-195.2, 561.4), 3, 70, 1., "van", W), ((-183.4, 541.6), (-172.4, 537.6), 4, 160, .8, "van", W), ((42.2, 429), (42.6, 411), 4, 180, .7, "van", W), ((48, 427), (48.2, 411), 4, 180, .6, "pickup", W), ((88, 115), (90.4, 108), 2, 160, 1., "van", W), ((63.4, 594), (75, 592), 4, 170, 1., "pickup", W)]
 CARTS = [(75.4, 122.0, 95), (-60.6, 104.0, 60), (150.6, 372.4, 90), (-245.0, 236.0, 90), (13.4, 372.0, 20)]
+
+# The plaza in front of the Pitts Theology Library, read from three film stills with solved cameras (tools/buildings/poses/theology.json)
+QUIET = [(-122, 47, 31), (-109.8, 19.2, 5), (-14, 299, 14)]                            # here the photographs show what there is: no furniture by rule, no racks of the map
+_cam = {4: (-119.7, 34.6), 5: (-121.4, 32.7), 3: (-93.4, 40.7)}
+PITTS = dict(bollard=[(-125.0, 40.65), (-120.87, 43.6), (-114.76, 48.84), (-112.39, 50.57), (-111.6, 51.4), (-108.9, 53.2)],
+             pot=[(x, y, float(np.degrees(np.arctan2(_cam[k][0] - x, _cam[k][1] - y)))) for x, y, k in ((-123.68, 41.5, 4), (-122.13, 42.6, 4), (-113.5, 49.7, 5), (-110.2, 52.15, 5), (-98.82, 60.66, 3))],
+             lamp=[(-129.18, 41.66, 0), (-134.0, 47.91, 1), (-138.24, 53.4, 0), (-142.42, 58.8, 0)], wall_lamp=[(-97.85, 61.5)], rack=[(-100.55, 59.5, 327)],
+             umbrella=[(-128.3, 47.0), (-127.4, 47.2), (-131.5, 52.75), (-132.6, 52.8), (-137.0, 58.7), (-136.0, 59.2)],
+             floor=-3.2)                                                               # height of the terrace in the model of the library, up to 6 m above the ground under it
+# Asbury Circle from coxhall/027: a worn blue line across the brick, its drain, lids, bins, a lamp with a red-violet banner
+ASBURY = dict(dash=[(8.93 + .833 * t, 236.04 - 1.708 * t, 154) for t in range(-5, 6)], grate=[(12.97, 232.85, 95), (13.42, 232.75, 95)], manhole=[(9.41, 237.71, 1.), (12.02, 234.59, .35), (15.6, 229.0, .35), (22.04, 225.04, .35)],
+              bin=[(37.9, 213.9, "#10386e"), (38.2, 213.3, "#123322"), (36.1, 204.2, "#10386e"), (36.5, 203.7, "#123322")], lamp=[(42.9, 212.6, "#8c1d5a")],
+              chalk=[("chalk_welcome", 9.5, 243.5, 150), ("chalk_sun", 10.9, 240.6, 150), ("chalk_day", 25.0, 231.5, 205), ("chalk_flower", 26.6, 232.9, 205)])
+# The word in the paving of McDonough Plaza (woodpec/094), read when one looks west: letter, metres along its foot line
+WORD = ((-9.69, 293.78), 275.3, [("inlay_e", .80), ("inlay_m", 2.72), ("inlay_o", 5.12), ("inlay_r", 7.32), ("inlay_y", 9.37)])
+# Seen once: a stone with a tablet (fl_53244835120), hurdles by the track (woodpec/053), a sign on the lawn (coxhall/028)
+SINGLE = [("plaque_stone", -48.5, 43.0, 140), ("hurdles", -126.6, 222.6, 270), ("hurdles", -126.2, 219.4, 270), ("yardsign", -211.8, -187.2, 140)]

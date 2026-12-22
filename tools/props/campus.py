@@ -11,6 +11,7 @@ from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 import osm
+sys.path.append(os.path.join(ROOT, "tools", "ground")); import cut                 # the ground with its steps
 X0, Y0, X1, Y1 = -620.0, -480.0, 820.0, 960.0; RES = .25; N = 5760
 
 
@@ -41,10 +42,13 @@ class Campus:
         s.walk = Field([P["concrete"], P["brick"], P["stone"]], "walk"); s.road = Field(f["road"], "road"); s.roads = f["road"]; s.bld = Field(f["buildings"], "bld"); s.bed = Field(P["bed"], "bed"); s.brick = Field(P["brick"], "brick"); s.sport = Field([P["track"], P["court"], P["water"], P["gravel"], P["sand"]], "sport")
         w = json.load(open(os.path.join(ROOT, "public", "assets", "world", "world.json"))); n = w["trees"]["count"]; b = gzip.open(os.path.join(ROOT, "public", "assets", w["trees"]["file"])).read(); a = np.frombuffer(b, np.float32, 5 * n).reshape(5, n); k = (a[0] > X0 - 20) & (a[0] < X1 + 20) & (-a[1] > Y0 - 20) & (-a[1] < Y1 + 20); s.trees = np.c_[a[0], -a[1], a[3], a[4]][k]; s.tree = cKDTree(s.trees[:, :2])
         c = w["terrain"]["core"]; g = np.frombuffer(gzip.open(os.path.join(ROOT, "public", "assets", c["file"])).read(), np.uint8); q = c["cols"] * c["rows"]; z = g[:q].astype(np.int32) | (g[q:].astype(np.int32) << 8); d = ((z >> 1) ^ -(z & 1)).reshape(c["rows"], c["cols"]); s.z = c["offset"] + (np.cumsum(np.cumsum(d, 1), 0) & 65535) * c["scale"]
-        s.surface = np.frombuffer(gzip.open(os.path.join(ROOT, "public", "assets", "world", "surface.bin.gz")).read(), np.uint8).reshape(2880, 2880); s.buildings = f["buildings"]
+        s.ground = cut.Ground(); s.surface = np.frombuffer(gzip.open(os.path.join(ROOT, "public", "assets", "world", "surface.bin.gz")).read(), np.uint8).reshape(2880, 2880); s.buildings = f["buildings"]
         s.campus = unary_union([p for i, t, p in osm.polygons(s.osm, lambda t: t.get("amenity") == "university" and "Emory" in t.get("name", "Emory"))] + [Polygon([(-420, -330), (330, -330), (330, 480), (-420, 480)])]); shapely.prepare(s.campus)
     # ---- questions
-    def height(s, x, y): """World Y of the ground."""; u = np.clip(np.asarray(x) - X0, 0, 1439.999); v = np.clip(Y1 - np.asarray(y), 0, 1439.999); c, r = np.asarray(u).astype(int), np.asarray(v).astype(int); f, g = u - c, v - r; z = s.z; return (z[r, c] * (1 - f) + z[r, c + 1] * f) * (1 - g) + (z[r + 1, c] * (1 - f) + z[r + 1, c + 1] * f) * g
+    def height(s, x, y): """World Y of the ground as it is drawn, with the upright faces of steps and walls."""; z = s.ground.height(np.clip(x, X0, X1 - .001), np.clip(y, Y0 + .001, Y1)); return float(z) if np.ndim(z) == 0 else z
+    def plain(s, x, y):
+        """The height grid without those faces: what `HeightGrid.height` of the game answers before the steps are there. The game adds `up` of places.bin.gz to it."""
+        u = np.clip(np.asarray(x, float) - X0, 0, 1439.9999); v = np.clip(Y1 - np.asarray(y, float), 0, 1439.9999); c, r = u.astype(int), v.astype(int); f, g = u - c, v - r; z = s.z; a, b, d, e = z[r, c], z[r, c + 1], z[r + 1, c], z[r + 1, c + 1]; return np.where(f >= g, a + (b - a) * f + (e - b) * g, a + (d - a) * g + (e - d) * f)
     def cls(s, x, y): return int(s.surface[int(np.clip((Y1 - y) * 2, 0, 2879)), int(np.clip((x - X0) * 2, 0, 2879))])
     def trunk(s, x, y): """Distance to the nearest trunk."""; return float(s.tree.query((x, y))[0])
     def inside(s, x, y, m=0): return X0 + m < x < X1 - m and Y0 + m < y < Y1 - m

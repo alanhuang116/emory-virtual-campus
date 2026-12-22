@@ -5,7 +5,8 @@
 Beds come from the ground layout (.cache/ground/final.pkl), doors and low windows from the buildings, benches, signs and lamps from the street
 furniture (data/geo/props.json).  Where the lidar of 2018 saw low plants (returns 0.35 to 2.2 m above the ground) they stand there with the measured
 height.  Along the walls, where it saw nothing, the planting is a guess in the manner of photographs of this campus: groups of dwarf holly, boxwood
-and azalea with gaps, masses and borders of lily turf, a pair of clipped balls beside a door, bare pine straw between them.  Nothing stands before
+and azalea with gaps, masses and borders of lily turf, a pair of clipped balls beside a door, bare pine straw between them.  Where the modeller of a
+building noted from photographs what grows in a bed ("planting" in .cache/work/**/*_terrain.json), that is planted.  Nothing stands before
 doors, landings, basement windows, vents, benches or signs.  Run it again when the ground layout, the buildings or the street furniture change.
 
 File: u32 shrubs n, clumps m, cells c of 8 m; per cell u16 row * 180 + column (from -620, -960), u16 shrubs, u16 clumps in it; per shrub u8 x[n], z[n]
@@ -18,50 +19,15 @@ from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 from shapely.geometry import Point
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); A = os.path.join(ROOT, 'public', 'assets'); X0, Y1, SIZE = -620.0, 960.0, 1440
-R = 8; N = SIZE * R  # cells per metre of the maps
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from maps import A, N, R, ROOT, X0, Y1, disc, far, ground, gz, houses, look, paint, px, world
 KINDS = ['boxwood', 'hedge', 'holly', 'laurel', 'laurel_hedge', 'azalea', 'dwarf']
 BOX, HEDGE, HOLLY, LAUREL, LAUREL_HEDGE, AZALEA, DWARF = range(7)
-gz = lambda p: gzip.open(p).read()
 t0 = time.time(); say = lambda *a: print(f'{time.time() - t0:5.1f} s', *a)
 
 
 # ---------------------------------------------------------------- maps, 12.5 cm cells
-def px(x, y): return (np.asarray(x, float) - X0) * R, (Y1 - np.asarray(y, float)) * R
-
-
-def paint(img, geoms, v=1):
-    for p in shapely.get_parts(np.atleast_1d(np.asarray(geoms, dtype=object))):
-        if p.is_empty or p.geom_type != 'Polygon': continue
-        cv2.fillPoly(img, [np.round(np.stack(px(*np.asarray(r.coords)[:, :2].T), 1) * 16 - 8).astype(np.int32) for r in (p.exterior, *p.interiors)], int(v), cv2.LINE_8, 4)
-    return img
-
-
-def disc(img, x, y, r, v=1):
-    a, b = px(x, y); cv2.circle(img, (int(round(a * 16 - 8)), int(round(b * 16 - 8))), int(round(r * R * 16)), v, -1, cv2.LINE_8, 4)
-
-
-def look(m, x, y, out=0):
-    a, b = px(x, y); a, b = np.floor(a).astype(int), np.floor(b).astype(int); ok = (a >= 0) & (b >= 0) & (a < N) & (b < N); return np.where(ok, m[b.clip(0, N - 1), a.clip(0, N - 1)], out)
-
-
-def far(mask):
-    """Metres to the nearest cell that is 0."""
-    d = cv2.distanceTransform(mask, cv2.DIST_L2, 5); np.minimum(d, 30 * R, out=d); d /= R; return d.astype(np.float16)
-
-
-world = json.load(open(os.path.join(A, 'world', 'world.json'))); c = world['terrain']['core']; raw = np.frombuffer(gz(os.path.join(A, *c['file'].split('/'))), np.uint8); q = c['cols'] * c['rows']
-z = raw[:q].astype(np.int32) | (raw[q:2 * q].astype(np.int32) << 8); GROUND = np.cumsum(np.cumsum(((z >> 1) ^ -(z & 1)).reshape(c['rows'], c['cols']), 0), 1) * c['scale'] + c['offset']
-
-
-def ground(x, y):
-    u, v = np.clip(np.asarray(x, float) - X0, 0, 1439.999), np.clip(Y1 - np.asarray(y, float), 0, 1439.999); i, j = u.astype(int), v.astype(int); f, g = u - i, v - j; G = GROUND
-    return (G[j, i] * (1 - f) + G[j, i + 1] * f) * (1 - g) + (G[j + 1, i] * (1 - f) + G[j + 1, i + 1] * f) * g
-
-
 D = pickle.load(open(os.path.join(ROOT, '.cache', 'ground', 'final.pkl'), 'rb')); home = D['home']; shapely.prepare(home); parts = np.array([p for p in shapely.get_parts(D['patch']['bed'])], dtype=object)
-parts = parts[~home.contains(shapely.point_on_surface(parts))]; walls = [p for p in shapely.get_parts(D['buildings'])]
-bed = paint(np.zeros((N, N), np.uint8), parts); bld = paint(np.zeros((N, N), np.uint8), walls); bed[bld > 0] = 0; rim = far(bed | bld); wall = far(1 - bld); say('beds', round(float(bed.sum()) / R / R), 'm2')
+parts = parts[~home.contains(shapely.point_on_surface(parts))]
 
 # lidar: how many low returns, how high
 L = np.load(os.path.join(ROOT, '.cache', 'geo', 'lidar_core.npz')); k = L['cls'] == 3; P = L['xyz'][k].astype(float); h = P[:, 2] - world['baseElev'] - ground(P[:, 0], P[:, 1]); k = (h > .35) & (h < 2.2); P, h = P[k], h[k]
@@ -101,7 +67,7 @@ def solid(path):
 
 def stamp(img, t, lo, hi, thick=1):
     """Outline from above of the triangles (world x, y up, z) that reach into the layer lo to hi above the ground."""
-    e = t[:, :, 1] - ground(t[:, :, 0], -t[:, :, 2]); k = (e.max(1) > lo) & (e.min(1) < hi); m = t.mean(1); k &= (np.abs(m[:, 0] - 100) < 715) & (np.abs(-m[:, 2] - 240) < 715) & (look(rim, m[:, 0], -m[:, 2]) + 0 < 50); n = 0
+    e = t[:, :, 1] - ground(t[:, :, 0], -t[:, :, 2]); k = (e.max(1) > lo) & (e.min(1) < hi); m = t.mean(1); k &= (np.abs(m[:, 0] - 100) < 715) & (np.abs(-m[:, 2] - 240) < 715); n = 0
     for q in t[k]:
         a = np.stack(px(q[:, 0], -q[:, 2]), 1); ex = a.max(0) - a.min(0)
         if ex.max() > 400: continue
@@ -113,30 +79,24 @@ rough = np.zeros((N, N), np.uint8)
 for p, lo in ((os.path.join(A, 'buildings', 'colliders.bin.gz'), .10), (os.path.join(A, 'ground', 'solid.bin.gz'), .10), (os.path.join(A, 'ground', 'walk.bin.gz'), .22)):
     if os.path.exists(p): say(os.path.basename(p), stamp(rough, solid(p), lo, .9), 'pieces near the ground')
 # low windows, louvres and light wells of the buildings that were modelled one by one: what stands before them must stay below the sill
-def section(img, t, e, at):
-    """Draw the cut through triangles t (heights e of their corners above the ground) at the height `at`."""
-    h = e - at; k = (h.max(1) > 0) & (h.min(1) <= 0); t, h = t[k][:, :, [0, 2]], h[k]; j = [1, 2, 0]; w = h / np.where(np.abs(h - h[:, j]) < 1e-9, 1, h - h[:, j]); q = t + (t[:, j] - t) * w[:, :, None]; on = (h > 0) != (h[:, j] > 0)
-    a = np.argmax(on, 1); b = 2 - np.argmax(on[:, ::-1], 1); r = np.arange(len(q)); s = np.stack([q[r, a], q[r, b]], 1); s = np.stack(px(s[:, :, 0], -s[:, :, 1]), 2); s = s[np.isfinite(s).all((1, 2)) & (np.abs(s - N / 2) < N * .75).all((1, 2))]
-    if len(s): cv2.polylines(img, list(np.round(s * 16 - 8).astype(np.int32)), False, 1, 1, cv2.LINE_8, 4)
+names = [m['name'] for m in json.load(open(os.path.join(ROOT, 'tools', 'buildings', 'materials.json'), encoding='utf8'))]; OPEN = {names.index(n) for n in ('glass_window', 'glass_curtain', 'glass_dark', 'glass_frosted', 'louver', 'shadow_void', 'wood_door') if n in names}; lid = np.full((N, N), 255, np.uint8); wells = 0
 
 
-cuts = np.zeros((N, N), np.uint8); names = [m['name'] for m in json.load(open(os.path.join(ROOT, 'tools', 'buildings', 'materials.json'), encoding='utf8'))]; OPEN = {names.index(n) for n in ('glass_window', 'glass_curtain', 'glass_dark', 'glass_frosted', 'louver', 'shadow_void', 'wood_door') if n in names}; lid = np.full((N, N), 255, np.uint8); wells = 0
-for p in sorted(glob.glob(os.path.join(ROOT, '.cache', 'buildings', '*.npz'))):
-    if os.path.basename(p).startswith('_') or os.path.getsize(p) < 2e5: continue
-    Z = np.load(p, allow_pickle=True); v = Z['pos0'].astype(float); ix = Z['idx0']; m = Z['em0'][ix[:, 0], 0]; t = v[ix]; g = ground(t[:, :, 0], -t[:, :, 2]); e = t[:, :, 1] - g; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); s = np.linalg.norm(n, axis=1); n = n / np.maximum(s, 1e-9)[:, None]
-    for at in (.35, .70): section(cuts, t, e, at)
+def openings(name, t, e, n, m, s):
+    global wells
+    if len(t) < 6000: return
     k = np.isin(m, list(OPEN)) & (np.abs(n[:, 1]) < .3) & (e.min(1) < 1.05) & (e.max(1) > .05) & (s > .004)
     for q, nn, sill in zip(t[k], n[k], e[k].min(1)):
         c0 = q[:, [0, 2]] * [1, -1]; o = np.array([nn[0], -nn[2]]); o /= max(np.hypot(*o), 1e-6); a, b = c0[np.argmin(c0 @ [o[1], -o[0]])], c0[np.argmax(c0 @ [o[1], -o[0]])]; u = np.array([o[1], -o[0]]) * .12
         zone = shapely.Polygon([a - u - o * 1.3, b + u - o * 1.3, b + u + o * 1.3, a - u + o * 1.3])  # winding is not reliable: both sides, the inner one is in the building
         if sill < .30: paint(keep, [zone])
-        else: im = np.zeros((1, 1)); x_, y_ = px(*np.asarray(zone.exterior.coords).T); i0, j0 = int(min(y_)), int(min(x_)); sub = lid[i0:int(max(y_)) + 2, j0:int(max(x_)) + 2]; mk = np.zeros_like(sub); cv2.fillPoly(mk, [np.round(np.c_[x_ - j0, y_ - i0]).astype(np.int32)], 1); sub[mk > 0] = np.minimum(sub[mk > 0], int(sill * 100 - 6))
+        else: x_, y_ = px(*np.asarray(zone.exterior.coords).T); i0, j0 = int(min(y_)), int(min(x_)); sub = lid[i0:int(max(y_)) + 2, j0:int(max(x_)) + 2]; mk = np.zeros_like(sub); cv2.fillPoly(mk, [np.round(np.c_[x_ - j0, y_ - i0]).astype(np.int32)], 1); sub[mk > 0] = np.minimum(sub[mk > 0], int(sill * 100 - 6))
     # gratings, area steps and other flat things at the level of the ground, outside the walls
     k = (np.abs(n[:, 1]) > .8) & (np.abs(e).max(1) < .35) & ~np.isin(m, list(OPEN)); wells += stamp(rough, t[k], -.35, .35)
+
+
+bld = houses(D, openings); bed = paint(np.zeros((N, N), np.uint8), parts); bed[bld > 0] = 0; rim = far(bed | bld); wall = far(1 - bld); say('beds', round(float(bed.sum()) / R / R), 'm2, house', round(float(bld.sum()) / R / R), 'm2')
 say('flat things at the ground', wells)
-# the finished models do not always stand where the ground layout drew them: everything their walls enclose is house (filled from the outside, courtyards stay open)
-_, lab = cv2.connectedComponents(1 - cuts, connectivity=4, ltype=cv2.CV_32S); out = np.unique(lab[(wall > 2.5) & (cuts == 0)]); reach = np.zeros(lab.max() + 1, bool); reach[out] = True; more = ~reach[lab] & (cuts == 0) & (wall < 9) & (bld == 0); del lab
-bld[cv2.dilate(more.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0] = 1; say('house beyond the layout', round(float(more.sum()) / R / R), 'm2'); bed[bld > 0] = 0; rim = far(bed | bld); wall = far(1 - bld)
 free = far(1 - np.maximum(keep, rough)); say('maps')
 camp = []; tree = shapely.STRtree(D['camp'])
 for c0 in cv2.findContours(bld, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
@@ -158,11 +118,47 @@ def near(x, y, r, k):
     i, j = int(x // 2), int(y // 2); return any((x - a) ** 2 + (y - b) ** 2 < (k * (r + s)) ** 2 for u in (-1, 0, 1) for v in (-1, 0, 1) for a, b, s in cells.get((i + u, j + v), ()))
 def shrub(x, y, kind, h, r, yaw=None, gap=.80, edge=.80, room=.55):
     """Plant one if there is room for it."""
-    if not look(bed, x, y): return False
+    if not look(bed, x, y) or look(asked, x, y) != turn: return False
     h = min(h, float(look(lid, x, y)) / 100)
     if h < .34 or look(rim, x, y) < r * edge or look(wall, x, y) < r * .92 or look(free, x, y) < r * room or near(x, y, r, gap): return False
     cells.setdefault((int(x // 2), int(y // 2)), []).append((x, y, r)); shrubs.append((x, y, kind, h, r, yaw if yaw is not None else (x * 7.31 + y * 3.77) % 1)); return True
-def clump(x, y, kind, size): clumps.append((x, y, kind, size))
+def clump(x, y, kind, size):
+    if look(asked, x, y) == turn: clumps.append((x, y, kind, size))
+
+
+# 0. what the modellers of the buildings saw on photographs
+asked = np.zeros((N, N), np.uint8); turn = 0; orders = []; ORDER = [  # words in the note, what to plant: (how, kind, height, radius)
+    ('hollies 4 m', [('line', HOLLY, 3.8, 1.45)]), ('two big evergreens', [('line', HOLLY, 3.4, 1.5)]), ('2.3 to 2.6 m', [('line', LAUREL, 2.45, 1.0)]), ('junipers before', [('back', HEDGE, 1.0, .80), ('front', DWARF, .46, .62)]), ('hedge', [('line', HEDGE, 1.0, .80)]),
+    ('fern', [('fern', 0, 0, .44), ('loose', AZALEA, .85, .62, .22)]), ('azaleas', [('loose', AZALEA, .80, .62, .62)]), ('nandina', [('loose', LAUREL, 1.15, .62, .40), ('loose', AZALEA, .90, .62, .45)]), ('rose', [('loose', AZALEA, .85, .42, .60)]), ('shrubs and liriope', [('loose', DWARF, .80, .64, .40), ('turf', 0, 0, .36)]),
+    ('shrubs 0.6 to 1 m', [('mass', DWARF, .78, .62)]), ('low shrubs', [('mass', DWARF, .62, .58)]), ('evergreen shrubs', [('loose', LAUREL, 1.0, .62, .75)]), ('ground cover', [('turf', 1, 0, .29)]), ('liriope', [('turf', 0, 0, .33)]), ('flower bed', [('turf', 0, 0, .30)]), ('boxwood balls', [('loose', BOX, .92, .62, .34), ('turf', 0, 0, .40)]),
+    ('low plants', [('loose', DWARF, .55, .55, .50), ('turf', 1, 0, .33)]), ('planted island', [('loose', BOX, .75, .50, .30), ('turf', 0, 0, .33)]), ('bed', [('loose', DWARF, .80, .62, .40), ('turf', 0, 0, .38)])]
+for f_ in sorted(glob.glob(os.path.join(ROOT, '.cache', 'work', '**', '*_terrain.json'), recursive=True)):
+    last = None
+    for q in json.load(open(f_, encoding='utf8')).get('planting', []):
+        whole = q['what'].lower(); w = whole; w = w.split(': ', 1)[1] if ': ' in w and 'hedge' not in w.split(': ', 1)[0] and 'cover' not in w.split(': ', 1)[0] else w; what = last if last and ('the same' in w or 'right of the entrance' in w) else next(v for t_ in (w, whole, 'bed') for k, v in ORDER if k in t_); last = what; p = shapely.Polygon(q['poly']).buffer(0); orders.append((p, what)); paint(asked, [p.buffer(.3)])
+
+
+def grid(p, s, g):
+    """Places in a polygon, in staggered rows along its longer side."""
+    e = np.asarray(p.minimum_rotated_rectangle.exterior.coords); d1, d2 = e[1] - e[0], e[2] - e[1]; d = d1 if np.hypot(*d1) > np.hypot(*d2) else d2; a = np.arctan2(d[1], d[0]); x0, y0, x1, y1 = p.bounds; n = int(np.hypot(x1 - x0, y1 - y0) / s) + 2; I, J = np.meshgrid(np.arange(-n, n + 1), np.arange(-n, n + 1)); X, Y = ((I + .5 * (J % 2)) * s).ravel(), (J * s * .866).ravel()
+    X, Y = X + g.normal(0, s * .10, X.shape), Y + g.normal(0, s * .10, Y.shape); X, Y = (x0 + x1) / 2 + X * np.cos(a) - Y * np.sin(a), (y0 + y1) / 2 + X * np.sin(a) + Y * np.cos(a); k = shapely.contains_xy(p, X, Y); return X[k], Y[k]
+
+
+turn = 1
+for p, what in orders:
+    g = rnd(*p.bounds); e = np.asarray(p.minimum_rotated_rectangle.exterior.coords); d1, d2 = e[1] - e[0], e[2] - e[1]; d1, d2 = (d1, d2) if np.hypot(*d1) > np.hypot(*d2) else (d2, d1); L_, W_ = np.hypot(*d1), np.hypot(*d2); t, n = d1 / L_, d2 / W_; mid = e[:4].mean(0)
+    if look(wall, *(mid + n * W_ * .4)) < look(wall, *(mid - n * W_ * .4)): n = -n  # n points away from the house
+    for how, kind, h_, r, *share in what:
+        if how in ('turf', 'fern'): [clump(x, y, kind, g.uniform(.85, 1.25)) for x, y in zip(*grid(p, r, g))]
+        elif how in ('mass', 'loose'):
+            for x, y in zip(*grid(p, r * 1.36, g)):
+                if g.random() < (share[0] if share else 1): shrub(x, y, kind, h_ * g.uniform(.9, 1.1), r * g.uniform(.92, 1.08), gap=.62, edge=.62, room=.5)
+        else:  # a row along the bed: in its middle, near the wall or near the front
+            step_ = {HEDGE: 1.28, DWARF: 1.10, LAUREL: 1.55, HOLLY: 2.6}[kind] * r / {HEDGE: .80, DWARF: .62, LAUREL: 1.0, HOLLY: 1.45}[kind]; k = max(1, int((L_ - .5) / step_)); off = {'line': 0, 'back': -.17 * W_, 'front': .22 * W_}[how]; yaw = (np.arctan2(t[1], t[0]) / (2 * np.pi)) % 1
+            for i in range(k):
+                for shift in (0, .3, -.3, .6, -.6):  # the bed is rarely a clean rectangle
+                    if shrub(*(mid + t * (i - (k - 1) / 2) * step_ + n * (off + shift)), kind, h_ * (g.uniform(.98, 1.02) if kind == HEDGE else g.uniform(.92, 1.08)), r, yaw=yaw if kind == HEDGE else None, gap=.60, edge=.45, room=.4): break
+turn = 0; say('as noted by the modellers', len(shrubs), 'shrubs,', len(clumps), 'clumps in', len(orders), 'beds')
 
 
 # 1. beds in which the lidar saw plants, and islands: closed masses, clipped flat or loose
@@ -244,7 +240,7 @@ def tiles(P):
     """Order by cells of 8 m, and the place inside the cell in steps of 1/32 m."""
     a, b = (P[:, 0].astype(float) - X0) / 8, (Y1 - P[:, 1].astype(float)) / 8; i, j = np.floor(a), np.floor(b); key = (j * 180 + i).astype(int); o = np.lexsort((np.floor((a - i) * 4), np.floor((b - j) * 4), key)); return key[o], P[o], np.floor((a - i)[o] * 256), np.floor((b - j)[o] * 256)
 ks, S, sx, sz = tiles(S); kq, Q, qx, qz = tiles(Q); cell = np.unique(np.r_[ks, kq]); count = lambda k: np.bincount(np.searchsorted(cell, k), minlength=len(cell)); step = np.round(Q[:, 3] * 10) * 4
-out = struct.pack('<III', len(S), len(Q), len(cell)) + cell.astype('<u2').tobytes() + count(ks).astype('<u2').tobytes() + count(kq).astype('<u2').tobytes() + u8(sx) + u8(sz) + u8(S[:, 2]) + u8(S[:, 3] * 50 // 1 * 2) + u8(S[:, 4] * 50 // 1 * 2) + u8((S[:, 5].astype(float) % 1) * 63.9 // 1 * 4) + u8(qx) + u8(qz) + u8(Q[:, 2] + 4 * np.clip(step, 0, 63))
+out = struct.pack('<III', len(S), len(Q), len(cell)) + cell.astype('<u2').tobytes() + count(ks).astype('<u2').tobytes() + count(kq).astype('<u2').tobytes() + u8(sx) + u8(sz) + u8(S[:, 2]) + u8(S[:, 3] * 50 // 1 * 2) + u8(S[:, 4] * 50 // 1 * 2) + u8(np.where((S[:, 2] == HEDGE), np.round((S[:, 5].astype(float) % 1) * 256) % 256, (S[:, 5].astype(float) % 1) * 63.9 // 1 * 4)) + u8(qx) + u8(qz) + u8(Q[:, 2] + 4 * np.clip(step, 0, 63))
 fn = os.path.join(A, 'vegetation', 'shrubs.bin.gz')
 with open(fn + '.tmp', 'wb') as fh:
     with gzip.GzipFile(fileobj=fh, mode='wb', compresslevel=9, mtime=0) as g: g.write(out)
@@ -256,5 +252,5 @@ if '--view' in sys.argv:
     for x, y, kd, h_, r, _ in S:
         if x0 < x < x1 and y0 < y < y1: cv2.circle(im, f_(x, y), int(r * R * K), col[int(kd)], -1, cv2.LINE_AA); cv2.circle(im, f_(x, y), int(r * R * K), (20, 50, 10), 1, cv2.LINE_AA)
     for x, y, kd, s in Q:
-        if x0 < x < x1 and y0 < y < y1: cv2.circle(im, f_(x, y), int(.13 * R * K), (30, 170, 60) if kd == 0 else (60, 120, 20), -1, cv2.LINE_AA)
+        if x0 < x < x1 and y0 < y < y1: cv2.circle(im, f_(x, y), int(.13 * R * K), {0: (30, 170, 60), 1: (60, 120, 20), 2: (0, 220, 220)}[int(kd)], -1, cv2.LINE_AA)
     cv2.imwrite(sys.argv[k + 2], im)

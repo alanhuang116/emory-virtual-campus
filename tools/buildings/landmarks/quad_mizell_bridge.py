@@ -7,6 +7,7 @@ GUESSED: which of the sister bridges the pictures show, the span of the arch, to
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _bridges import *
+from kit.mesh import prism_mesh
 
 N, S0, S1 = 16, .55, 47.75; B = (S1 - S0) / N               # sixteen panels
 L, R = -3.90, 3.50                                             # inner faces of the parapets: exactly where the game stops you
@@ -22,13 +23,61 @@ def closed(g, W):
     for x in (0, W - .16): g.box(x, x + .16, -T / 2 - .05, T / 2 + .05, 0, 1.005, CREAM, skip="D", lod=(0, 1))
 
 
+LIDAR = [-7, -6, -5, -4, -3, -2, -1, 0], [-3.48, -3.55, -3.64, -3.72, -3.79, -3.84, -3.89, -3.93]     # terrace and walk beside the road before the deck
+EDGE = -6.74, -4.43, -2.12, 0.0                                # corners of the kerb there
+
+
+def walk_line(D):
+    """Height of the walk before the deck, on straight lines between the corners of EDGE, nowhere below the drawn ground."""
+    b = D.b; K = np.array(EDGE); Z = np.interp(K, *LIDAR); Z[-1] = float(D.h(0)) + UP; S = np.linspace(K[0], K[2], 25)
+    g = np.max([b.high(*np.moveaxis(D.pt(S, np.full(25, o)), -1, 0)[:2]) for o in (2.7, 3.1, 3.5)], 0) + .014; Z[:3] += max(0, float((g - np.interp(S, K, Z)).max())); return lambda s: np.interp(s, K, Z)
+
+
+def terrace(D, W):
+    """The paved terrace beside the road at the north-west end. MEASURED in the lidar: its height and its edge, which runs askew from the corner of the deck to the north, 3.5 m above the bank; nothing solid
+    stands on that edge. GUESSED: the thin steel railing on it and the wall below."""
+    b = D.b; high = lambda p: b.high(p[..., 0], p[..., 1]) + .014
+    def road(s, o): p = D.pt(s, o); p[..., 2] = high(p); return p
+    def top(s, o): p = D.pt(s, o); w = np.clip((np.asarray(o, float) - 3.52) / 1.3, 0, 1); w = w * w * (3 - 2 * w); p[..., 2] = np.where(w > 0, np.maximum(W(s) * (1 - w) + np.interp(s, *LIDAR) * w, high(p)), W(s)); return p
+    # the road and its walk between the drawn street and the deck
+    S = np.linspace(EDGE[0], EDGE[2], 13)
+    for f, o0, o1, m in ((road, 1.08, 2.6, ROAD), (top, 2.6, 2.74, "step_concrete"), (top, 2.74, 3.52, WALK)):
+        for l, T, n in ((0, S, max(1, int(round((o1 - o0) / .5)))), (1, S[::4], 1), (2, S[[0, -1]], 1)): b.grid(np.stack([f(T, np.full(len(T), o)) for o in np.linspace(o0, o1, n + 1)], 1), m, lod=(l,))
+        n = np.linspace(o0, o1, max(2, int(round((o1 - o0) / .5)) + 1)); e = f(np.full(len(n), S[0]), n); b.grid(np.stack([e - [0, 0, .06 if f is road else .30], e], 0), m, lod=FINE)
+    for l, T in ((0, S), (1, S[::4])): b.grid(np.stack([road(T, np.full(len(T), 2.6)), top(T, np.full(len(T), 2.6))], 1), "step_concrete", lod=(l,))      # face of the kerb
+    for f, o0, o1 in ((road, 1.08, 2.6), (top, 2.6, 3.52)):
+        q = np.stack([f(S[::4], np.full(4, o)) - [0, 0, .012] for o in (o0, o1)], 1)
+        for i in range(3): b.collide([q[i, 0], q[i + 1, 0], q[i + 1, 1], q[i, 1]], [[0, 1, 2], [0, 2, 3]])
+    e = road(S, np.full(len(S), 1.08)); b.grid(np.stack([e - [0, 0, .06], e], 1), ROAD, lod=FINE)
+    # the terrace between the walk, the lawn and its edge
+    OUT = np.array([(.05, 3.76), (-.55, 4.16), (-1.1, 4.55), (-1.45, 5.0), (-1.75, 5.45), (-2.0, 5.85), (-2.2, 6.2), (-2.6, 6.95), (-3.0, 7.7), (-3.45, 8.5), (-4.0, 9.5), (-4.5, 10.4), (-5.7, 10.55), (-6.9, 10.7)])
+    INN = np.array([(-.5, 3.52), (-1.3, 3.52), (-2.12, 3.52), (-4.43, 3.52), (-6.74, 3.52), (-6.74, 5.98), (-4.7, 6.08), (-4.7, 7.0), (-4.95, 7.6), (-5.45, 8.3), (-5.8, 9.2), (-6.1, 9.8), (-6.45, 10.2), (-6.95, 10.5)])
+    for l, k, m in ((0, np.arange(14), 6), (1, np.array([0, 2, 4, 5, 6, 9, 11, 13]), 2), (2, np.array([0, 4, 5, 6, 11, 13]), 1)):
+        A, B = OUT[k], INN[k]; G = np.stack([top(*(A + (B - A) * t).T) for t in np.linspace(0, 1, m + 1)], 1); b.grid(G, WALK, lod=(l,), tint=122)
+        if l == 0: b.grid(np.stack([G[4:, -1], G[4:, -1] - [0, 0, .10]], 1), WALK, lod=(0,), tint=110)
+        if l == 1:
+            for i in range(len(k) - 1): b.collide(np.array([G[i, 0], G[i + 1, 0], G[i + 1, -1], G[i, -1]]) - [0, 0, .012], [[0, 1, 2], [0, 2, 3]])
+    # the wall under the edge, its coping and the railing
+    d = np.gradient(OUT, axis=0); n = np.c_[d[:, 1], -d[:, 0]]; n /= np.linalg.norm(n, axis=1)[:, None]                                     # outward: toward the bank
+    e = top(*OUT.T); f = lambda off, z: np.c_[D.pt(*(OUT + n * off).T)[:, :2], z]; low = np.min([np.asarray(b.ground(*D.pt(*(OUT + n * r).T)[:, :2].T)) for r in (.1, .5, 1.0)], 0); base = np.minimum(low, e[:, 2] - .3); base = np.minimum(base, np.minimum(np.r_[base[1:], base[-1]], np.r_[base[0], base[:-1]])) - .5; cop = e[:, 2] + .10
+    b.grid(np.stack([f(.14, base), f(.14, cop - .12)], 1), WALL); b.grid(np.stack([f(.19, cop - .12), f(.19, cop)], 1), "concrete_cast", lod=MID); b.grid(np.stack([f(.14, cop - .12), f(.19, cop - .12)], 1), "concrete_cast", lod=FINE)
+    b.grid(np.stack([f(.19, cop), f(-.13, cop)], 1), "concrete_cast", lod=ALL); b.grid(np.stack([f(-.13, cop), f(-.13, e[:, 2] - .02)], 1), "concrete_cast", lod=MID)
+    L = f(.03, cop); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]; at = lambda u: np.stack([np.interp(u, s, L[:, i]) for i in range(3)], -1); u = np.linspace(.55, s[-1] - .1, 11)
+    for v in u: x, y, z = at(v); b.box(x - .022, x + .022, y - .022, y + .022, z, z + 1.0, "paint_black", skip="D", bevel=0, lod=FINE)
+    R3 = at(np.unique(np.r_[u, s[(s > .7) & (s < s[-1] - .2)]]))
+    for h, r, lod in ((1.0, .026, MID), (.80, .011, FINE), (.60, .011, FINE), (.40, .011, FINE), (.20, .011, FINE)): b.pipe(R3 + [0, 0, h], r, "paint_black", n=(5 if r > .02 else 3, 3, 0), lod=lod)
+    for i, j in ((0, 2), (2, 4), (4, 6), (6, 9), (9, 11), (11, 13)): a, c = L[i], L[j]; b.collide([a - [0, 0, .5], c - [0, 0, .5], c + [0, 0, 1.0], a + [0, 0, 1.0]], [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]]); g = f(.14, base); b.collide([g[i], g[j], c, a], [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]])
+    r = np.vstack([D.pt(*OUT[[0, 4, 6, 9, 11, 13]].T)[:, :2], D.pt(*INN[[9, 6, 0]].T)[:, :2]]); b.shadow(*prism_mesh(r if ((r[:, 0] * np.roll(r[:, 1], -1) - r[:, 1] * np.roll(r[:, 0], -1)).sum() > 0) else r[::-1], -8.6, -4.3))
+
+
 def build():
     D = Bridge(41169870, "mizell-bridge", "Mizell Bridge", a=7, b=55); b = D.b; h = D.h; z = lambda s: float(h(s))
 
     # ------------------------------------------------------------ road at the height of the floor of the game, walks raised as in the lidar
-    D.street([(L - .02, -3.14, WALK, None, UP), (-3.14, -3.0, "step_concrete", None, UP), (-3.0, 2.6, ROAD, None, 0), (2.6, 2.74, "step_concrete", None, UP), (2.74, R + .02, WALK, None, UP)])
-    zw = lambda s: np.interp(s, [-4.6, 0.0], [float(D.ground(-4.6, 1.0)) - .02, z(0)])        # north-east of the road the bank begins 4 m before the deck: the apron in front of it
-    D.cover([(.9, 2.74, ROAD, None), (2.74, R + .3, WALK, None)], -4.6, 0.0, prof=zw, dive0=True, floor=True)
+    W = walk_line(D); r0 = float(np.median(b.high(*np.moveaxis(D.pt(np.full(17, -2.12), np.linspace(L, R, 17)), -1, 0)[:2]))) + .014
+    north = lambda s: np.where(np.asarray(s) < 0, W(s) - np.interp(s, [-2.12, 0], [r0, z(0)]), UP * np.clip((D.L - np.asarray(s)) / 1.2, 0, 1))     # the walk on the left goes on along the terrace
+    D.street([(L - .02, -3.14, WALK, None, UP), (-3.14, -3.0, "step_concrete", None, UP), (-3.0, 2.6, ROAD, None, 0), (2.6, 2.74, "step_concrete", None, north), (2.74, R + .02, WALK, None, north)], ends=(-2.12, 49.38))
+    terrace(D, W)
     D.top(L - .35, R + .35, "concrete_cast", dz=-.30, down=True, tint=96, s0=1.0, s1=47.4)
 
     # ------------------------------------------------------------ parapets
@@ -41,14 +90,10 @@ def build():
             with b.at(s if turn == 0 else s + B, o, za if turn == 0 else zb, rot=turn) as p:
                 with p.at(tilt=(0, -sl if turn == 0 else sl)) as q: q.put(g, col=False)
         for i in range(0, N, 4): s = S0 + i * B; far_rails(b, (s, o, z(s)), (s + 4 * B, o, z(s + 4 * B)), CREAM, **RAIL); b.collide_box(s, s + 4 * B, o - T / 2, o + T / 2, z(s + 2 * B) - .5, max(z(s), z(s + 4 * B)) + 1.0)
-    o = R + T / 2                                              # north-east of the road the parapet goes on over the wing wall
-    for i in range(2):
-        s = -4.4 + i * 2.475; za, zb = [float(zw(v)) if v < 0 else z(v) for v in (s, s + 2.475)]; g = Part(); closed(g, 2.475); far_rails(b, (s, o, za), (s + 2.475, o, zb), CREAM, **RAIL); b.collide_box(s, s + 2.475, o - T / 2, o + T / 2, za - .5, zb + 1.0)
-        with b.at(s, o, za, tilt=(0, -np.degrees(np.arctan2(zb - za, 2.475)))) as p: p.put(g, col=False)
-    for s, o in ((S0 - .62, L - .42), (-5.02, R + .42), (S1 + .62, L - .42), (S1 + .62, R + .42)):
+    for s, o in ((S0 - .62, L - .42), (S0 - .62, R + .42), (S1 + .62, L - .42), (S1 + .62, R + .42)):
         g = min(float(D.ground(s, o)), float(D.ground(s, o + np.sign(o) * .9)), z(s) - .3)
-        zs = float(zw(s)) if s < -2 else z(s)
-        with b.at(s, o, zs) as p: planter(p, r=.66, h=1.18, below=zs - g + .6, seed=int(s + 9 * o) + 60)
+        zs = z(s)
+        with b.at(s, o, zs) as p: planter(p, r=.66, h=1.18, below=zs - g + .6, seed=int(s + 9 * o) + 60, leaves=150)
 
     # ------------------------------------------------------------ slab edge: plinth, cornice in two steps, brackets with corbels
     cor = Profile(); cor.p = [(-.10, -.62), (.10, -.62), (.10, -.46), (.18, -.42), (.18, -.26), (.28, -.22), (.28, -.04), (.24, .0), (-.10, .0)]; cor.s = [False] * len(cor.p)
@@ -73,8 +118,8 @@ def build():
     for x, k in ((1.75, 1), (45.1, -1)):
         o = np.linspace(L - .15, R + .15, 9); g = np.array([min(float(b.ground(x + q * k, v)) for q in (-.2, .3, .9)) for v in o]) - .6; b.solid(prism_x([(o[0], z(x) - .29), *zip(o, np.minimum(g, z(x) - .8)), (o[-1], z(x) - .29)], x - .25, x + .25), WALL, crease=20); b.collide_box(x - .25, x + .25, L - .15, R + .15, float(g.min()), z(x) - .3)
     for y0, y1 in ((L - T - .02, L + .16), (R - .16, R + T + .02)):
-        for s0, s1 in ((-4.4, 1.9), (45.0, 50.2)):
-            s = np.linspace(s0, s1, 8); y = y0 if y0 < 0 else y1; g = np.array([min(float(b.ground(u, y + np.sign(y) * q)) for q in (0, .6, 1.2)) for u in s]) - .6; zt = np.array([z(u) - .02 if 0 <= u <= 48.2 else float(zw(u)) - .02 if u < 0 and y0 > 0 else float(b.ground(u, y0 if y0 < 0 else -1.5)) + .06 for u in s])
+        for s0, s1 in ((-.9 if y0 < 0 else -.5, 1.9), (45.0, 50.2)):
+            s = np.linspace(s0, s1, 8); y = y0 if y0 < 0 else y1; g = np.array([min(float(b.ground(u, y + np.sign(y) * q)) for q in (0, .6, 1.2)) for u in s]) - .6; e = [float(b.ground(u, y0 if y0 < 0 else y1 - .3)) + .06 for u in (s0, s1)]; zt = np.array([z(u) - .07 if 0 <= u <= 48.2 else (z(0) - .07 if y0 > 0 else np.interp(u, [s0, 0], [e[0], z(0) - .02])) if u < 0 else np.interp(u, [48.2, s1], [z(48.2) - .02, e[1]]) for u in s])
             if (zt - g).max() > .75: b.solid(prism_y([*zip(s, np.minimum(g, zt - .5)), *zip(s[::-1], zt[::-1])], y0, y1), WALL, crease=25); b.collide_box(s0, s1, y0, y1, float(g.min()), float(zt.max()) - .1)
     for y in (ys[0], ys[-1]):
         for x, k in ((x0, 1), (x1, -1)): a, e = sorted((x - .5 * k, x + 1.2 * k)); b.collide_box(a, e, y - .25, y + .25, -11, -7.2)

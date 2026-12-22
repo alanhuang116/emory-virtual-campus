@@ -9,15 +9,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cv2, numpy as np
 from common import OUT, ROOT, WORK
 
+RUN = os.path.abspath(os.environ.get('CH_RUN') or ROOT)   # the copy of the game that shows them
 W, H, SCALE = 270, 360, 3   # 300 px high on the page, with a reserve for sharp screens
 
 
 def main():
     people = json.load(open(os.path.join(OUT, 'people.json'), encoding='utf8'))['people']; ids = sys.argv[1:] or [p['id'] for p in people if p['player']]; bag = {p['id']: 'backpack' in p['bags'] and p['role'] == 'student' and sum(map(ord, p['id'])) % 5 < 3 for p in people}
-    tmp = os.path.join(WORK, 'tmp', 'portraits'); out = os.path.join(OUT, 'portraits'); os.makedirs(tmp, exist_ok=True); os.makedirs(out, exist_ok=True); rel = os.path.relpath(tmp, ROOT).replace('\\', '/')
+    tmp = os.path.join(WORK, 'tmp', f'portraits_{os.getpid()}'); out = os.path.join(OUT, 'portraits'); os.makedirs(tmp, exist_ok=True); os.makedirs(out, exist_ok=True); rel = os.path.relpath(tmp, RUN).replace('\\', '/')
     empty = [{'eval': f"return await window.__booth('',{c},false)", 'wait': 700, 'out': f'{rel}/empty{k}.png'} for k, c in ((1, '0xffffff'), (0, '0x000000'))]
     steps = empty + [{'eval': f"return await window.__booth('{i}',{c},{str(bag[i]).lower()},20,{40 if k else 0})", 'wait': 900, 'out': f'{rel}/{i}{k}.png'} for i in ids for k, c in ((1, '0xffffff'), (0, '0x000000'))]
-    f = os.path.join(tmp, 'steps.json'); json.dump(steps, open(f, 'w')); r = subprocess.run(['node', 'tools/shot.mjs', '--page', 'dev/characters.html', '--query', 'mode=booth&quality=ultra&hour=14&exposure=0.9', '--steps', f, '--out', f'{rel}/start.png', '--size', f'{W * SCALE}x{H * SCALE}', '--timeout', '90'], cwd=ROOT, capture_output=True, text=True, encoding='utf8')
+    f = os.path.join(tmp, 'steps.json'); json.dump(steps, open(f, 'w')); r = subprocess.run(['node', 'tools/shot.mjs', '--page', 'dev/characters.html', '--query', 'mode=booth&quality=ultra&hour=14&exposure=0.9', '--steps', f, '--out', f'{rel}/start.png', '--size', f'{W * SCALE}x{H * SCALE}', '--timeout', '90'], cwd=RUN, capture_output=True, text=True, encoding='utf8')
     if 'error' in r.stdout and '"ready":true' not in r.stdout: print(r.stdout[-2000:])
     read = lambda n: cv2.imread(os.path.join(tmp, n)).astype(np.float32); e1, e0 = read('empty1.png'), read('empty0.png'); total = 0
     for i in ids:
