@@ -1,0 +1,71 @@
+{
+ "photos": {
+  ".cache/shots/administration/lib/snow4.jpg": {
+   "x": -37.85401,
+   "y": -49.45331,
+   "h": 2.5563,
+   "head": -107.75821,
+   "pitch": 3.02899,
+   "roll": -1.1922,
+   "fov": 43.36327,
+   "cx": -0.02199,
+   "cy": 0.02224,
+   "asp": 1.0,
+   "w": 2400,
+   "hpx": 1910,
+   "rms": 1.35
+  },
+  ".cache/shots/administration/lib/comm2.jpg": {
+   "x": -74.35354,
+   "y": -62.42316,
+   "h": 0.25014,
+   "head": -109.5816,
+   "pitch": -3.28171,
+   "roll": -2.99886,
+   "fov": 64.05478,
+   "cx": -0.05121,
+   "cy": 0.01585,
+   "asp": 1.0,
+   "w": 2400,
+   "hpx": 1939,
+   "rms": 1.26
+  },
+  ".cache/ref/quad/administration/tour_8157_The_Administration_Building.jpg": {
+   "x": -87.08757,
+   "y": -55.58588,
+   "h": 3.22599,
+   "head": -124.7095,
+   "pitch": 3.15132,
+   "roll": 0.70514,
+   "fov": 71.85783,
+   "cx": -0.00383,
+   "cy": 0.06483,
+   "asp": 0.99937,
+   "k1": -0.02741,
+   "w": 2557,
+   "hpx": 1380,
+   "rms": 2.33
+  },
+  ".cache/ref/quad/administration/tour_8164_The_Administration_Building.jpg": {
+   "x": -96.5922,
+   "y": -61.53618,
+   "h": 1.43662,
+   "head": -126.37946,
+   "pitch": 3.30803,
+   "roll": 0.04758,
+   "fov": 32.97355,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 3000,
+   "hpx": 2000,
+   "rms": 3.28
+  }
+ },
+ "frame": [
+  -90.52,
+  -92.08,
+  124.8,
+  0.0
+ ]
+}

@@ -1,0 +1,133 @@
+{
+ "note": "Heights read off calibrated aerial photographs of 16 June 2024 (tools/photo/campose.py), for buildings the 2018 lidar missed. y = game height (elevation - 280 m), error about 0.7 m. 'none' means there is no building above ground. band, slope: a sloping roof goes round the edge, metres deep, and is flat inside. outline: campus metres, where the one on the map is wrong.",
+ "way/1268449466": {
+  "name": "Health Sciences Research Building II",
+  "eaves": 44.8,
+  "top": 51.5,
+  "roof": "flat grey terrace behind a white projecting edge; set-back dark red penthouse with white membrane; glazed atrium roof between the two wings",
+  "source": "aerial_mid, aerial_east"
+ },
+ "way/1268449467": {
+  "name": "Emory Graduate Housing (east block)",
+  "eaves": 37.1,
+  "top": 39.3,
+  "band": 2.4,
+  "slope": 0.9,
+  "storeys": 5,
+  "roof": "dark red mansard band about 2 m high, white membrane inside",
+  "source": "aerial_east"
+ },
+ "way/1268449468": {
+  "name": "Emory Graduate Housing (west block)",
+  "eaves": 37.2,
+  "top": 39.4,
+  "band": 2.4,
+  "slope": 0.9,
+  "storeys": 5,
+  "roof": "dark red mansard band about 2 m high, white membrane inside",
+  "source": "aerial_east"
+ },
+ "way/1268449469": {
+  "name": "parking deck beside the graduate housing",
+  "eaves": 32.9,
+  "top": 36.0,
+  "roof": "open top deck, white stair towers at the two north-west and north-east corners",
+  "source": "aerial_east"
+ },
+ "way/41556695": {
+  "name": "Fishburne Parking Deck",
+  "eaves": 12.9,
+  "top": 16.0,
+  "roof": "open top deck with one very large dark grey solar canopy over most of it",
+  "source": "aerial_ne"
+ },
+ "way/1498123479": {
+  "name": "cooling towers of the Quadrangle Energy Plant",
+  "eaves": -4.0,
+  "top": -4.0,
+  "roof": "open tops with fans, white louvred walls",
+  "source": "aerial_ne"
+ },
+ "way/1118927410": {
+  "name": "R. Randall Rollins Building",
+  "eaves": 55.2,
+  "top": 61.3,
+  "band": 6.4,
+  "slope": 0.52,
+  "storeys": 10,
+  "outline": [
+   [
+    116.3,
+    729.0
+   ],
+   [
+    94.0,
+    708.0
+   ],
+   [
+    132.1,
+    667.4
+   ],
+   [
+    154.4,
+    688.3
+   ]
+  ],
+  "roof": "red tile round a white flat roof; west of the tower a garden between low walls",
+  "source": "roof corners, eaves and top measured in solved photographs (June 2024) by the centre research; ten floors (docs/SOURCES.md, S172); width and slope of the tiled band from the 2025 aerial photograph (USDA NAIP)"
+ },
+ "way/887239246": {
+  "name": "East Parking Deck",
+  "eaves": 23.5,
+  "top": 24.5,
+  "outline": [
+   [
+    -215.6,
+    713.5
+   ],
+   [
+    -225.6,
+    674.0
+   ],
+   [
+    -215.6,
+    673.0
+   ],
+   [
+    -215.6,
+    655.0
+   ],
+   [
+    -101.6,
+    655.0
+   ],
+   [
+    -88.6,
+    704.0
+   ],
+   [
+    -87.6,
+    713.5
+   ]
+  ],
+  "roof": "open top deck, solar panels over the middle",
+  "source": "shadows and outline in the 2025 aerial photograph (USDA NAIP), error about 2 m"
+ },
+ "lidar/5424": {
+  "name": "a small building that made room for the East Parking Deck",
+  "none": true,
+  "source": "2025 aerial photograph (USDA NAIP)"
+ },
+ "way/51286431": {
+  "name": "long building in the woods, gone",
+  "none": true,
+  "roof": "only trees",
+  "source": "2018 lidar and 2025 aerial photograph (USDA NAIP)"
+ },
+ "way/167777685": {
+  "name": "Longstreet-Means Parking Deck",
+  "none": true,
+  "roof": "underground; on top lies an oval lawn with a brick walk round it",
+  "source": "aerial_ne, aerial_mid"
+ }
+}

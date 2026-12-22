@@ -1,0 +1,244 @@
+name	osm_id	x_east	y_north	type	address
+100	170992469	-393	1143	apartments	100 Avenue Place
+1462 Clifton Road Building	43318134	170	609	university	1462 Clifton Road
+200	170992471	-300	1141	apartments	200 Avenue Place
+Administration	41109061	-114	-69	yes	201 Dowman Drive
+Alabama Hall	41109065	99	230	university	
+Aladdin's	n5257720860	-198	1097	restaurant	
+Ali’s Cookies	n6373280391	-210	-326	bakery	
+All Fired Up	n6373280392	-201	-323	node	
+An American Dream	n9880047195	-254	284	artwork	
+Anthropology	41109063	-13	160	university	1557 Dickey Drive
+Asbury House	669782051	-597	754	yes	764 Peavine Creek Drive
+Asbury House	n4457974967	-586	758	node	
+Atwood Chemistry Center	167837145	-241	37	university	1515 Dickey Drive
+Bank of America	n8109329111	-9	-321	atm	
+Benjamin Franklin Academy	n358785767	29	946	school	
+Black Student Alliance House	51286262	-258	332	university	22 Eagle Row
+Boisfeuillet Jones Center	41169867	-162	-110	university	200 Dowman Drive
+Boruboru Sushi	n5257720859	-215	1108	restaurant	
+Bowden Hall	41380318	51	-5	university	
+Bread Coffeehouse	n358780359	334	-272	cafe	
+Bridge-South End	n276798991	805	1224	node	
+Brumley Bridge	167773027	559	353	bridge	
+Burbanck Park	286009210	-16	-483	park	
+BurgerFi	n2412461326	-376	1126	fast_food	
+CDC Arlen Specter Headquarters and Emergency Operations Center	334022690	-407	935	yes	21
+CVS Pharmacy	n461976990	-255	-306	pharmacy	
+Callaway Memorial Center	51287336	13	71	university	537 North Kilgo Circle
+Campus Life Pavilion	51287217	-466	662	roof	716 Peavine Creek Drive
+Campus Services Building A - Campus Services Administration	95475041	-137	502	university	100 Water Tower Place
+Campus Services Building B	95475030	-134	513	university	201 F. M. Drive
+Campus Services Building C	51278657	-227	554	university	301 Facilities Management Drive
+Campus Services Building D	51315226	-247	587	university	350 Facilities Management Drive
+Campus Services Building E	51307755	-205	579	university	310 Facilities Management Drive
+Campus Services Building F - North Shop	51288404	-143	552	university	200 Facilities Management Drive
+Campus Services Building H - Steam Plant	51283232	-29	500	university	100 Facilities Management Drive
+Campus Services Building I - Boiler 9	51283241	-94	530	university	150 Facilities Management Drive
+Candler Library	43317371	71	53	yes	550 Asbury Circle
+Candler School of Theology	167837151	-138	97	university	1531 Dickey Drive
+Cannon Chapel Mandala Garden	486398253	-73	30	garden	
+Center for Rehabilitation Medicine	n358780362	353	459	clinic	
+Centers for Disease Control	n6214324544	-222	994	government	
+Chappell Park	43354913	-434	528	pitch	
+Chipotle	n1778992142	-214	-238	fast_food	
+Chow Mei Mei	n5257720863	-304	1122	restaurant	
+Church School Amphitheatre	1079888274	61	-224	theatre	
+Claudia Nance Rollins Building	167782415	13	750	university	1518 Clifton Road Northeast
+Clifton School	945411719	-413	1048	yes	
+Clinic A Valet Parking	n491947278	422	168	parking	
+Clinic B	41169860	420	86	yes	
+Clinic C Valet Parking	n491947281	463	245	parking	
+Complex Fitness Room	n4631002704	281	-12	fitness_centre	
+Construction #200	n9880103432	244	-222	artwork	
+Convocation Hall	41109070	-83	12	university	505 North Kilgo Circle
+Cox Hall	51305052	97	176	university	
+Cox Hall Garden	486398254	64	135	garden	
+Dave's Cosmic Subs	n2219282265	-306	-320	restaurant	
+David J. Sencer CDC Museum	n8249497288	-497	931	museum	
+DeKalb County Fire Rescue - Station 1	40860251	-317	1060	yes	
+Director's Chair	n9880085945	149	14	artwork	
+Doc Chey's Dragon Bowl	n786101171	-215	-292	restaurant	
+Domino's	n2993310733	-98	-357	fast_food	
+Donna and Marvin Schwartz Center for Performing Arts	51313299	233	-174	yes	
+Dooley Goes On Forever	n7126160158	18	185	artwork	
+Dooley Statue Park	761818469	17	185	park	
+Double Zero	n6373280387	-173	-312	restaurant	
+Dowman Drive Visitor Information Booth	293646727	-124	-157	yes	
+Druid Hills High School	870475716	762	360	school	1798 Haygood Drive Northeast
+EHSO Warehouse	51306550	-276	611	yes	400 Peavine Creek Drive
+Eagle Hall	51310984	141	426	university	646 Means Drive
+Earth Fare	n5257720864	-128	1058	supermarket	
+East Parking Deck	887239246	-169	701	yes	33
+Emerson Hall	51295534	-188	70	university	1521 Dickey Drive
+Emory Bench	n9880103734	55	-145	artwork	
+Emory Children's Center	51313252	531	308	yes	2015 Uppergate Drive
+Emory Clinic Building A	51302619	370	170	yes	1365 Clifton Road Northeast
+Emory Conference Center Hotel	98282477	-25	1187	hotel	1615 Clifton Road Northeast
+Emory Graduate Housing	1268449467	768	124	university	
+Emory Graduate Housing	1268449468	700	158	university	
+Emory Highlands	n154178895	637	-231	node	
+Emory Police Department	n461977079	557	-24	police	
+Emory Presbyterian Church	51305078	893	221	yes	1886 North Decatur Road Northeast
+Emory Student Center	761840928	32	321	university	
+Emory University	61500144	63	675	university	201 Dowman Drive
+Emory University	61500167	181	804	university	201 Dowman Drive
+Emory University	61500656	-630	1043	university	201 Dowman Drive
+Emory University Biochemistry Connector	775044182	98	655	yes	
+Emory University Center for Rehabilitation Medicine	51282222	363	460	university	
+Emory University Hospital	61494982	202	148	hospital	1364 Clifton Road Northeast
+Emory University Hospital Tower	293658372	375	58	yes	1365 Clifton Road Northeast
+Emory University Hospital Valet Parking	n491947292	289	114	parking	
+Emory University School of Medicine	40859912	229	336	university	
+Falafel King	n2219282266	-191	-263	restaurant	
+Fishburne Parking Deck	41556695	159	-180	yes	
+Fresh2Order	n2412454888	-355	1125	restaurant	
+Gambrell Hall	n367915168	386	-111	node	
+Gambrell Parking Deck	41169864	497	-40	yes	
+Glenn Church School Building	51313455	85	-222	school	
+Glenn Memorial United Methodist Church	51294626	6	-239	church	1652 North Decatur Road
+Glenn Memorial United Methodist Church	n358779595	15	-235	place_of_worship	
+Glenn Memorial Youth Activities Building	51303125	199	-296	yes	1669 North Decatur Road
+Glenn Youth Building	n367915141	199	-293	node	
+Goizueta Business School Building	51304281	262	-96	university	
+Goizueta Foundation Building	65956875	196	-86	university	
+Goodrich C. White Hall	41109069	-153	5	university	301 Dowman Drive
+Grace Crum Rollins Building	190480051	69	742	university	1534 Clifton Road Northeast
+Gravity Research Foundation Monument	n9880132750	-246	-79	memorial	
+Hamilton Holmes Hall	51301581	83	391	university	623 Pierce Promenade
+Harris Hall	41169863	262	51	university	
+Harwood Pool	334022807	249	1017	swimming_pool	
+Health Sciences Research Building I	167773028	611	388	university	
+Health Sciences Research Building II	1268449466	565	430	university	
+Hopkins Hall	287210917	250	-19	university	
+Ignatius Few Hall	167837141	-37	420	university	4 Eagle Row
+Jimmy John's	n11952492778	-192	-276	fast_food	
+Kukar Lab	n2471310418	65	647	research_institute	
+Lawley Fountain	761822115	191	377	fountain	
+Lettie Pate Whitehead Evans Hall	167837152	-99	430	university	4 Eagle Row
+Longstreet-Means Parking Deck	167777685	111	434	yes	
+Lowergate East Parking Deck	41169856	460	122	yes	
+Lowergate East Parking Deck	n491092305	449	125	parking	
+Lowergate East Parking Deck	n491092310	521	92	parking	
+Lucky’s Burger & Brew	n6373280386	-181	-315	restaurant	
+Lullwater Estate	n367912654	791	1094	node	
+Lullwater House	210682767	797	1093	residential	
+Lullwater Preserve	34803794	789	889	park	1463 Clifton Road
+Macmillan - Gambrell Hall	51300212	385	-73	university	
+Mathematics and Science Center	41109068	-225	-56	university	400 Dowman Drive
+McDonough Field	43354940	-77	373	pitch	
+McDonough Field Stage	51301588	-22	338	yes	616 Asbury Circle
+Michael C. Carlos Hall	288252107	-23	-65	university	South Kilgo Circle
+Michael C. Carlos Museum	51284602	12	-34	yes	571 South Kilgo Circle NE
+Michael Street Parking Deck	236930964	-27	629	yes	550 Houston Mill Road
+Modern Languages	41109064	-41	104	university	532 North Kilgo Circle
+Nell Hodgson Woodruff School of Nursing	40860286	31	802	university	1520 1520 Clifton Road Northeast
+North Decatur Building	41169865	577	-17	yes	1784 North Decatur Road
+O Wayne Rollins Research Center	n367915152	89	646	node	
+O. Wayne Rollins Research Building	42562695	93	627	office	1510 Clifton Road Northeast
+Oxford Road Building	167837142	-225	-151	university	1380 Oxford Road Northeast
+Oxford Road Parking Deck	167938151	-203	-135	parking	
+Panera Bread	n2219282264	-267	-355	fast_food	
+Paradise Biryani	n5257720862	-276	1122	restaurant	
+Peavine Facility	51282136	-346	628	university	695 Peavine Creek Drive
+Peavine Parking Deck	40859914	-368	290	yes	27 Eagle Row
+Peavine Surface Lot	n491092394	-341	154	parking	
+Physician's Parking Deck	112921498	464	187	parking	1716 Uppergate Drive
+Pitts Theology Library	294784067	-128	74	university	
+Psychology and Interdisciplinary Sciences	167837153	-288	33	university	36 Eagle Row
+Quadrangle Energy Plant	171973383	-34	131	yes	
+R. Randall Rollins Building	1118927410	104	693	university	
+Raoul Hall	286360476	51	451	university	2 Eagle Row
+Rich Memorial Building	n367915150	97	-139	node	
+Robert W. Woodruff	n9880103433	109	31	artwork	
+Robert W. Woodruff Library	41169862	111	-5	university	540 Asbury Circle
+Romeo's NY	n2219275915	-209	-242	restaurant	
+Ronald McDonald House	167837834	511	829	yes	
+Smith Hall	287210916	217	-4	university	
+Sorority Complex	51312708	-217	500	university	11 Eagle Row
+South Parking Deck	51306581	-302	745	yes	30
+Spanish House	51287234	-527	703	residential	746 Peavine Creek Drive
+Starbucks	n5554395887	-229	-179	cafe	
+Stone Grove	n9880126963	61	237	artwork	
+SunTrust	41108833	263	-282	yes	1685 North Decatur Road
+Supercuts	n6373280390	-148	-305	hairdresser	
+Tarbutton Hall	41109062	-58	129	university	1555 Dickey Drive
+Telecommunications	112912641	151	199	university	555 Asbury Circle
+The 1599 Building	887239234	3	1007	university	1599 Clifton Road Northeast
+The Depot	51303656	125	494	yes	1 Eagle Row
+The Emory Clinic	98280771	149	812	yes	1525 Clifton Road
+The Fixie	n11639833462	90	454	bicycle	
+Theology Garden	486398255	-107	132	garden	
+Thomas Hall	51290398	281	-14	university	
+Tom Aliberti Park	1098604642	-255	282	park	
+Tower One	n9880065449	-132	-33	artwork	
+Tufts House	51290085	519	216	yes	2004 Ridgewood Drive Northeast
+Turman Hall	216261215	120	361	residential	640 Means Drive
+Tutor	n6373280389	-155	-307	hairdresser	
+University Catholic Center at Emory University	n9177031095	487	-177	place_of_worship	
+University Inn	n491092336	551	-124	hotel	
+Visual Arts Building	51297673	-397	655	university	700 Peavine Creek Drive
+WHSCAB Lot	210821305	211	472	parking	
+WPT00001	n801445639	-673	977	node	
+WPT00003	n801445641	-676	981	node	
+WPT00003	n801476651	-532	757	node	
+WPT00004	n801445643	-679	984	node	
+WPT00005	n801445658	-681	985	node	
+WPT00006	n801445661	-682	988	node	
+WPT00007	n801445664	-685	991	node	
+WPT00008	n801445670	-685	996	node	
+WPT00009	n801445675	-684	998	node	
+WPT00010	n801445680	-687	1002	node	
+WPT00011	n801445681	-688	1005	node	
+WPT00012	n801445683	-691	1008	node	
+WPT00013	n801445687	-697	1013	node	
+WPT00014	n801445694	-696	1018	node	
+WPT00015	n801445702	-695	1022	node	
+WPT00016	n801445715	-698	1025	node	
+WPT00021	n801433768	-560	784	node	
+WPT00033	n801433774	-580	817	node	
+WPT00034	n801433778	-581	819	node	
+WPT00035	n801433781	-583	820	node	
+WPT00036	n801433782	-585	822	node	
+WPT00037	n801433783	-588	826	node	
+WPT00038	n801433784	-590	828	node	
+WPT00039	n801433785	-592	831	node	
+WPT00040	n801433786	-596	836	node	
+WPT00041	n801433787	-598	838	node	
+WPT00042	n801433788	-600	843	node	
+WPT00043	n801433789	-603	844	node	
+WPT00044	n801433790	-605	847	node	
+WPT00045	n801433791	-606	852	node	
+WPT00046	n801433792	-608	855	node	
+WPT00047	n801433794	-610	857	node	
+WPT01296	n490672291	-105	-123	node	
+WPT01418	n490672434	-78	-215	node	
+WPT01422	n490672199	-95	-219	node	
+WPT01426	n490672206	-103	-207	node	
+WPT01432	n490672217	-117	-179	node	
+WPT01438	n490672226	-108	-139	node	
+Wagaya	n6373280388	-161	-309	restaurant	
+WaterHub	n4457974969	-309	616	node	
+Which Wich?	n2412463210	-397	1126	fast_food	
+Whisper Chair	n9880103735	-5	142	artwork	
+Whitehead Biomedical Research Building	43318133	96	571	yes	
+William R. Cannon Chapel	51286211	-78	57	church	515 North Kilgo Circle
+Winship Cancer Institute Clinic C	112921497	437	220	yes	1701 Uppergate Drive
+Woodruff Health Sciences Administration Building	40859913	222	391	university	1440 Clifton Road Northeast
+Woodruff Memorial Building	n367915134	181	243	node	
+Woodruff Physical Education Center	42614607	-157	272	university	26 Eagle Row
+Woodruff Residential Center	51291647	257	679	yes	1495 Clifton Road
+Woodruff Soccer Field	761818467	-189	190	pitch	
+Yogli Mogli	n1778992146	-203	-248	restaurant	
+Zoës Kitchen	n2256109967	-236	-219	fast_food	
+rise-n-dine	n6373280385	-190	-318	restaurant	
+ΑΕΠ	51315359	-383	475	university	17 Eagle Row
+ΑΤΩ	51310965	-251	416	university	12 Eagle Row
+ΒΘΠ	51283225	-345	483	university	15 Eagle Row
+ΔΤΔ	51306610	-205	424	university	10 Eagle Row
+ΚA	51297730	-291	422	university	14 Eagle Row
+ΚΣ	51301571	-325	346	university	20 Eagle Row
+ΣAM	51306614	-169	414	university	8 Eagle Row
+ΣΑΕ	51310163	-347	398	university	18 Eagle Row
+ΣΧ	51287278	-135	423	university	6 Eagle Row
+ΧΦ	51310997	-272	470	university	13 Eagle Row

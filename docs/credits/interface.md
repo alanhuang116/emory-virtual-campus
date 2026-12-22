@@ -1,0 +1,24 @@
+# Interface and maps
+
+## Shipped data
+
+| File | What | Source and author | Licence | What we changed |
+|---|---|---|---|---|
+| `public/assets/ui/fonts/crimson.woff2`, `crimson-italic.woff2` | titles | Crimson Pro 1.003 by Jacques Le Bailly (Baron von Fonthausen). Copyright 2018 The Crimson Pro Project Authors, https://github.com/Fonthausen/CrimsonPro | SIL Open Font License 1.1 | cut to the characters used here (`tools/ui/fonts.py`) |
+| `public/assets/ui/fonts/opensans.woff2` | text and labels | Open Sans 3.003 by Steve Matteson. Copyright 2020 The Open Sans Project Authors, https://github.com/googlefonts/opensans | SIL Open Font License 1.1 | cut to the characters and widths used here |
+| `public/assets/ui/fonts/song.woff2`, `song-more.woff2` | Chinese titles | Noto Serif SC 2.003 by Ryoko Nishizuka, Frank Grießhammer, Wenlong Zhang and others. (c) 2017-2024 Adobe; Copyright 2012 Google Inc., https://fonts.google.com/noto/specimen/Noto+Serif+SC | SIL Open Font License 1.1 | cut to the characters used here and to light weights, renamed "Campus Song" |
+| `public/assets/world/map.json`, `nav.json`, `names.json` | outlines and names of buildings, streets, walks, lawns and water on the big map, the round map and the compass; the network of walks for routes | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright | Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/ ; the data derived from it are offered under the same licence | cut to the campus, projected to metres, cleaned, Chinese names added by us |
+| `public/assets/ui/relief.webp` | shading of roofs and slopes on the big map | computed by `tools/ui/relief.py` from the lidar survey "GA Statewide B3 2018" of the U.S. Geological Survey, 3D Elevation Program, https://registry.opendata.aws/usgs-lidar/ | public domain | shaded from the north-west like a printed map |
+| `public/assets/ui/ashlar.webp` | marble wall behind the start page while the campus loads | computed by our own code (`tools/ui/marble.py`), no photograph | part of this project | |
+| `src/ui/icons.ts` | all icons and signs | drawn for this project | part of this project | |
+
+The full text of the font licence with the three copyright notices lies beside the fonts: `public/assets/ui/fonts/OFL.txt`.
+
+## Emory
+
+This is an independent project. Colours and the choice of typefaces follow Emory's public brand guide, https://brand.emory.edu, so that visitors feel at home; logo, shield, seal and wordmark belong to Emory University and are not used. Emory's name appears in plain text only, to say which campus this is.
+
+## Published methods behind our own code
+
+* Shortest ways on the network of walks: E. W. Dijkstra, "A note on two problems in connexion with graphs", Numerische Mathematik 1, 1959.
+* Walking time: 1.35 m/s, an ordinary easy pace.

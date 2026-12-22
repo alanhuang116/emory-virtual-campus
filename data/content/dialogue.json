@@ -1,0 +1,3858 @@
+[
+ {
+  "id": "hello-01",
+  "tags": [
+   "greeting"
+  ],
+  "en": "Hi! First time here? Take it slow. This campus is better on foot.",
+  "zh": "嗨，第一次来？慢慢逛，这个校园就得走着看。"
+ },
+ {
+  "id": "hello-02",
+  "tags": [
+   "greeting",
+   "student"
+  ],
+  "en": "Welcome to Emory! If you get lost, don’t worry. I was lost for my whole first week.",
+  "zh": "欢迎来埃默里！迷路也别慌，我刚来的时候，整整迷了一个星期。"
+ },
+ {
+  "id": "hello-03",
+  "tags": [
+   "greeting",
+   "student",
+   "do:laugh"
+  ],
+  "en": "Hello! Are you visiting, or did you also take a wrong turn on the way to class?",
+  "zh": "你好！你是来参观的，还是跟我一样，找教室走错路了？"
+ },
+ {
+  "id": "hello-04",
+  "tags": [
+   "greeting",
+   "student",
+   "study",
+   "do:shrug"
+  ],
+  "en": "Hi there. Yes, I really study here. No, I haven’t started the reading.",
+  "zh": "你好。对，我真是这儿的学生。至于书嘛，还没开始看。"
+ },
+ {
+  "id": "hello-05",
+  "tags": [
+   "greeting",
+   "student",
+   "study"
+  ],
+  "en": "Hey! Ask me anything, except what’s on my midterm.",
+  "zh": "嘿！随便问，只要别问我期中考什么。"
+ },
+ {
+  "id": "hello-06",
+  "tags": [
+   "greeting",
+   "student",
+   "do:laugh"
+  ],
+  "en": "Are you on a tour? My parents did one too. They took more photos of the squirrels than of me.",
+  "zh": "来参观的吧？我爸妈当年也来过，拍松鼠比拍我还多。"
+ },
+ {
+  "id": "hello-07",
+  "tags": [
+   "greeting",
+   "student"
+  ],
+  "en": "Nice to meet you. I transferred here, so I remember exactly what being new feels like.",
+  "zh": "很高兴认识你。我是转学来的，刚到一个地方是什么感觉，我最清楚。"
+ },
+ {
+  "id": "hello-08",
+  "tags": [
+   "greeting"
+  ],
+  "en": "Oh, hi! Sorry, I was miles away. What was that?",
+  "zh": "啊，你好！不好意思，刚才走神了，你说什么？"
+ },
+ {
+  "id": "hello-09",
+  "tags": [
+   "greeting",
+   "student",
+   "study"
+  ],
+  "en": "Hello! I’m a grad student. I know every quiet table on this campus, and I’m not even proud of it.",
+  "zh": "你好！我是研究生。全校哪张桌子清静，我都知道，说起来也不算什么光彩的事。"
+ },
+ {
+  "id": "hello-11",
+  "tags": [
+   "greeting",
+   "student"
+  ],
+  "en": "Hi! You picked a good person to ask. I walk everywhere because I’m bad at waiting for buses.",
+  "zh": "嗨！你问对人了。我等不了车，去哪儿都靠走。"
+ },
+ {
+  "id": "hello-12",
+  "tags": [
+   "greeting",
+   "faculty",
+   "do:laugh"
+  ],
+  "en": "Good to see a new face. You’re not here to ask for an extension, are you?",
+  "zh": "难得见到新面孔。你不是来找我申请晚交作业的吧？"
+ },
+ {
+  "id": "hello-13",
+  "tags": [
+   "greeting",
+   "staff"
+  ],
+  "en": "Hello there! If that map gives you trouble, just ask. I’ve been here longer than the map.",
+  "zh": "你好！要是看地图看晕了，问我就行，我在这儿的年头比那张地图还长。"
+ },
+ {
+  "id": "hello-14",
+  "tags": [
+   "greeting",
+   "visitor"
+  ],
+  "en": "Oh good, another visitor! I was starting to feel like the only one with a map.",
+  "zh": "太好了，你也是来参观的！我还以为全校就我一个人拿着地图呢。"
+ },
+ {
+  "id": "hello-15",
+  "tags": [
+   "greeting",
+   "student",
+   "day"
+  ],
+  "en": "Hi! I just came out of class and my head is full. An easy question would be perfect.",
+  "zh": "嗨！刚下课，脑子都塞满了。来个简单点的问题正好。"
+ },
+ {
+  "id": "hello-16",
+  "tags": [
+   "greeting",
+   "staff"
+  ],
+  "en": "Hello! You have that look. Everybody has it on their first day here. It goes away.",
+  "zh": "你好！你这个表情我熟，头一天来的人都这样。过两天就好了。"
+ },
+ {
+  "id": "hello-17",
+  "tags": [
+   "greeting",
+   "faculty"
+  ],
+  "en": "Hello! If you’ve come for my office hours, they’re tomorrow. If you’re just looking around, even better.",
+  "zh": "你好！要是来答疑的，那是明天。要是随便逛逛，那再好不过。"
+ },
+ {
+  "id": "hello-18",
+  "tags": [
+   "greeting",
+   "visitor"
+  ],
+  "en": "Hello! I’m only visiting too, so my answers are worth what you pay for them.",
+  "zh": "你好！我也是来参观的，所以我说的话，你听听就好。"
+ },
+ {
+  "id": "visit-03",
+  "tags": [
+   "greeting",
+   "visitor"
+  ],
+  "en": "Hello! I’ve been looking for the clock tower for ten minutes. It’s a tower. With a clock. How do I keep missing it?",
+  "zh": "你好！钟楼我找了十分钟了。那么大一座钟楼，我怎么就是看不见呢？"
+ },
+ {
+  "id": "morning-01",
+  "tags": [
+   "greeting",
+   "morning",
+   "student"
+  ],
+  "en": "Morning! My first class is early, and so far only one of my eyes is open.",
+  "zh": "早！第一节课太早了，我到现在只睁开了一只眼。"
+ },
+ {
+  "id": "morning-02",
+  "tags": [
+   "greeting",
+   "morning",
+   "place:quadrangle"
+  ],
+  "en": "Good morning. I like the Quad best now, before everyone else wakes up.",
+  "zh": "早上好。我最喜欢这会儿的中央方庭，大家都还没起床。"
+ },
+ {
+  "id": "morning-03",
+  "tags": [
+   "greeting",
+   "morning"
+  ],
+  "en": "Early bird, huh? Me too. You get to hear the actual birds.",
+  "zh": "你也起这么早？早起有早起的好处，能听见鸟叫。"
+ },
+ {
+  "id": "morning-04",
+  "tags": [
+   "greeting",
+   "morning",
+   "walk"
+  ],
+  "en": "Morning! I promised myself a run today. So far it’s a walk. I’m calling it a win.",
+  "zh": "早！本来说好今天晨跑，结果走成了散步。也算赢了。"
+ },
+ {
+  "id": "morning-05",
+  "tags": [
+   "greeting",
+   "morning"
+  ],
+  "en": "Good morning. If you hear somebody sprinting behind you, step aside. That person is late for lab.",
+  "zh": "早上好。要是听见身后有人狂奔，往旁边让一让，那是做实验要迟到了。"
+ },
+ {
+  "id": "morning-06",
+  "tags": [
+   "greeting",
+   "morning",
+   "staff"
+  ],
+  "en": "Good morning. Coffee first, then email, then the rest of the world. In that order.",
+  "zh": "早上好。先喝咖啡，再看邮件，然后才轮到全世界，顺序不能乱。"
+ },
+ {
+  "id": "morning-07",
+  "tags": [
+   "greeting",
+   "morning",
+   "faculty"
+  ],
+  "en": "Good morning! I come in early to get one quiet hour. So does everyone else, it turns out.",
+  "zh": "早上好！我特意早来，图一个钟头清静。结果发现，大家都是这么想的。"
+ },
+ {
+  "id": "noon-01",
+  "tags": [
+   "greeting",
+   "noon",
+   "food"
+  ],
+  "en": "Hi! I was just thinking about lunch. To be honest, I’m always just thinking about lunch.",
+  "zh": "嗨！我正想着午饭呢。说实话，我一天到晚都在想午饭。"
+ },
+ {
+  "id": "noon-02",
+  "tags": [
+   "greeting",
+   "noon",
+   "food"
+  ],
+  "en": "Hello! Noon is when everybody remembers that they skipped breakfast.",
+  "zh": "你好！一到中午，大家就都想起来，早饭忘了吃。"
+ },
+ {
+  "id": "noon-03",
+  "tags": [
+   "greeting",
+   "noon",
+   "student",
+   "study"
+  ],
+  "en": "Hi! I have forty minutes, one sandwich and half an essay. Wish me luck.",
+  "zh": "嗨！我还有四十分钟，一个三明治，半篇论文。祝我好运吧。"
+ },
+ {
+  "id": "noon-04",
+  "tags": [
+   "greeting",
+   "noon",
+   "staff",
+   "clear"
+  ],
+  "en": "Hello! I eat lunch outside whenever I can. My inbox will wait. It always does.",
+  "zh": "你好！天气好，我就在外面吃午饭。邮件又不会跑，回去它还在。"
+ },
+ {
+  "id": "afternoon-01",
+  "tags": [
+   "greeting",
+   "afternoon",
+   "student"
+  ],
+  "en": "Hi! My last class just ended and I have no plans. It feels amazing.",
+  "zh": "嗨！最后一节课刚下，接下来什么安排也没有。太舒服了。"
+ },
+ {
+  "id": "afternoon-02",
+  "tags": [
+   "greeting",
+   "afternoon",
+   "student",
+   "partly",
+   "quadrangle"
+  ],
+  "en": "Hi! I came out here to study. So far I’ve studied one squirrel and two clouds.",
+  "zh": "嗨！我是出来看书的。到现在为止，看了一只松鼠，两朵云。"
+ },
+ {
+  "id": "afternoon-03",
+  "tags": [
+   "greeting",
+   "afternoon",
+   "food"
+  ],
+  "en": "Hello! This is a strange hour. Too late for lunch, too early for dinner, perfect for coffee.",
+  "zh": "你好！这个点很尴尬，吃午饭太晚，吃晚饭太早，喝咖啡刚刚好。"
+ },
+ {
+  "id": "afternoon-04",
+  "tags": [
+   "greeting",
+   "afternoon",
+   "faculty",
+   "do:shrug"
+  ],
+  "en": "Hello! There’s a stack of papers on my desk, so naturally I’m out here looking at trees.",
+  "zh": "你好！办公室里一摞作业等着改，所以我当然是跑出来看树了。"
+ },
+ {
+  "id": "evening-02",
+  "tags": [
+   "greeting",
+   "evening",
+   "student",
+   "life"
+  ],
+  "en": "Hey! Dinner with friends, then the library. That’s the plan, anyway.",
+  "zh": "嘿！先和朋友吃晚饭，再去图书馆。计划是这么计划的。"
+ },
+ {
+  "id": "evening-03",
+  "tags": [
+   "greeting",
+   "evening"
+  ],
+  "en": "Good evening. It gets quieter around now, and you start to notice things. I like that.",
+  "zh": "晚上好。这个点人就少了，反而能注意到很多东西，我喜欢。"
+ },
+ {
+  "id": "evening-04",
+  "tags": [
+   "greeting",
+   "evening"
+  ],
+  "en": "Good evening! You’ve picked the nice part of the day. Everybody is done, or at least pretending.",
+  "zh": "晚上好！你挑了个好时候，这会儿大家都忙完了，至少装得像忙完了。"
+ },
+ {
+  "id": "night-01",
+  "tags": [
+   "greeting",
+   "night",
+   "student"
+  ],
+  "en": "Still out? Same here. My brain only starts working after dark.",
+  "zh": "还在外面？我也是。我的脑子，天黑了才开工。"
+ },
+ {
+  "id": "night-02",
+  "tags": [
+   "greeting",
+   "night",
+   "staff"
+  ],
+  "en": "Good evening. The lit paths are the best ones now, and a blue light means there’s a phone that goes straight to the campus police.",
+  "zh": "晚上好。这会儿最好走有灯的路。看见蓝灯，那就是紧急电话，按一下直接通校警。"
+ },
+ {
+  "id": "night-03",
+  "tags": [
+   "greeting",
+   "night",
+   "student",
+   "woodruff-library",
+   "candler-library"
+  ],
+  "en": "Hi. I’m on my way back from the library. Tonight the books won.",
+  "zh": "嗨。刚从图书馆出来。今晚这一局，书赢了。"
+ },
+ {
+  "id": "night-04",
+  "tags": [
+   "greeting",
+   "night",
+   "clear"
+  ],
+  "en": "Hi! Look up for a second. Not bad for a city sky, right?",
+  "zh": "嗨！抬头看一眼。城里能有这样的夜空，不错吧？"
+ },
+ {
+  "id": "night-05",
+  "tags": [
+   "greeting",
+   "night",
+   "staff"
+  ],
+  "en": "Hello. Long day. This quiet is my favorite part of it.",
+  "zh": "你好。忙了一整天，我最喜欢的就是现在，这么安静。"
+ },
+ {
+  "id": "clear-01",
+  "tags": [
+   "greeting",
+   "clear",
+   "day",
+   "student"
+  ],
+  "en": "Hi! Blue sky and one free hour. If anyone asks, I’m on the grass.",
+  "zh": "嗨！大晴天，正好有一个小时没课。有人找我的话，就说我在草地上。"
+ },
+ {
+  "id": "clear-02",
+  "tags": [
+   "greeting",
+   "clear",
+   "day",
+   "student",
+   "study"
+  ],
+  "en": "Hey! On a day like this even my statistics homework looks friendly. Almost.",
+  "zh": "嘿！这种天气，连统计作业都顺眼了。差那么一点点吧。"
+ },
+ {
+  "id": "partly-01",
+  "tags": [
+   "greeting",
+   "partly",
+   "day"
+  ],
+  "en": "Hi! That cloud looks like a duck. My friend says it’s a potato. It’s clearly a duck.",
+  "zh": "嗨！我说那朵云像鸭子，我朋友非说像土豆。明明就是鸭子。"
+ },
+ {
+  "id": "overcast-01",
+  "tags": [
+   "greeting",
+   "overcast",
+   "day"
+  ],
+  "en": "Hello! Clouds are good news for photos, by the way. No squinting.",
+  "zh": "你好！其实阴天拍照挺好，大家都不用眯着眼。"
+ },
+ {
+  "id": "overcast-02",
+  "tags": [
+   "greeting",
+   "overcast",
+   "do:shrug"
+  ],
+  "en": "Hi. It’s looked like rain for three hours. At this point I don’t believe it.",
+  "zh": "嗨。这天看着要下雨，看了三个小时了，我现在已经不信了。"
+ },
+ {
+  "id": "rain-01",
+  "tags": [
+   "greeting",
+   "rain",
+   "student"
+  ],
+  "en": "Hi! I own three umbrellas. On most rainy days, all three are at home.",
+  "zh": "嗨！我有三把伞。一到下雨天，通常三把都在宿舍。"
+ },
+ {
+  "id": "rain-02",
+  "tags": [
+   "greeting",
+   "rain",
+   "student"
+  ],
+  "en": "Hey! Either this stops soon, or we’re all late together.",
+  "zh": "嘿！要么雨马上停，要么大家一起迟到。"
+ },
+ {
+  "id": "rain-05",
+  "tags": [
+   "greeting",
+   "rain"
+  ],
+  "en": "Hello! My shoes gave up ten minutes ago. I’m still in a good mood, though.",
+  "zh": "你好！十分钟前，我的鞋就投降了。不过心情还行。"
+ },
+ {
+  "id": "storm-01",
+  "tags": [
+   "greeting",
+   "storm"
+  ],
+  "en": "Hello! Nobody should be out on an open lawn right now, me included. I’m on my way in.",
+  "zh": "你好！这种天谁都不该待在空地上，我也一样，这就往屋里走。"
+ },
+ {
+  "id": "storm-02",
+  "tags": [
+   "greeting",
+   "storm",
+   "student"
+  ],
+  "en": "Did you hear that? The sky is in a worse mood than my study group.",
+  "zh": "听见没有？老天爷的脾气，比我们学习小组还大。"
+ },
+ {
+  "id": "fog-01",
+  "tags": [
+   "greeting",
+   "fog",
+   "student",
+   "study",
+   "woodruff-library"
+  ],
+  "en": "Hi! If the fog swallows the library, I can’t study. Those are the rules.",
+  "zh": "嗨！要是雾把图书馆吞了，我就没法学习了。规矩就是这样。"
+ },
+ {
+  "id": "fog-02",
+  "tags": [
+   "greeting",
+   "fog"
+  ],
+  "en": "Oh, hi! It looks like the first scene of a mystery movie out here. I’m ready to find the first clue.",
+  "zh": "哎，你好！这雾，像悬疑片刚开场。我已经准备好发现第一条线索了。"
+ },
+ {
+  "id": "fog-03",
+  "tags": [
+   "greeting",
+   "fog"
+  ],
+  "en": "Hello! Careful at the crossings today. The drivers can’t see much either.",
+  "zh": "你好！今天过马路小心点，开车的人也看不清。"
+ },
+ {
+  "id": "snow-01",
+  "tags": [
+   "greeting",
+   "snow"
+  ],
+  "en": "Snow! In Atlanta! Please tell me you see it too.",
+  "zh": "下雪了！亚特兰大下雪了！你也看见了吧？"
+ },
+ {
+  "id": "snow-02",
+  "tags": [
+   "greeting",
+   "snow"
+  ],
+  "en": "Hello! We hardly ever get this, so nobody here is pretending to be calm.",
+  "zh": "你好！这儿难得下场雪，谁都别装淡定。"
+ },
+ {
+  "id": "snow-03",
+  "tags": [
+   "greeting",
+   "snow"
+  ],
+  "en": "Hi! I built a snowman the size of a coffee cup. I’m very proud of him.",
+  "zh": "嗨！我堆了个雪人，跟咖啡杯一样高，我特别骄傲。"
+ },
+ {
+  "id": "snow-04",
+  "tags": [
+   "greeting",
+   "snow"
+  ],
+  "en": "Hello! Walk like a penguin: short steps, hands out of your pockets. It works.",
+  "zh": "你好！学企鹅走路：步子小一点，手别插兜里。真的管用。"
+ },
+ {
+  "id": "spring-01",
+  "tags": [
+   "greeting",
+   "spring",
+   "do:laugh"
+  ],
+  "en": "Hi! Everything is in bloom, including my allergies.",
+  "zh": "嗨！花全开了，我的过敏也跟着来了。"
+ },
+ {
+  "id": "spring-03",
+  "tags": [
+   "greeting",
+   "spring",
+   "clear",
+   "day"
+  ],
+  "en": "Hello! A little sunshine, and suddenly everybody owns a hammock.",
+  "zh": "你好！天刚暖和一点，突然人人都有吊床了。"
+ },
+ {
+  "id": "spring-04",
+  "tags": [
+   "greeting",
+   "spring",
+   "faculty",
+   "day"
+  ],
+  "en": "Hello! Every spring I try teaching on the lawn. Every spring the birds win the discussion.",
+  "zh": "你好！每年春天，我都试着把课搬到草坪上。每年春天，讨论都是鸟赢。"
+ },
+ {
+  "id": "summer-01",
+  "tags": [
+   "greeting",
+   "summer",
+   "day"
+  ],
+  "en": "Welcome to summer in Atlanta. Drink some water. Then drink some more.",
+  "zh": "欢迎体验亚特兰大的夏天。先喝点水，再喝点水。"
+ },
+ {
+  "id": "summer-02",
+  "tags": [
+   "greeting",
+   "summer",
+   "clear",
+   "day"
+  ],
+  "en": "Hi! I only walk on the shady side of a path. It’s a whole strategy.",
+  "zh": "嗨！我走路专挑有树荫的一边，这可是有讲究的。"
+ },
+ {
+  "id": "summer-03",
+  "tags": [
+   "greeting",
+   "summer",
+   "student",
+   "life"
+  ],
+  "en": "Hello! At the end of summer the new students move in. For a few days, campus is mostly cardboard boxes.",
+  "zh": "你好！夏天快结束的时候，新生搬进来，那几天满校园都是纸箱子。"
+ },
+ {
+  "id": "autumn-01",
+  "tags": [
+   "greeting",
+   "autumn",
+   "day"
+  ],
+  "en": "Hi! Sweater in the morning, T-shirt by noon. That’s fall for you.",
+  "zh": "嗨！早上毛衣，中午短袖，秋天就是这么穿的。"
+ },
+ {
+  "id": "autumn-02",
+  "tags": [
+   "greeting",
+   "autumn"
+  ],
+  "en": "Hello! Yes, I step on the crunchy leaves on purpose. No shame.",
+  "zh": "你好！对，落叶我是故意踩的，咔嚓咔嚓的，一点儿不害臊。"
+ },
+ {
+  "id": "autumn-03",
+  "tags": [
+   "greeting",
+   "autumn",
+   "day"
+  ],
+  "en": "Hi! Fall turns everyone here into a photographer. Me included.",
+  "zh": "嗨！一到秋天，人人都成了摄影师，我也没躲过。"
+ },
+ {
+  "id": "winter-01",
+  "tags": [
+   "greeting",
+   "winter",
+   "walk"
+  ],
+  "en": "Brr, hello! I’m walking fast because it’s cold, not because I’m late. Okay, both.",
+  "zh": "嘶，你好！我走这么快是因为冷，不是因为迟到。好吧，都有。"
+ },
+ {
+  "id": "winter-04",
+  "tags": [
+   "greeting",
+   "winter",
+   "student"
+  ],
+  "en": "Hi! I own exactly one warm coat. In winter it’s my whole personality.",
+  "zh": "嗨！我就这么一件厚外套，一到冬天，别人全靠它认我。"
+ },
+ {
+  "id": "sit-01",
+  "tags": [
+   "greeting",
+   "sit"
+  ],
+  "en": "Hello. My feet hurt, so I’m watching the world go by for a while.",
+  "zh": "你好。脚走疼了，坐这儿看会儿人来人往。"
+ },
+ {
+  "id": "sit-02",
+  "tags": [
+   "greeting",
+   "sit",
+   "student",
+   "do:laugh"
+  ],
+  "en": "Hi! I sat down for five minutes. That was twenty minutes ago.",
+  "zh": "嗨！本来只打算坐五分钟，现在已经二十分钟了。"
+ },
+ {
+  "id": "lawn-01",
+  "tags": [
+   "greeting",
+   "lawn",
+   "day",
+   "student"
+  ],
+  "en": "Hey! I brought a book out here. It makes a very good pillow.",
+  "zh": "嘿！我带了本书出来，当枕头特别合适。"
+ },
+ {
+  "id": "lawn-02",
+  "tags": [
+   "greeting",
+   "lawn",
+   "day"
+  ],
+  "en": "Hi! Grass stains are a small price for this much sky.",
+  "zh": "嗨！裤子上沾点草算什么，头顶可是这么大一片天。"
+ },
+ {
+  "id": "phone-01",
+  "tags": [
+   "greeting",
+   "phone",
+   "student"
+  ],
+  "en": "Sorry, one second. My group says they’re on the way, so we have at least twenty minutes.",
+  "zh": "不好意思，等一下。组员都说“在路上了”，那起码还得二十分钟。"
+ },
+ {
+  "id": "phone-02",
+  "tags": [
+   "greeting",
+   "phone",
+   "student",
+   "food"
+  ],
+  "en": "One moment. My mom wants to know what I ate today, and she’ll want details.",
+  "zh": "稍等，我妈问我今天吃了什么，还得说具体点。"
+ },
+ {
+  "id": "group-01",
+  "tags": [
+   "greeting",
+   "group",
+   "food"
+  ],
+  "en": "Hi! We’re deciding where to eat. We’ve been deciding for half an hour.",
+  "zh": "嗨！我们在商量去哪儿吃，已经商量半个小时了。"
+ },
+ {
+  "id": "group-02",
+  "tags": [
+   "greeting",
+   "group",
+   "do:laugh"
+  ],
+  "en": "Oh, good timing! We were arguing about which of us is the funny one. It’s me.",
+  "zh": "哎，来得正好！我们在争谁最好玩。答案是我。"
+ },
+ {
+  "id": "group-03",
+  "tags": [
+   "greeting",
+   "group"
+  ],
+  "en": "Hi! Ask one of us, and you get all of us. We come as a set.",
+  "zh": "嗨！问一个等于问全组，我们是打包的。"
+ },
+ {
+  "id": "walk-01",
+  "tags": [
+   "greeting",
+   "walk",
+   "student"
+  ],
+  "en": "Hi! I’m running late, but I can be late and friendly. What do you need?",
+  "zh": "嗨！我要迟到了，不过迟到也不耽误帮个忙。你想问什么？"
+ },
+ {
+  "id": "woodruff-circle-01",
+  "tags": [
+   "greeting",
+   "place:woodruff-circle"
+  ],
+  "en": "Hi! My bus is two minutes away. It has been two minutes away for quite a while.",
+  "zh": "嗨！我等的车还有两分钟到。这个“两分钟”，已经好一会儿了。"
+ },
+ {
+  "id": "goizueta-01",
+  "tags": [
+   "greeting",
+   "place:goizueta-business-school",
+   "student",
+   "study"
+  ],
+  "en": "Hi! I’m presenting in ten minutes. If I look calm, the practice is working.",
+  "zh": "嗨！十分钟后要上台做演示。要是我看着挺镇定，说明没白练。"
+ },
+ {
+  "id": "schwartz-02",
+  "tags": [
+   "greeting",
+   "place:schwartz-center",
+   "student",
+   "evening"
+  ],
+  "en": "Hi! I have rehearsal in five minutes. If you hear one wrong note tonight, that’s me saying hello.",
+  "zh": "嗨！五分钟后排练。今晚要是听见一个错音，那是我在跟你打招呼。"
+ },
+ {
+  "id": "public-health-01",
+  "tags": [
+   "greeting",
+   "place:rollins-school-of-public-health",
+   "student",
+   "study"
+  ],
+  "en": "Hi! I study epidemics. So yes, I washed my hands.",
+  "zh": "你好！我是学流行病的。所以，对，我洗过手了。"
+ },
+ {
+  "id": "pais-01",
+  "tags": [
+   "greeting",
+   "place:pais",
+   "student",
+   "study"
+  ],
+  "en": "Hi! I study how memory works. I also locked myself out this morning.",
+  "zh": "你好！我研究的是记忆。今天早上出门，忘了带钥匙。"
+ },
+ {
+  "id": "bowden-hall-01",
+  "tags": [
+   "greeting",
+   "place:bowden-hall",
+   "student",
+   "study"
+  ],
+  "en": "Hi! History major. I can talk about any century except the one on tomorrow’s exam.",
+  "zh": "你好！我学历史的，哪个世纪都能聊，除了明天要考的那个。"
+ },
+ {
+  "id": "oxford-road-building-02",
+  "tags": [
+   "greeting",
+   "place:oxford-road-building",
+   "staff",
+   "day"
+  ],
+  "en": "Hello, and welcome! For most visitors the campus starts right here.",
+  "zh": "你好，欢迎！来参观的人，大多就从这儿开始走。"
+ },
+ {
+  "id": "depot-02",
+  "tags": [
+   "greeting",
+   "place:depot"
+  ],
+  "en": "Hi! If a train comes, hold that thought. Nobody can hear anything here then.",
+  "zh": "嗨！火车要是来了，话先存着，那会儿谁也听不见谁。"
+ },
+ {
+  "id": "hospital-01",
+  "tags": [
+   "greeting",
+   "place:emory-university-hospital"
+  ],
+  "en": "Hello. I keep my voice down around here. Some people inside are having a hard day.",
+  "zh": "你好。在这儿我习惯小声一点，里面有人今天很不容易。"
+ },
+ {
+  "id": "dooley-03",
+  "tags": [
+   "greeting",
+   "place:dooley-statue",
+   "day"
+  ],
+  "en": "Hi! Are you waiting for somebody? Half the people on this corner are.",
+  "zh": "嗨！你也在等人吗？这个路口，有一半的人都在等人。"
+ },
+ {
+  "id": "medicine-02",
+  "tags": [
+   "greeting",
+   "place:school-of-medicine",
+   "student",
+   "study"
+  ],
+  "en": "Hello! I learned the names of two hundred bones this month. I still forget people’s names.",
+  "zh": "你好！这个月我背了两百块骨头的名字。人名还是记不住。"
+ },
+ {
+  "id": "like-01",
+  "tags": [
+   "like",
+   "nature"
+  ],
+  "en": "Getting lost on purpose. The long way round usually has the better trees.",
+  "zh": "故意迷路。绕远的那条路，树往往更好看。"
+ },
+ {
+  "id": "like-02",
+  "tags": [
+   "like",
+   "nature",
+   "day",
+   "do:laugh"
+  ],
+  "en": "The squirrels. They walk around as if they paid tuition.",
+  "zh": "松鼠。一个个大摇大摆的，好像也交了学费。"
+ },
+ {
+  "id": "like-03",
+  "tags": [
+   "like",
+   "summer",
+   "day",
+   "nature"
+  ],
+  "en": "The shade. On a hot day I plan my whole route around the trees.",
+  "zh": "树荫。天一热，我走哪条路全听树的。"
+ },
+ {
+  "id": "like-04",
+  "tags": [
+   "like"
+  ],
+  "en": "The red roofs between the trees. I look up every single time.",
+  "zh": "树缝里露出来的红屋顶。每次看见，我都要抬头。"
+ },
+ {
+  "id": "like-05",
+  "tags": [
+   "like",
+   "student",
+   "life"
+  ],
+  "en": "You always run into somebody. I go out for one thing and come back with three conversations.",
+  "zh": "走到哪儿都能碰上熟人。本来只出来办一件事，结果聊了三回天。"
+ },
+ {
+  "id": "like-06",
+  "tags": [
+   "like",
+   "evening",
+   "day",
+   "clear",
+   "light"
+  ],
+  "en": "This hour, just before the sun goes. The marble turns from gray to pink to gold, and nobody charges for it.",
+  "zh": "就是现在，太阳快下山的时候。大理石从灰变粉，再变金，还不收门票。"
+ },
+ {
+  "id": "like-07",
+  "tags": [
+   "like"
+  ],
+  "en": "The benches. I keep a private ranking, and I take it very seriously.",
+  "zh": "长椅。我心里有个排行榜，非常严肃的那种。"
+ },
+ {
+  "id": "like-08",
+  "tags": [
+   "like",
+   "day",
+   "life"
+  ],
+  "en": "The few minutes between classes. Everybody is on the paths at once, and then suddenly it’s quiet again.",
+  "zh": "课间那几分钟。路上一下子全是人，然后突然又安静了。"
+ },
+ {
+  "id": "like-09",
+  "tags": [
+   "like",
+   "life"
+  ],
+  "en": "The people. Ask anybody one question, and you get an answer, a story and a recommendation for lunch.",
+  "zh": "这儿的人。你只问一句，人家回答完还要讲个故事，再推荐你中午吃什么。"
+ },
+ {
+  "id": "like-10",
+  "tags": [
+   "like",
+   "morning",
+   "clear"
+  ],
+  "en": "This hour. The air is fresh, the paths are empty, and the birds do all the talking.",
+  "zh": "这个钟点。空气新鲜，路上没人，话都让鸟说了。"
+ },
+ {
+  "id": "like-11",
+  "tags": [
+   "like",
+   "art"
+  ],
+  "en": "Some of the art here is furniture. You look at it for a while, and then you sit down on it.",
+  "zh": "这儿有些艺术品就是家具。看够了，坐上去就行。"
+ },
+ {
+  "id": "like-12",
+  "tags": [
+   "like",
+   "student",
+   "night",
+   "study"
+  ],
+  "en": "The library at night. Everybody is tired, and nobody admits it.",
+  "zh": "晚上的图书馆。人人都困，谁也不承认。"
+ },
+ {
+  "id": "like-13",
+  "tags": [
+   "like",
+   "rain"
+  ],
+  "en": "The sound of rain on the tile roofs. It’s even better when I’m under one.",
+  "zh": "雨打在瓦上的声音。要是人在屋檐底下，就更好听了。"
+ },
+ {
+  "id": "like-14",
+  "tags": [
+   "like",
+   "snow"
+  ],
+  "en": "Snow. Ask me on any other day and I’d say the sun. Not today.",
+  "zh": "雪。平时问我，我会说太阳，今天不一样。"
+ },
+ {
+  "id": "like-15",
+  "tags": [
+   "like",
+   "fog"
+  ],
+  "en": "Fog. You walk the same path twice, and it feels like two different places.",
+  "zh": "雾。同一条路走两遍，像是到了两个地方。"
+ },
+ {
+  "id": "like-16",
+  "tags": [
+   "like",
+   "autumn",
+   "nature"
+  ],
+  "en": "The leaves. I take the long way just to walk through them.",
+  "zh": "落叶。我专门绕远路，就为了踩着走。"
+ },
+ {
+  "id": "like-17",
+  "tags": [
+   "like",
+   "winter",
+   "day",
+   "nature"
+  ],
+  "en": "Bare trees, believe it or not. In winter you can finally see the buildings.",
+  "zh": "光秃秃的树。真的，叶子落光了，楼才看得清清楚楚。"
+ },
+ {
+  "id": "like-18",
+  "tags": [
+   "like",
+   "spring"
+  ],
+  "en": "The first warm week. Suddenly everybody is outside, and nobody can explain why the library is empty.",
+  "zh": "刚暖和起来的那个星期。人全跑到外面来了，图书馆怎么空了，谁也说不清。"
+ },
+ {
+  "id": "like-19",
+  "tags": [
+   "like",
+   "night"
+  ],
+  "en": "Walking back under the lamps. The whole place feels like a film set after everybody has gone.",
+  "zh": "夜里沿着路灯往回走。整个校园像收了工的片场。"
+ },
+ {
+  "id": "like-20",
+  "tags": [
+   "like",
+   "faculty",
+   "do:laugh"
+  ],
+  "en": "My students. Don’t tell them, or they’ll want it in a letter of recommendation.",
+  "zh": "我的学生。可别告诉他们，不然他们会让我写进推荐信里。"
+ },
+ {
+  "id": "like-21",
+  "tags": [
+   "like",
+   "staff"
+  ],
+  "en": "The first day of term, when everybody asks me the way. I know all the answers. That doesn’t happen to me anywhere else.",
+  "zh": "开学第一天。人人都来问我路，我样样答得上来，别的地方可没有这种待遇。"
+ },
+ {
+  "id": "like-22",
+  "tags": [
+   "like",
+   "visitor"
+  ],
+  "en": "So far? Every place that has shade and a bench.",
+  "zh": "到现在为止？有树荫又有椅子的地方，我都喜欢。"
+ },
+ {
+  "id": "like-23",
+  "tags": [
+   "like",
+   "visitor",
+   "nature"
+  ],
+  "en": "How green it is. I expected a campus, and I got a forest with lecture halls.",
+  "zh": "这么多树。我以为要看的是学校，结果是一片带教室的树林。"
+ },
+ {
+  "id": "like-24",
+  "tags": [
+   "like",
+   "food"
+  ],
+  "en": "Lunch. I always pick something I’ve never eaten. That’s how I found out that I love okra.",
+  "zh": "午饭。我专挑没吃过的点，就这么发现自己爱吃秋葵。"
+ },
+ {
+  "id": "like-25",
+  "tags": [
+   "like",
+   "student",
+   "study"
+  ],
+  "en": "When class is over and nobody wants to stop talking. It doesn’t happen every day. But it happens.",
+  "zh": "下课了，大家还在聊，谁也不想走。这种课不是天天有，可真有。"
+ },
+ {
+  "id": "like-26",
+  "tags": [
+   "like",
+   "overcast",
+   "day",
+   "light"
+  ],
+  "en": "Gray days. The marble looks best when the sun isn’t shouting at it.",
+  "zh": "阴天。没有大太阳晃眼，大理石反而更好看。"
+ },
+ {
+  "id": "like-27",
+  "tags": [
+   "like",
+   "student",
+   "do:laugh"
+  ],
+  "en": "Riding my bike downhill. Uphill, the bike and I don’t speak.",
+  "zh": "骑车下坡。上坡的时候，我和车谁也不理谁。"
+ },
+ {
+  "id": "quadrangle-03",
+  "tags": [
+   "like",
+   "place:quadrangle",
+   "student",
+   "day"
+  ],
+  "en": "Lying on the lawn with a book I’m not reading.",
+  "zh": "带本书躺在草坪上，一页也不看。"
+ },
+ {
+  "id": "quadrangle-04",
+  "tags": [
+   "like",
+   "place:quadrangle",
+   "student",
+   "day",
+   "life"
+  ],
+  "en": "There’s often a frisbee in the air over the Quad. You throw badly, nobody laughs, you throw again.",
+  "zh": "方庭上经常有人扔飞盘。扔歪了也没人笑话，捡回来再扔。"
+ },
+ {
+  "id": "rain-06",
+  "tags": [
+   "like",
+   "rain",
+   "day",
+   "place:quadrangle",
+   "light"
+  ],
+  "en": "When the marble gets wet, it turns darker, and all the stripes in the stone come out.",
+  "zh": "大理石淋了雨，颜色会变深，石头里的纹路一条一条全出来了。"
+ },
+ {
+  "id": "spring-02",
+  "tags": [
+   "like",
+   "spring",
+   "student",
+   "tradition",
+   "place:quadrangle"
+  ],
+  "en": "May, when the Quad fills with chairs for graduation. My grandma is already planning her outfit.",
+  "zh": "五月，方庭上摆满椅子，等着办毕业典礼。我奶奶现在就在想那天穿什么了。"
+ },
+ {
+  "id": "winter-02",
+  "tags": [
+   "like",
+   "winter",
+   "student",
+   "place:quadrangle"
+  ],
+  "en": "The fire pits by the Quad on cold evenings. Best homework spot I’ve ever failed to work at.",
+  "zh": "天冷的晚上，方庭边上的火盆。我每次都带着作业去，一个字也没写。"
+ },
+ {
+  "id": "snow-05",
+  "tags": [
+   "like",
+   "snow",
+   "place:quadrangle"
+  ],
+  "en": "The Quad in the snow. It’s perfectly quiet, and then somebody throws the first snowball.",
+  "zh": "下过雪的方庭。先是安安静静一大片白，接着总有人扔出第一个雪球。"
+ },
+ {
+  "id": "evening-01",
+  "tags": [
+   "like",
+   "evening",
+   "day",
+   "clear",
+   "place:quadrangle",
+   "light"
+  ],
+  "en": "The Quad when the sun gets low. The marble turns warm, and even I sit down for five minutes.",
+  "zh": "太阳低下去的时候，方庭的大理石就暖起来了，连我都会坐下来待五分钟。"
+ },
+ {
+  "id": "quadrangle-05",
+  "tags": [
+   "like",
+   "place:quadrangle",
+   "faculty",
+   "study",
+   "do:laugh"
+  ],
+  "en": "I held a seminar on the lawn once. We got through half of Plato and a whole bag of cherries.",
+  "zh": "有一回我把讨论课搬到草坪上。柏拉图讲了一半，樱桃吃了一整袋。"
+ },
+ {
+  "id": "candler-library-01",
+  "tags": [
+   "like",
+   "place:candler-library",
+   "student",
+   "study"
+  ],
+  "en": "The reading room in Candler Library. It’s so quiet that I’m scared to open a bag of chips.",
+  "zh": "坎德勒图书馆那间阅览室。太安静了，我连薯片都不敢拆。"
+ },
+ {
+  "id": "candler-library-02",
+  "tags": [
+   "like",
+   "place:candler-library",
+   "light"
+  ],
+  "en": "In fall and winter the sun goes down over the far end of the lawn. Just before that, Candler Library glows as if somebody had switched on a lamp inside.",
+  "zh": "秋冬两季，太阳正好从草坪那头落下去。快落山的时候，坎德勒图书馆暖得像里面点了盏灯。"
+ },
+ {
+  "id": "carlos-museum-01",
+  "tags": [
+   "like",
+   "place:carlos-museum",
+   "student"
+  ],
+  "en": "The museum. I came for one class assignment and stayed two hours.",
+  "zh": "博物馆。本来只是来完成一次作业，结果待了两个小时。"
+ },
+ {
+  "id": "carlos-museum-02",
+  "tags": [
+   "like",
+   "place:carlos-museum",
+   "student",
+   "study"
+  ],
+  "en": "My deadline feels small next to things that are four thousand years old. So I visit the museum a lot.",
+  "zh": "跟四千年前的东西一比，我的截止日期也不算什么了。所以我常往博物馆跑。"
+ },
+ {
+  "id": "carlos-hall-01",
+  "tags": [
+   "like",
+   "place:carlos-hall",
+   "student",
+   "study"
+  ],
+  "en": "Studying art history under the scales of justice. It keeps my footnotes honest.",
+  "zh": "在法院的天平底下学艺术史。写脚注的时候，我都格外老实。"
+ },
+ {
+  "id": "convocation-hall-01",
+  "tags": [
+   "like",
+   "place:convocation-hall",
+   "art"
+  ],
+  "en": "The tiny crosses under the roof of Convocation Hall. They’re so high up that most people walk past and never see them.",
+  "zh": "集会堂屋檐下的小十字架。刻在那么高的地方，大多数人天天路过，也没看见。"
+ },
+ {
+  "id": "administration-01",
+  "tags": [
+   "like",
+   "place:administration-building"
+  ],
+  "en": "The view from the front steps, straight down the lawn. I saw it on my first day, and it stuck with me.",
+  "zh": "站在行政楼门口，顺着草坪一眼望到头。我第一天来就看见了，到现在还记得。"
+ },
+ {
+  "id": "callaway-center-01",
+  "tags": [
+   "like",
+   "place:callaway-center",
+   "student",
+   "study"
+  ],
+  "en": "The Writing Center. Whatever your draft looks like, they’ve read worse. They’ve read mine.",
+  "zh": "写作中心。初稿写成什么样都别怕，更糟的他们也见过，比如我的。"
+ },
+ {
+  "id": "callaway-center-02",
+  "tags": [
+   "like",
+   "place:callaway-center",
+   "art"
+  ],
+  "en": "The big bronze shape behind the Callaway Center, leaning back on two stones as if it were taking a break. I feel understood.",
+  "zh": "卡拉韦中心后面那尊大铜雕，靠在两块石头上，像在歇口气。我特别懂它。"
+ },
+ {
+  "id": "white-hall-02",
+  "tags": [
+   "like",
+   "place:white-hall",
+   "student",
+   "study",
+   "do:laugh"
+  ],
+  "en": "The last row in the big lecture hall. Excellent view, terrible for my grades.",
+  "zh": "大讲堂的最后一排。视野极好，对成绩很不好。"
+ },
+ {
+  "id": "tower-one-01",
+  "tags": [
+   "like",
+   "place:tower-one",
+   "art"
+  ],
+  "en": "The block tower. I walked past it twice before somebody told me it’s art. Now I go around it on purpose.",
+  "zh": "那座砌块塔。我路过了两回，才有人告诉我是艺术品。现在我会特意绕着走一圈。"
+ },
+ {
+  "id": "bowden-hall-02",
+  "tags": [
+   "like",
+   "place:bowden-hall",
+   "faculty",
+   "study"
+  ],
+  "en": "Office hours. Students come in with a date and leave with a question.",
+  "zh": "答疑时间。学生带着一个年份进来，带着一个问题出去。"
+ },
+ {
+  "id": "cannon-chapel-01",
+  "tags": [
+   "like",
+   "place:cannon-chapel",
+   "art"
+  ],
+  "en": "The roof of the chapel. I’ve walked all the way around it, and no side looks like another.",
+  "zh": "礼拜堂的屋顶。我绕着走了一整圈，没有哪两面是一样的。"
+ },
+ {
+  "id": "theology-01",
+  "tags": [
+   "like",
+   "place:candler-school-of-theology",
+   "student"
+  ],
+  "en": "Telling people that the theology school is older than the university. It’s only one year, but I always mention it.",
+  "zh": "跟人说，我们神学院比大学还老。其实就老一年，可我逢人就讲。"
+ },
+ {
+  "id": "pitts-01",
+  "tags": [
+   "like",
+   "place:pitts-theology-library",
+   "student",
+   "study"
+  ],
+  "en": "The little gallery in the theology library. I go in to return a book, and I come out an expert on something I’d never heard of.",
+  "zh": "神学图书馆里那间小展厅。我本来只是去还书，出来就成了某样冷门学问的专家。"
+ },
+ {
+  "id": "math-science-01",
+  "tags": [
+   "like",
+   "place:math-and-science-center",
+   "student",
+   "study"
+  ],
+  "en": "Astronomy class in the planetarium. When the lights go down, staying awake is part of the exam.",
+  "zh": "天象厅里的天文课。灯一关，能不睡着就算过关。"
+ },
+ {
+  "id": "math-science-02",
+  "tags": [
+   "like",
+   "place:math-and-science-center",
+   "night",
+   "clear"
+  ],
+  "en": "The observatory on that roof. On clear nights I’m jealous of whoever is up there.",
+  "zh": "楼顶的天文台。天气好的晚上，我特别羡慕在上面的人。"
+ },
+ {
+  "id": "math-science-03",
+  "tags": [
+   "like",
+   "place:math-and-science-center",
+   "art"
+  ],
+  "en": "The bronze chair on the terrace, with trees growing out of its back. It has claws, so I say hello to it, to be safe.",
+  "zh": "露台上那把青铜椅子，椅背上长着树。它还有爪子，所以我路过都打个招呼，保险一点。"
+ },
+ {
+  "id": "gravity-01",
+  "tags": [
+   "like",
+   "place:gravity-monument",
+   "student",
+   "study"
+  ],
+  "en": "The gravity stone. It’s waiting for somebody to explain gravity, and I’m waiting for somebody to explain my problem set.",
+  "zh": "那块重力碑。它在等人弄明白重力，我在等人给我讲明白作业题。"
+ },
+ {
+  "id": "atwood-01",
+  "tags": [
+   "like",
+   "place:atwood-chemistry-center",
+   "student"
+  ],
+  "en": "The glass hall in the chemistry building. It took me a semester to find the right stairs, but the view on the way is nice.",
+  "zh": "化学楼的玻璃大厅。我花了一个学期才认清该走哪道楼梯，好在一路上风景不错。"
+ },
+ {
+  "id": "pais-02",
+  "tags": [
+   "like",
+   "place:pais",
+   "student",
+   "study"
+  ],
+  "en": "There’s a real brain scanner in the psychology building. I’ve seen a picture of my own brain. It looked busy.",
+  "zh": "心理学楼里有台真的脑部扫描仪。我看过自己大脑的照片，看着还挺忙。"
+ },
+ {
+  "id": "oxford-road-building-01",
+  "tags": [
+   "like",
+   "place:oxford-road-building",
+   "do:laugh"
+  ],
+  "en": "The bookstore. I went in for one notebook and came out with a sweatshirt.",
+  "zh": "书店。我进去只想买个本子，出来手里多了件卫衣。"
+ },
+ {
+  "id": "gate-01",
+  "tags": [
+   "like",
+   "place:haygood-hopkins-gate",
+   "student",
+   "tradition"
+  ],
+  "en": "The gate. We walked through it together when we were brand new, and I still remember who was next to me.",
+  "zh": "校门。刚入学的时候，大家一起从那儿走进来，旁边站的是谁，我现在还记得。"
+ },
+ {
+  "id": "emory-village-01",
+  "tags": [
+   "like",
+   "place:emory-village",
+   "student",
+   "food"
+  ],
+  "en": "The Village, when the dining hall and I need some space.",
+  "zh": "埃默里村。食堂吃腻了，就下来换换口味。"
+ },
+ {
+  "id": "glenn-memorial-01",
+  "tags": [
+   "like",
+   "place:glenn-memorial"
+  ],
+  "en": "The little amphitheater behind the church. Good for lunch, even better for doing nothing.",
+  "zh": "教堂后面的小露天剧场。吃午饭不错，发呆更好。"
+ },
+ {
+  "id": "glenn-memorial-02",
+  "tags": [
+   "like",
+   "place:glenn-memorial",
+   "art"
+  ],
+  "en": "The steel bench by the church. There’s a whole story cut into its back: animals, dancers, even a line of music.",
+  "zh": "教堂边上那张钢制长椅。椅背上镂空刻了一整个故事，有动物，有跳舞的人，还有一行乐谱。"
+ },
+ {
+  "id": "baker-woodland-01",
+  "tags": [
+   "like",
+   "place:baker-woodland",
+   "nature"
+  ],
+  "en": "The woods. Two minutes from the museum you’re between tall trees, and your phone gets very boring.",
+  "zh": "这片林子。从博物馆走两分钟，四周就全是大树，手机一下子就不好看了。"
+ },
+ {
+  "id": "rain-03",
+  "tags": [
+   "like",
+   "rain",
+   "place:baker-woodland",
+   "nature"
+  ],
+  "en": "The view from the bridge in the rain. The paths down in the woods get slippery, but from up there you only have to look.",
+  "zh": "下雨天站在桥上往下看。谷底的小路滑得很，桥上的人只管看就行。"
+ },
+ {
+  "id": "goizueta-02",
+  "tags": [
+   "like",
+   "place:goizueta-business-school",
+   "student",
+   "study"
+  ],
+  "en": "The steps on the green at the Business School. I practice my presentations there. Birds never ask follow-up questions.",
+  "zh": "商学院绿地上的那几级台阶。我在那儿练演讲，鸟从来不追问。"
+ },
+ {
+  "id": "rich-01",
+  "tags": [
+   "like",
+   "place:rich-memorial-building",
+   "do:laugh"
+  ],
+  "en": "That economists and dancers share one building. Everybody in there is working on balance.",
+  "zh": "学经济的和跳舞的共用一座楼。大家都在研究平衡。"
+ },
+ {
+  "id": "rich-02",
+  "tags": [
+   "like",
+   "place:rich-memorial-building",
+   "art"
+  ],
+  "en": "The long marble bench at the edge of the woods. It’s art, and it’s also a very good place to read.",
+  "zh": "林子边上那条长长的大理石椅子。既是艺术品，也是看书的好座位。"
+ },
+ {
+  "id": "schwartz-01",
+  "tags": [
+   "like",
+   "place:schwartz-center"
+  ],
+  "en": "The low notes of the big organ. You feel them in your feet before you hear them.",
+  "zh": "那架大管风琴的低音。耳朵还没听见，脚底先感觉到了。"
+ },
+ {
+  "id": "gambrell-01",
+  "tags": [
+   "like",
+   "place:gambrell-hall",
+   "student",
+   "study"
+  ],
+  "en": "Arguing. Ask a law student anything, and the answer is “it depends.”",
+  "zh": "跟人争论。你问法学院的学生什么，答案都是“看情况”。"
+ },
+ {
+  "id": "clifton-halls-01",
+  "tags": [
+   "like",
+   "place:clifton-road-halls",
+   "student",
+   "life"
+  ],
+  "en": "My window on Clifton Road. Every morning it shows me buses, coffee cups and people in scrubs.",
+  "zh": "我那扇朝着克利夫顿路的窗户。每天早上看出去，全是校车、咖啡杯和穿刷手服的医生护士。"
+ },
+ {
+  "id": "woodruff-library-01",
+  "tags": [
+   "like",
+   "place:woodruff-library",
+   "student",
+   "study"
+  ],
+  "en": "A desk high up in the stacks. Ten floors of books, and I keep rereading the same page.",
+  "zh": "书库高层的一张桌子。十层楼的书，我翻来覆去看的，还是那一页。"
+ },
+ {
+  "id": "woodruff-library-02",
+  "tags": [
+   "like",
+   "place:woodruff-library",
+   "student"
+  ],
+  "en": "My favorite floor in the library. I’m not telling you which one, or it won’t be quiet anymore.",
+  "zh": "图书馆里我最喜欢的那一层。是几楼就不说了，说出去就不清静了。"
+ },
+ {
+  "id": "rose-library-01",
+  "tags": [
+   "like",
+   "place:woodruff-library",
+   "student",
+   "study"
+  ],
+  "en": "The rare books at the top of the library. Some are from the thirteenth century, and I feel bad about returning mine a day late.",
+  "zh": "图书馆顶上的珍本。最老的是十三世纪的，我呢，还书晚一天都心虚。"
+ },
+ {
+  "id": "directors-chair-01",
+  "tags": [
+   "like",
+   "place:woodruff-library",
+   "art"
+  ],
+  "en": "The Director’s Chair behind the library. The back says sit, see, understand, act. Best advice I’ve had all year.",
+  "zh": "图书馆后面那把《导演椅》。椅背上写着：坐下，看见，明白，行动。这是我今年听过最好的建议。"
+ },
+ {
+  "id": "cox-hall-01",
+  "tags": [
+   "like",
+   "place:cox-hall",
+   "student",
+   "do:laugh"
+  ],
+  "en": "The clock tower. Four of us said “meet me there” today, and we still couldn’t find each other.",
+  "zh": "钟楼。今天我们四个人都说“钟楼下见”，结果还是没碰上。"
+ },
+ {
+  "id": "cox-hall-02",
+  "tags": [
+   "like",
+   "place:cox-hall",
+   "noon",
+   "food"
+  ],
+  "en": "The food market. If the line looks long, I walk one lap around the building and try again. Science.",
+  "zh": "美食广场。队伍太长的话，我就绕着楼走一圈再回来看。这是经验。"
+ },
+ {
+  "id": "cox-hall-03",
+  "tags": [
+   "place:cox-hall",
+   "fog",
+   "student"
+  ],
+  "en": "One morning the fog was so thick that the tower just stopped halfway up. I was late for class, and nobody could prove it.",
+  "zh": "有天早上雾特别大，钟楼只剩下半截。那天我上课迟到，谁也拿不出证据。"
+ },
+ {
+  "id": "dooley-01",
+  "tags": [
+   "like",
+   "place:dooley-statue",
+   "tradition"
+  ],
+  "en": "Dooley. He’s a skeleton, he’s older than all of us, and he dresses better too.",
+  "zh": "杜利。一副骨头架子，比我们谁都老，也比我们谁都会穿。"
+ },
+ {
+  "id": "dooley-04",
+  "tags": [
+   "like",
+   "place:dooley-statue",
+   "tradition",
+   "student"
+  ],
+  "en": "Dooley never forgets a face. He hasn’t got one of his own, so he pays attention.",
+  "zh": "杜利见过的脸从来不忘。他自己没有，所以看得特别仔细。"
+ },
+ {
+  "id": "dooley-02",
+  "tags": [
+   "like",
+   "place:dooley-statue",
+   "student",
+   "life"
+  ],
+  "en": "Wednesday afternoons in term, when the clubs put up their tables. I stop for one sticker and leave with three new hobbies.",
+  "zh": "学期里的星期三下午，社团都来摆摊。我本来只想拿张贴纸，走的时候多了三个爱好。"
+ },
+ {
+  "id": "whisper-chair-01",
+  "tags": [
+   "like",
+   "place:whisper-chair",
+   "art",
+   "do:laugh"
+  ],
+  "en": "The Whisper Chair. So far I’ve heard two secrets and one shopping list.",
+  "zh": "《耳语椅》。到现在为止，我听过两个秘密，还有一张购物清单。"
+ },
+ {
+  "id": "student-center-02",
+  "tags": [
+   "like",
+   "place:emory-student-center",
+   "life"
+  ],
+  "en": "The big stairs at the Student Center. Sit there long enough, and half the campus walks by.",
+  "zh": "学生中心的大台阶。坐得够久，半个学校的人都会从眼前走过去。"
+ },
+ {
+  "id": "student-center-03",
+  "tags": [
+   "like",
+   "place:emory-student-center",
+   "student",
+   "food"
+  ],
+  "en": "Weekend breakfast in the dining hall. Nobody says a word before the second coffee.",
+  "zh": "周末食堂的早饭。喝完第二杯咖啡之前，谁也不说话。"
+ },
+ {
+  "id": "amuc-01",
+  "tags": [
+   "like",
+   "place:alumni-memorial-university-center",
+   "student",
+   "life"
+  ],
+  "en": "Our club meetings in the AMUC. We have seven members and very strong opinions.",
+  "zh": "我们社团在老学生中心开会。一共七个人，意见倒有七十条。"
+ },
+ {
+  "id": "mcdonough-field-01",
+  "tags": [
+   "like",
+   "place:mcdonough-field",
+   "student",
+   "life"
+  ],
+  "en": "Our intramural team. We haven’t won yet, but people talk about our warm-up.",
+  "zh": "我们那支校内联赛的队。到现在还没赢过，不过热身做得特别标准。"
+ },
+ {
+  "id": "woodpec-01",
+  "tags": [
+   "like",
+   "place:woodruff-pe-center",
+   "student"
+  ],
+  "en": "The climbing wall in the gym. My arms disagree.",
+  "zh": "体育馆的攀岩墙。不过，我的胳膊有不同意见。"
+ },
+ {
+  "id": "woodpec-02",
+  "tags": [
+   "like",
+   "place:woodruff-pe-center",
+   "art"
+  ],
+  "en": "The two bronze basketball players by the gym. She’s the one who scores.",
+  "zh": "体育馆门口那两个打篮球的铜像。投进球的，是女生那位。"
+ },
+ {
+  "id": "dobbs-hall-01",
+  "tags": [
+   "place:dobbs-hall",
+   "student",
+   "life"
+  ],
+  "en": "Dobbs Hall is more than a hundred years old. I keep wondering who had my room first.",
+  "zh": "多布斯宿舍楼一百多岁了。我老在想，我那间屋最早住的是谁。"
+ },
+ {
+  "id": "alabama-hall-02",
+  "tags": [
+   "like",
+   "place:alabama-hall",
+   "art"
+  ],
+  "en": "The stone chairs under the trees. They’re art, and you’re allowed to sit on them. My favorite kind.",
+  "zh": "树底下那几把石头椅子。是艺术品，还可以随便坐。我最喜欢这种。"
+ },
+ {
+  "id": "alabama-hall-03",
+  "tags": [
+   "place:alabama-hall",
+   "student",
+   "winter",
+   "life"
+  ],
+  "en": "I call my parents from the stone chairs. Granite gets really cold, so in winter those are short calls.",
+  "zh": "我给爸妈打电话，就坐在那几把石头椅子上。花岗岩一到冬天冰得要命，所以冬天的电话都特别短。"
+ },
+ {
+  "id": "wagner-01",
+  "tags": [
+   "like",
+   "place:wagner-quadrangle",
+   "student",
+   "life"
+  ],
+  "en": "The lawn between the halls. I learned every name on my floor out there, and I still mix up two of them.",
+  "zh": "宿舍楼中间的草坪。同层的名字，我都是在那儿背下来的，到现在还会叫错两个。"
+ },
+ {
+  "id": "eagle-row-01",
+  "tags": [
+   "place:eagle-row",
+   "tradition"
+  ],
+  "en": "The mascot is Swoop, an eagle. He got his name in 1984. His first costume came from a costume shop and looked more like a chicken.",
+  "zh": "吉祥物是雄鹰Swoop，1984年才有这个名字。第一套行头是从戏服店买的，看着更像一只鸡。"
+ },
+ {
+  "id": "depot-01",
+  "tags": [
+   "like",
+   "place:depot",
+   "food"
+  ],
+  "en": "Coffee at the old station. When a train goes by, everybody stops talking at the same time.",
+  "zh": "老车站的咖啡。火车一过，所有人一起闭嘴。"
+ },
+ {
+  "id": "medicine-01",
+  "tags": [
+   "like",
+   "place:school-of-medicine",
+   "student"
+  ],
+  "en": "The fountain by the medical school. After a long day in the lab I listen to it for five minutes, and I’m a person again.",
+  "zh": "医学院门前的喷泉。在实验室待了一整天，出来听上五分钟，就又活过来了。"
+ },
+ {
+  "id": "hospital-02",
+  "tags": [
+   "like",
+   "place:emory-university-hospital"
+  ],
+  "en": "The people who work in the hospital. They walk fast, and they still hold the door for you.",
+  "zh": "在医院上班的人。一个个脚下生风，还是会给你扶着门。"
+ },
+ {
+  "id": "winship-01",
+  "tags": [
+   "like",
+   "place:winship-cancer-institute"
+  ],
+  "en": "The small garden at Winship. People go there to catch their breath, so I lower my voice when I walk by.",
+  "zh": "温希普楼边的小花园。大家去那儿歇口气，我路过的时候都会放低声音。"
+ },
+ {
+  "id": "woodruff-circle-02",
+  "tags": [
+   "like",
+   "place:woodruff-circle"
+  ],
+  "en": "Getting on a bus without looking for my wallet. The shuttles here are free.",
+  "zh": "上车不用掏钱包。这儿的校车是免费的。"
+ },
+ {
+  "id": "public-health-02",
+  "tags": [
+   "like",
+   "place:rollins-school-of-public-health",
+   "student"
+  ],
+  "en": "Everybody in my program washes their hands. You have no idea how relaxing that is.",
+  "zh": "我们专业人人都好好洗手。你不知道，这有多让人放心。"
+ },
+ {
+  "id": "nursing-01",
+  "tags": [
+   "like",
+   "place:school-of-nursing",
+   "student",
+   "study",
+   "do:laugh"
+  ],
+  "en": "Practicing. I’ve taken my roommate’s blood pressure so often this week that she hides her arms.",
+  "zh": "练手。这星期量血压练得太多，室友看见我就把胳膊藏起来。"
+ },
+ {
+  "id": "hsrb-01",
+  "tags": [
+   "like",
+   "place:health-sciences-research-buildings",
+   "nature"
+  ],
+  "en": "The plant wall in the new research building. I can’t keep one cactus alive.",
+  "zh": "新研究楼里那面植物墙。我呢，连一盆仙人掌都养不活。"
+ },
+ {
+  "id": "waterhub-01",
+  "tags": [
+   "like",
+   "place:waterhub",
+   "nature"
+  ],
+  "en": "The WaterHub. It works like a swamp, only prettier.",
+  "zh": "水循环中心。原理跟沼泽一样，就是好看多了。"
+ },
+ {
+  "id": "lullwater-01",
+  "tags": [
+   "like",
+   "place:lullwater-entrance",
+   "day",
+   "nature"
+  ],
+  "en": "The lake in Lullwater. The turtles sit on the logs in a row, as if they’d bought tickets.",
+  "zh": "勒尔沃特的那个湖。乌龟在木头上趴成一排，像买了票来的。"
+ },
+ {
+  "id": "ridge-01",
+  "tags": [
+   "like",
+   "place:the-ridge",
+   "student",
+   "life"
+  ],
+  "en": "Living this close. When I forget my lunch at home, there’s still hope.",
+  "zh": "住得近。午饭忘在家里，还来得及回去拿。"
+ },
+ {
+  "id": "what-quadrangle-1",
+  "tags": [
+   "what",
+   "place:quadrangle"
+  ],
+  "en": "The Quad, the heart of campus. An architect from Pittsburgh planned it in 1915. The hills reminded him of Tuscany, and that’s why the roofs are red.",
+  "zh": "中央方庭，校园的正中心。1915年，匹兹堡来的建筑师一看这些山坡，就想起了意大利的托斯卡纳，红屋顶就是这么来的。"
+ },
+ {
+  "id": "what-quadrangle-2",
+  "tags": [
+   "what",
+   "place:quadrangle"
+  ],
+  "en": "Look closely at the old walls. Many of those blocks were scrap from a quarry yard: pink and gray Georgia marble, fitted together like a puzzle.",
+  "zh": "凑近看那些老墙：粉的灰的，都是佐治亚的大理石，好多原来是采石场的边角料，像拼图一样拼起来的。"
+ },
+ {
+  "id": "what-quadrangle-3",
+  "tags": [
+   "what",
+   "place:quadrangle"
+  ],
+  "en": "Every May about 14,000 chairs go up on the lawn for Commencement. The rest of the year it belongs to books, hammocks and naps.",
+  "zh": "每年五月，草坪上会摆出大约一万四千把椅子，办毕业典礼。平时嘛，归看书的、挂吊床的和打盹的。"
+ },
+ {
+  "id": "what-candler-library-1",
+  "tags": [
+   "what",
+   "place:candler-library"
+  ],
+  "en": "Candler Library, opened in 1926. The reading room upstairs is said to be the quietest place to study on campus.",
+  "zh": "坎德勒图书馆，1926年启用。都说楼上那间阅览室，是全校自习最安静的地方。"
+ },
+ {
+  "id": "what-candler-library-2",
+  "tags": [
+   "what",
+   "place:candler-library"
+  ],
+  "en": "In 1955 they needed space and cut the big reading room into two floors. It took almost fifty years until it got its height back.",
+  "zh": "1955年地方不够用，大阅览室被隔成了上下两层。过了将近五十年，它才恢复原来的高度。"
+ },
+ {
+  "id": "what-candler-library-3",
+  "tags": [
+   "what",
+   "place:candler-library"
+  ],
+  "en": "In 1998 somebody found Alexander the Great in the attic: a whole plaster frieze of him. Now it runs around the old lobby again.",
+  "zh": "1998年，有人在阁楼里找到了亚历山大大帝，是一整圈石膏浮雕。现在它又回到老门厅的墙上了。"
+ },
+ {
+  "id": "what-carlos-museum-1",
+  "tags": [
+   "what",
+   "place:carlos-museum"
+  ],
+  "en": "The Carlos Museum, Emory’s art museum. Egypt, Greece, Rome, Africa, the Americas, South Asia: about thirty thousand things in the collection.",
+  "zh": "卡洛斯博物馆，埃默里的艺术博物馆。从埃及、希腊、罗马，到非洲、美洲和南亚，馆藏大约三万件。"
+ },
+ {
+  "id": "what-carlos-museum-2",
+  "tags": [
+   "what",
+   "place:carlos-museum"
+  ],
+  "en": "One of its mummies is more than four thousand years old. The building is from 1993, and it closed the last gap around the Quad.",
+  "zh": "馆藏里有一具木乃伊，四千多岁了。楼倒很年轻，1993年才建成，补上了方庭的最后一个缺口。"
+ },
+ {
+  "id": "what-carlos-hall-1",
+  "tags": [
+   "what",
+   "place:carlos-hall"
+  ],
+  "en": "Carlos Hall, from 1916. It was the law school for more than fifty years, and the scales of justice are still up there under the roof.",
+  "zh": "卡洛斯楼，1916年建的。这里当过五十多年法学院，屋檐下到现在还刻着象征公正的天平。"
+ },
+ {
+  "id": "what-carlos-hall-2",
+  "tags": [
+   "what",
+   "place:carlos-hall"
+  ],
+  "en": "Then art history moved in, and nobody touched the carvings. The windows are worth a look too: long, thin honeycombs.",
+  "zh": "后来艺术史系搬了进来，那些雕刻谁也没去动。窗户也值得看看，像拉长了的蜂窝。"
+ },
+ {
+  "id": "what-convocation-hall-1",
+  "tags": [
+   "what",
+   "place:convocation-hall"
+  ],
+  "en": "Convocation Hall. In 1916 it was the first building to open on the Quad. It was made for the theology school, and there are small crosses under the roof.",
+  "zh": "集会堂。1916年，它是方庭上第一座启用的楼。当年是给神学院盖的，屋檐下刻着小小的十字架。"
+ },
+ {
+  "id": "what-convocation-hall-2",
+  "tags": [
+   "what",
+   "place:convocation-hall"
+  ],
+  "en": "The library, the post office and a museum all lived in there at some point. Today the president of the university has the office.",
+  "zh": "图书馆、邮局、博物馆，都在里面待过。现在，校长在这儿办公。"
+ },
+ {
+  "id": "what-callaway-center-1",
+  "tags": [
+   "what",
+   "place:callaway-center"
+  ],
+  "en": "The Callaway Center. In 1919 the front half was Physics, with Chemistry right behind it. Now it’s full of poems, religions and languages.",
+  "zh": "卡拉韦中心。1919年，前半座是物理楼，后面紧挨着化学楼。现在里面教的是诗歌、宗教和各种语言。"
+ },
+ {
+  "id": "what-callaway-center-2",
+  "tags": [
+   "what",
+   "place:callaway-center"
+  ],
+  "en": "The two were joined in 1993. No more explosions, officially.",
+  "zh": "1993年，两座楼连成了一座。按规定，不会再爆炸了。"
+ },
+ {
+  "id": "what-bowden-hall-1",
+  "tags": [
+   "what",
+   "place:bowden-hall"
+  ],
+  "en": "Bowden Hall, history and philosophy. Henry Bowden led Emory’s case against a law that kept private colleges segregated, and in 1962 he won.",
+  "zh": "鲍登楼，历史系和哲学系都在这里。当年有条法律逼着私立大学搞种族隔离，亨利·鲍登带头替埃默里打官司，1962年赢了。"
+ },
+ {
+  "id": "what-white-hall-1",
+  "tags": [
+   "what",
+   "place:white-hall"
+  ],
+  "en": "White Hall. No, it isn’t white. It’s named after Goodrich White, who started here as a student and ended up as president.",
+  "zh": "怀特楼（White Hall）。对，它一点儿也不白。它纪念的是古德里奇·怀特，他在这儿从学生一路做到了校长。"
+ },
+ {
+  "id": "what-white-hall-2",
+  "tags": [
+   "what",
+   "place:white-hall"
+  ],
+  "en": "It’s bare concrete from 1977, right next to all that marble. Many undergraduate classes are in there.",
+  "zh": "旁边全是大理石，就它是清水混凝土，1977年建的。本科生的课，好多都在里面上。"
+ },
+ {
+  "id": "what-administration-1",
+  "tags": [
+   "what",
+   "place:administration-building"
+  ],
+  "en": "The Administration Building. This end of the Quad stood open for almost forty years, until they closed it in the 1950s.",
+  "zh": "行政楼。方庭这一头敞了将近四十年，到1950年代才用这座楼合上。"
+ },
+ {
+  "id": "what-tower-one-1",
+  "tags": [
+   "what",
+   "place:tower-one"
+  ],
+  "en": "Tower One, by Sol LeWitt. Concrete blocks, nothing else. He walked the campus himself to help choose the spot.",
+  "zh": "索尔·勒维特的《一号塔》，就是混凝土砌块，没有别的。放在哪儿，是他在校园里走了一圈才定的。"
+ },
+ {
+  "id": "what-cannon-chapel-1",
+  "tags": [
+   "what",
+   "place:cannon-chapel"
+  ],
+  "en": "Cannon Chapel, from 1981, by Paul Rudolph. His father was one of the first graduates of the theology school here, so it must have felt a bit like coming home.",
+  "zh": "坎农礼拜堂，1981年启用，保罗·鲁道夫设计的。他父亲是这儿神学院最早的毕业生之一，所以对他来说，大概有点像回家。"
+ },
+ {
+  "id": "what-cannon-chapel-2",
+  "tags": [
+   "what",
+   "place:cannon-chapel"
+  ],
+  "en": "More than twenty religious and philosophical groups share it. That’s why there are no permanent symbols inside, and even the seats can move.",
+  "zh": "二十多个宗教和哲学团体轮流用它，所以里面没有固定的宗教标志，连椅子都是可以搬动的。"
+ },
+ {
+  "id": "what-theology-1",
+  "tags": [
+   "what",
+   "place:candler-school-of-theology"
+  ],
+  "en": "The School of Theology. It’s a year older than the university: it opened in 1914, and the charter came in 1915.",
+  "zh": "神学院，比埃默里大学还大一岁：1914年就开学了，大学1915年才拿到特许状。"
+ },
+ {
+  "id": "what-theology-2",
+  "tags": [
+   "what",
+   "place:candler-school-of-theology"
+  ],
+  "en": "The Center for Ethics is in the same building, and a glass atrium leads over to the theology library.",
+  "zh": "伦理中心也在这座楼里。穿过玻璃中庭，就是神学图书馆。"
+ },
+ {
+  "id": "what-pitts-1",
+  "tags": [
+   "what",
+   "place:pitts-theology-library"
+  ],
+  "en": "The Pitts Theology Library. In the 1970s Emory bought more than two hundred thousand books for it at once, from a seminary in Hartford.",
+  "zh": "皮茨神学图书馆。1970年代，埃默里从哈特福德的一所神学院，一口气给它买了二十多万册书。"
+ },
+ {
+  "id": "what-oxford-road-1",
+  "tags": [
+   "what",
+   "place:oxford-road-building"
+  ],
+  "en": "The Oxford Road Building. Campus tours start on the third floor, at the admission office, and there’s a bookstore with three floors of its own.",
+  "zh": "牛津路大楼。校园导览从三楼的招生办公室出发，书店自己也占了三层，楼里还有咖啡店。"
+ },
+ {
+  "id": "what-oxford-road-2",
+  "tags": [
+   "what",
+   "place:oxford-road-building"
+  ],
+  "en": "In the bookstore it’s books at the bottom, textbooks in the middle and sweatshirts at the top. I always end up at the top.",
+  "zh": "书店底层是一般的书，中间是教材，顶层是卫衣。我每次走着走着，就到顶层了。"
+ },
+ {
+  "id": "what-gate-1",
+  "tags": [
+   "what",
+   "place:haygood-hopkins-gate"
+  ],
+  "en": "The Haygood-Hopkins Gate, from 1937. Two pillars for two presidents of the old college. One of them left to become the first president of Georgia Tech.",
+  "zh": "海古德–霍普金斯校门，1937年建的。两根柱子纪念老学院的两位院长，其中一位后来去当了佐治亚理工的首任校长。"
+ },
+ {
+  "id": "what-gate-2",
+  "tags": [
+   "what",
+   "place:haygood-hopkins-gate"
+  ],
+  "en": "The iron arch has had bad luck: trucks hit it twice in 1947 and once more in 1971.",
+  "zh": "上头那道铁拱运气不好：1947年被卡车撞了两回，1971年又挨了一回。"
+ },
+ {
+  "id": "what-gate-3",
+  "tags": [
+   "what",
+   "place:haygood-hopkins-gate"
+  ],
+  "en": "Every August the new students walk through it together. It’s called the Gate Crossing, and from then on you belong here.",
+  "zh": "每年八月，新生一起走过这道门，叫“过门礼”（Gate Crossing）。从那一刻起，你就是这儿的人了。"
+ },
+ {
+  "id": "what-village-1",
+  "tags": [
+   "what",
+   "place:emory-village"
+  ],
+  "en": "Emory Village. The streetcar from Atlanta used to end near here, and people simply called this corner The Stores.",
+  "zh": "埃默里村。从前，亚特兰大的有轨电车就在这附近到终点，那时候大家管这个街角叫“那几家店”（The Stores）。"
+ },
+ {
+  "id": "what-village-2",
+  "tags": [
+   "what",
+   "place:emory-village",
+   "art"
+  ],
+  "en": "The white sculpture in the fountain is made of old streetcar rails. Workers dug them up when the streets were rebuilt.",
+  "zh": "喷泉里那座白色雕塑，是用旧电车轨做的。修路的时候，工人从地底下挖出来一大堆。"
+ },
+ {
+  "id": "what-glenn-1",
+  "tags": [
+   "what",
+   "place:glenn-memorial"
+  ],
+  "en": "Glenn Memorial, a Methodist church from 1931. It has about 1,200 seats, so the university also uses it for concerts and ceremonies.",
+  "zh": "格伦纪念教堂，1931年的卫理公会教堂。里面大约有一千二百个座位，所以学校也在这儿办音乐会和典礼。"
+ },
+ {
+  "id": "what-glenn-2",
+  "tags": [
+   "what",
+   "place:glenn-memorial"
+  ],
+  "en": "Behind it is a small outdoor theater. In 1949 they held a graduation there, the Vice President gave the speech, and it was on television.",
+  "zh": "后面有个小露天剧场。1949年的毕业典礼就在那儿办的，副总统来致辞，还上了电视。"
+ },
+ {
+  "id": "what-baker-1",
+  "tags": [
+   "what",
+   "place:baker-woodland"
+  ],
+  "en": "Baker Woodland. A biology professor, Woolford Baker, kept defending it against building plans. That’s why there’s still a forest here.",
+  "zh": "贝克林地。生物学教授伍尔福德·贝克一次次拦下在这儿盖楼的计划，这片林子才留了下来。"
+ },
+ {
+  "id": "what-baker-2",
+  "tags": [
+   "what",
+   "place:baker-woodland"
+  ],
+  "en": "In the 1920s this was a garden with an outdoor theater, and students graduated down there. Later it was left to grow wild.",
+  "zh": "1920年代，这里是座花园，还有露天剧场，毕业典礼就在谷底办。后来没人管，树就长回来了。"
+ },
+ {
+  "id": "what-msc-1",
+  "tags": [
+   "what",
+   "place:math-and-science-center"
+  ],
+  "en": "The Math and Science Center: physics, mathematics and environmental sciences. There’s a planetarium inside and an observatory on the roof.",
+  "zh": "数学与科学中心，物理、数学和环境科学都在里面。楼里有天象厅，楼顶还有天文台。"
+ },
+ {
+  "id": "what-gravity-1",
+  "tags": [
+   "what",
+   "place:gravity-monument"
+  ],
+  "en": "The Gravity Monument, from 1962. It’s waiting for the day when science knows what gravity is and how to control it.",
+  "zh": "“重力”纪念碑，1962年立的。它在等一个日子：科学终于弄明白重力是什么，又该怎么驾驭它。"
+ },
+ {
+  "id": "what-gravity-2",
+  "tags": [
+   "what",
+   "place:gravity-monument"
+  ],
+  "en": "In 1999 they put it in storage, next to hay bales and old tires. Graduates wrote letters until it came back.",
+  "zh": "1999年它被搬进仓库，跟干草捆和旧轮胎放在一起。校友们纷纷写信，才把它要了回来。"
+ },
+ {
+  "id": "what-atwood-1",
+  "tags": [
+   "what",
+   "place:atwood-chemistry-center"
+  ],
+  "en": "The Atwood Chemistry Center. The old half, from 1974, looked so much like a fortress that students called the lecture hall “the bunker.”",
+  "zh": "阿特伍德化学中心。1974年的老楼像座堡垒，学生干脆管里面的大教室叫“地堡”。"
+ },
+ {
+  "id": "what-atwood-2",
+  "tags": [
+   "what",
+   "place:atwood-chemistry-center"
+  ],
+  "en": "In 2015 the dry moat around it became a glass atrium. So some of the outside walls are inside now.",
+  "zh": "2015年，楼外那圈旱壕改成了玻璃中庭。所以有些外墙，现在跑到屋里去了。"
+ },
+ {
+  "id": "what-pais-1",
+  "tags": [
+   "what",
+   "place:pais"
+  ],
+  "en": "PAIS, the psychology building, from 2009. It has its own brain scanner, and a lab that reads DNA from bones thousands of years old.",
+  "zh": "PAIS，心理学系的楼，2009年建成。里面有自己的脑部扫描仪，还有实验室专门研究几千年前的古DNA。"
+ },
+ {
+  "id": "what-goizueta-1",
+  "tags": [
+   "what",
+   "place:goizueta-business-school"
+  ],
+  "en": "The Goizueta Business School, two buildings with a small green in the middle. Inside stands a real trading post from Wall Street.",
+  "zh": "戈伊苏埃塔商学院，两座楼中间夹着一小片绿地。楼里还摆着一座真正的交易台，是从华尔街搬来的。"
+ },
+ {
+  "id": "what-rich-1",
+  "tags": [
+   "what",
+   "place:rich-memorial-building"
+  ],
+  "en": "The Rich Building, from 1947, in memory of three brothers who started a department store in Atlanta. Today it’s for economics and dance.",
+  "zh": "里奇纪念楼，1947年建的，纪念在亚特兰大开百货公司的三兄弟。现在归经济系，还有跳舞的。"
+ },
+ {
+  "id": "what-schwartz-1",
+  "tags": [
+   "what",
+   "place:schwartz-center"
+  ],
+  "en": "The Schwartz Center, for music, theater and dance. The concert hall has about 800 seats and an organ with 3,605 pipes.",
+  "zh": "施瓦茨表演艺术中心，音乐、戏剧、舞蹈都在这儿。音乐厅大约有八百个座位，管风琴有3605根音管。"
+ },
+ {
+  "id": "what-schwartz-2",
+  "tags": [
+   "what",
+   "place:schwartz-center",
+   "art"
+  ],
+  "en": "When it opened in 2003, 37 chairs by different artists appeared all over campus. A few of them are still out there.",
+  "zh": "2003年开幕的时候，校园里到处冒出艺术家做的椅子，一共37件。有几件到现在还在。"
+ },
+ {
+  "id": "what-gambrell-1",
+  "tags": [
+   "what",
+   "place:gambrell-hall"
+  ],
+  "en": "Gambrell Hall, the law school. It moved here from the Quad in 1972 and left its scales of justice behind, up on the old building.",
+  "zh": "甘布雷尔楼，法学院所在地。1972年从方庭搬过来的，屋檐下那架天平没带走，还留在老楼上。"
+ },
+ {
+  "id": "what-woodruff-library-1",
+  "tags": [
+   "what",
+   "place:woodruff-library"
+  ],
+  "en": "Woodruff Library, ten floors of concrete from 1969 with about three million books. The rare ones live at the top, in the Rose Library.",
+  "zh": "伍德拉夫图书馆，1969年的十层混凝土高楼，藏书大约三百万册。最珍贵的那些住在顶上，叫罗斯图书馆。"
+ },
+ {
+  "id": "what-woodruff-library-2",
+  "tags": [
+   "what",
+   "place:woodruff-library"
+  ],
+  "en": "The bronze man by the door is Robert Woodruff. He and his brother gave Emory 105 million dollars, so you’ll meet that name a lot.",
+  "zh": "门口那位铜人就是罗伯特·伍德拉夫。他和弟弟给埃默里捐了1.05亿美元，所以这个名字，你会常常碰到。"
+ },
+ {
+  "id": "what-cox-hall-1",
+  "tags": [
+   "what",
+   "place:cox-hall"
+  ],
+  "en": "Cox Hall, the one with the clock tower. There’s a food market on the ground floor, and when people say “meet me at the clock tower,” they mean here.",
+  "zh": "考克斯楼，带钟楼的就是它。一楼是美食广场；有人说“钟楼下见”，指的就是这儿。"
+ },
+ {
+  "id": "what-cox-hall-2",
+  "tags": [
+   "what",
+   "place:cox-hall"
+  ],
+  "en": "The tower looks old, but it isn’t. The building is from 1960, and the tower only came in the nineties.",
+  "zh": "钟楼看着老，其实不老：楼是1960年的，塔是1990年代才加的。"
+ },
+ {
+  "id": "what-dooley-1",
+  "tags": [
+   "what",
+   "place:dooley-statue"
+  ],
+  "en": "Dooley, Emory’s unofficial mascot: a skeleton from a biology classroom. In 1899 the school paper gave him a gossip column, and he has had opinions ever since.",
+  "zh": "杜利，埃默里的非官方吉祥物，本来是生物教室里的一具骷髅。1899年，校报给他开了个八卦专栏，从此他意见就没断过。"
+ },
+ {
+  "id": "what-dooley-2",
+  "tags": [
+   "what",
+   "place:dooley-statue"
+  ],
+  "en": "Every spring he walks around campus for Dooley’s Week, with bodyguards. He never says a word himself. They speak for him.",
+  "zh": "每年春天的“杜利周”，他会带着保镖在校园里走动。他自己从不开口，话都由保镖替他说。"
+ },
+ {
+  "id": "what-dooley-3",
+  "tags": [
+   "what",
+   "place:dooley-statue"
+  ],
+  "en": "From 1967 to 1982 there were no classes on Wednesdays. The free day is gone, but on Wednesday afternoons in term the clubs still meet here.",
+  "zh": "1967年到1982年，星期三是不上课的。后来假没了，热闹留了下来：学期里的星期三下午，社团还会来这儿摆摊。"
+ },
+ {
+  "id": "what-whisper-chair-1",
+  "tags": [
+   "what",
+   "place:whisper-chair"
+  ],
+  "en": "The Whisper Chair. Talk softly into the funnel at one end, and somebody at the other end hears you through the pipe.",
+  "zh": "《耳语椅》。对着这头的喇叭口轻声说话，声音顺着管子，就传到那头的人耳朵里。"
+ },
+ {
+  "id": "what-student-center-1",
+  "tags": [
+   "what",
+   "place:emory-student-center"
+  ],
+  "en": "The Student Center, from 2019. Half of it is underground, and the biggest dining hall on campus is in there.",
+  "zh": "学生中心，2019年启用，有一半藏在地下。全校最大的食堂就在里面。"
+ },
+ {
+  "id": "what-student-center-2",
+  "tags": [
+   "what",
+   "place:emory-student-center"
+  ],
+  "en": "It gets part of its heating and cooling from wells 400 feet deep. They’re hidden under the playing field next door.",
+  "zh": "它的冷暖有一部分靠地热井，约120米深，就藏在隔壁球场的草皮底下。"
+ },
+ {
+  "id": "what-amuc-1",
+  "tags": [
+   "what",
+   "place:alumni-memorial-university-center"
+  ],
+  "en": "The AMUC, the old student center. For about thirty years a bigger building was wrapped around it, and now it stands on its own again.",
+  "zh": "校友纪念大学中心，以前的学生中心。有三十来年，它整个包在另一座大楼里，现在又露出来了。"
+ },
+ {
+  "id": "what-amuc-2",
+  "tags": [
+   "what",
+   "place:alumni-memorial-university-center"
+  ],
+  "en": "It remembers the people from Emory who died in war. Inside are meeting rooms, a cinema and a small theater.",
+  "zh": "它纪念的是在战争中牺牲的埃默里人。里面有会议室、一间影院和一个小剧场。"
+ },
+ {
+  "id": "what-mcdonough-1",
+  "tags": [
+   "what",
+   "place:mcdonough-field"
+  ],
+  "en": "McDonough Field. On most days it’s for intramural games, and when there’s a big concert, that thing at the end is the stage.",
+  "zh": "麦克多诺球场。平时是校内联赛的场地，开大型演唱会的时候，一头那个台子就是舞台。"
+ },
+ {
+  "id": "what-woodpec-1",
+  "tags": [
+   "what",
+   "place:woodruff-pe-center"
+  ],
+  "en": "The WoodPEC, the gym. The full name is the George W. Woodruff Physical Education Center, but nobody has the breath for that.",
+  "zh": "WoodPEC，就是体育馆。全名是乔治·W·伍德拉夫体育中心，不过谁也没那么长一口气。"
+ },
+ {
+  "id": "what-woodpec-2",
+  "tags": [
+   "what",
+   "place:woodruff-pe-center",
+   "tradition"
+  ],
+  "en": "Soon after they arrive, the first-year halls come here to out-sing each other. It’s called Songfest, and it has been going since 1984.",
+  "zh": "每年刚开学，新生宿舍楼就来这儿比赛唱歌，叫“歌咏节”（Songfest），从1984年一直办到现在。"
+ },
+ {
+  "id": "what-dobbs-hall-1",
+  "tags": [
+   "what",
+   "place:dobbs-hall"
+  ],
+  "en": "Dobbs Hall, the first residence hall on this campus. They began to build it in 1916, and first-year students still live there.",
+  "zh": "多布斯宿舍楼，这个校园的第一座宿舍。1916年开建，到现在住的还是大一新生。"
+ },
+ {
+  "id": "what-alabama-hall-1",
+  "tags": [
+   "what",
+   "place:alabama-hall"
+  ],
+  "en": "Alabama Hall. Yes, in Georgia. Methodists from Alabama raised much of the money for it in 1919, so they got the name.",
+  "zh": "亚拉巴马宿舍楼。对，这儿是佐治亚。1919年盖楼的钱，多半是亚拉巴马的卫理公会筹来的，楼名就归了他们。"
+ },
+ {
+  "id": "what-clifton-halls-1",
+  "tags": [
+   "what",
+   "place:clifton-road-halls"
+  ],
+  "en": "Harris Hall and the Complex. Harris opened in 1929 for nursing students. It was the first residence hall for women on this campus.",
+  "zh": "哈里斯楼和Complex宿舍群。哈里斯楼1929年启用，住的是护理专业的学生，是这个校园第一座女生宿舍。"
+ },
+ {
+  "id": "what-wagner-1",
+  "tags": [
+   "what",
+   "place:wagner-quadrangle"
+  ],
+  "en": "The Wagner Quad. The residence halls around it went up between 2007 and 2014, and many students spend their first years here.",
+  "zh": "瓦格纳方庭。四周的宿舍楼是2007年到2014年盖的，好多学生头两年就住在这儿。"
+ },
+ {
+  "id": "what-eagle-row-1",
+  "tags": [
+   "what",
+   "place:eagle-row"
+  ],
+  "en": "Eagle Row, with the fraternity houses and Sorority Village. The eagles in the name are Emory’s teams.",
+  "zh": "雄鹰街，有兄弟会会所，也有姐妹会村。街名里的“雄鹰”，说的是埃默里的校队。"
+ },
+ {
+  "id": "what-depot-1",
+  "tags": [
+   "what",
+   "place:depot"
+  ],
+  "en": "The Depot, a train station from 1916. You could get on a train here and get off in New York.",
+  "zh": "老火车站，1916年建的。当年在这儿上车，可以一路坐到纽约。"
+ },
+ {
+  "id": "what-depot-2",
+  "tags": [
+   "what",
+   "place:depot"
+  ],
+  "en": "In the 1940s the stationmaster had a cat named Tom who opened the door himself. He stood up, held the knob between his paws and turned it.",
+  "zh": "1940年代，站长养了只猫叫汤姆，会自己开门：站起来，两只前爪抱住门把手，一拧就开。"
+ },
+ {
+  "id": "what-depot-3",
+  "tags": [
+   "what",
+   "place:depot"
+  ],
+  "en": "The last passengers left in 1969. Today the station sells coffee, and the trains go by without stopping.",
+  "zh": "1969年送走了最后一批乘客。现在车站里卖咖啡，火车照样从门口过，只是不停了。"
+ },
+ {
+  "id": "what-medicine-1",
+  "tags": [
+   "what",
+   "place:school-of-medicine"
+  ],
+  "en": "The School of Medicine. The two old halls are from 1917, patched together from leftover marble because that was the cheap way.",
+  "zh": "医学院。那两座老楼是1917年的，用剩下的大理石拼成，因为当年这样最省钱。"
+ },
+ {
+  "id": "what-medicine-2",
+  "tags": [
+   "what",
+   "place:school-of-medicine"
+  ],
+  "en": "The building between them is from 2007. Copying the patchwork would have cost too much, so it’s white and gray with a pink edge.",
+  "zh": "中间那座是2007年的。照着老墙去拼，如今反倒太贵，所以新楼只用白灰两色，镶了一道粉边。"
+ },
+ {
+  "id": "what-hospital-1",
+  "tags": [
+   "what",
+   "place:emory-university-hospital"
+  ],
+  "en": "Emory University Hospital. It has been on this campus since 1922, and it works day and night.",
+  "zh": "埃默里大学医院。1922年就搬到校园里来了，白天黑夜都不停。"
+ },
+ {
+  "id": "what-hospital-2",
+  "tags": [
+   "what",
+   "place:emory-university-hospital"
+  ],
+  "en": "In 2014 it was the first hospital in the United States to treat a patient with Ebola. It cared for four people, and all of them survived.",
+  "zh": "2014年，全美第一个收治埃博拉病人的就是这里。前后四个人，全都好了。"
+ },
+ {
+  "id": "what-winship-1",
+  "tags": [
+   "what",
+   "place:winship-cancer-institute"
+  ],
+  "en": "The Winship Cancer Institute. Robert Woodruff paid for its beginnings in 1937 and named it after his grandfather, who had died of cancer.",
+  "zh": "温希普癌症研究所。1937年，罗伯特·伍德拉夫出钱创办的，用的是外祖父的名字，老人家就是得癌症去世的。"
+ },
+ {
+  "id": "what-woodruff-circle-1",
+  "tags": [
+   "what",
+   "place:woodruff-circle"
+  ],
+  "en": "Woodruff Circle. Most of the free shuttles stop here, and you don’t need an ID to get on.",
+  "zh": "伍德拉夫环岛。大部分免费校车都停这儿，上车不用证件。"
+ },
+ {
+  "id": "what-rollins-1",
+  "tags": [
+   "what",
+   "place:rollins-school-of-public-health"
+  ],
+  "en": "The Rollins School of Public Health. People here study how diseases spread and how whole communities stay healthy.",
+  "zh": "罗林斯公共卫生学院。这里研究的是疾病怎么传播，又怎样让一整座城市的人都健健康康。"
+ },
+ {
+  "id": "what-nursing-1",
+  "tags": [
+   "what",
+   "place:school-of-nursing"
+  ],
+  "en": "The School of Nursing. Emory has trained nurses since 1905. This building is from 2001.",
+  "zh": "护理学院。埃默里从1905年起就培养护士，这座楼是2001年启用的。"
+ },
+ {
+  "id": "what-hsrb-1",
+  "tags": [
+   "what",
+   "place:health-sciences-research-buildings"
+  ],
+  "en": "The Health Sciences Research Buildings, from 2013 and 2023. The new one has a wall of living plants inside, five stories high.",
+  "zh": "健康科学研究大楼，一座是2013年的，一座是2023年的。新的那座里有一面植物墙，五层楼那么高。"
+ },
+ {
+  "id": "what-waterhub-1",
+  "tags": [
+   "what",
+   "place:waterhub"
+  ],
+  "en": "The WaterHub. It looks like a greenhouse, but it cleans wastewater from campus, much the way a swamp does.",
+  "zh": "水循环中心。看着像温室，其实是净化校园污水的，用的是沼泽的办法。"
+ },
+ {
+  "id": "what-waterhub-2",
+  "tags": [
+   "what",
+   "place:waterhub"
+  ],
+  "en": "The clean water goes back to heat and cool the buildings and to flush the toilets. It can cover nearly forty percent of what the campus uses.",
+  "zh": "净化后的水再送回去，给楼里供暖制冷，还有冲厕所，能顶上校园用水量的将近四成。"
+ },
+ {
+  "id": "what-lullwater-1",
+  "tags": [
+   "what",
+   "place:lullwater-entrance"
+  ],
+  "en": "The way into Lullwater: 154 acres of woods, meadow and a lake. It belongs to Emory, and it’s open while it’s light.",
+  "zh": "勒尔沃特自然保护区的入口。里面有树林、草地，还有个湖，都是埃默里的，天亮着就能进。"
+ },
+ {
+  "id": "what-lullwater-2",
+  "tags": [
+   "what",
+   "place:lullwater-entrance"
+  ],
+  "en": "There’s a big old house in there, from 1925. The presidents of the university have lived in it since 1963, so people leave that corner in peace.",
+  "zh": "里面有座1925年的大宅子，历任校长都住那儿，所以大家不去打扰那一块。"
+ },
+ {
+  "id": "what-ridge-1",
+  "tags": [
+   "what",
+   "place:the-ridge"
+  ],
+  "en": "The Ridge, apartments for graduate students. The first part opened in 2024, and the second is going up next to it.",
+  "zh": "山脊公寓，研究生住的。一期2024年启用，旁边的二期还在盖。"
+ },
+ {
+  "id": "study-01",
+  "tags": [
+   "study",
+   "student"
+  ],
+  "en": "Better, since somebody told me to go to office hours. The professors are much friendlier than their slides.",
+  "zh": "自从有人劝我答疑时间去找老师，就好多了。老师可比课件和气。"
+ },
+ {
+  "id": "study-02",
+  "tags": [
+   "study",
+   "student"
+  ],
+  "en": "Busy. I’m learning three languages, and right now I can’t find a word in any of them.",
+  "zh": "挺忙的。我在学三门语言，这会儿一个词也想不起来。"
+ },
+ {
+  "id": "study-03",
+  "tags": [
+   "study",
+   "student",
+   "life"
+  ],
+  "en": "I changed my major twice, and nobody was shocked. Now I have the strangest list of electives.",
+  "zh": "我换过两次专业，也没人大惊小怪。现在我攒了一堆稀奇古怪的选修课。"
+ },
+ {
+  "id": "study-04",
+  "tags": [
+   "study",
+   "student",
+   "food",
+   "do:laugh"
+  ],
+  "en": "A lot of group projects. I’m always in charge of snacks, which is the most important part.",
+  "zh": "小组作业特别多。我总是负责带零食，全组就我责任最重。"
+ },
+ {
+  "id": "study-09",
+  "tags": [
+   "study",
+   "student"
+  ],
+  "en": "Smaller than I expected. I was afraid of huge lecture halls, and now my professor knows my dog’s name.",
+  "zh": "比我想的小。我本来最怕几百人的大课，结果现在老师连我家狗叫什么都知道。"
+ },
+ {
+  "id": "study-10",
+  "tags": [
+   "student",
+   "nature"
+  ],
+  "en": "Hilly. After a month you know every shortcut, and your legs know every slope.",
+  "zh": "坡多。走上一个月，哪儿能抄近路，心里全有数，腿也全有数。"
+ },
+ {
+  "id": "hello-10",
+  "tags": [
+   "student",
+   "life"
+  ],
+  "en": "I came from the other side of the world with two suitcases. One was mostly snacks. The snacks are gone, and I’m still here.",
+  "zh": "我从地球另一头过来，带了两个箱子，一个基本上是零食。零食早吃完了，我还在。"
+ },
+ {
+  "id": "life-01",
+  "tags": [
+   "life",
+   "student"
+  ],
+  "en": "I joined four clubs in my first week. I still go to two of them. I’m told that’s a good average.",
+  "zh": "刚来那个星期，我报了四个社团，现在常去的有两个。听说这个比例算不错了。"
+ },
+ {
+  "id": "life-02",
+  "tags": [
+   "life",
+   "student"
+  ],
+  "en": "My roommate and I agree on everything except the thermostat. So, pretty good.",
+  "zh": "我和室友什么都聊得来，就是空调温度谈不拢。总的来说，挺好的。"
+ },
+ {
+  "id": "life-03",
+  "tags": [
+   "life",
+   "student"
+  ],
+  "en": "You walk a lot. I call my mom between classes, and by now she knows the campus better than I do.",
+  "zh": "得走不少路。我课间边走边给我妈打电话，现在她对校园比我还熟。"
+ },
+ {
+  "id": "tradition-02",
+  "tags": [
+   "tradition",
+   "student"
+  ],
+  "en": "Loud, at first. Right after we moved in there was Songfest, one hall against the other. I lost my voice and made ten friends.",
+  "zh": "刚来的时候特别吵。搬进来没几天就是歌咏节，宿舍楼之间比赛唱歌。我喊哑了嗓子，交了十个朋友。"
+ },
+ {
+  "id": "study-11",
+  "tags": [
+   "study",
+   "student",
+   "night"
+  ],
+  "en": "Ask me again after finals. Right now it’s coffee, hope and a very long reading list.",
+  "zh": "期末以后再问我吧。眼下就是咖啡、希望，还有一张特别长的书单。"
+ },
+ {
+  "id": "study-05",
+  "tags": [
+   "study",
+   "faculty"
+  ],
+  "en": "Students keep apologizing for simple questions. Those are my favorite ones.",
+  "zh": "学生老是为问题太简单道歉，其实我最喜欢的就是简单问题。"
+ },
+ {
+  "id": "study-06",
+  "tags": [
+   "study",
+   "faculty"
+  ],
+  "en": "I’ve taught the same course for years, and students still ask things I never thought of.",
+  "zh": "同一门课教了好多年，学生还是能问出我从没想过的问题。"
+ },
+ {
+  "id": "study-07",
+  "tags": [
+   "study",
+   "faculty",
+   "do:laugh"
+  ],
+  "en": "Never boring. I said the papers would be graded by Friday. I never said which Friday.",
+  "zh": "从来不无聊。我说过星期五之前改完作业，至于是哪个星期五，我可没说。"
+ },
+ {
+  "id": "study-08",
+  "tags": [
+   "study",
+   "faculty"
+  ],
+  "en": "My best ideas come on the walk to class. I forget them on the stairs.",
+  "zh": "去上课的路上灵感最多，一上楼梯就全忘了。"
+ },
+ {
+  "id": "study-12",
+  "tags": [
+   "study",
+   "faculty"
+  ],
+  "en": "In August I teach them. By November they’re teaching me.",
+  "zh": "八月是我教他们，到了十一月，就成了他们教我。"
+ },
+ {
+  "id": "life-04",
+  "tags": [
+   "life",
+   "staff"
+  ],
+  "en": "I know which doors are really open. After twenty years, that’s a superpower.",
+  "zh": "哪扇门真的开着，我心里有数。干了二十年，这也算一门绝技。"
+ },
+ {
+  "id": "life-05",
+  "tags": [
+   "life",
+   "staff",
+   "nature"
+  ],
+  "en": "I’ve worked here so long that I remember some of these trees as sticks.",
+  "zh": "我在这儿待得够久了，有些树刚种下的时候就是根棍子，我都记得。"
+ },
+ {
+  "id": "way-09",
+  "tags": [
+   "staff"
+  ],
+  "en": "People ask me the way ten times a day. I still enjoy it.",
+  "zh": "一天总有十来个人跟我问路，我一点也不烦。"
+ },
+ {
+  "id": "summer-04",
+  "tags": [
+   "staff",
+   "life"
+  ],
+  "en": "The days when new students move in are my marathon. I point at parking lots, find lost keys and comfort a few parents.",
+  "zh": "新生搬进来那几天，对我就是一场马拉松：指挥停车，找钥匙，还得安慰舍不得走的家长。"
+ },
+ {
+  "id": "life-06",
+  "tags": [
+   "staff",
+   "do:shrug"
+  ],
+  "en": "No two days are the same. Except the coffee. The coffee is always the same.",
+  "zh": "没有哪两天是一样的，除了咖啡。咖啡每天都一个味儿。"
+ },
+ {
+  "id": "visit-01",
+  "tags": [
+   "visitor",
+   "day"
+  ],
+  "en": "My daughter is on the campus tour. I promised not to embarrass her, so I’m over here.",
+  "zh": "我女儿在跟校园导览。我答应过不给她丢人，所以离得远远的。"
+ },
+ {
+  "id": "visit-02",
+  "tags": [
+   "visitor",
+   "day"
+  ],
+  "en": "I came to see one building. Ninety photos later, I’m still here.",
+  "zh": "本来只想看一座楼，结果拍了九十张照片，人还没走。"
+ },
+ {
+  "id": "visit-04",
+  "tags": [
+   "visitor",
+   "tradition"
+  ],
+  "en": "I graduated a long time ago and wanted to see if it’s still here. Some buildings are new, but the marble hasn’t changed.",
+  "zh": "我毕业好多年了，回来看看它还在不在。有些楼没见过，大理石倒还是老样子。"
+ },
+ {
+  "id": "visit-05",
+  "tags": [
+   "visitor",
+   "life"
+  ],
+  "en": "My son. He says he’ll call every week. I’ll believe it when the phone rings.",
+  "zh": "送儿子来的。他说每个星期都打电话回家，等电话真响了，我再信。"
+ },
+ {
+  "id": "visit-06",
+  "tags": [
+   "visitor"
+  ],
+  "en": "Curiosity, and good shoes. Somebody told me to wear good shoes for this. Thank you, somebody.",
+  "zh": "好奇，外加一双好鞋。来之前有人劝我穿双好走的，不管是谁说的，谢谢你。"
+ },
+ {
+  "id": "visit-07",
+  "tags": [
+   "visitor",
+   "food"
+  ],
+  "en": "We drove six hours to see the campus, and the first thing we looked for was lunch.",
+  "zh": "我们开了六个小时的车来看学校，到了以后，第一件事是找饭吃。"
+ },
+ {
+  "id": "visit-08",
+  "tags": [
+   "visitor",
+   "life"
+  ],
+  "en": "My grandmother trained as a nurse here. I wanted to see where she got so good at telling people what to do.",
+  "zh": "我奶奶当年在这儿学的护理。我想来看看，她那套管人的本事是从哪儿学的。"
+ },
+ {
+  "id": "story-quadrangle-1",
+  "tags": [
+   "place:quadrangle",
+   "tradition"
+  ],
+  "en": "In 2006 a film crew turned up at the real Commencement and shot a scene for Into the Wild. The graduates had no idea that they would be in a movie.",
+  "zh": "2006年的毕业典礼上来了个剧组，拍了《荒野生存》里的一场戏。那天的毕业生事先都不知道，自己要上电影。"
+ },
+ {
+  "id": "story-quadrangle-2",
+  "tags": [
+   "place:quadrangle",
+   "life"
+  ],
+  "en": "Parts of this lawn used to be taped off, to save the grass. Then the university’s leaders came out, took the tape down themselves, and put up fire pits.",
+  "zh": "以前为了养草，草坪上有几块地方拉着警戒带。后来学校领导走出来，自己动手把它拆了，还摆上了火盆。"
+ },
+ {
+  "id": "story-quadrangle-3",
+  "tags": [
+   "place:quadrangle",
+   "student",
+   "study"
+  ],
+  "en": "It took about eighty years to finish this rectangle. I think of that whenever somebody asks about my thesis.",
+  "zh": "这个长方形，前前后后盖了八十来年才合拢。每次有人问我论文写得怎么样了，我就想想它。"
+ },
+ {
+  "id": "story-candler-library-1",
+  "tags": [
+   "place:candler-library"
+  ],
+  "en": "They filmed a library scene in there for a movie called After. I watched the whole thing and mostly looked at the ceiling.",
+  "zh": "电影《之后》有场图书馆的戏，就是在里面拍的。我从头看到尾，光顾着看天花板了。"
+ },
+ {
+  "id": "story-woodruff-library-1",
+  "tags": [
+   "place:woodruff-library",
+   "art"
+  ],
+  "en": "The bronze man at the door used to stand outside an art museum in the city. He moved here in 2000, and now he watches everybody run to class.",
+  "zh": "门口那尊铜像，原来站在城里一家艺术博物馆门外，2000年才搬过来。现在天天看着大家赶去上课。"
+ },
+ {
+  "id": "story-woodruff-library-2",
+  "tags": [
+   "place:woodruff-library",
+   "study"
+  ],
+  "en": "At the very top there’s a book of poems by Phillis Wheatley from 1773, and she signed it herself. I hardly dared to breathe.",
+  "zh": "最高两层藏着一本菲利斯·惠特利1773年的诗集，上面有她的亲笔签名。我看的时候，大气都不敢出。"
+ },
+ {
+  "id": "story-carlos-museum-1",
+  "tags": [
+   "place:carlos-museum",
+   "art"
+  ],
+  "en": "Look down when you’re in there. The plans of ancient temples are printed on the gallery floors. I’d walked across three of them before I noticed.",
+  "zh": "进去以后记得低头看看：展厅地面上印着古代神庙的平面图。我踩过三座，才发现。"
+ },
+ {
+  "id": "story-carlos-museum-2",
+  "tags": [
+   "place:carlos-museum"
+  ],
+  "en": "The museum is older than this whole campus. It goes back to 1876, when Emory was a small college in a town called Oxford.",
+  "zh": "博物馆的年纪比整个校园还大：1876年就有了，那时候埃默里还是佐治亚州牛津镇上的一所小学院。"
+ },
+ {
+  "id": "story-carlos-hall-1",
+  "tags": [
+   "place:carlos-hall",
+   "art"
+  ],
+  "en": "Carlos Hall and Convocation Hall are almost twins. You tell them apart by the carvings: scales for the lawyers, crosses for the preachers.",
+  "zh": "卡洛斯楼和集会堂差不多是双胞胎。怎么分？看屋檐下的雕刻：有天平的是当年的法学院，有十字架的是神学院。"
+ },
+ {
+  "id": "story-convocation-hall-1",
+  "tags": [
+   "place:convocation-hall"
+  ],
+  "en": "At one time the old chapel in Convocation Hall was filled with steel decks full of books. In 2019 they were gone, and the pink marble was back.",
+  "zh": "集会堂里的老礼拜堂，有一阵子搭满了钢架，一层一层全是书。2019年修好以后，粉色的大理石墙才又露出来。"
+ },
+ {
+  "id": "story-cannon-chapel-1",
+  "tags": [
+   "place:cannon-chapel"
+  ],
+  "en": "Jimmy Carter came to the groundbreaking of the chapel in 1979, while he was President of the United States. Not many buildings can say that.",
+  "zh": "1979年礼拜堂破土动工，吉米·卡特到了场，他当时正是美国总统。没几座楼有这种排场。"
+ },
+ {
+  "id": "story-cannon-chapel-2",
+  "tags": [
+   "place:cannon-chapel"
+  ],
+  "en": "The bricks in the chapel courtyard were a present from the architect himself. He must have liked the place.",
+  "zh": "礼拜堂院子里铺的砖，是建筑师自己捐的。看来他是真喜欢这儿。"
+ },
+ {
+  "id": "story-theology-1",
+  "tags": [
+   "place:candler-school-of-theology"
+  ],
+  "en": "The School of Theology started out up on the Quad, in the hall with the crosses. In 2008 it moved down the hill, and in 2014 the books followed.",
+  "zh": "神学院原来在方庭上，就是屋檐下刻着十字架的那座楼。2008年搬到坡下来，书等到2014年才跟过来。"
+ },
+ {
+  "id": "story-callaway-center-1",
+  "tags": [
+   "place:callaway-center",
+   "art"
+  ],
+  "en": "The big bronze behind Callaway is for the people who kept working here through the pandemic. It’s called Resting Figure. I’d say they’ve earned it.",
+  "zh": "卡拉韦中心后面那尊大铜雕，是献给疫情期间坚守岗位的员工的，名叫《憩息的人》。确实该歇歇了。"
+ },
+ {
+  "id": "story-oxford-road-1",
+  "tags": [
+   "place:oxford-road-building",
+   "nature"
+  ],
+  "en": "There’s a small wooded garden just south of the building. It’s called a Garden for Peace, and it does what it says.",
+  "zh": "楼南边有一小片林子，叫“和平花园”。走进去待几分钟，心就静下来了。"
+ },
+ {
+  "id": "story-gate-1",
+  "tags": [
+   "place:haygood-hopkins-gate"
+  ],
+  "en": "After the last crash, in 1971, no car went under that arch for almost forty years. Now they do it all day, and I still duck.",
+  "zh": "1971年又被撞了一回，之后将近四十年，没有一辆车从铁拱下面开过。现在天天过车，我坐在车里还是会缩脖子。"
+ },
+ {
+  "id": "story-gate-2",
+  "tags": [
+   "place:haygood-hopkins-gate"
+  ],
+  "en": "The left pillar says: \"Let us stand by what is good and try to make it better.\" That’s also how I clean my room.",
+  "zh": "左边柱子上刻着一句话，意思是守住好的，再让它更好。我收拾房间也是这个思路。"
+ },
+ {
+  "id": "story-village-1",
+  "tags": [
+   "place:emory-village",
+   "art"
+  ],
+  "en": "The sculpture on the plaza is fifteen feet tall and weighs about a ton. Not bad for something that used to lie under the road.",
+  "zh": "小广场上那座雕塑四米多高，差不多有一吨重。它从前可是躺在马路底下的。"
+ },
+ {
+  "id": "story-glenn-1",
+  "tags": [
+   "place:glenn-memorial"
+  ],
+  "en": "The congregation is older than the church. They started in 1920 and got their building in 1931, so they know a thing or two about waiting.",
+  "zh": "这儿的教会比教堂还老：1920年就成立了，1931年才等来这座房子。要说耐心，他们最有经验。"
+ },
+ {
+  "id": "story-baker-1",
+  "tags": [
+   "place:baker-woodland",
+   "nature"
+  ],
+  "en": "The stream down there is called Antoinette Candler Creek. She was the one who first made a garden out of this ravine.",
+  "zh": "谷底那条小溪叫安托瓦内特·坎德勒溪。最早把这条山沟打理成花园的，就是她。"
+ },
+ {
+  "id": "story-baker-2",
+  "tags": [
+   "place:baker-woodland",
+   "art"
+  ],
+  "en": "There’s a path of steel and wood going down the slope. It’s a work of art from 1979, and you see it best by walking on it.",
+  "zh": "坡上有条钢材和木头铺的小路，是1979年的艺术品。要看懂它，就得走上去。"
+ },
+ {
+  "id": "story-math-science-1",
+  "tags": [
+   "place:math-and-science-center"
+  ],
+  "en": "A few times a year they open the observatory to everybody. You look at the Moon through a telescope, and nobody minds if you say wow.",
+  "zh": "一年里有几个晚上，楼顶的天文台谁都可以上去，用望远镜看月亮。喊一声“哇”，也没人笑你。"
+ },
+ {
+  "id": "story-gravity-1",
+  "tags": [
+   "place:gravity-monument",
+   "do:laugh"
+  ],
+  "en": "It stood by the old physics building for almost forty years. People met there, and people played pranks on it. The stone took it all very calmly.",
+  "zh": "它在老物理楼旁边站了将近四十年。大家在那儿碰头，也没少拿它恶作剧。石头倒是一直很稳重。"
+ },
+ {
+  "id": "story-atwood-1",
+  "tags": [
+   "place:atwood-chemistry-center"
+  ],
+  "en": "Researchers here at Emory developed a medicine against HIV. In 2005 the university sold the rights, and that paid for the glass half of this building.",
+  "zh": "埃默里的研究人员发明过一种抗艾滋病的药。2005年学校把权益卖了，化学楼新建的玻璃大厅，用的就有这笔钱。"
+ },
+ {
+  "id": "story-pais-1",
+  "tags": [
+   "place:pais",
+   "student"
+  ],
+  "en": "Our classrooms are in a superhero movie, Ant-Man and the Wasp. My chair didn’t even get a close-up.",
+  "zh": "我们的教室上过超级英雄电影，就是《蚁人2：黄蜂女现身》。我常坐的那把椅子，连个特写都没有。"
+ },
+ {
+  "id": "story-pais-2",
+  "tags": [
+   "place:pais"
+  ],
+  "en": "The two iron arches in the garden belonged to old dorms. The dorms came down in 2007, and somebody was kind enough to save the arches.",
+  "zh": "小花园里那两道铁拱，是老宿舍楼上的。2007年宿舍拆了，幸亏有人把它们留了下来。"
+ },
+ {
+  "id": "story-goizueta-1",
+  "tags": [
+   "place:goizueta-business-school",
+   "study"
+  ],
+  "en": "It says on the wall that they must teach business \"the way it will be.\" So technically, my notes are from the future.",
+  "zh": "墙上刻着，商学院必须教授商业的未来。这么说来，我的笔记都是从未来抄的。"
+ },
+ {
+  "id": "story-rich-1",
+  "tags": [
+   "place:rich-memorial-building"
+  ],
+  "en": "The business school was in here until 1998. Then the economists got the desks, and the dancers got the floor.",
+  "zh": "1998年以前，商学院在这儿。后来桌子归了学经济的，地板归了跳舞的。"
+ },
+ {
+  "id": "story-schwartz-1",
+  "tags": [
+   "place:schwartz-center"
+  ],
+  "en": "The organ only came two years after the opening. It’s 36 feet tall and weighs 14 tons, so I understand the delay.",
+  "zh": "管风琴是开幕两年以后才装上的。十一米高，十几吨重，晚来两年也情有可原。"
+ },
+ {
+  "id": "story-cox-1",
+  "tags": [
+   "place:cox-hall"
+  ],
+  "en": "Cox Hall is named after Harvey Cox. He was president of Emory for twenty-two years, and nobody has beaten that so far.",
+  "zh": "考克斯楼纪念的是哈维·考克斯。他当了二十二年校长，到现在还没人破他的纪录。"
+ },
+ {
+  "id": "story-dooley-1",
+  "tags": [
+   "place:dooley-statue",
+   "tradition"
+  ],
+  "en": "He dresses for the occasion, or somebody dresses him. I’ve seen him in a sari for Diwali.",
+  "zh": "逢年过节，总有人给他换行头。排灯节的时候，我还见过他披着纱丽。"
+ },
+ {
+  "id": "story-dooley-2",
+  "tags": [
+   "place:dooley-statue",
+   "tradition"
+  ],
+  "en": "Dooley’s Week goes back to the 1950s: a parade, concerts, comedy shows, and a skeleton as the guest of honor.",
+  "zh": "“杜利周”从1950年代就有了：游行、演唱会、喜剧表演，坐主宾席的是一副骨头架子。"
+ },
+ {
+  "id": "story-whisper-chair-1",
+  "tags": [
+   "place:whisper-chair",
+   "art"
+  ],
+  "en": "In 2003 they put 37 chairs by artists all over campus, to celebrate the new concert hall. This one was a favorite, and it’s still here.",
+  "zh": "2003年新音乐厅开幕，校园各处摆了37件艺术家做的椅子。这一把特别受欢迎，到现在还在。"
+ },
+ {
+  "id": "story-student-center-1",
+  "tags": [
+   "place:emory-student-center"
+  ],
+  "en": "The first time I saw the Student Center, I thought it was two small glass houses. Then I went in. Half of it is inside the hill.",
+  "zh": "第一次看见学生中心，我还以为就是两座小玻璃房。进去才知道，有一半藏在坡底下。"
+ },
+ {
+  "id": "story-mcdonough-1",
+  "tags": [
+   "place:mcdonough-field",
+   "do:laugh"
+  ],
+  "en": "Kendrick Lamar has played on McDonough Field, and so have J. Cole and Post Malone. Me too, if frisbee counts.",
+  "zh": "Kendrick Lamar 在麦克多诺球场上唱过，J. Cole 和 Post Malone 也唱过。我也“上过场”，要是扔飞盘也算的话。"
+ },
+ {
+  "id": "story-woodpec-1",
+  "tags": [
+   "place:woodruff-pe-center",
+   "art"
+  ],
+  "en": "The man who made the two bronze players was a bone surgeon at Yale. I think you can tell by the knees.",
+  "zh": "做那两个打球铜像的，是耶鲁的一位骨科医生。看看那膝盖，就知道是行家。"
+ },
+ {
+  "id": "story-clifton-1",
+  "tags": [
+   "place:clifton-road-halls"
+  ],
+  "en": "Harris Hall is named after Florence Candler Harris, and nine of her nieces and nephews helped to pay for it. My family can’t even agree on a cake.",
+  "zh": "哈里斯楼纪念的是弗洛伦丝·坎德勒·哈里斯，盖楼的时候，九位侄子侄女都出了钱。我们家连订个蛋糕都谈不拢。"
+ },
+ {
+  "id": "story-wagner-1",
+  "tags": [
+   "place:wagner-quadrangle"
+  ],
+  "en": "Read the names on the halls. Hamilton Holmes was the first Black graduate of the medical school, and Eléonore Raoul was the first woman to study here for a degree.",
+  "zh": "看看楼名：汉密尔顿·霍姆斯是医学院第一位黑人毕业生，埃莉诺·拉乌尔是第一位在这儿攻读学位的女性。"
+ },
+ {
+  "id": "story-alabama-1",
+  "tags": [
+   "place:alabama-hall",
+   "art"
+  ],
+  "en": "The stones on the slope were a present from the class of 2000. I like to think they just wanted somewhere to sit.",
+  "zh": "坡上那几块石头，是2000届毕业生送的。我猜，他们就是想有个地方坐。"
+ },
+ {
+  "id": "story-depot-1",
+  "tags": [
+   "place:depot",
+   "food"
+  ],
+  "en": "After the last train the station was an art gallery, then a credit union, then a restaurant. Now it’s coffee, and I hope they leave it at that.",
+  "zh": "火车不停了以后，这儿当过画廊、信用合作社，还开过餐馆。现在卖咖啡，我觉得到这一步就很好了。"
+ },
+ {
+  "id": "story-medicine-1",
+  "tags": [
+   "place:school-of-medicine"
+  ],
+  "en": "The medical school is much older than this campus. It goes back to 1854 and only joined the university in 1915.",
+  "zh": "医学院比这个校园老多了，历史能追溯到1854年，1915年才并进埃默里。"
+ },
+ {
+  "id": "story-hospital-1",
+  "tags": [
+   "place:emory-university-hospital"
+  ],
+  "en": "The hospital started downtown in 1904, with fifty beds in an old mansion. When it moved out here in 1922, it had 275.",
+  "zh": "医院1904年开在市中心一座老宅子里，只有五十张床。1922年搬到这儿来，已经有275张了。"
+ },
+ {
+  "id": "story-public-health-1",
+  "tags": [
+   "place:rollins-school-of-public-health",
+   "do:laugh"
+  ],
+  "en": "The CDC is just up the road. So when somebody here asks how you’re feeling, they may really want to know.",
+  "zh": "疾控中心（CDC）就在前面不远。所以在这儿，要是有人问你身体怎么样，没准是真想知道。"
+ },
+ {
+  "id": "story-nursing-1",
+  "tags": [
+   "place:school-of-nursing"
+  ],
+  "en": "The school is named after Nell Hodgson Woodruff. She was training as a nurse before she married, and in both world wars she volunteered for the Red Cross.",
+  "zh": "学院纪念的是内尔·霍奇森·伍德拉夫。她结婚前正学护理，两次世界大战期间都在红十字会做志愿者。"
+ },
+ {
+  "id": "story-hsrb-1",
+  "tags": [
+   "place:health-sciences-research-buildings"
+  ],
+  "en": "The newer building has marble too, but not from Georgia this time. It came from Portugal, more than a million pounds of it.",
+  "zh": "新的那座也贴了大理石，不过这回不是佐治亚的，是从葡萄牙运来的，足足五百来吨。"
+ },
+ {
+  "id": "story-waterhub-1",
+  "tags": [
+   "place:waterhub"
+  ],
+  "en": "If you ever see blue water in a toilet here, don’t panic. It comes from the WaterHub, and the color means: clean, but please don’t drink it.",
+  "zh": "哪天在这儿的厕所里看见蓝色的水，别慌，那是水循环中心送来的。染成蓝色，是提醒大家：干净，但是别喝。"
+ },
+ {
+  "id": "story-waterhub-2",
+  "tags": [
+   "place:waterhub",
+   "nature"
+  ],
+  "en": "The people who run the WaterHub say that their biggest job is trimming the plants. They grow like crazy in there.",
+  "zh": "管水循环中心的人说，最忙的活儿是修剪植物，里面长得实在太快了。"
+ },
+ {
+  "id": "story-lullwater-1",
+  "tags": [
+   "place:lullwater-entrance"
+  ],
+  "en": "The creek by the entrance is named after Ernest Richardson, who looked after the estate for many years. It was the first place on campus named for an African American.",
+  "zh": "入口旁的小溪纪念的是欧内斯特·理查森，他照看这片庄园很多年。校园里以非裔美国人命名的地方，这是第一处。"
+ },
+ {
+  "id": "day-01",
+  "tags": [],
+  "en": "Good, actually. I’ve only lost my keys once.",
+  "zh": "挺好的。今天钥匙只丢了一回。"
+ },
+ {
+  "id": "day-02",
+  "tags": [],
+  "en": "Better now. It’s nice to talk to somebody who isn’t in a hurry.",
+  "zh": "现在好多了。能跟一个不赶时间的人聊两句，真好。"
+ },
+ {
+  "id": "day-03",
+  "tags": [],
+  "en": "Slow, in the best way. I have nowhere to be, so I’m right on time.",
+  "zh": "慢悠悠的，挺舒服。哪儿都不用去，也就谈不上迟到。"
+ },
+ {
+  "id": "day-04",
+  "tags": [
+   "food"
+  ],
+  "en": "I found a muffin in my bag. I don’t remember buying it. Best news of the week.",
+  "zh": "我从包里翻出一个小蛋糕，什么时候买的都不记得了。本周最佳新闻。"
+ },
+ {
+  "id": "day-05",
+  "tags": [
+   "do:shrug"
+  ],
+  "en": "I made a list of ten things to do today. So far I’ve lost the list.",
+  "zh": "今天我列了十件要办的事。到现在为止，单子找不着了。"
+ },
+ {
+  "id": "day-06",
+  "tags": [
+   "day",
+   "nature"
+  ],
+  "en": "A squirrel stole my granola bar. It looked me in the eye the whole time.",
+  "zh": "有只松鼠抢了我的燕麦棒，从头到尾还一直盯着我看。"
+ },
+ {
+  "id": "day-07",
+  "tags": [
+   "morning"
+  ],
+  "en": "It hasn’t really started yet. Ask me again after coffee.",
+  "zh": "今天还没正式开始呢，等我喝完咖啡你再问。"
+ },
+ {
+  "id": "day-08",
+  "tags": [
+   "morning"
+  ],
+  "en": "I’m early for once. I don’t know what to do with all this time.",
+  "zh": "难得早到一回，多出来这么多时间，都不知道怎么花。"
+ },
+ {
+  "id": "day-09",
+  "tags": [
+   "noon",
+   "food"
+  ],
+  "en": "Half of it is over, and the better half starts with lunch.",
+  "zh": "已经过了一半了。好的那一半，从午饭开始。"
+ },
+ {
+  "id": "day-10",
+  "tags": [
+   "noon"
+  ],
+  "en": "Three things done, two things forgotten. For me that’s a good morning.",
+  "zh": "一上午办成三件事，忘了两件。对我来说，成绩不错。"
+ },
+ {
+  "id": "day-11",
+  "tags": [
+   "afternoon"
+  ],
+  "en": "I got sleepy indoors, so I came out for some air. The sleepy part of me is still in there.",
+  "zh": "在屋里坐着坐着就犯困，出来透口气。瞌睡虫我留在里面了。"
+ },
+ {
+  "id": "day-12",
+  "tags": [
+   "afternoon",
+   "student"
+  ],
+  "en": "I understood everything in class today. It has me worried.",
+  "zh": "今天课上讲的我全听懂了，心里反而不踏实。"
+ },
+ {
+  "id": "day-13",
+  "tags": [
+   "evening"
+  ],
+  "en": "Long, but the good kind of long. Now I’m walking it off.",
+  "zh": "挺长的一天，不过是好的那种长。现在出来走走，消化消化。"
+ },
+ {
+  "id": "day-14",
+  "tags": [
+   "evening",
+   "student"
+  ],
+  "en": "Everything on my list is done, except for the things that aren’t.",
+  "zh": "单子上的事全办完了，除了那些没办的。"
+ },
+ {
+  "id": "day-15",
+  "tags": [
+   "night"
+  ],
+  "en": "Nearly over, and nothing broke. I call that a success.",
+  "zh": "快过完了，什么也没搞砸，算是成功的一天。"
+ },
+ {
+  "id": "day-16",
+  "tags": [
+   "night",
+   "student",
+   "do:shrug"
+  ],
+  "en": "I promised myself to go to bed early. That was two hours ago.",
+  "zh": "本来说好今晚早点睡。那是两个小时以前的事了。"
+ },
+ {
+  "id": "day-17",
+  "tags": [
+   "rain"
+  ],
+  "en": "Wet, thanks. But listen to that. I’d pay for this sound at bedtime.",
+  "zh": "湿漉漉的。不过你听这雨声，睡觉的时候放给我听，我愿意花钱。"
+ },
+ {
+  "id": "day-18",
+  "tags": [
+   "rain",
+   "do:laugh"
+  ],
+  "en": "I found the one deep puddle on the whole path. So the worst is behind me.",
+  "zh": "整条路就一个深水坑，让我踩着了。所以最倒霉的已经过去了。"
+ },
+ {
+  "id": "day-19",
+  "tags": [
+   "storm"
+  ],
+  "en": "Exciting. I counted the seconds after that last flash, and now I’m going inside.",
+  "zh": "够刺激的。刚才那道闪电过后，我数了数秒，还是赶紧进屋吧。"
+ },
+ {
+  "id": "day-20",
+  "tags": [
+   "fog",
+   "do:laugh"
+  ],
+  "en": "Mysterious. I waved at somebody for a whole minute. It was a trash can.",
+  "zh": "挺神秘的。我冲一个人招了半天手，走近一看，是个垃圾桶。"
+ },
+ {
+  "id": "day-21",
+  "tags": [
+   "snow"
+  ],
+  "en": "Wonderful! I’m a grown-up, and I’ve made three snow angels.",
+  "zh": "太开心了！我这么大个人，已经在雪地里印了三个“天使”。"
+ },
+ {
+  "id": "day-22",
+  "tags": [
+   "snow",
+   "student"
+  ],
+  "en": "They say it could all be gone tomorrow. So I’m not doing anything sensible today.",
+  "zh": "听说明天可能就化没了，所以今天我不打算干正事。"
+ },
+ {
+  "id": "day-23",
+  "tags": [
+   "overcast"
+  ],
+  "en": "Quiet. Gray days are good for finishing things. I haven’t finished anything, but they’re good for it.",
+  "zh": "挺清静的。阴天最适合把事情收个尾。我一件也没收，不过是真适合。"
+ },
+ {
+  "id": "day-24",
+  "tags": [
+   "clear",
+   "day"
+  ],
+  "en": "Look at that sky. How badly could it go?",
+  "zh": "你看看这天，还能过得不好吗？"
+ },
+ {
+  "id": "day-25",
+  "tags": [
+   "partly",
+   "day"
+  ],
+  "en": "Sun, cloud, sun, cloud. I’ve put on my jacket and taken it off six times.",
+  "zh": "一会儿太阳，一会儿云。外套穿了脱，脱了穿，都六回了。"
+ },
+ {
+  "id": "day-26",
+  "tags": [
+   "summer",
+   "day"
+  ],
+  "en": "I left the house clean and fresh. That was a long time ago.",
+  "zh": "出门的时候还清清爽爽的。那是很久以前的事了。"
+ },
+ {
+  "id": "day-27",
+  "tags": [
+   "winter",
+   "day",
+   "food"
+  ],
+  "en": "Cold hands, hot soup. It evens out.",
+  "zh": "手是冰的，汤是热的，扯平了。"
+ },
+ {
+  "id": "day-28",
+  "tags": [
+   "spring",
+   "day",
+   "nature"
+  ],
+  "en": "I took the long way because of the flowers. Now I’m late, and I’m not even sorry.",
+  "zh": "为了看花绕了远路，结果迟到了，一点也不后悔。"
+ },
+ {
+  "id": "day-29",
+  "tags": [
+   "autumn",
+   "day",
+   "nature"
+  ],
+  "en": "I stopped to pick up one pretty leaf. Now I have eleven.",
+  "zh": "看见一片叶子好看，弯腰捡了起来。现在手里有十一片了。"
+ },
+ {
+  "id": "day-30",
+  "tags": [
+   "sit"
+  ],
+  "en": "The best part of it is right now. I’m sitting.",
+  "zh": "最好的就是这会儿：坐着。"
+ },
+ {
+  "id": "day-31",
+  "tags": [
+   "lawn",
+   "day"
+  ],
+  "en": "I’ve been here for an hour, and the only thing that moved was the shade.",
+  "zh": "在这儿躺了一个小时，唯一动过的是树荫。"
+ },
+ {
+  "id": "day-32",
+  "tags": [
+   "phone"
+  ],
+  "en": "My phone says I’ve done eight thousand steps. At least somebody is proud of me.",
+  "zh": "手机说我今天走了八千步。总算有人为我骄傲。"
+ },
+ {
+  "id": "day-33",
+  "tags": [
+   "group",
+   "do:laugh"
+  ],
+  "en": "We’ve been laughing at the same joke since breakfast. It wasn’t even a good one.",
+  "zh": "同一个笑话，我们从早饭笑到现在，其实一点也不好笑。"
+ },
+ {
+  "id": "day-34",
+  "tags": [
+   "run"
+  ],
+  "en": "Ask me after the next lap. I’ll be a better person by then.",
+  "zh": "等我再跑一圈你再问，到那时候我就脱胎换骨了。"
+ },
+ {
+  "id": "day-35",
+  "tags": [
+   "walk"
+  ],
+  "en": "I’m taking the long way on purpose. It’s the only plan I’ve kept all week.",
+  "zh": "我是特意绕的远路。这个星期说到做到的，就这一件事。"
+ },
+ {
+  "id": "day-36",
+  "tags": [
+   "faculty",
+   "day"
+  ],
+  "en": "I said \"Any questions?\", and somebody actually had one. A good day.",
+  "zh": "我问了一句“有问题吗”，真有人举手。今天是个好日子。"
+ },
+ {
+  "id": "day-37",
+  "tags": [
+   "staff",
+   "day"
+  ],
+  "en": "Two lost keys, one lost parent, everything found again. Not bad.",
+  "zh": "今天丢了两把钥匙，走丢了一位家长，全找着了。还行。"
+ },
+ {
+  "id": "run-01",
+  "tags": [
+   "greeting",
+   "run",
+   "do:laugh"
+  ],
+  "en": "Hi! One second. I’m not out of breath, I’m just ... fine, I’m out of breath.",
+  "zh": "嗨！等一下，我不是喘，我就是……好吧，我就是喘。"
+ },
+ {
+  "id": "run-02",
+  "tags": [
+   "greeting",
+   "run"
+  ],
+  "en": "Hello! Perfect timing. I was looking for a good reason to stop.",
+  "zh": "你好！来得正好，我正愁没有借口停下来呢。"
+ },
+ {
+  "id": "bye-01",
+  "tags": [
+   "farewell",
+   "sit"
+  ],
+  "en": "Enjoy your walk! If you find a better bench than mine, don’t tell anyone.",
+  "zh": "慢慢逛！要是找到比我这儿更舒服的座位，千万别告诉别人。"
+ },
+ {
+  "id": "bye-02",
+  "tags": [
+   "farewell"
+  ],
+  "en": "See you around. Next time you might be the one giving directions.",
+  "zh": "回头见！没准下次就是你给别人指路了。"
+ },
+ {
+  "id": "bye-03",
+  "tags": [
+   "farewell",
+   "day"
+  ],
+  "en": "Look up now and then. The roofs are half the fun.",
+  "zh": "记得时不时抬头看看，屋顶也很有意思。"
+ },
+ {
+  "id": "bye-04",
+  "tags": [
+   "farewell"
+  ],
+  "en": "Take care, and drink some water. I sound like my dad, but he’s right.",
+  "zh": "慢走啊，记得喝水。听着像我爸说的，不过他说得对。"
+ },
+ {
+  "id": "bye-05",
+  "tags": [
+   "farewell",
+   "night",
+   "student"
+  ],
+  "en": "Get home safe. The campus will still be here tomorrow, and so will my homework.",
+  "zh": "路上小心。校园明天还在，我的作业也还在。"
+ },
+ {
+  "id": "bye-06",
+  "tags": [
+   "farewell",
+   "day",
+   "student"
+  ],
+  "en": "I have to run, literally. Class starts in three minutes. Bye!",
+  "zh": "我得跑了，是真的跑，还有三分钟上课。拜拜！"
+ },
+ {
+  "id": "bye-07",
+  "tags": [
+   "farewell",
+   "faculty"
+  ],
+  "en": "Enjoy the campus. If any of my students ask, you never saw me out here.",
+  "zh": "慢慢逛。要是有我的学生问起，就说没在这儿见过我。"
+ },
+ {
+  "id": "bye-08",
+  "tags": [
+   "farewell",
+   "rain"
+  ],
+  "en": "Bye! Stay dry. Or don’t, it’s only water.",
+  "zh": "拜拜！别淋湿了。淋湿了也没事，反正就是水。"
+ },
+ {
+  "id": "bye-09",
+  "tags": [
+   "farewell",
+   "staff"
+  ],
+  "en": "Have a good one. If anything is locked, it wasn’t me.",
+  "zh": "慢走啊。要是哪扇门锁着，可不是我锁的。"
+ },
+ {
+  "id": "bye-10",
+  "tags": [
+   "farewell",
+   "visitor"
+  ],
+  "en": "Goodbye! I’m sure we’ll meet again in front of some map.",
+  "zh": "再见！一会儿肯定还会在哪块地图前面碰上。"
+ },
+ {
+  "id": "bye-11",
+  "tags": [
+   "farewell",
+   "evening",
+   "student"
+  ],
+  "en": "Have a nice evening. I’m off to pretend that I’m going to the library.",
+  "zh": "晚上愉快！我该去假装上图书馆了。"
+ },
+ {
+  "id": "bye-12",
+  "tags": [
+   "farewell",
+   "snow"
+  ],
+  "en": "Bye! Mind your step, and leave me some snow.",
+  "zh": "拜拜！走路当心滑，给我留点雪。"
+ },
+ {
+  "id": "bye-13",
+  "tags": [
+   "farewell",
+   "summer",
+   "day"
+  ],
+  "en": "Bye! Stay in the shade. The sun here means business.",
+  "zh": "拜拜！走树荫底下，这儿的太阳可不是闹着玩的。"
+ },
+ {
+  "id": "bye-14",
+  "tags": [
+   "farewell",
+   "group"
+  ],
+  "en": "Bye! Now, where were we? Right, who’s the funny one.",
+  "zh": "拜拜！刚才说到哪儿了？对，到底谁最好玩。"
+ },
+ {
+  "id": "thing-phone",
+  "tags": [
+   "thing:phone"
+  ],
+  "en": "Blue light means help. Press the button and you are connected to Emory Police. In an emergency you can also call 911.",
+  "zh": "蓝灯就是求助的地方：按一下按钮，就能接通埃默里校警。遇到紧急情况，也可以拨911。"
+ },
+ {
+  "id": "thing-repair",
+  "tags": [
+   "thing:repair"
+  ],
+  "en": "Tools on steel cables and a pump, for anybody with a bicycle. For bigger repairs, students run the Fixie, a free workshop in the garage across from the Depot.",
+  "zh": "钢索上挂着工具，旁边有打气筒，骑车的人都可以用。毛病大一点，就去Fixie：学生办的免费修车铺，在老火车站对面的停车楼里。"
+ },
+ {
+  "id": "thing-shelter",
+  "tags": [
+   "thing:shelter"
+  ],
+  "en": "Emory’s shuttles are free, and nobody asks for an ID. See where they are at emory.tripshot.com. During breaks they come less often.",
+  "zh": "埃默里的校车免费，上车不看证件。车到哪儿了，可以在 emory.tripshot.com 上查；放假期间班次会少一些。"
+ }
+]

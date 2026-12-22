@@ -1,0 +1,55 @@
+{
+ "photos": {
+  ".cache/shots/callaway/z/u_fl_33554737022.jpg": {
+   "x": 5.42492,
+   "y": 11.15734,
+   "h": 2.20678,
+   "head": 0.43124,
+   "pitch": 10.53176,
+   "roll": 1.8793,
+   "fov": 42.24982,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 1024,
+   "hpx": 576,
+   "rms": 1.58
+  },
+  ".cache/shots/callaway/z/u_Calloway_Building_on_the_Emory_University_Quadrangle.jpg": {
+   "x": -5.12154,
+   "y": -15.35219,
+   "h": 2.34353,
+   "head": 10.86293,
+   "pitch": 5.68675,
+   "roll": -0.57906,
+   "fov": 23.45108,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 1920,
+   "hpx": 1280,
+   "rms": 2.41
+  },
+  ".cache/shots/callaway/z/u_Calloway_Memorial_Center_on_the_Quad_at_Emory_University_May_2015.jpg": {
+   "x": 34.77923,
+   "y": 45.71631,
+   "h": 1.95816,
+   "head": -83.9139,
+   "pitch": 6.72293,
+   "roll": -0.14231,
+   "fov": 43.56465,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 1920,
+   "hpx": 1280,
+   "rms": 2.96
+  }
+ },
+ "frame": [
+  13.0,
+  71.0,
+  36.15,
+  0.0
+ ]
+}

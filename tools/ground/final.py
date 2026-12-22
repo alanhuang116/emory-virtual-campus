@@ -1,0 +1,152 @@
+"""Finished ground layout: every surface as clean, disjoint polygons, plus the raster of surface classes for the rest of the game.
+
+Input: auto.pkl (layout.py), edits.py, OSM areas, lidar shrubs, trees.  Output: .cache/ground/final.pkl
+{patch: {material: MultiPolygon}, road: street surface incl. paved crossings, buildings, chains: walk centrelines with widths} and surface.bin.gz.
+"""
+import gzip, json, os, pickle, time, zlib
+import numpy as np, shapely, cv2
+from scipy import ndimage as ndi
+from shapely.geometry import LineString, Polygon, Point, box
+from shapely.ops import unary_union
+from shapely import affinity
+from gcommon import *
+import edits, osm, surface
+from layout import CORE_BOX, parts, opened, closing
+from outline import contours, clean
+from ribbon import ribbon
+MATS = ["base", "concrete", "brick", "asphalt", "bed", "gravel", "stone", "track", "court", "clay", "sand", "water", "kerb", "turf"]
+
+
+def trees():
+    N = json.load(open(os.path.join(WORLD, "world.json"), encoding="utf8"))["trees"]["count"]; b = gzip.decompress(open(os.path.join(WORLD, "trees.bin.gz"), "rb").read()); f = np.frombuffer(b[:20 * N], np.float32).reshape(5, N); s = np.frombuffer(b[20 * N:22 * N], np.uint8).reshape(2, N)
+    return dict(x=f[0], y=-f[1], g=f[2], h=f[3], r=f[4], ever=s[0], setting=s[1])
+
+
+def tree_rings():
+    """Mulch rings chosen by the vegetation module (x, z, radius), with an uneven outline of twelve corners."""
+    v = np.frombuffer(gzip.decompress(open(os.path.join(ROOT, "public", "assets", "vegetation", "rings.bin.gz"), "rb").read()), np.float32).reshape(-1, 3).astype(float); r = np.random.default_rng(4); t = np.arange(12) * np.pi / 6; out = []
+    for x, z, a in v:
+        k = r.normal(0, 1, 6); w = 1 + .07 * (k[0] * np.cos(t) + k[1] * np.sin(t)) + .05 * (k[2] * np.cos(2 * t) + k[3] * np.sin(2 * t)) + .03 * (k[4] * np.cos(3 * t) + k[5] * np.sin(3 * t)); q = t + r.uniform(0, .52); out.append(Polygon(np.c_[x + a * w * np.cos(q), -z + a * w * np.sin(q)]))
+    return [p for p in out if abs(p.centroid.x - 100) < 715 and abs(p.centroid.y - 240) < 715]
+
+
+def houses():
+    """Outlines of the buildings: finished models where they really stand, the map elsewhere.  Returns {name: outline}, what the map covers but the model leaves open, and the floors that models bring along."""
+    f = os.path.join(WORK, "footprints.pkl"); M = pickle.load(open(f, "rb")) if os.path.exists(f) else {}; B = {o["id"]: Polygon(o["footprint"], o["holes"]).buffer(0) for o in buildings() if o["id"] not in edits.UNDERGROUND}; free = []
+    for n, q in M.items():
+        if not q["walls"]: continue
+        W = unary_union(q["walls"]); old = [B.pop(i) for i in q["ids"] if i in B]; B[n] = W; free += [unary_union(old).difference(W.buffer(.25, join_style="mitre"))] if old else []
+    return B, unary_union(free), unary_union([p for q in M.values() for p in q["floors"]])
+
+
+def doorways(P, B, home):
+    """Paving before every campus door: a level landing that reaches 1.6 m beyond its steps, and where none comes near it a walk to the nearest paving."""
+    H = np.load(os.path.join(WORK, "heights.npz")); H = (H["raw"] if "raw" in H.files else H["z"]).astype(float); D = json.load(open(os.path.join(ROOT, "public", "assets", "buildings", "doors.json"), encoding="utf8")); D = [d for d in D if d.get("kind") != "garage" and box(X0 + 4, Y0 + 4, X1 - 4, Y1 - 4).contains(Point(d["x"], -d["z"])) and not home.contains(Point(d["x"], -d["z"]))]
+    pav = unary_union([P["concrete"], P["brick"], P["asphalt"]]); shapely.prepare(pav); wall = B.buffer(-.4); shapely.prepare(wall); R = fill_poly([pav], .5) > 0; R = ndi.binary_erosion(R); con, bri = [], []; made = 0
+    for d in D:
+        a = np.radians(d["heading"]); p, n = np.array([d["x"], -d["z"]]), np.array([np.sin(a), np.cos(a)]); t = np.array([n[1], -n[0]]); w = max(d["w"] + .6, 1.6) / 2; q = p + n * 1.8; gap = d["y"] - float(bilinear(H, q[:1], q[1:], 1.0)[0]); out = 1.25 + (max(0, int(np.ceil(gap / .165 - .1)) - 1) * .32 if .13 < gap < 2.2 else 0) + 1.6
+        pad = Polygon([p - n * .3 - t * w, p - n * .3 + t * w, p + n * out + t * w, p + n * out - t * w]); end = LineString([p + n * out - t * w * .8, p + n * out + t * w * .8]); G = [pad]
+        if pav.distance(end) > .12:
+            c = p + n * (out - .75); i, j = int((Y1 - c[1]) * 2), int((c[0] - X0) * 2); k = 50; v, u = np.nonzero(R[max(i - k, 0):i + k, max(j - k, 0):j + k]); X = np.c_[X0 + .25 + (u + max(j - k, 0)) * .5, Y1 - .25 - (v + max(i - k, 0)) * .5]; e = X - c; r = np.hypot(*e.T); ok = (e @ n > -.25 * r) & (r < 25); X, r = X[ok], r[ok]
+            for m in np.argsort(r)[::7][:120]:
+                l = LineString([c, X[m] + (X[m] - c) / max(r[m], .1) * .35])
+                if not l.buffer(.8).intersects(wall): G.append(l.buffer(.76, cap_style="flat")); made += 1; break
+        (bri if P["brick"].distance(G[-1]) < .3 and P["concrete"].distance(G[-1]) > .1 else con).extend(G)
+    print("doors", len(D), "walks to them", made); return unary_union(con).difference(B), unary_union(bri).difference(B)
+
+
+def pits(P):
+    """Trees that stand in paving (tools/vegetation/pits.json): square openings on plazas, round ones elsewhere; several close together become one planted strip."""
+    f = os.path.join(ROOT, "tools", "vegetation", "pits.json"); out = []; T = np.array(json.load(open(f))) if os.path.exists(f) else np.zeros((0, 3)); q = shapely.points(T[:, 0], -T[:, 1]); plaza = unary_union([P["concrete"], P["brick"]]); shapely.prepare(plaza); seg = np.concatenate([np.stack([np.asarray(r.coords)[:-1, :2], np.asarray(r.coords)[1:, :2]], 1) for g in parts(plaza) for r in [g.exterior, *g.interiors]]); mid = seg.mean(1); d = seg[:, 1] - seg[:, 0]; L = np.hypot(*d.T)
+    for (x, z, r), p in zip(T, q):
+        if plaza.contains(p.buffer(r)): e = np.hypot(*(mid - [x, -z]).T); w = np.where(e < 25, L ** 1.5, 0); a = np.angle((w * np.exp(4j * np.arctan2(d[:, 1], d[:, 0]))).sum()) / 4; out.append(affinity.rotate(box(x - r, -z - r, x + r, -z + r), a, use_radians=True))
+        else: out.append(p.buffer(r + .15, quad_segs=3))
+    strips = [g for g in parts(unary_union(shapely.buffer(q, T[:, 2] + .9)).buffer(1.6).buffer(-1.6)) if g.area > 24 and shapely.contains(g, q).sum() > 2]; return unary_union([*out, *strips])
+
+
+def decks(free=False):
+    """Outlines of the bridge decks (free: only where they hang above the ground).  The lidar took some of them for buildings."""
+    f = os.path.join(WORK, "bridges.pkl"); out = []
+    for b in pickle.load(open(f, "rb")) if os.path.exists(f) else []:
+        k = np.arange(b["a"], b["b"] + 1)
+        if free: h = np.flatnonzero((b["z"] - b["g"])[k] > .25); k = k[h[0]:h[-1] + 1]
+        out.append(Polygon(np.vstack([b["q"][k] + b["n"][k] * b["left"][k, None], (b["q"][k] + b["n"][k] * b["right"][k, None])[::-1]])).buffer(0))
+    return unary_union(out)
+
+
+def shrubs():
+    """0.5 m map of low woody plants: lidar returns 0.35-2.2 m above the ground."""
+    L = lidar(); q = L["cls"] == 3; X = L["xyz"][q]; h = X[:, 2] - BASE - bilinear(dem(), X[:, 0], X[:, 1], .5); q = (h > .35) & (h < 2.2)
+    n = np.bincount(np.clip(((Y1 - X[q, 1]) * 2).astype(int), 0, 2879) * 2880 + np.clip(((X[q, 0] - X0) * 2).astype(int), 0, 2879), minlength=2880 ** 2).reshape(2880, 2880).astype(np.float32); return ndi.gaussian_filter(n, 2.2)
+
+
+def chains(W):
+    """Join way pieces that run straight through a node, so that paving patterns do too.  Returns [(line, width per station, tags, brickish)]."""
+    P = [r for r in W if not r["hidden"] and (not r["road"] or r.get("mat") == "light") and r["tags"].get("footway") != "crossing" and r["tags"].get("highway") != "steps" and len(r["line"]) > 1]; ends = {}
+    for i, r in enumerate(P):
+        q = r["line"]; k = min(3, len(q) - 1); ends.setdefault(r["n0"], []).append((i, 0, (q[k] - q[0]) / np.linalg.norm(q[k] - q[0]))); ends.setdefault(r["n1"], []).append((i, 1, (q[-1 - k] - q[-1]) / np.linalg.norm(q[-1 - k] - q[-1])))
+    link = {}
+    for e in ends.values():
+        C = sorted((float(a[2] @ b[2]) + .1 * abs(np.log(P[a[0]]["width"] / P[b[0]]["width"])), x, y) for x, a in enumerate(e) for y, b in enumerate(e) if x < y and a[0] != b[0]); used = set()
+        for c, x, y in C:
+            if c < -.86 and x not in used and y not in used: used |= {x, y}; link[e[x][:2]] = e[y][:2]; link[e[y][:2]] = e[x][:2]
+    done, out = set(), []
+    for i in range(len(P)):
+        if i in done: continue
+        a = (i, 0); seen = {i}
+        while a in link and link[a][0] not in seen: b = link[a]; seen.add(b[0]); a = (b[0], 1 - b[1])
+        run = []; done.add(a[0]); cur = a
+        while True:
+            j, s = cur; q, w = P[j]["line"], P[j]["wid"]; run.append((q, w) if s == 0 else (q[::-1], w[::-1])); done.add(j); o = (j, 1 - s)
+            if o not in link or link[o][0] in done: break
+            cur = link[o]
+        q = np.concatenate([r[0] if n == 0 else r[0][1:] for n, r in enumerate(run)]); w = np.concatenate([r[1] if n == 0 else r[1][1:] for n, r in enumerate(run)]); out.append((q, w, P[i]["tags"]))
+    return out
+
+
+def poly(g, amin=.05): return unary_union([p for p in parts(g, amin)]) if not g.is_empty else Polygon()
+
+
+def main():
+    t0 = time.time(); d = osm.load(); D = pickle.load(open(os.path.join(WORK, "auto.pkl"), "rb")); W = pickle.load(open(os.path.join(WORK, "ways_smooth.pkl"), "rb")); O = D["osm"]
+    houses_, free, floors = houses(); B = unary_union(list(houses_.values())).intersection(CORE_BOX.buffer(40)); dk = decks().buffer(.5, join_style="mitre"); B = unary_union([q for p in parts(B) for q in ([p] if not p.intersects(dk) else parts(opened(p.difference(dk), .9), 6))]); home = unary_union([p for _, t, p in osm.polygons(d, lambda t: t.get("landuse") == "residential")]).buffer(0); shapely.prepare(home)
+    P = {m: Polygon() for m in MATS[1:]}; light = unary_union([D["light"], *D["light_isl"]]); P["brick"] = opened(light.intersection(D["brick"]), .25); P["concrete"] = light.difference(P["brick"]); P["asphalt"] = D["asphalt"].difference(unary_union(D["soft_isl"] + D["light_isl"]))
+    P["concrete"] = P["concrete"].difference(P["asphalt"]); P["brick"] = P["brick"].difference(P["asphalt"])
+    con, bri = doorways(P, B, home); free = opened(free.difference(unary_union([P["concrete"], P["brick"], P["asphalt"], B])), .4); P["brick"] = P["brick"].union(bri.difference(unary_union([P["asphalt"], P["concrete"]]))); P["concrete"] = unary_union([P["concrete"], con, free]).difference(unary_union([P["asphalt"], P["brick"]]))
+    hard = unary_union([P["concrete"], P["brick"], P["asphalt"]]); print("hard", round(hard.area), round(time.time() - t0, 1), "s")
+    wood = surface.woodland(d); sh = shrubs(); sports = [p for t, p in O["pitch"]] + edits.INFIELD; S = np.load(os.path.join(WORK, "seg.npy")); green = cv2.resize(((S[..., 2] > 128) & (np.load(os.path.join(WORK, "evidence.npz"))["photo_w"] > 0)).astype(np.float32), (2880, 2880), interpolation=cv2.INTER_AREA)
+    # ---- planted beds: shrubs seen by the lidar, a strip along campus buildings, mulch rings round lawn trees
+    f = sh - .24; f[wood] = -1; f[fill_poly([home, *sports, O["rail"].buffer(6)], .5) > 0] = -1; f[fill_poly([hard.buffer(.4)], .5) > 0] -= .3; shr = [clean(p, 2.0) for p in contours(f, .5, 0, 9, 6)]
+    camp = [p for g in houses_.values() for p in parts(g) if p.area > 250 and p.intersects(CORE_BOX) and not p.representative_point().within(home)]
+    found = unary_union([p.buffer(2.1, join_style="mitre").difference(p) for p in camp]); foot = unary_union([g.buffer(.55, join_style="mitre", mitre_limit=2) for g in houses_.values() if g.area > 12 and g.intersects(CORE_BOX) and not g.representative_point().within(home)])  # no lawn grows into a wall
+    bark = [g.buffer(2.6) for n, g in houses_.items() if g.area > 12 and zlib.crc32(n.encode()) % 100 < 45]  # one kind of mulch per building: pine straw, or shredded bark
+    rings = tree_rings()
+    block = unary_union([hard, B, *sports]); bed = unary_union([*shr, found]).buffer(.6, quad_segs=2).buffer(-.6, quad_segs=2); bed = opened(bed.difference(unary_union([hard.buffer(.02), B, *sports])), .45); bed = unary_union([p for p in parts(bed, 4)])
+    prepared = bed.union(block); shapely.prepare(prepared); free = [p for p in rings if not prepared.intersects(p.buffer(.5))]; tr = shapely.STRtree(free); lone = [p for i, p in enumerate(free) if len(tr.query(p.buffer(.3), predicate="intersects")) == 1]; ids = {id(p) for p in lone}; bed = unary_union([bed, unary_union([p for p in rings if id(p) not in ids]).difference(block)]); bed = unary_union([bed.simplify(.1), foot.difference(block)]); P["bed"] = poly(bed, .3); print("beds", round(P["bed"].area), "tree rings", len(rings), "free-standing", len(lone), round(time.time() - t0, 1), "s")
+    # ---- sports, water, ballast
+    def put(m, g):
+        for k in P:
+            if k != m and not P[k].is_empty and P[k].intersects(g): P[k] = P[k].difference(g)
+        P[m] = P[m].union(g)
+    im = photo().astype(np.float32); red = ndi.gaussian_filter(im[0] - im[2], 1.2); pit = [p for t, p in O["pitch"] if t.get("sport") in ("baseball", "softball")]; q = np.where(fill_poly(pit, .3) > 0, red - 55, -60); clay = [clean(p, 5.0) for p in contours(q, .3, 0, 25, 60)]
+    if clay: put("clay", unary_union(clay))
+    put("court", unary_union([p.buffer(3.2, join_style="mitre") for p in O["tennis"]]).buffer(1.2, join_style="mitre").buffer(-1.2, join_style="mitre")); put("track", O["track"].difference(unary_union(sports).buffer(1.0))); put("track", O["jump"]); put("sand", unary_union([p for _, t, p in osm.polygons(d, lambda t: t.get("golf") == "bunker") if p.intersects(CORE_BOX)]))
+    put("gravel", O["rail"]); put("water", O["water"].intersection(CORE_BOX.buffer(20)))
+    for m, g in edits.PAINT: put(m, g) if m != "grass" else [P.__setitem__(k, P[k].difference(g)) for k in P if not P[k].is_empty]
+    for g in edits.BANDS: put("kerb", g)
+    pit = pits(P); put("bed", pit); bark = unary_union([*bark, pit.buffer(.2)])
+    under = decks(True); P = {k: g if k in ("gravel", "water") or g.is_empty else g.difference(under) for k, g in P.items()}  # nothing is paved in the ravine below a bridge
+    P = {k: poly(shapely.set_precision(g.intersection(CORE_BOX), 1 / 256), .15) for k, g in P.items()}
+    # ---- what vehicles drive on: asphalt plus paved crossings and junctions laid in light paving
+    big = unary_union([ribbon(r["line"], r["wid"], .2) for r in W if r["road"] and not r["hidden"] and r["tags"]["highway"] in ("secondary", "tertiary", "residential", "unclassified")]); road = closing(unary_union([P["asphalt"], big.difference(unary_union([P["bed"]]))]), .5); road = road.difference(unary_union([pit, *[g for m, g in edits.PAINT if m == "bed"]]))
+    pickle.dump(dict(patch=P, road=road, buildings=B, floors=floors, bark=bark, home=home, chains=chains(W), camp=camp, rings=[p for p in lone if not any(g.intersects(p) for m, g in edits.PAINT)]), open(os.path.join(WORK, "final.pkl"), "wb")); print({k: round(g.area) for k, g in P.items()}, "road", round(road.area), round(time.time() - t0, 1), "s")
+    burn({**P, "bed": unary_union([P["bed"], *lone])}, wood, d, home, sports, sh, O)
+
+
+def burn(P, wood, d, home, sports, sh, O):
+    C = surface.CODE; out = np.full((2880, 2880), C["lawn"], np.uint8); F = lambda g: fill_poly([g] if not isinstance(g, list) else g, .5) > 0; out[F(home)] = C["private garden"]; out[F([p for _, t, p in osm.polygons(d, lambda t: t.get("leisure") == "golf_course")])] = C["golf turf"]; out[wood] = C["woodland floor, leaf litter"]; out[F(sports)] = C["sports grass"]
+    for m, c in (("bed", "planted bed, mulch"), ("concrete", "concrete walk"), ("brick", "brick paving"), ("asphalt", "street or parking asphalt"), ("stone", "stone paving"), ("track", "running track"), ("court", "sports court"), ("clay", "clay infield or bare clay"), ("sand", "sand"), ("gravel", "gravel or railway ballast"), ("water", "open water"), ("kerb", "kerb and gutter")): out[F(P[m])] = C[c]
+    surface.write(out)
+
+
+if __name__ == "__main__": main()

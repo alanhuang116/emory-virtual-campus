@@ -1,0 +1,476 @@
+[
+ {
+  "id": 0,
+  "name": "marble_slab",
+  "kind": "wall",
+  "note": "Georgia marble ashlar of the Quad: white, grey and pink slabs, the shader lays out the slabs"
+ },
+ {
+  "id": 1,
+  "name": "marble_white",
+  "kind": "wall",
+  "note": "smooth pale marble: trim, columns, Candler Library"
+ },
+ {
+  "id": 2,
+  "name": "marble_grey",
+  "kind": "wall",
+  "note": "grey marble base courses"
+ },
+ {
+  "id": 3,
+  "name": "limestone",
+  "kind": "wall",
+  "note": "buff limestone or cast-stone trim"
+ },
+ {
+  "id": 4,
+  "name": "granite",
+  "kind": "wall",
+  "note": "rough grey granite base"
+ },
+ {
+  "id": 5,
+  "name": "stucco_cream",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 6,
+  "name": "stucco_white",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 7,
+  "name": "stucco_tan",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 8,
+  "name": "stucco_grey",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 9,
+  "name": "concrete_cast",
+  "kind": "wall",
+  "note": "exposed cast concrete with board and tie marks (Cannon Chapel, White Hall)"
+ },
+ {
+  "id": 10,
+  "name": "concrete_smooth",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 11,
+  "name": "concrete_white",
+  "kind": "wall",
+  "note": "white architectural concrete (Woodruff Library)"
+ },
+ {
+  "id": 12,
+  "name": "precast_panel",
+  "kind": "wall",
+  "note": "precast panels with joints"
+ },
+ {
+  "id": 13,
+  "name": "brick_red",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 14,
+  "name": "brick_brown",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 15,
+  "name": "brick_buff",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 16,
+  "name": "brick_white",
+  "kind": "wall",
+  "note": "painted brick"
+ },
+ {
+  "id": 17,
+  "name": "metal_panel_light",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 18,
+  "name": "metal_panel_dark",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 19,
+  "name": "siding_white",
+  "kind": "wall",
+  "note": "painted clapboard"
+ },
+ {
+  "id": 20,
+  "name": "siding_grey",
+  "kind": "wall",
+  "note": ""
+ },
+ {
+  "id": 21,
+  "name": "paint_white",
+  "kind": "trim",
+  "note": "painted wood or steel trim, window frames"
+ },
+ {
+  "id": 22,
+  "name": "paint_cream",
+  "kind": "trim",
+  "note": ""
+ },
+ {
+  "id": 23,
+  "name": "paint_black",
+  "kind": "trim",
+  "note": "railings, lanterns"
+ },
+ {
+  "id": 24,
+  "name": "bronze_dark",
+  "kind": "trim",
+  "note": "dark bronze window and door frames"
+ },
+ {
+  "id": 25,
+  "name": "aluminium",
+  "kind": "trim",
+  "note": "natural aluminium frames"
+ },
+ {
+  "id": 26,
+  "name": "wood_door",
+  "kind": "trim",
+  "note": "stained wood doors"
+ },
+ {
+  "id": 27,
+  "name": "wood_soffit",
+  "kind": "trim",
+  "note": "eave undersides"
+ },
+ {
+  "id": 28,
+  "name": "roof_tile",
+  "kind": "roof",
+  "note": "red clay tile"
+ },
+ {
+  "id": 29,
+  "name": "roof_shingle_grey",
+  "kind": "roof",
+  "note": ""
+ },
+ {
+  "id": 30,
+  "name": "roof_shingle_brown",
+  "kind": "roof",
+  "note": ""
+ },
+ {
+  "id": 31,
+  "name": "roof_membrane",
+  "kind": "roof",
+  "note": "white membrane"
+ },
+ {
+  "id": 32,
+  "name": "roof_gravel",
+  "kind": "roof",
+  "note": "grey ballast or built-up roof"
+ },
+ {
+  "id": 33,
+  "name": "roof_metal",
+  "kind": "roof",
+  "note": "standing seam"
+ },
+ {
+  "id": 34,
+  "name": "roof_copper",
+  "kind": "roof",
+  "note": "green patina"
+ },
+ {
+  "id": 35,
+  "name": "solar_panel",
+  "kind": "roof",
+  "note": ""
+ },
+ {
+  "id": 36,
+  "name": "hvac",
+  "kind": "roof",
+  "note": "galvanised rooftop equipment"
+ },
+ {
+  "id": 37,
+  "name": "glass_window",
+  "kind": "glass",
+  "note": "clear window with a room behind"
+ },
+ {
+  "id": 38,
+  "name": "glass_curtain",
+  "kind": "glass",
+  "note": "reflective curtain wall"
+ },
+ {
+  "id": 39,
+  "name": "glass_dark",
+  "kind": "glass",
+  "note": "tinted or spandrel glass"
+ },
+ {
+  "id": 40,
+  "name": "glass_frosted",
+  "kind": "glass",
+  "note": "skylights, stairwells"
+ },
+ {
+  "id": 41,
+  "name": "stained_glass",
+  "kind": "glass",
+  "note": "church windows"
+ },
+ {
+  "id": 42,
+  "name": "louver",
+  "kind": "trim",
+  "note": ""
+ },
+ {
+  "id": 43,
+  "name": "step_stone",
+  "kind": "ground",
+  "note": "granite or marble steps and terraces"
+ },
+ {
+  "id": 44,
+  "name": "step_concrete",
+  "kind": "ground",
+  "note": ""
+ },
+ {
+  "id": 45,
+  "name": "paver_brick",
+  "kind": "ground",
+  "note": ""
+ },
+ {
+  "id": 46,
+  "name": "sign_dark",
+  "kind": "trim",
+  "note": "plain dark sign panel"
+ },
+ {
+  "id": 47,
+  "name": "lamp_glow",
+  "kind": "trim",
+  "note": "emissive lamp glass, on at night"
+ },
+ {
+  "id": 48,
+  "name": "shadow_void",
+  "kind": "trim",
+  "note": "near-black opening"
+ },
+ {
+  "id": 49,
+  "name": "rubble_stone",
+  "kind": "wall",
+  "note": "fieldstone retaining walls"
+ },
+ {
+  "id": 50,
+  "name": "plaster_ceiling",
+  "kind": "trim",
+  "note": "arcade ceilings"
+ },
+ {
+  "id": 51,
+  "name": "marble_pink",
+  "kind": "wall",
+  "note": "Etowah Pink marble: window surrounds, bands, friezes, pilasters of the Quad; also the Portuguese pink on Theology and PAIS"
+ },
+ {
+  "id": 52,
+  "name": "marble_calico",
+  "kind": "wall",
+  "note": "broken-range ashlar with many small pink, cream and grey pieces (Convocation Hall / old Theology); marble_slab is the calmer coursed kind (Callaway)"
+ },
+ {
+  "id": 53,
+  "name": "roof_slate",
+  "kind": "roof",
+  "note": "grey slate (Rich, Schwartz, Glenn)"
+ },
+ {
+  "id": 54,
+  "name": "granite_ashlar",
+  "kind": "wall",
+  "note": "rough-cut random-ashlar Lithonia granite blocks with mortar joints: bases, garden walls, gate piers"
+ },
+ {
+  "id": 55,
+  "name": "copper_brown",
+  "kind": "wall",
+  "note": "copper panels weathered brown"
+ },
+ {
+  "id": 56,
+  "name": "zinc_panel",
+  "kind": "wall",
+  "note": "zinc panels with flat lock seams"
+ },
+ {
+  "id": 57,
+  "name": "terracotta_cream",
+  "kind": "trim",
+  "note": "cream and pale green painted or glazed brackets, soffit panels and cornice bands under the old eaves"
+ },
+ {
+  "id": 58,
+  "name": "roof_tile_flat",
+  "kind": "roof",
+  "note": "flat interlocking clay shingles 0.28 x 0.36 m, half bond, dark butt lines (Cannon Chapel barrels); u along the eave, v up the slope"
+ },
+ {
+  "id": 59,
+  "name": "concrete_scored",
+  "kind": "wall",
+  "note": "pale cast concrete tooled by hand with fine irregular grooves that run along v (Cannon Chapel); turn the uv panel by panel for V patterns"
+ },
+ {
+  "id": 60,
+  "name": "bronze_ochre",
+  "kind": "metal",
+  "note": "ochre bronze window and door frames, satin (Cannon Chapel)"
+ },
+ {
+  "id": 61,
+  "name": "paint_charcoal",
+  "kind": "paint",
+  "note": "dark grey paint without panel joints: window screens (Woodruff Library)"
+ },
+ {
+  "id": 62,
+  "name": "paint_grey",
+  "kind": "paint",
+  "note": "middle grey paint without panel joints: window posts (Woodruff Library)"
+ },
+ {
+  "id": 63,
+  "name": "granite_black",
+  "kind": "wall",
+  "note": "polished near-black granite: mirrors the paving softly (Woodruff Library, ground level)"
+ },
+ {
+  "id": 64,
+  "name": "roof_metal_red",
+  "kind": "roof",
+  "note": "standing seam roof, matt red-brown paint, seams every 0.41 m down the slope (WoodPEC)"
+ },
+ {
+  "id": 65,
+  "name": "metal_seam_white",
+  "kind": "metal",
+  "note": "white steel cladding with narrow ribs every 0.41 m, a little dirty (WoodPEC)"
+ },
+ {
+  "id": 66,
+  "name": "marble_panel",
+  "kind": "wall",
+  "note": "white Georgia marble in regular slabs 1.75 x 0.973 m, half bond, soft grey diagonal veins; v = 0 on a bed joint (Carlos Museum)"
+ },
+ {
+  "id": 67,
+  "name": "stone_panel",
+  "kind": "wall",
+  "note": "smooth warm grey stone in the same slabs as marble_panel (Carlos Museum)"
+ },
+ {
+  "id": 68,
+  "name": "paint_teal",
+  "kind": "paint",
+  "note": "satin dark teal paint: window bars, doors, railings (Carlos Museum)"
+ },
+ {
+  "id": 69,
+  "name": "concrete_stained",
+  "kind": "trim",
+  "note": "pale weathered cast concrete with black rain streaks that start at v = 0, the upper edge, and end after 5 to 35 cm (Carlos Museum)"
+ },
+ {
+  "id": 70,
+  "name": "stucco_greige",
+  "kind": "wall",
+  "note": "stucco, warm light grey (WoodPEC)"
+ },
+ {
+  "id": 71,
+  "name": "stucco_ivory",
+  "kind": "wall",
+  "note": "stucco, ivory (WoodPEC)"
+ },
+ {
+  "id": 72,
+  "name": "cast_stone",
+  "kind": "wall",
+  "note": "warm cream cast stone without joints, soft pinkish and greyish clouds (Woodruff Library)"
+ },
+ {
+  "id": 73,
+  "name": "limestone_plain",
+  "kind": "wall",
+  "note": "limestone without drawn joints, for walls whose joints are modelled (Schwartz Center)"
+ },
+ {
+  "id": 74,
+  "name": "slate_slab",
+  "kind": "wall",
+  "note": "honed grey slate slabs, courses 0.62 m high, irregular shift from course to course (Gambrell Hall)"
+ },
+ {
+  "id": 75,
+  "name": "paint_umber",
+  "kind": "paint",
+  "note": "near-black brown satin paint without joints: eave boards, rafter tails, gutters, downpipes (Harris Hall, residence halls)"
+ },
+ {
+  "id": 76,
+  "name": "limestone_large",
+  "kind": "wall",
+  "note": "pale pinkish limestone in stones 1.50 x 1.22 m, half bond, thin soft joints; v = 0 on a bed joint (Schwartz Center)"
+ },
+ {
+  "id": 77,
+  "name": "wood_ceiling_red",
+  "kind": "trim",
+  "note": "red-brown stained boards 7 cm wide with dark joints: vaulted ceilings of Cannon Chapel"
+ },
+ {
+  "id": 78,
+  "name": "slate_paving",
+  "kind": "ground",
+  "note": "terrace of random rectangular slate flags 0.3 to 0.9 m, light grey to beige, single dark and rusty ones, light mortar joints 1 cm (Mathematics and Science Center, terraces round the Quad)"
+ }
+]

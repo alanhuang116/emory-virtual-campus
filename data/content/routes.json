@@ -1,0 +1,355 @@
+[
+ {
+  "id": "essentials",
+  "title": {
+   "en": "The essentials",
+   "zh": "初次来访"
+  },
+  "summary": {
+   "en": "For a first visit: from the main gate across the Quad to the libraries, the food market, the student center and the old railroad station.",
+   "zh": "第一次来就走这条：从校门穿过中央方庭，经过图书馆、美食广场和学生中心，走到老火车站。"
+  },
+  "stops": [
+   {
+    "placeId": "oxford-road-building",
+    "narration": {
+     "en": "Admission, the bookstore and visitor parking are all in this block, so it is a natural place to begin. Before you go up to the Quad, walk over to the main gate. The small detour is worth it.",
+     "zh": "招生办公室、书店和访客停车楼都在这里，从这儿出发最顺路。上中央方庭之前，先去校门看一眼，多走几步也值得。"
+    }
+   },
+   {
+    "placeId": "haygood-hopkins-gate",
+    "narration": {
+     "en": "New students begin here. Each August they walk through the gate together. Read the words on the two pillars: they honor two presidents from the days when the college was still in Oxford, Georgia.",
+     "zh": "新生的大学生活从这里开始，每年8月，他们一起走过这道门。读一读两根门柱上的字，它们纪念的两位校长，都来自学校还在佐治亚州牛津镇的年代。"
+    }
+   },
+   {
+    "placeId": "administration-building",
+    "narration": {
+     "en": "From the gate, Dowman Drive climbs gently to this quiet marble building of the 1950s. Walk around it, and the whole Quad opens in front of you.",
+     "zh": "从校门沿 Dowman Drive 缓缓上坡，就到了这座1950年代的大理石行政楼。绕过它，整片中央方庭就在眼前了。"
+    }
+   },
+   {
+    "placeId": "quadrangle",
+    "narration": {
+     "en": "Stop in the middle and turn slowly. The oldest halls, from 1916, wear a patchwork of pink and gray Georgia marble, and many of those blocks began as quarry scrap. In May about 14,000 chairs cover this lawn for Commencement.",
+     "zh": "走到草坪中间，慢慢转一圈。最老的两座楼建于1916年，墙上是粉灰相间的佐治亚大理石，其中很多原是采石场的边角料。每年5月，这片草坪会摆上大约1.4万把椅子，举行毕业典礼。"
+    }
+   },
+   {
+    "placeId": "carlos-museum",
+    "narration": {
+     "en": "In 1993 this museum filled the last gap in the Quad. Inside are works from ancient Egypt, Greece and Rome, from Africa, the Americas and South Asia. If you have time for one indoor stop, make it this one.",
+     "zh": "1993年，这座博物馆补上了方庭最后一个缺口。馆里有古埃及、希腊和罗马的文物，也有非洲、美洲和南亚的藏品。如果只来得及进一个室内的地方，就选这里吧。"
+    }
+   },
+   {
+    "placeId": "candler-library",
+    "narration": {
+     "en": "Climb to the doors, then look back down the whole length of the lawn. This was the main library until 1969. Its grand reading room was once cut into two floors to gain space, and opened up again in 2003.",
+     "zh": "走到门前，再回头看，整片草坪一直铺到尽头。1969年以前，这里是学校的主图书馆。里面那间大阅览室曾被隔成上下两层，2003年才恢复原来的高度。"
+    }
+   },
+   {
+    "placeId": "woodruff-library",
+    "narration": {
+     "en": "When Candler Library was full, Emory built this ten-story tower. The bronze man by the entrance is Robert W. Woodruff. In 1979 he and his brother George gave the university $105 million, then the largest gift ever made to a university.",
+     "zh": "坎德勒图书馆装不下了，埃默里就盖了这座十层高的塔楼。门口的铜像是罗伯特·W·伍德拉夫，1979年，他和弟弟乔治向学校捐赠1.05亿美元，当时还没有哪所大学收到过这么大的一笔捐款。"
+    }
+   },
+   {
+    "placeId": "cox-hall",
+    "narration": {
+     "en": "Look for the clock tower. The Food Market below it is open to visitors during business hours, so this is a good place for lunch. Cox Bridge, beside the building, links the Quad with Asbury Circle.",
+     "zh": "认准钟楼就行。楼下的美食广场在营业时间对访客开放，正好在这里吃午饭。旁边的考克斯桥，一头是中央方庭，一头是阿斯伯里环路。"
+    }
+   },
+   {
+    "placeId": "dooley-statue",
+    "narration": {
+     "en": "Meet Dooley, a skeleton in a top hat. He first spoke up in a student publication in 1899 and has been part of campus life ever since. On Wednesday afternoons in term, this corner fills with club tables.",
+     "zh": "来认识一下杜利，一副戴着高礼帽的骷髅。1899年，他第一次在学生刊物上开口说话，从此就成了校园的一分子。学期中的星期三下午，这个路口会摆满社团的桌子。"
+    }
+   },
+   {
+    "placeId": "emory-student-center",
+    "narration": {
+     "en": "Half of this building is hidden below the hillside, which is why it looks so light from the plaza. Sit on the outdoor stair for a few minutes and watch campus go by.",
+     "zh": "这座楼有一半藏在坡下，所以从广场上看，显得特别轻巧。在室外的大台阶上坐几分钟，看看来来往往的人。"
+    }
+   },
+   {
+    "placeId": "depot",
+    "narration": {
+     "en": "The walk ends at a railroad station of 1916 that now sells coffee instead of tickets. The track beside it is still in use, so stay on the station side.",
+     "zh": "终点是1916年建的老火车站，以前卖车票，现在卖咖啡。旁边的铁路还在使用，请留在车站这一侧。"
+    }
+   }
+  ]
+ },
+ {
+  "id": "architecture-and-marble",
+  "title": {
+   "en": "Architecture and marble",
+   "zh": "建筑与大理石"
+  },
+  "summary": {
+   "en": "Pink marble, red tile, raw concrete and plain blocks: a century of building around one lawn.",
+   "zh": "粉色大理石、红瓦、清水混凝土和普通砌块：一片草坪周围，一百年的建筑。"
+  },
+  "stops": [
+   {
+    "placeId": "glenn-memorial",
+    "narration": {
+     "en": "Begin with a church that looks much older than it is. Philip Shutze designed it in the tradition of Christopher Wren, the great church builder of London, and it opened in 1931.",
+     "zh": "先看一座教堂，它看上去比实际年龄老得多。建筑师菲利普·舒茨延续了伦敦教堂大师克里斯托弗·雷恩的传统，1931年落成。"
+    }
+   },
+   {
+    "placeId": "carlos-museum",
+    "narration": {
+     "en": "Look at the colors first. The gray and peach marble that Michael Graves used here in 1993 answers the gray and pink of the older halls on the Quad.",
+     "zh": "先看颜色。1993年，迈克尔·格雷夫斯在这里用了灰色和桃色的大理石，和方庭上老楼的灰色、粉色互相呼应。"
+    }
+   },
+   {
+    "placeId": "carlos-hall",
+    "narration": {
+     "en": "Here is the original: marble left over at the quarry, squared and set in a loose patchwork, with concrete poured behind it. Look up under the eaves for the scales of justice. This was the law school.",
+     "zh": "这才是原版：采石场剩下的大理石，凿方以后随意拼成墙面，再在背后浇上混凝土。抬头看屋檐下的天平，这里当年是法学院。"
+    }
+   },
+   {
+    "placeId": "quadrangle",
+    "narration": {
+     "en": "Henry Hornbostel drew this lawn in 1915. The hills and ravines here reminded him of Tuscany, so he chose red tile roofs. It took some 80 years, and several other architects, to close the rectangle.",
+     "zh": "1915年，亨利·霍恩博斯特尔画下了这片草坪。这里起伏的山丘和沟壑让他想起托斯卡纳，于是屋顶用了红瓦。四面楼房前后花了将近80年，经过好几位建筑师的手，才合拢。"
+    }
+   },
+   {
+    "placeId": "convocation-hall",
+    "narration": {
+     "en": "This is the near twin of the old law building, made for theology, so its eaves carry crosses and crowns of thorns. It was the first building to open on the Quad.",
+     "zh": "它和对面的老法学院楼几乎是双胞胎，不过这座是给神学院盖的，屋檐下刻的是十字架和荆棘冠。方庭上最先启用的，就是它。"
+    }
+   },
+   {
+    "placeId": "tower-one",
+    "narration": {
+     "en": "After all that marble, plain concrete blocks. The artist Sol LeWitt walked the campus himself to help choose this spot. Go around it slowly and it keeps changing.",
+     "zh": "看过大理石，再看最普通的混凝土砌块。艺术家索尔·勒维特亲自来校园走了一圈，和教授一起选定了这个位置。绕着它慢慢走，每一步看到的都不一样。"
+    }
+   },
+   {
+    "placeId": "white-hall",
+    "narration": {
+     "en": "Bare concrete, from 1977, right next to all that marble. The name is not about color. It honors Goodrich C. White, who studied here and later became president.",
+     "zh": "身边全是大理石，这座却是清水混凝土，1977年建的。White Hall 这个名字和颜色无关，它纪念的是古德里奇·C·怀特：他在这里读书，后来当了校长。"
+    }
+   },
+   {
+    "placeId": "cannon-chapel",
+    "narration": {
+     "en": "Paul Rudolph answered the Quad in his own way, with rough concrete below and red tile above. Walk around the chapel and watch the roofs change shape.",
+     "zh": "保罗·鲁道夫用自己的方式回应了中央方庭：下面是粗糙的混凝土，上面是红瓦。绕着礼拜堂走一圈，看看屋顶怎么变形。"
+    }
+   },
+   {
+    "placeId": "callaway-center",
+    "narration": {
+     "en": "Two old laboratory buildings, one for physics and one for chemistry, were joined in 1993. Compare the walls with the ones you have seen: gray and pink marble again, now around classrooms for languages and literature.",
+     "zh": "两座老实验楼，一座学物理，一座学化学，1993年连成了一体。和刚才看过的墙比一比：还是灰色和粉色的大理石，里面却换成了语言和文学的教室。"
+    }
+   },
+   {
+    "placeId": "candler-library",
+    "narration": {
+     "en": "The library of 1926 is the work of Ivey and Crook of Atlanta with Edward Tilton of New York. Stand between the two lamp stands and look up at the arched window.",
+     "zh": "这座1926年的图书馆，由亚特兰大的艾维与克鲁克事务所和纽约的爱德华·蒂尔顿合作设计。站到两座灯柱中间，抬头看那扇拱形高窗。"
+    }
+   },
+   {
+    "placeId": "woodruff-library",
+    "narration": {
+     "en": "The walk ends with a concrete tower of 1969. It gave up marble, but not height: ten stories of books rise above the trees. The lighter front was added in the 1990s.",
+     "zh": "最后一站是1969年的混凝土塔楼。它没有用大理石，却是另一种气派：十层书库高出树梢。前面那部分轻巧一些，是1990年代加建的。"
+    }
+   }
+  ]
+ },
+ {
+  "id": "science-and-health",
+  "title": {
+   "en": "Science and health",
+   "zh": "科学与健康"
+  },
+  "summary": {
+   "en": "From a rooftop telescope to the hospital and the health sciences along Clifton Road. The longest of the four walks.",
+   "zh": "从屋顶的望远镜，走到医院和克利夫顿路沿线的健康科学院区。四条路线里，这条最长。"
+  },
+  "stops": [
+   {
+    "placeId": "math-and-science-center",
+    "narration": {
+     "en": "Physics is on the lower floors, mathematics above it, environmental sciences on top, and a telescope waits on the roof. Look at the building from the downhill side to see how tall it really is.",
+     "zh": "楼下是物理，上面是数学，再往上是环境科学，屋顶还有一台望远镜。从坡下往上看，才知道这座楼到底有多高。"
+    }
+   },
+   {
+    "placeId": "gravity-monument",
+    "narration": {
+     "en": "Read the inscription. This stone has been waiting since 1962 for science to explain what gravity is and how to control it. So far, no luck.",
+     "zh": "读一读碑上的字。从1962年起，这块石头就在等科学弄清楚重力是什么、怎样控制它。到现在还没等到。"
+    }
+   },
+   {
+    "placeId": "atwood-chemistry-center",
+    "narration": {
+     "en": "The concrete towers of 1974 used to stand behind a dry moat. Since 2015 a glass atrium has filled the moat, so some of the old outside walls are now indoors.",
+     "zh": "1974年的混凝土塔楼，从前隔着一条干的护城河。2015年，这条沟上盖起了玻璃中庭，一部分老外墙就这样留在了室内。"
+    }
+   },
+   {
+    "placeId": "pais",
+    "narration": {
+     "en": "Psychologists here have a brain scanner of their own, and another laboratory reads DNA from ancient bones. In the garden, look for two iron arches saved from dormitories that are gone.",
+     "zh": "这里的心理学家有自己的脑部扫描仪，楼里还有一个实验室，从古老的骨头里读取DNA。花园里有两道铁拱门，来自已经拆掉的宿舍楼，找找看。"
+    }
+   },
+   {
+    "placeId": "emory-university-hospital",
+    "narration": {
+     "en": "The hospital has been on campus since 1922. In 2014 it cared for four patients with Ebola, and all four survived. People come here on hard days, so please pass quietly.",
+     "zh": "1922年起，这家医院就在校园里了。2014年，它收治了四位埃博拉患者，四位都活了下来。来这里的人往往正经历难熬的日子，经过时请放轻声音。"
+    }
+   },
+   {
+    "placeId": "woodruff-circle",
+    "narration": {
+     "en": "Patients, students, nurses and buses all cross paths on this plaza. If your feet have had enough, most of the free shuttles stop here.",
+     "zh": "病人、学生、护士和校车，都在这个广场上来来往往。要是走累了，大部分免费校车都停在这里。"
+    }
+   },
+   {
+    "placeId": "school-of-medicine",
+    "narration": {
+     "en": "Two marble halls of 1917 are joined by a teaching building of 2007. Compare the walls: the old marble is a patchwork, the new marble is regular, because copying the patchwork would have cost too much.",
+     "zh": "两座1917年的大理石老楼，中间由2007年的教学楼连在一起。比一比墙面：老墙像拼布，新墙规规矩矩，因为照原样再拼一次，花费太高。"
+    }
+   },
+   {
+    "placeId": "winship-cancer-institute",
+    "narration": {
+     "en": "It began in 1937 with $50,000 from Robert W. Woodruff, who had lost his grandfather and his mother to cancer. The garden outside is meant for patients and their families.",
+     "zh": "1937年，罗伯特·W·伍德拉夫捐出5万美元创办了它，他的外祖父和母亲都因癌症去世。楼外的花园是为病人和家属准备的。"
+    }
+   },
+   {
+    "placeId": "health-sciences-research-buildings",
+    "narration": {
+     "en": "These two buildings were planned for research on vaccines, cancer, heart disease and children’s illnesses. The marble on the newer one crossed an ocean: it came from Portugal.",
+     "zh": "这两座楼里研究的是疫苗、癌症、心脏病和儿童疾病。新楼外墙的大理石漂洋过海，来自葡萄牙。"
+    }
+   },
+   {
+    "placeId": "rollins-school-of-public-health",
+    "narration": {
+     "en": "A doctor cares for one patient at a time; public health looks after whole communities. The three buildings here carry the names of one family, and the CDC is a short way up Clifton Road.",
+     "zh": "医生一次照顾一个病人，公共卫生照看的是整片社区。这里的三座楼都以罗林斯家族的成员命名，沿克利夫顿路再走一小段，就是美国疾病控制与预防中心（CDC）。"
+    }
+   },
+   {
+    "placeId": "school-of-nursing",
+    "narration": {
+     "en": "The walk ends where nurses are trained. The school began in 1905 at a small hospital downtown. Today’s students practice in a skills lab in this building.",
+     "zh": "终点是培养护士的地方。1905年，学校在市中心一家小医院里起步；如今的学生，就在这栋楼的技能实验室里练习。"
+    }
+   }
+  ]
+ },
+ {
+  "id": "quiet-corners",
+  "title": {
+   "en": "Quiet corners and nature",
+   "zh": "安静角落与自然"
+  },
+  "summary": {
+   "en": "Trees, water, benches that whisper and stones to sit on, for a day when you would rather not hurry.",
+   "zh": "树林、流水、会传话的长椅，还有可以坐的石头。不赶时间的时候，走这条。"
+  },
+  "stops": [
+   {
+    "placeId": "glenn-memorial",
+    "narration": {
+     "en": "Go around behind the church to a small outdoor amphitheater. Sit down first. The rest of the walk will wait.",
+     "zh": "绕到教堂后面，那里有个小小的露天剧场。先坐一会儿，后面的路不着急。"
+    }
+   },
+   {
+    "placeId": "baker-woodland",
+    "narration": {
+     "en": "Behind the museum the ground drops away into trees. From Mizell Bridge you can look into the ravine without climbing. The paths below are steep, and slippery after rain.",
+     "zh": "博物馆背后，地面忽然低下去，全是树。站在米泽尔桥上就能看到谷底，不用爬坡。下面的小路比较陡，雨后会滑。"
+    }
+   },
+   {
+    "placeId": "callaway-center",
+    "narration": {
+     "en": "Beyond the northeast corner stands Resting Figure, a bronze by Amy Pleasant. It honors the people of Emory’s hospitals and university who worked through the COVID-19 pandemic.",
+     "zh": "楼的东北角外，立着艾米·普莱森特的青铜雕塑《憩息的人》，献给新冠疫情期间坚守岗位的埃默里医护和员工。"
+    }
+   },
+   {
+    "placeId": "cannon-chapel",
+    "narration": {
+     "en": "More than 20 religious and philosophical groups share this chapel. Outside are a brick courtyard and, by the entrance, a mandala garden.",
+     "zh": "二十多个宗教和哲学团体共用这座礼拜堂。外面有一个铺着红砖的庭院，入口旁还有一座曼荼罗花园。"
+    }
+   },
+   {
+    "placeId": "whisper-chair",
+    "narration": {
+     "en": "Two people, one blue bench. Sit at opposite ends, lean toward the pipes and talk softly. It works best when the plaza is calm.",
+     "zh": "两个人，一张蓝色长椅。各坐一头，对着管子小声说话，对方就能听见。周围安静的时候，效果最好。"
+    }
+   },
+   {
+    "placeId": "alabama-hall",
+    "narration": {
+     "en": "On the shady slope between this hall and Cox Hall is Stone Grove, granite pieces placed like chairs and side tables. It was a gift from the class of 2000. Take a seat.",
+     "zh": "这座宿舍楼和考克斯楼之间的坡上，树荫底下，是《石林》：几块花岗岩，摆得像椅子和小茶几，是2000届毕业生的礼物。随便坐。"
+    }
+   },
+   {
+    "placeId": "school-of-medicine",
+    "narration": {
+     "en": "Lawley Fountain lies between the medical school and the concrete building beside it. Stand close for a minute and listen to the water.",
+     "zh": "劳利喷泉在医学院和旁边那座混凝土大楼之间。走近一点，听一分钟水声。"
+    }
+   },
+   {
+    "placeId": "winship-cancer-institute",
+    "narration": {
+     "en": "The Vaughn-Jordan Healing Garden was made for patients and their families, with a fountain, trees and seats. Speak softly, and leave the seats to those who need them.",
+     "zh": "沃恩–乔丹疗愈花园有喷泉、树木和座椅，是给病人和家属静一静的地方。说话请轻一点，座位先让给需要的人。"
+    }
+   },
+   {
+    "placeId": "depot",
+    "narration": {
+     "en": "Time for something to drink. In the 1940s this railroad station had a cat named Tom, who opened the doors by himself.",
+     "zh": "该喝点东西了。1940年代，这座火车站里有只叫汤姆的猫，会自己开门。"
+    }
+   },
+   {
+    "placeId": "lullwater-entrance",
+    "narration": {
+     "en": "The last stop is a beginning. Beyond this entrance are 154 acres of woods, meadow and lake. Go in on foot and by daylight, and leave the house on the grounds in peace.",
+     "zh": "最后一站，其实是另一段路的开头。往里走，是约62公顷的树林、草地和湖泊。请在白天步行进入，不要打扰里面的宅邸。"
+    }
+   }
+  ]
+ }
+]

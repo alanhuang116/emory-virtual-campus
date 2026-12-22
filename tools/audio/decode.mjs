@@ -1,0 +1,5 @@
+// Decode every source recording to mono 44.1 kHz float WAV:  node tools/audio/decode.mjs
+import { spawnSync } from 'node:child_process'; import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'; import { basename, join } from 'node:path';
+const FF = '.cache/tools/audio/node_modules/ffmpeg-static/ffmpeg.exe', out = '.cache/audio-work/wav'; mkdirSync(out, { recursive: true });
+const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\.(ogg|mp3|flac|wav|m4a)$/i.test(e.name) ? [join(d, e.name)] : []));
+let n = 0; for (const f of walk('.cache/audio-src')) { const p = f.split(/[\\/]/), to = join(out, `${p[2]}_${p.length > 4 ? `${p[3]}_` : ''}${basename(f).replace(/\.\w+$/, '')}.wav`.replace(/ /g, '-')); if (existsSync(to) && statSync(to).size > 100) continue; const r = spawnSync(FF, ['-v', 'error', '-y', '-i', f, '-ac', '1', '-ar', '44100', '-c:a', 'pcm_f32le', to], { encoding: 'utf8' }); if (r.status) console.log(f, r.stderr.slice(0, 200)); else n++; } console.log(n, 'decoded');

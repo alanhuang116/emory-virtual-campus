@@ -1,0 +1,201 @@
+import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import type { AssetLoader } from '../core/types.ts';
+
+/** File formats of public/assets/characters (written by tools/characters). */
+
+export type Gender = 'm' | 'f';
+export interface Tint { mean: [number, number, number]; lum: number; stored?: number }
+export interface Outfit { top?: string; bottom?: string; shoes?: string; hair?: string; accent?: string; bag?: string }
+export interface PersonInfo {
+  id: string; gender: Gender; role: 'student' | 'faculty' | 'staff' | 'visitor'; label: { en: string; zh: string }; wear?: ('warm' | 'mild' | 'cool')[];
+  outfits: Outfit[]; tints: Record<string, Tint>; hair: boolean; bags: string[]; player: boolean; /** Sizes of the light and the near file. */ bytes: number; nearBytes: number;
+  /** Range of body height scale. */
+  height: [number, number]; pace: number; runner?: boolean;
+}
+export interface PeopleManifest { people: PersonInfo[]; /** Most vertices and indices in any near file. */ near: [number, number] }
+/** Three files per person: light for the crowd (levels of detail 1 to 3, small maps), near for somebody who stands close and hi for the player's figure (levels 0 and 1). */
+export type FileSet = '' | '.near' | '.hi';
+/** [first index, index count] per level of detail; cards are cut-out hair and lashes. */
+export interface LodRange { opaque: [number, number]; cards: [number, number] }
+export interface MeshData { position: Uint16Array; normal: Int16Array; uv: Uint16Array; joints: Uint8Array; weights: Uint8Array; index: Uint32Array; vertices: number; lods: LodRange[]; parts: Record<string, LodRange[]> }
+export interface PartHead { id: string; vertices: number; indices: number; lods: LodRange[];
+  /** Things carried, fitted to this body: bag name → levels of detail. */
+  parts?: Record<string, LodRange[]>; streams: Record<string, number>; tex: Record<string, number>; chunks?: [number, number][] }
+export interface PersonHead extends PartHead { gender?: Gender; levels?: number[]; tints: Record<string, Tint> }
+
+/** Container: [u32 header length][JSON][chunks]. */
+export class Container<H extends { chunks?: [number, number][] }> {
+  readonly head: H; private base: number;
+  constructor(private buf: ArrayBuffer, private name = 'file') {
+    try { const n = new Uint32Array(buf, 0, 1)[0]; this.head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as H; this.base = 4 + n; } catch (e) { throw new Error(`${name}: not a container (${buf.byteLength} bytes): ${(e as Error).message}`); }
+  }
+  chunk(i: number): Uint8Array { const c = this.head.chunks?.[i]; if (!c || this.base + c[0] + c[1] > this.buf.byteLength) throw new Error(`${this.name}: part ${i} is missing (${this.buf.byteLength} bytes)`); return new Uint8Array(this.buf, this.base + c[0], c[1]); }
+}
+
+let decoders = false;
+/** Unpacks a mesh on a worker, so that somebody arriving never costs a frame. */
+export async function decodeMesh(c: Container<PartHead>): Promise<MeshData> {
+  if (!decoders) { decoders = true; try { MeshoptDecoder.useWorkers(1); } catch { /* without workers it is done here */ } }
+  const h = c.head, n = h.vertices, get = (name: string, stride: number, count = n, mode = 'ATTRIBUTES'): Promise<Uint8Array> => MeshoptDecoder.decodeGltfBufferAsync(count, stride, c.chunk(h.streams[name]), mode);
+  const [pos, nrm, uv, joints, weights, index] = await Promise.all([get('pos', 8), get('nrm', 4), get('uv', 4), get('joints', 4), get('weights', 4), get('index', 4, h.indices, 'TRIANGLES')]);
+  return { position: new Uint16Array(pos.buffer), normal: new Int16Array(nrm.buffer), uv: new Uint16Array(uv.buffer), joints, weights, index: new Uint32Array(index.buffer), vertices: n, lods: h.lods, parts: h.parts ?? {} };
+}
+
+// --- animation ------------------------------------------------------------------------------------------------------------------------------
+
+export interface Clip {
+  name: string; g: Gender; kind: 'move' | 'loop' | 'once' | 'seat'; start: number; frames: number; fps: number; duration: number;
+  /** Ground speed in m/s this cycle was walked at, and the phase at which the right heel lands (the left one lands at 0). */
+  speed: number; right: number;
+  /** Pelvis offset along the facing direction at the first and last frame. */
+  travel: [number, number];
+}
+export const BONE_COUNT = 38;
+
+export class AnimSet {
+  readonly bones: string[]; readonly parent: Int8Array; readonly joints: Record<Gender, Float32Array>; readonly blink: number;
+  readonly clips: Clip[]; private byName = new Map<string, Clip>();
+  /** frames × (38 quaternions + pelvis position), as stored. */
+  readonly frames: Int16Array; readonly frameCount: number; readonly channels: number; readonly qScale: number; readonly pScale: number;
+  private tex: THREE.DataTexture | null = null;
+
+  constructor(buf: ArrayBuffer) {
+    const n = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { bones: string[]; parent: number[]; joints: Record<Gender, number[][]>; quant: number; pos: number; frames: number; channels: number; blink: number; clips: (Partial<Clip> & { name: string; g: Gender; kind: Clip['kind']; start: number; frames: number; fps: number })[] };
+    this.bones = h.bones; this.parent = Int8Array.from(h.parent); this.joints = { m: Float32Array.from(h.joints.m.flat()), f: Float32Array.from(h.joints.f.flat()) }; this.blink = h.blink;
+    this.frameCount = h.frames; this.channels = h.channels; this.qScale = 1 / h.quant; this.pScale = 1 / h.pos;
+    const F = h.frames, C = h.channels, lo = new Uint8Array(buf, 4 + n, F * C), hi = new Uint8Array(buf, 4 + n + F * C, F * C), out = new Int16Array(F * C), first = new Uint8Array(F);
+    for (const c of h.clips) first[c.start] = 1;
+    for (let c = 0; c < C; c++) {   // channel by channel: zigzag, then running sum inside each clip
+      let v = 0, o = c * F; for (let f = 0; f < F; f++, o++) { const z = lo[o] | (hi[o] << 8), d = (z >>> 1) ^ -(z & 1); v = first[f] ? d : v + d; out[f * C + c] = v; }
+    }
+    this.frames = out;
+    this.clips = h.clips.map((c) => ({ speed: 0, right: 0.5, travel: [0, 0], ...c, duration: (c.frames - 1) / c.fps } as Clip)); for (const c of this.clips) this.byName.set(c.g + c.name, c);
+  }
+  static async load(assets: AssetLoader): Promise<AnimSet> { const f = 'characters/anim.bin.gz', b = await assets.bytes(f); try { return new AnimSet(b); } catch (e) { throw new Error(`${f}: not readable (${b.byteLength} bytes): ${(e as Error).message}`); } }
+  clip(g: Gender, name: string): Clip { const c = this.byName.get(g + name); if (!c) throw new Error(`no clip ${name}/${g}`); return c; }
+  bone(name: string): number { return this.bones.indexOf(name); }
+
+  /** RGBA16I, one texel per bone and frame, the pelvis position after the last bone. `ROW` frames sit side by side in a texture row. */
+  static readonly ROW = 32;
+  get texture(): THREE.DataTexture {
+    if (this.tex) return this.tex;
+    const T = BONE_COUNT + 1, W = T * AnimSet.ROW, H = Math.ceil(this.frameCount / AnimSet.ROW), d = new Int16Array(W * H * 4);
+    for (let f = 0; f < this.frameCount; f++) {
+      const o = (Math.floor(f / AnimSet.ROW) * W + (f % AnimSet.ROW) * T) * 4, s = f * this.channels; d.set(this.frames.subarray(s, s + BONE_COUNT * 4), o); d.set(this.frames.subarray(s + BONE_COUNT * 4, s + BONE_COUNT * 4 + 3), o + BONE_COUNT * 4);
+    }
+    const t = new THREE.DataTexture(d, W, H, THREE.RGBAIntegerFormat, THREE.ShortType); t.internalFormat = 'RGBA16I'; t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return (this.tex = t);
+  }
+}
+
+// --- textures ---------------------------------------------------------------------------------------------------------------------------------
+
+export interface Mips { width: number; height: number; levels: Uint8Array[] }
+/** What a map holds decides which block format it becomes on the GPU. */
+export type MapKind = 'rgb' | 'rgba' | 'xy';
+interface Target { basis: number; format: number; gl: number; glLinear: number; block: number }
+
+/** Does the browser take this format in an array of textures? Firefox knows two-channel BC5 but refuses it there, so the driver is asked and not only the list of extensions. */
+function inArrays(renderer: THREE.WebGLRenderer, format: number): boolean {
+  const gl = renderer.getContext() as WebGL2RenderingContext, t = gl.createTexture(); for (let i = 0; i < 8 && gl.getError(); i++); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, format, 4, 4, 1); const ok = gl.getError() === gl.NO_ERROR;
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.deleteTexture(t); renderer.resetState(); return ok;
+}
+
+/**
+ * Basis (KTX2) → GPU blocks, on worker threads.  Own small transcoder instead of KTX2Loader because we want half-size BC1 for
+ * opaque colour, two-channel BC5 for normals, and single layers of an array texture.
+ */
+export class Transcoder {
+  private workers: { w: Worker; busy: number }[] = []; private jobs = new Map<number, { ok: (m: Mips) => void; no: (e: Error) => void }>(); private next = 1; private boot: Promise<void> | null = null;
+  readonly targets: Record<MapKind, Target>; readonly compressed: boolean;
+  constructor(renderer: THREE.WebGLRenderer, private assets: AssetLoader) {
+    const e = renderer.extensions, s3tc = e.has('WEBGL_compressed_texture_s3tc') && e.has('WEBGL_compressed_texture_s3tc_srgb'), rgtc = e.has('EXT_texture_compression_rgtc') && inArrays(renderer, 0x8dbd), etc = e.has('WEBGL_compressed_texture_etc');
+    // basis: index into basis_universal's transcoder_texture_format
+    const RAW: Target = { basis: 13, format: THREE.RGBAFormat, gl: 0, glLinear: 0, block: 4 };
+    if (s3tc) this.targets = {
+      rgb: { basis: 2, format: THREE.RGB_S3TC_DXT1_Format, gl: 0x8c4c, glLinear: 0x83f0, block: 8 }, rgba: { basis: 3, format: THREE.RGBA_S3TC_DXT5_Format, gl: 0x8c4f, glLinear: 0x83f3, block: 16 },
+      xy: rgtc ? { basis: 5, format: THREE.RED_GREEN_RGTC2_Format, gl: 0x8dbd, glLinear: 0x8dbd, block: 16 } : { basis: 3, format: THREE.RGBA_S3TC_DXT5_Format, gl: 0x83f3, glLinear: 0x83f3, block: 16 },
+    }; else if (etc) this.targets = {
+      rgb: { basis: 0, format: THREE.RGB_ETC2_Format, gl: 0x9275, glLinear: 0x9274, block: 8 }, rgba: { basis: 1, format: THREE.RGBA_ETC2_EAC_Format, gl: 0x9279, glLinear: 0x9278, block: 16 }, xy: { basis: 1, format: THREE.RGBA_ETC2_EAC_Format, gl: 0x9278, glLinear: 0x9278, block: 16 },
+    }; else this.targets = { rgb: RAW, rgba: RAW, xy: RAW };
+    this.compressed = s3tc || etc;
+  }
+  /** GLSL that turns a sample of an 'xy' map into the two numbers, whatever format it ended up in. */
+  get xySwizzle(): string { return this.targets.xy.format === THREE.RED_GREEN_RGTC2_Format ? 'rg' : 'ra'; }
+
+  private async start(): Promise<void> {
+    const at = this.assets.url('basis/'), [js, wasm] = await Promise.all([fetch(`${at}basis_transcoder.js`).then((r) => r.text()), fetch(`${at}basis_transcoder.wasm`).then((r) => r.arrayBuffer())]);   // the address three's own loader uses, so it is downloaded once
+    const url = URL.createObjectURL(new Blob([js, `;(${workerMain.toString()})();`], { type: 'text/javascript' })), n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) >> 2));
+    for (let i = 0; i < n; i++) {
+      const w = new Worker(url), slot = { w, busy: 0 }; w.postMessage({ wasm: wasm.slice(0) });
+      w.onmessage = (e: MessageEvent<{ id: number; error?: string; width: number; height: number; levels: Uint8Array[] }>) => { slot.busy--; const j = this.jobs.get(e.data.id)!; this.jobs.delete(e.data.id); if (e.data.error) j.no(new Error(e.data.error)); else j.ok(e.data); };
+      this.workers.push(slot);
+    }
+    URL.revokeObjectURL(url);
+  }
+  async decode(file: Uint8Array, kind: MapKind): Promise<Mips> {
+    await (this.boot ??= this.start()); const w = this.workers.reduce((a, b) => (b.busy < a.busy ? b : a)); w.busy++;
+    const id = this.next++, copy = file.slice(); return new Promise((ok, no) => { this.jobs.set(id, { ok, no }); w.w.postMessage({ id, file: copy, format: this.targets[kind].basis }, [copy.buffer]); });
+  }
+  dispose(): void { for (const w of this.workers) w.w.terminate(); this.workers = []; this.boot = null; }
+}
+
+/** Runs in the worker, after basis_transcoder.js. Serialised with toString(), so it must not use anything from outside. */
+function workerMain(): void {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const S = self as any; let ready: Promise<any>;
+  S.onmessage = async (e: any) => {
+    if (e.data.wasm) { ready = new Promise((ok) => { const m: any = { wasmBinary: e.data.wasm, onRuntimeInitialized: () => { m.initializeBasis(); ok(m); } }; S.BASIS(m); }); return; }
+    const { id, file, format } = e.data; let k: any;
+    try {
+      const M = await ready; k = new M.KTX2File(file); if (!k.isValid() || !k.startTranscoding()) throw new Error('bad KTX2 file');
+      const levels: Uint8Array[] = []; for (let l = 0; l < k.getLevels(); l++) { const d = new Uint8Array(k.getImageTranscodedSizeInBytes(l, 0, 0, format)); if (!k.transcodeImage(d, l, 0, 0, format, 0, -1, -1)) throw new Error('transcode failed'); levels.push(d); }
+      S.postMessage({ id, width: k.getWidth(), height: k.getHeight(), levels }, levels.map((d) => d.buffer));
+    } catch (err) { S.postMessage({ id, error: String((err as Error)?.message ?? err) }); } finally { if (k) { k.close(); k.delete(); } }
+  };
+}
+
+/** Bytes go to the GPU as they are; through three's own bookkeeping, so that it knows. */
+function plain(renderer: THREE.WebGLRenderer, gl: WebGL2RenderingContext): void {
+  const s = renderer.state as unknown as { pixelStorei(name: number, value: number | boolean): void }; s.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); s.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); s.pixelStorei(gl.UNPACK_ALIGNMENT, 4); s.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); s.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); s.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+}
+
+/** Numbers that shaders look up by their place, four to a texel, written in whole rows and never read back: meshes, lists of what to draw, the state of the crowd. */
+export class RowTexture {
+  readonly texture: THREE.DataTexture;
+  constructor(private renderer: THREE.WebGLRenderer, readonly width: number, readonly height: number, private kind: 'uint' | 'float' = 'uint') {
+    const t = (this.texture = new THREE.DataTexture(null, width, height, kind === 'uint' ? THREE.RGBAIntegerFormat : THREE.RGBAFormat, kind === 'uint' ? THREE.UnsignedIntType : THREE.FloatType)); t.internalFormat = kind === 'uint' ? 'RGBA32UI' : 'RGBA32F'; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.source.dataReady = false; t.needsUpdate = true; renderer.initTexture(t);
+  }
+  /** `data` begins with the first of these rows. */
+  write(row: number, rows: number, data: Uint32Array | Float32Array): void {
+    const { renderer: r } = this, gl = r.getContext() as WebGL2RenderingContext, t = (r.properties.get(this.texture) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!t || rows <= 0) return;
+    r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D, t); plain(r, gl); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, this.width, rows, this.kind === 'uint' ? gl.RGBA_INTEGER : gl.RGBA, this.kind === 'uint' ? gl.UNSIGNED_INT : gl.FLOAT, data, 0); r.state.unbindTexture();
+  }
+  dispose(): void { this.texture.dispose(); }
+}
+
+/** One 2D array texture whose layers arrive one at a time. Nothing is kept in main memory. */
+export class LayerTexture {
+  readonly texture: THREE.CompressedArrayTexture | THREE.DataArrayTexture; private levels: number;
+  constructor(private renderer: THREE.WebGLRenderer, private tc: Transcoder, readonly kind: MapKind, readonly size: number, readonly layers: number, readonly srgb: boolean, anisotropy: number) {
+    const t = tc.targets[kind]; this.levels = Math.log2(size) - 1;   // down to 4×4, the smallest block level we store
+    const mips = Array.from({ length: this.levels }, (_, l) => ({ data: new Uint8Array(0), width: size >> l, height: size >> l }));
+    if (tc.compressed) this.texture = new THREE.CompressedArrayTexture(mips as unknown as THREE.CompressedTextureMipmap[], size, size, layers, t.format as THREE.CompressedPixelFormat);
+    else { this.texture = new THREE.DataArrayTexture(null, size, size, layers); this.texture.format = THREE.RGBAFormat; (this.texture as unknown as { mipmaps: unknown[] }).mipmaps = mips; }
+    const x = this.texture as THREE.Texture; x.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.wrapS = x.wrapT = THREE.ClampToEdgeWrapping; x.anisotropy = anisotropy; x.generateMipmaps = false;
+    x.source.dataReady = false; x.needsUpdate = true; renderer.initTexture(x);
+  }
+  /** Fill one layer. Larger images than the array are accepted: their top levels are skipped. */
+  set(layer: number, m: Mips): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext, p = this.renderer.properties.get(this.texture) as { __webglTexture?: WebGLTexture }, t = this.tc.targets[this.kind]; if (!p.__webglTexture) return;
+    this.renderer.state.activeTexture(gl.TEXTURE0); this.renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, p.__webglTexture);
+    const skip = Math.max(0, Math.log2(m.width / this.size)), n = Math.min(this.levels, m.levels.length - skip);
+    for (let l = 0; l < n; l++) {
+      const d = m.levels[l + skip], s = this.size >> l;
+      if (this.tc.compressed) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, layer, s, s, 1, this.srgb ? t.gl : t.glLinear, d);
+      else { plain(this.renderer, gl); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, layer, s, s, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); }
+    }
+    this.renderer.state.unbindTexture();
+  }
+  dispose(): void { this.texture.dispose(); }
+}

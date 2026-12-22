@@ -1,0 +1,53 @@
+"""Where people are met on campus: busy places, doors they come out of, shuttle stops where they wait, the way of a campus tour.
+Reads the walkway graph, the footprints and the placed props; writes public/assets/characters/life.json (world metres: x east, z south; headings in degrees, 0 north).
+    python -I -X utf8 tools/characters/build_life.py"""
+import json, math, os
+from shapely.geometry import Point, Polygon
+from shapely.strtree import STRtree
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+read = lambda p: json.load(open(os.path.join(ROOT, p), encoding="utf8"))
+nav, buildings, props = read("public/assets/world/nav.json"), read("data/geo/buildings.json"), read("data/geo/props.json")
+nodes, kinds = nav["nodes"], nav["kinds"]
+heading = lambda dx, dz: round(math.degrees(math.atan2(dx, -dz)) % 360)
+
+# --- busy places, campus metres (x east, y north): radius, share of the people there by day, in the evening, late at night
+SPOTS = [
+    ("quad", -20, 2, 80, .24, .10, .03), ("asbury", 30, 188, 45, .17, .17, .12), ("cox-bridge", 72, 148, 40, .11, .08, .05), ("student-center", -6, 325, 45, .14, .22, .2),
+    ("library", 112, 52, 42, .12, .2, .25), ("shuttle-hub", 226, 246, 36, .08, .05, .04), ("field", -55, 372, 60, .05, .02, 0), ("science-terrace", -230, -64, 32, .05, .02, 0),
+    ("wagner", 112, 418, 45, .04, .1, .2), ("oxford-road", -212, -180, 34, .04, .02, 0), ("dobbs", -4, 232, 30, .03, .1, .11), ("clifton", 296, 288, 30, .03, .02, 0),
+]
+# --- places that stay quiet: centre, radius, what is left of the usual number
+QUIET = [(70, -92, 55, .03), (30, -78, 22, .1), (-20, -95, 30, .3), (20, -150, 45, .2), (263, 566, 60, .1)]
+# --- stops of the tour: where the guide stands, and what they talk about there (a point to look at)
+TOUR = [(-100, -45, -112, -75), (-62, 22, -81, 7), (-14, 6, 12, -39), (30, 44, 71, 55), (104, 58, 112, 10), (72, 140, 103, 178), (22, 181, 18, 190), (-8, 300, 25, 318)]
+
+
+def doors():
+    """Ends of footways at a building: somebody comes out here or goes in."""
+    shapes = [Polygon(b["footprint"]) for b in buildings]; shapes = [s if s.is_valid else s.buffer(0) for s in shapes]; tree = STRtree(shapes); deg, last = {}, {}
+    for a, b, w, k in nav["edges"]:
+        for n, o in ((a, b), (b, a)): deg[n] = deg.get(n, 0) + 1; last[n] = (o, kinds[k])
+    out = []
+    for n, d in deg.items():
+        if d != 1 or last[n][1] in ("road", "crossing"): continue
+        x, z = nodes[n]; p = Point(x, -z); near = [shapes[i] for i in tree.query(p.buffer(4))]
+        if not near or min(s.distance(p) for s in near) > 3.2: continue
+        ox, oz = nodes[last[n][0]]; out.append([round(x, 1), round(z, 1), heading(ox - x, oz - z)])
+    return out
+
+
+def stops():
+    roads = [(nodes[a], nodes[b]) for a, b, w, k in nav["edges"] if kinds[k] == "road"]; out = []
+    for p in props:
+        if p["type"] not in ("sign_shuttle", "shelter"): continue
+        x, z = p["x"], -p["y"]; best = (1e9, 0, 0)
+        for (ax, az), (bx, bz) in roads:
+            ex, ez = bx - ax, bz - az; l = ex * ex + ez * ez or 1; t = min(1, max(0, ((x - ax) * ex + (z - az) * ez) / l)); qx, qz = ax + ex * t, az + ez * t; d = math.hypot(qx - x, qz - z)
+            if d < best[0]: best = (d, qx, qz)
+        if best[0] < 14 and not any(math.hypot(o[0] - x, o[1] - z) < 9 for o in out): out.append([round(x, 1), round(z, 1), heading(best[1] - x, best[2] - z)])
+    return out
+
+
+life = dict(spots=[dict(id=i, x=x, z=-y, r=r, share=[d, e, n]) for i, x, y, r, d, e, n in SPOTS], quiet=[[x, -y, r, k] for x, y, r, k in QUIET], doors=doors(), stops=stops(), tour=[[x, -y, lx, -ly] for x, y, lx, ly in TOUR])
+path = os.path.join(ROOT, "public", "assets", "characters", "life.json"); json.dump(life, open(path, "w", encoding="utf8"), separators=(",", ":"))
+print({k: len(v) for k, v in life.items()}, os.path.getsize(path), "bytes")

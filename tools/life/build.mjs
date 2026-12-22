@@ -1,0 +1,6 @@
+// Encodes what build.py left in .cache/life/build and copies it to public/assets/life:  node tools/life/build.mjs [--q 160] [--nq 110]
+import { copyFileSync, mkdirSync, statSync } from 'node:fs'; import { spawnSync } from 'node:child_process'; import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), from = join(root, '.cache/life/build'), to = join(root, 'public/assets/life'), arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; }; mkdirSync(to, { recursive: true });
+const ktx = (...a) => { const r = spawnSync(process.execPath, [join(root, 'tools/ktx.mjs'), ...a], { encoding: 'utf8' }); process.stdout.write(r.stdout + r.stderr); if (r.status) process.exit(1); };
+ktx(join(to, 'atlas.ktx2'), join(from, 'atlas.png'), '--q', arg('--q', '160')); ktx(join(to, 'atlas_n.ktx2'), join(from, 'atlas_n.png'), '--normal', '--q', arg('--nq', '110')); let sum = 0;
+for (const f of ['life.bin.gz', 'life.json']) copyFileSync(join(from, f), join(to, f)); for (const f of ['life.bin.gz', 'life.json', 'atlas.ktx2', 'atlas_n.ktx2']) sum += statSync(join(to, f)).size; console.log('total', (sum / 1024).toFixed(0), 'KB');

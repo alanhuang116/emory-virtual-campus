@@ -1,0 +1,71 @@
+{
+ "frame": [
+  41.27,
+  67.18,
+  -54.0,
+  0.0
+ ],
+ "photos": {
+  ".cache/ref/quad/candler-library/film_mc_candlerlibrary_aerial_01.jpg": {
+   "x": 114.20526,
+   "y": 255.84287,
+   "h": 31.22734,
+   "head": -174.06333,
+   "pitch": -6.36214,
+   "roll": 0.14882,
+   "fov": 5.89187,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 1200,
+   "hpx": 800,
+   "rms": 1.74
+  },
+  ".cache/ref/quad/candler-library/film_mc_candlerlibrary_exterior_04.jpg": {
+   "x": 96.91111,
+   "y": 73.70632,
+   "h": 2.32276,
+   "head": -127.95883,
+   "pitch": 6.63658,
+   "roll": 0.10047,
+   "fov": 56.34364,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 1200,
+   "hpx": 800,
+   "rms": 2.37
+  },
+  ".cache/ref/quad/candler-library/tour_8692_Candler_Library.jpg": {
+   "x": 94.38001,
+   "y": 76.18551,
+   "h": 1.85675,
+   "head": -149.09856,
+   "pitch": 10.78395,
+   "roll": -0.39773,
+   "fov": 43.49861,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 3000,
+   "hpx": 2000,
+   "rms": 8.08
+  },
+  ".cache/ref/quad/candler-library/fl_5296992747.jpg": {
+   "x": 120.11306,
+   "y": 62.56193,
+   "h": 3.24664,
+   "head": -106.61609,
+   "pitch": -4.02787,
+   "roll": -0.02716,
+   "fov": 37.59553,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "k1": -0.19277,
+   "w": 1024,
+   "hpx": 768,
+   "rms": 0.58
+  }
+ }
+}

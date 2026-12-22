@@ -1,0 +1,4336 @@
+[
+ {
+  "id": "quadrangle",
+  "name": {
+   "en": "The Quadrangle (the Quad)",
+   "zh": "中央方庭（Quad）"
+  },
+  "formerNames": [],
+  "category": "landmark",
+  "osmIds": [],
+  "x": -20,
+  "y": -12,
+  "looks": {
+   "en": "the big lawn with the old trees and the flagpole, and marble buildings on every side",
+   "zh": "那片大草坪，有老树，有旗杆，四面都是大理石楼"
+  },
+  "summary": {
+   "en": "The marble-lined lawn at the heart of campus, laid out by Henry Hornbostel in 1915 and still the setting for Commencement each May.",
+   "zh": "校园正中的大草坪，四面是大理石楼，1915年由亨利·霍恩博斯特尔规划，如今每年五月的毕业典礼仍在这里举行。"
+  },
+  "about": {
+   "en": "Pittsburgh architect Henry Hornbostel planned this lawn in 1915. The hills and ravines around it reminded him of Tuscany, so he gave Emory red tile roofs and walls of pink and gray Georgia marble. Look closely at the older walls: many blocks began as scrap in the quarry yard. Workers squared them, set them in a loose patchwork and poured concrete behind, so the stone served as its own mold. Closing the rectangle took some 80 years, ending with the Carlos Museum in 1993. Students read here, string up hammocks and throw a disc around, and each May about 14,000 chairs appear for Commencement.",
+   "zh": "1915年，匹兹堡建筑师亨利·霍恩博斯特尔来规划校园。起伏的山丘和溪谷让他想起意大利的托斯卡纳，于是有了红瓦屋顶和粉灰相间的佐治亚大理石墙。凑近看那些老墙：不少石块原是采石场里没人要的边角料，工人把它们切方、错落拼好，再从背面浇筑混凝土，石材本身就成了模板。四周的楼前后盖了约八十年，直到1993年卡洛斯博物馆落成，方庭才算合拢。平日里，学生在草坪上看书、挂吊床、扔飞盘；每年五月，这里会摆上约一万四千把椅子，举行毕业典礼。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Designer",
+     "zh": "设计"
+    },
+    "value": {
+     "en": "Henry Hornbostel of Pittsburgh, plan of 1915",
+     "zh": "匹兹堡建筑师亨利·霍恩博斯特尔，1915年规划"
+    }
+   },
+   {
+    "label": {
+     "en": "Stone",
+     "zh": "石材"
+    },
+    "value": {
+     "en": "Georgia marble; the pink variety comes from Tate, Georgia",
+     "zh": "佐治亚大理石，其中粉色的产自本州泰特（Tate）"
+    }
+   },
+   {
+    "label": {
+     "en": "Heritage",
+     "zh": "史迹"
+    },
+    "value": {
+     "en": "In the National Register of Historic Places since 1975",
+     "zh": "1975年列入美国《国家史迹名录》"
+    }
+   },
+   {
+    "label": {
+     "en": "On screen",
+     "zh": "银幕"
+    },
+    "value": {
+     "en": "A scene of Into the Wild was filmed at the real Commencement of 2006",
+     "zh": "电影《荒野生存》有一幕就在2006年真实的毕业典礼上拍摄"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "The lawn is outdoors and easy to stroll. Most buildings around it open only with an EmoryCard; the Carlos Museum, during its opening hours, is the exception. On chilly evenings look for the fire pits.",
+   "zh": "草坪是露天的，慢慢走一圈就好。周围的楼大多要刷埃默里卡（EmoryCard）才能进，开放时间内的卡洛斯博物馆是例外。天冷的傍晚，可以留意方庭边上的火盆。"
+  },
+  "link": "https://filming.emory.edu/film-locations/mc_quad.html",
+  "sources": [
+   "S001",
+   "S002",
+   "S003",
+   "S004",
+   "S005",
+   "S006",
+   "S007",
+   "S008"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "candler-library",
+  "name": {
+   "en": "Candler Library",
+   "zh": "坎德勒图书馆"
+  },
+  "formerNames": [],
+  "category": "library",
+  "osmIds": [
+   "way/43317371"
+  ],
+  "x": 71,
+  "y": 55,
+  "looks": {
+   "en": "the wide marble building at the upper end of the lawn, with a tall arch over the door and pink panels under the roof",
+   "zh": "草坪高的那一头，正中那座宽宽的大理石楼，门上有道高拱，屋檐下一排粉色石板"
+  },
+  "summary": {
+   "en": "The 1926 library at the northeast end of the Quad, known for its restored Matheson Reading Room.",
+   "zh": "方庭东北端的老图书馆，1926年启用，以修复一新的马西森阅览室闻名。"
+  },
+  "about": {
+   "en": "Asa Candler, founder of The Coca-Cola Company, paid for this library and broke ground for it himself on February 10, 1925. Atlanta architects Ivey and Crook designed it with Edward Tilton of New York, and it opened in 1926. In 1955 the grand reading room was cut into two floors; a $17 million renovation in 2003 opened it up again. A plaster frieze, The Triumph of Alexander, turned up in the attic in 1998 and now rings the old lobby. Today the building holds classrooms, the Classics department and the quietest study room on campus. From the lawn, look for the tall arch over the door.",
+   "zh": "可口可乐公司创始人阿萨·坎德勒出资建造了这座图书馆，并在1925年2月10日亲自破土动工，次年启用。设计者是亚特兰大的艾维与克鲁克建筑事务所和纽约的爱德华·蒂尔顿。1955年，学校为了腾出空间，把高敞的阅览室隔成上下两层；2003年耗资1700万美元修复，才恢复原来的样子。1998年，人们在阁楼里意外找回石膏浮雕《亚历山大的凯旋》，如今它重新环绕在旧门厅的墙上。现在楼里有教室、古典学系，还有校园里最安静的自习室。站在草坪上，先找大门上方那道高高的石拱。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Opened",
+     "zh": "启用"
+    },
+    "value": {
+     "en": "1926; the main library until 1969",
+     "zh": "1926年；1969年以前一直是总图书馆"
+    }
+   },
+   {
+    "label": {
+     "en": "Architects",
+     "zh": "建筑师"
+    },
+    "value": {
+     "en": "Ivey and Crook, with Edward Tilton",
+     "zh": "艾维与克鲁克建筑事务所，爱德华·蒂尔顿合作"
+    }
+   },
+   {
+    "label": {
+     "en": "Bridge",
+     "zh": "连廊"
+    },
+    "value": {
+     "en": "A covered bridge leads across to Woodruff Library",
+     "zh": "有一座室内天桥通往伍德拉夫图书馆"
+    }
+   },
+   {
+    "label": {
+     "en": "On screen",
+     "zh": "银幕"
+    },
+    "value": {
+     "en": "A library scene in the film After (2019)",
+     "zh": "电影《之后》（After，2019年）的图书馆场景"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "The restored Matheson Reading Room, the quietest place to study on campus, along with classrooms and the Classics department. The door opens only with an EmoryCard.",
+    "zh": "里面有修复一新的马西森阅览室，全校自习最安静的地方，还有教室和古典学系。要刷埃默里卡才能进门。"
+   }
+  },
+  "visitorTip": {
+   "en": "Going in takes an EmoryCard. The marble front and its two lamp stands are best seen from the steps on the Quad side.",
+   "zh": "进楼需要埃默里卡。大理石正立面和门前两盏铜灯，从方庭一侧的台阶下看最好。"
+  },
+  "link": "https://news.emory.edu/features/2026/12/100-years-candler-library-in-photos",
+  "sources": [
+   "S009",
+   "S010",
+   "S011",
+   "S012",
+   "S008",
+   "S013"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "woodruff-library",
+  "name": {
+   "en": "Robert W. Woodruff Library",
+   "zh": "伍德拉夫图书馆"
+  },
+  "formerNames": [],
+  "category": "library",
+  "osmIds": [
+   "way/41169862",
+   "node/9880103433"
+  ],
+  "x": 112,
+  "y": 0,
+  "looks": {
+   "en": "the tall concrete tower on columns, with a row of round arches under the roof",
+   "zh": "那座立在柱子上的混凝土高楼，楼顶下面有一排圆拱"
+  },
+  "summary": {
+   "en": "Emory’s largest library: a ten-story concrete tower of 1969 behind a four-story front added in the 1990s.",
+   "zh": "埃默里最大的图书馆：1969年的十层混凝土塔楼，前面是1990年代加建的四层新楼。"
+  },
+  "about": {
+   "en": "When Candler Library ran out of room, Emory built upward. The ten-story concrete tower opened in 1969; the lighter four-story front came in the 1990s. Inside are study rooms, a coffee shop, art exhibitions in the Schatten Gallery, a music and media library, and stacks with about three million volumes. The Rose Library sits at the top. The bronze man by the entrance is Robert W. Woodruff, head of The Coca-Cola Company. In 1979 he and his brother George gave Emory $105 million, then the largest gift ever made to a university. The statue, by William J. Thompson, stood outside the High Museum of Art before coming here in 2000.",
+   "zh": "坎德勒图书馆装不下书了，学校便往高处盖。十层的混凝土塔楼1969年启用，前面那座轻巧些的四层楼是1990年代加建的。里面有自习室、咖啡店、办艺术展的沙滕画廊、音乐与媒体图书馆，书库藏书约三百万册；最高两层是罗斯图书馆。门口的铜像是罗伯特·W·伍德拉夫，他多年执掌可口可乐公司。1979年，他和弟弟乔治捐给埃默里1.05亿美元，是当时大学收到过的最大一笔捐款。铜像出自威廉·J·汤普森之手，原先立在亚特兰大高等艺术博物馆门外，2000年才搬到这里。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Tower",
+     "zh": "塔楼"
+    },
+    "value": {
+     "en": "Ten stories, opened in 1969",
+     "zh": "十层，1969年启用"
+    }
+   },
+   {
+    "label": {
+     "en": "Collections",
+     "zh": "藏书"
+    },
+    "value": {
+     "en": "About three million volumes in the stacks",
+     "zh": "书库藏书约三百万册"
+    }
+   },
+   {
+    "label": {
+     "en": "Named for",
+     "zh": "得名"
+    },
+    "value": {
+     "en": "Robert W. Woodruff, businessman and donor",
+     "zh": "企业家、捐助人罗伯特·W·伍德拉夫"
+    }
+   },
+   {
+    "label": {
+     "en": "Statue",
+     "zh": "铜像"
+    },
+    "value": {
+     "en": "By William J. Thompson; here since 2000",
+     "zh": "威廉·J·汤普森作，2000年移至此处"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "Study rooms, a coffee shop, art exhibitions and about three million books, with the Rose Library for rare books at the top. Visitors sign in with photo ID; from January 11, 2027 the outside doors need an EmoryCard, so read the library’s visitor page first.",
+    "zh": "里面有自习室、咖啡店、艺术展览和大约三百万册书，最上面是收藏珍本的罗斯图书馆。访客凭带照片的证件登记入馆；2027年1月11日起外门要刷埃默里卡，来之前请先看图书馆的访客说明。"
+   },
+   "x": 92.0,
+   "y": 12.4
+  },
+  "access": {
+   "en": "Accessible entrance: the main door, on the side facing Candler Library.",
+   "zh": "无障碍入口：正门，朝坎德勒图书馆的一侧。"
+  },
+  "visitorTip": {
+   "en": "Visitors have been able to sign in at the desk with photo ID during visitor hours, except in exam periods. From January 11, 2027 the outside doors need an EmoryCard, so read the library’s visitor page before you come.",
+   "zh": "以往，访客在开放时段可凭带照片的证件到前台登记入馆，考试期间除外。从2027年1月11日起，外门要刷埃默里卡，来之前请先看图书馆的访客说明。"
+  },
+  "link": "https://libraries.emory.edu/woodruff",
+  "sources": [
+   "S014",
+   "S015",
+   "S016",
+   "S017",
+   "S018",
+   "S019",
+   "S020",
+   "S021"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "rose-library",
+  "name": {
+   "en": "Stuart A. Rose Manuscript, Archives, and Rare Book Library",
+   "zh": "罗斯手稿、档案与珍本图书馆（罗斯图书馆）"
+  },
+  "formerNames": [
+   "Manuscript, Archives, and Rare Book Library (MARBL)"
+  ],
+  "category": "library",
+  "osmIds": [
+   "way/41169862"
+  ],
+  "x": 140,
+  "y": -46,
+  "looks": {
+   "en": "the top of the Woodruff Library tower, floors nine and ten",
+   "zh": "伍德拉夫图书馆那座高楼的最上面两层"
+  },
+  "summary": {
+   "en": "Rare books and archives on the top floors of Woodruff Library, from Seamus Heaney’s papers to records of the civil rights movement.",
+   "zh": "伍德拉夫图书馆最高两层的珍本与档案馆，藏有诗人谢默斯·希尼的文稿，也有民权运动的档案。"
+  },
+  "about": {
+   "en": "Floors nine and ten of Woodruff Library hold Emory’s manuscripts, archives and rare books: about 370,000 rare volumes from the thirteenth century onward, the papers of Seamus Heaney, Alice Walker and Salman Rushdie, the 75,000-volume Danowski Poetry Library, and a signed 1773 first edition of poems by Phillis Wheatley. The collections on Black history and culture include the records of the Southern Christian Leadership Conference. In 2015 the library was renamed for Stuart A. Rose, an Emory alumnus and book collector. About half of its researchers come from outside Emory, and they work in the reading room by appointment. The windows up here look out over campus and the city.",
+   "zh": "伍德拉夫图书馆的九层和十层收藏着埃默里的手稿、档案与珍本：约37万册珍本，最早的出自十三世纪；谢默斯·希尼、艾丽斯·沃克、萨尔曼·拉什迪的文稿；7.5万册的达诺夫斯基诗歌文库；还有一本1773年初版、由菲利斯·惠特利亲笔签名的诗集。有关黑人历史与文化的收藏中，有南方基督教领袖会议的档案。2015年，这里以校友、藏书家斯图尔特·A·罗斯命名。来查资料的人约有一半来自校外，要先预约，再到阅览室看原件。从高处的窗户望出去，校园和亚特兰大城尽收眼底。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Where",
+     "zh": "位置"
+    },
+    "value": {
+     "en": "Floors 9 and 10 of Woodruff Library",
+     "zh": "伍德拉夫图书馆九层与十层"
+    }
+   },
+   {
+    "label": {
+     "en": "Rare volumes",
+     "zh": "珍本"
+    },
+    "value": {
+     "en": "About 370,000",
+     "zh": "约37万册"
+    }
+   },
+   {
+    "label": {
+     "en": "Oldest items",
+     "zh": "年代最早"
+    },
+    "value": {
+     "en": "Thirteenth century",
+     "zh": "十三世纪"
+    }
+   },
+   {
+    "label": {
+     "en": "Renamed",
+     "zh": "更名"
+    },
+    "value": {
+     "en": "2015, for Stuart A. Rose",
+     "zh": "2015年，以斯图尔特·A·罗斯命名"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "Researchers from anywhere may register and book a reading room visit online. The library also holds open houses now and then; its web page announces them.",
+   "zh": "校外读者也可以在网上注册、预约阅览室。这里不时举办开放日，日期会登在图书馆网站上。"
+  },
+  "link": "https://libraries.emory.edu/rose",
+  "sources": [
+   "S022",
+   "S023",
+   "S014",
+   "S024",
+   "S025"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "carlos-museum",
+  "name": {
+   "en": "Michael C. Carlos Museum",
+   "zh": "迈克尔·C·卡洛斯博物馆"
+  },
+  "formerNames": [],
+  "category": "museum",
+  "osmIds": [
+   "way/51284602"
+  ],
+  "x": 12,
+  "y": -39,
+  "looks": {
+   "en": "the marble building with a stone lattice above the door; on the bridge side, the door is a dark triangle",
+   "zh": "门上头有一片石头格子的大理石楼，从桥那边看，门是个黑黑的三角形"
+  },
+  "summary": {
+   "en": "Emory’s public art museum, with ancient Egyptian, Greek, Roman, African, American and South Asian collections in a building by Michael Graves.",
+   "zh": "埃默里的公共艺术博物馆，由迈克尔·格雷夫斯设计，收藏古埃及、希腊、罗马以及非洲、美洲和南亚艺术。"
+  },
+  "about": {
+   "en": "Emory has kept a museum since 1876, when it was still a small college in Oxford, Georgia. In 1985 the collection moved into the old law building next door, and in 1993 this larger home, also by Michael Graves, filled the last gap in the Quad. Its gray and peach marble echoes the neighbors. Inside, plans of ancient temples are stenciled on the gallery floors, a quiet nod to Hornbostel, who set similar plans in bronze at Carnegie Mellon University. The collections run from Egypt, Nubia and the Near East to Greece, Rome, Africa, the Indigenous Americas and South Asia. One Egyptian mummy is more than 4,000 years old.",
+   "zh": "早在1876年，埃默里还是佐治亚州牛津镇上的一所小学院时，就有了自己的博物馆。1985年，藏品搬进隔壁的老法学楼；1993年，同样由迈克尔·格雷夫斯设计的新馆落成，补上了方庭的最后一个缺口。灰色与桃色的大理石和左邻右舍相呼应。展厅地面印着古代神庙的平面图，这是在向霍恩博斯特尔致意：他在卡内基梅隆大学的地面上也嵌过类似的青铜图案。藏品从埃及、努比亚、近东，到希腊、罗马、非洲、美洲原住民和南亚。其中一具埃及木乃伊，距今已有四千多年。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Building",
+     "zh": "建筑"
+    },
+    "value": {
+     "en": "Michael Graves, 1993",
+     "zh": "迈克尔·格雷夫斯设计，1993年落成"
+    }
+   },
+   {
+    "label": {
+     "en": "Named for",
+     "zh": "得名"
+    },
+    "value": {
+     "en": "Michael C. Carlos, its principal patron",
+     "zh": "主要赞助人迈克尔·C·卡洛斯"
+    }
+   },
+   {
+    "label": {
+     "en": "Collection",
+     "zh": "馆藏"
+    },
+    "value": {
+     "en": "About 30,000 objects",
+     "zh": "约三万件"
+    }
+   },
+   {
+    "label": {
+     "en": "Address",
+     "zh": "地址"
+    },
+    "value": {
+     "en": "571 South Kilgo Circle",
+     "zh": "571 South Kilgo Circle"
+    }
+   }
+  ],
+  "door": {
+   "open": "public",
+   "text": {
+    "en": "Galleries with art from Egypt, Nubia, Greece, Rome, Africa, the Americas and South Asia. Everybody may come in when the museum is open, and no EmoryCard is needed.",
+    "zh": "展厅里有埃及、努比亚、希腊、罗马、非洲、美洲和南亚的艺术。开放时间内谁都可以进，不用埃默里卡。"
+   },
+   "x": 3.6,
+   "y": -23.6
+  },
+  "access": {
+   "en": "Accessible entrance: at the back, on South Kilgo Circle beside Mizell Bridge (Plaza Level). Cars can drop visitors off there.",
+   "zh": "无障碍入口：在背面，南基尔戈环路（South Kilgo Circle）旁、米泽尔桥边（Plaza Level），车可以停在门口下客。"
+  },
+  "visitorTip": {
+   "en": "Emory has announced free admission and new opening days from January 6, 2027; check the museum page first. No EmoryCard is needed. Leave backpacks and umbrellas at the desk. Photos without flash are fine unless a sign says otherwise.",
+   "zh": "校方已宣布，2027年1月6日起免费参观，开放日也有调整，出发前请看官网。进馆不需要埃默里卡；背包和雨伞要寄存；除非有标牌说明，拍照可以，但请关掉闪光灯。"
+  },
+  "link": "https://carlos.emory.edu/visit",
+  "sources": [
+   "S026",
+   "S005",
+   "S002",
+   "S027",
+   "S028",
+   "S029",
+   "S030",
+   "S008",
+   "S013",
+   "S021",
+   "S031"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "carlos-hall",
+  "name": {
+   "en": "Michael C. Carlos Hall",
+   "zh": "卡洛斯楼"
+  },
+  "formerNames": [
+   "Law Building",
+   "Lamar School of Law"
+  ],
+  "category": "academic",
+  "osmIds": [
+   "way/288252107"
+  ],
+  "x": -27,
+  "y": -66,
+  "looks": {
+   "en": "the old marble hall next to the museum, with honeycomb windows and little scales carved under the roof",
+   "zh": "博物馆旁边的老大理石楼，窗格像蜂窝，屋檐下刻着小天平"
+  },
+  "summary": {
+   "en": "One of Emory’s first two Atlanta buildings, finished in 1916 for the law school and now home to art history.",
+   "zh": "埃默里在亚特兰大最早的两座楼之一，1916年为法学院而建，现在是艺术史系。"
+  },
+  "about": {
+   "en": "This was Emory’s law school from 1916 until 1972, and the building still says so. Look up under the eaves for the scales of justice and the tablets of the law. Its near twin across the lawn, Convocation Hall, was built for theology and carries crosses instead. Henry Hornbostel designed both, with pink and gray marble outside and deep arched doorways lined with terra-cotta. Look at the windows too: their frames form tall, narrow hexagons. Michael Graves remodeled the inside in 1985, and the hall took the name of Michael C. Carlos, a generous supporter of the museum. Art historians teach here now.",
+   "zh": "从1916年到1972年，这里一直是法学院，楼本身至今还留着线索：抬头看屋檐下，刻着象征公正的天平和律法石板。草坪对面几乎一模一样的集会堂是为神学院盖的，檐下换成了十字架。两座楼都出自亨利·霍恩博斯特尔之手，外墙是粉灰相间的大理石，深深的拱门里镶着陶砖。再看窗户，窗框拼出的是瘦长的六边形。1985年，迈克尔·格雷夫斯改造了内部，楼也改以博物馆的赞助人迈克尔·C·卡洛斯命名。如今在这里上课的是艺术史专业的师生。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Architect",
+     "zh": "建筑师"
+    },
+    "value": {
+     "en": "Henry Hornbostel, 1916",
+     "zh": "亨利·霍恩博斯特尔，1916年"
+    }
+   },
+   {
+    "label": {
+     "en": "First use",
+     "zh": "最初用途"
+    },
+    "value": {
+     "en": "School of law, until 1972",
+     "zh": "法学院，直到1972年"
+    }
+   },
+   {
+    "label": {
+     "en": "Look for",
+     "zh": "看点"
+    },
+    "value": {
+     "en": "Scales and law tablets under the eaves",
+     "zh": "檐下的天平与律法石板"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Classrooms and offices of the Art History department, in rooms that Michael Graves remodeled in 1985. The door opens only with an EmoryCard.",
+    "zh": "艺术史系的教室和办公室，内部是迈克尔·格雷夫斯1985年改造的。要刷埃默里卡才能进门。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrance: at the southwest end, toward South Kilgo Circle.",
+   "zh": "无障碍入口：楼的西南端，靠近南基尔戈环路。"
+  },
+  "visitorTip": {
+   "en": "Compare the carvings under these eaves with those on Convocation Hall, straight across the lawn.",
+   "zh": "看完这边檐下的雕饰，再走到草坪正对面的集会堂比一比。"
+  },
+  "link": "https://arthistory.emory.edu/",
+  "sources": [
+   "S032",
+   "S002",
+   "S033",
+   "S034",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "convocation-hall",
+  "name": {
+   "en": "Convocation Hall",
+   "zh": "集会堂"
+  },
+  "formerNames": [
+   "Theology Building",
+   "Old Theology Building",
+   "Pitts Theology Library"
+  ],
+  "category": "landmark",
+  "osmIds": [
+   "way/41109070"
+  ],
+  "x": -81,
+  "y": 7,
+  "looks": {
+   "en": "the twin of Carlos Hall across the lawn, with window bars that cross each other like in a church",
+   "zh": "草坪对面跟卡洛斯楼像双胞胎的那座，窗格交叉着，像教堂的窗子"
+  },
+  "summary": {
+   "en": "Emory’s original theology building of 1916, restored in 2019, where the university president now works.",
+   "zh": "埃默里最早的神学楼，1916年启用，2019年修复后成为校长办公室所在地。"
+  },
+  "about": {
+   "en": "Finished in 1916, this was the first building to open on the Quad. It was made for the theology school, but a young campus put it to many uses: over the years it also held the library, the post office and a museum. Look under the eaves for small carved crosses and crowns of thorns. Later, steel mezzanines full of books filled the old chapel. A restoration completed in 2019 took them out and brought back the pink marble walls. The president’s office is here now, and for Commencement the chairs are set out in front of it.",
+   "zh": "1916年完工的这座楼，是方庭上最早启用的建筑。它原是为神学院盖的，但建校之初房子不够用，图书馆、邮局、博物馆都先后在这里待过。抬头看屋檐下，能找到小小的十字架和荆棘冠冕。后来，老礼拜堂里搭起钢架夹层，塞满了书。2019年完成的修复把夹层拆掉，让粉色大理石墙重见天日。校长办公室如今就在楼里；每年毕业典礼，椅子就摆在楼前的草坪上。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Opened",
+     "zh": "启用"
+    },
+    "value": {
+     "en": "1916, the first on the Quad",
+     "zh": "1916年，方庭上的第一座"
+    }
+   },
+   {
+    "label": {
+     "en": "Architect",
+     "zh": "建筑师"
+    },
+    "value": {
+     "en": "Henry Hornbostel",
+     "zh": "亨利·霍恩博斯特尔"
+    }
+   },
+   {
+    "label": {
+     "en": "Look for",
+     "zh": "看点"
+    },
+    "value": {
+     "en": "Crosses and crowns of thorns under the eaves",
+     "zh": "檐下的十字架与荆棘冠冕"
+    }
+   },
+   {
+    "label": {
+     "en": "Today",
+     "zh": "现用途"
+    },
+    "value": {
+     "en": "Office of the President, ceremonies and meetings",
+     "zh": "校长办公室、典礼与会议"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "The president’s office, and the old chapel with its pink marble walls. The door needs an EmoryCard, but from February 3 to May 15, 2027 a free exhibition of historical documents is open to everybody with a ticket.",
+    "zh": "里面是校长办公室，还有粉色大理石墙的老礼拜堂。平时要刷埃默里卡；2027年2月3日至5月15日有免费的历史文献展，领了门票谁都能进。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrances: on the Quad side, and from the plaza behind the building.",
+   "zh": "无障碍入口：方庭一侧有一处，楼后广场一侧也有一处。"
+  },
+  "visitorTip": {
+   "en": "From February 3 to May 15, 2027, a free public exhibition here is to show more than 100 historical documents, among them an original printing of the Declaration of Independence. Free tickets are needed; Emory announces them online.",
+   "zh": "2027年2月3日至5月15日，这里将举办免费的公众展览，展出一百多件历史文献，其中有《独立宣言》的一份原始印本。需领取免费门票，办法见校方网页。"
+  },
+  "link": "https://news.emory.edu/stories/2019/01/convocation-hall-opens-emorys-main-quadrangle",
+  "sources": [
+   "S035",
+   "S004",
+   "S034",
+   "S002",
+   "S036",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "bowden-hall",
+  "name": {
+   "en": "Henry L. Bowden Hall",
+   "zh": "鲍登楼"
+  },
+  "formerNames": [
+   "History Building"
+  ],
+  "category": "academic",
+  "osmIds": [
+   "way/41380318"
+  ],
+  "x": 48,
+  "y": -6,
+  "looks": {
+   "en": "the marble building between Candler Library and the museum, with one big white arch in the middle",
+   "zh": "坎德勒图书馆和博物馆中间那座大理石楼，正中一道白色大拱"
+  },
+  "summary": {
+   "en": "History and philosophy in a marble hall of 1951, named for the lawyer who helped open Emory to Black students.",
+   "zh": "1951年的大理石楼，历史系和哲学系所在，以推动埃默里向黑人学生敞开大门的律师命名。"
+  },
+  "about": {
+   "en": "Ivey and Crook designed this hall, completed in 1951, to help close the east corner of the Quad. It was simply the History Building until 1991, when it was renamed for Henry L. Bowden, an alumnus who chaired the Board of Trustees from 1957 to 1979. In those years Georgia took away the tax exemption of any private college that taught Black and white students together. Bowden led Emory’s challenge to that rule, and in 1962 the state’s highest court struck it down, which opened the way for Emory to integrate. The departments of History and Philosophy are here today.",
+   "zh": "这座楼由艾维与克鲁克建筑事务所设计，1951年建成，补上了方庭的东角。它原来就叫历史楼，1991年才以校友亨利·L·鲍登命名。1957年到1979年，他担任校董会主席。那时佐治亚州规定，私立大学只要让黑人和白人学生同堂上课，就取消免税资格。鲍登带头替埃默里打这场官司，1962年，州最高法院判定这条规定无效，埃默里从此可以招收黑人学生。如今，历史系和哲学系在这里。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Completed",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "1951, by Ivey and Crook",
+     "zh": "1951年，艾维与克鲁克设计"
+    }
+   },
+   {
+    "label": {
+     "en": "Renamed",
+     "zh": "更名"
+    },
+    "value": {
+     "en": "1991",
+     "zh": "1991年"
+    }
+   },
+   {
+    "label": {
+     "en": "Court ruling",
+     "zh": "法院判决"
+    },
+    "value": {
+     "en": "1962, against the law that kept private colleges segregated",
+     "zh": "1962年，推翻迫使私立大学种族隔离的法律"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Classrooms and offices of the historians and the philosophers. The door opens only with an EmoryCard.",
+    "zh": "历史系和哲学系的教室和办公室。要刷埃默里卡才能进门。"
+   }
+  },
+  "link": "https://history.emory.edu/",
+  "sources": [
+   "S004",
+   "S037",
+   "S002",
+   "S008",
+   "S013"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "white-hall",
+  "name": {
+   "en": "Goodrich C. White Hall",
+   "zh": "怀特楼"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "way/41109069"
+  ],
+  "x": -150,
+  "y": -2,
+  "looks": {
+   "en": "the low gray concrete one among all that marble",
+   "zh": "一片大理石楼当中，那座矮矮的灰混凝土楼"
+  },
+  "summary": {
+   "en": "Bare concrete lecture halls of 1977, home to many undergraduate classes.",
+   "zh": "1977年的清水混凝土教学楼，许多本科课程都在这里上。"
+  },
+  "about": {
+   "en": "Next to all the marble of the Quad, White Hall is bare concrete, built in 1977. It is a hard-working building of large lecture halls and smaller classrooms around a split-level lobby. The name has nothing to do with color. It honors Goodrich C. White, who graduated in 1908, came back to teach psychology, and went on to be dean, president and chancellor. Big lectures here usually split into smaller discussion groups; the median Emory class has about 25 students. On the south side, facing the Quad, look for a tower of concrete blocks. That is Tower One by the artist Sol LeWitt.",
+   "zh": "方庭一带全是大理石，怀特楼偏偏是清水混凝土，1977年建成。它朴素、实用，错层门厅周围是大大小小的教室，最大的是阶梯教室。名字和颜色没有关系：它纪念的是古德里奇·C·怀特（Goodrich C. White），他1908年从埃默里毕业，回校教心理学，后来做过院长、校长和名誉校长。大课通常会再分成小组讨论，埃默里一个班的人数中位数约为25人。楼的南侧朝着方庭，那里有一座混凝土砌块塔，是艺术家索尔·勒维特的《一号塔》。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Built",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "1977",
+     "zh": "1977年"
+    }
+   },
+   {
+    "label": {
+     "en": "Architects",
+     "zh": "建筑师"
+    },
+    "value": {
+     "en": "Morris Hall and Peter Norris",
+     "zh": "莫里斯·霍尔与彼得·诺里斯"
+    }
+   },
+   {
+    "label": {
+     "en": "Named for",
+     "zh": "得名"
+    },
+    "value": {
+     "en": "Goodrich C. White, class of 1908",
+     "zh": "古德里奇·C·怀特，1908届校友"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Large lecture halls and smaller classrooms around a lobby on two levels. The door opens only with an EmoryCard.",
+    "zh": "几间大讲堂和一些小教室，围着一个高低错层的大厅。要刷埃默里卡才能进门。"
+   }
+  },
+  "link": "https://filming.emory.edu/film-locations/mc_whitehall.html",
+  "sources": [
+   "S038",
+   "S039",
+   "S004",
+   "S002",
+   "S017",
+   "S008",
+   "S013"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "callaway-center",
+  "name": {
+   "en": "Callaway Memorial Center",
+   "zh": "卡拉韦纪念中心"
+  },
+  "formerNames": [
+   "Physics Building",
+   "Chemistry Building",
+   "Humanities Building"
+  ],
+  "category": "academic",
+  "osmIds": [
+   "way/51287336"
+  ],
+  "x": 10,
+  "y": 71,
+  "looks": {
+   "en": "the marble building to the left of Candler Library, with pink marble inside the arch of the door",
+   "zh": "坎德勒图书馆左手边那座大理石楼，门拱里面镶着一圈粉色大理石"
+  },
+  "summary": {
+   "en": "Once the physics and chemistry buildings, now joined into one home for English, languages and religion.",
+   "zh": "原来的物理楼和化学楼，如今连成一体，英语、外语和宗教等系都在这里。"
+  },
+  "about": {
+   "en": "The front half opened in 1919 as the Physics Building. Behind it stood Chemistry, begun in 1917 with just two floors and given two more in 1927. In 1993 the two were renovated and linked with a gift from alumnus Ely Reeves Callaway Jr., in memory of his parents. The laboratories are long gone. English, creative writing, religion, Spanish and Portuguese, and Middle Eastern and South Asian studies are taught here, and at the Writing Center students help one another with drafts. Beyond the northeast corner, the bronze Resting Figure by Amy Pleasant honors Emory staff who worked through the COVID-19 pandemic.",
+   "zh": "朝方庭的前半部分1919年启用，当时是物理楼。后面是化学楼，1917年动工时只有两层，1927年又加了两层。1993年，校友小伊利·里夫斯·卡拉韦为纪念父母捐资，两座楼得以翻修并连成一体。实验室早已搬走，现在这里教的是英语、创意写作、宗教、西班牙语与葡萄牙语，还有中东与南亚研究；写作中心里，学生互相帮着改文章。楼的东北角外立着青铜雕塑《憩息的人》，艾米·普莱森特作，献给新冠疫情期间坚守岗位的埃默里员工。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Opened",
+     "zh": "启用"
+    },
+    "value": {
+     "en": "1919, as the Physics Building",
+     "zh": "1919年，时为物理楼"
+    }
+   },
+   {
+    "label": {
+     "en": "Joined",
+     "zh": "合并"
+    },
+    "value": {
+     "en": "1993",
+     "zh": "1993年"
+    }
+   },
+   {
+    "label": {
+     "en": "Named for",
+     "zh": "得名"
+    },
+    "value": {
+     "en": "Loula Walker and Ely Reeves Callaway Sr.",
+     "zh": "卢拉·沃克·卡拉韦与老伊利·里夫斯·卡拉韦"
+    }
+   },
+   {
+    "label": {
+     "en": "Outside",
+     "zh": "户外"
+    },
+    "value": {
+     "en": "Resting Figure, a bronze by Amy Pleasant",
+     "zh": "艾米·普莱森特的青铜雕塑《憩息的人》"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Classrooms for English, creative writing, religion and languages, and the Writing Center; the laboratories are long gone. The door opens only with an EmoryCard.",
+    "zh": "英语、创意写作、宗教和几个语言系的教室，还有写作中心；当年的实验室早就没有了。要刷埃默里卡才能进门。"
+   }
+  },
+  "link": "https://filming.emory.edu/film-locations/mc_callaway.html",
+  "sources": [
+   "S040",
+   "S041",
+   "S002",
+   "S042",
+   "S017",
+   "S008",
+   "S013"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "administration-building",
+  "name": {
+   "en": "Administration Building",
+   "zh": "行政楼"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "way/41109061"
+  ],
+  "x": -112,
+  "y": -75,
+  "looks": {
+   "en": "the long pale building at the lower end of the lawn, with three round arches at the entrance",
+   "zh": "草坪低的那一头，长长的浅色大楼，正门有三个圆拱"
+  },
+  "summary": {
+   "en": "The marble building that closed the southwest end of the Quad in the 1950s and still runs the university.",
+   "zh": "1950年代建成的大理石楼，合上了方庭的西南端，学校的行政事务至今在这里处理。"
+  },
+  "about": {
+   "en": "For almost forty years the southwest end of the Quad stood open. Ivey and Crook closed it in 1954 and 1955 with this quiet marble building, set between the old law and theology halls and in keeping with both. The provost and other offices that run the university work here. Its address, 201 Dowman Drive, is also the postal address of Emory itself; the street is named for Charles Dowman, who led Emory College from 1898 to 1902. Stand with the building behind you and you look down the whole length of the lawn to Candler Library.",
+   "zh": "方庭的西南端敞开了将近四十年。1954年到1955年，艾维与克鲁克建筑事务所在这里盖起这座沉静的大理石楼，夹在老法学楼和老神学楼之间，风格与两边一致。教务长办公室和学校的其他行政部门在这里办公。它的门牌是201 Dowman Drive，也是埃默里大学的通信地址；这条路纪念的是查尔斯·道曼，1898年到1902年他执掌埃默里学院。背对大楼站定，整片草坪一直铺到尽头的坎德勒图书馆。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Built",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "1954 to 1955, by Ivey and Crook",
+     "zh": "1954至1955年，艾维与克鲁克设计"
+    }
+   },
+   {
+    "label": {
+     "en": "Address",
+     "zh": "地址"
+    },
+    "value": {
+     "en": "201 Dowman Drive, Atlanta, GA 30322",
+     "zh": "201 Dowman Drive, Atlanta, GA 30322"
+    }
+   }
+  ],
+  "link": "https://provost.emory.edu/",
+  "sources": [
+   "S002",
+   "S004",
+   "S043",
+   "S044"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "cannon-chapel",
+  "name": {
+   "en": "William R. Cannon Chapel",
+   "zh": "坎农礼拜堂"
+  },
+  "formerNames": [],
+  "category": "worship",
+  "osmIds": [
+   "way/51286211",
+   "way/486398253"
+  ],
+  "x": -77,
+  "y": 57,
+  "looks": {
+   "en": "the concrete one with curved red roofs, and a tall slab in front with a cross cut out of it",
+   "zh": "混凝土墙、弧形红瓦顶的那座，门前立着一块高高的混凝土板，中间镂空出一个十字架"
+  },
+  "summary": {
+   "en": "Paul Rudolph’s concrete chapel of 1981, shared by more than twenty religious and philosophical groups.",
+   "zh": "保罗·鲁道夫1981年的混凝土礼拜堂，二十多个宗教与哲学团体共用。"
+  },
+  "about": {
+   "en": "Architect Paul Rudolph was the son of one of the theology school’s first graduates, and he came back to build its chapel. President Jimmy Carter attended the groundbreaking in August 1979, and the building was consecrated in September 1981. The walls are raw, textured concrete, softened by red tile roofs that answer the Quad. Inside there are no permanent religious symbols, and the seats can be set in the round, so more than 20 religious and philosophical groups share the space. Rudolph gave the brick paving of the courtyard. By the entrance, look for the mandala garden dedicated by the 14th Dalai Lama.",
+   "zh": "建筑师保罗·鲁道夫的父亲是神学院最早的毕业生之一，多年后，儿子回来为它设计了礼拜堂。1979年8月破土动工时，时任总统吉米·卡特到场；1981年9月祝圣启用。墙面是粗粝的清水混凝土，红瓦屋顶则与方庭相呼应。堂内没有固定的宗教标志，座椅可以围成一圈，二十多个宗教与哲学团体轮流使用。院子里的铺地砖是鲁道夫自己捐的。入口旁有一座曼陀罗花园，由第十四世达赖喇嘛主持落成。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Architect",
+     "zh": "建筑师"
+    },
+    "value": {
+     "en": "Paul Rudolph",
+     "zh": "保罗·鲁道夫"
+    }
+   },
+   {
+    "label": {
+     "en": "Consecrated",
+     "zh": "祝圣"
+    },
+    "value": {
+     "en": "September 1981",
+     "zh": "1981年9月"
+    }
+   },
+   {
+    "label": {
+     "en": "Named for",
+     "zh": "得名"
+    },
+    "value": {
+     "en": "William R. Cannon, dean of theology, later bishop",
+     "zh": "威廉·R·坎农，神学院院长，后任主教"
+    }
+   },
+   {
+    "label": {
+     "en": "On screen",
+     "zh": "银幕"
+    },
+    "value": {
+     "en": "The film Spaces (1983) shows it",
+     "zh": "曾出现在影片《Spaces》（1983年）中"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "A sanctuary upstairs, two smaller chapels and a room with a labyrinth in the carpet. Services are held here in term; to see it at other times, ask first: 404-727-6226.",
+    "zh": "楼上是主礼拜堂，另有两间小礼拜堂，还有一间地毯上织着迷宫的屋子。学期中有礼拜；别的时候想进去看看，请先打电话问一声：404-727-6226。"
+   },
+   "x": -92.3,
+   "y": 45.5
+  },
+  "visitorTip": {
+   "en": "Walk all the way around: the roofs change shape from every side. If a service is going on, enjoy the outside and the courtyard.",
+   "zh": "不妨绕楼走一圈，每一面的屋顶形状都不一样。里面若正在举行仪式，看看外观和院子就好。"
+  },
+  "link": "https://religiouslife.emory.edu/",
+  "sources": [
+   "S045",
+   "S046",
+   "S047",
+   "S048",
+   "S049",
+   "S050",
+   "S051"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "candler-school-of-theology",
+  "name": {
+   "en": "Candler School of Theology (Rita Anne Rollins Building)",
+   "zh": "坎德勒神学院（丽塔·安妮·罗林斯楼）"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "way/167837151"
+  ],
+  "x": -144,
+  "y": 96,
+  "looks": {
+   "en": "the cream building behind Cannon Chapel, with pink stone along the top floor and a wide roof",
+   "zh": "坎农礼拜堂后面那座米白色的楼，顶层是一圈粉色石材，屋檐很宽"
+  },
+  "summary": {
+   "en": "Emory’s theology school, older than the university itself, in a marble and stucco building opened in 2008.",
+   "zh": "埃默里的神学院，资历比大学本身还老，2008年迁入这座大理石与灰泥外墙的新楼。"
+  },
+  "about": {
+   "en": "The theology school opened in 1914, a year before Emory University received its charter, and its first campus home is today’s Convocation Hall. In 2008 it moved down the slope to this larger building, which keeps to the Quad’s colors with marble, stucco and a clay tile roof. It is named for Rita Anne Rollins, a granddaughter in the family whose gifts helped complete it; she died at 17. Emory’s Center for Ethics shares the address. In 2014 a second building for Pitts Theology Library was added, and a glass atrium joins the two.",
+   "zh": "神学院1914年开学，比埃默里大学拿到办学特许状还早一年，在校园里的第一个家就是今天的集会堂。2008年，它搬到坡下这座更宽敞的楼里，大理石、灰泥墙和陶瓦屋顶延续了方庭的色调。楼以丽塔·安妮·罗林斯命名，她是捐助这项工程的罗林斯家族的孙女，17岁时去世。埃默里伦理学中心也设在这里。2014年，旁边又盖起皮茨神学图书馆的新楼，两座楼之间以玻璃中庭相连。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "School founded",
+     "zh": "建院"
+    },
+    "value": {
+     "en": "1914",
+     "zh": "1914年"
+    }
+   },
+   {
+    "label": {
+     "en": "Building",
+     "zh": "建筑"
+    },
+    "value": {
+     "en": "Opened in 2008, named in 2013",
+     "zh": "2008年启用，2013年命名"
+    }
+   },
+   {
+    "label": {
+     "en": "Green rating",
+     "zh": "绿色认证"
+    },
+    "value": {
+     "en": "LEED Silver",
+     "zh": "LEED银级"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Classrooms of the theology school, the Center for Ethics and a glass atrium that leads over to the library. The door opens only with an EmoryCard.",
+    "zh": "神学院的教室和伦理中心，穿过玻璃中庭就是图书馆。要刷埃默里卡才能进门。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrances: on the southwest side below the terrace, and from Dickey Drive.",
+   "zh": "无障碍入口：露台下方的西南侧有一处，迪基路（Dickey Drive）一侧也有一处。"
+  },
+  "link": "https://candler.emory.edu/",
+  "sources": [
+   "S052",
+   "S053",
+   "S054",
+   "S055",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "pitts-theology-library",
+  "name": {
+   "en": "Pitts Theology Library",
+   "zh": "皮茨神学图书馆"
+  },
+  "formerNames": [],
+  "category": "library",
+  "osmIds": [
+   "way/294784067"
+  ],
+  "x": -120,
+  "y": 73,
+  "looks": {
+   "en": "the wing on the brick plaza behind Cannon Chapel: a big plain wall with five large windows right at the top",
+   "zh": "坎农礼拜堂后面砖铺广场边上的那座，一大面素墙，最上面开着五扇大窗"
+  },
+  "summary": {
+   "en": "Emory’s theology library, known for rare books and changing exhibitions, in its own building since 2014.",
+   "zh": "埃默里的神学图书馆，以珍本和不断更换的展览见长，2014年搬进自己的新楼。"
+  },
+  "about": {
+   "en": "The library began in 1914 with the theology school’s books at a downtown church. In the mid-1970s Emory bought more than 200,000 volumes from Hartford Theological Seminary, at the time the largest transfer of books between academic libraries in American history. The shelves outgrew the old marble building on the Quad, and in 2014 the library moved here. Its treasures include a large Reformation collection, early English Bibles and manuscripts of John and Charles Wesley. A small gallery shows changing exhibitions, and visitors are welcome.",
+   "zh": "1914年，这座图书馆从市中心一座教堂里神学院的那批书起步。1970年代中期，埃默里从哈特福德神学院一次买下二十多万册藏书，在当时是美国高校图书馆之间规模最大的一次转让。方庭边那座老大理石楼渐渐装不下了，2014年，图书馆迁到这里。镇馆之宝有大批宗教改革时期的文献、早期英文《圣经》，以及约翰·卫斯理和查尔斯·卫斯理兄弟的手稿。馆内小展厅经常更换展览，欢迎访客参观。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Moved here",
+     "zh": "迁入"
+    },
+    "value": {
+     "en": "2014",
+     "zh": "2014年"
+    }
+   },
+   {
+    "label": {
+     "en": "Hartford purchase",
+     "zh": "哈特福德藏书"
+    },
+    "value": {
+     "en": "More than 200,000 volumes",
+     "zh": "二十多万册"
+    }
+   },
+   {
+    "label": {
+     "en": "Named for",
+     "zh": "得名"
+    },
+    "value": {
+     "en": "Margaret A. Pitts and her father, W.I.H. Pitts",
+     "zh": "玛格丽特·A·皮茨和她的父亲W.I.H.皮茨"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "Early English Bibles, a large Reformation collection and a small gallery of changing exhibitions. Visitors are welcome, but the door needs an EmoryCard, so call first: 404-727-4166.",
+    "zh": "早期英文《圣经》、大批宗教改革时期的文献，还有一间展览常换的小展厅。欢迎访客，但进门要刷埃默里卡，请先打电话：404-727-4166。"
+   }
+  },
+  "visitorTip": {
+   "en": "Doors now need an EmoryCard. Visitors without one should contact the library before coming; its hours page explains how.",
+   "zh": "现在进门要刷埃默里卡。没有卡的访客请先联系图书馆，开放时间页面上写着办法。"
+  },
+  "link": "https://pitts.emory.edu/",
+  "sources": [
+   "S056",
+   "S055",
+   "S052",
+   "S057"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "oxford-road-building",
+  "name": {
+   "en": "Oxford Road Building: Admission and Bookstore",
+   "zh": "牛津路大楼：招生办公室与校园书店"
+  },
+  "formerNames": [],
+  "category": "student-life",
+  "osmIds": [
+   "way/167837142"
+  ],
+  "x": -235,
+  "y": -148,
+  "looks": {
+   "en": "the white building with a wide roof and a big glass corner, right on Oxford Road",
+   "zh": "牛津路边上那座白楼，屋檐很宽，转角是一大片玻璃"
+  },
+  "summary": {
+   "en": "Start here: undergraduate admission, the campus bookstore, a coffee shop and visitor parking, all close to the main gate.",
+   "zh": "参观的起点：本科招生办公室、校园书店、咖啡店和访客停车楼都在这里，离正门很近。"
+  },
+  "about": {
+   "en": "If you have booked a campus tour, this is where it begins. The Office of Undergraduate Admission is on the third floor. The bookstore spreads over three floors, with general books at the bottom, textbooks in the middle and Emory sweatshirts at the top, and there is a coffee shop as well. A parking deck is attached. The garden court beside it was laid out in 2010 and named for Anne Register Jones. Across the court, the Boisfeuillet Jones Center of 1985 houses the registrar, financial aid and career advising. To the south lies a small wooded Garden for Peace, named for Berta Radford Laney.",
+   "zh": "如果你预约了校园导览，就从这里出发。本科招生办公室在三楼。书店占了三层：底层卖一般图书，中间是教材，顶层是印着埃默里字样的卫衣；楼里还有咖啡店，旁边就是停车楼。楼前的花园庭院2010年建成，以安妮·雷吉斯特·琼斯命名。院子对面是1985年的B. Jones中心，注册处、助学金办公室和就业指导都在那里。往南走，有一小片林木掩映的“和平花园”，以伯塔·拉德福德·莱尼命名。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Admission office",
+     "zh": "招生办公室"
+    },
+    "value": {
+     "en": "Third floor",
+     "zh": "三楼"
+    }
+   },
+   {
+    "label": {
+     "en": "Address for parking",
+     "zh": "停车导航地址"
+    },
+    "value": {
+     "en": "1390 Oxford Road NE",
+     "zh": "1390 Oxford Road NE"
+    }
+   },
+   {
+    "label": {
+     "en": "Next door",
+     "zh": "隔壁"
+    },
+    "value": {
+     "en": "B. Jones Center: registrar, financial aid, careers",
+     "zh": "B. Jones中心：注册、助学金、就业指导"
+    }
+   }
+  ],
+  "door": {
+   "open": "public",
+   "text": {
+    "en": "The campus bookstore on three floors, and a coffee shop, open to everybody in business hours. The undergraduate admission office, where campus tours begin, is on the third floor.",
+    "zh": "三层楼的校园书店，还有咖啡店，营业时间内谁都可以进。本科招生办公室在三楼，校园导览就从那里出发。"
+   }
+  },
+  "access": {
+   "en": "An elevator inside takes you from the parking deck up to the plaza level.",
+   "zh": "楼里有电梯，可以从停车楼直接上到广场这一层。"
+  },
+  "visitorTip": {
+   "en": "The bookstore is one of the few places on campus that needs no EmoryCard during business hours. Register for tours well ahead on the admission website.",
+   "zh": "校园里少数不用刷卡的地方，书店算一个（营业时间内）。导览请尽早在招生网站上预约。"
+  },
+  "link": "https://apply.emory.edu/why-emory/visit",
+  "sources": [
+   "S058",
+   "S059",
+   "S060",
+   "S061",
+   "S062",
+   "S063",
+   "S064",
+   "S008",
+   "S065",
+   "S013",
+   "S031"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "haygood-hopkins-gate",
+  "name": {
+   "en": "Haygood-Hopkins Gate",
+   "zh": "海古德–霍普金斯校门"
+  },
+  "formerNames": [],
+  "category": "landmark",
+  "osmIds": [],
+  "x": -100,
+  "y": -244,
+  "looks": {
+   "en": "two stone pillars and an iron arch with a lantern on top",
+   "zh": "两根石柱，中间架着一道铁拱，拱上立着一盏灯"
+  },
+  "summary": {
+   "en": "Two marble pillars, an iron arch and a lantern: the 1937 gateway where new Emory students begin.",
+   "zh": "两根大理石门柱、一道铁拱、一盏灯：1937年建成的校门，新生的大学生活从这里开始。"
+  },
+  "about": {
+   "en": "An alumnus, the publisher Linton B. Robeson, gave this gateway in 1937 to tie the new Atlanta campus to the old college in Oxford, Georgia. Its pillars honor two Emory College presidents: Atticus Haygood on the left as you arrive and, on the right, Isaac Hopkins, who left to become the first president of Georgia Tech. The iron arch has had a hard life. Trucks smashed it twice in 1947 and again in 1971, after which no traffic passed under it for almost forty years. The curving marble wall dates from 2009. Each August, new students walk through together in the Gate Crossing.",
+   "zh": "1937年，做出版的校友林顿·B·罗伯森捐建了这座校门，想把亚特兰大的新校园和佐治亚州牛津镇的老学院连在一起。两根门柱各纪念一位埃默里学院的老院长：进门时左手边是阿提克斯·海古德；右手边是艾萨克·霍普金斯，他后来离开埃默里，成了佐治亚理工学院的首任校长。头顶的铁拱命途多舛：1947年两次被卡车撞坏，1971年又撞了一次，此后将近四十年没有车从下面开过。两侧弧形的大理石墙是2009年加建的。每年八月，新生会一起走过这道门，这就是埃默里的“过门礼”（Gate Crossing）。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Dedicated",
+     "zh": "落成"
+    },
+    "value": {
+     "en": "October 8, 1937",
+     "zh": "1937年10月8日"
+    }
+   },
+   {
+    "label": {
+     "en": "Left pillar",
+     "zh": "左柱铭文"
+    },
+    "value": {
+     "en": "“Let us stand by what is good and try to make it better.”",
+     "zh": "“Let us stand by what is good and try to make it better.”（守住好的，再让它更好。）"
+    }
+   },
+   {
+    "label": {
+     "en": "Right pillar",
+     "zh": "右柱铭文"
+    },
+    "value": {
+     "en": "Calls Hopkins “a pioneer in technical education”",
+     "zh": "称霍普金斯是“技术教育的先驱”"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "Cars pass under the arch, so stop for photographs on the sidewalk.",
+   "zh": "拱门下有车通行，拍照请站在人行道上。"
+  },
+  "link": "https://visitour.io/emory-university/atlanta-campus-tour/haygood-hopkins-gate",
+  "sources": [
+   "S066",
+   "S067",
+   "S068",
+   "S069"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "emory-village",
+  "name": {
+   "en": "Emory Village",
+   "zh": "埃默里村"
+  },
+  "formerNames": [
+   "The Stores"
+  ],
+  "category": "dining",
+  "osmIds": [
+   "way/115698374"
+  ],
+  "x": -190,
+  "y": -290,
+  "looks": {
+   "en": "the small rows of shops and restaurants across from the main gate, with a tall white sculpture in a fountain",
+   "zh": "正门对面那几排小店，小广场的喷泉里立着一座高高的白色雕塑"
+  },
+  "summary": {
+   "en": "The small row of shops and restaurants outside the main gate, near the end of the old streetcar line from Atlanta.",
+   "zh": "校门外的一小片商铺和餐馆，从前是亚特兰大有轨电车的终点附近。"
+  },
+  "about": {
+   "en": "Locals first called this corner The Stores. Shops went up here as Emory and the Druid Hills neighborhood grew, near the end of the streetcar line from Atlanta, and a second row followed in 1937. When the streets were rebuilt around 2010, workers dug up a heap of old trolley rails. Sculptor Charles Calhoun turned them into the tall white sculpture that rises from a fountain in the small plaza, painted to match the stone of the university gate. Today it is a handy place near campus for lunch, coffee or a pharmacy.",
+   "zh": "当地人最早管这个街角叫“那几家店”（The Stores）。随着埃默里和德鲁伊山社区渐渐成形，铺子就开在亚特兰大有轨电车的终点附近，1937年又添了一排。2010年前后街道改造，工人挖出一大堆旧电车轨。雕塑家查尔斯·卡尔霍恩用这些铁轨做成一座高高的白色雕塑，立在小广场的喷泉中央，刷成和校门石材相近的颜色。如今，在校园附近吃顿午饭、喝杯咖啡、去趟药店，来这里最方便。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Second row of shops",
+     "zh": "第二排商铺"
+    },
+    "value": {
+     "en": "1937",
+     "zh": "1937年"
+    }
+   },
+   {
+    "label": {
+     "en": "Trolley-rail sculpture",
+     "zh": "电车轨雕塑"
+    },
+    "value": {
+     "en": "Charles Calhoun; 15 feet tall, about 2,000 pounds",
+     "zh": "查尔斯·卡尔霍恩作，高约4.6米，重约900公斤"
+    }
+   },
+   {
+    "label": {
+     "en": "Roundabout",
+     "zh": "环岛"
+    },
+    "value": {
+     "en": "Where North Decatur, Oxford and Dowman meet",
+     "zh": "北迪凯特路、牛津路与道曼路在此交会"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "Cars at the roundabout do not stop by themselves: use the marked crossings and wait until drivers have seen you.",
+   "zh": "环岛的车流不会自己停下来，请走人行横道，确认司机看到你再过。"
+  },
+  "link": "https://www.emoryvillage.org/",
+  "sources": [
+   "S070",
+   "S071",
+   "S072",
+   "S073",
+   "S074"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "glenn-memorial",
+  "name": {
+   "en": "Glenn Memorial United Methodist Church",
+   "zh": "格伦纪念教堂"
+  },
+  "formerNames": [],
+  "category": "worship",
+  "osmIds": [
+   "way/51294626",
+   "way/1079888274"
+  ],
+  "x": 12,
+  "y": -236,
+  "looks": {
+   "en": "the white church with six columns in front and a tall steeple with a green top",
+   "zh": "那座白色教堂，门前六根柱子，高高的钟塔，塔顶是绿的"
+  },
+  "summary": {
+   "en": "A 1931 church with a tall white steeple, home to a Methodist congregation and also Emory’s auditorium.",
+   "zh": "1931年的白色尖塔教堂，既是卫理公会的礼拜场所，也是埃默里的大礼堂。"
+  },
+  "about": {
+   "en": "The congregation formed in 1920, when the campus was brand new, and held its first service in this building on October 4, 1931. Atlanta architect Philip Shutze worked in the tradition of Christopher Wren, which English colonists had brought to America. The ceiling is 40 feet high and there are about 1,200 seats, so Emory also uses the church as an auditorium for concerts, lectures and ceremonies. It is named for Wilbur Fisk Glenn, a Methodist minister for some fifty years. Behind it is a small outdoor amphitheater, the site of a televised commencement in 1949 with Vice President Alben Barkley speaking.",
+   "zh": "教会成立于1920年，那时校园刚刚起步；1931年10月4日，信众第一次在这座教堂里做礼拜。亚特兰大建筑师菲利普·舒茨沿用了克里斯托弗·雷恩的风格，那是当年英国移民带到美洲的传统。大堂高约12米，能坐约一千二百人，所以埃默里也拿它当大礼堂，办音乐会、讲座和典礼。教堂纪念的是威尔伯·菲斯克·格伦，他做了大约五十年的卫理公会牧师。教堂后面有一个小小的露天剧场，1949年的毕业典礼在那里举行，还上了电视，致辞的是时任副总统阿尔本·巴克利。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Architect",
+     "zh": "建筑师"
+    },
+    "value": {
+     "en": "Philip Shutze",
+     "zh": "菲利普·舒茨"
+    }
+   },
+   {
+    "label": {
+     "en": "Seats",
+     "zh": "座位"
+    },
+    "value": {
+     "en": "About 1,200 with the balcony",
+     "zh": "连楼座约1200席"
+    }
+   },
+   {
+    "label": {
+     "en": "Given by",
+     "zh": "捐建"
+    },
+    "value": {
+     "en": "Charles Howard Candler Sr., Flora Glenn Candler and Thomas K. Glenn",
+     "zh": "老查尔斯·霍华德·坎德勒、弗洛拉·格伦·坎德勒与托马斯·K·格伦"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "About 1,200 seats under a ceiling 40 feet high. All are welcome at the worship services, and concerts and ceremonies are held here too.",
+    "zh": "约1200个座位，天花板高12米。礼拜对所有人开放，音乐会和典礼也在这里办。"
+   },
+   "x": -20.1,
+   "y": -242.3
+  },
+  "visitorTip": {
+   "en": "This is a working church. Services are held here, so check the church website before you plan to look inside.",
+   "zh": "这里是日常使用的教堂，常有礼拜活动，想进去参观请先看教堂网站。"
+  },
+  "link": "https://www.glennumc.org/",
+  "sources": [
+   "S075",
+   "S076",
+   "S077",
+   "S078",
+   "S079"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "baker-woodland",
+  "name": {
+   "en": "Baker Woodland",
+   "zh": "贝克林地"
+  },
+  "formerNames": [
+   "Antoinette Gardens"
+  ],
+  "category": "nature",
+  "osmIds": [
+   "way/1077571650",
+   "way/41169870"
+  ],
+  "x": 60,
+  "y": -100,
+  "looks": {
+   "en": "the green ravine full of tall trees behind the museum, with a bridge across it",
+   "zh": "博物馆背后那道长满大树的山谷，上面跨着一座桥"
+  },
+  "summary": {
+   "en": "A wooded ravine behind the museum, kept as a glimpse of the land before the campus.",
+   "zh": "博物馆背后的一道林谷，保留着建校以前这片土地的模样。"
+  },
+  "about": {
+   "en": "Walk down behind the museum and the campus disappears. In the university’s early years Antoinette Candler, wife of the first chancellor, turned this ravine into a garden with an outdoor theater, and Commencement was held here in the 1920s. After 1926 it was left to grow wild. Biology professor Woolford B. Baker spent much of his life defending it from building plans, and it now carries his name. The stream has been called Antoinette Candler Creek since 2004. From the bridge, follow Source Route, a path of steel and wood that the artist George Trakas built down the slope in 1979.",
+   "zh": "从博物馆背后往下走，校园一下子就看不见了。建校初年，首任校长（chancellor）的夫人安托瓦内特·坎德勒把这道山谷打理成花园，还修了露天剧场，1920年代的毕业典礼就在这里举行。1926年以后，花园渐渐荒了，树木重新长了起来。生物学教授伍尔福德·B·贝克一次次挡下在这里盖楼的计划，林地后来便以他命名。谷底的小溪2004年定名为安托瓦内特·坎德勒溪。从桥头沿着《源之路》（Source Route）往下走：这是艺术家乔治·特拉卡斯1979年用钢材和木料在山坡上铺出的一条小径。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Named for",
+     "zh": "得名"
+    },
+    "value": {
+     "en": "Woolford B. Baker, professor of biology",
+     "zh": "生物学教授伍尔福德·B·贝克"
+    }
+   },
+   {
+    "label": {
+     "en": "Stream",
+     "zh": "溪流"
+    },
+    "value": {
+     "en": "Antoinette Candler Creek",
+     "zh": "安托瓦内特·坎德勒溪"
+    }
+   },
+   {
+    "label": {
+     "en": "Artwork",
+     "zh": "艺术作品"
+    },
+    "value": {
+     "en": "Source Route by George Trakas, 1979",
+     "zh": "乔治·特拉卡斯《源之路》，1979年"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "Paths are steep in places and slippery after rain. For a level view, stand on Mizell Bridge and look down into the trees.",
+   "zh": "有些路段很陡，雨后湿滑。不想爬坡，就站在米泽尔桥上往下看树林。"
+  },
+  "link": "https://magazine.emory.edu/issues/2011/autumn/of-note/green-space/index.html",
+  "sources": [
+   "S080",
+   "S081",
+   "S082",
+   "S083",
+   "S017",
+   "S084",
+   "S085"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "math-and-science-center",
+  "name": {
+   "en": "Math and Science Center",
+   "zh": "数学与科学中心"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "way/41109068"
+  ],
+  "x": -230,
+  "y": -65,
+  "looks": {
+   "en": "the pale building with a big round drum at one corner and a small dome on the roof",
+   "zh": "那座浅色的楼，一角是个大圆筒，楼顶有个小圆顶"
+  },
+  "summary": {
+   "en": "Physics, mathematics and environmental sciences under one roof since 2002, with a planetarium and a rooftop observatory.",
+   "zh": "2002年起，物理、数学与环境科学同在一座楼里，还有天象厅和屋顶天文台。"
+  },
+  "about": {
+   "en": "Since 2002 this building has brought physics, mathematics and environmental sciences together: physics on the lower three floors, mathematics on the fourth, environmental sciences on the fifth. Introductory astronomy meets in a planetarium, where students watch the stars from their seats, and lab classes go up to the roof to use the telescopes. The observatory dome there holds a 24-inch telescope. A few times a year the physics department invites the public to look at the Moon and planets. The building stands on a steep slope, so you see its full height only from the downhill side.",
+   "zh": "2002年落成后，物理、数学和环境科学就搬到了一起：下面三层是物理系，四层是数学系，五层是环境科学系。天文学入门课在天象厅里上，坐在椅子上就能看星空；实验课则要爬到屋顶，亲手用望远镜。屋顶的圆顶里有一台24英寸（约61厘米）口径的望远镜。物理系每年会办几次公众观测夜，请大家来看月亮和行星。楼依着陡坡而建，走到坡下才看得出它有多高。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Opened",
+     "zh": "启用"
+    },
+    "value": {
+     "en": "2002",
+     "zh": "2002年"
+    }
+   },
+   {
+    "label": {
+     "en": "On the roof",
+     "zh": "屋顶"
+    },
+    "value": {
+     "en": "Observatory with a 24-inch telescope",
+     "zh": "天文台，望远镜口径24英寸（约61厘米）"
+    }
+   },
+   {
+    "label": {
+     "en": "Inside",
+     "zh": "楼内"
+    },
+    "value": {
+     "en": "Planetarium used for astronomy classes",
+     "zh": "上天文课用的天象厅"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Physics, mathematics and environmental sciences, with a planetarium inside and an observatory on the roof. You need an EmoryCard, except on the public observing nights of the physics department.",
+    "zh": "物理、数学和环境科学都在这里，楼里有天象厅，楼顶有天文台。平时要刷埃默里卡；物理系办公众观测夜的时候，欢迎大家来看星星。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrances: two, on the Dowman Drive side.",
+   "zh": "无障碍入口：道曼路（Dowman Drive）一侧有两处。"
+  },
+  "visitorTip": {
+   "en": "Public observing nights are announced by the physics department on its website.",
+   "zh": "公众观测夜的日期由物理系在网站上公布。"
+  },
+  "link": "https://physics.emory.edu/",
+  "sources": [
+   "S086",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "gravity-monument",
+  "name": {
+   "en": "Gravity Monument",
+   "zh": "“重力”纪念碑"
+  },
+  "formerNames": [],
+  "category": "landmark",
+  "osmIds": [
+   "node/9880132750"
+  ],
+  "x": -246,
+  "y": -79,
+  "looks": {
+   "en": "a pink stone with a rounded top, and a little bench in front of it, at the edge of the trees",
+   "zh": "林子边上一块圆顶的粉色石碑，前面还有张小石凳"
+  },
+  "summary": {
+   "en": "A pink marble stone from 1962 that looks forward to the day science understands gravity.",
+   "zh": "1962年立的一块粉色大理石碑，期盼着科学弄懂重力的那一天。"
+  },
+  "about": {
+   "en": "Engineer and college founder Roger W. Babson started the Gravity Research Foundation in 1948 to encourage people to study gravity. In 1962 it gave Emory this five-foot pink marble stone, along with a $5,000 grant. The inscription looks forward to the day when science learns what gravity is, how it works and how it may be controlled. The stone stood by the old Physics Building for almost forty years, a meeting place and a target for pranks. In 1999 it went into storage beside hay bales and old tires, until graduates wrote in to demand it back.",
+   "zh": "工程师罗杰·W·巴布森创办过大学，1948年又成立了重力研究基金会，鼓励人们研究重力。1962年，基金会送给埃默里这块约一米五高的粉色大理石碑，还附赠5000美元。碑文期盼着有朝一日，科学能说清重力是什么、怎样起作用、又该如何驾驭。它在老物理楼旁立了将近四十年，是碰头的地方，也没少被人拿来恶作剧。1999年，石碑被挪进仓库，和干草捆、旧轮胎堆在一起，直到校友们纷纷来信，要求把它请回来。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Given",
+     "zh": "赠立"
+    },
+    "value": {
+     "en": "1962, by the Gravity Research Foundation",
+     "zh": "1962年，重力研究基金会赠"
+    }
+   },
+   {
+    "label": {
+     "en": "Material",
+     "zh": "材质"
+    },
+    "value": {
+     "en": "Pink marble, five feet tall",
+     "zh": "粉色大理石，高约1.5米"
+    }
+   },
+   {
+    "label": {
+     "en": "It says",
+     "zh": "碑文节选"
+    },
+    "value": {
+     "en": "“...when science determines what gravity is, how it works, and how it may be controlled”",
+     "zh": "“……待科学确知重力为何物、如何作用、如何驾驭之日”"
+    }
+   }
+  ],
+  "link": "https://physics.emory.edu/",
+  "sources": [
+   "S087",
+   "S088"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "atwood-chemistry-center",
+  "name": {
+   "en": "Sanford S. Atwood Chemistry Center",
+   "zh": "阿特伍德化学中心"
+  },
+  "formerNames": [
+   "Chemistry Building"
+  ],
+  "category": "academic",
+  "osmIds": [
+   "way/167837145"
+  ],
+  "x": -238,
+  "y": 35,
+  "looks": {
+   "en": "the one that is half concrete fortress, half bright new wing with a red roof",
+   "zh": "一半像混凝土堡垒、一半是红顶新楼的那座"
+  },
+  "summary": {
+   "en": "Emory’s chemistry building, where a 1974 concrete fortress meets a bright glass atrium finished in 2015.",
+   "zh": "埃默里的化学楼：1974年的混凝土“堡垒”，接上了2015年完工的明亮玻璃中庭。"
+  },
+  "about": {
+   "en": "When it opened in 1974, the chemistry building looked like a fortress: raw concrete towers behind a dry moat, crossed by a bridge. Students called its lecture hall the bunker. In 2015 the architects Cooper Carry turned the moat into a four-story atrium with a skylight and curving walkways, so parts of the old concrete now stand indoors. Chemistry helped pay for it. In 2005 Emory sold its rights to an HIV drug developed by its own researchers for $525 million, and the proceeds funded the expansion. The building is named for Sanford S. Atwood, a scientist and Emory’s sixteenth president.",
+   "zh": "1974年启用时，化学楼像一座堡垒：粗犷的混凝土塔楼围着一圈旱壕，要过桥才能进门，学生管里面的大教室叫“地堡”。2015年，库珀·卡里建筑事务所把旱壕改成四层高的中庭，顶上开天窗，走廊曲折环绕，当年的混凝土外墙有一部分就这样留在了室内。扩建的钱，化学自己出了力：2005年，埃默里把本校研究者发明的一种抗艾滋病药物的权益卖出，得款5.25亿美元，其中一部分用在了这里。楼以桑福德·S·阿特伍德命名，他是科学家，也是埃默里第十六任校长。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Built",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "1974, extended in 2015",
+     "zh": "1974年，2015年扩建"
+    }
+   },
+   {
+    "label": {
+     "en": "Atrium",
+     "zh": "中庭"
+    },
+    "value": {
+     "en": "Four stories, by Cooper Carry",
+     "zh": "四层高，库珀·卡里设计"
+    }
+   },
+   {
+    "label": {
+     "en": "Drug discovery",
+     "zh": "新药"
+    },
+    "value": {
+     "en": "Emtriva, an HIV medicine, came from an Emory laboratory",
+     "zh": "抗艾滋病药物恩曲他滨（Emtriva）出自埃默里的实验室"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Laboratories and lecture halls around a glass atrium four stories high, where some of the old outside walls now stand indoors. The door opens only with an EmoryCard.",
+    "zh": "实验室和讲堂围着四层高的玻璃中庭，老楼有几面外墙如今就站在室内。要刷埃默里卡才能进门。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrance: on the southwest side.",
+   "zh": "无障碍入口：在西南侧。"
+  },
+  "link": "https://chemistry.emory.edu/",
+  "sources": [
+   "S089",
+   "S090",
+   "S091",
+   "S092",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "pais",
+  "name": {
+   "en": "Psychology and Interdisciplinary Sciences Building (PAIS)",
+   "zh": "心理与跨学科科学楼（PAIS）"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "way/167837153"
+  ],
+  "x": -297,
+  "y": 33,
+  "looks": {
+   "en": "the long white building that bends along the road, with tall strips of dark glass",
+   "zh": "顺着马路拐弯的那座白色长楼，墙上一条条竖着的深色玻璃"
+  },
+  "summary": {
+   "en": "The psychology building of 2009, with its own brain scanner and a laboratory for ancient DNA.",
+   "zh": "2009年落成的心理学楼，有自己的脑部扫描仪，还有一间古DNA实验室。"
+  },
+  "about": {
+   "en": "Finished in May 2009, PAIS brought the whole psychology department, its classrooms, clinics and laboratories, into one building of 118,000 square feet. It has its own fMRI scanner, which lets researchers watch activity in a living brain; only a handful of psychology departments in the country have one. The Lindo Ancient DNA Laboratory, also here, reads the genetic history of people and dogs from bones thousands of years old. The classrooms even had a turn on screen in Ant-Man and the Wasp. In the garden toward the chemistry building, look for two wrought-iron arches saved from Gilbert and Thomson halls, dormitories taken down in 2007.",
+   "zh": "2009年5月，PAIS落成，心理学系的教室、诊室和实验室从此集中到这座约1.1万平方米的楼里。楼里有专用的功能磁共振成像仪（fMRI），能看到活体大脑的活动，全美只有少数心理学系有这样的设备。林多古DNA实验室也在这里，研究人员从几千年前的骨骼里读取人和狗的遗传史。电影《蚁人2：黄蜂女现身》还借过这里的教室取景。朝化学楼那边的小花园里，立着两道锻铁拱，是从2007年拆除的两座老宿舍吉尔伯特楼和汤姆森楼上留下来的。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Completed",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "May 2009",
+     "zh": "2009年5月"
+    }
+   },
+   {
+    "label": {
+     "en": "Equipment",
+     "zh": "设备"
+    },
+    "value": {
+     "en": "fMRI scanner for brain research",
+     "zh": "研究大脑用的功能磁共振成像仪"
+    }
+   },
+   {
+    "label": {
+     "en": "In the garden",
+     "zh": "花园里"
+    },
+    "value": {
+     "en": "Iron arches from two dormitories of 1947",
+     "zh": "取自1947年两座宿舍的铁拱"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Classrooms, clinics and laboratories of the Psychology department, among them a brain scanner and a lab for ancient DNA. The door opens only with an EmoryCard.",
+    "zh": "心理学系的教室、诊室和实验室，有脑部扫描仪，还有研究古DNA的实验室。要刷埃默里卡才能进门。"
+   },
+   "x": -280.9,
+   "y": 80.3
+  },
+  "access": {
+   "en": "Accessible entrance: on the east side, from the court toward the chemistry building.",
+   "zh": "无障碍入口：在东侧，朝化学楼的院子里。"
+  },
+  "link": "https://psychology.emory.edu/",
+  "sources": [
+   "S093",
+   "S094",
+   "S071",
+   "S095",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "goizueta-business-school",
+  "name": {
+   "en": "Goizueta Business School",
+   "zh": "戈伊苏埃塔商学院"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "way/51304281",
+   "way/65956875"
+  ],
+  "x": 232,
+  "y": -100,
+  "looks": {
+   "en": "two big white wings with a huge arch between them that you can walk through",
+   "zh": "两座连在一起的白色大楼，中间有个大拱门，能从底下穿过去"
+  },
+  "summary": {
+   "en": "Emory’s business school: two buildings around Patterson Green, a small quad with an outdoor amphitheater.",
+   "zh": "埃默里的商学院：两座楼围着帕特森绿地，中间是带露天阶梯座位的小方庭。"
+  },
+  "about": {
+   "en": "The school is named for Roberto C. Goizueta, who led The Coca-Cola Company for 16 years. His words are inscribed on the building: “Business schools today cannot just reflect business the way it is. They must teach business the way it will be.” The main building was dedicated in 1997 and the Goizueta Foundation Center in 2005. Between them lies Patterson Green, with an outdoor amphitheater and water features, where students eat lunch and meet. Inside, the Jenkins Student Commons keeps a piece of Wall Street: Trading Post No. 7 from the New York Stock Exchange, where Coca-Cola shares were traded.",
+   "zh": "商学院以罗伯托·C·戈伊苏埃塔命名，他执掌可口可乐公司十六年。楼上刻着他的一段话：“今天的商学院不能只反映商业的现状，还必须教授商业的未来。”主楼1997年落成，戈伊苏埃塔基金会中心2005年落成。两楼之间是帕特森绿地，有露天阶梯座位和水景，学生常在这里吃午饭、碰头。室内的詹金斯学生活动厅里摆着一件华尔街旧物：纽约证券交易所的七号交易台，当年可口可乐的股票就在这类台前买卖。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Buildings",
+     "zh": "建筑"
+    },
+    "value": {
+     "en": "1997 and 2005",
+     "zh": "1997年与2005年"
+    }
+   },
+   {
+    "label": {
+     "en": "Named for",
+     "zh": "得名"
+    },
+    "value": {
+     "en": "Roberto C. Goizueta (The Coca-Cola Company)",
+     "zh": "罗伯托·C·戈伊苏埃塔（可口可乐公司）"
+    }
+   },
+   {
+    "label": {
+     "en": "Curiosity",
+     "zh": "趣物"
+    },
+    "value": {
+     "en": "Trading Post No. 7 of the New York Stock Exchange",
+     "zh": "纽约证券交易所七号交易台"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Classrooms, a student commons and an old trading post from the New York Stock Exchange. The door opens only with an EmoryCard, but future students can book an information session and a tour.",
+    "zh": "教室、学生活动厅，还有一座从纽约证券交易所搬来的老交易台。要刷埃默里卡才能进门；想申请的同学可以预约说明会和参观。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrance: from the courtyard.",
+   "zh": "无障碍入口：从院子里进。"
+  },
+  "visitorTip": {
+   "en": "The business school runs its own information sessions; its website has the dates.",
+   "zh": "商学院自己也办招生说明会，日期见学院网站。"
+  },
+  "link": "https://goizueta.emory.edu/",
+  "sources": [
+   "S096",
+   "S097",
+   "S098",
+   "S099",
+   "S100",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "rich-memorial-building",
+  "name": {
+   "en": "Rich Memorial Building",
+   "zh": "里奇纪念楼"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "relation/1629348",
+   "node/9880103734"
+  ],
+  "x": 110,
+  "y": -128,
+  "looks": {
+   "en": "the white three-story building beside the Business School, with a stone doorway and, for once, no red roof",
+   "zh": "商学院旁边那座三层白楼，石头门框，屋顶偏偏不是红的，是灰石板"
+  },
+  "summary": {
+   "en": "A 1947 building given in memory of the brothers behind a famous Atlanta department store, now shared by economists and dancers.",
+   "zh": "1947年的老楼，纪念亚特兰大一家老百货公司的三兄弟创始人，如今由经济系和舞者共用。"
+  },
+  "about": {
+   "en": "The Rich Foundation paid for this building in 1947 in memory of the three brothers who founded Rich’s, for many years a big department store in Atlanta. Business students used it until 1998. Then the economists moved in, and they share the place with dancers: there are dance studios here as well as classrooms and offices. Baker Woodland begins across the road. Near its edge sits Emory Bench, made of Georgia marble by Horace Farlowe in 2003, and people really do sit on it to read.",
+   "zh": "1947年，里奇基金会出资盖了这座楼，纪念创办里奇百货的三兄弟；这家店曾是亚特兰大多年的大百货公司。商学院的学生在这里上课，一直到1998年。后来经济系搬了进来，与舞者做了邻居：楼里除了教室和办公室，还有舞蹈排练厅。马路对面就是贝克林地。林边有一条《埃默里长椅》，是霍勒斯·法洛2003年用佐治亚大理石做的，真有人坐在上面看书。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Built",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "1947",
+     "zh": "1947年"
+    }
+   },
+   {
+    "label": {
+     "en": "First use",
+     "zh": "最初用途"
+    },
+    "value": {
+     "en": "Business school, until 1998",
+     "zh": "商学院，直到1998年"
+    }
+   },
+   {
+    "label": {
+     "en": "Now",
+     "zh": "现用途"
+    },
+    "value": {
+     "en": "Economics; dance studios",
+     "zh": "经济系；舞蹈排练厅"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Classrooms and offices of the Economics department, and dance studios next to them. The door opens only with an EmoryCard.",
+    "zh": "经济系的教室和办公室，旁边就是舞蹈排练厅。要刷埃默里卡才能进门。"
+   },
+   "x": 87.3,
+   "y": -133.9
+  },
+  "access": {
+   "en": "Accessible entrance: on the north side, by Fishburne Drive.",
+   "zh": "无障碍入口：在北侧，靠菲什伯恩路（Fishburne Drive）。"
+  },
+  "link": "https://economics.emory.edu/",
+  "sources": [
+   "S101",
+   "S102",
+   "S017",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "schwartz-center",
+  "name": {
+   "en": "Donna and Marvin Schwartz Center for Performing Arts",
+   "zh": "施瓦茨表演艺术中心"
+  },
+  "formerNames": [],
+  "category": "arts",
+  "osmIds": [
+   "way/51313299",
+   "node/9880103432"
+  ],
+  "x": 227,
+  "y": -173,
+  "looks": {
+   "en": "the big cream building with tall, narrow windows, and a shiny steel loop on a black pillar in front",
+   "zh": "那座米色大楼，窗子又高又窄，门前黑石柱上顶着个亮闪闪的钢圈"
+  },
+  "summary": {
+   "en": "Emory’s home for music, theater and dance, built around a concert hall with a 3,605-pipe organ.",
+   "zh": "埃默里的音乐、戏剧与舞蹈之家，核心是一座装有3605支音管管风琴的音乐厅。"
+  },
+  "about": {
+   "en": "The Schwartz Center opened on February 1, 2003, made possible by Donna and Marvin Schwartz; she graduated from Emory College in 1962. Boston architect Michael Dennis designed it to sit comfortably beside the older Hornbostel buildings. Its heart is the Cherry Logan Emerson Concert Hall, with about 800 seats. The organ, built by Daniel Jaeckel and installed in 2005, rises 36 feet, weighs 14 tons and has 3,605 pipes. Students rehearse theater, dance and music in the studios around it, often beside professionals. Outside on North Decatur Road stands Construction #200 by José de Rivera, in stainless steel, black granite and concrete.",
+   "zh": "2003年2月1日，施瓦茨中心开幕，出资的是唐娜·施瓦茨和丈夫马文，唐娜1962年毕业于埃默里学院。波士顿建筑师迈克尔·丹尼斯让它与霍恩博斯特尔的老楼和谐相处。中心是切里·洛根·爱默生音乐厅，约800个座位。管风琴由丹尼尔·耶克尔制作，2005年安装，高约11米，重约13吨，共有3605支音管。周围的排练厅里，学生排戏、练舞、合奏，常与职业演员和乐手同台。临北迪凯特路的一侧，立着何塞·德·里韦拉的《构造200号》，用不锈钢、黑色花岗岩和混凝土做成。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Opened",
+     "zh": "开幕"
+    },
+    "value": {
+     "en": "February 1, 2003",
+     "zh": "2003年2月1日"
+    }
+   },
+   {
+    "label": {
+     "en": "Architect",
+     "zh": "建筑师"
+    },
+    "value": {
+     "en": "Michael Dennis, Boston",
+     "zh": "迈克尔·丹尼斯（波士顿）"
+    }
+   },
+   {
+    "label": {
+     "en": "Organ",
+     "zh": "管风琴"
+    },
+    "value": {
+     "en": "Daniel Jaeckel, 2005; 3,605 pipes",
+     "zh": "丹尼尔·耶克尔制，2005年；3605支音管"
+    }
+   },
+   {
+    "label": {
+     "en": "Outside",
+     "zh": "户外"
+    },
+    "value": {
+     "en": "Construction #200 by José de Rivera",
+     "zh": "何塞·德·里韦拉《构造200号》"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "A concert hall with about 800 seats and an organ of 3,605 pipes, and studios for theater, dance and music. A ticket lets you in, and some performances are free.",
+    "zh": "约800座的音乐厅，里面有一架3605根音管的管风琴，还有戏剧、舞蹈和音乐的排练室。凭票就能进，有些演出免费。"
+   },
+   "x": 242.5,
+   "y": -217.2
+  },
+  "access": {
+   "en": "Drop-off in the Allen Family Plaza. For accessible seats, call the box office at least 24 hours ahead: 404-727-5050.",
+   "zh": "可以在艾伦家族广场（Allen Family Plaza）下车。需要无障碍座位，请至少提前24小时打电话给票务处：404-727-5050。"
+  },
+  "visitorTip": {
+   "en": "The surest way to see the concert hall is to come to a performance. The online calendar lists them, and which ones are free.",
+   "zh": "想看音乐厅，最稳妥的办法是来听一场演出。网上日历列有全部场次，也注明哪些免费。"
+  },
+  "link": "https://schwartz.emory.edu/",
+  "sources": [
+   "S103",
+   "S104",
+   "S105",
+   "S106",
+   "S017",
+   "S107",
+   "S108"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "gambrell-hall",
+  "name": {
+   "en": "Gambrell Hall: School of Law",
+   "zh": "甘布雷尔楼（法学院）"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "way/51300212"
+  ],
+  "x": 384,
+  "y": -99,
+  "looks": {
+   "en": "the long white box that seems to float above the ground, with one dark band of windows",
+   "zh": "像个浮在半空的白色长盒子，腰间一条深色的玻璃带"
+  },
+  "summary": {
+   "en": "Home of Emory’s law school since 1972, facing its library across Bacardi Plaza.",
+   "zh": "1972年起的法学院所在地，与法律图书馆隔着巴卡第广场相望。"
+  },
+  "about": {
+   "en": "The law school spent its first decades on the Quad, in what is now Carlos Hall. In 1972 it moved here, to a building named for E. Smythe Gambrell, an Atlanta lawyer who had taught at Emory in the 1920s and 1930s and gave the lead gift. The Hugh F. MacMillan Law Library followed in 1995, across Bacardi Plaza, which was named by Facundo Bacardi while he was still a student in the class of 1996. Inside are classrooms, a student commons and a 325-seat auditorium. Stand on the plaza to see both buildings at once.",
+   "zh": "法学院最初几十年都在方庭边，也就是今天的卡洛斯楼。1972年，它搬到这座以E·斯迈思·甘布雷尔命名的楼里。甘布雷尔是亚特兰大的律师，1920和1930年代在埃默里教过书，也是这座楼最主要的捐助人。1995年，休·F·麦克米伦法律图书馆在巴卡第广场对面落成；广场由法昆多·巴卡第捐资命名，当时他还是1996届的在读学生。楼里有教室、学生活动厅和一座325席的礼堂。站在广场上，两座楼可以一并看到。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Built",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "1972",
+     "zh": "1972年"
+    }
+   },
+   {
+    "label": {
+     "en": "Law library",
+     "zh": "法律图书馆"
+    },
+    "value": {
+     "en": "Hugh F. MacMillan Law Library, 1995",
+     "zh": "休·F·麦克米伦法律图书馆，1995年"
+    }
+   },
+   {
+    "label": {
+     "en": "Auditorium",
+     "zh": "礼堂"
+    },
+    "value": {
+     "en": "325 seats",
+     "zh": "325席"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Law classrooms, a student commons and an auditorium with 325 seats. The door opens only with an EmoryCard.",
+    "zh": "法学院的教室、学生活动厅和一座325席的礼堂。要刷埃默里卡才能进门。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrances: the main door on the south side, and one on the east side by the parking deck.",
+   "zh": "无障碍入口：南侧正门，东侧靠停车楼还有一处。"
+  },
+  "link": "https://law.emory.edu/",
+  "sources": [
+   "S109",
+   "S110",
+   "S111",
+   "S112",
+   "S032",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "cox-hall",
+  "name": {
+   "en": "Cox Hall and its Clock Tower",
+   "zh": "考克斯楼与钟楼"
+  },
+  "formerNames": [],
+  "category": "dining",
+  "osmIds": [
+   "way/51305052",
+   "node/2334180377",
+   "way/224613291"
+  ],
+  "x": 103,
+  "y": 178,
+  "looks": {
+   "en": "the white building beside the clock tower, with red and green panes in its big windows",
+   "zh": "钟楼旁边那座白楼，大窗户上嵌着一格格红的、绿的玻璃"
+  },
+  "summary": {
+   "en": "Campus landmark and food market: if you need a place to meet, pick the clock tower.",
+   "zh": "校园地标，也是美食广场；想约人碰头，就约在钟楼下。"
+  },
+  "about": {
+   "en": "If you need a place to meet, pick the clock tower. Cox Hall opened in 1960 and is named for Harvey W. Cox, president from 1920 to 1942 and still the longest-serving. The tower was added in a mid-1990s renovation, and its carillon was dedicated in 2001 to J. William and Elizabeth Robinson. On the ground floor the Food Market reopened in 2025 after a full renovation, with stalls for sushi, tacos, pizza, fried chicken and more. Upstairs are a computing center with 3D printers and a ballroom. Cox Bridge runs alongside and links the Quad with Asbury Circle.",
+   "zh": "想找个好认的地方碰头，就约在钟楼下。考克斯楼1960年启用，纪念哈维·W·考克斯，他1920年到1942年担任校长，至今仍是埃默里在任最久的一位。钟楼是1990年代中期翻修时加的；2001年，钟琴题献给J·威廉·罗宾逊和伊丽莎白·罗宾逊夫妇。底层的美食广场全面翻新后于2025年重新开张，寿司、塔可、比萨、炸鸡，选择不少。楼上有电脑中心，配着3D打印机，还有一间大宴会厅。旁边的考克斯桥把方庭和阿斯伯里环路连在一起。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Opened",
+     "zh": "启用"
+    },
+    "value": {
+     "en": "1960; clock tower in the mid-1990s",
+     "zh": "1960年；钟楼建于1990年代中期"
+    }
+   },
+   {
+    "label": {
+     "en": "Named for",
+     "zh": "得名"
+    },
+    "value": {
+     "en": "Harvey W. Cox, president 1920 to 1942",
+     "zh": "哈维·W·考克斯，1920至1942年任校长"
+    }
+   },
+   {
+    "label": {
+     "en": "Carillon",
+     "zh": "钟琴"
+    },
+    "value": {
+     "en": "Dedicated in 2001",
+     "zh": "2001年题献"
+    }
+   }
+  ],
+  "door": {
+   "open": "public",
+   "text": {
+    "en": "The Food Market is on the ground floor: sushi, tacos, pizza, fried chicken and more, open to everybody in business hours. Upstairs are a computing center and a ballroom.",
+    "zh": "一楼是美食广场，寿司、塔可、比萨、炸鸡都有，营业时间内谁都可以进。楼上有电脑中心和宴会厅。"
+   },
+   "x": 74.0,
+   "y": 182.8
+  },
+  "access": {
+   "en": "Accessible entrance: on the northwest side, toward Asbury Circle.",
+   "zh": "无障碍入口：在西北侧，朝阿斯伯里环路。"
+  },
+  "visitorTip": {
+   "en": "The Food Market needs no EmoryCard during business hours and takes cash and cards. At noon in term time it fills up; a little earlier or later is calmer.",
+   "zh": "美食广场在营业时间内不用刷埃默里卡，现金和银行卡都收。学期中的正午人最多，早一点或晚一点来更从容。"
+  },
+  "link": "https://dining.emory.edu/locations/index.html",
+  "sources": [
+   "S113",
+   "S114",
+   "S115",
+   "S116",
+   "S117",
+   "S008",
+   "S013",
+   "S118",
+   "S021"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "dooley-statue",
+  "name": {
+   "en": "Dooley Statue and Asbury Circle",
+   "zh": "杜利雕像与阿斯伯里环路"
+  },
+  "formerNames": [],
+  "category": "landmark",
+  "osmIds": [
+   "node/7126160158"
+  ],
+  "x": 18,
+  "y": 185,
+  "looks": {
+   "en": "the skeleton under the trees beside the brick circle, tipping his top hat",
+   "zh": "砖铺圆环旁边的树底下，举着礼帽的那具骷髅"
+  },
+  "summary": {
+   "en": "The busy crossroads of campus, where Dooley, a skeleton, tips his top hat to everyone who passes.",
+   "zh": "校园里最热闹的十字路口，骷髅“杜利”站在这里，向每个路人脱帽致意。"
+  },
+  "about": {
+   "en": "Dooley is Emory’s unofficial mascot, a skeleton from the back of a biology classroom who first spoke up in a student publication in 1899. Every spring he returns for Dooley’s Week, walking the campus with bodyguards who speak for him. Matthew Palmer’s statue was installed at Homecoming in 2008, and it often wears something extra on holidays. Asbury Circle beside it was once a much longer curving street; what is left is a brick plaza with trees in the middle. On Wednesday afternoons in term, clubs set up here for Wonderful Wednesday, a nod to the years 1967 to 1982, when Emory held no Wednesday classes.",
+   "zh": "杜利是埃默里的非官方吉祥物：一具挂在生物教室后面的骷髅，1899年第一次在学生刊物上“开口说话”。每年春天的“杜利周”，他都会现身校园，身边的护卫替他发言。这座不锈钢与青铜雕像名叫《杜利永存》，马修·帕尔默作，2008年校友返校日揭幕，逢年过节，常有人给它添件衣裳。旁边的阿斯伯里环路原是一条长得多的弧形街道，如今只剩这块中间种着树的砖铺广场。学期中的星期三下午，社团会来这里摆摊，叫作“奇妙星期三”，纪念1967年到1982年间星期三不上课的日子。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Statue",
+     "zh": "雕像"
+    },
+    "value": {
+     "en": "Dooley Goes on Forever, by Matthew Palmer, 2008",
+     "zh": "《杜利永存》，马修·帕尔默作，2008年"
+    }
+   },
+   {
+    "label": {
+     "en": "First heard from",
+     "zh": "首次露面"
+    },
+    "value": {
+     "en": "1899",
+     "zh": "1899年"
+    }
+   },
+   {
+    "label": {
+     "en": "Asbury",
+     "zh": "阿斯伯里"
+    },
+    "value": {
+     "en": "Francis Asbury, first Methodist bishop in America",
+     "zh": "弗朗西斯·阿斯伯里，美洲第一位卫理公会主教"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "Wednesday afternoon in term time is the liveliest moment to come. On other days it is still the best corner for watching campus go by.",
+   "zh": "学期中的星期三下午最热闹。平常日子，这里也是看人来人往的好地方。"
+  },
+  "link": "https://visitour.io/emory-university/atlanta-campus-tour/dooley-statue",
+  "sources": [
+   "S119",
+   "S017",
+   "S120",
+   "S121",
+   "S122"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "tower-one",
+  "name": {
+   "en": "Tower One by Sol LeWitt",
+   "zh": "《一号塔》（索尔·勒维特）"
+  },
+  "formerNames": [],
+  "category": "landmark",
+  "osmIds": [
+   "node/9880065449"
+  ],
+  "x": -132,
+  "y": -33,
+  "looks": {
+   "en": "a plain tower of concrete blocks that gets thinner step by step",
+   "zh": "一座混凝土砌块垒的塔，一级一级往上收"
+  },
+  "summary": {
+   "en": "Sol LeWitt’s tower of concrete blocks, set beside the Quad at a spot the artist chose himself.",
+   "zh": "索尔·勒维特的混凝土砌块塔，立在方庭边，位置是艺术家亲自选的。"
+  },
+  "about": {
+   "en": "When an anonymous donor offered to put a public sculpture on campus, a group of art history professors chose Tower One from Sol LeWitt’s 2002 series Concrete Blocks. LeWitt walked the campus with one of them to pick the spot. The tower went up in 2004. It was the first significant contemporary sculpture here and at the time only the third LeWitt on view in Atlanta. The material could hardly be plainer. Walk around it slowly, with pale marble on one side and the raw concrete of White Hall on the other.",
+   "zh": "一位不愿留名的捐助人想送校园一件公共雕塑，几位艺术史教授便从索尔·勒维特2002年的《混凝土砌块》系列里选中了《一号塔》。勒维特跟着其中一位教授在校园里走了一圈，亲自定下位置。2004年，塔立了起来，这是埃默里第一件重要的当代雕塑，当时整个亚特兰大能看到的勒维特作品也只有三件。材料朴素到不能再朴素。不妨慢慢绕着它走：一边是浅色的大理石，另一边是怀特楼粗犷的混凝土。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Artist",
+     "zh": "艺术家"
+    },
+    "value": {
+     "en": "Sol LeWitt",
+     "zh": "索尔·勒维特"
+    }
+   },
+   {
+    "label": {
+     "en": "Installed",
+     "zh": "安装"
+    },
+    "value": {
+     "en": "2004",
+     "zh": "2004年"
+    }
+   },
+   {
+    "label": {
+     "en": "Series",
+     "zh": "系列"
+    },
+    "value": {
+     "en": "Concrete Blocks, 2002",
+     "zh": "《混凝土砌块》，2002年"
+    }
+   }
+  ],
+  "link": "https://news.emory.edu/stories/2024/08/see-these-public-art-pieces-walk-around-campus",
+  "sources": [
+   "S017"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "whisper-chair",
+  "name": {
+   "en": "Whisper Chair",
+   "zh": "《耳语椅》"
+  },
+  "formerNames": [],
+  "category": "landmark",
+  "osmIds": [
+   "node/9880103735"
+  ],
+  "x": -5,
+  "y": 142,
+  "looks": {
+   "en": "a bright blue bench with a small funnel at each end",
+   "zh": "一张亮蓝色的长椅，两头各有一个小喇叭口"
+  },
+  "summary": {
+   "en": "A bright blue steel bench with a pipe at each end: whisper into one and a friend hears you at the other.",
+   "zh": "一张亮蓝色的钢制长椅，两头各有一根管子：对着这头说悄悄话，那头的朋友就能听见。"
+  },
+  "about": {
+   "en": "This bench came from the Emory Chairs Project of 2003, when 37 chairs by different artists appeared around campus to celebrate the opening of the Schwartz Center. Jim Gallucci’s Whisper Chair was a favorite. Sit at opposite ends, lean toward the pipes and talk softly; the pipe carries your voice across. Gallucci, a sculptor from Greensboro, North Carolina, likes to make benches that get people talking. Others from the same project are easy to find: Director’s Chair behind Woodruff Library, Emory Bench near the Rich Building and an untitled steel piece by Harold Rittenberry near Glenn Memorial.",
+   "zh": "这张长椅来自2003年的“埃默里椅子计划”：为庆祝施瓦茨中心开幕，37件由不同艺术家创作的椅子散落在校园各处，吉姆·加卢奇的《耳语椅》很受欢迎。两个人各坐一头，凑近管口轻声说话，声音就会顺着管子传到对面。加卢奇住在北卡罗来纳州格林斯伯勒，专爱做这种让人聊起来的长椅。同一批作品还有几件不难找：伍德拉夫图书馆背后的《导演椅》、里奇纪念楼附近的《埃默里长椅》，以及格伦纪念教堂旁哈罗德·里滕伯里的一件无题钢雕。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Artist",
+     "zh": "艺术家"
+    },
+    "value": {
+     "en": "Jim Gallucci, 2003",
+     "zh": "吉姆·加卢奇，2003年"
+    }
+   },
+   {
+    "label": {
+     "en": "Project",
+     "zh": "项目"
+    },
+    "value": {
+     "en": "Emory Chairs Project, 37 works",
+     "zh": "“埃默里椅子计划”，共37件"
+    }
+   },
+   {
+    "label": {
+     "en": "Where",
+     "zh": "位置"
+    },
+    "value": {
+     "en": "Tull Plaza",
+     "zh": "塔尔广场（Tull Plaza）"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "Please do sit on it. It works best with two people and a quiet moment.",
+   "zh": "尽管坐。两个人一起、周围安静的时候，效果最好。"
+  },
+  "link": "https://news.emory.edu/stories/2024/08/see-these-public-art-pieces-walk-around-campus",
+  "sources": [
+   "S017"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "emory-student-center",
+  "name": {
+   "en": "Emory Student Center",
+   "zh": "埃默里学生中心"
+  },
+  "formerNames": [
+   "Dobbs University Center (DUC)"
+  ],
+  "category": "student-life",
+  "osmIds": [
+   "way/761840928"
+  ],
+  "x": 30,
+  "y": 316,
+  "looks": {
+   "en": "the white building with glass walls and a red metal roof over the outdoor stairs",
+   "zh": "白墙配大玻璃，室外大台阶上头架着一片红色格栅的那座"
+  },
+  "summary": {
+   "en": "The hub of student life since 2019, with half of the building tucked below the hillside.",
+   "zh": "2019年启用的学生生活中心，有一半藏在山坡底下。"
+  },
+  "about": {
+   "en": "Duda|Paine Architects set half of this building underground, so from the plaza you see only two glass pavilions, joined by a third-floor skywalk under a terra-cotta-colored trellis. It opened in May 2019 and was the first at Emory to earn LEED Platinum, the top level for green design. Wells 400 feet deep, hidden under McDonough Field next door, use the steady temperature of the earth to help heat and cool it, and the sun warms part of its water. Inside are the Dobbs Common Table, Emory’s largest dining hall, study corners, a recreation lounge and a ballroom for up to 1,400 people.",
+   "zh": "杜达·潘恩建筑事务所把这座楼的一半放到地下，所以站在广场上，只看得到两座玻璃楼阁，三层有天桥相连，头顶是陶土色的格栅。它2019年5月启用，是埃默里第一座拿到LEED铂金级的建筑，这是绿色建筑认证的最高一级。隔壁的麦克多诺球场下面藏着约120米深的地热井，借大地恒定的温度帮大楼供暖制冷，部分热水靠太阳能加热。楼里有埃默里最大的食堂“多布斯大餐桌”（Dobbs Common Table）、大大小小的自习角落、娱乐厅，还有一间最多容纳1400人的宴会厅。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Opened",
+     "zh": "启用"
+    },
+    "value": {
+     "en": "May 2019",
+     "zh": "2019年5月"
+    }
+   },
+   {
+    "label": {
+     "en": "Architect",
+     "zh": "建筑师"
+    },
+    "value": {
+     "en": "Duda|Paine Architects",
+     "zh": "杜达·潘恩建筑事务所（Duda|Paine）"
+    }
+   },
+   {
+    "label": {
+     "en": "Green rating",
+     "zh": "绿色认证"
+    },
+    "value": {
+     "en": "LEED Platinum, the first at Emory",
+     "zh": "LEED铂金级，校内首例"
+    }
+   },
+   {
+    "label": {
+     "en": "Heating and cooling",
+     "zh": "供暖制冷"
+    },
+    "value": {
+     "en": "Geothermal wells, 400 feet deep",
+     "zh": "约120米深的地热井"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "The largest dining hall on campus, study corners, a recreation lounge and a ballroom. At the Welcome Desk on the second floor visitors can ask questions and pick up a campus map.",
+    "zh": "校内最大的食堂、自习角落、娱乐厅和宴会厅。二层的迎宾台（Welcome Desk）可以问路，也可以拿一份校园地图。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrances: one on the lower plaza to the west, two on the upper plaza to the east.",
+   "zh": "无障碍入口：西边下层广场有一处，东边上层广场有两处。"
+  },
+  "visitorTip": {
+   "en": "The outdoor stair between the two pavilions is a good shortcut and a good seat. Dining halls and shops keep term-time hours; check the dining page during breaks.",
+   "zh": "两座楼之间的室外大台阶既是近路，也是歇脚的好地方。食堂和小店按学期时间营业，假期来请先看餐饮网页。"
+  },
+  "link": "https://studentcenter.emory.edu/centers/emory-student-center.html",
+  "sources": [
+   "S123",
+   "S124",
+   "S125",
+   "S126",
+   "S127",
+   "S021"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "alumni-memorial-university-center",
+  "name": {
+   "en": "Alumni Memorial University Center (AMUC)",
+   "zh": "校友纪念大学中心（AMUC）"
+  },
+  "formerNames": [
+   "Dobbs University Center (DUC)"
+  ],
+  "category": "student-life",
+  "osmIds": [
+   "relation/7249634"
+  ],
+  "x": 117,
+  "y": 308,
+  "looks": {
+   "en": "the low marble hall with arched windows and a very fancy front door",
+   "zh": "那座矮矮的大理石楼，一排拱形窗，正门的雕花特别讲究"
+  },
+  "summary": {
+   "en": "The older student center, built in memory of Emory people who died in war and now home to clubs, a cinema and a small theater.",
+   "zh": "老学生活动中心，为纪念在战争中牺牲的埃默里人而建，如今有社团、影院和小剧场。"
+  },
+  "about": {
+   "en": "Two buildings stand behind one name. A dining hall went up here in the 1920s, and in 1950 an addition was built in memory of members of the Emory community who died in war. In the mid-1980s John Portman wrapped both in a large new student center, and for about three decades the older building sat enclosed inside it. The Portman wing has since been removed, and the memorial building stands on its own again. It now has student club offices, meeting rooms, the Harland Cinema and the small Mary Gray Munroe Theater.",
+   "zh": "一个名字，背后是两座楼。1920年代这里先盖了一座食堂，1950年又加建了一部分，纪念在战争中牺牲的埃默里人。1980年代中期，约翰·波特曼设计了一座大型学生中心，把两座老楼一起包了进去，一包就是三十来年。后来波特曼的那一翼拆掉了，老楼重新独立出来。如今里面有社团办公室、会议室、哈兰影院，还有小小的玛丽·格雷·芒罗剧场。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Memorial addition",
+     "zh": "纪念楼"
+    },
+    "value": {
+     "en": "1950",
+     "zh": "1950年"
+    }
+   },
+   {
+    "label": {
+     "en": "Enclosed",
+     "zh": "被包围的年代"
+    },
+    "value": {
+     "en": "From 1985, inside a student center by John Portman",
+     "zh": "1985年起，包在约翰·波特曼设计的学生中心里"
+    }
+   },
+   {
+    "label": {
+     "en": "Now inside",
+     "zh": "现有"
+    },
+    "value": {
+     "en": "Clubs, meeting rooms, cinema and theater",
+     "zh": "社团、会议室、影院与剧场"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "Offices that look after student life, meeting rooms, a cinema and a small theater. On the first floor is a fridge with free food for anybody on campus who needs it.",
+    "zh": "学生事务办公室、会议室、一间影院和一个小剧场。一层有个公共冰箱，校园里谁需要，都可以拿吃的。"
+   },
+   "x": 80.7,
+   "y": 304.3
+  },
+  "access": {
+   "en": "There is an entrance with a ramp.",
+   "zh": "有一处带坡道的入口。"
+  },
+  "link": "https://studentcenter.emory.edu/centers/alumni-memorial-university-center.html",
+  "sources": [
+   "S126",
+   "S128",
+   "S124",
+   "S129"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "mcdonough-field",
+  "name": {
+   "en": "McDonough Field",
+   "zh": "麦克多诺球场"
+  },
+  "formerNames": [],
+  "category": "sports",
+  "osmIds": [
+   "way/43354940",
+   "way/51301588",
+   "way/1087096794"
+  ],
+  "x": -77,
+  "y": 373,
+  "looks": {
+   "en": "the big green field with a covered stage at one end",
+   "zh": "一大片绿茵场，一头有个带顶棚的舞台"
+  },
+  "summary": {
+   "en": "A playing field with an outdoor stage, used for intramural games, big concerts and lying on the grass.",
+   "zh": "带露天舞台的草地球场，平时打校内联赛，也办大型演唱会。"
+  },
+  "about": {
+   "en": "Games have been played on this ground since the 1920s. Since 1985 it has carried the name of Thomas McDonough, who built up Emory athletics between 1942 and 1966. Intramural teams use it, and an outdoor stage at one end turns it into the campus concert ground: past acts at Homecoming and Dooley’s Week include Kendrick Lamar, J. Cole and Post Malone. What you cannot see is just as interesting. Beneath the field are 400-foot-deep geothermal wells that help heat and cool the Emory Student Center next door. On Tuesdays in term, a farmers market sets up nearby on McDonough Plaza.",
+   "zh": "1920年代起，这片场地就用来打球。1985年，它以托马斯·麦克多诺命名，1942年到1966年间，埃默里的体育是在他手里一步步办起来的。平时，校内联赛在这里踢；球场一头有座露天舞台，返校日和杜利周的演唱会就在这里开，肯德里克·拉马尔（Kendrick Lamar）、J. Cole、Post Malone都来过。看不见的地方也有意思：草坪下面藏着约120米深的地热井，帮隔壁的学生中心供暖制冷。学期中的星期二，旁边的麦克多诺广场上还有农夫市集。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Named",
+     "zh": "命名"
+    },
+    "value": {
+     "en": "1985, for Thomas McDonough",
+     "zh": "1985年，以托马斯·麦克多诺命名"
+    }
+   },
+   {
+    "label": {
+     "en": "Below the grass",
+     "zh": "草坪之下"
+    },
+    "value": {
+     "en": "Geothermal wells, 400 feet deep",
+     "zh": "约120米深的地热井"
+    }
+   },
+   {
+    "label": {
+     "en": "Concerts",
+     "zh": "演唱会"
+    },
+    "value": {
+     "en": "Homecoming and Dooley’s Week",
+     "zh": "返校日与杜利周"
+    }
+   }
+  ],
+  "link": "https://visitour.io/emory-university/atlanta-campus-tour/mcdonough-field",
+  "sources": [
+   "S130",
+   "S131",
+   "S132",
+   "S123",
+   "S121"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "woodruff-pe-center",
+  "name": {
+   "en": "Woodruff Physical Education Center (WoodPEC)",
+   "zh": "伍德拉夫体育中心（WoodPEC）"
+  },
+  "formerNames": [],
+  "category": "sports",
+  "osmIds": [
+   "way/42614607",
+   "node/9880047195"
+  ],
+  "x": -156,
+  "y": 276,
+  "looks": {
+   "en": "the long, low building next to the running track, with a tall arch at the entrance",
+   "zh": "田径跑道旁边那座又长又矮的楼，门口有个高高的拱"
+  },
+  "summary": {
+   "en": "Emory’s four-story sports center of 1983, home of the Eagles and of the first-year tradition Songfest.",
+   "zh": "1983年的四层体育馆，埃默里雄鹰队的主场，也是新生传统“歌咏节”的舞台。"
+  },
+  "about": {
+   "en": "The George W. Woodruff Physical Education Center, WoodPEC to everyone here, opened in 1983 to a design by Atlanta architect John Portman. Its four stories hold an Olympic-size pool, six basketball courts, an indoor track, squash and racquetball courts, dance studios and a climbing wall. Emory’s Eagles compete in NCAA Division III. Songfest, held since 1984, brings first-year halls here soon after they arrive to out-sing one another. Under the trees by the front door stands An American Dream by Wayne Southwick, a Yale surgeon who also sculpted: a young man and woman at basketball, and it is the woman who scores.",
+   "zh": "全名是乔治·W·伍德拉夫体育中心，这里的人都叫它WoodPEC。1983年启用，出自亚特兰大建筑师约翰·波特曼之手。四层楼里有奥运标准泳池、六块篮球场、室内跑道、壁球场、舞蹈室和攀岩墙。埃默里雄鹰队参加的是NCAA第三级别联赛。1984年起，每年新生入学不久，各宿舍就来这里比赛唱歌，看谁的声势更大，这就是“歌咏节”（Songfest）。门口的树荫下立着《美国梦》，作者韦恩·索思威克是耶鲁的外科医生，业余做雕塑：一男一女在打篮球，投进球的是那位女生。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Opened",
+     "zh": "启用"
+    },
+    "value": {
+     "en": "1983",
+     "zh": "1983年"
+    }
+   },
+   {
+    "label": {
+     "en": "Architect",
+     "zh": "建筑师"
+    },
+    "value": {
+     "en": "John Portman",
+     "zh": "约翰·波特曼"
+    }
+   },
+   {
+    "label": {
+     "en": "Teams",
+     "zh": "校队"
+    },
+    "value": {
+     "en": "Emory Eagles, NCAA Division III",
+     "zh": "埃默里雄鹰队，NCAA第三级别"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "An Olympic-size pool, six basketball courts, an indoor track and a climbing wall, for students and members. A visitor gets in as the guest of one of them, or for a home game of the Eagles.",
+    "zh": "奥运标准泳池、六块篮球场、室内跑道和攀岩墙，供学生和会员使用。访客可以由他们带进来，或者来看一场雄鹰队的主场比赛。"
+   }
+  },
+  "visitorTip": {
+   "en": "Eagles home games are a cheerful way to see the inside; the athletics calendar lists them.",
+   "zh": "想看看里面，不妨来看一场雄鹰队的主场比赛，赛程见校队网站。"
+  },
+  "link": "https://recwell.emory.edu/",
+  "sources": [
+   "S133",
+   "S134",
+   "S135",
+   "S136",
+   "S017",
+   "S137",
+   "S138",
+   "S139"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "dobbs-hall",
+  "name": {
+   "en": "Dobbs Hall",
+   "zh": "多布斯宿舍楼"
+  },
+  "formerNames": [],
+  "category": "residence",
+  "osmIds": [
+   "relation/1629347"
+  ],
+  "x": -30,
+  "y": 230,
+  "looks": {
+   "en": "the old marble hall with a red roof and a row of arches at the entrance",
+   "zh": "那座老大理石宿舍楼，红屋顶，门口一排拱廊"
+  },
+  "summary": {
+   "en": "The first residence hall on the Atlanta campus, begun in 1916 and still full of first-year students.",
+   "zh": "亚特兰大校园的第一座宿舍楼，1916年开建，今天住的仍是大一新生。"
+  },
+  "about": {
+   "en": "Samuel Candler Dobbs, a nephew of Asa Candler who became president of The Coca-Cola Company, paid for this hall, and it was the first residence hall on the Atlanta campus. Construction dates from 1916, the same year the first two buildings on the Quad were finished. Much has been renewed since, but it keeps its early look: a parlor with a high wooden vaulted ceiling, restored original windows and a patio in the middle of the building. More than a century later it is still a first-year hall, a short walk from the dining hall and the student center.",
+   "zh": "出钱盖这座楼的塞缪尔·坎德勒·多布斯，是阿萨·坎德勒的外甥，后来当上可口可乐公司总裁。这是亚特兰大校园的第一座宿舍楼，1916年开建，和方庭上最早的两座楼同龄。内部翻新过不少，早年的模样还在：会客厅有高高的木质拱顶，原来的窗户修复如初，楼中间围着一个小露台。一百多年过去，这里住的依旧是大一新生，离食堂和学生中心都只有几步路。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Begun",
+     "zh": "开建"
+    },
+    "value": {
+     "en": "1916",
+     "zh": "1916年"
+    }
+   },
+   {
+    "label": {
+     "en": "Named for",
+     "zh": "得名"
+    },
+    "value": {
+     "en": "Samuel Candler Dobbs",
+     "zh": "塞缪尔·坎德勒·多布斯"
+    }
+   },
+   {
+    "label": {
+     "en": "Who lives here",
+     "zh": "住客"
+    },
+    "value": {
+     "en": "First-year students",
+     "zh": "大一学生"
+    }
+   }
+  ],
+  "door": {
+   "open": "home",
+   "text": {
+    "en": "Rooms of first-year students, a parlor with a high wooden ceiling and a patio in the middle. This is their home, so only residents and their guests go in.",
+    "zh": "一年级新生的宿舍，有一间木拱顶的会客厅，中间还有个露台。这里是学生的家，只有住户和他们的客人才能进。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrance: from the courtyard on the east side.",
+   "zh": "无障碍入口：在东侧的院子里。"
+  },
+  "visitorTip": {
+   "en": "Students live here, so please enjoy it from outside.",
+   "zh": "这里是学生的家，请在外面看看就好。"
+  },
+  "link": "https://housing.emory.edu/housing-options/residence-halls/index.html",
+  "sources": [
+   "S140",
+   "S141",
+   "S142",
+   "S021"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "alabama-hall",
+  "name": {
+   "en": "Alabama Hall and Stone Grove",
+   "zh": "亚拉巴马宿舍楼与《石林》"
+  },
+  "formerNames": [],
+  "category": "residence",
+  "osmIds": [
+   "way/41109065",
+   "node/9880126963"
+  ],
+  "x": 99,
+  "y": 223,
+  "looks": {
+   "en": "the marble hall with red gable roofs, and big stone chairs under the trees beside it",
+   "zh": "红色人字顶的大理石楼，旁边树荫里摆着几把大石头椅子"
+  },
+  "summary": {
+   "en": "A 1919 residence hall named not for the state but for the Alabama Methodists who helped pay for it.",
+   "zh": "1919年的宿舍楼，名字说的不是亚拉巴马州，而是出资相助的亚拉巴马卫理公会信众。"
+  },
+  "about": {
+   "en": "The name puzzles visitors, since this is Georgia. It honors the Alabama Conference of the Methodist Episcopal Church, South, which raised much of the money for the hall in 1919. First-year students still live here. On the slope beside Cox Hall, in the shade nearby, is Stone Grove by Richard Nonas: granite pieces placed like chairs and side tables, a gift from the class of 2000. Nobody will mind if you sit down. The worn grass around them shows how many people do.",
+   "zh": "明明在佐治亚，怎么叫“亚拉巴马”？原来1919年盖楼时，大半的钱是美国南方卫理公会亚拉巴马年议会筹来的，楼名就是为了记住他们。现在住的是大一学生。旁边考克斯楼一侧的坡上，树荫底下有一组《石林》，理查德·诺纳斯作，是2000届毕业生的礼物：几块花岗岩摆得像椅子，又像小茶几。尽管坐，没人会介意，周围被踩秃的草地就是证明。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Built",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "1919",
+     "zh": "1919年"
+    }
+   },
+   {
+    "label": {
+     "en": "Who lives here",
+     "zh": "住客"
+    },
+    "value": {
+     "en": "First-year students",
+     "zh": "大一学生"
+    }
+   },
+   {
+    "label": {
+     "en": "Artwork",
+     "zh": "艺术作品"
+    },
+    "value": {
+     "en": "Stone Grove by Richard Nonas",
+     "zh": "理查德·诺纳斯《石林》"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "The hall is private, but Stone Grove is outside and made for sitting.",
+   "zh": "宿舍楼不对外开放，《石林》就在户外，本来就是给人坐的。"
+  },
+  "link": "https://housing.emory.edu/housing-options/residence-halls/index.html",
+  "sources": [
+   "S143",
+   "S142",
+   "S017"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "clifton-road-halls",
+  "name": {
+   "en": "Harris Hall and the Complex",
+   "zh": "哈里斯楼与Complex宿舍群"
+  },
+  "formerNames": [],
+  "category": "residence",
+  "osmIds": [
+   "way/41169863",
+   "way/287210917",
+   "way/287210916",
+   "way/51290398"
+  ],
+  "x": 260,
+  "y": 50,
+  "looks": {
+   "en": "the white building on Clifton Road with small balconies and a fancy gable over the door",
+   "zh": "克利夫顿路边那座白楼，大门上头有小阳台，还有花式的山墙"
+  },
+  "summary": {
+   "en": "Four residence halls along Clifton Road, including Harris Hall of 1929, built for women studying nursing.",
+   "zh": "克利夫顿路边的四座宿舍楼，其中1929年的哈里斯楼是为护理专业的女生盖的。"
+  },
+  "about": {
+   "en": "Harris Hall opened in 1929 as a home for nursing students and was the first residence hall for women on the Emory campus. It is named for Florence Candler Harris, older sister of Asa Candler; nine of her nieces and nephews helped pay for it. Next door, Hopkins, Smith and Thomas halls date from 1958 and are known together as the Complex. Each is named for a nineteenth-century president of Emory College. Isaac Hopkins later became the first president of Georgia Tech, and you will find his name again on the main gate.",
+   "zh": "哈里斯楼1929年启用，住的是护理专业的学生，是埃默里校园里第一座女生宿舍。它以阿萨·坎德勒的姐姐弗洛伦丝·坎德勒·哈里斯命名，她的九位侄子侄女一起出了钱。旁边的霍普金斯、史密斯、托马斯三座楼建于1958年，合称Complex，各自纪念一位十九世纪的埃默里学院院长。其中艾萨克·霍普金斯后来成为佐治亚理工学院的首任校长，在正门的门柱上，还能再见到他的名字。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Harris Hall",
+     "zh": "哈里斯楼"
+    },
+    "value": {
+     "en": "1929",
+     "zh": "1929年"
+    }
+   },
+   {
+    "label": {
+     "en": "The Complex",
+     "zh": "Complex"
+    },
+    "value": {
+     "en": "Hopkins, Smith and Thomas halls, 1958",
+     "zh": "霍普金斯、史密斯、托马斯三楼，1958年"
+    }
+   },
+   {
+    "label": {
+     "en": "Who lives here",
+     "zh": "住客"
+    },
+    "value": {
+     "en": "First- and second-year students",
+     "zh": "大一、大二学生"
+    }
+   }
+  ],
+  "access": {
+   "en": "Harris Hall: accessible entrance on the west side.",
+   "zh": "哈里斯楼的无障碍入口在西侧。"
+  },
+  "link": "https://housing.emory.edu/housing-options/residence-halls/index.html",
+  "sources": [
+   "S144",
+   "S145",
+   "S018",
+   "S146",
+   "S147",
+   "S148",
+   "S142",
+   "S021"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "wagner-quadrangle",
+  "name": {
+   "en": "James W. Wagner Quadrangle and Residence Halls",
+   "zh": "瓦格纳方庭与学生宿舍群"
+  },
+  "formerNames": [
+   "Freshman Village",
+   "Longstreet-Means Hall (now Eagle Hall)"
+  ],
+  "category": "residence",
+  "osmIds": [
+   "way/167837141",
+   "way/167837152",
+   "way/286360476",
+   "way/51301581",
+   "way/51310984",
+   "way/216261215"
+  ],
+  "x": 115,
+  "y": 418,
+  "looks": {
+   "en": "the round lawn with big pale residence halls and red roofs around it",
+   "zh": "一片圆圆的草坪，四周是浅色墙、红屋顶的宿舍大楼"
+  },
+  "summary": {
+   "en": "A lawn ringed by newer residence halls where many Emory students spend their first years.",
+   "zh": "一片草坪，四周是较新的学生宿舍，许多埃默里学生最初两年就住在这里。"
+  },
+  "about": {
+   "en": "Between 2007 and 2014 Emory rebuilt this side of campus as a village of residence halls: Turman, Few, Evans, Eagle, Hamilton Holmes and Raoul. The names tell stories. Hamilton Holmes was the first African American graduate of Emory’s medical school. Eléonore Raoul, who entered the law school in 1917, was the first woman to enroll for a degree at Emory. Lettie Pate Whitehead Evans was the first woman on its Board of Trustees. The green in the middle has been named since 2016 for former president James W. Wagner. All undergraduates live on campus for their first two years.",
+   "zh": "2007年到2014年，埃默里把校园这一侧重建成一片宿舍村：特曼、菲尤、埃文斯、雄鹰、汉密尔顿·霍姆斯、拉乌尔，一共六座楼。楼名背后都有故事：汉密尔顿·霍姆斯是埃默里医学院第一位非裔毕业生；埃莉诺·拉乌尔1917年进法学院，是第一位在埃默里攻读学位的女性；莱蒂·佩特·怀特黑德·埃文斯是校董会的第一位女董事。中间的草坪2016年以前任校长詹姆斯·W·瓦格纳命名。本科生头两年都要住校。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Built",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "2007 to 2014",
+     "zh": "2007至2014年"
+    }
+   },
+   {
+    "label": {
+     "en": "Lawn named",
+     "zh": "草坪命名"
+    },
+    "value": {
+     "en": "2016, for James W. Wagner",
+     "zh": "2016年，以詹姆斯·W·瓦格纳命名"
+    }
+   },
+   {
+    "label": {
+     "en": "Eagle Hall",
+     "zh": "雄鹰楼"
+    },
+    "value": {
+     "en": "Called Longstreet-Means Hall until 2021",
+     "zh": "2021年以前叫朗斯特里特–米恩斯楼"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "The lawn is shared space; the halls are students’ homes and open only to them and their guests.",
+   "zh": "草坪是大家共用的；宿舍楼是学生的家，只对住客和他们邀请的人开放。"
+  },
+  "link": "https://housing.emory.edu/housing-options/residence-halls/index.html",
+  "sources": [
+   "S149",
+   "S150",
+   "S151",
+   "S152",
+   "S153",
+   "S154",
+   "S155",
+   "S142",
+   "S156"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "eagle-row",
+  "name": {
+   "en": "Eagle Row",
+   "zh": "雄鹰街（Eagle Row）"
+  },
+  "formerNames": [
+   "Fraternity Row"
+  ],
+  "category": "residence",
+  "osmIds": [
+   "way/51312708"
+  ],
+  "x": -270,
+  "y": 430,
+  "looks": {
+   "en": "the street with the big old houses, many of them brick with white columns",
+   "zh": "那条街上全是大宅子，好多是红砖墙配白柱子"
+  },
+  "summary": {
+   "en": "The street of fraternity houses and Sorority Village, named after Emory’s teams, the Eagles.",
+   "zh": "兄弟会会所和姐妹会联排屋所在的街道，街名取自埃默里校队“雄鹰”。"
+  },
+  "about": {
+   "en": "Eagle Row is the address of 11 fraternity houses and of Sorority Village, a row of ten town homes. The fraternity houses hold between 8 and 45 people and come in different styles; each sorority home sleeps 12 or 24. Emory’s teams are the Eagles, and their mascot, Swoop, got his name in 1984. His first costume came from a costume shop and looked more like a chicken than an eagle; he got new feathers in the fall of 2025. People live in these houses, so please enjoy them from the sidewalk.",
+   "zh": "街上有十一座兄弟会会所，还有由十座联排屋组成的“姐妹会村”。会所风格各异，住8到45人不等；姐妹会的每座小楼住12或24人。埃默里的校队叫“雄鹰”，吉祥物Swoop的名字是1984年定下的。他的第一套行头是从戏服店买来的，看着不像鹰，倒像只鸡；2025年秋天，他刚换上一身新羽毛。这些房子里都住着学生，在人行道上看看就好。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Fraternity houses",
+     "zh": "兄弟会会所"
+    },
+    "value": {
+     "en": "11",
+     "zh": "11座"
+    }
+   },
+   {
+    "label": {
+     "en": "Sorority Village",
+     "zh": "姐妹会村"
+    },
+    "value": {
+     "en": "10 town homes",
+     "zh": "10座联排屋"
+    }
+   },
+   {
+    "label": {
+     "en": "Mascot",
+     "zh": "吉祥物"
+    },
+    "value": {
+     "en": "Swoop the eagle, named in 1984",
+     "zh": "雄鹰Swoop，1984年得名"
+    }
+   }
+  ],
+  "link": "https://filming.emory.edu/film-locations/mc_frat.html",
+  "sources": [
+   "S157",
+   "S158"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "depot",
+  "name": {
+   "en": "The Depot",
+   "zh": "老火车站（The Depot）"
+  },
+  "formerNames": [
+   "Emory railroad station"
+  ],
+  "category": "dining",
+  "osmIds": [
+   "way/51303656"
+  ],
+  "x": 123,
+  "y": 497,
+  "looks": {
+   "en": "the low brick train station with a wide roof, right beside the tracks",
+   "zh": "铁轨边上那座矮矮的红砖小站，屋檐很宽"
+  },
+  "summary": {
+   "en": "A 1916 railroad station that now serves coffee beside the tracks.",
+   "zh": "1916年的小火车站，如今在铁轨旁卖咖啡。"
+  },
+  "about": {
+   "en": "The Seaboard Air Line Railway built this long, narrow brick station in 1916, and until 1947 its official name was simply Emory, Georgia. Passengers could board the Silver Comet here and step off in New York without changing trains. In the 1940s the stationmaster’s cat, Tom, was famous for opening doors: he stood up, took the knob between his paws and turned it. Passenger service ended in the fall of 1969. Since then the building has been an art gallery, a credit union, a restaurant and now a coffee shop.",
+   "zh": "这座狭长的红砖小站是海滨航线铁路公司1916年建的，直到1947年，正式站名就叫“佐治亚州埃默里”。当年在这里登上“银色彗星号”列车，可以一路坐到纽约，中途不用换车。1940年代，站长养的猫汤姆小有名气：它会站起来，用两只前爪抱住门把手一拧，自己开门。1969年秋天，客运停了。此后这里做过画廊、信用合作社、餐馆，现在是咖啡店。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Built",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "1916, by the Seaboard Air Line Railway",
+     "zh": "1916年，海滨航线铁路公司"
+    }
+   },
+   {
+    "label": {
+     "en": "Last passengers",
+     "zh": "客运终止"
+    },
+    "value": {
+     "en": "Fall of 1969",
+     "zh": "1969年秋"
+    }
+   },
+   {
+    "label": {
+     "en": "Famous resident",
+     "zh": "名猫"
+    },
+    "value": {
+     "en": "Tom, the cat who opened doors",
+     "zh": "会自己开门的猫汤姆"
+    }
+   }
+  ],
+  "door": {
+   "open": "public",
+   "text": {
+    "en": "A coffee shop in the old station of 1916. Look up its opening hours before you walk over.",
+    "zh": "1916年的老车站里开了一家咖啡店。去之前先查一下营业时间。"
+   },
+   "x": 144.2,
+   "y": 498.0
+  },
+  "visitorTip": {
+   "en": "The CSX railroad beside the station is still in use. Stay on the station side and never step onto the tracks.",
+   "zh": "站旁的CSX铁路仍在使用。请留在车站这一侧，千万不要走上铁轨。"
+  },
+  "link": "https://dining.emory.edu/locations/index.html",
+  "sources": [
+   "S159",
+   "S160",
+   "S161",
+   "S030"
+  ],
+  "importance": 1
+ },
+ {
+  "id": "school-of-medicine",
+  "name": {
+   "en": "School of Medicine and Lawley Fountain",
+   "zh": "医学院与劳利喷泉"
+  },
+  "formerNames": [],
+  "category": "health",
+  "osmIds": [
+   "way/40859912",
+   "way/40859913",
+   "way/761822115"
+  ],
+  "x": 228,
+  "y": 338,
+  "looks": {
+   "en": "three buildings of pink and gray marble around an oval lawn, on Clifton Road",
+   "zh": "克利夫顿路边，三座粉灰色大理石楼围着一片椭圆草坪"
+  },
+  "summary": {
+   "en": "Two marble halls of 1917 joined by a teaching building of 2007, facing a fountain on Clifton Road.",
+   "zh": "两座1917年的大理石老楼，中间接上2007年的教学楼，门前是一座喷泉。"
+  },
+  "about": {
+   "en": "Emory’s medical school traces its roots to 1854 and became part of the university in 1915. The James B. Williams Medical Education Building was completed in July 2007 and joins two marble halls of 1917, Anatomy and Physiology. Compare the walls. The old ones are a calico patchwork of leftover marble, once the cheap choice; the new ones are white and gray with pink trim, because copying the patchwork would have cost too much. Inside, students practice in simulation and teaching labs. Lawley Fountain, named in 2008, lies between here and the concrete health sciences building of 1976.",
+   "zh": "埃默里医学院的历史可以追溯到1854年，1915年成为大学的一部分。詹姆斯·B·威廉斯医学教育楼2007年7月建成，把两座1917年的大理石老楼（解剖楼和生理楼）连在一起。不妨比一比墙面：老楼用剩余石料拼成花布似的图案，当年图的是便宜；新楼则是白灰两色，镶粉色边，因为照老样子拼，如今反倒太贵了。楼里有模拟诊室和教学实验室，学生在这里反复练手。2008年命名的劳利喷泉，就在这座楼和1976年的混凝土健康科学中心行政楼之间。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Roots",
+     "zh": "渊源"
+    },
+    "value": {
+     "en": "1854, part of the university since 1915",
+     "zh": "1854年，1915年并入大学"
+    }
+   },
+   {
+    "label": {
+     "en": "Old halls",
+     "zh": "老楼"
+    },
+    "value": {
+     "en": "Anatomy and Physiology, 1917",
+     "zh": "解剖楼与生理楼，1917年"
+    }
+   },
+   {
+    "label": {
+     "en": "New building",
+     "zh": "新楼"
+    },
+    "value": {
+     "en": "James B. Williams Medical Education Building, 2007",
+     "zh": "詹姆斯·B·威廉斯医学教育楼，2007年"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Lecture halls and labs where future doctors practice, between two marble halls of 1917. The door opens only with an EmoryCard.",
+    "zh": "未来的医生在这里上课、练习操作，两边是1917年的大理石老楼。要刷埃默里卡才能进门。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrance: at the northwest corner.",
+   "zh": "无障碍入口：在楼的西北角。"
+  },
+  "link": "https://med.emory.edu/",
+  "sources": [
+   "S018",
+   "S003",
+   "S162",
+   "S163",
+   "S164",
+   "S165",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "emory-university-hospital",
+  "name": {
+   "en": "Emory University Hospital",
+   "zh": "埃默里大学医院"
+  },
+  "formerNames": [
+   "Wesley Memorial Hospital"
+  ],
+  "category": "health",
+  "osmIds": [
+   "way/61494982",
+   "way/293658372"
+  ],
+  "x": 196,
+  "y": 147,
+  "looks": {
+   "en": "the big cream building with a carved stone doorway; a glass bridge leads over Clifton Road to the new tower",
+   "zh": "那座米色大楼，石头大门雕得很细，还有条玻璃天桥跨过克利夫顿路，通到对面的新楼"
+  },
+  "summary": {
+   "en": "A working teaching hospital at the center of campus since 1922, with buildings on both sides of Clifton Road.",
+   "zh": "1922年起就在校园中央的教学医院，至今日夜运转，院区跨在克利夫顿路两侧。"
+  },
+  "about": {
+   "en": "The hospital began downtown in 1904 as Wesley Memorial, with 50 beds in an old mansion. Asa Candler gave $1.25 million to bring it to campus, where it opened in November 1922 with 275 beds; it took its present name in the 1930s. A nine-story tower joined it across Clifton Road in 2017, reached by a pedestrian bridge. In 2014 it became the first hospital in the United States to treat a patient with Ebola; it cared for four, and all of them survived. People come here at hard moments, so please keep voices low.",
+   "zh": "医院1904年创办于市中心，当时叫卫斯理纪念医院，设在一座老宅里，只有50张病床。阿萨·坎德勒捐了125万美元，把它迁到校园，1922年11月开诊，有275张病床；1930年代改为现名。2017年，克利夫顿路对面又添了一座九层新楼，有人行天桥相连。2014年，这里成为全美第一家收治埃博拉患者的医院，先后救治四人，全部康复。来医院的人，往往正经历难熬的时刻，经过时请放低声音。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Founded",
+     "zh": "创办"
+    },
+    "value": {
+     "en": "1904, on campus since 1922",
+     "zh": "1904年，1922年迁入校园"
+    }
+   },
+   {
+    "label": {
+     "en": "Tower",
+     "zh": "新楼"
+    },
+    "value": {
+     "en": "Nine stories across Clifton Road, 2017",
+     "zh": "克利夫顿路对面，九层，2017年"
+    }
+   },
+   {
+    "label": {
+     "en": "Ebola care",
+     "zh": "埃博拉救治"
+    },
+    "value": {
+     "en": "Four patients in 2014, all survived",
+     "zh": "2014年收治四人，全部康复"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "A working hospital, for patients and their visitors, who check in with photo ID and get a name tag. If you are only curious, please look from outside.",
+    "zh": "一家正在接诊的医院，只接待病人和来探望的亲友，探视要先凭证件登记、领取姓名贴。如果只是好奇，请在外面看看就好。"
+   }
+  },
+  "access": {
+   "en": "Accessible entrance: on Clifton Road.",
+   "zh": "无障碍入口：在克利夫顿路一侧。"
+  },
+  "visitorTip": {
+   "en": "This is a place for patients. Do not photograph patients, visitors or staff, and leave entrances and ramps clear.",
+   "zh": "这里首先是给病人看病的地方。请不要拍摄病人、访客和医护人员，也别堵住出入口和坡道。"
+  },
+  "link": "https://www.emoryhealthcare.org/locations/hospitals/emory-university-hospital",
+  "sources": [
+   "S166",
+   "S018",
+   "S167",
+   "S168",
+   "S169",
+   "S021"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "winship-cancer-institute",
+  "name": {
+   "en": "Winship Cancer Institute",
+   "zh": "温希普癌症研究所"
+  },
+  "formerNames": [
+   "Winship Cancer Center"
+  ],
+  "category": "health",
+  "osmIds": [
+   "way/112921497"
+  ],
+  "x": 449,
+  "y": 223,
+  "looks": {
+   "en": "the cream building with a square tower and a glass canopy over the door",
+   "zh": "那座米黄色的楼，带一座方塔，门口有玻璃雨棚"
+  },
+  "summary": {
+   "en": "Emory’s cancer center, founded with a gift from Robert W. Woodruff and named for his grandfather.",
+   "zh": "埃默里的癌症中心，由罗伯特·W·伍德拉夫捐资创立，以他外祖父的姓氏命名。"
+  },
+  "about": {
+   "en": "In 1937 Robert W. Woodruff, who led The Coca-Cola Company, gave $50,000 to start a cancer center and named it for his grandfather Robert Winship, who had died of the disease, as Woodruff’s mother had. It moved into this building in 2003, where outpatient care and research share one roof. The National Cancer Institute gave it the designation of comprehensive cancer center in 2017. Outside is the Vaughn-Jordan Healing Garden of 2006, with a fountain, trees and seats, made as a quiet retreat for patients and their families.",
+   "zh": "1937年，执掌可口可乐公司的罗伯特·W·伍德拉夫捐出5万美元，创办了一家癌症中心，用外祖父罗伯特·温希普的名字命名；外祖父和伍德拉夫的母亲都因癌症去世。2003年，中心迁入现在这座楼，门诊和研究同在一处。2017年，它获美国国家癌症研究所认定为“综合癌症中心”。楼外是2006年建成的沃恩–乔丹疗愈花园，有喷泉、树木和座椅，给病人和家属留出一处安静的角落。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Founded",
+     "zh": "创立"
+    },
+    "value": {
+     "en": "1937, with $50,000 from Robert W. Woodruff",
+     "zh": "1937年，罗伯特·W·伍德拉夫捐5万美元"
+    }
+   },
+   {
+    "label": {
+     "en": "This building",
+     "zh": "现址"
+    },
+    "value": {
+     "en": "2003",
+     "zh": "2003年"
+    }
+   },
+   {
+    "label": {
+     "en": "Garden",
+     "zh": "花园"
+    },
+    "value": {
+     "en": "Vaughn-Jordan Healing Garden, 2006",
+     "zh": "沃恩–乔丹疗愈花园，2006年"
+    }
+   }
+  ],
+  "door": {
+   "open": "guest",
+   "text": {
+    "en": "Outpatient clinics and cancer research. The doors are for patients and the people who come with them.",
+    "zh": "癌症门诊和研究都在这里，只接待病人和陪同的亲友。"
+   },
+   "x": 452.0,
+   "y": 242.6
+  },
+  "visitorTip": {
+   "en": "The garden belongs to the patients first. Sit if there is room, and speak softly.",
+   "zh": "花园首先是留给病人的。有空位可以坐一坐，说话请轻声。"
+  },
+  "link": "https://winshipcancer.emory.edu/",
+  "sources": [
+   "S018",
+   "S170",
+   "S171",
+   "S168"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "rollins-school-of-public-health",
+  "name": {
+   "en": "Rollins School of Public Health",
+   "zh": "罗林斯公共卫生学院"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "way/1118927410",
+   "way/167782415",
+   "way/190480051"
+  ],
+  "x": 114,
+  "y": 698,
+  "looks": {
+   "en": "the tall building with a ledge around every floor, next to a big curved wall of glass",
+   "zh": "每层外面都有一圈挑檐的高楼，旁边是一大面弧形玻璃墙"
+  },
+  "summary": {
+   "en": "Emory’s school of public health: three buildings on Clifton Road, close to the CDC.",
+   "zh": "埃默里的公共卫生学院：克利夫顿路旁的三座楼，离美国疾控中心很近。"
+  },
+  "about": {
+   "en": "Public health became a school of its own at Emory in 1990 and took the Rollins family’s name in 1994. Its three buildings are named for members of the family. Grace Crum Rollins was dedicated in 1995 and Claudia Nance Rollins opened in 2010. The newest, R. Randall Rollins, has ten floors and was dedicated in November 2022 after a $65 million gift. Students here study how disease spreads and how to keep whole communities healthy. The Centers for Disease Control and Prevention is a short way up Clifton Road.",
+   "zh": "1990年，公共卫生在埃默里独立成院；1994年，学院以罗林斯家族命名。三座楼的名字也都来自这个家族：格蕾丝·克拉姆·罗林斯楼1995年落成，克劳迪娅·南斯·罗林斯楼2010年启用；最新的R·兰德尔·罗林斯楼有十层，得益于家族6500万美元的捐款，2022年11月落成。学生在这里研究疾病怎样传播，又怎样让一整座城市、一整个国家更健康。沿克利夫顿路再往前走一小段，就是美国疾病控制与预防中心（CDC）。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "School since",
+     "zh": "建院"
+    },
+    "value": {
+     "en": "1990",
+     "zh": "1990年"
+    }
+   },
+   {
+    "label": {
+     "en": "Buildings",
+     "zh": "建筑"
+    },
+    "value": {
+     "en": "1995, 2010 and 2022",
+     "zh": "1995年、2010年与2022年"
+    }
+   },
+   {
+    "label": {
+     "en": "Newest building",
+     "zh": "最新大楼"
+    },
+    "value": {
+     "en": "R. Randall Rollins Building, ten floors",
+     "zh": "R·兰德尔·罗林斯楼，十层"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Classrooms, laboratories and a café, spread over three buildings. The doors open only with an EmoryCard.",
+    "zh": "三座楼里有教室、实验室，还有一家咖啡厅。要刷埃默里卡才能进门。"
+   },
+   "x": 32.4,
+   "y": 755.6
+  },
+  "access": {
+   "en": "Accessible entrances: Grace Crum Rollins from Clifton Road, R. Randall Rollins on the west side, Claudia Nance Rollins at the east end.",
+   "zh": "无障碍入口：Grace Crum Rollins 楼在克利夫顿路一侧，R. Randall Rollins 楼在西侧，Claudia Nance Rollins 楼在东端。"
+  },
+  "link": "https://sph.emory.edu/",
+  "sources": [
+   "S172",
+   "S018",
+   "S173",
+   "S174",
+   "S175",
+   "S008",
+   "S013",
+   "S176",
+   "S021"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "school-of-nursing",
+  "name": {
+   "en": "Nell Hodgson Woodruff School of Nursing",
+   "zh": "内尔·霍奇森·伍德拉夫护理学院"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "way/40860286"
+  ],
+  "x": 39,
+  "y": 801,
+  "looks": {
+   "en": "the cream building with a red roof and wide eaves, on a small round lawn behind the public health towers",
+   "zh": "公共卫生学院后面那座米色楼，红屋顶，宽屋檐，楼前有一小片圆草坪"
+  },
+  "summary": {
+   "en": "Emory has trained nurses since 1905; this building has been the school’s home since 2001.",
+   "zh": "埃默里从1905年起培养护士，2001年护理学院搬进了这座楼。"
+  },
+  "about": {
+   "en": "The school began in 1905 as a training school for nurses at Wesley Memorial Hospital, then in an old downtown mansion. It followed the hospital to campus and became a school of the university in 1944. Since 1967 it has carried the name of Nell Hodgson Woodruff, who was in nurse training before she married and volunteered with the Red Cross in both world wars. Verdelle Bellamy and Allie Saxon, who graduated in 1963, were the first full-time African American students at Emory. The present building opened in 2001, with a teaching pavilion and a skills lab where students practice.",
+   "zh": "学院始于1905年，当时是卫斯理纪念医院附设的护士学校，设在市中心一座老宅里。后来它随医院迁来校园，1944年成为大学的正式学院。1967年起，学院以内尔·霍奇森·伍德拉夫命名：她婚前正在接受护士训练，两次世界大战期间都在红十字会做志愿者。1963年毕业的弗德尔·贝拉米和艾莉·萨克森，是埃默里最早的全日制非裔学生。现在的院舍2001年启用，设有教学楼和技能实验室，供学生反复练习护理操作。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Founded",
+     "zh": "创办"
+    },
+    "value": {
+     "en": "1905",
+     "zh": "1905年"
+    }
+   },
+   {
+    "label": {
+     "en": "Named",
+     "zh": "命名"
+    },
+    "value": {
+     "en": "1967, for Nell Hodgson Woodruff",
+     "zh": "1967年，以内尔·霍奇森·伍德拉夫命名"
+    }
+   },
+   {
+    "label": {
+     "en": "This building",
+     "zh": "现址"
+    },
+    "value": {
+     "en": "2001",
+     "zh": "2001年"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Classrooms and a skills lab where future nurses practice. The door opens only with an EmoryCard, but future students can sign up for an information session and a tour.",
+    "zh": "教室，还有护理学生反复练习的技能实验室。要刷埃默里卡才能进门；想申请的同学可以报名说明会和参观。"
+   },
+   "x": 36.1,
+   "y": 785.1
+  },
+  "access": {
+   "en": "Accessible entrance: on the south side, at the round lawn.",
+   "zh": "无障碍入口：在南侧，圆草坪旁边。"
+  },
+  "visitorTip": {
+   "en": "The nursing school offers its own information sessions for applicants; see its website.",
+   "zh": "护理学院为申请人另设说明会，详情见学院网站。"
+  },
+  "link": "https://www.nursing.emory.edu/",
+  "sources": [
+   "S145",
+   "S177",
+   "S018",
+   "S178",
+   "S100",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "health-sciences-research-buildings",
+  "name": {
+   "en": "Health Sciences Research Buildings (HSRB I and II)",
+   "zh": "健康科学研究大楼（HSRB一期与二期）"
+  },
+  "formerNames": [],
+  "category": "academic",
+  "osmIds": [
+   "way/167773028",
+   "way/1268449466",
+   "way/167773027"
+  ],
+  "x": 545,
+  "y": 440,
+  "looks": {
+   "en": "the white and gray marble buildings with roofs that stick out like the brim of a cap",
+   "zh": "白灰相间的大理石楼，屋檐伸出老远，像帽檐一样"
+  },
+  "summary": {
+   "en": "Two large research buildings near Haygood Drive, the newer one with a living green wall five stories high.",
+   "zh": "海古德路旁的两座大型研究楼，新的那座里有一面五层高的植物墙。"
+  },
+  "about": {
+   "en": "The first of the pair opened in 2013, joined to the Emory Children’s Center by Brumley Bridge over Haygood Drive. The second, eight stories and 350,000 square feet, opened in March 2023 as the largest health sciences research building in Georgia. HOK designed it with ideas borrowed from the Francis Crick Institute in London, around an atrium with a living wall. It was planned for more than 1,000 researchers, who work on vaccines, cancer, heart disease, brain health and children’s illnesses. The marble outside is not from Georgia this time: 1.1 million pounds of it came from Portugal.",
+   "zh": "一期2013年启用，跨过海古德路的布鲁姆利桥把它和埃默里儿童中心连在一起。二期八层，约3.25万平方米，2023年3月启用，是佐治亚州最大的健康科学研究大楼。设计者HOK借鉴了伦敦弗朗西斯·克里克研究所，中庭里种着一整面植物墙。这里可容纳一千多名研究人员，课题从疫苗、癌症、心脏病到大脑健康和儿科疾病。外墙的大理石这回不是佐治亚的，而是从葡萄牙运来的，约500吨。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Opened",
+     "zh": "启用"
+    },
+    "value": {
+     "en": "2013 and 2023",
+     "zh": "2013年与2023年"
+    }
+   },
+   {
+    "label": {
+     "en": "Size of HSRB II",
+     "zh": "二期面积"
+    },
+    "value": {
+     "en": "350,000 square feet, eight stories",
+     "zh": "约3.25万平方米，八层"
+    }
+   },
+   {
+    "label": {
+     "en": "Architect",
+     "zh": "建筑师"
+    },
+    "value": {
+     "en": "HOK (HSRB II)",
+     "zh": "HOK（二期）"
+    }
+   }
+  ],
+  "door": {
+   "open": "card",
+   "text": {
+    "en": "Laboratories around an atrium with a wall of living plants, five stories high. The door opens only with an EmoryCard.",
+    "zh": "实验室围着中庭，里面有一面五层楼高的植物墙。要刷埃默里卡才能进门。"
+   }
+  },
+  "access": {
+   "en": "HSRB II: accessible entrances on Haygood Drive and at the east end.",
+   "zh": "HSRB二期的无障碍入口在海古德路一侧和东端。"
+  },
+  "link": "https://news.emory.edu/stories/2023/03/emory-unveils-georgias-largest-health-sciences-research-building",
+  "sources": [
+   "S018",
+   "S179",
+   "S180",
+   "S181",
+   "S008",
+   "S013",
+   "S021"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "waterhub",
+  "name": {
+   "en": "WaterHub",
+   "zh": "水循环中心（WaterHub）"
+  },
+  "formerNames": [],
+  "category": "landmark",
+  "osmIds": [
+   "node/4457974969"
+  ],
+  "x": -309,
+  "y": 616,
+  "looks": {
+   "en": "a small greenhouse between a parking lot and the railroad, where nobody expects one",
+   "zh": "停车场和铁路中间的一间小玻璃温室，谁也想不到那儿会有这个"
+  },
+  "summary": {
+   "en": "A greenhouse where plants help clean campus wastewater so that it can be used again.",
+   "zh": "一座温室，靠植物帮忙把校园污水净化后重新利用。"
+  },
+  "about": {
+   "en": "At first sight it is a greenhouse full of lush plants. In fact it is a small treatment plant. Since 2015 the WaterHub has taken in wastewater from campus and cleaned it in ways that copy swamps, marshes and wetlands. Up to 400,000 gallons a day go back to heat and cool buildings and flush toilets, nearly 40 percent of the water the campus uses. More than 500 million gallons have been recycled so far. In November 2026 the company H2O Innovation bought it and will keep running it for Emory. The people who run it say that their biggest job is trimming the plants.",
+   "zh": "乍一看，这是一座草木茂盛的温室，其实是一座小型污水处理厂。2015年起，它收集校园污水，用模仿沼泽和湿地的办法把水净化。每天最多有约1500吨水重新用于楼宇供暖制冷和冲厕所，接近校园用水量的四成，到现在已循环利用约190万吨。2026年11月，H2O Innovation公司收购了这套设施，继续为埃默里运营。据说在这里上班的人，最忙的活儿是修剪植物。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Running since",
+     "zh": "投运"
+    },
+    "value": {
+     "en": "2015",
+     "zh": "2015年"
+    }
+   },
+   {
+    "label": {
+     "en": "Capacity",
+     "zh": "处理能力"
+    },
+    "value": {
+     "en": "Up to 400,000 gallons a day",
+     "zh": "每天最多约1500吨"
+    }
+   },
+   {
+    "label": {
+     "en": "Share",
+     "zh": "占比"
+    },
+    "value": {
+     "en": "Nearly 40 percent of campus water",
+     "zh": "接近校园用水量的四成"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "Reclaimed water is dyed blue. If you see blue water in a campus toilet, that is why.",
+   "zh": "再生水会染成蓝色。在校园洗手间里看到蓝色的水，就是这个缘故。"
+  },
+  "link": "https://news.emory.edu/stories/2023/07/how-emory-works-waterhub",
+  "sources": [
+   "S182",
+   "S183"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "woodruff-circle",
+  "name": {
+   "en": "Woodruff Circle: Shuttle Hub",
+   "zh": "伍德拉夫环岛（校车枢纽）"
+  },
+  "formerNames": [],
+  "category": "transport",
+  "osmIds": [
+   "way/205072292"
+  ],
+  "x": 250,
+  "y": 262,
+  "looks": {
+   "en": "the round drive with trees in the middle, where the shuttles stop",
+   "zh": "中间种着树的环形车道，校车都停在那儿"
+  },
+  "summary": {
+   "en": "The shuttle hub between the hospital and the medical school; most of Emory’s free buses stop here.",
+   "zh": "医院和医学院之间的校车枢纽，埃默里的免费班车大多在此停靠。"
+  },
+  "about": {
+   "en": "If you are lost or tired, head for Woodruff Circle. Most of Emory’s free shuttles stop at this plaza between the hospital and the School of Medicine, and you do not need an ID to ride. From here buses run to other parts of campus, to the Decatur MARTA station and to Emory’s hospital in Midtown. City buses stop across Clifton Road. It is also a good place to get your bearings: the hospital on one side, the medical school on the other, and the student center a short walk to the west.",
+   "zh": "走累了，或者转晕了，就往伍德拉夫环岛走。它在医院和医学院之间，埃默里的免费班车大多停在这里，乘车不用证件。从这里可以去校园其他地方，去迪凯特（Decatur）的MARTA地铁站，也能去市中心的埃默里中城医院。城市公交在克利夫顿路对面停。这里也适合辨认方向：一边是医院，一边是医学院，往西走几步就是学生中心。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Fare",
+     "zh": "车费"
+    },
+    "value": {
+     "en": "None; no ID needed",
+     "zh": "免费，不需证件"
+    }
+   },
+   {
+    "label": {
+     "en": "Live tracking",
+     "zh": "实时位置"
+    },
+    "value": {
+     "en": "emory.tripshot.com",
+     "zh": "emory.tripshot.com"
+    }
+   },
+   {
+    "label": {
+     "en": "Built",
+     "zh": "建成"
+    },
+    "value": {
+     "en": "2012",
+     "zh": "2012年"
+    }
+   }
+  ],
+  "access": {
+   "en": "The shuttles are accessible to riders with limited mobility.",
+   "zh": "行动不便的乘客也可以坐校车。"
+  },
+  "visitorTip": {
+   "en": "Routes run less often during university breaks. Check live tracking before you wait.",
+   "zh": "学校放假期间班次会减少，等车前先看一眼实时位置。"
+  },
+  "link": "https://transportation.emory.edu/shuttles",
+  "sources": [
+   "S184",
+   "S185",
+   "S186",
+   "S187",
+   "S188",
+   "S025"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "oxford-road-parking-deck",
+  "name": {
+   "en": "Oxford Road Parking Deck (visitors)",
+   "zh": "牛津路停车楼（访客）"
+  },
+  "formerNames": [],
+  "category": "parking",
+  "osmIds": [
+   "way/167938151"
+  ],
+  "x": -203,
+  "y": -135,
+  "looks": {
+   "en": "the garage right behind the Oxford Road Building",
+   "zh": "紧挨在牛津路大楼背后的停车楼"
+  },
+  "summary": {
+   "en": "The visitor deck closest to the admission office, the bookstore and the main gate.",
+   "zh": "离招生办公室、书店和正门最近的访客停车楼。"
+  },
+  "about": {
+   "en": "This deck is attached to the Oxford Road Building, so it is the simplest choice if you are coming for an admission tour or the bookstore. For navigation use 1390 Oxford Road NE. There is a charge on weekdays and the admission office cannot validate parking, so check the current rates before you come. From the garden court beside the building, paths lead toward the Quad on one side and to the Haygood-Hopkins Gate and Emory Village on the other. If the deck is full, try the Fishburne Deck or the Peavine Lot.",
+   "zh": "停车楼与牛津路大楼相连，来参加招生导览或逛书店，停这里最省事。导航请输入1390 Oxford Road NE。工作日停车收费，招生办公室不能减免，出发前请先查当前价格。从楼旁的花园庭院出来，一边通往方庭，一边通往海古德–霍普金斯校门和埃默里村。如果车位已满，可以去菲什伯恩停车楼或皮瓦恩停车场。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Navigation address",
+     "zh": "导航地址"
+    },
+    "value": {
+     "en": "1390 Oxford Road NE",
+     "zh": "1390 Oxford Road NE"
+    }
+   },
+   {
+    "label": {
+     "en": "Closest to",
+     "zh": "就近"
+    },
+    "value": {
+     "en": "Admission, bookstore, the Quad, main gate",
+     "zh": "招生办公室、书店、方庭、正门"
+    }
+   }
+  ],
+  "access": {
+   "en": "Accessible spaces, and an elevator up to the plaza level.",
+   "zh": "有无障碍车位，也有电梯通到广场层。"
+  },
+  "link": "https://transportation.emory.edu/visitor-parking",
+  "sources": [
+   "S065",
+   "S059",
+   "S058",
+   "S031"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "fishburne-parking-deck",
+  "name": {
+   "en": "Fishburne Parking Deck (visitors)",
+   "zh": "菲什伯恩停车楼（访客）"
+  },
+  "formerNames": [],
+  "category": "parking",
+  "osmIds": [
+   "way/41556695"
+  ],
+  "x": 160,
+  "y": -193,
+  "looks": {
+   "en": "the open concrete garage with a roof of solar panels, next to the Schwartz Center",
+   "zh": "施瓦茨中心旁边那座敞开式停车楼，顶上铺满太阳能板"
+  },
+  "summary": {
+   "en": "The visitor deck for the Schwartz Center, Glenn Memorial, the business school and the Carlos Museum.",
+   "zh": "去施瓦茨中心、格伦纪念教堂、商学院和卡洛斯博物馆，停这里最近。"
+  },
+  "about": {
+   "en": "Fishburne is the visitor deck for the Schwartz Center, Glenn Memorial, Goizueta Business School, the Carlos Museum and Woodruff Library. The entrance is on Fishburne Lane, which you reach from Fishburne Drive. To walk to the museum, take Mizell Bridge over Baker Woodland. It is named for Robert C. Mizell, the university’s first full-time director of development, and from the middle you look down into the trees. Rates can change, so look at the official parking page first.",
+   "zh": "去施瓦茨中心、格伦纪念教堂、戈伊苏埃塔商学院、卡洛斯博物馆或伍德拉夫图书馆，都可以把车停在这里。入口在菲什伯恩巷（Fishburne Lane），从菲什伯恩路（Fishburne Drive）拐进去。步行去博物馆要过米泽尔桥，桥下就是贝克林地。这座桥纪念罗伯特·C·米泽尔，他是埃默里第一位全职的发展事务主管；走到桥中间，可以俯看谷底的树林。收费标准会变，来之前请先看官方停车网页。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Entrance",
+     "zh": "入口"
+    },
+    "value": {
+     "en": "Fishburne Lane, off Fishburne Drive",
+     "zh": "菲什伯恩巷（Fishburne Lane），由菲什伯恩路转入"
+    }
+   },
+   {
+    "label": {
+     "en": "Closest to",
+     "zh": "就近"
+    },
+    "value": {
+     "en": "Schwartz Center, Glenn Memorial, business school, museum",
+     "zh": "施瓦茨中心、格伦纪念教堂、商学院、博物馆"
+    }
+   }
+  ],
+  "access": {
+   "en": "Guests with limited mobility can ask for a ride to Woodruff Library: 404-727-1131.",
+   "zh": "行动不便的客人可以请人接到伍德拉夫图书馆：404-727-1131。"
+  },
+  "link": "https://transportation.emory.edu/visitor-parking",
+  "sources": [
+   "S065",
+   "S085",
+   "S025"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "peavine-parking-lot",
+  "name": {
+   "en": "Peavine Parking Lot (visitors)",
+   "zh": "皮瓦恩停车场（访客）"
+  },
+  "formerNames": [],
+  "category": "parking",
+  "osmIds": [
+   "node/491092394"
+  ],
+  "x": -341,
+  "y": 154,
+  "looks": {
+   "en": "the open parking lot across the street from the running track, below a big concrete garage",
+   "zh": "田径场马路对面的露天停车场，后头挨着一座混凝土停车楼"
+  },
+  "summary": {
+   "en": "Visitor parking on the west side, close to the sports center, theology and psychology.",
+   "zh": "校园西侧的访客停车处，去体育中心、神学院和心理学楼最方便。"
+  },
+  "about": {
+   "en": "Peavine is the visitor parking on the west side of campus. Look for the open lot at 29 Eagle Row; on the current campus map, the two decks just north of it are marked for Emory permit holders. The lot suits visits to the sports center, the School of Theology and the psychology building. A stream runs beneath your feet on the way there: Henry Hornbostel Creek, one of four named streams on this campus, is largely piped underground between Cox Hall and the Peavine deck. It was named in 2004 for the architect who laid out the campus. Rates can change, so look at the official parking page first.",
+   "zh": "皮瓦恩是校园西侧的访客停车处，请找29 Eagle Row的露天停车场；按现行的校园地图，北边紧挨着的两座停车楼是给持埃默里停车证的人用的。停在这里，去体育中心、神学院和心理学楼最方便。往那边走的时候，脚下其实有一条溪：亨利·霍恩博斯特尔溪是校园里四条有名字的溪流之一，从考克斯楼到皮瓦恩停车楼，大部分河段都埋在地下管道里。2004年，它以当年规划校园的建筑师命名。收费标准会变，来之前请先看官方停车网页。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Address",
+     "zh": "地址"
+    },
+    "value": {
+     "en": "29 Eagle Row",
+     "zh": "29 Eagle Row"
+    }
+   },
+   {
+    "label": {
+     "en": "Closest to",
+     "zh": "就近"
+    },
+    "value": {
+     "en": "Sports center, theology, psychology",
+     "zh": "体育中心、神学院、心理学楼"
+    }
+   }
+  ],
+  "link": "https://transportation.emory.edu/visitor-parking",
+  "sources": [
+   "S065",
+   "S189",
+   "S190"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "lullwater-entrance",
+  "name": {
+   "en": "Lullwater Preserve: Clifton Road Entrance",
+   "zh": "勒尔沃特自然保护区（克利夫顿路入口）"
+  },
+  "formerNames": [],
+  "category": "nature",
+  "osmIds": [
+   "way/1099473440"
+  ],
+  "x": 263,
+  "y": 566,
+  "looks": {
+   "en": "a quiet drive that leaves Clifton Road and disappears under the trees",
+   "zh": "从克利夫顿路岔出去的一条小车道，一拐就钻进林子里"
+  },
+  "summary": {
+   "en": "The way into Lullwater Preserve, 154 acres of woods, meadow and lake that belong to Emory.",
+   "zh": "通往勒尔沃特自然保护区的路口，里面是属于埃默里的约62公顷树林、草地和湖泊。"
+  },
+  "about": {
+   "en": "Behind this entrance the city goes quiet. Walter Candler, an Emory alumnus and a son of Asa Candler, built an English Tudor-style house here in 1925, and in 1958 Emory bought the house and its land. University presidents have lived in the house since 1963, so please leave it in peace. The rest is woods, meadow and Candler Lake, where turtles sun themselves on the logs. The creek beside the entrance drive is named for Ernest Richardson, who cared for the estate for many years. In 2004 it became the first place on campus named for an African American.",
+   "zh": "走进这个路口，城市的声音就远了。1925年，校友沃尔特·坎德勒在这里盖了一座英国都铎式的宅子，他是阿萨·坎德勒的儿子。1958年，埃默里买下房子和周围的土地；1963年起，历任校长都住在这里，请不要打扰。其余是树林、草地和坎德勒湖，天晴时常有乌龟趴在木头上晒太阳。入口车道边的小溪以欧内斯特·理查森命名，他照看这片庄园很多年。2004年命名时，这是校园里第一处以非裔美国人命名的地方。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Size",
+     "zh": "面积"
+    },
+    "value": {
+     "en": "154 acres",
+     "zh": "约62公顷"
+    }
+   },
+   {
+    "label": {
+     "en": "Lake",
+     "zh": "湖"
+    },
+    "value": {
+     "en": "Candler Lake",
+     "zh": "坎德勒湖"
+    }
+   },
+   {
+    "label": {
+     "en": "House",
+     "zh": "宅邸"
+    },
+    "value": {
+     "en": "1925, home of Emory presidents since 1963 (private)",
+     "zh": "1925年建，1963年起为校长官邸，不开放"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "Open during daylight. There is no parking and there are no restrooms inside, so come on foot and bring water.",
+   "zh": "白天开放。里面没有停车位，也没有洗手间，请步行前来，带上水。"
+  },
+  "link": "https://climatehub.emory.edu/blog/atlanta-hiking-guide",
+  "sources": [
+   "S191",
+   "S192",
+   "S193",
+   "S194",
+   "S195",
+   "S196"
+  ],
+  "importance": 2
+ },
+ {
+  "id": "former-egleston-hospital",
+  "name": {
+   "en": "Former Egleston Hospital Site",
+   "zh": "原埃格尔斯顿儿童医院旧址"
+  },
+  "formerNames": [
+   "Children’s Healthcare of Atlanta at Egleston"
+  ],
+  "category": "landmark",
+  "osmIds": [],
+  "x": 420,
+  "y": 340,
+  "looks": {
+   "en": "the big hospital block behind the School of Medicine; the patients have moved out, and it is due to come down",
+   "zh": "医学院后面那片医院旧楼，病人已经搬走，楼也准备拆了"
+  },
+  "summary": {
+   "en": "A children’s hospital until 2024; Emory now owns it and plans open space in its place.",
+   "zh": "2024年以前是儿童医院，如今归埃默里所有，计划拆除后改作开放空间。"
+  },
+  "about": {
+   "en": "For decades this was Atlanta’s Egleston children’s hospital, which moved to the Emory campus in 1959. In September 2024 its patients moved to the new Arthur M. Blank Hospital, and in November 2025 Emory bought the property: two buildings, from 1968 and 2005, on 7.5 acres. They cannot easily be turned to university use, so they are to come down, work expected to take 12 to 18 months. The first plan is an open space, with the 840-space garage below kept in use. What you see on site may differ from this virtual walk.",
+   "zh": "几十年来，这里一直是亚特兰大的埃格尔斯顿儿童医院，1959年迁到埃默里校园。2024年9月，病人转往新建的亚瑟·M·布兰克医院；2025年11月，埃默里买下这块约3公顷的地和上面1968年、2005年的两座楼。老楼很难改作校用，决定拆除，工期估计12到18个月。拆完后先辟为开放空间，地下840个车位继续使用。所以，你在现场看到的，可能和这里的虚拟校园不一样。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Hospital moved out",
+     "zh": "医院迁出"
+    },
+    "value": {
+     "en": "September 2024",
+     "zh": "2024年9月"
+    }
+   },
+   {
+    "label": {
+     "en": "Bought by Emory",
+     "zh": "埃默里购入"
+    },
+    "value": {
+     "en": "November 2025",
+     "zh": "2025年11月"
+    }
+   },
+   {
+    "label": {
+     "en": "Site",
+     "zh": "占地"
+    },
+    "value": {
+     "en": "7.5 acres",
+     "zh": "约3公顷"
+    }
+   }
+  ],
+  "visitorTip": {
+   "en": "Treat the area as a building site: keep to open sidewalks and follow the signs.",
+   "zh": "请把这一带当作工地：只走开放的人行道，留意指示牌。"
+  },
+  "link": "https://news.emory.edu/stories/2025/11/emory-purchases-former-egleston-hospital",
+  "sources": [
+   "S197",
+   "S018"
+  ],
+  "importance": 3
+ },
+ {
+  "id": "the-ridge",
+  "name": {
+   "en": "The Ridge: Graduate Housing",
+   "zh": "山脊公寓（The Ridge，研究生宿舍）"
+  },
+  "formerNames": [
+   "Emory Graduate Housing"
+  ],
+  "category": "residence",
+  "osmIds": [
+   "way/1268449467",
+   "way/1268449468"
+  ],
+  "x": 699,
+  "y": 163,
+  "looks": {
+   "en": "the big new apartment houses near Haygood Drive, with a building site next door",
+   "zh": "海古德路旁边那几栋新盖的大公寓，隔壁还是工地"
+  },
+  "summary": {
+   "en": "Graduate student apartments opened in 2024 on the eastern edge of campus, with a second phase under way.",
+   "zh": "2024年启用的研究生公寓，在校园东缘，二期正在建设。"
+  },
+  "about": {
+   "en": "Emory broke ground for these apartments in September 2022, and graduate and professional students moved in from July 2024. The first phase has 535 beds and earned LEED Gold in 2025; every graduate program is within a 15-minute walk. A second phase is being built now: an L-shaped building with 383 beds that wraps two sides of the parking deck and faces Haygood Drive. It is planned to open in the summer of 2027, so expect construction here. A shuttle and a city bus stop nearby.",
+   "zh": "这片公寓2022年9月动工，2024年7月起，研究生和专业学院的学生陆续入住。一期有535个床位，2025年获LEED金级认证，走到任何一个研究生院系都不超过15分钟。二期正在建：一座L形的楼，383个床位，环抱停车楼的两面，正对海古德路，计划2027年夏天启用。所以来这里，看到工地别意外。附近有校车和城市公交。"
+  },
+  "facts": [
+   {
+    "label": {
+     "en": "Phase one",
+     "zh": "一期"
+    },
+    "value": {
+     "en": "535 beds, opened in July 2024",
+     "zh": "535个床位，2024年7月启用"
+    }
+   },
+   {
+    "label": {
+     "en": "Phase two",
+     "zh": "二期"
+    },
+    "value": {
+     "en": "383 beds, planned for summer 2027",
+     "zh": "383个床位，计划2027年夏启用"
+    }
+   },
+   {
+    "label": {
+     "en": "Green rating",
+     "zh": "绿色认证"
+    },
+    "value": {
+     "en": "LEED Gold, 2025",
+     "zh": "LEED金级，2025年"
+    }
+   }
+  ],
+  "link": "https://news.emory.edu/stories/2025/10/emorys-graduate-student-housing-expansion-slated-open-summer-2027",
+  "sources": [
+   "S198",
+   "S199"
+  ],
+  "importance": 3
+ }
+]

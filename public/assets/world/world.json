@@ -1,0 +1,146 @@
+{
+ "baseElev": 280.0,
+ "core": [
+  -620,
+  -480,
+  820,
+  960
+ ],
+ "outer": [
+  -1700,
+  -1500,
+  2100,
+  2300
+ ],
+ "terrain": {
+  "core": {
+   "file": "ground/height_core.bin.gz",
+   "cols": 1441,
+   "rows": 1441,
+   "x0": -620.0,
+   "y1": 960.0,
+   "res": 1.0,
+   "offset": -25.0,
+   "scale": 0.0025,
+   "enc": "delta2"
+  },
+  "outer": {
+   "file": "world/terrain_outer.bin.gz",
+   "cols": 476,
+   "rows": 476,
+   "x0": -1700,
+   "y1": 2300,
+   "res": 8.0,
+   "offset": -32.0,
+   "scale": 0.0025,
+   "enc": "delta2"
+  }
+ },
+ "trees": {
+  "file": "world/trees.bin.gz",
+  "count": 110861,
+  "core": 9136
+ },
+ "visibility": {
+  "file": "world/visibility.bin.gz",
+  "size": [
+   360,
+   360,
+   12
+  ],
+  "step": 4,
+  "boxXZ": [
+   -620,
+   -960,
+   820,
+   480
+  ],
+  "h0": 6.0,
+  "hMax": 60.0
+ },
+ "bounce": {
+  "file": "world/bounce.bin.gz",
+  "size": [
+   360,
+   360
+  ],
+  "boxXZ": [
+   -620,
+   -960,
+   820,
+   480
+  ],
+  "groundOffset": -25.0,
+  "groundScale": 59.0
+ },
+ "surface": {
+  "file": "world/surface.bin.gz",
+  "cols": 2880,
+  "rows": 2880,
+  "x0": -620,
+  "y1": 960,
+  "res": 0.5,
+  "classes": [
+   "grass",
+   "concrete",
+   "brick",
+   "asphalt",
+   "mulch",
+   "dirt",
+   "gravel",
+   "stone",
+   "wood",
+   "turf",
+   "track",
+   "water",
+   "metal",
+   "grass",
+   "grass",
+   "grass",
+   "dirt",
+   "gravel",
+   "asphalt",
+   "concrete",
+   "grass",
+   "gravel"
+  ],
+  "labels": [
+   "lawn",
+   "concrete walk",
+   "brick paving",
+   "street or parking asphalt",
+   "planted bed, mulch",
+   "woodland floor, leaf litter",
+   "gravel or railway ballast",
+   "stone paving",
+   "wooden deck",
+   "artificial turf",
+   "running track",
+   "open water",
+   "metal deck or grate",
+   "private garden",
+   "golf turf",
+   "sports grass",
+   "clay infield or bare clay",
+   "sand",
+   "sports court",
+   "kerb and gutter",
+   "rough meadow",
+   "creek bed"
+  ]
+ },
+ "lamps": {
+  "file": "world/lamps.bin.gz",
+  "size": [
+   1440,
+   1440
+  ],
+  "boxXZ": [
+   -620,
+   -960,
+   820,
+   480
+  ],
+  "enc": "sqrt"
+ }
+}

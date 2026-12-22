@@ -1,0 +1,121 @@
+import type * as THREE from 'three';
+
+export type QualityTier = 'low' | 'medium' | 'high' | 'ultra';
+
+/** Everything a system may scale with hardware. `medium` is the reference tier: an ordinary laptop with integrated graphics. */
+export interface QualitySettings {
+  tier: QualityTier;
+  /** Internal resolution as a fraction of CSS pixels × dpr; the engine moves between min and max to hold targetFps. */
+  minScale: number; maxScale: number; maxDpr: number; targetFps: number;
+  msaa: 0 | 2 | 4;
+  shadows: { cascades: 1 | 2 | 3 | 4; mapSize: number; taps: 1 | 5 | 9; };
+  ao: 'off' | 'half' | 'full';
+  bloom: boolean;
+  clouds: 'flat' | 'volumetric';
+  groundTexels: number;
+  anisotropy: number;
+  grass: { radius: number; density: number };
+  /** Metres at which tree LOD0→1 and LOD1→impostor switch. */
+  trees: { lod0: number; lod1: number };
+  crowd: { near: number; total: number };
+  particles: number;
+  textureScale: 0.5 | 1;
+}
+
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export type WeatherId = 'clear' | 'partly' | 'overcast' | 'rain' | 'storm' | 'fog' | 'snow';
+
+/** Written only by the sky system, read by everybody. Shader-side copies live in render/globals.ts. */
+export interface EnvironmentState {
+  /** Local solar clock at Emory, 0–24. */
+  hour: number; dayOfYear: number; season: Season;
+  weather: WeatherId;
+  /** Unit vector toward the light that casts shadows now (sun by day, moon by night). */
+  lightDir: THREE.Vector3; sunElevation: number;
+  /** 0 in daylight, 1 when lamps and windows are lit. */
+  night: number;
+  cloudCover: number; rain: number; snowfall: number; wetness: number; snowCover: number; fog: number;
+  wind: THREE.Vector3; exposure: number;
+}
+
+export type SurfaceType = 'grass' | 'concrete' | 'brick' | 'asphalt' | 'mulch' | 'dirt' | 'gravel' | 'stone' | 'wood' | 'turf' | 'track' | 'water' | 'metal';
+
+export interface RayHit { distance: number; point: THREE.Vector3; normal: THREE.Vector3; surface: SurfaceType }
+
+/** Static world queries. Heights and positions are world units (metres; X east, Y up, Z south). */
+export interface WorldQuery {
+  /** Terrain only. */
+  groundHeight(x: number, z: number): number;
+  groundNormal(x: number, z: number, out: THREE.Vector3): THREE.Vector3;
+  /** Highest walkable surface (terrain, stairs, bridge, plaza deck) at or below `fromY`. */
+  floorHeight(x: number, z: number, fromY: number): number;
+  surfaceAt(x: number, z: number): SurfaceType;
+  /** Static collision geometry (buildings, walls, trunks, props), not terrain unless `terrain` is true. */
+  raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDistance: number, terrain?: boolean): RayHit | null;
+  /** Push a vertical capsule out of static geometry; returns true if it touched something. Mutates `pos` (feet position). */
+  resolveCapsule(pos: THREE.Vector3, radius: number, height: number): boolean;
+}
+
+export interface PlayerState {
+  position: THREE.Vector3; velocity: THREE.Vector3; heading: number;
+  mode: 'walk' | 'run' | 'sprint' | 'air' | 'sit' | 'lawn' | 'ride'; grounded: boolean; avatar: string;
+}
+
+export interface GameEvents {
+  'player:step': { surface: SurfaceType; speed: number; left: boolean; position: THREE.Vector3 };
+  'player:jump': { position: THREE.Vector3 };
+  'player:land': { surface: SurfaceType; impact: number; position: THREE.Vector3 };
+  'player:teleport': { x: number; z: number; heading?: number };
+  /** The player pushes against the end of the modelled campus. */
+  'player:edge': { x: number; z: number };
+  /** A bicycle: rolling is continuous and read from `player`, these are the moments. */
+  'ride:on': { x: number; z: number }; 'ride:off': { x: number; z: number }; 'ride:bell': { x: number; z: number }; 'ride:brake': { strength: number }; /** Kerb, landing of a hop, 0…1. */ 'ride:bump': { strength: number; position: THREE.Vector3 };
+  /** Pulling oneself up a ledge. */ 'player:climb': { height: number; position: THREE.Vector3 };
+  'disc:throw': { position: THREE.Vector3; power: number }; 'disc:catch': { position: THREE.Vector3; by: 'player' | 'npc'; row: number }; 'disc:land': { position: THREE.Vector3 };
+  'shuttle:doors': { open: boolean; position: THREE.Vector3 }; 'shuttle:drive': { on: boolean };
+  /** Something small and alive took fright or called. */
+  'life:call': { kind: 'squirrel' | 'robin' | 'cardinal' | 'jay' | 'dove' | 'crow' | 'pigeon' | 'hawk'; what: 'chatter' | 'song' | 'flutter' | 'rustle'; position: THREE.Vector3 };
+  'env:thunder': { distance: number };
+  'env:changed': { weather: WeatherId; season: Season };
+  'poi:near': { id: string | null };
+  'poi:open': { id: string };
+  'npc:talk': { id: number; line: string } ;
+  'quality:changed': QualitySettings;
+  'ui:mode': { mode: 'menu' | 'play' | 'map' | 'panel' | 'photo' };
+  'lang:changed': { lang: 'en' | 'zh' };
+}
+
+export interface EventBus {
+  on<K extends keyof GameEvents>(type: K, fn: (e: GameEvents[K]) => void): () => void;
+  emit<K extends keyof GameEvents>(type: K, e: GameEvents[K]): void;
+}
+
+export interface AssetLoader {
+  /** Resolves relative to public/assets/. Every call is counted by the loading screen. */
+  url(path: string): string;
+  json<T>(path: string): Promise<T>;
+  /** Fetches bytes; `.gz` files are inflated in the browser. */
+  bytes(path: string): Promise<ArrayBuffer>;
+  gltf(path: string): Promise<import('three/addons/loaders/GLTFLoader.js').GLTF>;
+  texture(path: string, opts?: { srgb?: boolean; repeat?: boolean; flipY?: boolean }): Promise<THREE.Texture>;
+}
+
+export interface GameContext {
+  renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
+  quality: QualitySettings; env: EnvironmentState; world: WorldQuery; player: PlayerState;
+  assets: AssetLoader; events: EventBus;
+  time: { now: number; dt: number; frame: number };
+}
+
+/** One module of the game. The engine calls init once, then update every frame in registration order. */
+export interface GameSystem {
+  readonly name: string;
+  init(ctx: GameContext): Promise<void>;
+  update(dt: number): void;
+  setQuality?(q: QualitySettings): void;
+  /**
+   * Called once behind the start page, before anything is drawn: start the programs of passes that are not in `ctx.scene` (poses, maps, simulation),
+   * with `renderer.compile(passScene, passCamera)` while the pass's own render target is set. Do not wait and do not draw; they are all made side by side.
+   */
+  compile?(): void;
+}

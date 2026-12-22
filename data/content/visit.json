@@ -1,0 +1,480 @@
+[
+ {
+  "id": "tours",
+  "title": {
+   "en": "Tours and admission visits",
+   "zh": "参观与招生活动"
+  },
+  "body": {
+   "en": "The Office of Undergraduate Admission holds information sessions and walking tours led by students. Register first. Visits start on the third floor of the Oxford Road Building, and the walk takes 60 to 75 minutes at a brisk pace.\n\nIf no tour fits your plans, register for the self-guided tour. An email tells you where to begin and where to park, and your phone shows the stops. The route covers outdoor spaces, the student center and the bookstore, but no residence hall rooms.\n\n- Printed campus maps are at the admission office and at the Welcome Desk on the second floor of the Student Center.\n- High schools and groups can ask for a visit of their own.\n- The business school and the nursing school hold separate sessions.\n- From home, take a virtual tour or chat online with a student.\n\nThe admission office suggests asking the students you meet a few questions. Would you choose Emory again? How did you find your people here? What do you do on a Friday night, and on a slow Sunday?",
+   "zh": "本科招生办公室定期举办说明会，也有学生带队的徒步参观，需要提前报名。活动从牛津路大楼三层出发，全程60到75分钟，走得比较快。\n\n时间对不上的话，可以报名自助参观。报名后会收到邮件，告诉你从哪里开始、车停在哪里，手机上能看到每一站的介绍。自助路线包括户外空间、学生中心和书店，但不包括宿舍房间。\n\n- 纸质地图可以在招生办公室拿，学生中心二层的迎宾台（Welcome Desk）也有。\n- 高中和团体可以单独预约。\n- 商学院和护理学院另有自己的说明会和参观。\n- 人还没到，可以先看虚拟参观，或者在网上和在校生聊聊。\n\n招生办公室建议，见到学生不妨多问几句：再选一次，你还会来埃默里吗？你是怎么找到朋友的？周五晚上干什么，悠闲的周日又怎么过？"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Register for a tour",
+     "zh": "预约参观"
+    },
+    "url": "https://admission.emory.edu/portal/visitall"
+   },
+   {
+    "label": {
+     "en": "Undergraduate admission: visit",
+     "zh": "本科招生：参观介绍"
+    },
+    "url": "https://apply.emory.edu/why-emory/visit"
+   },
+   {
+    "label": {
+     "en": "Graduate and professional schools",
+     "zh": "研究生院与专业学院"
+    },
+    "url": "https://www.emory.edu/visit"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S100",
+   "S059",
+   "S127",
+   "S044"
+  ]
+ },
+ {
+  "id": "getting-here",
+  "title": {
+   "en": "Getting here",
+   "zh": "怎么来"
+  },
+  "body": {
+   "en": "The campus is in the Druid Hills neighborhood, about 15 minutes by car from Downtown, Midtown and Buckhead. For navigation, use 1390 Oxford Road NE, Atlanta. That is the Oxford Road Building, with visitor parking and the admission office.\n\nTo the hospital, take Clifton Road and Gambrell Drive. Since August 2026 you can no longer turn into Healthgate Drive from North Decatur Road.\n\nFrom Hartsfield-Jackson airport the drive takes 30 to 45 minutes, depending on traffic. By public transport, start at the MARTA rail station inside the terminal:\n\n- Gold Line to Lindbergh Center, then bus 15 down Clifton Road. It stops across from Woodruff Circle.\n- Or the train to Five Points, the Blue Line to Decatur, and the free CCTMA shuttle to Woodruff Circle.\n\nFrom Midtown Station, bus 11 runs to Clifton Road. There is no train station on campus itself.\n\nMARTA redrew its bus network in April 2026, and buses 6 and 36 no longer run. Some older directions still name them, so check your route on the day.",
+   "zh": "校园在德鲁伊山社区，从市中心、中城或巴克海特开车过来都是15分钟左右。导航请输入 1390 Oxford Road NE, Atlanta，这是牛津路大楼的地址，访客停车楼和招生办公室都在这里。\n\n开车去医院，请走克利夫顿路，再转 Gambrell Drive。2026年8月起，从北迪凯特路已经不能转进 Healthgate Drive。\n\n从亚特兰大机场开车过来约30到45分钟，看路况。坐公共交通的话，都从航站楼里的MARTA地铁站出发：\n\n- 坐金线到 Lindbergh Center 站，换15路公交，沿克利夫顿路走，在伍德拉夫环岛对面下车。\n- 或者坐地铁到 Five Points 站，换蓝线到 Decatur 站，再坐免费的CCTMA班车到伍德拉夫环岛。\n\n从中城站（Midtown）可以坐11路公交到克利夫顿路。校园里没有地铁站。\n\n2026年4月，MARTA重新调整了公交线路，6路和36路已经停开。有些旧的交通指南还没更新，出发当天请再查一遍路线。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Emory: campus maps and directions",
+     "zh": "埃默里：校园地图与路线"
+    },
+    "url": "https://www.emory.edu/visit/maps"
+   },
+   {
+    "label": {
+     "en": "From the airport by train, bus and shuttle",
+     "zh": "从机场坐地铁、公交和班车"
+    },
+    "url": "https://help.transportation.emory.edu/hc/en-us/articles/37108368992788-Atlanta-Hartsfield-Jackson-International-Airport-Emory-University-Main-Campus"
+   },
+   {
+    "label": {
+     "en": "MARTA: routes and fares",
+     "zh": "MARTA：线路与票价"
+    },
+    "url": "https://www.itsmarta.com/"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S059",
+   "S200",
+   "S187",
+   "S201",
+   "S065"
+  ]
+ },
+ {
+  "id": "parking",
+  "title": {
+   "en": "Parking",
+   "zh": "停车"
+  },
+  "body": {
+   "en": "Visitors can park in several places. Choose the one nearest to your first stop:\n\n- Oxford Road Deck, 1390 Oxford Road NE: admission office, bookstore, Administration Building.\n- Fishburne Deck, entrance from Fishburne Lane: Carlos Museum, Woodruff Library, Schwartz Center, business school.\n- Peavine Lot, 29 Eagle Row: sports center, School of Theology, psychology.\n- Michael Street Deck, 550 Houston Mill Road: nursing and public health.\n- Gambrell Deck, 1705 Gambrell Drive: law school and hospital. Older signs and maps may call it Lowergate South.\n- Lowergate East and West, 1717 Lowergate Drive: hospital, clinics and the cancer institute.\n\nThere is a charge on weekdays, and the admission office cannot validate parking. Rates and charging times change, so look at the parking page before you set off. The parking office answers questions at 404-727-7275.\n\nIf you come by coach, drive in from Clifton Road along Fishburne Drive. The museum’s page has a map with the drop-off zone and the bus parking.",
+   "zh": "访客可以停车的地方有好几处，挑离第一站最近的就好：\n\n- 牛津路停车楼（1390 Oxford Road NE）：招生办公室、书店、行政楼。\n- 菲什伯恩停车楼（从 Fishburne Lane 进）：卡洛斯博物馆、伍德拉夫图书馆、施瓦茨中心、商学院。\n- 皮瓦恩停车场（29 Eagle Row，露天）：体育中心、神学院、心理学楼。\n- Michael Street 停车楼（550 Houston Mill Road）：护理学院、公共卫生学院。\n- Gambrell 停车楼（1705 Gambrell Drive）：法学院、医院。旧地图和旧路牌上可能还叫 Lowergate South。\n- Lowergate East 和 West 停车楼（1717 Lowergate Drive）：医院、诊所、癌症研究所。\n\n工作日停车收费，招生办公室不能代付或减免。费率和收费时段会调整，出门前请先看停车网页。有问题可以打停车办公室电话 404-727-7275。\n\n坐大巴来的团体，请从克利夫顿路转进菲什伯恩路（Fishburne Drive）。下客区和大巴停车位的地图，卡洛斯博物馆的网页上有。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Visitor parking: decks, rates and map",
+     "zh": "访客停车：位置、收费与地图"
+    },
+    "url": "https://transportation.emory.edu/visitor-parking"
+   },
+   {
+    "label": {
+     "en": "Carlos Museum: directions for cars and coaches",
+     "zh": "卡洛斯博物馆：自驾与大巴路线"
+    },
+    "url": "https://carlos.emory.edu/directions-and-parking"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S065",
+   "S189",
+   "S059",
+   "S202",
+   "S031"
+  ]
+ },
+ {
+  "id": "shuttles",
+  "title": {
+   "en": "Campus shuttles",
+   "zh": "校车"
+  },
+  "body": {
+   "en": "Emory’s shuttles are free, and you do not need an Emory ID to board. Most of them stop at Woodruff Circle, between the hospital and the School of Medicine. They are accessible to riders with limited mobility.\n\nYou can see where the buses are at emory.tripshot.com or in the TripShot app, which Emory has used since September 2026. Not every route runs all day or all year, so check before you count on one.\n\nTwo services are useful to know about:\n\n- A free shuttle links the Atlanta campus with Oxford College. Visitors may ride if there is space.\n- SafeRide is a free ride service around the Clifton campus at night. Ask for a ride in the TripShot app or at 404-727-7555.",
+   "zh": "埃默里的校车免费，上车不用出示埃默里的证件。大部分线路都停伍德拉夫环岛，就在医院和医学院之间。行动不便的乘客也可以乘坐。\n\n想知道车开到哪儿了，可以打开 emory.tripshot.com，或者用 TripShot 应用，学校从2026年9月开始用它。不是每条线都全天、全年运行，要赶时间的话请先查好。\n\n还有两项服务值得知道：\n\n- 亚特兰大校区和牛津学院之间有免费班车，有空位时访客也能坐。\n- SafeRide 是夜间在克利夫顿校区接送的免费专车，可以在 TripShot 应用里叫车，或拨打 404-727-7555。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Shuttle routes and stops",
+     "zh": "校车线路与站点"
+    },
+    "url": "https://transportation.emory.edu/shuttles"
+   },
+   {
+    "label": {
+     "en": "Live shuttle tracking",
+     "zh": "校车实时位置"
+    },
+    "url": "https://emory.tripshot.com/"
+   },
+   {
+    "label": {
+     "en": "SafeRide at night",
+     "zh": "夜间接送 SafeRide"
+    },
+    "url": "https://transportation.emory.edu/saferide"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S200",
+   "S184",
+   "S161",
+   "S025",
+   "S186",
+   "S203",
+   "S059"
+  ]
+ },
+ {
+  "id": "food",
+  "title": {
+   "en": "Food and coffee",
+   "zh": "吃饭与咖啡"
+  },
+  "body": {
+   "en": "- Cox Hall Food Market, by the clock tower, is the easiest choice for visitors: many counters under one roof, and no EmoryCard needed during business hours.\n- Dobbs Common Table, on the ground floor of the Student Center, is an all-you-care-to-eat dining hall. Emory describes it as free of peanuts, tree nuts and shellfish, with areas for vegetarian and vegan, gluten-free, kosher and halal food. If you have an allergy, tell the staff all the same. Groups can ask Emory Dining about meal vouchers.\n- For coffee, try the Depot, the old railroad station beside the tracks. Several other buildings have cafés too.\n- In the academic year a farmers market sets up on McDonough Plaza, with bread, honey, produce and lunch. The dining pages give the day.\n- Emory Village, just outside the main gate, has restaurants, shops and a drugstore.\n\nSome places open only while classes are on. Check the current hours before you plan a meal around one of them.",
+   "zh": "- 考克斯楼美食广场（Cox Hall Food Market）在钟楼旁边，对访客最方便：一个大厅里有很多档口，营业时间内不用刷埃默里卡。\n- 学生中心底层的“多布斯大餐桌”（Dobbs Common Table）是自助餐厅，进门后随便吃。按校方介绍，这里不含花生、坚果和贝类，另设素食和纯素、无麸质、犹太洁食、清真等专区；如果对食物过敏，还是请先告诉工作人员。团体用餐可以向餐饮部门询问餐券。\n- 想喝咖啡，可以去铁路边的老火车站（The Depot），其他好几栋楼里也有咖啡店。\n- 学期中，麦克多诺广场上会有农夫市集，卖面包、蜂蜜、蔬果和午餐，具体是哪天，请看餐饮网页。\n- 走出校门就是埃默里村，有餐馆、商店和药店。\n\n有些地方只在上课期间营业，专程去吃之前，请先查一下当前的营业时间。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Emory Dining: places and current hours",
+     "zh": "埃默里餐饮：地点与营业时间"
+    },
+    "url": "https://dining.emory.edu/locations/index.html"
+   },
+   {
+    "label": {
+     "en": "Farmers market",
+     "zh": "农夫市集"
+    },
+    "url": "https://dining.emory.edu/programs-and-events/farmers-market.html"
+   },
+   {
+    "label": {
+     "en": "Emory Village: restaurants and shops",
+     "zh": "埃默里村：餐馆与商店"
+    },
+    "url": "https://www.emoryvillage.org/businesses-U5juj"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S204",
+   "S115",
+   "S013",
+   "S124",
+   "S205",
+   "S206",
+   "S073"
+  ]
+ },
+ {
+  "id": "museums",
+  "title": {
+   "en": "Museum, libraries and exhibitions",
+   "zh": "博物馆、图书馆与展览"
+  },
+  "body": {
+   "en": "The Michael C. Carlos Museum is the place to begin. It has announced free general admission from January 6, 2027, together with new opening days, so check its page for the current ones. Leave backpacks, umbrellas and large bags at the desk on Level One. Families can borrow an activity pack.\n\nFrom February 3 to May 15, 2027, Convocation Hall shows “The Declaration of Independence: Long Trail to Liberty”, with an original printing of the Declaration, one of only 26 that survive. Admission is free, with tickets offered from mid-January.\n\nThe libraries welcome visitors too, with some rules:\n\n- Woodruff Library: come during visitor hours, sign in and show photo ID. In reading and exam periods it is for Emory people only. From January 11, 2027 its outside doors will need an EmoryCard, so ask the library beforehand how visitors get in.\n- Rose Library, at the top of the same building: the reading room is by appointment.\n- Pitts Theology Library has an exhibition gallery. Call 404-727-4166 before you come, because the building needs an EmoryCard.",
+   "zh": "先去迈克尔·C·卡洛斯博物馆。博物馆已宣布，从2027年1月6日起免费开放，开放日也会同时调整，最新安排请看官网。背包、雨伞和大件包要寄存在一层（Level One）服务台，带孩子的家庭可以借一份活动包。\n\n2027年2月3日至5月15日，集会堂将举办《独立宣言：漫长的自由之路》特展，展品里有一份《独立宣言》的原始印本，存世仅26份。参观免费，门票从1月中旬开始发放。\n\n图书馆也欢迎访客，不过有些规定：\n\n- 伍德拉夫图书馆：请在访客时段来，在门口登记，并出示带照片的证件。复习周和考试期间只对校内人员开放。2027年1月11日起，外门都要刷埃默里卡，来之前请先问清楚访客怎么进。\n- 罗斯图书馆：在同一栋楼的最高两层，阅览室需要预约。\n- 皮茨神学图书馆：馆内有展厅。大楼要刷埃默里卡才能进，请提前打电话 404-727-4166。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Carlos Museum: hours and admission",
+     "zh": "卡洛斯博物馆：开放时间与参观"
+    },
+    "url": "https://carlos.emory.edu/visit"
+   },
+   {
+    "label": {
+     "en": "“Long Trail to Liberty”: free tickets",
+     "zh": "《漫长的自由之路》特展：免费门票"
+    },
+    "url": "https://rsvp.emory.edu/"
+   },
+   {
+    "label": {
+     "en": "Woodruff Library: visitor information",
+     "zh": "伍德拉夫图书馆：访客须知"
+    },
+    "url": "https://libraries.emory.edu/woodruff/about/visitor-information"
+   },
+   {
+    "label": {
+     "en": "Emory events calendar",
+     "zh": "埃默里活动日历"
+    },
+    "url": "https://www.emory.edu/events"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S028",
+   "S029",
+   "S036",
+   "S019",
+   "S020",
+   "S022",
+   "S056",
+   "S057"
+  ]
+ },
+ {
+  "id": "staying",
+  "title": {
+   "en": "Staying overnight",
+   "zh": "住宿"
+  },
+  "body": {
+   "en": "Emory’s own visitor page names one place to stay, the Emory Conference Center Hotel at 1615 Clifton Road NE. It is about 15 minutes on foot from Woodruff Library, and a campus shuttle stops there. For Commencement in May, book early: the hotel is already taking reservations for 2027.\n\nIn Decatur, several hotels stand near the stops of the free CCTMA shuttle, so you can come to campus without a car. The shuttle does not run at every hour. Look up the times first.\n\nIf you are here because of a patient, ask at the guest services desk in the main lobby of Emory University Hospital, or call 404-712-5619. The staff can tell you about lodging and long-term parking.",
+   "zh": "学校的访客网页上列了一家酒店：埃默里会议中心酒店（Emory Conference Center Hotel），地址是 1615 Clifton Road NE。走到伍德拉夫图书馆大约15分钟，也可以坐校车。五月毕业典礼前后要尽早订房，这家酒店已经开始接受2027年的预订。\n\n迪凯特（Decatur）也有几家酒店，就在免费的CCTMA班车沿线，不开车也能来校园。班车不是全天都有，请先查好时刻。\n\n如果是来陪护病人，可以到埃默里大学医院大堂的访客服务台询问，或者打电话 404-712-5619，他们能提供住宿和长期停车方面的信息。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Emory Conference Center Hotel",
+     "zh": "埃默里会议中心酒店"
+    },
+    "url": "https://www.emoryconferencecenter.com/"
+   },
+   {
+    "label": {
+     "en": "Visit Emory: a place to stay",
+     "zh": "参观埃默里：住宿"
+    },
+    "url": "https://www.emory.edu/visit"
+   },
+   {
+    "label": {
+     "en": "Emory Healthcare: visitor resources",
+     "zh": "埃默里医疗：访客服务"
+    },
+    "url": "https://www.emoryhealthcare.org/patients-visitors/visitor-resources"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S044",
+   "S207",
+   "S025",
+   "S184",
+   "S200",
+   "S169"
+  ]
+ },
+ {
+  "id": "accessibility",
+  "title": {
+   "en": "Accessibility",
+   "zh": "无障碍"
+  },
+  "body": {
+   "en": "Much of the walk through the middle of campus is on level ground, but some hills cannot be avoided. Emory’s access map (PDF) marks barrier-free entrances and routes.\n\n- Admission tours are designed to be wheelchair accessible. Tick “Accommodation” when you register. Ask for a wheelchair or an interpreter at least 10 days ahead, and allow up to seven working days for an answer. Staff usually cannot push a wheelchair, so bring a companion if you need help.\n- Carlos Museum: the accessible entrance is at the back, on South Kilgo Circle, and cars may drop visitors off there. From the Oxford Road Deck, take the elevator inside the Oxford Road Building to the plaza level and follow the markers. The museum also has quiet areas, headphone zones and sensory bags.\n- Woodruff Library: guests with limited mobility can ask for a ride from the Fishburne Deck: 404-727-1131.\n- Schwartz Center: ask about seating at least 24 hours before a performance: 404-727-5050. The box office lends listening devices for the concert hall.\n- Service animals are allowed.\n\nFor anything else, call the Department of Accessibility Services at 404-727-9877.",
+   "zh": "校园中心大部分路是平的，但有些坡绕不开。埃默里的无障碍地图（PDF）标出了无障碍入口和路线。\n\n- 招生参观的路线考虑了轮椅通行。报名时请勾选“Accommodation”。需要借轮椅或请翻译，至少提前10天提出，答复最多要等7个工作日。工作人员一般不能帮忙推轮椅，有需要请和家人或朋友一起来。\n- 卡洛斯博物馆：无障碍入口在背面，南基尔戈环路（South Kilgo Circle）上，车可以停在门口下客。从牛津路停车楼过来，先在牛津路大楼里坐电梯到广场层，再跟着路标走。馆内还有安静区、耳机区和可以借用的感官包。\n- 伍德拉夫图书馆：行动不便的客人可以请人从菲什伯恩停车楼接过来，电话 404-727-1131。\n- 施瓦茨中心：看演出时座位方面的要求，请至少提前24小时说明，电话 404-727-5050；音乐厅的助听设备可以在票务处借。\n- 可以带服务犬等服务性动物。\n\n其他问题可以联系学校的无障碍服务部门：404-727-9877。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Campus access map (PDF)",
+     "zh": "校园无障碍地图（PDF）"
+    },
+    "url": "https://map.emory.edu/mappdf/gis_map/Atlanta%20Campus%20Access%20Map.pdf"
+   },
+   {
+    "label": {
+     "en": "Tour accessibility: questions and answers",
+     "zh": "参观的无障碍问答"
+    },
+    "url": "https://apply.emory.edu/apply/faqs"
+   },
+   {
+    "label": {
+     "en": "Department of Accessibility Services",
+     "zh": "无障碍服务部门"
+    },
+    "url": "https://accessibility.emory.edu/"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S059",
+   "S021",
+   "S031",
+   "S025",
+   "S108",
+   "S029",
+   "S208"
+  ]
+ },
+ {
+  "id": "safety",
+  "title": {
+   "en": "Safety",
+   "zh": "安全"
+  },
+  "body": {
+   "en": "In an emergency, call 911, or Emory Police at 404-727-6111, at any hour. Campus also has blue-light emergency phones: press the button and you are connected to the police. The Emory Safe app reaches them from your own phone. Emory Police can walk with you if you feel uneasy.\n\nSince January 2026, the outside doors of academic and office buildings open only with an EmoryCard. The bookstore, Cox Hall Food Market and the Carlos Museum are open to everyone during business hours. Please enjoy other buildings from the outside unless you have a tour, a ticket or an appointment, and do not follow someone through a card door.\n\nClifton Road runs through the middle of the medical campus and is busy all day. Use the marked crossings, and leave room for ambulances. If you hear thunder, go indoors.",
+   "zh": "遇到紧急情况，请拨打911，或埃默里警察局 404-727-6111，24小时有人接听。校园里还有蓝灯紧急电话，按下按钮就能接通警方；手机上的 Emory Safe 应用也可以。如果一个人走路不放心，可以请校警陪你走一段。\n\n2026年1月起，教学楼和办公楼的外门都要刷埃默里卡。书店、考克斯楼美食广场和卡洛斯博物馆在营业时间内对所有人开放。其他楼，除非你参加了参观团、有票或有预约，请在外面看看就好，也不要跟在别人身后进刷卡的门。\n\n克利夫顿路穿过医学院区，整天车来车往。过马路请走人行横道，给救护车让路。听到打雷，就先进室内避一避。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Emory Police: get help",
+     "zh": "埃默里警察局：求助方式"
+    },
+    "url": "https://police.emory.edu/services/help.html"
+   },
+   {
+    "label": {
+     "en": "Building access: questions and answers",
+     "zh": "楼宇门禁问答"
+    },
+    "url": "https://www.onecard.emory.edu/emorycard/welcometoyouremorycard/access-faq.html"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S209",
+   "S210",
+   "S211",
+   "S008",
+   "S013"
+  ]
+ },
+ {
+  "id": "photography",
+  "title": {
+   "en": "Taking photos",
+   "zh": "拍照礼仪"
+  },
+  "body": {
+   "en": "Emory is private property. Any planned shoot, including still photography and location scouting, has to be arranged beforehand with Emory Film Management.\n\nIf you only want a few pictures to remember your day, be a thoughtful guest:\n\n- Ask before you photograph people. Students are at home here, and many are on their way to class.\n- In the hospital and clinics, do not take photos, videos or voice recordings of other patients, visitors or staff.\n- In the Carlos Museum, photos without flash for your own use are fine unless a sign says otherwise. Flash, tripods, selfie sticks and drones are not allowed.\n- In libraries and chapels, silence your phone and put the people who are reading or praying first.\n- Keep to the paths and leave flower beds, lawns with ropes and building sites alone.",
+   "zh": "埃默里是私人产业。凡是有计划的拍摄，包括平面摄影和取景踩点，都要事先联系埃默里影视拍摄管理部门（Emory Film Management）。\n\n如果只是随手拍几张留作纪念，也请多替别人想一想：\n\n- 拍人之前先问一声。学生在这里生活，很多人正赶着去上课。\n- 在医院和诊所，不要对其他病人、访客或工作人员拍照、录像或录音。\n- 在卡洛斯博物馆，除非另有标示，自己留念可以拍照，但不能开闪光灯，也不能用三脚架、自拍杆和无人机。\n- 在图书馆和礼拜堂，请把手机调成静音，不要打扰正在看书或祷告的人。\n- 走在步道上，不要踩进花坛、围起来的草坪和工地。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Emory Film Management: questions and answers",
+     "zh": "埃默里影视拍摄管理：常见问题"
+    },
+    "url": "https://filming.emory.edu/procedures/faq.html"
+   },
+   {
+    "label": {
+     "en": "Carlos Museum: visitor questions",
+     "zh": "卡洛斯博物馆：访客问答"
+    },
+    "url": "https://carlos.emory.edu/faq-visitors"
+   },
+   {
+    "label": {
+     "en": "Emory Healthcare: visitor policy",
+     "zh": "埃默里医疗：探访规定"
+    },
+    "url": "https://www.emoryhealthcare.org/patients-visitors/visitor-resources/visitor-policy"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S212",
+   "S030",
+   "S168"
+  ]
+ },
+ {
+  "id": "weather",
+  "title": {
+   "en": "Weather by season",
+   "zh": "四季天气"
+  },
+  "body": {
+   "en": "These are averages for 1991 to 2020 at Atlanta’s airport. The first number is the usual daytime high, the second the night-time low.\n\n- Winter: January 54°F and 36°F (12°C and 2°C). Days are mild and mornings can freeze. Snow is rare, about two inches in a whole year. Bring layers and a warm coat.\n- Spring: April 74°F and 53°F (23°C and 11°C). Pleasant for walking, with cool evenings.\n- Summer: July 90°F and 72°F (32°C and 22°C). Walk in the morning, carry water and wear a hat.\n- Autumn: October 74°F and 55°F (24°C and 13°C). On average the driest month of the year.\n\nRain falls in every month, usually between three and five inches, so a small umbrella is worth its space in your bag. The campus is hilly in parts, and good shoes matter in any season.\n\nIn this virtual campus you can change the weather and see the same place in sun, rain, fog and snow. For the real sky, check the forecast.",
+   "zh": "下面是1991到2020年亚特兰大机场的平均气温，前一个数是白天最高气温，后一个数是夜间最低气温。\n\n- 冬天：1月12℃和2℃。白天不算冷，清晨可能结冰。雪很少见，全年加起来也就五六厘米。可以多穿几层，再带一件厚外套。\n- 春天：4月23℃和11℃。适合走路，晚上有点凉。\n- 夏天：7月32℃和22℃。最好上午出来走，带上水和帽子。\n- 秋天：10月24℃和13℃。平均来看，这是一年里雨水最少的月份。\n\n每个月都会下雨，月降水量大多在80到120毫米之间，包里放把小伞总没错。校园有些地方坡不小，什么季节都要穿一双好走的鞋。\n\n在这个虚拟校园里，你可以切换天气，看看同一个地方在晴天、雨天、雾天和雪天的样子。真要出门，还是看天气预报。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "National Weather Service: Atlanta forecast",
+     "zh": "美国国家气象局：亚特兰大预报"
+    },
+    "url": "https://www.weather.gov/ffc/"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S213",
+   "S059"
+  ]
+ },
+ {
+  "id": "languages",
+  "title": {
+   "en": "Help with language",
+   "zh": "语言帮助"
+  },
+  "body": {
+   "en": "This virtual campus is in English and Chinese. On the real campus, everyday life runs in English. A few things help:\n\n- Patients and families at Emory Healthcare can have an interpreter at no cost, by phone or video, in more than 200 languages. Tell your care team.\n- When you register for an admission tour, you can ask for an interpreter, at least 10 days ahead. Say which language you need, and the office will tell you what it can do.\n- New international students and scholars get help with visas, arrival and check-in from International Student and Scholar Services (ISSS).\n\nSome words you will meet on signs: a deck is a parking garage, the Quad is the lawn at the center of campus, an EmoryCard is the campus ID, and MARTA is Atlanta’s train and bus system.",
+   "zh": "这个虚拟校园有中英文两种语言。到了真正的校园，日常交流用的是英语。下面几点也许用得上：\n\n- 在埃默里医疗系统看病，病人和家属可以免费使用口译服务，电话或视频都行，支持200多种语言，告诉医护人员就可以。\n- 报名招生参观时，可以申请翻译，至少提前10天，并写明需要哪种语言，招生办公室会告诉你能不能安排。\n- 新来的国际学生和学者，签证、入境和报到方面的事，可以找国际学生与学者服务处（ISSS）。\n\n路牌上常见的几个词：deck 是停车楼，Quad 是校园中心的那片大草坪，EmoryCard 是校园卡，MARTA 是亚特兰大的地铁和公交系统。"
+  },
+  "links": [
+   {
+    "label": {
+     "en": "Emory Healthcare: interpreters",
+     "zh": "埃默里医疗：口译服务"
+    },
+    "url": "https://www.emoryhealthcare.org/patients-visitors/patient-resources/interpretation"
+   },
+   {
+    "label": {
+     "en": "International Student and Scholar Services",
+     "zh": "国际学生与学者服务处"
+    },
+    "url": "https://isss.emory.edu/"
+   }
+  ],
+  "checkedOn": "2026-12-22",
+  "sources": [
+   "S214",
+   "S059",
+   "S215"
+  ]
+ }
+]

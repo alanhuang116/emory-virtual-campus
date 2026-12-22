@@ -1,0 +1,38 @@
+# Candler School of Theology: Rita Anne Rollins Building (Emory 2043, OSM 167837151) and Pitts Theology Library wing (Emory 2042, OSM 294784067)
+
+Phase 1 (Rollins, 2008) and phase 2 (library and chapel, 2014). Cream panel walls, a top storey of pink Portuguese marble piers, 2 m eaves, red barrel tile and louvred roof screens; between them a glass commons with a folded roof. Labels: **[S]** seen, **[M]** measured (lidar ±0.15 m, photogrammetry ±0.15 m, 2024 aerial ±0.5), **[I]** inferred. All fronts to the plaza, the Dickey Drive front and the NE ends well covered; the long SW wall only obliquely, the NW end of the library not.
+
+**Frames** (campus metres; u to the NE, v to the NW, z lidar). **R** Rollins main bar: origin (−138, 97), rotation 38°. **W** its NE wing: same origin, 46°. **P** library: origin (−120, 82), 27°. **Q** commons and terrace: origin (−120, 88), 35.9°. In each, x = x0 + u cos − v sin, y = y0 + u sin + v cos.
+
+## Massing [M]
+| Part | Eave outline | Walls = eave less 2.0 m | ground | eave z | roof |
+|---|---|---|---|---|---|
+| R main bar | u −26.4…−3.8 (to +1.8 for v < −5), v −22.0…+23.3 | u −24.4…, v −20.1…+21.3 | 267.0 NW, 276.8 SE terrace, SW side climbs 267→270.5 | 289.45 | hip 35°, tile up to 292.8, then louvred screen to 296.9 around a flat roof 295.1 at u −18.7…−10, v −13.5…+16 |
+| W wing | u to 25.05, v −7.0…+15.3 | u 23.05, v −5.0…+13.3 | 267.0 | 289.5 | hip 35° to 292.4, plain parapet to 293.8, flat 293.55 |
+| curved pavilion in front of W | bow u −1.6…+18 , v up to 21…23 (R −0.1…+16.3, 21.2…23.0) | same | 267.0 | flat 272.0, parapet 272.4 | grey membrane |
+| P library | u −5.1…+17.1, v −27.0…+15.2 | u −3.1…+15.05, v −25.0…+13.1 | 276.8 SE/SW; NE side falls 274→267 | 291.45 | hip 35° to 294.6, louvred screen to 297.3, flat 297.0 at u 0.5…11, v −21.5…+9.5 |
+| Q commons | SW edge u −25.2 (v −5) … −24.3 (v −26), prow at (−23, −28), valley line (−14.8, −8)→(−16.5, −23.2), then to P's wall | glass 1.5–2.5 m inside | 276.8 | 285.15 at the SW edge, 284.3 in the valley, 286.0–286.4 at P | folded metal roof: long plane 5° down to the valley, short plane 21° up to P; light grey, fascia 0.6 m |
+| link block between P and W | P u ~15, v 13…23 | | 268.0 | 277.3 | flat with sloping zinc-grey roof behind it |
+
+## Walls
+**Cream panels** (smooth, 0.8–1.2 m high courses, with three groups of dark horizontal grooves 0.15–0.6 m apart above and below each window row); **pink marble** with grey diagonal veins as piers and bands; dark grey-brown granite base 0.9 m high on the low sides; grey-brown metal for spandrels, corners and portals. Frames dark bronze-grey. Square downspouts 0.12 m, champagne grey, with an elbow under the soffit.
+
+- **Dickey Drive front, R's NW end** (faces 322°) [S,M], width 18.6 m, five bays, pitch 3.57 m, centres u −7.9, −11.4, −15.05, −18.6, −22.15. Upper two storeys pink: piers 1.0 m, windows 2.6 m wide, 5th floor 285.7–289.0, grey metal spandrel 284.0–285.7, 4th floor 281.45–284.0; pink sill band at 281.45. Below cream: a **great arch** centred u −15.0: pink archivolt 0.5 m wide, clear width 5.05, springing 277.0, inner crown 279.5; lunette 277.1–279.5 (centre light 2.6 m with side lights), metal panel 275.2–277.1, below a recess 1.2 m deep, glass 270.4–275.2 with 3 × 3 big panes and a metal door portal 3.9 × 3.3 m with a double door. Either side a slit 1.0 m wide at u −7.9 and −21.9: glass 277.0–279.7, metal 275.3–277.0, glass 271.5–275.3; ground floor window 1.05 × 2.5 (267.2–269.7). Granite base to 267.95. Downspouts u −9.25, −20.0. Five wide granite steps lead up from the drive to z 267, 12 m wide, black handrails.
+- **W wing's NW wall** [S,M]: six bays, pitch 3.42, centres u 20.85, 17.4, 13.95, 10.5, 7.1, 3.9. Only the top floor pink (windows 2.45 × 3.2 m, 286.1–289.3, sill band 285.9); below, cream with single windows 1.2–1.8 × 2.7 m at 281.5–284.2, 276.9–279.6 and 272.2–275.0. In front the **curved pavilion**: cream band with letters CANDLER SCHOOL OF THEOLOGY, under it a ribbon of glass in 1.1 m panes with a grey metal transom band, metal parapet.
+- **NE end of W** (aerial): four top windows, a large blank cream wall, a vertical glazed slot 2.4 m wide at v 6.5…9 from the ground to 284, small service doors.
+- **SW wall of R** (faces 232°) [S oblique]: 14 bays, pitch 2.97 m from v +20.5 to −19; top storey pink with windows 1.5 m wide, sill 285.6 (the two northern bays also have the 4th floor pink); below three rows of slits 0.9–1.1 m wide: 281.0–283.6, 276.7–279.3, 271.3–275.1; ground floor row 267.2–269.6 that ends as the bank rises. Downspout every second or third bay.
+- **SE end of R, terrace** (faces 142°) [S]: top storey pink, windows 2.4 m at pitch 3.4; below cream, two slits, letters RITA ANNE ROLLINS BUILDING, windows and door at 276.8.
+- **Plaza front of P** (faces 153°) [S,M], 18.1 m wide, bays at u −0.97, 2.47, 5.95, 9.42, 12.97 (pitch 3.46). Top storey pink: five windows 2.4 × 3.15 m, 287.4–290.5, two sashes wide with a narrow transom and a narrow bottom light; sill band 287.17. **Blank cream field** 281.07–287.17 with grooves at 286.55, 285.95/285.7, 282.5/282.3, 281.65, bronze letters CANDLER SCHOOL OF THEOLOGY 0.45 m high, u 2.45…9.5, z 281.7–282.2. Pink lintel band 280.75–281.07; ground floor: pink piers 1.05 m wide with four openings 2.4 × 3.75 m (276.95–280.7), the fourth with a single door at its left. **Right corner** (u ≥ 11.7) recessed 0.3 m below 285.7 in grey-brown metal, turning 4 m round the corner, with windows 2.4 m wide at 282.5–285.6 and 276.95–280.6. Downspouts u 0.75, 11.2.
+- **NE side of P** (faces 63°) [aerial]: top windows at v −22.8, −19.7, −17, −14.2, −11.4, −8.4, −5.5 and +11.7; slits 0.7 × 3.4 m at v −17, −14.2, −8.4, −5.7 (z 282.6–286); windows at v −14.2, −11.7, −8.5, −4.5 (277.3–281.1); blank from v −3 to +10.5; glazed metal corner slot v 10.5…13; big openings of the lower floors below 275.7.
+- **Commons** [S]: steel-and-glass wall 7.5 m high, mullions at 1.0 m, double posts every 3.2 m painted silver-bronze, transoms at 277.6, 280.4 and 282.3; long amber pendant lamps inside; two metal-clad door portals (3 × 3.3 m), one on the terrace side, one beside P. Pink marble kerb 0.25 m high.
+
+## Roof detail
+Barrel (mission) tile, coursed 0.35 m, individual rounds clearly visible; metal gutter fascia 0.3 m, flat dark brown soffit panels. Screens: horizontal grey louvres in panels 3 m long.
+
+## Materials, sRGB
+Cream in sun 196,195,191 and 179,174,168; warm evening 199,182,167. Pink marble 185,171,162 (bright), 162,135,124 to 184,148,130 overcast; veins 103,84,72. Tile 167,112,93 (122,70,52–224,170,150), orange tint when new. Grey metal 116,111,115, bronze metal 106,105,107, dark corner 56,51,45. Soffit 55,44,40. Granite base 46,44,49 in shade. Glass 39,52,57.
+
+## Surroundings
+Terrace at 276.8 (Q u −35…−25, v −33…−6) of light concrete pavers 177,178,170 with green-grey ones scattered, cream parapet with dark granite cap 1 m high above the bank to the SW, metal café tables, white umbrellas. Along the brick plaza (134,97,89, fine herringbone): black cast bollards, big cream round planters 1.1 m, curved bed walls of the same pink marble (148,111,100), white stone kerbs, black bike racks, acorn lamps. NE: cooling towers (OSM 1498123479, Q u 24…42, v −18…+16): four square cream-grey boxes 5–9 m wide, top about 272–273, with round black fans, in a walled service yard.
+
+Main photographs: `Candler_School_of_Theology.jpg` (NW), `film_…exteriorfront_03` (P), `_06` and `_flickr/fl_53252530580` (terrace), `fl_53254598953` (stone). `at_01–13` show the Health Sciences Research Building, not this one.

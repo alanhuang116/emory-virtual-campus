@@ -1,0 +1,251 @@
+import * as THREE from 'three';
+import type { GameContext, GameSystem, PlayerState } from '../core/types.ts';
+import type { AvatarMoves, Move, MoveOptions, PlayerControl, Spot3 } from '../play/contracts.ts';
+import { CameraRig, SHOTS, type Shot, type Subject } from './camera.ts';
+import type { Action, Input } from './input.ts';
+import { clamp, damp, Glide, HEIGHT, Motor, RADIUS, smooth, SPEED, TICK, wrap, type Wish } from './motor.ts';
+export { SPEED } from './motor.ts';
+
+const DEG = Math.PI / 180;
+export interface AvatarState {
+  speed: number; grounded: boolean; verticalSpeed: number; mode: PlayerState['mode']; /** Radians per second to the right. */ turnRate: number;
+  /** Rise per metre in the direction of travel, smoothed. */ grade?: number;
+  /** While pulling himself up: how far (0…1), the edge over his feet and ahead of his middle in metres. */ climb?: { t: number; ledge: number; ahead: number } | null;
+}
+/** What the controller needs from an avatar (implemented by src/characters/avatars.ts). Its object has its place before `update` is called; where it jumps, the avatar hides the jump. */
+export interface AvatarLike extends Partial<AvatarMoves> {
+  object3D: THREE.Object3D;
+  update(dt: number, s: AvatarState): void;
+  onFoot?(cb: (left: boolean) => void): void;
+  /** Where he looks, radians from straight ahead; left and down positive. */ look?(yaw: number, pitch: number): void;
+  /** Metres the pelvis travels while sitting down and getting up. */ readonly sitTravel?: { down: number; up: number };
+}
+
+/** Something that carries the player instead of his feet: a bicycle, a seat in the shuttle. */
+export interface Mount {
+  /** The camera's manner; read every frame. */ readonly shot: Shot;
+  /** Goes on by dt under the visitor's hands: writes position, velocity, heading and grounded of ctx.player, and the subject for the camera. */
+  drive(dt: number, input: Input, s: Subject): void;
+  /** Puts the avatar where he belongs and poses him; false: he is not to be seen. */ seat(a: AvatarLike): boolean;
+  /** Keys that are pressed, not held: the bell, a hop. */ action?(a: Action): void;
+  /** The V key and the wheel, when it has views of its own; true: done. */ view?(): boolean;
+  /** Metres per second as the avatar should show it, when that is not the speed over the ground: walking a bicycle backwards. */ pace?(): number;
+  /** The visitor goes elsewhere at once, through the map or a task. */ leave(): void;
+}
+
+type Seat = { x: number; y: number; z: number; heading: number };
+/** 0 walks up to it, 1 turns round, 2 sits. */
+interface Sitting extends Seat { lawn: boolean; phase: 0 | 1 | 2; t: number; still: number; fx: number; fz: number }
+const PAD = { walk: { ...SHOTS.walk, follow: 1.1 }, sprint: { ...SHOTS.sprint, follow: 1.7 } }, LED: Shot = { ...SHOTS.walk, follow: 1.3, down: -0.05 };
+/** A hand: where it is, the way its fingers point, and where the palm looks. */
+function grip(x: number, y: number, z: number, fingers: [number, number, number], palm: [number, number, number]): THREE.Matrix4 { const Y = new THREE.Vector3(...fingers).normalize(), Z = new THREE.Vector3(...palm); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); return new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(Y, Z), Y, Z).setPosition(x, y, z); }
+/** Moves a hand part of the way to another one. */
+function blend(m: THREE.Matrix4, to: THREE.Matrix4, k: number): void { m.decompose(BP, BQ, BS); to.decompose(BP2, BQ2, BS); m.compose(BP.lerp(BP2, k), BQ.slerp(BQ2, k), BS); }
+const BP = new THREE.Vector3(), BP2 = new THREE.Vector3(), BS = new THREE.Vector3(), BQ = new THREE.Quaternion(), BQ2 = new THREE.Quaternion();
+/** In the corner of the visitor's own eye, in front of the camera: fingers forward and in, thumb up. */
+const SEEN = { right: grip(0.35, -0.3, -0.63, [-0.5, 0.12, -0.86], [-0.86, 0.02, 0.5]), left: grip(-0.35, -0.3, -0.63, [0.5, 0.12, -0.86], [0.86, 0.02, 0.5]) };
+/** Hanging beside a figure that has no hands of its own. */
+/** The same hand drawn back to throw: across the body, to the left. */
+const BACK = grip(-0.23, -0.27, -0.74, [-0.95, 0.05, 0.15], [0.1, -0.3, 0.95]);
+const HANGING = { right: grip(-0.3, 0.8, 0.06, [0, -1, 0], [1, 0, 0]), left: grip(0.3, 0.8, 0.06, [0, -1, 0], [-1, 0, 0]) };
+
+/**
+ * The visitor's own body: walks, runs, jumps, climbs, sits, and lends itself to bicycles and seats. The body moves in fixed ticks (motor.ts), the camera hangs on
+ * its boom (camera.ts); this file joins them to the keys, the avatar and what the rest of the game asks for.
+ */
+export class PlayerSystem implements GameSystem, PlayerControl {
+  readonly name = 'player'; motor!: Motor; rig!: CameraRig; private ctx!: GameContext; private avatar: AvatarLike | null = null; private mount: Mount | null = null;
+  /** When set, the player walks along these points (guided tour); any movement key takes over. */
+  autopilot: THREE.Vector3[] | null = null; private pilotT = 0; private pilotD = 1e9; private pilotAt: THREE.Vector3 | null = null;
+  /** The menu and photo mode take the camera away from the player. */
+  cameraEnabled = true;
+  private acc = 0; private wish: Wish = { x: 0, z: -1, speed: 0, face: null, high: false }; private dir = 0; private want = 0; private to: number | null = null; private drawn = new THREE.Vector3(); private bodyY = 0; private body = new Glide(); private yaw0 = 0; private turned = 0; private state: AvatarState = { speed: 0, grounded: true, verticalSpeed: 0, mode: 'walk', turnRate: 0, grade: 0, climb: null }; private climbing = { t: 0, ledge: 0, ahead: 0 };
+  private subj: Subject = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, rise: 0, course: 0, speed: 0, grounded: true, roll: 0 }; /** From where the camera still has to come after the body was put somewhere else. */ private off = new THREE.Vector3();
+  private seat: Sitting | null = null; private held = false; private onLeave: (() => void) | null = null; private pushT = 0; private armed = false; private facing: Spot3 | null = null; private faced = 0; private gestures: { t: number; at: number; moment?: () => void; done: () => void; told: boolean }[] = [];
+  private aims = false; private drawnBack = 0; private dashing: { x: number; z: number; t: number } | null = null;
+  private thing: THREE.Object3D | null = null; private side: 'left' | 'right' = 'right'; private m = new THREE.Matrix4(); private v = new THREE.Vector3(); private telling = false; private edged = -1e9; private fresh = false; private left = false; private stepped = 0; private gx = 0; private gp = 0; private sway = 0;
+
+  constructor(private input: Input) { input.onAction((a) => this.act(a)); }
+  async init(ctx: GameContext): Promise<void> {
+    this.ctx = ctx; const m = this.motor = new Motor(ctx.world), r = this.rig = new CameraRig(ctx.camera, ctx.world), { events, player: p } = ctx, q = matchMedia('(prefers-reduced-motion: reduce)'); r.calm = q.matches; q.addEventListener('change', () => { r.calm = q.matches; });
+    m.onJump = () => events.emit('player:jump', { position: p.position }); m.onLand = (impact) => { events.emit('player:land', { surface: m.surface(), impact, position: p.position }); r.land(impact); if (impact > 7) this.input.rumble(clamp((impact - 6) / 8, 0, 0.8), 0.3, 130); }; m.onClimb = (height) => events.emit('player:climb', { height, position: p.position }); m.onEdge = () => this.edge();
+    events.on('player:teleport', (e) => { if (!this.telling) this.put(e.x, e.z, e.heading); });
+  }
+  /** Radians: 0 looks north, positive turns right. */
+  get yaw(): number { return this.rig.yaw; } set yaw(v: number) { this.rig.yaw = wrap(v); }
+  get pitch(): number { return this.rig.pitch; } set pitch(v: number) { this.rig.pitch = v; }
+  get baseFov(): number { return this.rig.fov; } set baseFov(v: number) { this.rig.fov = v; }
+  get bobbing(): boolean { return this.rig.bobbing; } set bobbing(v: boolean) { this.rig.bobbing = v; }
+  /** Reduced motion. Follows the system until somebody sets it. */
+  get calm(): boolean { return this.rig.calm; } set calm(v: boolean) { this.rig.calm = v; }
+  /** The end of the modelled campus: x and z from, x and z to. */
+  get bounds(): [number, number, number, number] { return this.motor.bounds; } set bounds(b: [number, number, number, number]) { this.motor.bounds = b; }
+  get firstPerson(): boolean { return this.rig.first; }
+  get seated(): boolean { return !!this.seat; }
+  get riding(): boolean { return !!this.mount; }
+  /** Moves a point out of the people around it; the crowd. */
+  set people(f: ((p: THREE.Vector3, radius: number) => boolean) | null) { this.motor.people = f; }
+  /** Direction the body faces, radians. */
+  get facingYaw(): number { return this.motor.yaw; }
+  toggleView(): void { if (!this.mount?.view?.()) this.rig.toggle(); }
+
+  setAvatar(a: AvatarLike): void { if (this.avatar) this.ctx.scene.remove(this.avatar.object3D); this.avatar = a; this.ctx.scene.add(a.object3D); a.onFoot?.((left) => this.step(left)); if (!this.mount) this.place(a); }
+  get figure(): AvatarLike | null { return this.avatar; }
+  private act(a: Action): void {
+    if (a === 'view') { this.toggleView(); return; } if (this.mount) { this.mount.action?.(a); return; }
+    if (a === 'jump') { if (this.seat) this.stand(); else if (!this.held) this.motor.jump(); }
+  }
+
+  // ---- what the rest of the game asks for --------------------------------------------------------------------------------
+  attend(at: (() => Spot3 | null) | null): void { this.rig.attend(at); }
+  hold(on: boolean, onLeave?: () => void): void { this.held = on; this.onLeave = on ? onLeave ?? null : null; this.pushT = 0; this.armed = false; if (on) this.autopilot = null; }
+  get holding(): boolean { return this.held; }
+  gesture(m: Move, at?: Spot3, o?: MoveOptions): Promise<void> {
+    const f = at && !this.mount && !this.seat ? { x: at.x, y: at.y, z: at.z } : null, over = () => { if (f && this.facing === f) this.faced = 0.15; }, a = this.avatar; if (f) { this.facing = f; this.faced = 9; }
+    if (a?.move) return a.move(m, at, o).then(over, over); // a plain figure cannot wave, but whoever waits for the moment gets it
+    return new Promise((done) => this.gestures.push({ t: 0, at: o?.in ?? (m === 'throw' ? 0.75 : 0.5), moment: o?.moment, told: false, done: () => { over(); done(); } }));
+  }
+  carry(o: THREE.Object3D | null, side: 'left' | 'right' = 'right'): void { if (this.thing && this.thing !== o) { this.thing.removeFromParent(); this.thing.matrixAutoUpdate = true; } this.thing = o; this.side = side; if (o) { o.matrixAutoUpdate = false; this.ctx.scene.add(o); this.hang(0); } }
+  get carried(): THREE.Object3D | null { return this.thing; }
+  /** Stands and aims a throw: the feet stay, the body turns with the view, the lens comes over the shoulder. The movement keys are free for something else then. */
+  aim(on: boolean): void { if (on && !this.aims) { this.autopilot = null; this.facing = null; } this.aims = on; }
+  get aiming(): boolean { return this.aims; }
+  /** What is held down rather than pressed. */
+  get keys(): Input { return this.input; }
+  /** A few quick steps, to be at a place in so many seconds. The keys wait until then. */
+  dash(x: number, z: number, seconds: number): void { if (!this.mount && !this.seat) this.dashing = { x, z, t: seconds }; }
+  sit(s: Seat | 'lawn'): void {
+    if (this.mount) return; const p = this.motor.pos; this.autopilot = null; this.motor.climb = null;
+    if (s === 'lawn') { this.seat = { x: p.x, y: p.y, z: p.z, heading: this.motor.yaw / DEG, lawn: true, phase: 2, t: 0, still: 0, fx: p.x, fz: p.z }; this.motor.vel.set(0, 0, 0); return; }
+    const h = s.heading * DEG, d = this.avatar?.sitTravel?.down ?? 0.36; this.seat = { x: s.x, y: s.y, z: s.z, heading: s.heading, lawn: false, phase: 0, t: 0, still: 0, fx: s.x + Math.sin(h) * d, fz: s.z - Math.cos(h) * d };
+  }
+  stand(): void {
+    const s = this.seat; if (!s) return; this.seat = null; if (s.phase < 2 || s.lawn) return; const h = s.heading * DEG, d = this.avatar?.sitTravel?.up ?? 0.36, w = this.ctx.world, q = this.v.set(s.x + Math.sin(h) * d, s.y, s.z - Math.cos(h) * d);
+    w.resolveCapsule(q, RADIUS, HEIGHT); q.y = w.floorHeight(q.x, q.z, s.y + 0.6); this.jumpTo(q.x, q.y, q.z, h);
+  }
+  /** Place the player near a point: on walkable ground, outside walls. Heading in degrees. */
+  teleport(x: number, z: number, heading?: number): void { this.put(x, z, heading); const p = this.motor.pos; this.telling = true; try { this.ctx.events.emit('player:teleport', { x: p.x, z: p.z, heading }); } finally { this.telling = false; } }
+  private put(x: number, z: number, heading?: number): void {
+    const w = this.ctx.world, pos = this.v; this.drop(); this.seat = null; this.autopilot = null; this.facing = null; this.dashing = null; this.aims = false; let ok = false;
+    search: for (let r = 0; r < 30; r += 1.2) for (let i = 0, n = Math.max(1, Math.round(r * 3)); i < n; i++) {
+      const a = (i / n) * Math.PI * 2; pos.set(x + Math.sin(a) * r, 0, z + Math.cos(a) * r); const g = w.groundHeight(pos.x, pos.z), y = w.floorHeight(pos.x, pos.z, g + 3); pos.y = Math.max(y, g);
+      if (w.surfaceAt(pos.x, pos.z) === 'water' && pos.y - g < 0.3) continue; const bx = pos.x, bz = pos.z; w.resolveCapsule(pos, RADIUS + 0.05, HEIGHT); if (Math.hypot(pos.x - bx, pos.z - bz) < 0.02) { ok = true; break search; }
+    }
+    if (!ok) pos.set(x, w.groundHeight(x, z), z); if (heading !== undefined) { this.rig.yaw = wrap(heading * DEG); this.rig.pitch = -0.06; }
+    this.motor.place(pos.x, pos.y, pos.z, heading === undefined ? this.motor.yaw : wrap(heading * DEG)); this.settle(); this.off.set(0, 0, 0); this.fill(0); this.rig.snap(this.subj, SHOTS.walk); this.write(); if (this.avatar) this.place(this.avatar);
+  }
+  /** Get on something. `leave` of what was there before is called. */
+  ride(m: Mount): void { this.drop(); this.seat = null; this.autopilot = null; this.held = false; this.dashing = null; this.aims = false; this.mount = m; this.motor.climb = null; this.facing = null; this.fresh = true; }
+  private drop(): void { const k = this.mount; if (!k) return; this.mount = null; k.leave(); this.avatar?.ride?.(null); }
+  /** Back on his own feet at this place; the camera follows softly. Heading in radians. */
+  dismount(x: number, y: number, z: number, yaw: number, vx = 0, vz = 0): void { this.mount = null; this.jumpTo(x, y, z, yaw); this.motor.vel.set(vx, 0, vz); this.avatar?.ride?.(null); }
+  /** The body is at once somewhere near, the camera takes its time. */
+  private jumpTo(x: number, y: number, z: number, yaw: number): void { const d = this.drawn; this.off.x += d.x - x; this.off.y += this.bodyY - y; this.off.z += d.z - z; this.motor.place(x, y, z, yaw); this.settle(); this.write(); }
+  private settle(): void { const m = this.motor; this.acc = 0; this.drawn.copy(m.pos); this.bodyY = m.pos.y; this.body.reset(m.pos.y); this.yaw0 = m.yaw; this.turned = 0; }
+
+  // ---- every frame -------------------------------------------------------------------------------------------------------
+  update(dt: number): void {
+    if (dt <= 0) return; const { input: inp, rig, avatar: a } = this, p = this.ctx.player;
+    inp.poll(dt); rig.near = inp.near; rig.turn(inp.lookX, inp.lookY); inp.lookX = inp.lookY = 0; if (inp.zoom) { const f = rig.first; rig.wheel(inp.zoom); if (this.mount?.view && f !== rig.first) { rig.reach = f ? 0 : 1; this.mount.view(); } inp.zoom = 0; }
+    this.waiting(dt); let shot: Shot, seen = true;
+    if (this.mount) {
+      p.mode = 'ride'; this.mount.drive(dt, inp, this.subj); const k = this.mount as Mount | null; // he may have got off just now
+      if (this.fresh) { this.fresh = false; const d = this.drawn, q = p.position; this.off.x += d.x - q.x; this.off.y += this.bodyY - q.y; this.off.z += d.z - q.z; } // he is on it at once, the camera follows
+      if (k) { shot = k.shot; this.drawn.copy(p.position); this.bodyY = p.position.y; this.body.reset(this.bodyY); this.yaw0 = p.heading * DEG; const t = this.state; t.mode = 'ride'; t.speed = k.pace ? k.pace() : Math.hypot(p.velocity.x, p.velocity.z); t.grounded = p.grounded; t.verticalSpeed = t.turnRate = 0; t.climb = null; if (a) seen = k.seat(a); } else { shot = SHOTS.walk; this.fill(dt); this.write(); if (a) this.place(a); }
+    }
+    else {
+      const q = p.position; if (Math.abs(q.x - this.drawn.x) + Math.abs(q.y - this.drawn.y) + Math.abs(q.z - this.drawn.z) > 1e-4) { this.motor.place(q.x, q.y, q.z); this.settle(); } // somebody else has moved him
+      shot = this.seat && this.seat.phase === 2 ? this.resting(dt) : this.walking(dt); this.fill(dt); this.write(); if (a) this.place(a);
+    }
+    this.off.multiplyScalar(Math.exp(-5 * dt)); if (a && seen) { this.gaze(a, dt); a.update(dt, this.state); if (!a.onFoot) this.steps(dt); }
+    if (this.cameraEnabled) { const s = this.subj, o = this.off; s.x += o.x; s.y += o.y; s.z += o.z; rig.update(dt, s, shot); s.x -= o.x; s.y -= o.y; s.z -= o.z; } if (a) a.object3D.visible = seen && !(this.cameraEnabled && rig.hidden); if (this.thing) this.hang(dt);
+  }
+
+  /** The visitor's wish, or the guided walk's, handed to the body in ticks of the same length whatever the frame rate. */
+  private walking(dt: number): Shot {
+    const { input: inp, motor: m, rig, wish: w } = this, mag = Math.hypot(inp.moveX, inp.moveY); let go = mag > 0.06 ? mag : 0; this.dir = rig.yaw; this.want = 0; this.to = null;
+    if (this.held) { this.push(mag, dt); go = 0; } if (this.aims && !this.seat) go = 0; const q = this.dashing; if (q) go = 0; if (go && this.seat) this.seat = null; if (go) this.autopilot = null;
+    if (q) this.hurry(q, dt); else if (go) {
+      const turn = Math.atan2(inp.moveX, inp.moveY); this.dir += turn; let speed = inp.walk ? SPEED.walk * Math.min(1, go / 0.6) : go < 0.6 ? (SPEED.walk * go) / 0.6 : SPEED.walk + ((go - 0.6) / 0.4) * (SPEED.run - SPEED.walk); if (inp.sprint && (!rig.first || Math.abs(turn) < 1.1)) speed = SPEED.sprint * Math.max(0.8, go);
+      if (rig.first) speed *= 1 - 0.32 * smooth(1.2, 2.6, Math.abs(turn)); this.want = speed; // nobody runs backwards as fast
+    } else if (this.seat) this.approach(this.seat, dt); else if (this.autopilot) this.pilot(dt);
+    if (!this.want && this.to === null) { const t = this.facing ?? (this.held ? rig.attending?.() : null); if (t) this.to = Math.atan2(t.x - m.pos.x, -(t.z - m.pos.z)); }
+    if (this.aims && !this.facing) this.to = rig.yaw; if (rig.first && this.cameraEnabled && this.to === null && !this.autopilot) this.to = rig.yaw;
+    w.x = Math.sin(this.dir); w.z = -Math.cos(this.dir); w.speed = this.want; w.face = this.to; w.high = inp.jumpHeld;
+    this.acc += dt; while (this.acc >= TICK - 1e-9) { this.acc -= TICK; m.step(w); } this.acc = Math.max(0, this.acc); // the last tick may already be a little ahead of the picture
+    const k = clamp(this.acc / TICK, 0, 1); this.drawn.lerpVectors(m.was, m.pos, k); const y = wrap(m.yawWas + wrap(m.yaw - m.yawWas) * k); this.turned = wrap(y - this.yaw0) / dt; this.yaw0 = y;
+    const fast = m.speed > 4.6 && m.grounded, pad = inp.device !== 'mouse'; return this.aims ? SHOTS.aim : this.held ? SHOTS.talk : this.autopilot ? LED : fast ? (pad ? PAD.sprint : SHOTS.sprint) : pad ? PAD.walk : SHOTS.walk;
+  }
+  /** Runs to where he wants to be, his eyes on what is coming. */
+  private hurry(q: { x: number; z: number; t: number }, dt: number): void {
+    const p = this.motor.pos, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); q.t -= dt; if (d < 0.05 || q.t < -0.1) { this.dashing = null; return; }
+    this.dir = Math.atan2(dx, -dz); this.want = Math.min(4.4, (d * 1.25) / Math.max(0.1, q.t)); const f = this.facing; if (f) this.to = Math.atan2(f.x - p.x, -(f.z - p.z));
+  }
+  /** In front of the seat, then the turn; from there the avatar sits down by himself. */
+  private approach(s: Sitting, dt: number): void {
+    const p = this.motor.pos, h = s.heading * DEG, sx = Math.sin(h), sz = -Math.cos(h); let dx = s.fx - p.x, dz = s.fz - p.z; const d = Math.hypot(dx, dz); s.t += dt; if (Math.abs(p.y - s.y) > 1.2 || d > 6) { this.seat = null; return; }
+    if (s.phase === 0) {
+      s.still = s.t > 0.3 && this.motor.speed < 0.15 ? s.still + dt : 0;
+      if (d < 0.1 || (s.still > 0.15 && d < 0.6) || s.still > 0.6 || s.t > 5) { s.phase = 1; s.t = 0; }
+      else {
+        const front = (p.x - s.x) * sx + (p.z - s.z) * sz, across = (p.x - s.x) * -sz + (p.z - s.z) * sx; if (front < 0.15) { const k = across < 0 ? -1.3 : 1.3; dx = s.x - sz * k + sx * 0.4 - p.x; dz = s.z + sx * k + sz * 0.4 - p.z; } // he comes from behind: round the end of the bench
+        this.dir = Math.atan2(dx, -dz); this.want = clamp(d * 3, 0.45, 1.5); this.to = d < 0.45 ? h : null; return;
+      }
+    }
+    this.to = h; if (Math.abs(wrap(h - this.motor.yaw)) > 0.14 && s.t < 1.1) return;
+    s.phase = 2; s.t = 0; this.jumpTo(s.x, s.y, s.z, wrap(h)); if (!this.cameraEnabled || Math.abs(wrap(h - this.rig.yaw)) < 0.5) return;
+    const at = { x: s.x + sx * 30, y: s.y + 2.4, z: s.z + sz * 30 }; this.rig.attend(() => (this.seat === s && s.t < 1.8 ? at : null)); // look where the seat looks
+  }
+  private resting(dt: number): Shot {
+    const s = this.seat!, inp = this.input; s.t += dt; this.turned = 0; this.motor.vel.set(0, 0, 0); const mag = Math.hypot(inp.moveX, inp.moveY); if (this.held) this.push(mag, dt); else if (mag > 0.3 && s.t > 0.4) this.stand(); return s.lawn ? SHOTS.lawn : SHOTS.sit;
+  }
+  /** Follows the way like somebody who knows it: aims a little ahead, cuts no corner that matters, slows down for sharp ones, and gives up what cannot be reached. */
+  private pilot(dt: number): void {
+    const l = this.autopilot!, p = this.motor.pos; while (l.length > 1 && Math.hypot(l[0].x - p.x, l[0].z - p.z) < 0.8) l.shift();
+    const t = l[0]; if (!t) { this.autopilot = null; return; } const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz); if (l.length === 1 && d < 0.35) { this.autopilot = null; return; }
+    if (t !== this.pilotAt) { this.pilotAt = t; this.pilotD = 1e9; this.pilotT = 0; } if (d < this.pilotD - 0.25) { this.pilotD = d; this.pilotT = 0; } else if ((this.pilotT += dt) > 2.5) { if (l.length > 1) l.shift(); else this.autopilot = null; return; }
+    let ax = dx / (d || 1), az = dz / (d || 1); const n = l[1]; if (n && d < 2) { const ex = n.x - t.x, ez = n.z - t.z, e = Math.hypot(ex, ez) || 1, k = 0.5 * (1 - d / 2); ax += (ex / e) * k; az += (ez / e) * k; }
+    this.dir = Math.atan2(ax, -az); this.want = (this.input.sprint ? SPEED.run : SPEED.walk * 1.12) * (1 - 0.5 * smooth(0.6, 1.8, Math.abs(wrap(this.dir - this.motor.yaw)))) * (l.length === 1 ? clamp(d / 0.9, 0.35, 1) : 1);
+  }
+  /** In a conversation: leaning on a key for a moment means he wants to go. A key still down from walking up does not count. */
+  private push(mag: number, dt: number): void { if (mag < 0.3) { this.armed = true; this.pushT = 0; return; } this.pushT += dt; if (this.pushT > (this.armed ? 0.28 : 1.3) && this.onLeave) { const f = this.onLeave; this.onLeave = null; f(); } }
+
+  /** The picture of this frame: where he is drawn, and what the camera follows. */
+  private fill(dt: number): void {
+    const m = this.motor, s = this.subj, v = m.vel, d = this.drawn, speed = m.speed, rise = m.grounded ? m.grade * speed : 0, sit = this.seat?.phase === 2, st = this.state;
+    // On stairs the drawn body glides along the slope the steps make; in the air it is exactly where it is.
+    if (dt > 0) { if (m.grounded && !sit) this.bodyY = this.body.move(d.y, rise, 15, dt); else { const e = this.body.e; this.body.reset(d.y); this.body.e = e; this.bodyY = this.body.move(d.y, 0, 18, dt); } }
+    s.x = d.x; s.y = this.bodyY; s.z = d.z; s.vx = v.x; s.vz = v.z; s.vy = m.climb ? (m.climb.edge - m.climb.from.y) / m.climb.time : v.y; s.rise = rise; s.course = speed > 0.3 ? Math.atan2(v.x, -v.z) : m.yaw; s.speed = speed; s.grounded = m.grounded; s.roll = 0;
+    st.speed = sit ? 0 : speed; st.grounded = !m.climb && (m.grounded || m.airTime < 0.07); st.verticalSpeed = v.y; st.turnRate = this.turned; st.grade = m.grade; st.mode = sit ? (this.seat!.lawn ? 'lawn' : 'sit') : !m.grounded ? 'air' : speed > 4.6 ? 'sprint' : speed > 2.2 ? 'run' : 'walk';
+    if (m.climb) { const c = this.climbing; c.t = m.climb.t; c.ledge = m.ledge; c.ahead = m.ahead; st.climb = c; } else st.climb = null;
+  }
+  private write(): void { const p = this.ctx.player, m = this.motor; p.position.copy(this.drawn); p.velocity.copy(m.vel); p.heading = ((this.yaw0 / DEG) % 360 + 360) % 360; p.grounded = m.grounded; p.mode = this.state.mode; }
+  private place(a: AvatarLike): void { const o = a.object3D; o.position.set(this.drawn.x, this.bodyY, this.drawn.z); o.rotation.set(0, Math.PI - this.yaw0, 0); o.updateMatrixWorld(); }
+  /** Eyes and head go where the visitor looks, or to whom he talks; when nobody has turned the view for a while they wander by themselves. */
+  private gaze(a: AvatarLike, dt: number): void {
+    if (!a.look) return; const at = this.rig.attending?.() ?? null, p = this.subj, cam = this.ctx.camera.position; let yaw = 0, pitch = 0;
+    if (!this.cameraEnabled) { const dx = cam.x - p.x, dz = cam.z - p.z, l = Math.hypot(dx, dz), r = wrap(this.yaw0 - Math.atan2(dx, -dz)); if (l < 6 && l > 0.6 && Math.abs(r) < 1.3) { yaw = r; pitch = -Math.atan2(cam.y - p.y - 1.62, l); } } // photo mode: into the lens
+    else if (at) { const dx = at.x - p.x, dz = at.z - p.z; yaw = wrap(this.yaw0 - Math.atan2(dx, -dz)); pitch = -Math.atan2(at.y - p.y - (this.seat?.phase === 2 ? (this.seat.lawn ? SHOTS.lawn : SHOTS.sit).eye : 1.62), Math.max(0.5, Math.hypot(dx, dz))); }
+    else if (this.rig.idle < 5 && !this.mount) { const r = wrap(this.yaw0 - this.rig.yaw), k = (1 - smooth(1.7, 2.2, Math.abs(r))) * (p.speed > 2 ? 0.55 : 0.9); yaw = r * k; pitch = (-this.rig.pitch - 0.08) * 0.7 * k; }
+    this.gx = damp(this.gx, clamp(yaw, -1.3, 1.3), 7, dt); this.gp = damp(this.gp, clamp(pitch, -0.7, 0.7), 7, dt); a.look(this.gx, this.gp);
+  }
+  /** What he carries: in the avatar's hand, or in the corner of the visitor's own eye. */
+  private hang(dt: number): void {
+    const o = this.thing!, a = this.avatar, m = this.m, y = this.yaw0; this.sway += dt * (1.2 + 1.1 * this.motor.speed); this.drawnBack = damp(this.drawnBack, this.aims ? 1 : 0, this.aims ? 9 : 16, dt);
+    if (this.cameraEnabled && this.rig.first && !this.mount) { m.copy(SEEN[this.side]); if (this.drawnBack > 0.003 && this.side === 'right') blend(m, BACK, this.drawnBack); m.elements[13] += Math.sin(this.sway) * 0.005; m.elements[12] += Math.sin(this.sway * 0.5) * 0.004; m.premultiply(this.ctx.camera.matrixWorld); }
+    else if (a?.hand) a.hand(this.side, m); else { m.makeRotationY(Math.PI - y).setPosition(this.drawn.x, this.bodyY, this.drawn.z); m.multiply(HANGING[this.side]); }
+    o.matrix.copy(m); o.updateMatrixWorld(true);
+  }
+
+  private waiting(dt: number): void {
+    if (this.facing && this.faced < 9 && (this.faced -= dt) <= 0) this.facing = null;
+    for (let i = this.gestures.length - 1; i >= 0; i--) { const g = this.gestures[i]; g.t += dt; if (!g.told && g.t >= g.at) { g.told = true; g.moment?.(); } if (g.t > g.at + 0.5) { this.gestures.splice(i, 1); g.done(); } }
+  }
+  private step(left: boolean): void {
+    const m = this.motor; if (!m.grounded || this.seat?.phase === 2 || this.mount) return; this.rig.footfall(left); this.ctx.events.emit('player:step', { surface: m.surface(), speed: m.speed, left, position: this.ctx.player.position });
+  }
+  /** Footfalls of a figure that does not report its own. */
+  private steps(dt: number): void { const s = this.motor.speed; if (!this.motor.grounded || this.mount || s < 0.3) return; this.stepped += (s * dt) / (0.52 + 0.16 * s); if (this.stepped >= 1) { this.stepped -= 1; this.left = !this.left; this.step(this.left); } }
+  /** Here the modelled campus ends; said once in a while. */
+  edge(): void { const { time, events, player: p } = this.ctx; if (time.now - this.edged < 20) return; this.edged = time.now; events.emit('player:edge', { x: p.position.x, z: p.position.z }); }
+}

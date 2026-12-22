@@ -1,0 +1,123 @@
+"""Motion capture clips (clips.json) → public/assets/characters/anim.bin.gz.
+
+  python -I -X utf8 build_anim.py
+
+Rotations are stored as 'how far has this bone turned from the rest pose, relative to its parent', in model axes (X left, Y up,
+Z forward), so a pose is nothing but one quaternion per bone plus the pelvis position, and any clip can be blended with any other.
+Texture layout at run time: one texel per bone and frame, 38 quaternions followed by the pelvis position.
+"""
+import gzip, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+from common import *
+from retarget import load_m2m
+
+QUANT = 16384       # quaternion scale (int16)
+POS = 8192          # pelvis position scale: 1/8192 m
+
+
+def quat(R):
+    """Rotation matrices → quaternions xyzw, hemisphere-continuous along axis 0."""
+    m = R.reshape(-1, 3, 3); q = np.zeros((len(m), 4)); tr = np.trace(m, axis1=1, axis2=2)
+    c = np.stack([1 + 2 * m[:, 0, 0] - tr, 1 + 2 * m[:, 1, 1] - tr, 1 + 2 * m[:, 2, 2] - tr, 1 + tr], 1); k = np.argmax(c, 1); s = np.sqrt(np.maximum(c[np.arange(len(m)), k], 1e-12))
+    for i in range(4):
+        w = k == i; M = m[w]; t = s[w]
+        if not w.any(): continue
+        if i == 3: q[w] = np.stack([M[:, 2, 1] - M[:, 1, 2], M[:, 0, 2] - M[:, 2, 0], M[:, 1, 0] - M[:, 0, 1], t * t], 1) / (2 * t[:, None])
+        else:
+            a, b, d = i, (i + 1) % 3, (i + 2) % 3; v = np.zeros((w.sum(), 4)); v[:, a] = t * t; v[:, b] = M[:, a, b] + M[:, b, a]; v[:, d] = M[:, a, d] + M[:, d, a]; v[:, 3] = M[:, d, b] - M[:, b, d]; q[w] = v / (2 * t[:, None])
+    q = q.reshape(R.shape[:-2] + (4,))
+    for f in range(1, len(q)): q[f][(q[f] * q[f - 1]).sum(-1) < 0] *= -1
+    return q
+
+
+def mean_rot(Rs):
+    M = np.mean(Rs, 0); U, _, Vt = np.linalg.svd(M); R = U @ Vt; bad = np.linalg.det(R) < 0; U[bad, :, 2] *= -1; return U @ Vt
+
+
+def fk(d, root, J):
+    """Model-space rotations and joint positions from relative ones. d (f,b,3,3), root (f,3), J rest joints (b,3)."""
+    D = np.empty_like(d); P = np.empty(d.shape[:2] + (3,))
+    for b, p in enumerate(PARENT):
+        if p < 0: D[:, b] = d[:, b]; P[:, b] = root
+        else: D[:, b] = D[:, p] @ d[:, b]; P[:, b] = P[:, p] + D[:, p] @ (J[b] - J[p])
+    return D, P
+
+
+def sole(g):
+    """Points under the shoes of a reference body with their bone weights, and how low they sit at rest."""
+    m = load_mesh('Male_Adult_20' if g == 'm' else 'Female_Adult_08'); red = np.array([BI[reduce_bone(b)] for b in m['bones']]); W = np.zeros((len(m['pos']), len(BONES))); np.add.at(W, (np.repeat(np.arange(len(m['pos'])), 8), red[m['J']].ravel()), m['W'].ravel())
+    W /= W.sum(1)[:, None] + 1e-9; k = (W[:, [BI[b] for b in ('L Foot', 'L Toe', 'R Foot', 'R Toe')]].sum(1) > 0.95) & (m['pos'][:, 1] < 0.012); return m['pos'][k].astype(np.float64), W[k], float(m['pos'][k][:, 1].min())
+
+
+def plant(d, root, J, S, speed, fps, cyclic):
+    """Keep the soles on the ground: level every frame, and for gaits move the pelvis a little fore and aft so that the bearing foot stands still at constant speed."""
+    P0, W, base = S; g1 = lambda v, sg: np.real(np.fft.ifft(np.fft.fft(v) * np.exp(-2 * (np.pi * np.fft.fftfreq(len(v)) * sg) ** 2))) if cyclic else np.convolve(np.pad(v, 6, 'edge'), (lambda k: k / k.sum())(np.exp(-0.5 * (np.arange(-6, 7) / sg) ** 2)), 'valid')
+    def points(root):
+        D, P = fk(d, root, J); return np.einsum('fbij,bnj,nb->fni', D, (P0[None] - J[:, None]), W) + np.einsum('fbi,nb->fni', P, W)
+    ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); root = root.copy(); moved = 0
+    if cyclic:
+        d, root = d[:-1], root[:-1]
+        for _ in range(3):
+            X = points(root); y = X[..., 1] - base; low = y.min(1); V = (np.roll(X, -1, 0) - np.roll(X, 1, 0))[..., [0, 2]] * fps / 2; V[..., 1] += speed; sp = np.linalg.norm(V, axis=2); k = y < low[:, None] + 0.007; i = np.argmin(np.where(k, sp, 99), 1); v = V[np.arange(len(V)), i, 1]; ok = (low < 0.02) & (np.abs(v) < 0.9)
+            v = np.interp(np.arange(len(v)), np.nonzero(ok)[0], v[ok], period=len(v)) * np.where(ok, 1, 0.3); v = g1(v, 0.8); speed -= v.mean(); dz = -np.cumsum(v - v.mean()) / fps; dz = np.clip(dz - dz.mean(), -0.06, 0.06); root[:, 2] += dz; moved = max(moved, np.abs(dz).max())
+    low = points(root)[..., 1].min(1) - base; walk = not cyclic or low.max() < 0.02; c = low if walk else low * (1 - ss(0.015, 0.05, low)); root[:, 1] -= np.maximum(g1(c, 0.7), 0 * c - 1) if walk else np.minimum(g1(c, 0.7), c * 0 + 9)
+    if cyclic: root = np.concatenate([root, root[:1]])
+    return root, speed, moved, low
+
+
+def main():
+    clips = json.load(open(os.path.join(HERE, 'clips.json'), encoding='utf8'))['clips']
+    B = {g: skeleton(g) for g in 'mf'}; J = {g: B[g][:, :3, 3] for g in 'mf'}; S = {g: sole(g) for g in 'mf'}; Q, roots, meta = [], [], []; at = 0
+    for c in clips:
+        g = c['g']; truth = None
+        if c['src'].startswith('m2m:'): D, root = load_m2m(c['src'][4:], g, J[g])
+        else:
+            a = np.load(os.path.join(WORK, 'anim', c['src'] + '.npz')); names = [str(x).replace('Bip01 ', '') for x in a['bones']]; ix = {n: i for i, n in enumerate(names)}; R, P = a['R'].astype(np.float64), a['P'].astype(np.float64)
+            h = c.get('from', g); ref = load_mesh('Male_Adult_20' if h == 'm' else 'Female_Adult_08'); rb = {n.replace('Bip01 ', ''): ref['bind'][i][:3, :3] for i, n in enumerate(ref['bones'])}
+            D = np.empty((len(R), len(BONES), 3, 3)); turned = lambda n: R[:, ix[n]] @ rb[n].T
+            for b in BONES:
+                s = b[:2] if b[1:2] == ' ' else ''
+                if b.endswith('Mid1'): D[:, BI[b]] = mean_rot([turned(s + 'Finger2'), turned(s + 'Finger3'), turned(s + 'Finger4')])
+                elif b.endswith('Mid2'): D[:, BI[b]] = mean_rot([turned(s + 'Finger21'), turned(s + 'Finger31'), turned(s + 'Finger41')])
+                elif b.endswith('Index2') or b.endswith('Thumb2'): D[:, BI[b]] = turned(SOURCE[b])
+                elif b in ('Jaw', 'Lid', 'REye', 'LEye'): D[:, BI[b]] = turned('Head')
+                else: D[:, BI[b]] = turned(SOURCE[b])
+            root = P[:, ix['Pelvis']].copy(); truth = {b: P[:, ix[b]] for b in ('L Foot', 'R Foot', 'L Hand', 'R Hand', 'Head')} if h == g else None
+            if h != g: root *= J[g][BI['Pelvis']][1] / J[h][BI['Pelvis']][1]
+        d = D.copy()
+        for b, p in enumerate(PARENT):
+            if p >= 0: d[:, b] = np.swapaxes(D[:, p], -1, -2) @ D[:, b]
+        lo, hi = c.get('cut', [0, len(d) - 1]); hi = min(hi, len(d) - 1); d, root = d[lo:hi + 1], root[lo:hi + 1]; n = len(d); info = {'name': c['name'], 'g': g, 'kind': c['kind']}
+        _, X = fk(d, root, J[g]); err = max(np.linalg.norm(X[:, BI[b]] - v[lo:hi + 1], axis=1).max() for b, v in truth.items()) if truth else 0
+        if c['kind'] == 'move':   # stationary cycle starting when the left heel lands
+            v = (root[-1] - root[0]) / (n - 1); root = root - v * np.arange(n)[:, None]; d, root = d[:-1], root[:-1]; n -= 1; root[:, 0] -= root[:, 0].mean(); root[:, 2] -= root[:, 2].mean()
+            _, X = fk(d, root, J[g]); lf = X[:, BI['L Foot'], 2] - root[:, 2]; k = int(np.argmax(lf)); roll = lambda x: np.concatenate([x[k:], x[:k], x[k:k + 1]]); d, root = roll(d), roll(root); n += 1
+            _, X = fk(d, root, J[g]); rf = X[:-1, BI['R Foot'], 2] - root[:-1, 2]; info['speed'] = round(float(v[2] * 30), 4); info['right'] = round(float(np.argmax(rf)) / (n - 1), 3)
+        elif c['kind'] == 'seat':
+            z = {'start': root[0, 2], 'end': root[-1, 2]}.get(c.get('anchor'), 0.0); x = {'start': root[0, 0], 'end': root[-1, 0]}.get(c.get('anchor'), 0.0); root = root - [x, 0, z]
+            if c.get('anchor'): info['travel'] = [round(float(root[0, 2]), 4), round(float(root[-1, 2]), 4)]
+        if c['kind'] == 'move' or (c['kind'] in ('once', 'loop') and c['name'] not in ('jump', 'leap', 'fall', 'land', 'landhard', 'prone', 'climb')):
+            root, v_, mv, low = plant(d, root, J[g], S[g], info.get('speed', 0), 30, c['kind'] == 'move'); print(f'   planted: sole was {low.min() * 1000:.0f} … {low.max() * 1000:.0f} mm, pelvis moved {mv * 1000:.0f} mm fore and aft' + (f", speed {info['speed']} → {v_:.3f}" if 'speed' in info else ''))
+            if 'speed' in info: info['speed'] = round(float(v_), 4)
+        fps = c['fps']
+        if fps != 30:
+            t = np.linspace(0, n - 1, max(2, int(round((n - 1) * fps / 30)) + 1)); i = np.minimum(np.floor(t).astype(int), n - 2); f = (t - i)[:, None]; q = quat(d); q = q[i] * (1 - f[..., None]) + q[i + 1] * f[..., None]; q /= np.linalg.norm(q, axis=-1, keepdims=True)
+            root = root[i] * (1 - f) + root[i + 1] * f; info['fps'] = round((len(t) - 1) / ((n - 1) / 30), 4); n = len(t)
+        else: q = quat(d); info['fps'] = 30
+        q[q[0, :, 3] < 0] if False else None; q *= np.where(q[:1, :, 3:] < 0, -1, 1)
+        info.update(start=at, frames=n); at += n; meta.append(info); Q.append(q); roots.append(root)
+        print(f"{g} {c['name']:9s} {n:4d} frames {info['fps']:5.1f} fps {(n - 1) / info['fps']:5.1f} s  fk error {err * 1000:4.1f} mm" + (f"  {info['speed']:.2f} m/s, right foot at {info['right']}" if 'speed' in info else '') + (f"  travel {info['travel']}" if 'travel' in info else ''))
+    q = np.round(np.concatenate(Q) * QUANT).astype(np.int16); r = np.round(np.concatenate(roots) * POS).astype(np.int16)
+    # per bone and component: time differences, then split into low and high bytes; gzip likes that
+    blobs = []
+    rows = np.concatenate([q.reshape(len(q), -1), r], 1)
+    first = np.zeros(len(rows), bool); first[[m['start'] for m in meta]] = True
+    dl = np.diff(rows, axis=0, prepend=0).astype(np.int16); dl[first] = rows[first]; z = ((dl.astype(np.int32) << 1) ^ (dl.astype(np.int32) >> 31)).astype(np.uint16).T.copy()
+    body = (z & 255).astype(np.uint8).tobytes() + (z >> 8).astype(np.uint8).tobytes()
+    head = json.dumps({'bones': BONES, 'parent': PARENT, 'joints': {g: np.round(J[g], 5).tolist() for g in 'mf'}, 'quant': QUANT, 'pos': POS, 'frames': len(rows), 'channels': rows.shape[1], 'clips': meta, 'blink': 0.62}).encode()
+    head += b' ' * ((8 - (len(head) + 4) % 8) % 8); os.makedirs(OUT, exist_ok=True); f = os.path.join(OUT, 'anim.bin.gz'); open(f, 'wb').write(gzip.compress(np.uint32(len(head)).tobytes() + head + body, 9, mtime=0))
+    print(f'{len(rows)} frames, {len(rows) * 39 * 8 / 1e6:.2f} MB on the GPU, {os.path.getsize(f) / 1024:.0f} KB download')
+
+
+main()

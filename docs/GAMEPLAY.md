@@ -1,0 +1,87 @@
+# Gameplay: a campus to explore freely
+
+**Decision of the owner, 22 December 2026:** no welcome task, no tasks at all, nothing the visitor has to do. They open the page and walk wherever they like; a few key hints at the start are enough.
+
+So the rule for everything here is: **the campus never asks, it only answers.** It plays like a calm open-world game without quests: you always know where you are and how to get
+somewhere, and within a minute's walk there is something that reacts when *you* touch it. What does not exist: tasks, journal, tracker, stamps, ranks, records, collections, quizzes,
+offers, people who call the visitor over, notices that celebrate something, glowing pillars, coins, cartoon icons.
+
+Types shared by all modules: `src/play/contracts.ts`. If a type is missing something you need, tell main; do not work around it in private.
+
+## 1. The first minute
+
+1. Opening flight, choose a character, **Start**. The visitor stands on the Quad and can go at once.
+2. One quiet line of key hints near the lower edge: `WASD` walk, mouse look round, `Shift` run, `Space` jump, `M` map. Each hint goes out when its key has been used, all of them after 20 seconds,
+   and they do not come back on later visits. `H` shows every key at any time. On touch the two thumb areas are drawn faintly instead.
+3. That is all. No camera is taken away, no one stops the visitor, nothing opens by itself.
+
+## 2. On the screen
+
+All of it belongs to the interface (`src/ui`), fed by `UIHost.play: Play`. Settings, *On-screen help*: **Full** (default), **Quiet** (fades when nothing happens), **Off** (photographers).
+
+| Element | What it does |
+|---|---|
+| **Round map**, bottom left, about 200 px at 1080p | walkways, buildings, player with view cone, route line, places with category icons, bicycles, shuttle stops. Key `Z` cycles the range 90 / 180 / 360 m. The route goal stays on the rim with its direction. |
+| **Compass strip**, top | headings, places as ticks with names when looked at, route goal with distance. |
+| **Name of the place** | when the visitor enters a place: its name and one line, for six seconds, once per place and visit. `E` opens the page about it. Never over the middle of the view. |
+| **Names of buildings**, hold `N` (long press on touch) | names and distances float over every known place in view, as if the visitor asked "what is that?". Nearest and most important first, no overlaps. The most useful thing we can give a future visitor; make it beautiful. |
+| **Route**, only when the visitor chose a goal on the map or asked somebody the way | inlaid discs on the ground, turn hints under the compass ("left after White Hall", in 40 m), a small sign over the goal with the distance. Ends on arrival or with `G`. |
+| **Prompt** | one line for the thing in reach: `E` *Sit*, *Read*, *Ride*, *Board*, *Say hello*. |
+| **Talk** | lower third: name, line, up to four answers with keys 1 to 4 (also mouse, pad, touch). The camera moves gently; walking away ends it. |
+| **Key hints of an activity** | bicycle: `Shift` faster, `Space` hop, `B` bell, `E` get off. Shown for the first ten seconds of a ride, then only with `H`. |
+
+Keys: `WASD`/arrows move, mouse looks, `Shift` sprint, `Space` jump, `C` walk slowly, `E` use, `V` first person, `M` map, `G` stop the route or the ride, `N` names,
+`Z` round-map range, `Q` gestures, `B` bell, `T` time and weather, `P` photo, `H` help, `Esc` menu, `1` to `4` answers. Everything also with gamepad and touch.
+
+**Big map** (`M`): search, filters for places, food, bicycles, shuttle stops, art, step-free ways; for every place *Show me the way* and *Go there now*. Places the visitor has been to carry a small tick, nothing more.
+**Suggested walks** are a list on the map page: choosing one draws the route and the stops; leaving it costs nothing.
+
+## 3. Things that answer
+
+* **Benches, chairs, low walls, lawns** (`Q`, sit anywhere on grass). Sitting lets the view drift slowly and time run faster if wanted ("stay until sunset").
+* **Students**: `E` to say hello. Small talk that fits place, hour, weather and season; *Where is ...?* (they point in the true direction, name the first turn, and the route appears if wanted); *What is this building?*; *What do you like here?*
+* **Bicycles** from the real racks, **shuttle stops**, **frisbee on the Quad**: section 4.
+* **Sculptures and monuments**: title, artist, year, what to look for.
+* **Doors of landmarks**: what is inside, link to the official page with opening hours. We do not pretend to enter.
+* **Notice boards and map kiosks**: general information that stays true, and a link to the official events calendar. Never invented events.
+* **Blue-light phones**: what they are for. No alarm is raised.
+* **Camera** (`P`): free camera, formats, time and weather at hand; the caption names what is in the picture.
+
+## 4. Activities, all of them only when the visitor starts them
+
+* **Bicycle**: steering that leans, coasting, brakes, hop, bell; people step aside; slower on grass, stairs are refused. 4 m/s easy, 8.5 m/s flat out, hills are felt. Leave it anywhere, it stays there; it returns to its rack when far away.
+* **Frisbee on the Quad**: two or three students throw a disc. Stand near and the prompt offers *Join in*: turn to the disc and press `E` when it arrives, hold to aim and let go to throw. The disc really flies (lift, drag, wind).
+* **Shuttle**: wait at a stop (skippable), get in, look out of the window while it drives a real street, get off at the next or a later stop. Unbranded white and blue.
+* **Gestures** (`Q`): wave, cheer, clap, point, sit on the grass, selfie. People nearby answer.
+
+## 5. People
+
+Beyond the crowd: they look up when you run past, wave back, step out of the way, hold umbrellas in rain, hurry in a storm, sit where the sun is in winter and in the shade in summer.
+Groups fall silent and greet when you join. At class changes the walkways fill. Somebody plays frisbee, somebody reads, somebody walks a dog on the edge of campus. Nobody walks up to the visitor or calls them.
+
+## 6. Life
+
+Grey squirrels on the lawns that sit up, run in bursts and climb the nearest trunk when you come close; robins and crows that peck and take off; pigeons at the plaza; a hawk high over the Quad on clear days; butterflies and bees at
+flower beds in summer; fireflies in June; crickets and tree frogs at night. All instanced, animated in the vertex shader or with a few bones, silent where nobody is.
+
+## 7. Who builds what
+
+| Part | Files | Owner |
+|---|---|---|
+| Contracts, wiring in `src/game.ts` | `src/play/contracts.ts`, `src/play/boot.ts` | main |
+| Talk, directions, markers, sights, photo captions, saving | `src/play/play.ts`, `talk.ts`, `directions.ts`, `photos.ts`, `interact.ts`, `save.ts` | gameplay |
+| Bicycle, frisbee, shuttle, gestures and feel of the player | `src/play/bike.ts`, `frisbee.ts`, `shuttle.ts`, `src/player/*` | activities |
+| Squirrels, birds, insects | `src/world/life*.ts` | wildlife |
+| Everything on the screen, sounds | `src/ui/*`, `src/audio/*` | interface |
+| `Stage`, `Actor`, `AvatarMoves`, reactions | `src/characters/*` | characters |
+| `PropSpots` and the models behind it | `src/world/props*.ts`, `tools/props/*` | props |
+| `places.json`, `art.json`, dialogue, visit pages | `data/content/*` | content |
+
+Every hook is optional: the game keeps running without any neighbour's part.
+
+## 8. Rules
+
+* **Budget** for all of this at `medium`: 0.05 ms GPU, 0.4 ms JS, 20 k triangles, 8 draw calls on top of the budgets in `ARCHITECTURE.md`; 1 MB download.
+* **Saving**: one versioned entry in `localStorage` (`campus.play`), written at most every two seconds; everything works when storage is blocked.
+* **Comfort**: camera moves are short, eased and off with *reduced motion*; text at least 15 px; all colours also readable by shape.
+* **Truth**: what is said about Emory is sourced. What is invented is recognisably a person's small talk.

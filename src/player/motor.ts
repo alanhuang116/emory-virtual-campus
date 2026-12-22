@@ -1,0 +1,173 @@
+import * as THREE from 'three';
+import type { SurfaceType, WorldQuery } from '../core/types.ts';
+import { STEP } from '../world/query.ts';
+
+/**
+ * One tick of the body in seconds. Everything in this file moves in ticks, whatever the frame rate, so a jump is as high and a turn as wide at 20 as at 144
+ * frames a second; the picture is drawn between the last two ticks.
+ */
+export const TICK = 1 / 90;
+export const SPEED = { walk: 1.5, run: 3.6, sprint: 6.2 };
+export const RADIUS = 0.32, HEIGHT = 1.75;
+const GRAVITY = 13.5, JUMP = 4.85;
+/** A drop up to this is walked down like a stair, a deeper one is a fall. */
+const DROP = 0.42;
+/** The top of a bench or a low wall higher than this stops the feet, although a stair or a slope may rise by STEP: nobody walks up on a bench by mistake. */
+const SHIN = 0.3;
+/** Ledges somebody pulls himself up on. */
+const LEDGE_MIN = 0.42, LEDGE_MAX = 1.32;
+/** Ground steeper than this (cosine) cannot be climbed and carries nobody. */
+const STEEP = 0.66;
+const DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
+export const damp = (a: number, b: number, k: number, dt: number): number => a + (b - a) * (1 - Math.exp(-k * dt));
+export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+export const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
+export const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+/**
+ * Takes the corners off a height that moves in steps. What it shows runs with the expected climb and returns to the truth like a critically damped spring, solved
+ * exactly, so it is the same at every frame rate and neither its place nor its speed ever jumps.
+ */
+export class Glide {
+  /** What is shown lies this far over the truth. */ e = 0; private v = 0; private last = 0;
+  constructor(private limit = 0.45) {}
+  reset(y: number): void { this.e = this.v = 0; this.last = y; }
+  /** `climb`: metres per second it is expected to rise. */
+  move(y: number, climb: number, om: number, dt: number): number {
+    const l = this.limit; this.e = clamp(this.e - (y - this.last - climb * dt), -l, l); this.last = y; const k = Math.exp(-om * dt), a = (this.v + om * this.e) * dt; this.v = (this.v - om * a) * k; this.e = (this.e + a) * k; return y + this.e;
+  }
+}
+/** What the body is asked to do in this tick. */
+export interface Wish { /** Unit direction. */ x: number; z: number; /** 0 stands still. */ speed: number; /** The body faces this way whatever the feet do (first person, a gesture, a seat); null: the way it goes. */ face: number | null; /** The jump key is still down. */ high: boolean }
+export interface Climb { t: number; time: number; from: THREE.Vector3; to: THREE.Vector3; /** Height of the edge. */ edge: number; /** Unit direction over it. */ x: number; z: number; /** Metres from the body's middle to the edge at the start. */ ahead: number; /** Speed he keeps. */ keep: number }
+
+/** A walking, running, jumping body between the walls of the world. Knows nothing of cameras, keys or avatars. */
+export class Motor {
+  readonly pos = new THREE.Vector3(); /** x, z along the ground, y up while in the air. */ readonly vel = new THREE.Vector3(); yaw = 0; grounded = true;
+  /** Where it was one tick ago. */ readonly was = new THREE.Vector3(); yawWas = 0;
+  /** Smoothed rise per metre in the direction of travel: about 0.5 on stairs. */ grade = 0;
+  climb: Climb | null = null; airTime = 0; private grade0 = 0; private round = 0; private roundT = 0; private base = 0; private rate = 0; private jumpWish = 0; private coyote = 0; private effort = 1; private recover = 0; private onTerrain = true; private tick = 0; private stuck = 0; private turned = 0;
+  bounds: [number, number, number, number] = [-600, -940, 800, 460];
+  /** Moves a point out of the people standing there. */
+  people: ((p: THREE.Vector3, radius: number) => boolean) | null = null;
+  onJump: () => void = () => undefined; onLand: (impact: number) => void = () => undefined; onClimb: (height: number) => void = () => undefined; onEdge: () => void = () => undefined;
+  private safe = new THREE.Vector3(); private safeT = 0; private o = new THREE.Vector3(); private d = new THREE.Vector3(); private n = new THREE.Vector3(); private q = new THREE.Vector3(); private cl: Climb = { t: 0, time: 1, from: new THREE.Vector3(), to: new THREE.Vector3(), edge: 0, x: 0, z: 0, ahead: 0, keep: 0 };
+  constructor(public world: WorldQuery) {}
+
+  get speed(): number { return Math.hypot(this.vel.x, this.vel.z); }
+  /** Radians per second the body turns. */
+  get turning(): number { return this.turned; }
+  place(x: number, y: number, z: number, yaw = this.yaw): void { this.pos.set(x, y, z); this.was.copy(this.pos); this.safe.copy(this.pos); this.base = y; this.yaw = this.yawWas = yaw; this.vel.set(0, 0, 0); this.grounded = true; this.climb = null; this.grade = this.grade0 = this.roundT = this.rate = this.airTime = this.jumpWish = this.recover = this.turned = 0; this.effort = 1; }
+  /** Remembered for a moment, so that a key pressed just before the landing still counts. */
+  jump(): void { this.jumpWish = 0.14; }
+
+  step(w: Wish): void {
+    this.was.copy(this.pos); this.yawWas = this.yaw; this.tick++; this.face(w); if (this.climb) { this.pull(this.climb, w); return; }
+    this.drive(w); const { vel: v, pos: p } = this;
+    this.jumpWish -= TICK; this.coyote = this.grounded ? 0.1 : this.coyote - TICK;
+    if (this.jumpWish > 0) { if (this.reach(w, LEDGE_MIN)) return; if (this.coyote > 0) this.leap(); }
+    else if (!this.grounded && w.speed > 0 && v.y < 1.4 && this.tick % 3 === 0 && this.reach(w, 0.12)) return; // caught the edge in mid-air
+    this.travel(w);
+    if (p.y < this.world.groundHeight(p.x, p.z) - 25 || !Number.isFinite(p.x + p.y + p.z)) { p.copy(this.safe); v.set(0, 0, 0); this.grounded = true; } else if (this.grounded && (this.safeT += TICK) > 0.5) { this.safeT = 0; this.safe.copy(p); }
+  }
+
+  // ---- along the ground ------------------------------------------------------------------------------------------------
+  /** What the hill, the stairs and a hard landing leave of the wanted speed. */
+  private slow(): number {
+    const g = this.grade, k = g > 0 ? 1 - Math.min(0.34, 1.05 * g) : 1 + 0.4 * Math.min(-g, 0.08) - clamp((-g - 0.22) * 0.9, 0, 0.3); this.effort = damp(this.effort, k, 5, TICK); if (this.recover > 0) this.recover -= TICK; const s = this.onTerrain ? this.world.surfaceAt(this.pos.x, this.pos.z) : 'stone';
+    return this.effort * (this.recover > 0 ? 0.45 : 1) * (s === 'mulch' ? 0.86 : s === 'gravel' || s === 'dirt' ? 0.95 : 1);
+  }
+  /** A body has weight: it needs about a third of a second to run and as long again to sprint, and at speed it turns in an arc. */
+  private drive(w: Wish): void {
+    const v = this.vel, now = Math.hypot(v.x, v.z);
+    if (!this.grounded) { // some say over the direction, little over the speed
+      if (w.speed <= 0) return; const s = Math.max(w.speed, now * 0.9); let ax = (w.x * s - v.x) * 2, az = (w.z * s - v.z) * 2; const l = Math.hypot(ax, az); if (l > 5.5) { ax *= 5.5 / l; az *= 5.5 / l; } v.x += ax * TICK; v.z += az * TICK; return;
+    }
+    let s = w.speed * this.slow(); if (s > 0) this.dodge(w, now); let wx = w.x, wz = w.z; if (this.roundT > 0) { this.roundT -= TICK; const c = 0.62, q = 0.78 * this.round; wx = w.x * c - w.z * q; wz = w.z * c + w.x * q; }
+    if (s <= 0) { if (now > 0) { const k = Math.max(0, 1 - Math.min(10 * now + 0.8, 16) * TICK / now); v.x *= k; v.z *= k; } return; }
+    if (w.face === null && now < 1.6) s *= clamp(0.62 + 0.55 * Math.cos(wrap(Math.atan2(wx, -wz) - this.yaw)), 0.25, 1); // turn round first, then go
+    const ax = wx * s - v.x, az = wz * s - v.z, al = ax * wx + az * wz, lx = ax - al * wx, lz = az - al * wz, ll = Math.hypot(lx, lz), fast = smooth(2.6, 4.2, now);
+    const along = al > 0 ? Math.min(al * (10 - 5.5 * fast), 15 - 7.5 * fast) : Math.max(al * 8, -14), side = ll > 1e-6 ? Math.min(10 * ll, 20) / ll : 0;
+    v.x += (wx * along + lx * side) * TICK; v.z += (wz * along + lz * side) * TICK;
+  }
+  /** Nobody runs head-on into a tree and stays there: when a trunk or a lamp post stops him, he goes round it on the nearer side. */
+  private dodge(w: Wish, now: number): void {
+    if (this.roundT > 0 || now > 0.6 || this.tick % 8) return; const p = this.pos, h = this.world.raycast(this.o.set(p.x, p.y + 1, p.z), this.d.set(w.x, 0, w.z), RADIUS + 0.35); if (!h || h.surface !== 'wood') return;
+    const side = h.normal.x * -w.z + h.normal.z * w.x; this.round = side < 0 ? -1 : 1; this.roundT = 0.35; // which side of the trunk's middle he looks at
+  }
+  /** The body turns toward where it is going, a little ahead of the feet, quicker when slow. */
+  private face(w: Wish): void {
+    const v = this.vel, s = Math.hypot(v.x, v.z); let to = this.yaw;
+    if (this.climb) to = Math.atan2(this.climb.x, -this.climb.z); else if (w.face !== null) to = w.face; else if (w.speed > 0) { const back = s > 0.01 && (v.x * w.x + v.z * w.z) / s < -0.25, k = back ? 0 : Math.min(1, s / 2.5) * 1.6; to = Math.atan2(w.x + (s > 0.01 ? (v.x / s) * k : 0), -(w.z + (s > 0.01 ? (v.z / s) * k : 0))); } else if (s > 0.6) to = Math.atan2(v.x, -v.z);
+    const f = Math.min(1, s / SPEED.sprint), om = 17 - 7 * f, top = 12 - 6 * f; this.rate += (om * om * wrap(to - this.yaw) - 2 * om * this.rate) * TICK; this.rate = clamp(this.rate, -top, top); if (!this.grounded) this.rate *= 0.93; this.yaw = wrap(this.yaw + this.rate * TICK); this.turned = this.rate;
+  }
+
+  /** Height of what carries the feet at a point, looking down from `from`: ground, stairs and decks, and also the top of a low wall. */
+  private floor(x: number, z: number, from: number): number {
+    const w = this.world, g = w.groundHeight(x, z), h = w.raycast(this.o.set(x, from, z), DOWN, this.grounded ? 1.2 : 2.6); let y = g; this.onTerrain = true;
+    if (h) { if (g > from || h.point.y > g) { y = h.point.y; this.onTerrain = false; } } else if (g > from) { y = w.floorHeight(x, z, from); this.onTerrain = y === g; }
+    return y;
+  }
+  /** May the feet go there? Not into water, not up a wall of ground, not onto a bench by mistake. */
+  private open(x: number, z: number, y: number): boolean {
+    if (this.onTerrain && y - this.world.groundHeight(x, z) < 0.3 && this.world.surfaceAt(x, z) === 'water' && this.world.surfaceAt(this.was.x, this.was.z) !== 'water') return false;
+    const f = this.floor(x, z, y + STEP); this.f = f; if (f > y + STEP + 0.02) return false; return f - y <= (this.grounded ? SHIN : 0.12) || this.world.floorHeight(x, z, y + STEP) > f - 0.05;
+  }
+  private f = 0;
+  private level(k: number): void { this.grade0 *= 1 - k * TICK; this.grade *= 1 - k * TICK; }
+
+  private travel(w: Wish): void {
+    const { pos: p, vel: v, world, bounds: b } = this, ox = p.x, oy = p.y, oz = p.z;
+    if (this.grounded && v.x === 0 && v.z === 0) { this.level(4); if (!this.people?.(p, 0.28)) return; const px = p.x, pz = p.z; world.resolveCapsule(p, RADIUS, HEIGHT); if (Math.hypot(p.x - px, p.z - pz) > 0.02 || !this.open(p.x, p.z, p.y) || p.y - this.f > DROP) { p.x = ox; p.z = oz; } else p.y = this.f; return; } // stands: nothing to find out
+    if (this.grounded && this.onTerrain) { // too steep to climb: along the contour, and slowly down
+      const n = world.groundNormal(ox + v.x * TICK, oz + v.z * TICK, this.n); if (n.y < STEEP) { const l = n.x * n.x + n.z * n.z, up = n.x * v.x + n.z * v.z; if (up < 0) { v.x -= (up * n.x) / l; v.z -= (up * n.z) / l; } if (this.speed < 2.5) { v.x += n.x * 9 * TICK; v.z += n.z * 9 * TICK; } }
+    }
+    const nx = ox + v.x * TICK, nz = oz + v.z * TICK; p.x = clamp(nx, b[0], b[2]); p.z = clamp(nz, b[1], b[3]); if (w.speed > 0 && (p.x !== nx || p.z !== nz)) this.onEdge();
+    const bx = p.x, bz = p.z; world.resolveCapsule(p, RADIUS, HEIGHT); let sx = p.x - bx, sz = p.z - bz, l = Math.hypot(sx, sz);
+    if (l > 1e-6) { sx /= l; sz /= l; const into = v.x * sx + v.z * sz; if (into < 0) { v.x -= into * sx; v.z -= into * sz; } } // the speed into the wall is gone, the rest slides on
+    if (this.people) { const px = p.x, pz = p.z; if (this.people(p, 0.28)) { sx = p.x - px; sz = p.z - pz; l = Math.hypot(sx, sz); if (l > 1e-6) { sx /= l; sz /= l; const into = v.x * sx + v.z * sz; if (into < 0) { v.x -= into * sx * 0.6; v.z -= into * sz * 0.6; } const ax = p.x, az = p.z; world.resolveCapsule(p, RADIUS, HEIGHT); if (Math.hypot(p.x - ax, p.z - az) > 0.05) { p.x = ox; p.z = oz; } } } }
+    if (!this.open(p.x, p.z, p.y)) { // a ledge in the way: go along it if one of the axes is free
+      const tx = p.x, tz = p.z; if (this.open(tx, oz, p.y)) { p.z = oz; v.z = 0; } else if (this.open(ox, tz, p.y)) { p.x = ox; v.x = 0; } else { p.x = ox; p.z = oz; v.x = v.z = 0; this.f = this.floor(ox, oz, p.y + STEP); }
+    }
+    const f = this.f, ds = Math.hypot(p.x - ox, p.z - oz);
+    if (this.grounded) {
+      if (p.y - f > DROP) { this.grounded = false; v.y = 0; this.airTime = 0; this.base = p.y; } else { p.y = f; if (ds > 1e-5) { const k = 1 - Math.exp(-ds / 0.36); this.grade0 += ((f - oy) / ds - this.grade0) * k; this.grade += (this.grade0 - this.grade) * k; } else this.level(4); }
+    } else {
+      v.y -= GRAVITY * TICK * (v.y > 0 && !w.high ? 1.25 : 1); p.y += v.y * TICK; this.airTime += TICK; this.level(3);
+      if (p.y <= f && v.y <= 0) { const hit = -v.y; p.y = f; v.y = 0; this.grounded = true; const hard = clamp((hit - 5.6) / 6, 0, 1); if (hard > 0) { v.x *= 1 - 0.6 * hard; v.z *= 1 - 0.6 * hard; this.recover = 0.15 + 0.35 * hard; } if (this.airTime > 0.12) this.onLand(hit); this.airTime = 0; }
+    }
+    // Wedged somewhere no rule foresaw: after two seconds of pushing in vain, back to the last good place.
+    this.stuck = w.speed > 0 && this.grounded && l > 0.02 && ds < 0.002 ? this.stuck + TICK : 0; if (this.stuck > 2 && this.safe.distanceToSquared(p) > 0.04) { this.stuck = 0; p.copy(this.safe); }
+  }
+
+  // ---- up and down -------------------------------------------------------------------------------------------------------
+  private leap(): void {
+    let v = JUMP; const p = this.pos, h = this.world.raycast(this.o.set(p.x, p.y + 1.5, p.z), UP, 1.4); if (h) v = Math.min(JUMP, Math.sqrt(2 * GRAVITY * Math.max(0.05, h.distance - 0.36))); // not through the ceiling
+    this.vel.y = v; this.grounded = false; this.base = p.y; this.coyote = this.jumpWish = this.airTime = 0; this.onJump();
+  }
+  /** Is there an edge in front that the hands can hold, with room to stand on it? Then start pulling. */
+  private reach(w: Wish, low: number): boolean {
+    const p = this.pos, world = this.world, d = this.d; if (w.speed > 0) d.set(w.x, 0, w.z); else d.set(Math.sin(this.yaw), 0, -Math.cos(this.yaw)); const far = RADIUS + (this.grounded ? 0.3 + 0.07 * this.speed : 0.2);
+    let h = world.raycast(this.o.set(p.x, p.y + (this.grounded ? 0.4 : 0.14), p.z), d, far) ?? (this.grounded ? world.raycast(this.o.set(p.x, p.y + 0.95, p.z), d, far) : null); if (!h || h.surface === 'wood') return false;
+    const n = this.n.copy(h.normal).setY(0); if (n.lengthSq() < 0.3) return false; n.normalize(); if (n.dot(d) > 0) n.negate(); if (n.dot(d) > -0.55) return false; // only when facing it
+    const ax = h.point.x, az = h.point.z, ahead = h.distance; let x = 0, z = 0, y = -1e9;
+    for (let deep = 0.24; deep > 0.05 && y - p.y < low; deep -= 0.13) { // a wall may be thin: feel nearer to its face too
+      x = ax - n.x * deep; z = az - n.z * deep; const g = world.groundHeight(x, z); h = world.raycast(this.o.set(x, p.y + LEDGE_MAX + 0.04, z), DOWN, LEDGE_MAX); y = h && Math.abs(h.normal.y) > 0.8 ? h.point.y : -1e9; if (g < p.y + LEDGE_MAX && g > y) y = g;
+    }
+    const rise = y - p.y; if (rise < low || rise > (this.grounded ? LEDGE_MAX : 1.12) || y - this.base > 1.6 && !this.grounded) return false;
+    const q = this.q.set(x, y, z); world.resolveCapsule(q, 0.24, HEIGHT); if (Math.hypot(q.x - x, q.z - z) > 0.1) return false; if (world.raycast(this.o.set(x, y + 0.2, z), UP, HEIGHT - 0.2)) return false;
+    const c = this.cl; c.t = 0; c.time = rise < 0.4 ? 0.14 + 0.6 * rise : 0.26 + 0.4 * rise; c.from.copy(p); c.to.copy(q); c.edge = y; c.x = -n.x; c.z = -n.z; c.ahead = ahead; c.keep = this.speed * (1 - 0.6 * rise); this.climb = c; this.jumpWish = 0; this.vel.set(0, 0, 0); this.grounded = false; this.airTime = 0; this.onClimb(rise); return true;
+  }
+  /** Up along the wall first, then over the edge; at the top the feet walk on if the key is still held. */
+  private pull(c: Climb, w: Wish): void {
+    c.t = Math.min(1, c.t + TICK / c.time); const p = this.pos, u = c.t, up = smooth(0, 0.74, u), over = smooth(0.5, 1, u), near = (c.ahead - 0.3) * smooth(0, 0.3, u); // step up to the wall while the arms reach
+    p.y = c.from.y + (c.edge - c.from.y) * up; const bx = c.from.x + c.x * near, bz = c.from.z + c.z * near; p.x = bx + (c.to.x - bx) * over; p.z = bz + (c.to.z - bz) * over;
+    if (u >= 1) { this.climb = null; this.grounded = true; this.onTerrain = false; p.copy(c.to); this.grade = 0; const s = w.speed > 0 ? Math.min(w.speed, Math.max(1.2, c.keep)) : 0; this.vel.set(w.x * s, 0, w.z * s); this.airTime = 0; }
+  }
+  /** For the avatar: height of the edge over the feet now, and metres to it. */
+  get ledge(): number { return this.climb ? Math.max(0, this.climb.edge - this.pos.y) : 0; }
+  get ahead(): number { const c = this.climb, p = this.pos; return c ? c.ahead - (p.x - c.from.x) * c.x - (p.z - c.from.z) * c.z : 0; }
+  surface(): SurfaceType { return this.onTerrain ? this.world.surfaceAt(this.pos.x, this.pos.z) : solidName(this.world.surfaceAt(this.pos.x, this.pos.z)); }
+}
+/** On stairs and decks the map below may show a lawn or a street; feet hear stone. */
+const solidName = (s: SurfaceType): SurfaceType => (s === 'brick' || s === 'concrete' || s === 'wood' || s === 'metal' || s === 'stone' ? s : 'concrete');

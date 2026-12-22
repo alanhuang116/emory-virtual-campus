@@ -1,0 +1,39 @@
+# Goodrich C. White Hall (Emory no. 1380, OSM way 41109069)
+
+Lecture halls, 1977 (Morris Hall and Peter Norris). Two-storey exposed-concrete building between the Administration Building and Emerson Hall; low flat roofs, brick plazas. Labels: **[S]** seen, **[M]** measured (lidar 2018 ±0.15 m; photogrammetry ±0.3), **[I]** inferred. NE (plaza) and SW (Dowman Drive) fronts well covered; SE arcade partly; NW side not photographed.
+
+**Local frame**: origin campus (−149.6, 0.1); u = 34.6° CCW from east (NE, towards Convocation Hall and Cannon Chapel), v = 90° left (NW). x = −149.6 + 0.823u − 0.568v, y = 0.1 + 0.568u + 0.823v. z = lidar metres.
+
+## Massing, all roofs flat [M]
+| Part | u | v | top z |
+|---|---|---|---|
+| upper storey, main | −16.0…+18.9 | −22.4…+22.8 | 288.05 |
+| ... cut back in the E corner | +4.5…+18.9 | only from −18.3 | (roof there 284.05) |
+| ... NE block A | …+21.4 | −18.3…−11.1 | 288.05 |
+| ... cross arms | −22.9…+21.4 | +2.5…+10 | 288.05 |
+| lower storey, SW strip | −24.5…−16 | −26…+3.5 | 284.05 |
+| lower storey, SE strip | −24…+4.5 (to +18.9 in the E corner) | −26…−22.4 | 284.05 |
+| lower storey, NW strip | −19.9…+18.8 | +22.8…+27.8 | 284.05 |
+| NE entrance canopy (beam front) | 18.9…23.0 | −11…+2.5 | 284.05 |
+| SE arcade | −27.4…+22.1 | −32.3…−26.7 | 282.5 |
+| NW service box | −10…+3.5 | 27.8…31 | 278.3 |
+
+A 0.7 m slot open to the sky separates arcade and building. Upper roof grey batten-seam membrane, ribs 1.1 m apart along v, about ten small white vents; parapet edge 0.15 m dark metal.
+Ground: SE and E 277.9; Dowman side 277.5; NE plaza 277.2; NW side falls 274 (u −20) → 270.1 (u +5 to +20), so there the building shows three storeys.
+
+## Fronts
+All walls: **smooth grey cast concrete**, form panels 1.2 m wide with fine vertical joints, tie holes 3 cm on a 0.6 m grid, horizontal pour lines, slight stains under edges. No ornament. All frames dark bronze-black.
+
+- **NE front, to the plaza** (faces 55°) [S,M], left to right as seen (SE→NW): blank end wall of the arcade (v −32.3…−27, to 282.5); recess under a deep beam (bottom 282.0) with a curtain wall of four bays × three rows, white curtains, door in the right bay (v −26…−18.5, at u 18.9); **block A**, upper storey projecting to u 21.4, blank; **entrance bay** v −11…+2.5: continuous beam at u 23.0, z 282.5–284.05, on piers 0.55 m wide at v −4.8 and +1.6, bays behind it glazed (glass at u 19.8, head 282.2, floor 279.35), brown wood soffit, main glass doors between the two piers with a white WHITE HALL transfer above; upper wall set back to u 18.9 with **strip windows 284.6–286.4** in two groups of five panes (1.27 m each) with a 0.4 m concrete pier at v −4.1 and a corner return at block A, blank concrete above to 288.05; **block to the NW** (v +2.5…+10) blank, projecting to u 21.4; then lower wing with ribbon windows 1.9 m high at the main floor, walls running down to a basement door as the ground falls.
+- **Plaza stairs** in front of the entrance: lower flight 6 granite risers (277.2→278.25), brick landing, upper flight 6 risers (278.3→279.3); lower flight wider and skewed by about 8°, 14 m wide, upper 8.5 m; sloping concrete parapets 0.4 m thick with **broad flat black steel handrails** (0.3 m deep plate); planters with concrete walls 0.9 m high and clipped hedges both sides.
+- **SW front, Dowman Drive** (faces 235°) [S]: one-storey beam front at u −24.5: beam 282.6–284.05 with bronze serif letters GOODRICH C. WHITE HALL (0.35 m high) over the entrance; piers 0.6 m; entrance recess 7 m wide at v −4…+3, then to the right (SE) glazed bays 5.5 m wide, blank upper wall set back 8.5 m behind, the blank two-storey cross arm (to 288.05) at the left. Stairs like the plaza side: 5 + 5 granite risers from brick 277.5 to 279.35, first flight 13 m wide; black plate rail also along a ramp in front of the bays to the right.
+- **SE arcade** (faces 145°) [S one view]: covered walk with square concrete portal frames every 4.5 m, 3.6 m high inside, brick floor, planter boxes between the outer piers, bronze letters GOODRICH C. WHITE HALL on the end lintel.
+- **NW side** [I]: concrete with ribbon windows, service entrance box at the lower level.
+
+## Materials, sRGB (overcast, neutral)
+Concrete 160,160,154 (range 145–182), warmer when wet or evening 140,132,118. Granite steps 131,132,127, treads 130,132,128, sawn grey speckled, blocks 1.8–2.4 m long, 0.15 × 0.38 m. Brick paving 169,125,101 overcast, 175,113,96 after rain, mixed red, rust and dark bricks 0.1 × 0.2 m in basket-weave/herringbone with running-bond border. Glass 48,53,47; frames 45,42,36; strip windows reflect sky 70,86,93. Soffit 55,48,35.
+
+## Surroundings
+NE plaza: open brick square shared with Convocation Hall and Cannon Chapel, cast-iron drain grate; **bronze eagle with raised wings on a grey concrete pedestal** (1.4 × 1.4 × 1.1 m) in a bed at the Cannon Chapel side, white pipe rail beside it; black acorn lamps; three upright hornbeams in the planters, two large maples at the NW block. Dowman side: maple left of the stairs, bronze-globe lamp, small trees in the hedge bed.
+
+Main photographs: `film_mc_whitehall_exterior_back_01/02/06/07/09` (NE), `tour_8170` and `…front_01/06` (SW), `…side_01` (arcade).
