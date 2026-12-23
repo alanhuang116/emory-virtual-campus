@@ -18,6 +18,7 @@ const S = {
   'load.f4': ['White, grey and pink Georgia marble covers many walls around the Quad.', '方院四周的许多外墙，用的是佐治亚州出产的白、灰、粉三色大理石。'],
 
   'start.choose': ['Choose who you walk as', '选择你的角色'], 'start.go': ['Explore the campus', '开始自由探索'], 'start.previous': ['Previous person', '上一位'], 'start.next': ['Next person', '下一位'],
+  'film.watch': ['Watch the film', '观看宣传片'], 'film.short': ['Film', '宣传片'], 'film.name': ['Watch the film “Full Circle”: 1 minute 29 seconds, with music', '观看宣传片《Full Circle》：1 分 29 秒，有音乐'],
   credits: ['Credits and sources', '制作与数据来源'], 'cr.files': ['Every file in detail', '逐项清单'], 'cr.note': ['Who made it, where it comes from, under which licence, and what we changed.', '每个文件的作者、出处、许可，以及我们做过的改动。清单以英文撰写。'],
   'cr.map': ['Map', '地图'], 'cr.map.by': ['Outlines of buildings, streets, walks and lawns © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License (ODbL).', '© [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，采用开放数据库许可（ODbL）。楼宇、道路、步道和草坪的轮廓均来自这里。'],
   'cr.text': ['Texts', '文字'], 'cr.text.by': ['Written for this project. The facts come from public pages of [Emory University](https://www.emory.edu) and others, opened in December 2026; every place lists its own.', '由本项目撰写。事实依据[埃默里大学](https://www.emory.edu)等机构的公开网页，查阅于 2026 年 12 月；每个地点都列有自己的来源。'],

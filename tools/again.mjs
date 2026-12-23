@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Second visits: what comes over the line the first time, the second time, and whether the campus opens without any connection (public/sw.js, src/core/offline.ts).
+// The film has a page of its own that is not kept: the start page leads there and the page leads back, and without a connection it is not offered.
 //   node tools/again.mjs [--dist .cache/dist_b] [--quality low]
 import { preview } from 'vite'; import { chromium } from 'playwright-core'; import { resolve } from 'node:path';
 const arg = {}, argv = process.argv.slice(2); for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) { const n = argv[i + 1]; arg[argv[i].slice(2)] = n === undefined || n.startsWith('--') ? true : (i++, n); }
@@ -7,7 +8,7 @@ const root = process.cwd(), server = await preview({ root, configFile: resolve(r
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), fail = [];
 const visit = async (name, keep) => {
   const page = await ctx.newPage(), bad = []; let bytes = 0, files = 0; page.on('pageerror', (e) => bad.push(String(e).slice(0, 200))); page.on('requestfailed', (r) => bad.push(`${r.url().replace(base, '')} ${r.failure()?.errorText}`));
-  const cdp = await ctx.newCDPSession(page); await cdp.send('Network.enable'); cdp.on('Network.loadingFinished', (e) => { if (e.encodedDataLength > 0) { bytes += e.encodedDataLength; files++; } });
+  const cdp = await ctx.newCDPSession(page); await cdp.send('Network.enable'); if (name === 'no connection') await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }); /* said here once more, or the page believes this session, which knows of nothing */ cdp.on('Network.loadingFinished', (e) => { if (e.encodedDataLength > 0) { bytes += e.encodedDataLength; files++; } });
   const t = Date.now(); await page.goto(`${base}/index.html?test&keep&quality=${arg.quality || 'low'}`, { waitUntil: 'commit' }); const ok = await page.waitForFunction(() => window.__ready, null, { timeout: 90000 }).then((h) => h.jsonValue()).catch((e) => String(e).slice(0, 120)); const ready = Date.now() - t; if (ok !== true) fail.push(`${name}: ${ok}`);
   await page.waitForTimeout(3000); const lost = await page.evaluate(() => JSON.stringify(window.__game?.campus?.failed ?? 'no campus')); console.log(`${name}: ${ok === true ? `ready after ${ready} ms` : ok}, ${(bytes / 1e6).toFixed(2)} MB over the line in ${files} files, parts missing ${lost}${bad.length ? `, faults: ${[...new Set(bad)].slice(0, 6).join(' | ')}` : ''}`);
   if (keep) {
@@ -16,6 +17,11 @@ const visit = async (name, keep) => {
     console.log(`  kept: ${await page.evaluate(async () => { const e = await navigator.storage.estimate(); return `${(await (await caches.open('campus')).keys()).length} files, ${(e.usage / 1e6).toFixed(1)} MB used of ${(e.quota / 1e9).toFixed(1)} GB`; })}`);
     if (same < 3) fail.push(`${name}: the store was not finished`);
   }
+  const film = await page.evaluate(() => { const e = document.querySelector('.start .film'); return !!e && !e.hidden; }), online = name !== 'no connection'; if (film !== online) fail.push(`${name}: the film is ${film ? '' : 'not '}offered`);
+  if (name === 'second visit') try {
+    await page.reload({ waitUntil: 'commit' }); await page.click('.start .film', { timeout: 30000 }); await page.waitForURL('**/film/2k/', { timeout: 15000 }); const title = await page.title(), worker = await page.evaluate(() => !!navigator.serviceWorker?.controller); if (!/^Full Circle/.test(title)) fail.push(`the film: “${title}”`);
+    await page.locator('a[href="../../"]:visible').first().click({ timeout: 15000 }); await page.waitForSelector('.em-ui[data-screen=start] .start .go', { timeout: 30000 }); console.log(`  the film and back: “${title}”${worker ? ', past the worker' : ''}, then ${page.url().replace(base, '')}`);
+  } catch (e) { fail.push(`the film and back: ${String(e).split('\n')[0]}`); }
   await page.close();
 };
 await visit('first visit', true); await visit('second visit', false); await ctx.setOffline(true); await new Promise((r) => server.httpServer.close(r)); server.httpServer.closeAllConnections?.(); await visit('no connection', false);

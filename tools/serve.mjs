@@ -9,7 +9,7 @@ const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 export async function serve(dist, { fault = () => undefined, mbit = 0, base = '/', extra } = {}) {
   const root = resolve(dist), asked = new Map(), packed = new Map(), state = { down: false, hard: false, log: [], sent: 0 }, rest = (ms) => new Promise((f) => setTimeout(f, ms)); let free = 0;
   const server = createServer(async (q, r) => {
-    const path = decodeURIComponent(q.url.split('?')[0]).slice(base.length) || 'index.html', file = join(root, path), nth = (asked.get(path) ?? 0) + 1; asked.set(path, nth); r.on('error', () => {}); q.on('error', () => {});
+    const path = decodeURIComponent(q.url.split('?')[0]).slice(base.length).replace(/(^|\/)$/, '$1index.html'), file = join(root, path), nth = (asked.get(path) ?? 0) + 1; asked.set(path, nth); r.on('error', () => {}); q.on('error', () => {});
     const own = await extra?.(path, q); if (own) { r.writeHead(200, { 'content-type': own[0], 'cache-control': 'no-store' }); r.end(own[1]); return; }
     while (state.down) { if (state.hard) { q.socket.destroy(); return; } await rest(100); if (q.socket.destroyed) return; }
     const how = path === 'icon.svg' ? undefined : fault(path, nth); if (how !== undefined) state.log.push(`${path} #${nth} ${how}`); if (how === 'reset') { q.socket.destroy(); return; } if (how === 'hang') return; if (typeof how === 'number' && how >= 100) { r.writeHead(how); r.end('no'); return; }

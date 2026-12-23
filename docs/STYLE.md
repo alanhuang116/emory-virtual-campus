@@ -30,7 +30,7 @@ gold never appears with blue unless Emory Yellow is there too; secondary colours
 ## Forms
 
 * A deep blue bar with a 4–6 px yellow rule under it is the signature of every Emory page: use it for page headers, the start screen and the talk box.
-* Buttons are rectangles with a 2 px radius: yellow with dark blue capitals for the one main action, blue with white text for the second, blue outline for the rest. Labels in pale yellow pills.
+* Buttons are rectangles with a 2 px radius: yellow with dark blue capitals for the one main action, blue with white text for the second, blue outline for the rest; over a picture a thin white outline (the way to the film on the start page). Labels in pale yellow pills.
 * Pages breathe: large margins, big thin headlines, photographs (our own views of the campus) edge to edge. Thin rules instead of boxes and shadows.
 * The campus itself supplies the texture: white and grey-pink Georgia marble, red clay tiles, dogwood blossom, black lamp posts with yellow and blue banners. Use it sparingly, as an accent.
 * Over the 3D view: as little as possible, white text on translucent Eagle Blue, yellow only for what matters now.
