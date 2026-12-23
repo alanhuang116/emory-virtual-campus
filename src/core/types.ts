@@ -2,11 +2,11 @@ import type * as THREE from 'three';
 
 export type QualityTier = 'mini' | 'low' | 'medium' | 'high' | 'ultra';
 
-/** Everything a system may scale with hardware. `medium` is an ordinary laptop with integrated graphics, `low` an old one or a good phone, `mini` everything weaker that has WebGL 2 (docs/ANY_DEVICE.md). */
+/** Everything a system may scale with hardware. By itself the campus takes `high` for an ordinary laptop with integrated graphics and a new phone, `medium` for an old laptop and an ordinary phone, `ultra` for a new laptop and every graphics card, and the two below for whatever is weaker and has WebGL 2 (docs/ANY_DEVICE.md). */
 export interface QualitySettings {
   tier: QualityTier;
-  /** The picture has as many pixels as the screen, up to `maxDpr` a point and `pixels` in all; what the engine draws itself is a share of that, between min and max, along both sides. With the share it holds sixty pictures a second, and only where the picture would lose its crispness it allows itself longer frames, down to `targetFps` at the smallest. */
-  minScale: number; maxScale: number; maxDpr: number; pixels: number; targetFps: number;
+  /** The picture has as many pixels as the screen, up to `maxDpr` a point and `pixels` in all, and no fewer than `minDpr`; what the engine draws itself is a share of that, between min and max, along both sides. With the share it holds sixty pictures a second, and only where the picture would lose its crispness it allows itself longer frames, down to `targetFps` at the smallest. */
+  minScale: number; maxScale: number; minDpr?: number; maxDpr: number; pixels: number; targetFps: number;
   msaa: 0 | 2 | 4;
   shadows: { cascades: 1 | 2 | 3 | 4; mapSize: number; taps: 1 | 5 | 9; };
   ao: 'off' | 'half' | 'full';

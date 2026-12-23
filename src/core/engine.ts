@@ -7,7 +7,7 @@ import { SunShadows } from '../render/sunShadows.ts';
 import { Assets } from './assets.ts';
 import { Events } from './events.ts';
 import { PerfProbe } from './perf.ts';
-import { best, budget, cost, crawls, CRISP, device, ENOUGH, guessTier, highest, hopeless, lower, pace, QUALITY, ratio, SCRIPT } from './quality.ts';
+import { best, budget, crawls, device, ENOUGH, guessTier, hopeless, isTier, lower, pace, quality, ratio, SCRIPT, touch } from './quality.ts';
 import type { EnvironmentState, GameContext, GameSystem, PlayerState, QualitySettings, QualityTier, WorldQuery } from './types.ts';
 
 const defaultEnv = (): EnvironmentState => ({ hour: 10.5, dayOfYear: 288, season: 'autumn', weather: 'clear', lightDir: new THREE.Vector3(0.4, 0.75, 0.3).normalize(), sunElevation: 0.8, night: 0, cloudCover: 0.2, rain: 0, snowfall: 0, wetness: 0, snowCover: 0, fog: 0, wind: new THREE.Vector3(1.2, 0, 0.6), exposure: 1 });
@@ -29,18 +29,24 @@ class Governor {
     const slow = c > SCRIPT * 1.1 && w > b * 1.2, odd = !slow && load <= 1 && w > b * 1.35 && !even; this.odd = odd;
     if (load > 1) { s = Math.max(q.minScale, this.scale * Math.max(0.78, Math.sqrt(1 / load))); this.ceiling = Math.min(q.maxScale, this.scale * 0.97); this.hold = 0.35; this.calm = -20; }
     else if ((g > 0 && load < 0.7 && !odd) || ((!g || (hint && punctual)) && ++this.calm > 8)) { this.calm = 0; this.ceiling = Math.min(q.maxScale, this.ceiling + 0.02); s = Math.min(this.ceiling, this.scale * 1.06); this.hold = 1.6; } // where nothing tells what the graphics unit needs, one step up is simply tried after some quiet seconds
-    if (load > 1 && this.scale <= q.minScale + 0.01) this.strained++; else if (slow) this.strained += 0.6; else if (odd) this.strained += 0.4; else this.strained = Math.max(0, this.strained - 1);
+    if (load > 1.12 && this.scale <= q.minScale + 0.01) this.strained++; else if (slow) this.strained += 0.6; else if (odd) this.strained += 0.4; else this.strained = Math.max(0, this.strained - 1);
     s = Math.round(s * 50) / 50; if (Math.abs(s - this.scale) < 0.019) return null; this.scale = s; return s;
   }
 }
 
-/** What this computer turned out to manage last time, so that a slow one starts gently on the next visit, and a quick one richly. `top`: more has been tried and was too much. Forgotten after a week: perhaps it was only busy. */
-const MEMORY = 'campus.auto', WEEK = 7 * 864e5; interface Memory { gpu: string; tier: QualityTier; at?: number; top?: boolean }
-function memory(gpu: string): Memory | null { try { const m = JSON.parse(localStorage.getItem(MEMORY) ?? 'null') as Memory | null; if (m && m.gpu === gpu && m.tier in QUALITY && Date.now() - (m.at ?? 0) < WEEK) return m; } catch { /* private mode */ } return null; }
-const firstTier = (gpu: string): QualityTier => memory(gpu)?.tier ?? guessTier(gpu);
-function rememberTier(gpu: string, tier: QualityTier, top = false): void { try { localStorage.setItem(MEMORY, JSON.stringify({ gpu, tier, at: Date.now(), top } satisfies Memory)); } catch { /* private mode */ } }
+/**
+ * What this computer turned out to manage last time, so that a slow one starts gently on the next visit, and a quick one richly. `top`: more has been tried and was too much. `most`: with more than that the device has closed the page or taken the
+ * graphics system from it; its speed says nothing about that. Forgotten after a week: perhaps it was only busy. Another name whenever automatic begins to choose differently: what was right before would hold everybody back for that week.
+ */
+const MEMORY = 'campus.auto.2', WEEK = 7 * 864e5; interface Memory { gpu: string; tier: QualityTier; at?: number; top?: boolean; most?: QualityTier }
+type Store = 'localStorage' | 'sessionStorage';
+const note = (key: string, v: Memory | null, store: Store = 'localStorage'): void => { try { if (v) window[store].setItem(key, JSON.stringify(v)); else window[store].removeItem(key); } catch { /* private mode */ } };
+function noted(key: string, gpu: string, age: number, store: Store = 'localStorage'): Memory | null { try { const m = JSON.parse(window[store].getItem(key) ?? 'null') as Memory | null; if (m && m.gpu === gpu && isTier(m.tier) && Date.now() - (m.at ?? 0) < age) return m; } catch { /* private mode */ } return null; }
+const memory = (gpu: string): Memory | null => noted(MEMORY, gpu, WEEK), firstTier = (gpu: string): QualityTier => memory(gpu)?.tier ?? guessTier(gpu), rememberTier = (gpu: string, tier: QualityTier, top = false, most = memory(gpu)?.most): void => note(MEMORY, { gpu, tier, at: Date.now(), top, most });
 const DOWN: Partial<Record<QualityTier, QualityTier>> = { ultra: 'high', high: 'medium', medium: 'low', low: 'mini' };
-/** Screens of 120 Hz and more get every second or third picture: 60 to 80 even frames look the same and leave a laptop cool and quiet. */
+/** A telephone closes a page that wants too much, without a word, and loads it again in the same tab. So this lies in the store of the tab as long as the campus is to be seen, and goes when the visitor leaves it or looks at something else: a page that finds it at the start comes back from such an end, and begins one quality lighter. */
+const OPEN = 'campus.open';
+/** Screens of 120 Hz and more get every second or third picture: 60 to 80 even frames look the same and leave a laptop cool and quiet. Only a graphics card at its finest (`ultra` with its four samples for a pixel) draws as many as the screen can show. */
 const SHORTEST = 9.5;
 
 export class Engine {
@@ -55,16 +61,21 @@ export class Engine {
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking a program for its log makes the page wait for the graphics card
     share(this.renderer);
     const dbg = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
-    this.auto = tier === 'auto'; const q = { ...QUALITY[tier === 'auto' ? firstTier(this.gpu) : tier] };
+    this.auto = tier === 'auto'; const cut = this.auto && touch() ? noted(OPEN, this.gpu, 864e5, 'sessionStorage') : null, less = cut && DOWN[cut.tier]; if (less) rememberTier(this.gpu, less, true, less); note('campus.auto', null);
+    const q = quality(tier === 'auto' ? firstTier(this.gpu) : tier);
     host.append(this.renderer.domElement); this.renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none'; this.renderer.domElement.tabIndex = -1;
     this.renderer.setPixelRatio(1); this.scene.matrixWorldAutoUpdate = true; this.camera.layers.enable(1); this.probe = new PerfProbe(this.renderer); this.assets = new Assets(this.renderer);
     this.shadows = new SunShadows(this.scene, this.renderer, q); this.post = new PostChain(this.renderer, this.scene, this.camera, q);
     const player: PlayerState = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), heading: 0, mode: 'walk', grounded: true, avatar: '' };
     this.ctx = { renderer: this.renderer, scene: this.scene, camera: this.camera, quality: q, env: defaultEnv(), world: null as unknown as WorldQuery, player, assets: this.assets, events: this.events, time: { now: 0, dt: 0, frame: 0 } };
-    this.gov.reset(q.maxScale); this.resize(); addEventListener('resize', () => this.resize()); if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.resize()).observe(host); /* WebKit tells of a turned phone before the new size is there; this comes after the layout and before the picture */ document.addEventListener('visibilitychange', () => { this.last = 0; });
-    this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.gone) return; this.stop(); document.dispatchEvent(new CustomEvent('em:gpu-lost')); });
-    addEventListener('pagehide', (e) => { if (!e.persisted) this.leave(); }); // a page that is only put aside may come back and goes on then
+    this.gov.reset(q.maxScale); this.resize(); addEventListener('resize', () => this.resize()); if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.resize()).observe(host); /* WebKit tells of a turned phone before the new size is there; this comes after the layout and before the picture */ document.addEventListener('visibilitychange', () => { this.last = 0; this.open(!document.hidden); });
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.gone) return; this.stop(); this.open(false); document.dispatchEvent(new CustomEvent('em:gpu-lost', { detail: (): boolean => this.lighten() })); }); this.open(!document.hidden);
+    addEventListener('pagehide', (e) => { if (e.persisted) this.open(false); else this.leave(); }); addEventListener('pageshow', (e) => { if (e.persisted) this.open(true); }); // a page that is only put aside may come back and goes on then
   }
+  /** See OPEN. (While a page is being left the browser may no longer know how one points at things: so it goes without that question.) */
+  private open(on: boolean): void { note(OPEN, on && this.auto && !this.gone && touch() ? { gpu: this.gpu, tier: this.tier, at: Date.now() } : null, 'sessionStorage'); }
+  /** The graphics system has been taken from the page: it is to begin one quality lighter. False: there is none, or the visitor has chosen this one himself. */
+  private lighten(): boolean { const n = DOWN[this.tier]; if (!this.auto || !n) return false; rememberTier(this.gpu, n, true, n); return true; }
   add<T extends GameSystem>(s: T): T { this.systems.push(s); return s; }
   onFrame(fn: (dt: number) => void): void { this.hooks.push(fn); }
   /** One of the first pictures took so many ms, with everything that the graphics card had to do for it: a device that needs so long will not get anywhere. */
@@ -74,17 +85,26 @@ export class Engine {
   get tier(): QualityTier { return this.ctx.quality.tier; }
 
   setTier(t: QualityTier | 'auto'): void {
-    this.auto = t === 'auto'; const q = QUALITY[t === 'auto' ? firstTier(this.gpu) : t]; if (q.tier === this.ctx.quality.tier) return; void this.change(q.tier);
+    this.auto = t === 'auto'; const to = t === 'auto' ? firstTier(this.gpu) : t; if (to !== this.tier) void this.change(to); else this.open(!document.hidden);
   }
   /** Makes programs and textures ready in portions while nothing is drawn; game.ts sets it. Without it the first picture of another quality makes the page stand still, a cheap phone for ten seconds. */
   prepare: (() => Promise<void>) | null = null; private changing: QualityTier | null = null;
-  /** To another quality. The last picture stays until the first new one is ready; the page goes on listening. The last wish counts. */
-  async change(t: QualityTier): Promise<void> {
-    if (this.changing) { this.changing = t; return; } const run = this.running; this.changing = t; this.events.emit('quality:busy', { on: true });
-    try { if (this.prepare) this.stop(); for (let now: QualityTier | null = null; now !== this.changing; ) { now = this.changing; this.apply(now); await this.prepare?.(); } } finally { this.changing = null; if (run) this.start(); this.probe.forget(); this.gov.reset(this.gov.scale, this.ctx.quality.maxScale); this.events.emit('quality:busy', { on: false }); }
+  /**
+   * The last picture, as a still in front of the canvas. While another quality is made ready the canvas gets another size, which clears it, and is drawn on for practice; Safari would show nothing at all for as long as that takes.
+   * Returns how to take it away again: it fades, because the new picture is not quite the same.
+   */
+  private still(): () => void {
+    const c = this.renderer.domElement, s = document.createElement('canvas'), x = this.running && !document.hidden ? s.getContext('2d') : null, { paused } = this; if (!x) return () => undefined;
+    const k = Math.min(1, Math.sqrt(4e6 / (c.width * c.height))); s.width = Math.round(c.width * k); s.height = Math.round(c.height * k); try { this.paused = false; if (!this.fresh) this.draw(); x.drawImage(c, 0, 0, s.width, s.height); /* in one go: a moment later the canvas may be empty */ } catch { return () => undefined; } finally { this.paused = paused; }
+    s.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;pointer-events:none;transition:opacity .25s'; c.after(s); return () => { requestAnimationFrame(() => requestAnimationFrame(() => { s.style.opacity = '0'; setTimeout(() => { s.remove(); s.width = s.height = 0; /* Safari keeps the memory of a canvas for a while */ }, 300); })); };
+  }
+  /** To another quality. The last picture stays until the first new one is ready; the page goes on listening. The last wish counts. `seen`: false while something else stands in front of the campus. */
+  async change(t: QualityTier, seen = true): Promise<void> {
+    if (this.changing) { this.changing = t; return; } const run = this.running, away = seen ? this.still() : null; this.changing = t; this.events.emit('quality:busy', { on: true });
+    try { if (this.prepare) this.stop(); for (let now: QualityTier | null = null; now !== this.changing; ) { now = this.changing; this.apply(now); await this.prepare?.(); } } finally { this.changing = null; if (run) this.start(); this.probe.forget(); this.gov.reset(this.gov.scale, this.ctx.quality.maxScale); this.events.emit('quality:busy', { on: false }); away?.(); }
   }
   private apply(t: QualityTier): void {
-    Object.assign(this.ctx.quality, structuredClone(QUALITY[t])); const q = this.ctx.quality; this.shadows.setQuality(q); this.post.setQuality(q); this.gov.reset(q.maxScale); this.resize();
+    Object.assign(this.ctx.quality, quality(t)); const q = this.ctx.quality; this.open(!document.hidden); this.shadows.setQuality(q); this.post.setQuality(q); this.gov.reset(q.maxScale); this.resize();
     for (const s of this.systems) s.setQuality?.(q); this.events.emit('quality:changed', q); this.shadows.invalidate();
   }
   /** Shortest time between two pictures on this screen, ms. */ private turn = 0; /** A lighter quality has not made the late pictures come earlier: it is not the campus that holds them up. */ private deaf = false;
@@ -94,7 +114,7 @@ export class Engine {
     if (run) this.start(); t.sort((a, b) => a - b); return t.length > 3 ? Math.min(50, t[t.length >> 1]) : 0;
   }
   /**
-   * Called when the campus is drawn but nobody sees it yet: finds the quality and the size of the picture with which this very device shows sixty pictures a second, so that nothing has to change under the eyes of the visitor. What
+   * Called when the campus is drawn but nobody sees it yet: finds the richest quality and the size of the picture with which this very device still moves well, so that nothing has to change under the eyes of the visitor. What
    * the speed test before has guessed is only the beginning. A frame is timed at two sizes: that tells what depends on the size and what does not. `seen` waits for so many pictures.
    * `stop`: there is something better to show than a campus that stumbles (src/main.ts). Then this ends, `hopeless`, as soon as it is clear that not even the lightest quality would do: seen twice, or at once where three times the speed would not be enough.
    */
@@ -114,11 +134,12 @@ export class Engine {
         if (!poor || again) { to = poor ? (lower(fit, q.tier) ? fit : DOWN[q.tier] ?? q.tier) : best(p, w, h, 0.82); break; } // a richer one has to promise a little more: it is measured at one place only
         const c = await at(hi), d = await at(lo); if (c.gpu && d.gpu) { a = { gpu: Math.min(a.gpu, c.gpu), cpu: Math.min(a.cpu, c.cpu) }; b = { gpu: Math.min(b.gpu, d.gpu), cpu: Math.min(b.cpu, d.cpu) }; } // before anything is taken away from the visitor: was the device only busy just now?
       }
+      const most = memory(this.gpu)?.most; if (!poor && most && lower(most, to)) to = most;
       probe.eager = probe.hard = false; this.gov.reset(Math.round(s * 50) / 50, hi); this.post.scale = this.gov.scale; if (!this.auto || (!poor && (single || !lower(q.tier, to)))) return;
       // Something richer would hold. Up to ENOUGH that is worth the wait; beyond it the next visit begins with it, unless it has been too much here before.
       if (!poor && !lower(q.tier, ENOUGH)) { if (!memory(this.gpu)?.top) rememberTier(this.gpu, to); return; } if (!poor && lower(ENOUGH, to)) to = ENOUGH;
-      if (known.has(to)) { if (!poor || to === q.tier || known.get(to) === null) return; const scale = known.get(to)!; rememberTier(this.gpu, to, true); await this.change(to); this.gov.reset(scale, this.ctx.quality.maxScale); this.post.scale = scale; return; } // it has been here before, and that was better
-      rememberTier(this.gpu, to, poor); await this.change(to); await seen(12);
+      if (known.has(to)) { if (!poor || to === q.tier || known.get(to) === null) return; const scale = known.get(to)!; rememberTier(this.gpu, to, true); await this.change(to, false); this.gov.reset(scale, this.ctx.quality.maxScale); this.post.scale = scale; return; } // it has been here before, and that was better
+      rememberTier(this.gpu, to, poor); await this.change(to, false); await seen(12);
     }
   }
   resize(): void {
@@ -132,14 +153,14 @@ export class Engine {
   stop(): void { this.running = false; this.renderer.setAnimationLoop(null); }
   private gone = false;
   /** He leaves for good. Firefox would keep what lies on the graphics card, and with every reload another gigabyte, until it breaks down: so the page gives it back at once. */
-  private leave(): void { this.gone = true; this.stop(); this.renderer.forceContextLoss(); }
+  private leave(): void { this.gone = true; this.open(false); this.stop(); this.renderer.forceContextLoss(); }
 
   /** One part that fails must not stop the campus: it is reported once, and everything else goes on. */
   private fault(who: unknown, name: string, e: unknown): void { const n = (this.faults.get(who) ?? 0) + 1; this.faults.set(who, n); if (n === 1) { console.error(`${name} failed`, e); if (typeof reportError === 'function') reportError(e); } }
 
   private frame(t: number): void {
     if (this.paused) { this.last = 0; return; } // an opaque page covers the view: leave the machine alone
-    if (this.capped && this.last && t - this.last < SHORTEST && this.tier !== 'ultra') return;
+    if (this.capped && this.last && t - this.last < SHORTEST && (this.tier !== 'ultra' || !this.ctx.quality.msaa)) return;
     const raw = this.last ? Math.max(0, t - this.last) / 1000 : 1 / 60; this.last = t; const dt = Math.min(raw, 1 / 12), c = this.ctx; c.time.now = t / 1000; c.time.dt = dt; c.time.frame++; G.uEmTime.value = (G.uEmTime.value + dt) % 3600; if (raw < 0.5) this.fpsEma += (1 / Math.max(raw, 1e-3) - this.fpsEma) * 0.06;
     this.probe.begin();
     for (const s of this.systems) try { s.update(dt); } catch (e) { this.fault(s, s.name, e); }
@@ -149,7 +170,7 @@ export class Engine {
     if (this.frozenScale === null && !document.hidden) {
       const q = c.quality, s = this.gov.sample(raw, this.probe.lastGpuMs, this.probe.lastCpuMs, q, this.turn, this.probe.exact); if (s !== null) this.post.scale = s;
       // The picture stands still while another quality is made ready, so it has to be worth it.
-      if (this.auto && this.gov.strained >= (this.probe.exact ? 4 : device.speed?.single ? 24 : 9)) { const n = DOWN[q.tier], { odd, wall } = this.gov; this.gov.strained = 0; if (n && !(odd && this.deaf)) { rememberTier(this.gpu, n, true); void this.change(n).then(() => { if (odd) setTimeout(() => { this.deaf = this.gov.wall > wall * 0.9; }, 6000); }); } }
+      if (this.auto && this.gov.strained >= (this.probe.exact ? 4 : device.speed?.single ? 24 : 9)) { const n = DOWN[q.tier], { odd, wall } = this.gov; this.gov.strained = 0; if (n && !(odd && this.deaf)) { rememberTier(this.gpu, n, true); this.fresh = true; const done = this.change(n); this.fresh = false; void done.then(() => { if (odd) setTimeout(() => { this.deaf = this.gov.wall > wall * 0.9; }, 6000); }); } }
     }
   }
   /**
@@ -161,8 +182,11 @@ export class Engine {
     try { root.children = [...lights, ...things]; scene.matrixWorldAutoUpdate = false; maps.render = () => {}; rehearsal.on = true; for (const o of things) { o.visible = true; o.frustumCulled = false; } post.render(1 / 60); }
     finally { rehearsal.on = false; maps.render = render; scene.matrixWorldAutoUpdate = true; root.children = children; things.forEach((o, i) => { [o.visible, o.frustumCulled] = was[i]; }); post.reset(); }
   }
+  /** A picture now, however short a time ago the last one was drawn. */
+  private draw(): void { const { capped } = this; this.capped = false; try { this.frame(performance.now()); } finally { this.capped = capped; } }
+  /** The canvas holds the picture that has just been drawn. */ private fresh = false;
   /** One frame outside the loop, for warming up behind the loading screen. */
-  renderOnce(): void { const run = this.running; if (run) return; this.frame(performance.now()); }
+  renderOnce(): void { if (!this.running) this.draw(); }
   /** PNG of the next frame at screen resolution, without the interface. */
   capture(): Promise<Blob> { return new Promise((ok, no) => this.after.push(() => this.renderer.domElement.toBlob((b) => (b ? ok(b) : no(new Error('capture failed'))), 'image/png'))); }
 }

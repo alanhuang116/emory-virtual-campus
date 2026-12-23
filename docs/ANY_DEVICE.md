@@ -8,12 +8,16 @@ device; what changes is how much of it is computed while one walks and how much 
 | Class | Examples | What runs |
 |---|---|---|
 | No WebGL 2 or no WebAssembly, or hopelessly slow | very old PC, remote desktop, blocked graphics driver, phone of 2015 | **the campus in pictures**: views computed in advance with the full lighting, one steps from place to place; the first after 2 s |
-| `mini` | cheap phones of 2018 to 2021, whatever has 2 GB of memory | the living campus, smallest version |
-| `low` | ordinary phones and tablets, laptops of 2013 to 2018 (Intel HD/UHD 600), Chromebooks | the living campus |
-| `medium` | **ordinary laptops** (UHD 700, Iris Xe, Radeon 680M, Apple M1/M2), new phones | the living campus: real lawn, 140 people, soft shadows, light between things |
-| `high`, `ultra` | graphics card, Apple Pro/Max | everything |
+| `mini` | phones slower than those of the next line, whatever has 2 GB of memory | the living campus, smallest version |
+| `low` | cheap phones (Galaxy A13, Moto E) | the living campus |
+| `medium` | ordinary phones (iPhone 11, Galaxy A52), laptops of 2013 to 2018 (Intel HD/UHD 600), Chromebooks | the living campus: real lawn, 140 people, soft shadows, light between things |
+| `high` | **ordinary laptops** (UHD 700, Iris Xe with slow memory), **new phones** (iPhone 15, Galaxy S23), tablets | everything: denser lawn, 240 people, clouds with depth; without a graphics card in its light make (below) |
+| `ultra` | new laptops (Apple M1 and later, Iris Xe, Radeon 680M): light make. Every graphics card: in full | everything at its finest, 320 people; a strong card draws two pixels for every point of an ordinary screen |
 
-**Sixty pictures a second for everybody** is the aim, also on the weakest phone; detail gives way first. Every class sees the same first thing: a view of the starting place that was **computed in advance** and can be looked around in after
+**The richest campus that still moves well** is the aim, and that is what everybody gets who changes nothing. Until 22 December 2026 sixty pictures a second came before everything else; since then the page begins one or two qualities higher, on phones as on
+computers, and a device without a graphics card may take a little longer for it: 30 to 60 pictures a second, evenly, in place of 60. With a graphics card it stays at 60. Whoever likes it smoother presses "Smoother" in the settings.
+
+Every class sees the same first thing: a view of the starting place that was **computed in advance** and can be looked around in after
 one or two seconds; one can even go on from there, picture by picture. The living campus is built behind it and takes over at the same spot, in the same light, without a cut.
 
 ## How the page chooses
@@ -21,19 +25,25 @@ one or two seconds; one can even go on from there, picture by picture. The livin
 Everything is in `src/core/quality.ts` and `src/core/engine.ts`.
 
 1. **Before loading**, `bench.ts` times a small piece of work on the card and on the processor (0.2 s): so many times slower than the development machine. With `COST`, what a busy frame of every quality takes there, and the real number of
-   pixels of this screen, `best()` takes **the quality that looks most like the real place while 60 pictures a second hold**. A richer campus in a softer picture beats a poorer one in a crisp picture, up to a point: `medium` with half
-   of the pixels along a side looks more real than `low` with all of them (the picture chain builds the full picture from several frames), `high` with 70 % does not beat a full `medium` (`GIVE`). Little memory or a touch screen set an upper limit (`highest()`). `high` and `ultra` need 1.4 times the speed (`SPARE`): the test is not better than that, and the programs of a second quality cost a first visitor 2 to 17 s.
+   pixels of this screen, `best()` takes **the quality that looks most like the real place while the picture still moves well**. That is `budget()`: 60 pictures a second as long as the picture is crisp, and fewer the smaller it is drawn, down to `targetFps` (28 at
+   `medium`, 36 at `high`, 44 at `ultra`). A richer campus in a softer picture beats a poorer one in a crisp picture, up to a point (`GIVE`, judged by eye): with about half of the pixels along a side the richer one still looks more real, because the picture chain
+   builds the full picture from several frames. Little memory sets an upper limit (`highest()`): 2 GB `mini`, 4 GB `high`, or `medium` for a slow one; so does a visitor who has told the browser to save data (`low`); `ultra` on a phone or tablet only where it is as fast as a good laptop. `ultra` needs 1.25 times the speed
+   (`SPARE`): the test is not better than that, and the programs of a second quality cost a first visitor 2 to 17 s.
+   **The light make** (`LIGHT`): whatever has no graphics card of its own gets `high` and `ultra` with the same trees, people and light, but without four samples for a pixel and with shadow maps of half the width. That saves three tenths of a frame, and hardly
+   anything is to be seen of it. **A strong graphics card** (about a GeForce RTX 3060 and up) on a screen with one pixel for a point draws `ultra` 1.5 to 2 times as large as it is shown (`minDpr`): paving, window bars and leaves stay clear while one runs.
 2. **Behind the start picture**, `engine.settle()` times real frames of the campus at two sizes of the picture. That tells what depends on the number of pixels and what does not. It then sets quality and size once, before anybody sees the campus.
-   Too rich a quality is changed at once. A richer one that would hold is made at once only up to `medium` (`ENOUGH`); beyond that the next visit begins with it, unless this device has come down from it within the last week (`campus.auto` in localStorage).
+   Too rich a quality is changed at once. A richer one that would hold is made at once only up to `high` (`ENOUGH`); beyond that the next visit begins with it, unless this device has come down from it within the last week (`campus.auto.2` in localStorage).
    It also learns how often this browser draws at all: 30 times a second when a phone saves its battery. Firefox and Safari do not time the graphics card; there the page waits for each of these frames instead (`PerfProbe.hard`).
 3. **While one walks**, the governor moves the size of the picture in small steps, never the content. Down to three quarters of the size it holds 60 pictures; below that, detail and frame rate give way together, down to `targetFps` at the smallest size.
-   Only when even that does not help for some seconds, or the script is too slow, a lighter quality is made ready while the last picture stays. That takes 2 to 10 seconds in which nobody can walk, so it must be worth it: in browsers that do
+   Only when even that does not help for some seconds, or the script is too slow, a lighter quality is made ready while the last picture stays (as a still in front of the canvas, `still()`: the canvas is cleared and drawn on for practice). That takes 2 to 10 seconds in which nobody can walk, so it must be worth it: in browsers that do
    not time the card the measured time is only a hint (much too long while anything else is busy), pictures that come in time overrule it, and the change needs three times as much patience. Firefox on Windows makes its programs one after
-   the other, so it starts with `medium` at most (12 to 15 s; the finer programs of the buildings are left out there) and practically never changes by itself.
+   the other (12 to 15 s until the campus stands; the finer programs of the buildings are left out there), so beyond `medium` it needs 1.4 times the speed, and it practically never changes by itself.
 4. The visitor can choose a quality in the settings; then only the size of the picture follows the device.
 5. **A device on which even `mini` would stumble stays with the pictures.** Mostly step 1 knows that beforehand. Where the test was wrong, the first four pictures of the campus tell (`Game.warm`, `crawls()`), or step 2 (`hopeless()`): then the living campus
    does not take over, the visitor goes on in pictures where he is, and for a week every visit on this device begins with them. The same when the graphics system is lost while the campus is being built, or for the third time within five minutes later on.
    A link on the opening page of the pictures and the settings lead to the living campus all the same; whoever has chosen that is never sent back.
+6. **A phone or tablet that has not got the memory** says nothing: it closes the page, and the browser loads it again in the same tab. So a note lies in the store of that tab (`campus.open`) as long as the campus is to be seen, and goes when the visitor leaves,
+   reloads or looks at something else. A page that finds it begins one quality lighter, and for a week no richer one is tried on this device, however fast it is (`most`). The same when the phone takes the graphics system from the page while he is looking at it.
 
 ## Budgets
 
@@ -42,15 +52,16 @@ phone 90 times, an Iris Xe 20 to 45 times. Script times are those of the develop
 
 | Whole picture | `mini` | `low` | `medium` | `high` | `ultra` |
 |---|---|---|---|---|---|
-| graphics, ms, December 2026 | 0.071 + 0.062 + 0.015 | 0.110 + 0.054 + 0.044 | 0.25 + 0.083 + 0.055 | 0.44 + 0.17 + 0.07 | 0.80 + 0.23 + 0.06 |
+| graphics, ms, December 2026 | 0.071 + 0.062 + 0.015 | 0.110 + 0.054 + 0.044 | 0.25 + 0.083 + 0.055 | 0.46 + 0.13 + 0.09 | 0.86 + 0.14 + 0.10 |
+| in the light make | | | | 0.35 + 0.105 + 0.056 | 0.65 + 0.116 + 0.064 |
 | limit for the fixed part | **0.09** | 0.13 | 0.3 | 0.5 | 1 |
-| pixels shown at most | 0.8 million | 1.1 | 2.4 | 3.8 | 8.4 |
+| pixels shown at most | 0.8 million | 1.1 | 2.4 | 3.8, light 3 | 8.4, light 4.5 |
 | script of a frame, ms | **≤ 2** | ≤ 2.7 | ≤ 4 | ≤ 4.5 | ≤ 5 |
 | draws, with multi-draw / without (Firefox, some phones) | ≤ 32 / 90 | ≤ 50 / 200 | ≤ 75 / 350 | | |
 | triangles, shadow maps included | **≤ 300,000** | ≤ 600,000 | ≤ 1,300,000 | | |
 | WebGL calls of a frame (`calls.mjs`) | ≤ 500 | ≤ 750 | ≤ 1,200 | | |
-| memory on the graphics card (`memory.mjs --dist`) | **≤ 130 MB** | ≤ 220 MB | ≤ 420 MB | | |
-| memory of the page's process (`footprint.mjs`) | **≤ 400 MB** | ≤ 550 MB | ≤ 750 MB | | |
+| memory on the graphics card (`memory.mjs --dist`) | **≤ 130 MB** | ≤ 220 MB | ≤ 430 MB | light ≤ 620 MB | |
+| memory of the page's process (`footprint.mjs`) | **≤ 400 MB** | ≤ 550 MB | ≤ 750 MB | ≤ 750 MB | ≤ 750 MB |
 | download before the first living picture | **≤ 11 MB** | ≤ 18 MB | ≤ 26 MB | | |
 | programs | ≤ 45 | ≤ 70 | ≤ 85 | | |
 
@@ -79,7 +90,7 @@ The last thing to go is what makes the place recognisable: buildings, paths, big
 
 ## What every phone can do
 
-`tools/limits.mjs` checks these. They hold for **all** tiers, because a new phone may run `medium`.
+`tools/limits.mjs` checks these. They hold for **all** tiers, because a new phone runs `high`, and the fastest `ultra`.
 
 * WebGL 2 can be relied on. Nothing beyond it can: `WEBGL_multi_draw`, 32-bit float with smooth sampling, anisotropy, timer queries, parallel compiling, S3TC and BPTC may all be missing
   (KTX2 files are turned into ASTC or ETC2 there; **no texture may exist only as S3TC/BPTC**).
@@ -90,7 +101,8 @@ The last thing to go is what makes the place recognisable: buildings, paths, big
 * No `readPixels`, no waiting for the graphics card while somebody walks.
 * While the campus is being built, work goes to the card in portions, with a mark (`fenceSync`) behind each: the next portion follows when the last but two is done (`Portions` in `src/core/pace.ts`). **A mark behind mere uploads or
   compiling is reported after 250 ms in Chrome and never in Firefox and Safari** as long as this canvas draws nothing. One point drawn into a small unseen framebuffer in front of the mark, and all of them report it within 5 to 15 ms.
-  That alone took the start in WebKit from 33 to 19 s and a change of quality from 40 to 6 s. Whoever needs a mark takes `Portions`.
+  That alone took the start in WebKit from 33 to 19 s and a change of quality from 40 to 6 s. WebKit on Windows now and then keeps the last marks to itself until something more is drawn behind them; a change of quality while
+  somebody plays then stood for half a minute, until the time was up. So whoever waits draws another point whenever nothing has been reported for 50 ms: 1 to 2.5 s. Whoever needs a mark takes `Portions`.
 * Between Windows and the card stands Direct3D: numbers without normalising in attributes that a program reads as `float` make it compile the program a second time at the first picture (use `uvec4` with `gpuType = THREE.IntType`, or normalise).
 * A phone may take the graphics context away (switching apps). The page then offers to go on; nothing may throw in between.
 
@@ -127,15 +139,15 @@ A page that only goes into the browser's store for "back" (`persisted`) keeps ev
 
 | | |
 |---|---|
-| `node tools/laptop.mjs --machine phone-weak,phone,phone-new,tablet,laptop-old,laptop,laptop-new,desktop --dist DIR` | plays on an imitation of a device: steps of the start, what quality the page chooses, how smooth it runs, every long frame with its cause; `--trace 12` also what the browser did |
+| `node tools/laptop.mjs --machine phone-weak,phone,phone-new,tablet,laptop-old,laptop,laptop-new,desktop --dist DIR` | plays on an imitation of a device: steps of the start, what quality the page chooses, how smooth it runs, every long frame with its cause; `--trace 12` also what the browser did. Slow graphics units are not equally slow in everything: `--still 0.6` (as it is) makes the part of a frame that does not depend on the number of pixels 0.6 times as slow as the rest, `--still 1` is the worst case |
 | `node tools/visit.mjs` (through `browsers.mjs`, `safari.mjs`) | one visit, the same for every browser: start, walk, run, jump, places, rain, snow, night, another quality, map |
 | `node tools/browsers.mjs chromium firefox webkit --dist DIR [--size 390x844@3 --touch] [--query auto] [--short] [--driver DIR]` | the visit in other browsers, also old ones |
 | `node tools/devices.mjs --dist DIR` | 34 visitors with their screens, languages and ways of steering, with pictures |
 | `node tools/flaky.mjs` | bad lines and missing files: every part of the campus may fail without stopping the rest, and program and style sheet of the beginning may break off twice each |
 | `node tools/again.mjs --dist DIR` | a second visit, the way to the film and back, and a visit without a connection |
 | `node tools/views/render.mjs` | takes all pictures of "the campus in pictures" again: the start and the net of places; before every release, about twelve minutes with five pages of a browser (2 GB each on the graphics card); `--only start` for the first one alone, `--only cox-hall,w012` for single places. `--most 77` is the room in MB for all of them: what is left goes into finer pictures for large screens. At the end it lays all places out on sheets in `.cache/views/sheets` (`node tools/views/sheets.mjs`): look at them before a release, the spots are chosen by rules |
-| `node tools/views/check.mjs [start,early,…] --dist DIR` (or `--url https://…`, the published page) `[--browser firefox] [--driver DIR] [--mbit 1.6 --slow 6 --size 390x844@3]` | the picture at the start and the change to the living campus, the pictures as the whole visit (all ways into them: no WebGL, a weak device, a graphics system that is lost or draws nothing), a key held from the opening page until one walks on the living campus, the paces, finer pictures and sound on a quick line only, coming back after a reload, jumps over a slow line. The list of names is at the head of the file |
-| `node tools/tiers.mjs --dist DIR` | what every quality costs, for `COST` in `src/core/quality.ts` |
+| `node tools/views/check.mjs [start,early,…] --dist DIR` (or `--url https://…`, the published page) `[--browser firefox] [--driver DIR] [--mbit 1.6 --slow 6 --size 390x844@3]` | the picture at the start and the change to the living campus, the pictures as the whole visit (all ways into them: no WebGL, a weak device, a graphics system that is lost or draws nothing), a key held from the opening page until one walks on the living campus, the paces, finer pictures and sound on a quick line only, coming back after a reload, a phone that has closed the page (`killed`), another quality while one walks (`change`), jumps over a slow line. The list of names is at the head of the file |
+| `node tools/tiers.mjs --dist DIR [--query light]` | what every quality costs, for `COST` in `src/core/quality.ts`; with `--query light` the light make, for `LESS` |
 | `node tools/cost.mjs --quality mini --views quad,cox` | time, draws and triangles of every material, shadow maps apart |
 | `node tools/parts.mjs --dist A,B` | script time by part of the game, exact enough to compare two builds; half a minute |
 | `node tools/cpu.mjs --quality mini --size 390x844@3 --touch` | script time while running, by file and function |
@@ -150,12 +162,12 @@ No test makes a sound: somebody may sit beside the machine. Chrome is mute anywa
 
 Nothing here replaces a real phone. Graphics cards of phones draw in tiles, share their memory with the processor and grow hot; the limits above leave room for that.
 
-## What was really tried, 22 December 2026
+## What was really tried, 22 and 23 December 2026
 
 | Where | What | Result |
 |---|---|---|
 | Windows PC: Chrome 159, Firefox 162, WebKit 27 (Playwright) | the whole visit, every path of the campus walked, all pictures | good |
-| the same PC slowed down to phone, tablet, laptops of three ages (`laptop.mjs`) | start, quality chosen, 12 s of running | no stumbling after the start; an estimate, not a phone |
+| the same PC slowed down to phone, tablet, laptops of three ages (`laptop.mjs`) | start, quality chosen, 10 s of running, with the richer choice of 23 December | 32 to 60 pictures a second, table above; an estimate, not a phone |
 | the same PC: Chromium 98 and 109, Firefox 94 and 115, WebKit 15.4, 16.0, 16.4 and 17.0 | the short visit | good |
 | Safari on Macs with Intel processors (virtual, GitHub), macOS 15 and 26 | the whole visit; these machines have no graphics card, so in pictures | good |
 | **Safari on a Mac with an Apple processor** (virtual, GitHub), macOS 15 | the whole visit in the living campus: walk, run, jump, four places, rain, snow, night, two qualities, map | good, 45 to 60 pictures a second, 30 to 38 at `medium` |

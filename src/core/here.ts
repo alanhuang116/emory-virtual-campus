@@ -30,5 +30,5 @@ export function curtain(): { fade(seconds: number): Promise<void> } {
   return { fade: (s) => { document.documentElement.classList.remove('back'); el.style.pointerEvents = 'none'; el.style.transition = `opacity ${s}s linear`; el.style.opacity = '0'; return new Promise((f) => setTimeout(() => { el.remove(); f(); }, s * 1000 + 80)); } };
 }
 
-/** The graphics system has gone while somebody plays. True: the page may start again by itself, which it does at most twice in five minutes. */
-export function again(): boolean { const l = (read<number[]>(LOST) ?? []).filter((t) => Date.now() - t < 300e3); if (l.length > 1) return false; put(LOST, [...l, Date.now()]); return read<number[]>(LOST)?.length === l.length + 1; }
+/** The graphics system has gone. How many times it has within five minutes, this one counted, as long as the page may start again by itself: twice. After that, or where it cannot be noted, 0. */
+export function again(): number { const l = (read<number[]>(LOST) ?? []).filter((t) => Date.now() - t < 300e3), n = l.length + 1; if (n > 2) return 0; put(LOST, [...l, Date.now()]); return read<number[]>(LOST)?.length === n ? n : 0; }

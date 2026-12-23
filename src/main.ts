@@ -4,7 +4,7 @@ import { speed } from './core/bench.ts';
 import { again, curtain, forget, keep, type Here } from './core/here.ts';
 import { part } from './core/line.ts';
 import { keepOffline } from './core/offline.ts';
-import { device, fitTier } from './core/quality.ts';
+import { device, fitTier, touch } from './core/quality.ts';
 import type { QualityTier } from './core/types.ts';
 import type { UIHost } from './ui/host.ts';
 import { loadSettings, read, saveSettings, write } from './ui/store.ts';
@@ -47,9 +47,11 @@ const host: UIHost = {
   audio: { play: (s) => game?.audio?.play(s), setVolume: (b, v) => { asked.volume[b] = v; game?.audio?.setVolume(b, v); }, piece: () => game?.audio?.piece() ?? null },
 };
 
+let shown = 0; document.addEventListener('visibilitychange', () => { shown = performance.now(); });
 document.addEventListener('em:gpu-lost', (e) => { // the page starts again by itself and leads back to the same spot; the third time within five minutes it does so in pictures, which any device can draw
-  lost = true; if (!stands) { e.stopImmediatePropagation(); toPictures('lost'); return; } // while it is being built: this device has not got what it takes
-  if (!game || !remembers) return; e.stopImmediatePropagation(); const more = again(), go = (): void => { if (more) location.reload(); else toPictures('lost'); }; if (ui.started) { remember(game); curtain(); ui.leaving(); } setTimeout(() => { if (document.hidden) document.addEventListener('visibilitychange', go, { once: true }); else go(); }, 1000);
+  lost = true; const lighter = (e as CustomEvent<() => boolean>).detail; // a telephone takes it from a page that wants too much, and so does any device that does it twice: then a lighter quality comes next
+  if (!stands) { e.stopImmediatePropagation(); if (remembers && again() === 1 && lighter()) { noteView(); location.reload(); } else toPictures('lost'); return; } // while it is being built: this device has not got what it takes, unless a lighter quality does
+  if (!game || !remembers) return; e.stopImmediatePropagation(); const more = again(); if (more > 1 || (touch() && !document.hidden && performance.now() - shown > 3e3 /* not while he was looking at something else */)) lighter(); const go = (): void => { if (more) location.reload(); else toPictures('lost'); }; if (ui.started) { remember(game); curtain(); ui.leaving(); } setTimeout(() => { if (document.hidden) document.addEventListener('visibilitychange', go, { once: true }); else go(); }, 1000);
 });
 const ui = new UISystem(host); if (view) picture(view); else if (here) ui.early = (inside) => { if (!inside) home(); }; ui.mount(document.body); if (here) ui.resume();
 
@@ -109,10 +111,12 @@ async function takeOver(g: Game, usual: Light | null): Promise<void> {
 }
 
 // ---- the campus in pictures as the whole visit ----
+/** Before the campus stands: where he is among the pictures, for the page that comes next. */
+function noteView(): void { const v = view; if (v && ui.el.dataset.screen === 'look') keep({ x: v.pose.x, z: v.pose.z, yaw: v.pose.yaw, pitch: v.pose.pitch, hour: 10.5, day: 295, season: 'autumn', weather: 'partly', timeScale: 1, playing: true }, lost ? undefined : v.glimpse()); }
 /** The page starts again, in pictures: what the living campus holds of the memory has to go first. `why` when nobody has asked for it. */
 function toPictures(why?: Reason): void {
   const u = new URL(location.href), p = u.searchParams; p.delete('quality'); if (why || loadSettings().quality !== 'pictures') p.set('view', 'pictures'); else p.delete('view'); write('walk', false); if (why) try { sessionStorage.setItem('campus.why', why); } catch { /* then without a word about it */ }
-  if (remembers) { const v = view; if (game && stands) remember(game, !lost && why !== 'weak'); else if (v && ui.el.dataset.screen === 'look') keep({ x: v.pose.x, z: v.pose.z, yaw: v.pose.yaw, pitch: v.pose.pitch, hour: 10.5, day: 295, season: 'autumn', weather: 'partly', timeScale: 1, playing: true }, lost ? undefined : v.glimpse()); } history.replaceState(null, '', u); location.reload();
+  if (remembers) { if (game && stands) remember(game, !lost && why !== 'weak'); else noteView(); } history.replaceState(null, '', u); location.reload();
 }
 /** And from there to the living campus: he has asked for it, so it comes even if this device seems too weak. */
 function toCampus(tier: QualityTier | 'auto'): void { const s = loadSettings(), u = new URL(location.href); if (s.quality !== tier) saveSettings({ ...s, quality: tier }); write('walk', true); document.dispatchEvent(new Event('campus:leave')); u.searchParams.delete('view'); history.replaceState(null, '', u); location.reload(); }
@@ -128,12 +132,12 @@ async function pictures(reason: Reason): Promise<void> {
 
 async function run(): Promise<void> {
   await served; const asks = asksForPictures(); if (asks) { await pictures(asks).catch((e: unknown) => { console.error(e); ui.fail('network'); }); return; } const world = part(() => import('./game.ts')); world.catch(() => undefined); // the picture comes first, then three.js and the world
-  // While that is on its way: how fast is this device? The answer chooses the quality.
-  let no: Reason | null = null; if (asked.tier === 'auto') { device.speed = await speed(); if (!device.speed) no = 'webgl'; else if (spare() && (fitTier(device.speed).weak || Date.now() - read('slow', 0) < 7 * 864e5 /* it has been tried here */)) no = 'weak'; } else if (!view?.modern && !webgl2()) no = 'webgl'; if (typeof WebAssembly !== 'object') no = 'webgl'; // the pictures on walls and lawns are unpacked by such a program
+  // While that is on its way: how fast is this device? The answer chooses the quality, and the make of one that the visitor has chosen himself. (Tools name one in the address, and get it as it is, or with &light as weaker devices do.)
+  if (q.has('light')) device.light = q.get('light') !== '0'; let no: Reason | null = null; if (asked.tier === 'auto' || !q.has('quality')) { device.speed = await speed(); if (!device.speed) no = 'webgl'; else if (spare() && (fitTier(device.speed).weak || Date.now() - read('slow', 0) < 7 * 864e5 /* it has been tried here */)) no = 'weak'; } else if (!view?.modern && !webgl2()) no = 'webgl'; if (typeof WebAssembly !== 'object') no = 'webgl'; // the pictures on walls and lawns are unpacked by such a program
   if (no) { await pictures(no).catch((e: unknown) => { console.error(e); ui.fail('webgl'); }); return; }
   try {
     const { Game } = await world;
-    const g = await Game.start(app, asked.tier, { progress: (done, total) => ui.setProgress(done, total), skip: new Set((q.get('skip') ?? '').split(',')), at: here }); game = g; if (!here) g.begin(); const usual = here && await g.light(here);
+    const g = await Game.start(app, asked.tier, { progress: (done, total) => ui.setProgress(done, total), skip: new Set((q.get('skip') ?? '').split(',')), at: here }); game = g; if (q.has('test')) Object.assign(window, { __engine: g.engine }); if (!here) g.begin(); const usual = here && await g.light(here);
     performance.mark('campus: before interface'); await ui.init(g.engine.ctx); performance.mark('campus: interface'); host.play = await g.play(ui); performance.mark('campus: gameplay'); g.engine.add(ui); g.say = (who, line) => ui.say(who, line); const { input, player } = g.campus;
     input.onAction((a) => ui.action(a)); input.onLockLost(() => ui.lockLost()); input.sensitivity = asked.sensitivity; input.invertY = asked.invertY; player.baseFov = asked.fov; g.engine.onFrame(() => { player.calm = ui.reduced; });
     await g.warm(spare()); if (lost) return; if (g.engine.hopeless) throw new Error(SLOW); void g.loadAudio(asked.volume); await takeOver(g, usual); performance.mark('campus: ready'); watch(g); if (!q.has('test') || q.get('view') === 'auto') setTimeout(() => void bridge(g).catch(() => undefined), 4e3); if (!q.has('test') || q.has('keep')) setTimeout(() => void keepOffline(), 15e3); if (q.has('test')) Object.assign(window, { __game: g, __ui: ui, __speed: device.speed, __ready: true });

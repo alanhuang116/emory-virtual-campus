@@ -1,6 +1,10 @@
 import type { Speed } from './bench.ts';
 import type { QualitySettings, QualityTier } from './types.ts';
 
+/**
+ * `minScale` and `targetFps` belong together: as small as that may the picture become, and so many pictures a second are enough then. The more a quality adds to what the lighter one shows, the more it may take: the step to `medium`, with its lawn and its
+ * soft shade, is the greatest of all; `ultra` has to run nearly as smoothly as it can. The campus asks `quality()` below, never this table.
+ */
 export const QUALITY: Record<QualityTier, QualitySettings> = {
   mini: {
     tier: 'mini', minScale: 0.55, maxScale: 1, maxDpr: 2, pixels: 0.8e6, targetFps: 30, msaa: 0,
@@ -8,46 +12,70 @@ export const QUALITY: Record<QualityTier, QualitySettings> = {
     grass: { radius: 0, density: 0 }, trees: { lod0: 8, lod1: 26 }, crowd: { near: 3, total: 18 }, particles: 0.2, textureScale: 0.5,
   },
   low: {
-    tier: 'low', minScale: 0.5, maxScale: 1, maxDpr: 2, pixels: 1.1e6, targetFps: 40, msaa: 0,
+    tier: 'low', minScale: 0.5, maxScale: 1, maxDpr: 2, pixels: 1.1e6, targetFps: 30, msaa: 0,
     shadows: { cascades: 2, mapSize: 1024, taps: 1 }, ao: 'off', bloom: false, clouds: 'flat', groundTexels: 512, anisotropy: 2,
     grass: { radius: 0, density: 0 }, trees: { lod0: 14, lod1: 45 }, crowd: { near: 6, total: 40 }, particles: 0.35, textureScale: 0.5,
   },
   medium: {
-    tier: 'medium', minScale: 0.45, maxScale: 1, maxDpr: 2, pixels: 2.4e6 /* the whole screen of an ordinary laptop */, targetFps: 45, msaa: 0,
+    tier: 'medium', minScale: 0.45, maxScale: 1, maxDpr: 2, pixels: 2.4e6 /* the whole screen of an ordinary laptop */, targetFps: 28, msaa: 0,
     shadows: { cascades: 2, mapSize: 1024, taps: 5 }, ao: 'half', bloom: true, clouds: 'flat', groundTexels: 1024, anisotropy: 4,
     grass: { radius: 22, density: 0.5 }, trees: { lod0: 26, lod1: 75 }, crowd: { near: 12, total: 140 }, particles: 0.65, textureScale: 1,
   },
   high: {
-    tier: 'high', minScale: 0.65, maxScale: 1, maxDpr: 2, pixels: 3.8e6, targetFps: 50, msaa: 4,
+    tier: 'high', minScale: 0.5, maxScale: 1, maxDpr: 2, pixels: 3.8e6, targetFps: 36, msaa: 4,
     shadows: { cascades: 3, mapSize: 2048, taps: 5 }, ao: 'half', bloom: true, clouds: 'volumetric', groundTexels: 1024, anisotropy: 8,
     grass: { radius: 38, density: 1 }, trees: { lod0: 45, lod1: 130 }, crowd: { near: 24, total: 240 }, particles: 1, textureScale: 1,
   },
   ultra: {
-    tier: 'ultra', minScale: 0.75, maxScale: 1, maxDpr: 2, pixels: 8.4e6, targetFps: 60, msaa: 4,
+    tier: 'ultra', minScale: 0.55, maxScale: 1, maxDpr: 2, pixels: 8.4e6, targetFps: 44, msaa: 4,
     shadows: { cascades: 3, mapSize: 4096, taps: 9 }, ao: 'full', bloom: true, clouds: 'volumetric', groundTexels: 2048, anisotropy: 16,
     grass: { radius: 60, density: 1.6 }, trees: { lod0: 80, lod1: 220 }, crowd: { near: 40, total: 320 }, particles: 1.5, textureScale: 1,
   },
 };
 
+/**
+ * The richer qualities for whatever has no graphics card of its own, as most laptops and every telephone: the same lawn, trees, people and light, without what costs such a device much and nobody misses. The picture is put together from several
+ * frames, which smooths the edges already, so four samples for a pixel win little; and shadow maps of half the width are as fine as those of `medium`. That saves three tenths of a frame, and most of what they need more memory for. In return a very sharp
+ * screen may have more pixels: a new telephone draws them easily.
+ */
+const LIGHT: Partial<Record<QualityTier, Partial<QualitySettings>>> = {
+  high: { msaa: 0, maxDpr: 2.5, pixels: 3e6, shadows: { cascades: 3, mapSize: 1024, taps: 5 }, grass: { radius: 32, density: 0.85 } },
+  ultra: { msaa: 0, maxDpr: 3, pixels: 4.5e6, shadows: { cascades: 3, mapSize: 2048, taps: 5 } },
+};
+/** What src/main.ts has measured before the campus was loaded. `light`: for tools, whether the qualities come in their light make. */
+export const device: { speed: Speed | null; light?: boolean } = { speed: null };
+/** Telephones and tablets: nothing but fingers to point with. */
+export const touch = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+const light = (): boolean => device.light ?? (touch() || (!!device.speed && !(device.speed.gpu <= 12)));
+/** Pixels that a strong graphics card draws for a point of an ordinary screen, where there is nothing above `ultra` to give it: paving, window bars and leaves stay clear while one runs. A GeForce RTX 3060 is some four to seven times slower than the machine of the table. */
+const finer = (gpu: number): number => (light() ? 1 : gpu <= 4 ? 2 : gpu <= 8 ? 1.5 : 1);
+/** What a quality is on this device. Every pixel shown costs something, however few are drawn: a slow device shows fewer of them. */
+export function quality(t: QualityTier): QualitySettings {
+  const q: QualitySettings = { ...QUALITY[t], ...(light() ? LIGHT[t] : null) }, slower = device.speed?.gpu ?? NaN; if (slower > 60) q.pixels = Math.max(Math.min(q.pixels, 1.1e6), (q.pixels * 60) / slower);
+  q.minDpr = t === 'ultra' ? finer(slower) : 0; return q;
+}
+export const isTier = (t: string): t is QualityTier => t in QUALITY;
+
 const ORDER = ['mini', 'low', 'medium', 'high', 'ultra'] as const, FULL = 1000 / 60;
 /** What a busy frame takes on the machine of bench.ts, in ms: the graphics unit whatever the size of the picture, for every million pixels drawn, for every million shown; the script while running about. From tools/tiers.mjs, the script from tools/laptop.mjs; measure again when the campus grows or gets lighter. */
-const COST: Record<QualityTier, [fixed: number, drawn: number, shown: number, script: number]> = { mini: [0.076, 0.072, 0.017, 2], low: [0.115, 0.057, 0.044, 2.7], medium: [0.255, 0.084, 0.054, 3.6], high: [0.47, 0.155, 0.08, 4.3], ultra: [0.82, 0.22, 0.07, 4.6] };
+type Cost = [fixed: number, drawn: number, shown: number, script: number];
+const COST: Record<QualityTier, Cost> = { mini: [0.076, 0.072, 0.017, 2], low: [0.115, 0.057, 0.044, 2.7], medium: [0.255, 0.084, 0.054, 3.6], high: [0.47, 0.155, 0.08, 4.3], ultra: [0.82, 0.22, 0.07, 4.6] }, /** and in the light make */ LESS: Partial<Record<QualityTier, Cost>> = { high: [0.355, 0.105, 0.056, 4.3], ultra: [0.65, 0.116, 0.064, 4.6] };
 /** A card with a tenth of the speed in filling pixels has more than a tenth of it in everything else. */
 const FIXED = 0.6;
-/** At this share of the full size the picture is still crisp. Down to here sixty pictures a second are worth more than detail; below it both give way. */
+/** At this share of the full size the picture is still crisp. Down to here sixty pictures a second are worth more than fine edges; below it both give way. */
 export const CRISP = 0.75;
-/** So long may the script of a frame take, in ms, if the browser is to finish the rest of its work before the next one. */
-export const SCRIPT = 12;
+/** So long may the script of a frame take, in ms: with what the browser does besides, some forty pictures a second are left. */
+export const SCRIPT = 18;
 /** How long a frame may take while the picture is drawn at `scale`, in ms. */
 export function budget(q: QualitySettings, scale: number): number { return q.minScale < CRISP ? FULL + (1000 / q.targetFps - FULL) * Math.min(1, Math.max(0, (CRISP - scale) / (CRISP - q.minScale))) : FULL; }
 /** Pixels of the picture for every point of a screen of w × h points: a 4K panel must not quadruple the work. */
-export function ratio(q: QualitySettings, w: number, h: number): number { return Math.min(devicePixelRatio || 1, q.maxDpr, Math.sqrt(q.pixels / (w * h))); }
+export function ratio(q: QualitySettings, w: number, h: number): number { return Math.min(Math.max(devicePixelRatio || 1, q.minDpr ?? 0), q.maxDpr, Math.sqrt(q.pixels / (w * h))); }
 
 /** How many times slower than the machine of the table a device is: in what does not depend on the size of the picture, in what does, in script. */
 export interface Pace { fixed: number; drawn: number; script: number }
 /** What a frame of quality `t` takes a device, in ms. */
 export function cost(t: QualityTier, p: Pace, scale: number, w: number, h: number): { gpu: number; script: number } {
-  const [a, b, c, d] = COST[t], r = ratio(QUALITY[t], w, h), m = (w * h * r * r) / 1e6; return { gpu: p.fixed * (a + c * m) + p.drawn * b * m * scale * scale, script: p.script * d };
+  const [a, b, c, d] = (light() && LESS[t]) || COST[t], r = ratio(quality(t), w, h), m = (w * h * r * r) / 1e6; return { gpu: p.fixed * (a + c * m) + p.drawn * b * m * scale * scale, script: p.script * d };
 }
 /** The pace of a device, from what a frame of quality `t` takes it: `fixed` ms, and `drawn` ms more at the full size of the picture. */
 export function pace(t: QualityTier, fixed: number, drawn: number, script: number, w: number, h: number): Pace {
@@ -55,44 +83,44 @@ export function pace(t: QualityTier, fixed: number, drawn: number, script: numbe
 }
 /**
  * How soft the picture of a richer quality may be, against what the next lighter one would show, and still look more like the real place (both in pixels drawn for a point of the screen, along a side). Judged by eye, on a laptop and on a
- * telephone: people, lawn, windows and soft shadows tell more than fine edges do; from `medium` on there is less to win.
+ * telephone: people, lawn, windows and soft shadows tell more than fine edges do.
  */
-const GIVE: Record<QualityTier, number> = { mini: 0, low: 0.6, medium: 0.45, high: 0.8, ultra: 0.85 };
-/** At which share of its full size a frame of quality `t` takes a device `ms`; 0 if it takes longer at any size. */
-function reach(t: QualityTier, p: Pace, w: number, h: number, ms: number): number { const fixed = cost(t, p, 0, w, h).gpu; return ms <= fixed ? 0 : Math.min(QUALITY[t].maxScale, Math.sqrt((ms - fixed) / (cost(t, p, 1, w, h).gpu - fixed))); }
-/** The quality that looks most like the real place while sixty pictures a second hold; the lightest if none holds them. `share`: so much of the time it may use. */
+const GIVE: Record<QualityTier, number> = { mini: 0, low: 0.55, medium: 0.45, high: 0.5, ultra: 0.6 };
+/** The largest share of its full size at which a frame of quality `t` keeps within `share` of the time it may take; 0 if it does at none. */
+function reach(t: QualityTier, p: Pace, w: number, h: number, share: number): number { const q = quality(t), none = cost(t, p, 0, w, h).gpu, more = cost(t, p, 1, w, h).gpu - none; for (let s = q.maxScale; s >= q.minScale - 1e-6; s -= 0.02) if (none + more * s * s <= budget(q, s) * share) return s; return 0; }
+/** The quality that looks most like the real place while the picture still moves well (`budget`); the lightest if none does. `share`: so much of the time it may use. */
 export function best(p: Pace, w: number, h: number, share = 0.86): QualityTier {
-  const ms = FULL * share, sharp = (t: QualityTier): number => ratio(QUALITY[t], w, h) * Math.max(QUALITY[t].minScale, reach(t, p, w, h, ms)); let to: QualityTier = 'mini';
-  for (const t of ORDER.slice(1, ORDER.indexOf(highest()) + 1)) { if (reach(t, p, w, h, ms) < QUALITY[t].minScale || cost(t, p, 0, w, h).script > SCRIPT * Math.min(1, share * 1.1)) break; if (sharp(t) >= sharp(to) * GIVE[t]) to = t; }
+  const sharp = (t: QualityTier): number => ratio(quality(t), w, h) * Math.max(quality(t).minScale, reach(t, p, w, h, share)); let to: QualityTier = 'mini';
+  for (const t of ORDER.slice(1, ORDER.indexOf(highest()) + 1)) { if (!reach(t, p, w, h, share) || cost(t, p, 0, w, h).script > SCRIPT * Math.min(1, share * 1.1)) break; if (sharp(t) >= sharp(to) * GIVE[t]) to = t; }
   return to;
 }
 export const lower = (a: QualityTier, b: QualityTier): boolean => ORDER.indexOf(a) < ORDER.indexOf(b);
-/** The highest quality that is right for a device whatever its speed: one of little memory gets the page closed, one without a fan grows hot, and a browser that makes its programs one after the other would keep the visitor waiting for half a minute. */
+/**
+ * The highest quality that is right for a device whatever its speed: one of little memory gets the page closed, and one without a fan grows hot. What a browser calls 4 GB is anything from 3 to 6, and there the speed tells the newer ones;
+ * Safari and Firefox say nothing about it. Of the telephones only those have speed enough to spare for the finest that are as fast as a good laptop. Whoever has told his browser to save data does not get 12 MB more without being asked.
+ */
 export function highest(): QualityTier {
-  const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8; return memory <= 2 ? 'mini' : memory <= 3 ? 'low' : device.speed?.single || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) ? 'medium' : 'ultra';
+  const { deviceMemory: memory = 8, connection } = navigator as { deviceMemory?: number; connection?: { saveData?: boolean } }, slower = device.speed?.gpu ?? NaN; return memory <= 2 ? 'mini' : connection?.saveData ? 'low' : memory <= 4 ? (slower <= 45 ? 'high' : 'medium') : touch() && !(slower <= 16) ? 'high' : 'ultra';
 }
 /** Not even the lightest quality comes near its rate on a device of this pace: the campus in pictures is the better choice there. `times`: by so much more than it takes to say so. */
-export function hopeless(p: Pace, w: number, h: number, times = 1): boolean { const q = QUALITY.mini, c = cost('mini', p, q.minScale, w, h), ms = (1000 / q.targetFps) * times; return c.gpu > ms * 1.4 || c.script > ms * 1.2; }
+export function hopeless(p: Pace, w: number, h: number, times = 1): boolean { const q = quality('mini'), c = cost('mini', p, q.minScale, w, h), ms = (1000 / q.targetFps) * times; return c.gpu > ms * 1.4 || c.script > ms * 1.2; }
 /** The first pictures of the campus, in quality `t` at its full size, took `ms` each: does this device crawl? They are slower than all later ones, so only where even the lightest quality would take five times what it may. */
-export function crawls(t: QualityTier, ms: number, w: number, h: number): boolean { const one = { fixed: 1, drawn: 1, script: 1 }, q = QUALITY.mini; return (ms * cost('mini', one, q.minScale, w, h).gpu) / cost(t, one, QUALITY[t].maxScale, w, h).gpu > (5 * 1400) / q.targetFps; }
-/** Up to here a richer quality is worth a wait: with this one the campus looks real. */
-export const ENOUGH: QualityTier = 'medium';
-/** Beyond that a device has to have so much speed to spare: the test is no better than that, and to make the programs of a second quality because the first was too rich costs a first visitor two to seventeen seconds. */
-const SPARE = 1.4;
+export function crawls(t: QualityTier, ms: number, w: number, h: number): boolean { const one = { fixed: 1, drawn: 1, script: 1 }, q = quality('mini'); return (ms * cost('mini', one, q.minScale, w, h).gpu) / cost(t, one, quality(t).maxScale, w, h).gpu > (5 * 1400) / q.targetFps; }
+/** Up to here a richer quality is worth a wait. */
+export const ENOUGH: QualityTier = 'high';
+/** Beyond that a device has to have so much speed to spare: the test is no better than that, and to make the programs of a second quality because the first was too rich costs a first visitor two to seventeen seconds. In a browser that makes its programs one after the other (Firefox on Windows) that is half a minute, so there more is asked, and sooner. */
+const SPARE = 1.25, PATIENT = 1.4;
 /** The best quality for a device of this speed, and whether even the lightest is hopeless on it. The page is still loading while the speed is measured, so a device is often faster than it seems. */
 export function fitTier(s: Speed, w = innerWidth, h = innerHeight): { tier: QualityTier; weak: boolean } {
-  const at = (k: number): Pace => ({ fixed: s.gpu * FIXED * k, drawn: s.gpu * k, script: s.cpu * 0.75 * k }), t = best(at(1), w, h), sure = lower(ENOUGH, t) ? best(at(SPARE), w, h) : t; return { tier: lower(ENOUGH, t) && lower(sure, ENOUGH) ? ENOUGH : sure, weak: hopeless(at(1), w, h) };
+  const at = (k: number): Pace => ({ fixed: s.gpu * FIXED * k, drawn: s.gpu * k, script: s.cpu * 0.75 * k }), sure: QualityTier = s.single ? 'medium' : ENOUGH, t = best(at(1), w, h), safe = lower(sure, t) ? best(at(s.single ? PATIENT : SPARE), w, h) : t; return { tier: lower(sure, t) && lower(safe, sure) ? sure : safe, weak: hopeless(at(1), w, h) };
 }
-/** What src/main.ts has measured before the campus was loaded. */
-export const device: { speed: Speed | null } = { speed: null };
 
 /** First guess: from the measured speed, else from the name of the graphics card; the engine then corrects it from measured frame time. */
 export function guessTier(gpu: string, cores = navigator.hardwareConcurrency || 4): QualityTier {
   const s = device.speed; if (s && s.gpu > 0 && s.cpu > 0) return fitTier(s).tier;
   const g = gpu.toLowerCase(), t: QualityTier = /swiftshader|llvmpipe|basic render|softpipe/.test(g) ? 'mini'
-    : /rtx (30[6-9]|40[6-9]|50[6-9])0|rx (6[7-9]|7[7-9]|90)\d0|m[1-9] (max|ultra)/.test(g) ? 'ultra'
-    : /rtx|rx (5[5-9]|6|7)\d{2,3}|gtx 1[06][6-8]0|arc\(?t?m?\)? a[57]|m[1-9] pro|apple m[3-9]/.test(g) ? 'high'
-    : /iris|xe graphics|radeon\(?t?m?\)? (graphics|[678]\d0m)|vega (8|9|1\d)|arc|apple|gtx|mx[1-5]\d0|adreno.*(7|8|x1)/.test(g) ? 'medium'
-    : /hd graphics|uhd|mali|adreno|powervr/.test(g) || cores < 8 ? 'low' : 'medium';
+    : /rtx|rx (5[5-9]|6|7|90)\d{2,3}|gtx 1[06][6-8]0|arc\(?t?m?\)? a[57]|m[1-9] (pro|max|ultra)|apple m[3-9]/.test(g) ? 'ultra'
+    : /iris|xe graphics|radeon\(?t?m?\)? (graphics|[678]\d0m)|vega (8|9|1\d)|arc|apple|gtx|mx[1-5]\d0|adreno.*(7|8|x1)/.test(g) ? 'high'
+    : /hd graphics|powervr/.test(g) || cores < 4 ? 'low' : 'medium';
   return lower(highest(), t) ? highest() : t;
 }

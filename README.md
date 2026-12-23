@@ -52,10 +52,10 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 
 ## What it needs
 
-A browser. A phone, a tablet, a Chromebook, an old or a new laptop, a gaming computer: the page times the device and chooses the most lifelike picture with which it can still draw 60 frames a second. Nothing to install, no account.
+A browser. A phone, a tablet, a Chromebook, an old or a new laptop, a gaming computer: the page times the device and chooses the most lifelike picture that it can still move well: 60 frames a second with a graphics card, 30 to 60 without one. Nothing to install, no account.
 
 * **You see the campus at once.** The first view of the Quadrangle was computed in advance; look around in it while the living campus is built behind it and takes over at the same spot.
-* **It stays smooth.** While you walk, the page adjusts the size of the picture before anything stutters. You can also choose a quality yourself in the settings.
+* **It stays smooth.** While you walk, the page adjusts the size of the picture before anything stutters. If you like it smoother still, or finer, choose a quality yourself in the settings.
 * **Where 3D graphics are missing or hopelessly slow**, you get the campus in pictures: you step from place to place through views computed in advance.
 * **The first visit downloads** 16 to 36 MB before you can start, depending on the quality; the rest follows while you walk. After that the campus opens without downloading anything, even without a connection.
 
