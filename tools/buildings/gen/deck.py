@@ -433,7 +433,8 @@ def side(g, s, L, h, bay, mat, tint, cut, stairs, others):
             G = gr(u0, u1); gate = next((zd for a, e, zd in cut if a - .01 <= u0 and u1 <= e + .01), None); z1 = L[k0] - DOWN + .02 if gate is None else gate - .02
             zf = foot0(u0, u1)
             if z1 > zf + .05: p.quad((u0, .1, zf), (u1, .1, zf), (u1, .1, z1), (u0, .1, z1), mat, tint=tint, lod=FINE); p.collide_box(u0, u1, .1, .3, zf, z1); shut.append([u0, u1, zf, z1])
-            if gate is None and z1 > deep + .3: p.quad((u1, .27, deep), (u0, .27, deep), (u0, .27, z1), (u1, .27, z1), LIT, tint=tint, lod=FINE)
+            zi = z1 if gate is None else gate - .12 if gate > L[0] + .6 else deep  # below an entrance on a higher storey too: the storeys underneath look at this side of it, the ramp hides its upper edge
+            if zi > deep + .3: p.quad((u1, .27, deep), (u0, .27, deep), (u0, .27, zi), (u1, .27, zi), LIT, tint=tint, lod=FINE)
         for u0, u1 in block:  # below a stair that starts on higher ground outside, the wall of the storeys underneath goes on
             u0, u1 = max(u0, 0.0), min(u1, s.L); z1 = float(gr(u0, u1).max()) - .02
             if z1 > L[0] + .6: p.quad((u1, .27, deep), (u0, .27, deep), (u0, .27, z1), (u1, .27, z1), LIT, tint=tint, lod=FINE); p.collide_box(u0, u1, .1, .3, foot0(u0, u1), z1)
@@ -457,6 +458,7 @@ def entrance(g, s, c, L, h, mat, tint, sign):
     way = [q for q in (((v - s.a) @ s.dir - u, -(v - s.a) @ s.out) for v in g.inside) if .3 < q[1] < run + .3 and abs(q[0]) < a + 3] if run else []; fl = [FLANK if way and min(q[0] for q in way) < .4 - a else 0, FLANK if way and max(q[0] for q in way) > a - .4 else 0]  # a footway leaves the ramp sideways: there it has a sloping flank instead of a wall
     with s.on(u, z) as p:
         if run: p.quad((-a, .05, 0), (a, .05, 0), (a, .05 + run, zl - z), (-a, .05 + run, zl - z), LIT, tint=100)
+        if run and not sum(fl): p.quad((-a, .05 + run, zl - z), (a, .05 + run, zl - z), (a, .22 + run, zl - z), (-a, .22 + run, zl - z), LIT, tint=100)  # the opening in the floor reaches that far
         for sx, e in ((-1, fl[0]), (1, fl[1])):
             if e: r_ = [(sx * a, .3, .25 / run * (zl - z)), (sx * (a + e), .3, zl - z), (sx * (a + e), .05 + run, zl - z), (sx * a, .05 + run, zl - z)]; r_ = r_ if sx > 0 else r_[::-1]; p.poly(r_, LIT, tint=100, lod=MID); p.collide_quad(*r_); p.poly([(sx * a, .3, 0), (sx * (a + e), .3, 0), (sx * (a + e), .3, zl - z), (sx * a, .3, .25 / run * (zl - z))][::-sx], mat, tint=tint, lod=MID); p.collide_box(*sorted((sx * a, sx * (a + e))), .2, .3, min(0, zl - z), max(0, zl - z))
         r = run or .8; p.collide_quad((-a, .0, 0), (a, .0, 0), (a, .05 + r, zl - z), (-a, .05 + r, zl - z)); p.collide_quad((-a, .05 + r, zl - z), (a, .05 + r, zl - z), (a, .6 + r, zl - z), (-a, .6 + r, zl - z))

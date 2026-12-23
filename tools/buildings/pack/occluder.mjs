@@ -11,3 +11,17 @@ export function occluder({ pos, idx }, angle = 0) {
   }
   if (!best || best.L - y0 < 2.5) return []; const cu = u0 + ((best.i0 + best.i1) / 2) * st, cv = v0 + ((best.j0 + best.j1) / 2) * st; return [cu * ca - cv * sa, -(cu * sa + cv * ca), ((best.i1 - best.i0) / 2) * st, ((best.j1 - best.j0) / 2) * st, a, y0, best.L - 0.2].map((x) => Math.round(x * 1000) / 1000);
 }
+
+/** Buildings with a way through or under them, a gallery or an open railing: found by tools/shades.mjs, which looks for what is missing behind such a box. */
+const THROUGH = new Set(['cannon-chapel', 'waterhub-north-footbridge', 'g-51290850']);
+
+/** Can one look into the box after all? Then it hides nothing. A parking deck has its floors, pillars and ramps in there; a house of which only the outside was made has next to nothing. pos, idx = the finest level. */
+export function open([ox, oz, hu, hv, a, low, top], pos, idx, slug) {
+  if (ox === undefined || THROUGH.has(slug)) return true; const c = Math.cos(a), s = Math.sin(a), m = 0.35, p = [0, 0, 0], e = [0, 0, 0], f = [0, 0, 0]; let area = 0;
+  for (let t = 0; t < idx.length; t += 3) {
+    for (let k = 0; k < 3; k++) { p[k] = pos[idx[t] * 3 + k]; e[k] = pos[idx[t + 1] * 3 + k] - p[k]; f[k] = pos[idx[t + 2] * 3 + k] - p[k]; }
+    const A = Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) / 2, n = Math.min(16, Math.ceil(Math.sqrt(A / 2)) || 1);   // a point for every two square metres
+    for (let i = 0; i < n; i++) for (let j = 0; j < 2 * i + 1; j++) { const odd = j % 2, q = (j >> 1) + (odd ? 2 / 3 : 1 / 3), r = i - (j >> 1) + (odd ? -1 / 3 : 1 / 3), x = p[0] + (e[0] * q + f[0] * r) / n - ox, y = p[1] + (e[1] * q + f[1] * r) / n, z = p[2] + (e[2] * q + f[2] * r) / n - oz; if (y > low + m && y < top - m && Math.abs(x * c - z * s) < hu - m && Math.abs(x * s + z * c) < hv - m) area += A / (n * n); }
+  }
+  return area > 6 * hu * hv;   // one and a half times its floor
+}

@@ -3,7 +3,7 @@ import { MeshoptEncoder } from 'meshoptimizer/encoder';
 import { double } from './backs.mjs';
 import { apart } from './layers.mjs';
 import { readNpz } from './npz.mjs';
-import { occluder } from './occluder.mjs';
+import { occluder, open } from './occluder.mjs';
 import { bars, code, panes, sash } from './sash.mjs';
 import { encodeSheets, sheets } from './sheets.mjs';
 
@@ -159,11 +159,11 @@ function one(z, L) {
 export function convert(file, F, U, ground, kindOf, move, backs) {
   const z = readNpz(file), meta = JSON.parse(z.meta), kind = kindOf(meta), shift = (p) => { if (move) for (let i = 0; i < p.length; i += 3) { const x = p[i], q = p[i + 2]; p[i] = x * move.c - q * move.s + move.x; p[i + 2] = x * move.s + q * move.c + move.z; p[i + 1] += move.y; } return p; };
   if (move) { meta.datum = (meta.datum ?? 0) + move.y; }
-  let frame = null; const soup = (k) => (z[`${k}_pos`] && z[`${k}_idx`] ? { pos: shift(Float32Array.from(z[`${k}_pos`].data)), idx: Uint32Array.from(z[`${k}_idx`].data) } : { pos: new Float32Array(0), idx: new Uint32Array(0) }), shadow = soup('shadow'); if (move) meta.angle = (meta.angle ?? 0) - (Math.atan2(move.s, move.c) * 180) / Math.PI; const occ = occluder(shadow, meta.angle ?? 0); let fine = null, free = null, doubled = null;
+  let frame = null; const soup = (k) => (z[`${k}_pos`] && z[`${k}_idx`] ? { pos: shift(Float32Array.from(z[`${k}_pos`].data)), idx: Uint32Array.from(z[`${k}_idx`].data) } : { pos: new Float32Array(0), idx: new Uint32Array(0) }), shadow = soup('shadow'); if (move) meta.angle = (meta.angle ?? 0) - (Math.atan2(move.s, move.c) * 180) / Math.PI; const occ = occluder(shadow, meta.angle ?? 0); let fine = null, free = null, doubled = null, airy = false;
   const levels = [0, 1, 2].map((L) => {
     if (!z[`pos${L}`]) return null; const plain = one(z, L); if (L < 2) for (let k = 0, elsewhere = new Set([F.CLEAR, ...F.WATER]); k < 2 && apart(plain, elsewhere).pairs; k++);   // faces in one plane; the second time for what the first one brought together
     const twin = L === 0 && backs?.length ? double(plain, backs) : null, own = twin ?? plain, pos = shift(own.pos), { nrm, uv, em, all } = own, n = pos.length / 3; if (move) for (let i = 0; i < nrm.length; i += 3) { const x = nrm[i], q = nrm[i + 2]; nrm[i] = x * move.c - q * move.s; nrm[i + 2] = x * move.s + q * move.c; }
-    const fr = (frame ??= frameOf(meta, pos)), op = [], gl = [], wa = [], base = twin ? all.subarray(0, twin.first) : all, spot = twin ? new Int32Array(base.length / 3).fill(-1) : null, { drop, keep } = sheets(F, pos, em, base); if (keep.length) free ??= encodeSheets(F, { pos, nrm, em, all: base }, keep, fr);   // see-through panes leave all levels
+    const fr = (frame ??= frameOf(meta, pos)), op = [], gl = [], wa = [], base = twin ? all.subarray(0, twin.first) : all, spot = twin ? new Int32Array(base.length / 3).fill(-1) : null, { drop, keep } = sheets(F, pos, em, base); if (L === 0) airy = open(occ, pos, base, meta.slug); if (keep.length) free ??= encodeSheets(F, { pos, nrm, em, all: base }, keep, fr);   // see-through panes leave all levels
     for (let i = 0; i < base.length; i += 3) { const a = all[i], b = all[i + 1], c = all[i + 2]; if (a === b || b === c || a === c || drop.has(i)) continue; if (spot) spot[i / 3] = op.length / 3; if (L > 0 && em[a * 4] === F.WATER[1] && em[a * 4 + 1] + em[b * 4 + 1] + em[c * 4 + 1] < 300) continue; (F.GLASS.has(em[a * 4]) ? gl : L === 0 && F.WATER.includes(em[a * 4]) ? wa : op).push(a, b, c); }
     // turned copies (backs.mjs) go the same way as the originals, but apart from them: they are no walls, no second panes and no bars of windows
     const op2 = [], gl2 = [], of = []; if (twin) { twin.from.forEach((t, k) => { const i = twin.first + k * 3, m = em[all[i] * 4]; if (spot[t] < 0 || F.WATER.includes(m)) return; if (F.GLASS.has(m)) gl2.push(all[i], all[i + 1], all[i + 2]); else { op2.push(all[i], all[i + 1], all[i + 2]); of.push(spot[t]); } }); doubled = { faces: (op2.length + gl2.length) / 3, had: twin.had, moved: twin.moved }; }
@@ -200,6 +200,6 @@ export function convert(file, F, U, ground, kindOf, move, backs) {
     return out;
   });
   if (move) for (const k of ['doors', 'lights', 'seats', 'views']) for (const p of meta[k] ?? []) { const x = p.x; p.x = x * move.c - p.z * move.s + move.x; p.z = x * move.s + p.z * move.c + move.z; p.y += move.y; }
-  return { meta, kind, frame, occ, levels, panes: free, shadow, col: soup('col'), ...(doubled ? { backs: doubled } : {}) };
+  return { meta, kind, frame, occ: airy ? [] : occ, levels, panes: free, shadow, col: soup('col'), ...(doubled ? { backs: doubled } : {}) };
 }
 export const ready = MeshoptEncoder.ready;
