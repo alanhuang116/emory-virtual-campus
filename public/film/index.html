@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Full Circle: the film of the Emory Virtual Campus</title>
+  <meta name="description" content="One day, one night and four seasons on the Emory virtual campus, in 89 seconds. A Christmas gift from the Department of Environmental Sciences to Emory.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://alanhuang116.github.io/emory-virtual-campus/film/">
+  <meta property="og:type" content="video.other">
+  <meta property="og:title" content="Full Circle: the film of the Emory Virtual Campus">
+  <meta property="og:description" content="One day, one night and four seasons on campus, in 89 seconds. A Christmas gift from the Department of Environmental Sciences to Emory.">
+  <meta property="og:url" content="https://alanhuang116.github.io/emory-virtual-campus/film/">
+  <meta property="og:image" content="https://alanhuang116.github.io/emory-virtual-campus/film/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:video" content="https://alanhuang116.github.io/emory-virtual-campus/film/full-circle-1080p.mp4">
+  <meta property="og:video:type" content="video/mp4">
+  <meta property="og:video:width" content="1920">
+  <meta property="og:video:height" content="1080">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/ui/fonts/crimson.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face { font-family: 'Crimson Pro'; src: url('../assets/ui/fonts/crimson.woff2') format('woff2'); font-weight: 200 500; font-display: swap; }
+    @font-face { font-family: 'Crimson Pro'; src: url('../assets/ui/fonts/crimson-italic.woff2') format('woff2'); font-style: italic; font-weight: 200 500; font-display: swap; }
+    @font-face { font-family: 'Open Sans'; src: url('../assets/ui/fonts/opensans.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #fff; color: #2b3442; font: 16px/1.65 'Open Sans', system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+    .stage { background: #000; border-bottom: 5px solid #F2A900; }
+    .screen { position: relative; width: 100%; max-width: 146vh; margin: 0 auto; aspect-ratio: 16 / 9; background: #000 url('poster.jpg') center / cover; }
+    @supports not (aspect-ratio: 1) { .screen::before { content: ''; display: block; padding-top: 56.25%; } }
+    video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; background: #000; }
+    .play { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .play i { position: absolute; top: 62%; left: 50%; width: clamp(64px, 7.5vw, 116px); height: clamp(64px, 7.5vw, 116px); transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #fff; background: rgba(12, 35, 64, .5); transition: background .25s, border-color .25s; }
+    .play i::after { content: ''; position: absolute; top: 50%; left: 54%; width: 30%; height: 36%; transform: translate(-50%, -50%); background: #fff; -webkit-clip-path: polygon(0 0, 100% 50%, 0 100%); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .play:hover i, .play:focus-visible i { background: #002F6C; border-color: #F2A900; } .play:focus { outline: none; }
+    [hidden] { display: none !important; }
+    main { max-width: 1080px; margin: 0 auto; padding: clamp(28px, 5vw, 64px) clamp(20px, 5vw, 40px) 40px; }
+    h1 { margin: 0; font: 300 clamp(38px, 6vw, 68px)/1.05 'Crimson Pro', Georgia, serif; letter-spacing: -.02em; color: #002F6C; }
+    .lead { max-width: 34em; margin: 18px 0 0; font: 300 clamp(20px, 2.4vw, 26px)/1.4 'Crimson Pro', Georgia, serif; color: #002F6C; } .lead em { font-weight: 300; }
+    .ways { display: flex; flex-wrap: wrap; align-items: center; margin: 26px -10px 0; } .ways > * { margin: 6px 10px; }
+    a { color: #0033A0; text-underline-offset: 3px; }
+    .go { display: inline-block; padding: 14px 26px; border-radius: 2px; background: #F2A900; color: #0C2340; font-weight: 700; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; } .go:hover, .go:focus-visible { background: #ffbd22; }
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: clamp(36px, 6vw, 72px); padding-top: 28px; border-top: 1px solid #d5dae3; }
+    footer img { display: block; width: 300px; max-width: 78vw; height: auto; margin: 6px 40px 18px 0; }
+    footer p { flex: 1 1 420px; margin: 0 0 18px; font-size: 13px; line-height: 1.7; color: #566173; }
+  </style>
+</head>
+<body>
+  <div class="stage"><div class="screen">
+    <video id="film" preload="metadata" playsinline poster="poster.jpg" controls>
+      <source src="full-circle-1080p.mp4" type="video/mp4">
+      <a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/film/full-circle-1080p.mp4">Download the film</a>
+    </video>
+    <button class="play" id="play" type="button" aria-label="Play the film, 1 minute 29 seconds, with music" hidden><i></i></button>
+  </div></div>
+  <main>
+    <h1>Full Circle</h1>
+    <p class="lead">One day, one night and four seasons on the Emory virtual campus. <em>A Christmas gift from the Department of Environmental Sciences to Emory.</em></p>
+    <div class="ways"><a class="go" href="../">Walk in</a><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/film/full-circle-1080p-best.mp4">Download in best quality (199 MB)</a></div>
+    <footer>
+      <img src="../assets/ui/logo-ink.png" alt="Emory University, Department of Environmental Sciences, Emory College of Arts and Sciences">
+      <p>Every picture comes from the virtual campus itself, rendered frame by frame. Music: “Reawakening” by <a href="https://www.scottbuckley.com.au">Scott Buckley</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shortened for this film. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Moon: NASA’s Scientific Visualization Studio. All other credits: on the campus page, under “Credits”.</p>
+    </footer>
+  </main>
+  <script>
+    // One large button over the first picture; from the first second on the browser's own controls. Without this script those are there from the start.
+    (function () {
+      var film = document.getElementById('film'), play = document.getElementById('play'); if (!film.play) return; film.removeAttribute('controls'); play.hidden = false;
+      function begun() { play.hidden = true; film.setAttribute('controls', ''); }
+      play.onclick = function () { begun(); var p = film.play(); if (p && p.catch) p.catch(function () {}); film.focus(); }; film.addEventListener('play', begun);
+    })();
+  </script>
+</body>
+</html>

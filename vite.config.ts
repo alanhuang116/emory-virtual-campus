@@ -41,7 +41,7 @@ function assetList(): Plugin {
 
 /** files.json: every part of the program and every picture beside it, for the worker that keeps the campus for the next visit (public/sw.js). */
 function fileList(): Plugin {
-  const pub = resolve(__dirname, 'public'), more = readdirSync(pub, { withFileTypes: true }).flatMap((e) => (e.isDirectory() && e.name !== 'assets' ? readdirSync(join(pub, e.name)).map((f) => `${e.name}/${f}`) : []));
+  const pub = resolve(__dirname, 'public'), more = readdirSync(pub, { withFileTypes: true }).flatMap((e) => (e.isDirectory() && e.name !== 'assets' && e.name !== 'film' ? readdirSync(join(pub, e.name)).map((f) => `${e.name}/${f}`) : []));
   return { name: 'file-list', apply: 'build', enforce: 'post', generateBundle(_o, bundle) { this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify([...Object.keys(bundle).filter((f) => !/\.(html|map)$/.test(f)), ...more]) }); } };
 }
 

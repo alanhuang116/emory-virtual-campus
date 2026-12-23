@@ -22,7 +22,7 @@ async function other(request) {
   const box = await caches.open(BOX); try { const r = await fetch(request); if (good(r)) box.put(request.url, r.clone()).catch(() => {}); return r; } catch (e) { const s = await box.match(request.url, { ignoreVary: true }); if (s) return s; throw e; }
 }
 self.addEventListener('fetch', (e) => {
-  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || !u.href.startsWith(HERE) || r.headers.has('range')) return; // music is played in pieces, straight from the network
+  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || !u.href.startsWith(HERE) || u.href.startsWith(HERE + 'film/') || r.headers.has('range')) return; // music is played in pieces, straight from the network; the film (public/film) has a page of its own
   e.respondWith(r.mode === 'navigate' ? page(r) : fixed(u) ? kept(r) : other(r));
 });
 

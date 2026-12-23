@@ -20,6 +20,9 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+      # The film of public/film is too large for the repository: it lies in the release “film”, and only the finished site carries it.
+      - run: gh release download film --pattern full-circle-1080p.mp4 --dir dist/film
+        env: { GH_TOKEN: '${{ github.token }}' }
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
