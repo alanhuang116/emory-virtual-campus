@@ -20,8 +20,11 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
-      # The film of public/film is too large for the repository: it lies in the release “film”, and only the finished site carries it.
+      # The film of public/film is too large for the repository: it lies in the release “film”, and only the finished site carries it. This address is in many hands: its film is never replaced, a later version gets an address of its own.
       - run: gh release download film --pattern full-circle-1080p.mp4 --dir dist/film
+        env: { GH_TOKEN: '${{ github.token }}' }
+      # The 2K film has a page of its own, film/2k/. Its pieces (five sizes, four seconds each) come from the same release.
+      - run: gh release download film --pattern full-circle-2k-web.tar --output - | tar -x -C dist/film/2k
         env: { GH_TOKEN: '${{ github.token }}' }
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
