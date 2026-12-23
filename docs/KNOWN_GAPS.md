@@ -123,6 +123,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * Many animals that live in and around Atlanta: chipmunks, doves, woodpeckers, hummingbirds, turtles and others. Birds and squirrels do not keep to known nests or feeding places, and now and then one of them brushes a wall or a post.
 * 16 places beside and behind buildings can be entered by a jump or a step down and have no way out on foot. The largest is the sunken strip between the Psychology building and the Atwood Chemistry Center (about 90 m²); 13 of them are smaller than 20 m². The game offers "Go back up" there.
 * Three joints between a structure and the ground are not flush: the concrete apron at the north entrance of the Lowergate East parking deck ends ragged on the bed beside it, the path at the north end of the second small drive bridge narrows to about one metre, and at the far end of the western footbridge near the WaterHub half of the deck stands about 20 cm above the soil.
+* Parking decks from inside: ramps, pillars and lamps follow rules, not plans. In a few places the edge of a walk outside shows on an inner wall as a brown strip, for example in the deck at the north-western corner of the detailed area.
 * Step-free routes use what OpenStreetMap knows. For a visit that depends on it, please ask Emory's accessibility office.
 
 ## Devices
