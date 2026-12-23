@@ -11,7 +11,7 @@
 // --steps FILE     JSON [{ "eval": "...", "wait": 400, "out": "a.png" }, ...] run in order on one page load
 // --perf S         measure S seconds uncapped and print ms per frame
 // --swap a=b,c=d   serve file b where the page asks for a file whose name starts with a (to compare two versions of an asset)
-// --dist           serve the production build from dist/ instead of the dev server
+// --dist [DIR]     serve a production build (default: dist/) instead of the dev server
 // Ready signal: the page sets window.__ready = true (or a string starting with "error").
 import { createServer, preview } from 'vite';
 import { chromium } from 'playwright-core';
@@ -29,7 +29,7 @@ const port = 20000 + Math.floor(Math.random() * 30000);
 const cacheDir = resolve(root, `.cache/vite/${process.pid}`);
 
 const server = arg.dist
-  ? await preview({ root, configFile: resolve(root, 'vite.config.ts'), logLevel: 'error', preview: { port, strictPort: false } })
+  ? await preview({ root, configFile: resolve(root, 'vite.config.ts'), logLevel: 'error', build: { outDir: resolve(root, arg.dist === true ? 'dist' : arg.dist) }, preview: { port, strictPort: false } })
   : await (await createServer({ root, configFile: resolve(root, 'vite.config.ts'), cacheDir, logLevel: 'error', server: { port, hmr: false, watch: null } })).listen();
 const base = (server.resolvedUrls?.local?.[0] || `http://localhost:${port}/`).replace(/\/$/, '');
 const lock = resolve(root, '.cache/perf.lock');

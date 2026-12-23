@@ -74,15 +74,15 @@ def build():
                     p.solid(prism_y(r, y0, y1), PINK, crease=20, lod=FINE)
                 p.box(-.86, .86, yb[0], yb[1], -2.45, -.90, PINK, skip="T", lod=FINE); p.box(-.86, .86, yb[0], yb[1], -.90, -.88, PINK, skip="D", bevel=0, lod=FINE)
                 p.box(-.86, .86, min(side * (OUT - .02), side * (OUT - .5)), max(side * (OUT - .02), side * (OUT - .5)), -.9, -.02, PINK, skip="TD", bevel=0, lod=FINE)
-                for l, n in ((0, 14), (1, 7), (2, 4)): p.solid(_drum(.36, n, -.90, 1.36, (0, side * 2.87), l == 0), POST, crease=50, lod=(l,))
+                for l, n in ((0, 14), (1, 7), (2, 3)): p.solid(_drum(.36, n, -.90, 1.36, (0, side * 2.87), l == 0), POST, crease=50, lod=(l,))
                 p.collide_box(-.36, .36, *sorted((side * 2.5, side * 3.2)), -2.4, 1.36)
                 p.put(lantern, 0, side * 2.87, 1.36, col=False)
-            p.solid(prism_y([(-GAP, zz(-GAP) - .93), (-.86, -1.5), (.86, -1.5), (GAP, zz(GAP) - .93), (GAP, zz(GAP) - .05), (-GAP, zz(-GAP) - .05)], -OUT, OUT), PINK, crease=20, lod=COARSE); p.box(-.86, .86, -3.36, 3.36, -2.45, -.9, PINK, lod=COARSE)
+            p.solid(prism_y([(-GAP, zz(-GAP) - .93), (-.86, -1.5), (.86, -1.5), (GAP, zz(GAP) - .93), (GAP, zz(GAP) - .05), (-GAP, zz(-GAP) - .05)], -OUT, OUT), PINK, crease=20, lod=(1,)); p.box(-GAP, GAP, -OUT, OUT, -1.3, -.05, PINK, skip="TD", bevel=0, lod=FAR); p.box(-.86, .86, -3.36, 3.36, -2.45, -.9, PINK, bevel=0, lod=COARSE)
             gz = float(min(b.ground(s, 0), b.ground(s - .5, .5), b.ground(s + .5, -.5))) - z
             p.solid(_hang([(-1.95, -2.45), (1.95, -2.45), (1.95, -DEPTH - .02), (-1.95, -DEPTH - .02)], -.80, .80, None), COL, crease=20, tint=150, lod=FINE)                                                          # cross beam below the girders
-            for l, n in ((0, 18), (1, 8), (2, 5)):            # round column, widening into the cross beam
+            for l, n in ((0, 18), (1, 8), (2, 4)):            # round column, widening into the cross beam
                 t = np.linspace(0, 2 * np.pi, n, endpoint=False); R = [np.c_[np.cos(t) * a, np.sin(t) * c, np.full(n, v)] for a, c, v in ((.5, .5, gz - .8), (.5, .5, -4.35), (.53, .58, -4.0), (.62, .85, -3.4), (.74, 1.35, -2.75), (.80, 1.75, -2.45))]
-                p.loft(R if l == 0 else [R[0], R[1], R[3], R[5]], COL, caps=False, smooth_v=l == 0, lod=(l,), tint=150)
+                p.loft(R if l == 0 else [R[0], R[1], R[3], R[5]] if l == 1 else [R[0], R[4]], COL, caps=False, smooth_v=l == 0, lod=(l,), tint=150)
             p.collide(*_open6(.5, gz - .8, -2.45)); p.shadow_box(-.45, .45, -.45, .45, gz - 1.5, -2.5); p.shadow_box(-.8, .8, -3.3, 3.3, -2.45, -.1)
 
     # ------------------------------------------------------------ railing: posts, two rails above the panels, seven bars where there are none

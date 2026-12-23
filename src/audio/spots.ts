@@ -1,6 +1,7 @@
 import type { GameEvents } from '../core/types.ts';
 import type { Bank } from './bank.ts';
 import type { Ear } from './birds.ts';
+import { Chain, Pool, shoot, TAIL } from './chains.ts';
 import { clamp } from './scene.ts';
 
 export interface At { x: number; y: number; z: number }
@@ -9,16 +10,18 @@ export interface Say { near?: number; rate?: number; /** Seconds from now. */ in
 
 /** Single sounds with a place in the world: louder and brighter near, from the side where they happen, as late as sound is slow. */
 export class Spots {
-  private last = new Map<string, string>(); private n = 0;
+  private last = new Map<string, string>(); private chains = new Map<AudioNode, Pool<Chain>>();
   constructor(private ac: BaseAudioContext, private bank: Bank, private ear: Ear, private random: () => number) {}
 
   /** `at` null: with the visitor himself. Returns the seconds it lasts, 0 when nothing sounds. */
   play(kind: string, at: At | null, gain: number, out: AudioNode, o: Say = {}): number {
-    const l = this.bank.takes(kind), e = this.ear, near = o.near ?? 4; if (!l.length || this.n > 14) return 0; const dx = at ? at.x - e.x : 0, dy = at ? at.y - e.y : 0, dz = at ? at.z - e.z : 0, d = at ? Math.hypot(dx, dy, dz) : 0, v = gain * (near / Math.max(near, d)) ** 1.05; if (v < 0.012) return 0;
+    const l = this.bank.takes(kind), e = this.ear, near = o.near ?? 4; if (!l.length || this.busy > 14) return 0; const dx = at ? at.x - e.x : 0, dy = at ? at.y - e.y : 0, dz = at ? at.z - e.z : 0, d = at ? Math.hypot(dx, dy, dz) : 0, v = gain * (near / Math.max(near, d)) ** 1.05; if (v < 0.012) return 0;
     let k = l[Math.floor(this.random() * l.length)]; if (k === this.last.get(kind) && l.length > 1) k = l[(l.indexOf(k) + 1) % l.length]; this.last.set(kind, k); const shot = this.bank.shot(k); if (!shot) return 0;
-    const ac = this.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner(), rate = (o.rate ?? 1) * (0.97 + 0.06 * this.random()); s.buffer = shot.buffer; s.playbackRate.value = rate; f.type = 'lowpass'; f.Q.value = 0.15; f.frequency.value = Math.min(15000, 15500 * Math.exp(-d / 95) + 1200);
-    g.gain.value = v * (0.9 + 0.2 * this.random()); p.pan.value = clamp(((dx * e.rx + dy * e.ry + dz * e.rz) / (d + 1.2)) * 0.85, -0.85, 0.85); s.connect(f).connect(g).connect(p).connect(out); s.start(ac.currentTime + (o.in ?? 0) + d / 343, shot.at, shot.length); this.n++; s.onended = () => { this.n--; p.disconnect(); }; return shot.length / rate;
+    const ac = this.ac, rate = (o.rate ?? 1) * (0.97 + 0.06 * this.random()), when = ac.currentTime + (o.in ?? 0) + d / 343, long = shot.length / rate; let c = this.chains.get(out); if (!c) this.chains.set(out, (c = new Pool(ac, () => new Chain(ac, out, 0.15))));
+    shoot(ac, shot, rate, c.take(when + long + TAIL).set(Math.min(15000, 15500 * Math.exp(-d / 95) + 1200), v * (0.9 + 0.2 * this.random()), clamp(((dx * e.rx + dy * e.ry + dz * e.rz) / (d + 1.2)) * 0.85, -0.85, 0.85)).into, when); return long;
   }
+
+  private get busy(): number { let n = 0; for (const c of this.chains.values()) n += c.busy; return n; }
 
   /** An animal that somebody sees calls, or goes up in fright. */
   life(kind: GameEvents['life:call']['kind'], what: GameEvents['life:call']['what'], at: At, out: AudioNode): void {

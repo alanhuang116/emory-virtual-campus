@@ -31,7 +31,7 @@ const LEAVES = [[1.262, -4.85, 1, 1], [1.262, -3.85, -1, 1], [1.268, -0.65, 1, 1
 export interface CampusShuttle extends Shuttle {
   /** `heading` of a seat counts clockwise like all headings of the game: 0 looks straight ahead, 270 to the left. */ seats: { eye: THREE.Vector3; heading: number }[];
   /** For a figure at the wheel, own frame: the seat under the hips, the middle of the steering wheel, its radius and how far it leans toward the driver (radians). */ driver: { seat: THREE.Vector3; helm: THREE.Vector3; rim: number; lean: number };
-  /** Turns with the front wheels by itself. */ helm: THREE.Object3D; setBrake(on: boolean): void;
+  /** Turns with the front wheels by itself. */ helm: THREE.Object3D; setBrake(on: boolean): void; /** The indicator winks: -1 left, 1 right, 0 off. */ setTurn(side: number): void;
 }
 /**
  * Hierarchy: object → steered[0 left, 1 right] → front wheels; rear wheels; and `cabin`, the library's bus frame (front toward -Z), with body, four door leaves and the steering wheel.
@@ -43,12 +43,12 @@ export function makeShuttle(f: PropField, height?: (x: number, z: number) => num
   for (const z of [zf, zr]) for (const side of [1, -1]) { const at = new THREE.Group(), w = new THREE.Group(), n = f.node('bus:wheel', colour); at.position.set(side * half, r, zr - z); if (side < 0) n.rotation.y = Math.PI; w.add(n); at.add(w); object.add(at); wheels.push(w); if (z === zf) steered.push(at); }
   const doors = LEAVES.map(([x, z, k, w]) => { const n = f.node(k > 0 ? 'shuttle_door' : 'shuttle_doorb', colour); n.position.set(x, DOORSTEP, z); n.scale.x = w; cabin.add(n); return n; });
   const lean = new THREE.Group(), helm = f.node('shuttle_helm'); lean.position.copy(HELM); lean.rotation.x = LEAN; lean.add(helm); cabin.add(lean); const turn = helm.updateMatrixWorld; helm.updateMatrixWorld = function (force?: boolean) { helm.rotation.y = steered[0].rotation.y * 15; turn.call(helm, force); };
-  let lights = false, brake = false; const bits = () => { body.bits = (lights ? INST.LIGHTS : 0) | (brake ? INST.BRAKE : 0); for (const d of doors) d.bits = helm.bits = body.bits; };
+  let lights = false, brake = false, turning = 0; const bits = () => { body.bits = (lights ? INST.LIGHTS : 0) | (brake ? INST.BRAKE : 0) | turning; for (const d of doors) d.bits = helm.bits = body.bits; };
   const place = body.updateMatrixWorld, p = V(0, 0, 0), front = bus.box![2] / 2, rise = (a: number) => { p.set(0, 0, -front - a).applyMatrix4(body.matrixWorld); return height!(p.x, p.z) - p.y; };
   body.updateMatrixWorld = function (force?: boolean) { place.call(body, force); if (lights && height) { body.bits = (body.bits & 255) | roadBits(rise(12.5), rise(25)); } }; // the light of the lamps lies on the road
   const setDoors = (open: number) => { const t = Math.min(1, Math.max(0, open)), e = t * t * (3 - 2 * t); doors.forEach((d, i) => { d.rotation.y = -Math.PI / 2 - LEAVES[i][2] * e * 1.52; }); }; setDoors(0); bits();
   const seats = (T[body.kind].eyes ?? []).map(([x, y, z, h]) => { const a = (h * Math.PI) / 180; return { eye: own(x + 0.1 * Math.sin(a), y + EYE, z - 0.1 * Math.cos(a)), heading: h }; });
-  return { object, wheels, steered, wheelRadius: r, wheelbase: zr - zf, doors, setDoors, seats, helm, driver: { seat: own(-0.66, 0.79, -4.13), helm: own(HELM.x, HELM.y, HELM.z), rim: 0.225, lean: LEAN }, setLights: (on) => { lights = on; bits(); }, setBrake: (on) => { brake = on; bits(); } };
+  return { object, wheels, steered, wheelRadius: r, wheelbase: zr - zf, doors, setDoors, seats, helm, driver: { seat: own(-0.66, 0.79, -4.13), helm: own(HELM.x, HELM.y, HELM.z), rim: 0.225, lean: LEAN }, setLights: (on) => { lights = on; bits(); }, setBrake: (on) => { brake = on; bits(); }, setTurn: (side) => { turning = side < 0 ? INST.LEFT : side > 0 ? INST.RIGHT : 0; bits(); } };
 }
 /** A flying disc, 27 cm, origin in its middle, +Y up. */
 export function makeDisc(f: PropField): THREE.Object3D { return f.node('disc'); }

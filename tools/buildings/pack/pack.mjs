@@ -3,12 +3,15 @@
 //   --in DIR --out DIR   other folders (test pieces)        --examples   include files whose name starts with "_"
 //   --clone N            performance test: put copies of the input on the N largest university buildings
 //   --force              ignore the cache in .cache/work/bpack
+//   --use SLUG=FILE,…    another file for one building, for example its last version while the ground under the new one is not built yet
 // <slug> in .cache/buildings/hold.txt: this model is not ready, its stand-in stays
 // Safe to run at any time: one run at a time (a second one waits), a broken or half-written model is reported and skipped (its last good version or its stand-in stays),
 // and the finished files replace the old ones only at the very end, index.json last.
+//   --fewer              publish even when buildings, doors or triangles have become noticeably fewer than in the live files (without it such a pack stops and changes nothing)
+//   --backs DIR          other lists of faces that need a back as well (backs.mjs; written by tools/buildings/peep.py into .cache/buildings/backs), `none` = without
 //   --bare               without the massing of buildings that have no model yet (massing.py makes it from data/geo/buildings.json; run by itself when that changes)
 // Writes near/*.bin.gz (detail for ≤ 60 m, one file per big building, 128 m tiles for small ones), mid_*.bin.gz (60–200 m, 256 m tiles), far_*.bin.gz (the rest),
-// shadow.bin.gz (proxies), index.json (what src/world/buildings.ts reads), buildings.json (doors, lamps, seats for other modules), colliders.bin.gz (walls and floors).
+// shadow.bin.gz (proxies), panes.bin.gz (see-through glass of the whole campus, sheets.mjs), index.json (what src/world/buildings.ts reads), buildings.json (doors, lamps, seats for other modules), soup.bin.gz (walls and floors, soup.mjs; the same as colliders.bin.gz: plain floats, for tools).
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -19,8 +22,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deserialize, serialize } from 'node:v8';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { listOf } from './backs.mjs';
 import { convert, ready } from './convert.mjs';
 import { massing, standIns } from './massing.mjs';
+import { packSoup } from './soup.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..'), arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] === undefined ? true : process.argv[i + 1]; };
 const WORK = join(root, '.cache/work/bpack'), LIB = join(WORK, 'lib.mjs');
@@ -34,7 +39,7 @@ async function context() {
 
 if (!isMainThread) {
   await ready; const { F, ground, kindOf } = await context();
-  parentPort.on('message', ({ i, file, move }) => { let r; try { r = convert(file, F, F, ground, kindOf, move); } catch (e) { r = { error: String(e?.stack ?? e) }; } parentPort.postMessage({ i, r }); });
+  parentPort.on('message', ({ i, file, move, backs, at }) => { let r; try { r = convert(file, F, F, ground, kindOf, move, statSync(file).mtimeMs === at ? backs : undefined); } catch (e) { r = { error: String(e?.stack ?? e) }; } parentPort.postMessage({ i, r }); });
 } else { const free = await lock(); try { await main(); } finally { free(); } }
 
 /** Only one packer at a time: a file that names the running process. */
@@ -51,17 +56,18 @@ async function lock() {
 async function main() {
   const t0 = Date.now(), IN = resolve(root, arg('in', '.cache/buildings')), DEST = resolve(root, arg('out', 'public/assets/buildings')), OUT = join(WORK, `out-${process.pid}`); mkdirSync(join(WORK, 'cache'), { recursive: true }); for (const f of readdirSync(WORK)) if (/^out-\d+$/.test(f)) rmSync(join(WORK, f), { recursive: true, force: true }); mkdirSync(join(OUT, 'near'), { recursive: true }); mkdirSync(join(DEST, 'near'), { recursive: true });
   // the runtime's own modules, and which materials belong to the program for patterns
-  const from = (contents) => ({ stdin: { contents, resolveDir: root, loader: 'ts' }, format: 'esm', bundle: true, external: ['three'], logLevel: 'error' }), T = await import(`data:text/javascript;base64,${Buffer.from((await build({ ...from("export { COUNT, isSpecial } from './src/world/buildings/table.ts';"), write: false })).outputFiles[0].contents).toString('base64')}`);
-  await build({ ...from(['buildings/format', 'buildings/uses', 'buildings/decode', 'terrainData'].map((f) => `export * from './src/world/${f}.ts';`).join('') + `export const SPECIAL = new Set(${JSON.stringify(Array.from({ length: T.COUNT }, (_, i) => i).filter(T.isSpecial))});`), outfile: LIB });
-  const C = await context(), { F } = C, version = createHash('md5').update(readFileSync(LIB)).update(readFileSync(join(root, 'tools/buildings/pack/convert.mjs'))).update(readFileSync(join(root, 'tools/buildings/pack/occluder.mjs'))).digest('hex').slice(0, 8);
+  const from = (contents) => ({ stdin: { contents, resolveDir: root, loader: 'ts' }, format: 'esm', bundle: true, external: ['three'], logLevel: 'error' }), T = await import(`data:text/javascript;base64,${Buffer.from((await build({ ...from("export { albedoOf, COUNT, ID, isGlass, isPlain, isSpecial } from './src/world/buildings/table.ts';"), write: false })).outputFiles[0].contents).toString('base64')}`);
+  await build({ ...from(['buildings/format', 'buildings/uses', 'buildings/decode', 'terrainData'].map((f) => `export * from './src/world/${f}.ts';`).join('') + `export const SPECIAL = new Set(${JSON.stringify(Array.from({ length: T.COUNT }, (_, i) => i).filter(T.isSpecial))}), GLASS = new Set(${JSON.stringify(Array.from({ length: T.COUNT }, (_, i) => i).filter(T.isGlass))}), BLIND = new Set(${JSON.stringify([T.ID.glass_frosted, T.ID.stained_glass])}), PLAIN = new Set(${JSON.stringify(Array.from({ length: T.COUNT }, (_, i) => i).filter(T.isPlain))}), ALBEDO = ${JSON.stringify(Array.from({ length: T.COUNT }, (_, i) => T.albedoOf(i)))}, WATER = ${JSON.stringify([T.ID.water_pool, T.ID.water_fall])}, CLEAR = ${T.ID.glass_clear};`), outfile: LIB });
+  const C = await context(), { F } = C, version = createHash('md5').update(readFileSync(LIB)).update(readFileSync(join(root, 'tools/buildings/pack/convert.mjs'))).update(readFileSync(join(root, 'tools/buildings/pack/occluder.mjs'))).update(readFileSync(join(root, 'tools/buildings/pack/sash.mjs'))).update(readFileSync(join(root, 'tools/buildings/pack/sheets.mjs'))).update(readFileSync(join(root, 'tools/buildings/pack/layers.mjs'))).digest('hex').slice(0, 8);
   const hold = new Set(existsSync(join(IN, 'hold.txt')) ? readFileSync(join(IN, 'hold.txt'), 'utf8').split(/\s+/) : []);
-  let jobs = (existsSync(IN) ? readdirSync(IN) : []).filter((f) => f.endsWith('.npz') && !f.includes('.tmp') && !hold.has(basename(f, '.npz')) && (arg('examples') || !f.startsWith('_'))).sort().map((f) => ({ file: join(IN, f), name: basename(f, '.npz') }));
+  let jobs = (existsSync(IN) ? readdirSync(IN) : []).filter((f) => f.endsWith('.npz') && !f.includes('.tmp') && !hold.has(basename(f, '.npz')) && (arg('examples') || !f.startsWith('_'))).sort().map((f) => ({ file: join(IN, f), name: basename(f, '.npz') })); const other = typeof arg('use') === 'string' ? arg('use').split(',').map((s) => s.split('=')) : []; for (const [name, file] of other) { const j = jobs.find((q) => q.name === name); if (j) j.file = resolve(root, file); else jobs.push({ name, file: resolve(root, file) }); }
   if (arg('clone')) jobs = clones(jobs, +arg('clone'), C); const bare = !!arg('bare') || !!arg('in') || !!arg('clone'); if (!jobs.length && bare) return console.log(`nothing to pack in ${IN}`);
   // ---- convert, side by side, unchanged buildings from the cache
-  const results = new Array(jobs.length), todo = []; jobs.forEach((j, i) => { const s = statSync(j.file); j.stem = `${j.name}-${createHash('md5').update(`${version}|${j.file}|${JSON.stringify(j.move ?? 0)}`).digest('hex').slice(0, 10)}-`; j.cache = join(WORK, 'cache', `${j.stem}${createHash('md5').update(`${s.mtimeMs}|${s.size}`).digest('hex').slice(0, 8)}.v8`); if (!arg('force') && existsSync(j.cache)) results[i] = deserialize(readFileSync(j.cache)); else todo.push(i); });
+  const BACKS = resolve(root, arg('backs', join(IN, 'backs'))), doubling = createHash('md5').update(readFileSync(join(root, 'tools/buildings/pack/backs.mjs'))).digest('hex').slice(0, 8), stale = [];   // a new list alone packs its building again
+  const results = new Array(jobs.length), todo = []; jobs.forEach((j, i) => { const s = statSync(j.file), list = listOf(join(BACKS, `${j.name}.json`), s); if (list?.old) { stale.push(j.name); console.error(`backs of ${j.name} are out of date`); } j.backs = list?.tris; j.at = s.mtimeMs; j.stem = `${j.name}-${createHash('md5').update(`${version}|${j.file}|${JSON.stringify(j.move ?? 0)}`).digest('hex').slice(0, 10)}-`; j.cache = join(WORK, 'cache', `${j.stem}${createHash('md5').update(`${s.mtimeMs}|${s.size}${list?.key ? `|${doubling}|${list.key}` : ''}`).digest('hex').slice(0, 8)}.v8`); if (!arg('force') && existsSync(j.cache)) results[i] = deserialize(readFileSync(j.cache)); else todo.push(i); });
   if (todo.length) await new Promise((done, fail) => {
     let left = todo.length, next = 0; for (let k = 0; k < Math.min(cpus().length - 1, 12, todo.length); k++) {
-      const w = new Worker(fileURLToPath(import.meta.url), { workerData: 1 }), give = () => { if (next < todo.length) { const i = todo[next++]; w.postMessage({ i, file: jobs[i].file, move: jobs[i].move }); } else w.terminate(); };
+      const w = new Worker(fileURLToPath(import.meta.url), { workerData: 1 }), give = () => { if (next < todo.length) { const i = todo[next++]; w.postMessage({ i, file: jobs[i].file, move: jobs[i].move, backs: jobs[i].backs, at: jobs[i].at }); } else w.terminate(); };   // at: a model written again since the start gets no copies from the list of the old one
       w.on('message', ({ i, r }) => {
         const j = jobs[i], old = readdirSync(join(WORK, 'cache')).filter((f) => f.startsWith(`${j.name}-`) && /^-[0-9a-f]{10}-[0-9a-f]{8}\.v8$|^-[0-9a-f]{12}\.v8$/.test(f.slice(j.name.length))), last = old.find((f) => f.startsWith(j.stem)); r = sane(r);
         if (r.error) { results[i] = last ? deserialize(readFileSync(join(WORK, 'cache', last))) : r; console.error(`! ${j.name}: ${basename(j.file)} skipped, ${r.error.split('\n')[0].replace(/^Error: /, '')}; ${last ? 'the last good version stays' : 'its stand-in stays'}`); } else { results[i] = r; for (const f of old) rmSync(join(WORK, 'cache', f)); writeFileSync(`${j.cache}.tmp`, serialize(r)); renameSync(`${j.cache}.tmp`, j.cache); }
@@ -79,11 +85,12 @@ async function main() {
     B.push(...massing(all, new Set(B.flatMap((b) => b.meta.osmIds ?? []))));
   }
   // ---- pages
-  const core = C.world.core, inCore = (b) => { const x = (b.box[0] + b.box[3]) / 2, y = -(b.box[2] + b.box[5]) / 2; return x > core[0] - 60 && x < core[2] + 60 && y > core[1] - 60 && y < core[3] + 60; }, tile = (b, s) => `${Math.floor((b.box[0] + b.box[3]) / 2 / s)}_${Math.floor((b.box[2] + b.box[5]) / 2 / s)}`;
+  const core = C.world.core, inCore = (b) => { const x = (b.box[0] + b.box[3]) / 2, y = -(b.box[2] + b.box[5]) / 2; return x > core[0] - 60 && x < core[2] + 60 && y > core[1] - 60 && y < core[3] + 60; }, tile = (b, s, off = 0) => `${Math.floor(((b.box[0] + b.box[3]) / 2 - off) / s)}_${Math.floor(((b.box[2] + b.box[5]) / 2 - off) / s)}`;   // off: no border runs across the Quadrangle
   const pages = new Map(), add = (name, level, i) => { let p = pages.get(name); if (!p) pages.set(name, p = { name, level, list: [] }); p.list.push(i); };
   // neighbours stay neighbours in the file: order along a Morton curve
   const morton = (b) => { let x = Math.floor(((b.box[0] + b.box[3]) / 2 + 2048) / 48), y = Math.floor(((b.box[2] + b.box[5]) / 2 + 2560) / 48), m = 0; for (let k = 0; k < 8; k++) m |= ((x >> k) & 1) << (2 * k) | ((y >> k) & 1) << (2 * k + 1); return m; }; B.sort((a, b) => morton(a) - morton(b));
-  B.forEach((b, i) => { const c = inCore(b), same01 = b.levels[0] === b.levels[1], same12 = b.levels[1] === b.levels[2]; if (!same01) add(b.levels[0].idx.length > 9000 ? `near/${b.slug}` : `near/t${tile(b, 128)}`, 0, i); if (!same12) add(c ? `mid_${tile(b, 256)}` : `mid_o${tile(b, 768)}`, 1, i); if (b.levels[2]) add(c ? 'far_core' : 'far_outer', 2, i); if (c && b.shadow.idx.length) add('shadow', 3, i); });
+  // far: what a visitor may see from where he enters (400 m), the rest of the campus, the town around
+  B.forEach((b, i) => { const c = inCore(b), same01 = b.levels[0] === b.levels[1], same12 = b.levels[1] === b.levels[2]; if (!same01) add(b.levels[0].idx.length > 9000 || b.levels[0].water ? `near/${b.slug}` : `near/t${tile(b, 128)}`, 0, i); if (!same12) add(c ? `mid_${tile(b, 256, 128)}` : `mid_o${tile(b, 768)}`, 1, i); if (b.levels[2]) add(!c ? 'far_outer' : Math.hypot((b.box[0] + b.box[3]) / 2, (b.box[2] + b.box[5]) / 2 - 30) < 400 ? 'far_core' : 'far_rim', 2, i); if (c && b.shadow.idx.length) add('shadow', 3, i); });
   
   const index = { v: 2, stamp: '', files: [], buildings: B.map((b) => [...b.box.map(r2), ...b.occ]), chunks: [] }, size = {}, hash = createHash('md5');
   for (const p of pages.values()) {
@@ -91,16 +98,25 @@ async function main() {
     src.forEach((l) => {
       const own = B[l.of], last = index.chunks.at(-1); frames.push({ start: v0, ...(l.frame ?? own.frame) });
       for (const s of S) s.a.set(s.k === 'aNrm' ? new Uint16Array(l.aNrm.buffer, l.aNrm.byteOffset, l.aNrm.length) : l[s.k].subarray(0, l.n * s.c), v0 * s.c); for (let i = 0; i < l.idx.length; i++) idx[i0 + i] = l.idx[i] + v0;
-      for (const c of l.chunks) { if (!own.parts) index.chunks.push([f, l.of, c[0] + i0, c[1], c[2], c[3], ...(p.level === 0 ? c.slice(4).map(r2) : [])]); else if (last?.[1] === l.of && last[0] === f) last[3] += c[1] + c[2]; else index.chunks.push([f, l.of, c[0] + i0, c[1] + c[2], 0, 0]); for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], c[4 + k]); box[k + 3] = Math.max(box[k + 3], c[7 + k]); } } v0 += l.n; i0 += l.idx.length;
+      for (const c of l.chunks) { if (!own.parts) index.chunks.push([f, l.of, c[0] + i0, c[1], c[2], c[3], ...(p.level === 0 || (p.level === 1 && l.chunks.length > 1) ? c.slice(4).map(r2) : [])]); else if (last?.[1] === l.of && last[0] === f) last[3] += c[1] + c[2]; else index.chunks.push([f, l.of, c[0] + i0, c[1] + c[2], 0, 0]); for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], c[4 + k]); box[k + 3] = Math.max(box[k + 3], c[7 + k]); } } v0 += l.n; i0 += l.idx.length;
     });
-    const gz = gzipSync(encodePage(S, n, idx, p.level === 3, frames), { level: 9 }); writeFileSync(join(OUT, `${p.name}.bin.gz`), gz); hash.update(gz); index.files.push([p.name, p.level, gz.length, n, m, ...box.map(r2)]); const s = (size[p.level] ??= { files: 0, bytes: 0, tris: 0, verts: 0, max: 0 }); s.files++; s.bytes += gz.length; s.tris += m / 3; s.verts += n; s.max = Math.max(s.max, gz.length);
+    const gz = gzipSync(encodePage(S, n, idx, p.level === 3, frames), { level: 9 }); writeFileSync(join(OUT, `${p.name}.bin.gz`), gz); hash.update(gz); index.files.push([p.name, p.level, gz.length, n, m, ...box.map(r2), ...(src.some((l) => l.water) ? [1] : [])]); const s = (size[p.level] ??= { files: 0, bytes: 0, tris: 0, verts: 0, max: 0 }); s.files++; s.bytes += gz.length; s.tris += m / 3; s.verts += n; s.max = Math.max(s.max, gz.length);
     const t = F.decodePage(gunzipSync(gz).buffer.slice(0)); check(F, t, S, idx, frames, p.name);
+  }
+  // see-through panes: one small file, an entry of its own in the index: name, bytes, vertices, indices, box, then for every building its number, first index, number of indices, box
+  const free = B.flatMap((b, i) => (b.panes ? [{ ...b.panes, of: i }] : [])); if (free.length) {
+    const n = free.reduce((s, l) => s + l.n, 0), m = free.reduce((s, l) => s + l.idx.length, 0), S = F.STREAMS.map(([k, c, b]) => ({ k, c, b, a: new (b === 1 ? Uint8Array : Uint16Array)(n * c) })), idx = new Uint32Array(m), frames = [], list = [], box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; let v0 = 0, i0 = 0;
+    for (const l of free) {
+      frames.push({ start: v0, ...B[l.of].frame }); for (const s of S) s.a.set(s.k === 'aNrm' ? new Uint16Array(l.aNrm.buffer, l.aNrm.byteOffset, l.aNrm.length) : l[s.k], v0 * s.c); for (let i = 0; i < l.idx.length; i++) idx[i0 + i] = l.idx[i] + v0;
+      const b = l.chunks[0].slice(4); list.push([l.of, i0, l.idx.length, ...b.map(r2)]); for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], b[k]); box[k + 3] = Math.max(box[k + 3], b[k + 3]); } v0 += l.n; i0 += l.idx.length;
+    }
+    const gz = gzipSync(encodePage(S, n, idx, false, frames), { level: 9 }); writeFileSync(join(OUT, 'panes.bin.gz'), gz); hash.update(gz); index.panes = ['panes', gz.length, n, m, box.map(r2), list]; check(F, F.decodePage(gunzipSync(gz).buffer.slice(0)), S, idx, frames, 'panes');
   }
   index.stamp = hash.digest('hex').slice(0, 8); writeFileSync(join(OUT, 'index.json'), JSON.stringify(index));
   // ---- metadata for everybody else
   writeFileSync(join(OUT, 'buildings.json'), JSON.stringify(B.filter((b) => b.meta.name || (b.meta.doors?.length && !b.meta.massing) || b.meta.lights?.length || b.meta.seats?.length).map((b) => ({ slug: b.meta.slug ?? b.slug, name: b.meta.name, osmIds: b.meta.osmIds, bbox: b.box.map(r2), doors: b.meta.doors ?? [], lights: b.meta.lights ?? [], seats: b.meta.seats ?? [], views: b.meta.views ?? [] }))));
   const cols = B.map((b) => (b.col.idx.length || !b.levels[2] ? b.col : b.shadow)), cv = cols.reduce((s, c) => s + c.pos.length, 0), ci = cols.reduce((s, c) => s + c.idx.length, 0), buf = new ArrayBuffer(8 + cv * 4 + ci * 4), P = new Float32Array(buf, 8, cv), I = new Uint32Array(buf, 8 + cv * 4, ci); new Uint32Array(buf, 0, 2).set([cv / 3, ci]); let a = 0, b = 0;
-  for (const c of cols) { for (let i = 0; i < c.pos.length; i++) P[a + i] = Math.round(c.pos[i] * 64) / 64; for (let i = 0; i < c.idx.length; i++) I[b + i] = c.idx[i] + a / 3; a += c.pos.length; b += c.idx.length; } const cg = gzipSync(Buffer.from(buf), { level: 9 }); writeFileSync(join(OUT, 'colliders.bin.gz'), cg);
+  for (const c of cols) { for (let i = 0; i < c.pos.length; i++) P[a + i] = Math.round(c.pos[i] * 64) / 64; for (let i = 0; i < c.idx.length; i++) I[b + i] = c.idx[i] + a / 3; a += c.pos.length; b += c.idx.length; } const cg = gzipSync(Buffer.from(buf), { level: 9 }), cs = packSoup(P, I); writeFileSync(join(OUT, 'colliders.bin.gz'), cg); writeFileSync(join(OUT, 'soup.bin.gz'), cs);
   // ---- doors for the game: what is behind them is told by data/content/places.json
   const places = JSON.parse(readFileSync(join(root, 'data/content/places.json'), 'utf8')), doors = [];
   for (const b of B) {
@@ -108,19 +124,27 @@ async function main() {
     for (const d of b.meta.doors ?? []) { if (d.kind === 'service' || d.kind === 'garage') continue; if (own.some((o) => Math.hypot(o.x - d.x, o.z - d.z) < 1.2 && Math.abs(o.y - d.y) < 2)) continue; own.push(d); doors.push({ id: `${b.meta.slug ?? b.slug}-${++k}`, place, name: b.meta.name ?? null, x: r2(d.x), y: r2(d.y), z: r2(d.z), heading: Math.round(d.heading * 10) / 10, w: r2(d.w ?? 1.8) }); }
   }
   writeFileSync(join(OUT, 'doors.json'), JSON.stringify(doors));
+  // ---- a pack that lost buildings never takes the place of a good one: a tool before it may have failed quietly. `--fewer` says that it is meant
+  if (!bare && !arg('fewer') && existsSync(join(DEST, 'index.json')) && existsSync(join(DEST, 'doors.json'))) {
+    const old = JSON.parse(readFileSync(join(DEST, 'index.json'), 'utf8')), was = JSON.parse(readFileSync(join(DEST, 'doors.json'), 'utf8')).length, sum = (ix, l) => ix.files.reduce((s, f) => s + (f[1] === l ? f[4] / 3 : 0), 0);
+    const lost = [['buildings', old.buildings.length, index.buildings.length, 0.02], ['doors', was, doors.length, 0.02], ...['near', 'mid', 'far', 'shadow'].map((n, l) => [`${n} triangles`, sum(old, l), sum(index, l), 0.1])].filter(([, a, b, share]) => b < a * (1 - share)).map(([n, a, b]) => `${n} ${a} -> ${b}`);
+    if (lost.length) throw new Error(`NOT published, the new pack is smaller than the live one: ${lost.join(', ')}. The live files are untouched. If this is meant: --fewer`);
+  }
   await publish(OUT, DEST);
   // ---- report
   const kb = (v) => `${(v / 1024).toFixed(0)} KB`; console.log(`${B.length} buildings (${todo.length} converted, ${jobs.length - todo.length} from the cache)`);
   for (const [l, s] of Object.entries(size)) console.log(`  ${['near', 'mid', 'far', 'shadow'][l].padEnd(7)} ${String(s.files).padStart(4)} files  ${kb(s.bytes).padStart(8)}  largest ${kb(s.max).padStart(7)}  ${String(s.tris).padStart(8)} triangles  ${String(s.verts).padStart(8)} vertices  ${(s.verts * 24 / 1e6 + s.tris * 6 / 1e6).toFixed(1)} MB on the card`);
-  const meta = ['index.json', 'buildings.json'].map((f) => gzipSync(readFileSync(join(DEST, f))).length); console.log(`  index ${kb(meta[0])}, buildings.json ${kb(meta[1])} (gzipped by the server), ${doors.length} doors, colliders ${kb(cg.length)} (${ci / 3} triangles)`);
-  const tex = readdirSync(DEST).filter((f) => /\.ktx2$|slabs/.test(f)).reduce((s, f) => s + statSync(join(DEST, f)).size, 0); console.log(`  textures ${(tex / 1e6).toFixed(2)} MB; everything ${((tex + cg.length + meta[0] + meta[1] + Object.values(size).reduce((s, v) => s + v.bytes, 0)) / 1e6).toFixed(2)} MB; ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  if (index.panes) console.log(`  panes      1 file   ${kb(index.panes[1]).padStart(8)}  see-through glass of ${index.panes[5].length} buildings, ${index.panes[3] / 3} triangles`);
+  const twins = B.filter((b) => b.backs?.faces), add3 = (k) => twins.reduce((q, b) => q + b.backs[k], 0); console.log(`  backs: ${add3('faces')} faces of ${twins.length} houses${twins.length ? ` (${add3('had')} left out, a face lies there already; ${add3('moved')} set back behind one)` : ''}${stale.length ? `; OUT OF DATE, without copies: ${stale.join(', ')}` : ''}`);
+  const meta = ['index.json', 'buildings.json'].map((f) => gzipSync(readFileSync(join(DEST, f))).length); console.log(`  index ${kb(meta[0])}, buildings.json ${kb(meta[1])} (gzipped by the server), ${doors.length} doors, colliders ${kb(cs.length)} (soup.bin.gz for the game; colliders.bin.gz for tools ${kb(cg.length)}, ${ci / 3} triangles)`);
+  const tex = readdirSync(DEST).filter((f) => /\.ktx2$|slabs/.test(f)).reduce((s, f) => s + statSync(join(DEST, f)).size, 0); console.log(`  textures ${(tex / 1e6).toFixed(2)} MB; everything ${((tex + cs.length + meta[0] + meta[1] + Object.values(size).reduce((s, v) => s + v.bytes, 0)) / 1e6).toFixed(2)} MB; ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 
 /** Finished files take the place of the old ones, index.json last; pages nobody lists any more go. A file that somebody is reading right now is tried again. */
 async function publish(from, to) {
   const list = [...readdirSync(join(from, 'near')).map((f) => `near/${f}`), ...readdirSync(from).filter((f) => f !== 'near' && f !== 'index.json'), 'index.json'];
   for (const f of list) for (let t = 0; ; t++) { try { renameSync(join(from, f), join(to, f)); break; } catch (e) { if (t > 40) throw e; if (e.code === 'EXDEV') { copyFileSync(join(from, f), `${join(to, f)}.new`); rmSync(join(from, f)); renameSync(`${join(to, f)}.new`, join(to, f)); break; } await new Promise((r) => setTimeout(r, 100)); } }
-  const keep = new Set(list); for (const f of [...readdirSync(join(to, 'near')).map((n) => `near/${n}`), ...readdirSync(to).filter((n) => /^(mid_|far_|shadow).*\.bin\.gz$/.test(n))]) if (!keep.has(f)) rmSync(join(to, f), { force: true }); rmSync(from, { recursive: true, force: true });
+  const keep = new Set(list); for (const f of [...readdirSync(join(to, 'near')).map((n) => `near/${n}`), ...readdirSync(to).filter((n) => /^(mid_|far_|shadow|panes).*\.bin\.gz$/.test(n))]) if (!keep.has(f)) rmSync(join(to, f), { force: true }); rmSync(from, { recursive: true, force: true });
 }
 /** A model must have triangles and stand on the map. */
 function sane(r) {

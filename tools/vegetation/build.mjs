@@ -2,6 +2,11 @@
 //   node tools/vegetation/build.mjs
 // Needs .cache/vegetation/{tiles,bark}.json from pack_tiles.py and pack_bark.py.
 //
+// Order after a change of shapes or leaf pictures: tiles.py NAME… -> pack_tiles.py -> build.mjs -> pack_models.mjs -> pictures.mjs --above -> measure.mjs -> build.mjs -> pack_models.mjs
+// -> pictures.mjs -> pack_pictures.py -> then the planting.
+// Order of the planting, after a change of the measured trees or of the ground: echoes.py -> assign.py -> decks.py --write -> woods.py -> rings.py, the final build of the ground, and then
+// shrubs.py and climbers.py (`node tools/refresh.mjs shrubs ivy`).  After a change of edits.json alone: woods.py, and shrubs.py when `bare` or a trunk in a bed has changed.
+//
 // models.bin: uint32 little endian. Cards 8 words, wood segments 8 words, both in groups of 16 that lie close together,
 // so that the runtime can cull and choose detail per group. The layout is decoded in src/world/vegetation/shaders.ts.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

@@ -12,11 +12,17 @@ export const LAWN_ALBEDO = 'vec3( 0.074, 0.110, 0.031 )';
 
 /**
  * Where grass blades are drawn now. uLawnBlades: x radius in metres (0 = none), y how much of the light the blades take from the ground they hide,
- * z height of the camera above the ground. uLawnStand: area of the blades per square metre next to the camera, and at 1 m if they are one pixel wide.
+ * z height of the camera above the ground, w distance from which on they get fewer more quickly. uLawnStand: area of the blades per square metre next to the camera, and at 1 m if they are one pixel wide.
  */
 const nothing = new THREE.DataTexture(new Uint8Array(4), 1, 1); nothing.needsUpdate = true;
 /** uLawnDrop, uLawnDropBox: picture of what the trees have dropped (src/world/vegetation/fallen.ts) and its place x0, z0, 1 / size; size 0 = none yet. */
 export const lawnBlades = { uLawnBlades: { value: new THREE.Vector4(0, 0.6, 1.65, 0) }, uLawnStand: { value: new THREE.Vector2(0, 0) }, uLawnDrop: { value: nothing as THREE.Texture }, uLawnDropBox: { value: new THREE.Vector4() }, uLawnLoose: { value: new THREE.Vector2(0, 1) } };
+
+/**
+ * Where something lies flat on the grass, such as the blankets of people: five numbers each, x, z, turn about the vertical axis (radians, from +z towards +x), half width (along x at turn 0) and half length.
+ * Whoever changes them adds 1 to `version`; the map of the blades is then drawn again round every place that is new or gone.
+ */
+export const lawnPress = { at: new Float32Array(5 * 160), count: 0, version: 0 };
 
 export const LAWN_GLSL = /* glsl */ `
 #ifndef LAWN_GLSL
@@ -51,10 +57,13 @@ vec3 lawnView( vec3 v ) {
 	return ( 1.0 + 0.38 * low * low ) * mix( vec3( 1.0 ), vec3( 1.26, 1.20, 0.90 ), against * low );
 }
 
+/** So many of the blades next to the camera are still drawn at a distance; Turf.share in turf.ts reckons the same for its lists. Those that are left get wider. */
+float lawnShare( float d ) { return min( 1.0, pow( 2.4 / d, 1.4 ) ) * min( 1.0, pow( uLawnBlades.w / d, 0.6 ) ) * ( 1.0 - 0.85 * smoothstep( 0.45, 1.0, d / max( uLawnBlades.x, 0.1 ) ) ); }
+float lawnWide( float d ) { return 1.0 + 0.35 * smoothstep( uLawnBlades.w, uLawnBlades.w * 3.0, d ); }
 /** Share of the ground that blades hide at this distance from the camera. */
 float lawnCover( float dist ) {
 	float r = dist / max( uLawnBlades.x, 0.1 ); if ( uLawnBlades.x < 1.0 || r > 1.0 ) return 0.0;
-	float s = clamp( uLawnBlades.z / dist, 0.03, 1.0 ), area = max( uLawnStand.x * min( 1.0, pow( 2.6 / dist, 1.4 ) ), uLawnStand.y * pow( dist, - 0.4 ) ) * ( 1.0 - smoothstep( 0.55, 1.0, r ) );
+	float s = clamp( uLawnBlades.z / dist, 0.03, 1.0 ), area = lawnShare( dist ) * max( uLawnStand.x, uLawnStand.y * dist * lawnWide( dist ) ) * ( 1.0 - smoothstep( 0.75, 1.0, r ) );
 	return 1.0 - exp( - area * ( sqrt( 1.0 - s * s ) + 0.7 * s ) / s );
 }
 /** Factor on the colour of the ground under the blades (dist = metres to the camera): the blades take the light, what is seen between them lies in their shade. */

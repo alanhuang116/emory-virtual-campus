@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import type { GameSystem, QualityTier, Season, WeatherId } from './core/types.ts';
+import type { GameSystem, QualityTier, Season, WeatherId, WorldQuery } from './core/types.ts';
+import { part } from './core/line.ts';
+import { Portions } from './core/pace.ts';
 import { createCampus, loadCollision, loadModules, type Campus } from './play/boot.ts';
-import { Flight } from './play/flight.ts';
 import { FreeCamera } from './play/freecam.ts';
 import type { Seat } from './play/interact.ts';
-import { SHOTS, SPAWN } from './play/places.ts';
+import { SPAWN } from './play/places.ts';
+import { SHOTS } from './player/camera.ts';
 import type { AudioBus, AvatarOption, Interactable, SkyControl, Text, UiSound } from './ui/host.ts';
 import type { AvatarLike } from './player/player.ts';
 import type { PlayerControl, PropSpots } from './play/contracts.ts';
@@ -16,35 +18,41 @@ import { getLang } from './ui/i18n.ts';
 import type { UISystem } from './ui/ui.ts';
 
 type Mode = 'menu' | 'play' | 'map' | 'panel' | 'photo';
-interface Sky extends GameSystem, SkyControl { setWeather(id: WeatherId, seconds?: number): void; setSeason(s: Season): void }
+interface Sky extends GameSystem, SkyControl { setWeather(id: WeatherId, seconds?: number): void; setSeason(s: Season): void; setDay(day: number): void; /** Every change of sky and light, finished in small portions; until then this sky stands still. */ settle?(sunny?: boolean): Promise<void> }
+/** What hangs in the sky: hour, day of the year, weather, campus seconds per real second. */
+export interface Light { hour: number; day: number; weather: WeatherId; timeScale: number }
 /** A car or a shuttle on the street, as the ear needs it. */
 interface Passing { x: number; z: number; v: number; on: boolean; k: { name: string } }
 interface Audio extends GameSystem { play(s: UiSound): void; setVolume(b: AudioBus, v: number): void; /** Music steps back while somebody speaks. */ talking(on: boolean): void; cars: (() => readonly Passing[]) | null; bike: { readonly speed: number; readonly pedalling: boolean } | null; crowd: (() => number) | null; piece(): { title: string; author: string; source: string } | null }
 /** Automated checks run without pointer lock: a locked headless Chrome reads the real mouse of whoever sits at the machine. */
+/** About how many bytes a texture sends to the graphics card. */
+const weight = (t: THREE.Texture): number => { const m = (t.mipmaps as { data?: ArrayBufferView | null }[] | null)?.reduce((s, l) => s + (l.data?.byteLength ?? 0), 0) ?? 0, i = t.image as { data?: ArrayBufferView | null; width?: number; height?: number; depth?: number } | null; return m || i?.data?.byteLength || (i?.width ?? 0) * (i?.height ?? 0) * (i?.depth ?? 1) * 4; };
 const TEST = new URLSearchParams(location.search).has('test');
 const AUDIO = import.meta.glob('./audio/audio.ts') as Record<string, () => Promise<{ AudioSystem: new () => Audio }>>;
 /** Where the loading time goes: `performance.getEntriesByType('mark')`. */
 const mark = (stage: string): void => { performance.mark(`campus: ${stage}`); };
-interface Library { list(): AvatarOption[] | Promise<AvatarOption[]>; create(id: string): Promise<AvatarLike> }
+interface Library { world: WorldQuery | null; list(): AvatarOption[] | Promise<AvatarOption[]>; create(id: string): Promise<AvatarLike> }
 /** What the game asks of the crowd; the module may be missing. */
-interface Crowd extends GameSystem { library: Library; nearest(p: THREE.Vector3, r: number): { id: number; distance: number; x: number; z: number } | null; seatTaken(s: Seat): boolean; around(x: number, z: number, r: number, out: number[]): number; addSeats(l: readonly Seat[]): void; pushOut(p: THREE.Vector3, r?: number): boolean; startTalk(id: number): string }
+interface Crowd extends GameSystem { library: Library; about(id: number): { doing: string } | null; nearest(p: THREE.Vector3, r: number): { id: number; distance: number; x: number; z: number } | null; seatTaken(s: Seat): boolean; around(x: number, z: number, r: number, out: number[]): number; addSeats(l: readonly Seat[]): void; pushOut(p: THREE.Vector3, r?: number): boolean; startTalk(id: number): string }
 
-/** The campus as a running game: owns the camera between the player, the opening flight and photo mode. The interface talks to this through `UIHost`. */
+/** The campus as a running game: owns the camera between the player and photo mode. The interface talks to this through `UIHost`. */
 export class Game {
-  readonly free: FreeCamera; readonly flight: Flight; private mode: Mode = 'menu'; private started = false; private still = matchMedia('(prefers-reduced-motion: reduce)').matches; private dir = new THREE.Vector3(); private avatar = ''; private library: Library | null = null; private cut = 0;
+  readonly free: FreeCamera; private mode: Mode = 'menu'; /** The lens belongs to the visitor. */ private started = false; private drawn = 0; private dir = new THREE.Vector3(); private avatar = ''; private library: Library | null = null; private cut = 0; /** Where he stands when nothing else is said. */ private home: { x: number; y?: number; z: number; heading: number } = SPAWN;
   private constructor(readonly campus: Campus) {
-    const { engine, world, player } = campus; this.free = new FreeCamera(engine.renderer.domElement, engine.camera, world); this.flight = new Flight(engine.camera, world, SHOTS); player.cameraEnabled = false;
+    const { engine, world, player } = campus; this.free = new FreeCamera(engine.renderer.domElement, engine.camera, world); player.cameraEnabled = false;
     engine.events.on('ui:mode', (e) => this.setMode(e.mode)); engine.events.on('player:teleport', () => this.arrive()); engine.onFrame((dt) => this.frame(dt));
   }
 
-  static async start(host: HTMLElement, tier: QualityTier | 'auto', o: { skip?: ReadonlySet<string>; progress?: (done: number, total: number) => void } = {}): Promise<Game> {
-    const campus = await createCampus(host, tier, o.progress), g = new Game(campus); mark('ground'); await loadModules(campus, o.skip); mark('modules'); await loadCollision(campus); mark('collision'); await g.connect(); mark('people'); const s = SPAWN; campus.player.teleport(s.x, s.z, s.heading); return g;
+  static async start(host: HTMLElement, tier: QualityTier | 'auto', o: { skip?: ReadonlySet<string>; progress?: (done: number, total: number) => void; /** He was on the campus a moment ago: here. */ at?: { x: number; y?: number; z: number; yaw: number } | null } = {}): Promise<Game> {
+    const campus = await createCampus(host, tier, o.progress), g = new Game(campus); mark('ground'); if (o.at) g.home = { x: o.at.x, y: o.at.y, z: o.at.z, heading: (o.at.yaw * 180) / Math.PI };
+    // three.js asks for these when the first program is made. By then the graphics card has much to do, and the page would wait for its answer.
+    for (const x of ['KHR_parallel_shader_compile', 'WEBGL_clip_cull_distance', 'WEBGL_multi_draw', 'EXT_texture_filter_anisotropic', 'OES_texture_float_linear', 'EXT_clip_control', 'WEBGL_multisampled_render_to_texture']) campus.engine.renderer.extensions.has(x); await loadModules(campus, o.skip); mark('modules'); await loadCollision(campus); mark('collision'); await g.connect(); mark('people'); const s = g.home; campus.player.teleport(s.x, s.z, s.heading); return g;
   }
   /** Sound comes last and may be missing: nobody waits for it. */
   audio: Audio | null = null;
   async loadAudio(volume: Record<AudioBus, number>): Promise<void> {
     const load = AUDIO['./audio/audio.ts']; if (!load) return;
-    try { const a = new (await load()).AudioSystem(); await a.init(this.engine.ctx); for (const b of Object.keys(volume) as AudioBus[]) a.setVolume(b, volume[b]); this.listen(a); this.engine.add(a); this.audio = a; } catch (e) { console.warn('audio', e); }
+    try { const a = new (await part(load)).AudioSystem(); await a.init(this.engine.ctx); for (const b of Object.keys(volume) as AudioBus[]) a.setVolume(b, volume[b]); this.listen(a); this.engine.add(a); this.audio = a; } catch (e) { console.warn('audio', e); }
   }
   /** What passes and who stands near is heard as it is, not as it might be. */
   private listen(a: Audio): void {
@@ -60,12 +68,13 @@ export class Game {
   /** People and things meet the player here. */
   private async connect(): Promise<void> {
     const { interact, player } = this.campus, { ctx } = this.engine, crowd = this.crowd; interact.onSit = (q) => player.sit(q); interact.onStand = () => player.stand(); interact.onTalk = (id) => this.talk(id);
-    if (crowd) { interact.npcNear = (p, r) => crowd.nearest(p, r); interact.seatTaken = (s) => crowd.seatTaken(s); crowd.addSeats(interact.allSeats); }
+    if (crowd) { interact.npcNear = (p, r) => crowd.nearest(p, r); interact.sits = (id) => crowd.about(id)?.doing === 'sit'; interact.seatTaken = (s) => crowd.seatTaken(s); crowd.addSeats(interact.allSeats); }
     const traffic = (this.campus.systems.props as unknown as { traffic?: { push?(p: THREE.Vector3, r: number): boolean } } | undefined)?.traffic; // nobody walks through people or cars
     player.people = (p, r) => { const a = crowd?.pushOut(p, r) ?? false, b = traffic?.push?.(p, r) ?? false; return a || b; };
     if (crowd) { const near: number[] = []; (this.campus.systems.props as unknown as { setPedestrianQuery?(f: (x: number, z: number, r: number) => boolean): void } | undefined)?.setPedestrianQuery?.((x, z, r) => crowd.around(x, z, r, near) > 0); } // cars brake for people
     if (crowd) { const life = this.campus.systems.life as unknown as { people?: unknown } | undefined; if (life) life.people = (x: number, y: number, z: number, r: number, out: Float32Array) => (crowd as unknown as { around(x: number, y: number, z: number, r: number, out: Float32Array): number }).around(x, y, z, r, out); } // birds and squirrels give way to everybody
-    try { this.library = crowd?.library ?? (await (await import('./characters/avatars.ts')).AvatarLibrary.shared(ctx.renderer, ctx.assets, ctx.quality)); } catch (e) { console.error('avatars', e); }
+    try { this.library = crowd?.library ?? (await (await part(() => import('./characters/avatars.ts'))).AvatarLibrary.shared(ctx.renderer, ctx.assets, ctx.quality)); } catch (e) { console.error('avatars', e); }
+    if (this.library) this.library.world = ctx.world; // the visitor's feet need the ground also where the crowd is missing or still on its way
     this.engine.events.on('player:edge', () => this.say?.('', { en: 'This is as far as the campus is modelled. Open the map to go somewhere else.', zh: '校园建模到此为止。可以打开地图，前往其他地方。' }));
   }
 
@@ -73,7 +82,7 @@ export class Game {
   async play(ui: UISystem): Promise<PlaySystem | undefined> {
     const { interact, player, systems } = this.campus;
     try {
-      const activities = await this.activities(), { createPlay } = await import('./play/play.ts'), play = await createPlay({
+      const activities = await this.activities(), { createPlay } = await part(() => import('./play/play.ts')), play = await createPlay({
         ctx: this.engine.ctx, interact, player: player as unknown as Partial<PlayerControl>, crowd: this.crowd as unknown as PlayDeps['crowd'], props: systems.props as unknown as Partial<PropSpots>,
         guide: ui.guide, atlas: ui.atlas, places: ui.content.places, lang: getLang, activities, calm: () => ui.reduced,
         route: (x0, z0, x1, z1) => ui.graph?.route(x0, z0, x1, z1, ui.settings.stepFree) ?? null,
@@ -85,29 +94,33 @@ export class Game {
   /** What one can do on campus besides walking. Each is a system of its own; one that fails is left out. */
   private async activities(): Promise<NonNullable<PlayDeps['activities']>> {
     const { interact, player, systems } = this.campus, crowd = this.crowd, out: NonNullable<PlayDeps['activities']>[number][] = [];
-    try { const { BikeSystem } = await import('./play/bike.ts'), bike = new BikeSystem({ player, interact, props: systems.props as unknown as BikeDeps['props'], crowd: crowd as unknown as BikeDeps['crowd'] }); await bike.init(this.engine.ctx); this.engine.add(bike); this.bike = bike; if (this.audio) this.audio.bike = bike; out.push(bike); } catch (e) { console.error('bicycle', e); }
-    try { const { FrisbeeSystem } = await import('./play/frisbee.ts'), frisbee = new FrisbeeSystem({ player, interact, props: systems.props as unknown as FrisbeeDeps['props'], crowd: crowd as unknown as FrisbeeDeps['crowd'] }); await frisbee.init(this.engine.ctx); this.engine.add(frisbee); out.push(frisbee); } catch (e) { console.error('frisbee', e); }
-    try { const { ShuttleSystem } = await import('./play/shuttle.ts'), shuttle = new ShuttleSystem({ player, interact, props: systems.props as unknown as ShuttleDeps['props'], crowd: crowd as unknown as ShuttleDeps['crowd'] }); await shuttle.init(this.engine.ctx); this.engine.add(shuttle); this.cars = () => shuttle.heard; if (this.audio) this.audio.cars = this.cars; out.push(shuttle); } catch (e) { console.error('shuttle', e); }
+    try { const { BikeSystem } = await part(() => import('./play/bike.ts')), bike = new BikeSystem({ player, interact, props: systems.props as unknown as BikeDeps['props'], crowd: crowd as unknown as BikeDeps['crowd'] }); await bike.init(this.engine.ctx); this.engine.add(bike); this.bike = bike; if (this.audio) this.audio.bike = bike; out.push(bike); } catch (e) { console.error('bicycle', e); }
+    try { const { FrisbeeSystem } = await part(() => import('./play/frisbee.ts')), frisbee = new FrisbeeSystem({ player, interact, props: systems.props as unknown as FrisbeeDeps['props'], crowd: crowd as unknown as FrisbeeDeps['crowd'] }); await frisbee.init(this.engine.ctx); this.engine.add(frisbee); out.push(frisbee); } catch (e) { console.error('frisbee', e); }
+    try { const { ShuttleSystem } = await part(() => import('./play/shuttle.ts')), shuttle = new ShuttleSystem({ player, interact, props: systems.props as unknown as ShuttleDeps['props'], crowd: crowd as unknown as ShuttleDeps['crowd'] }); await shuttle.init(this.engine.ctx); this.engine.add(shuttle); this.cars = () => shuttle.heard; if (this.audio) this.audio.cars = this.cars; out.push(shuttle); } catch (e) { console.error('shuttle', e); }
+    try { const { WayOut } = await part(() => import('./play/wayout.ts')), way = new WayOut({ player, interact }); await way.init(this.engine.ctx); this.engine.add(way); } catch (e) { console.error('way out', e); }
     return out;
   }
 
   private setMode(m: Mode): void {
     const was = this.mode, { input, player } = this.campus; this.mode = m; if (m === 'play') this.started = true; input.setEnabled(m === 'play'); if (m === 'play') { if (TEST) input.locked = true; else input.lock(); } else input.unlock();
     if (m === 'photo' && !this.free.active) { player.cameraEnabled = false; this.free.enter(this.engine.ctx.player.position); } if (was === 'photo' && m !== 'photo' && m !== 'map') this.free.exit();
-    if (!this.free.active) player.cameraEnabled = this.started; if (m === 'play' && was === 'menu') this.jumpCut();
+    if (!this.free.active) player.cameraEnabled = this.started;
   }
   /** After any cut the previous frame and the old shadows are worthless. */
   private jumpCut(): void { this.engine.post.reset(); this.engine.shadows.invalidate(); this.cut = 0.28; }
-  private hold = 0; private jumps = 0;
-  /** After a jump across the campus the picture stays dark until the ground of the new place lies there: at most four seconds, on a slow line. */
+  /** Until then it may stay dark. By the clock: the frames of a slow device are shorter on paper than in truth. */ private hold = 0; private jumps = 0; /** Stands in for a place that is still on its way (src/views/bridge.ts). */ bridge: { show(x: number, z: number): void; frame(): void; leave(): boolean; drop(): void } | null = null;
+  /** After a jump across the campus the picture stays dark until the ground of the new place lies there: at most four seconds, on a slow line. If it takes more than a moment, a small picture of the place comes first. */
   private arrive(): void {
-    this.jumpCut(); const n = ++this.jumps, ground = (this.campus.systems.terrain as unknown as { near?: { settled(): Promise<void> } } | undefined)?.near; if (!this.started || !ground) return;
-    this.hold = 4; requestAnimationFrame(() => requestAnimationFrame(() => void ground.settled().then(() => { if (n === this.jumps && this.hold > 0) { this.hold = 0; this.jumpCut(); } })));
+    this.jumpCut(); this.bridge?.drop(); const n = ++this.jumps, ground = (this.campus.systems.terrain as unknown as { near?: { settled(): Promise<void> } } | undefined)?.near; if (!this.started || !ground) return; const { x, z } = this.engine.ctx.player.position;
+    this.hold = performance.now() + 4000; this.bridge?.show(x, z); requestAnimationFrame(() => requestAnimationFrame(() => void ground.settled().then(() => { if (n === this.jumps && this.hold > 0) this.open(); })));
   }
+  /** Nobody sees the campus yet, because a picture of it stands in front: then it need not come out of the darkness. */ covered = false;
+  /** The new place can be seen: out of the darkness, or through the picture. */
+  private open(): void { this.hold = 0; this.jumpCut(); if (this.bridge?.leave() || this.covered) this.cut = 0; }
 
   private frame(dt: number): void {
-    const { camera, focus, ctx, post } = this.engine; let dark = 0;
-    if (!this.started) { this.flight.update(dt, this.still); dark = this.flight.fade; } else if (this.free.active) this.free.update(dt); if (this.hold > 0) this.hold -= dt; else this.cut = Math.max(0, this.cut - dt); post.fade = 1 - Math.max(dark, this.cut / 0.28);
+    const { camera, focus, ctx, post } = this.engine;
+    if (this.free.active) this.free.update(dt); if (this.hold > 0) { if (performance.now() > this.hold) this.open(); } else this.cut = Math.max(0, this.cut - dt); this.bridge?.frame(); post.fade = 1 - this.cut / 0.28; this.drawn = post.fade < 1 ? 0 : this.drawn + 1;
     if (this.started && !this.free.active) focus.copy(ctx.player.position);
     else { const h = camera.position.y - ctx.world.groundHeight(camera.position.x, camera.position.z); camera.getWorldDirection(this.dir); const l = Math.hypot(this.dir.x, this.dir.z) || 1, k = Math.min(140, 6 + h * 1.6) / l; focus.set(camera.position.x + this.dir.x * k, 0, camera.position.z + this.dir.z * k); focus.y = ctx.world.groundHeight(focus.x, focus.z); }
   }
@@ -120,14 +133,63 @@ export class Game {
   say: ((who: Text | string, line: Text | string) => void) | null = null;
   autopilot(path: Float32Array | null): void { if (!path) { this.campus.player.autopilot = null; return; } const l: THREE.Vector3[] = []; for (let i = 0; i + 1 < path.length; i += 2) l.push(new THREE.Vector3(path[i], 0, path[i + 1])); this.campus.player.autopilot = l; }
 
-  /** Compile every shader and upload every texture before the curtain rises, so that nothing hitches when the player first turns around. */
-  async warm(): Promise<void> {
-    const { engine } = this, { renderer, scene, camera } = engine, rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: engine.ctx.quality.msaa }); const s = SPAWN;
-    try { renderer.setRenderTarget(rt); renderer.compile(scene, camera); for (const x of engine.systems) x.compile?.(); engine.shadows.compile(camera); } catch (e) { console.warn('warm-up', e); } finally { renderer.setRenderTarget(null); rt.dispose(); }
-    // The browser makes all programs side by side. Whoever draws before the last one is ready makes the page stand still.
-    const all = (): boolean => (renderer.info.programs as unknown as { isReady(): boolean }[]).every((p) => p.isReady()); for (const end = performance.now() + 60e3; performance.now() < end && !all(); ) await new Promise((r) => setTimeout(r, 30));
-    mark('shaders');
-    for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, y = engine.ctx.world.groundHeight(s.x, s.z) + 2; camera.position.set(s.x, y, s.z); camera.lookAt(s.x + Math.sin(a), y, s.z - Math.cos(a)); engine.renderOnce(); await new Promise((r) => setTimeout(r)); }
-    mark('first pictures'); this.flight.reset(); this.jumpCut();
+  /** Compile every shader and upload every texture before the curtain rises, so that nothing hitches when the player first turns around. Also after a change of quality; then the visitor stays where he is.
+   * `stop`: there is something better to show than a campus that moves once in a second. Then the first pictures are timed, and on such a device `engine.hopeless` says so before anything stands still for long. */
+  async warm(stop = false): Promise<void> {
+    const { engine } = this, first = !engine.prepare, note = (stage: string): void => { if (first) mark(stage); else performance.mark(`change: ${stage}`); }; engine.prepare = () => this.warm(); note('asked for'); const { renderer, scene, camera } = engine, rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: engine.ctx.quality.msaa }), s = this.home;
+    const card = new Portions(renderer.getContext() as WebGL2RenderingContext), things: THREE.Object3D[] = [], seen = new Set<unknown>(); scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !(seen.has(m) && !Array.isArray(m))) { seen.add(m); things.push(o); } });
+    const ready = (f: () => void): void => { const old = renderer.getRenderTarget(); try { renderer.setRenderTarget(rt); f(); } catch (e) { console.warn('warm-up', e); } finally { renderer.setRenderTarget(old); } };
+    // `compile` takes the lights from the whole campus and the materials from what it is given.
+    for (let i = 0; i < things.length; i += 4) { const some = { traverse: (f: (o: THREE.Object3D) => void) => { for (const o of things.slice(i, i + 4)) f(o); }, traverseVisible() {} } as unknown as THREE.Scene; ready(() => renderer.compile(some, camera, scene)); await card.next(); }
+    for (const x of engine.systems) if (x.compile) { ready(() => x.compile!()); await card.next(); } ready(() => engine.shadows.compile(camera)); await card.next(); note('programs asked for');
+    // Pictures go to the graphics card one by one; the first frame would send them all at once.
+    const kept = (renderer as unknown as { properties: { get(o: unknown): { uniforms?: Record<string, { value: unknown }> } } }).properties, sent = new Set<unknown>();
+    for (const o of things) for (const m of [(o as THREE.Mesh).material].flat()) for (const u of Object.values(kept.get(m).uniforms ?? {})) for (const v of Array.isArray(u?.value) ? u.value : [u?.value]) { const t = v as THREE.Texture | null; if (!t?.isTexture || sent.has(t) || !t.version || (t as { isRenderTargetTexture?: boolean }).isRenderTargetTexture) continue; sent.add(t); if ((kept.get(t) as { __version?: number }).__version === t.version) continue; /* there already */ const size = weight(t); ready(() => renderer.initTexture(t)); await card.next(size); } note('pictures sent');
+    rt.dispose();
+    // The browser makes the programs side by side. Whoever draws before the last one is ready makes the page stand still.
+    const all = (): boolean => (renderer.info.programs as unknown as { isReady(): boolean }[]).every((p) => p.isReady()); for (const end = performance.now() + 60e3; performance.now() < end && !all(); ) await new Promise((r) => setTimeout(r, 20)); await card.done();
+    // One of every kind: the same program with vertices of the same form, whether it is to be seen now or not.
+    const kinds = new Set<string>(), one: THREE.Object3D[] = [], form = (o: THREE.Mesh): string => `${[o.material].flat().map((m) => m.id)} ${!!o.geometry.index} ${Object.entries(o.geometry.attributes).map(([n, a]) => `${n}${a.itemSize}${a.array?.constructor.name ?? (a as unknown as { type: number }).type}${a.normalized}`)}`;
+    scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.material || !m.geometry || !o.layers.test(camera.layers) || (m.material as THREE.MeshBasicMaterial).isMeshBasicMaterial /* only casts a shadow */) return; const k = form(m); if (kinds.has(k)) return; kinds.add(k); one.push(o); }); note('shaders');
+    try { for (let i = 0; i < one.length; i += 6) { engine.rehearse(one.slice(i, i + 6)); await card.next(); } for (const x of [...engine.systems, engine.shadows as { rehearse?(): void }]) if (x.rehearse) { x.rehearse(); await card.next(); } } catch (e) { console.warn('rehearsal', e); } note('rehearsal');
+    if (!first) { for (let i = 0; i < 2; i++) { engine.renderOnce(); await new Promise((r) => setTimeout(r)); } note('drawn'); return; }
+    if (stop) await card.done(); let quick = Infinity, spent = 0; const lame = (): boolean => stop && engine.crawls(quick), draw = async (): Promise<void> => { const t = performance.now(); engine.renderOnce(); await card.done(4000); const d = performance.now() - t; quick = Math.min(quick, d); spent += d; };
+    for (let i = 0; i < 4 && !(i > 1 && spent > 6000 && lame()); i++) { const a = (i * Math.PI) / 2, y = engine.ctx.world.groundHeight(s.x, s.z) + 2; camera.position.set(s.x, y, s.z); camera.lookAt(s.x + Math.sin(a), y, s.z - Math.cos(a)); await draw(); }
+    for (let i = 0; i < 2 && spent < 6000 && lame(); i++) await draw(); /* into these comes nothing new */ if ((engine.hopeless = lame())) await card.done(30e3); /* what has been begun has to end first, or the next page would find the graphics card busy and stay empty for as long */ mark('first pictures');
   }
+
+  // ---- the first moment ---------------------------------------------------------------------------------------------
+  /**
+   * The visitor stands on the campus and his lens is alive, although he has not pressed anything yet. `eye`: where he has been looking at the picture of this place (src/views); his body then stands where his lens
+   * meets that point, or as near as walls and benches allow. Without it: at the start. On a bridge the ground lies far below, and only the height of his eyes tells the floor he is on; where his body would then be
+   * beyond the railing it stands where he has been looking from.
+   */
+  stand(eye: { x: number; y: number; z: number } | null = null, yaw = (this.home.heading * Math.PI) / 180, pitch = -0.06): void {
+    const { player } = this.campus, w = SHOTS.walk, s = Math.sin(yaw), c = Math.cos(yaw), far = w.dist * Math.cos(pitch), side = w.side * Math.min(1, Math.max(0, (this.engine.camera.aspect - 0.35) / 1.05)); this.started = true; player.cameraEnabled = !this.free.active;
+    if (eye) {
+      const { player: { position: p }, world } = this.engine.ctx, turn = (yaw * 180) / Math.PI, feet = eye.y - 1.72, deck = feet - world.groundHeight(eye.x, eye.z) > 2.5 ? feet : undefined; player.teleport(eye.x + s * far - c * side, eye.z - c * far - s * side, turn, deck);
+      if (deck !== undefined && Math.abs(p.y - deck) > 0.8) player.teleport(eye.x, eye.z, turn, deck);
+    } else player.teleport(this.home.x, this.home.z, this.home.heading, this.home.y); player.pitch = pitch;
+  }
+  /** The usual beginning after all, for somebody who was on his way back to another place. */
+  begin(): void { this.home = SPAWN; }
+  /** Hour, day and weather at once, without the slow change; returns what it was. `sunny`: no cloud before the sun, as in the picture of the start. */
+  async light(l: Light, sunny = false): Promise<Light> { const { env } = this.engine.ctx, { sky } = this, was = { hour: env.hour, day: env.dayOfYear, weather: env.weather, timeScale: sky?.timeScale ?? 1 }; if (sky) { sky.setDay(l.day); sky.setTime(l.hour); sky.setWeather(l.weather, 0); sky.timeScale = l.timeScale; await sky.settle?.(sunny); } return was; }
+  /** A small picture of what he sees now, for a page that is going away. Never while he plays: copying it makes the page wait for the graphics card. */
+  glimpse(): string | null {
+    const { engine } = this, c = engine.renderer.domElement, k = Math.min(1, Math.sqrt(25e4 / (c.width * c.height))), s = document.createElement('canvas'), x = s.getContext('2d', { willReadFrequently: true }), { paused } = engine; if (!engine['running'] || !x) return null; // not while another quality is made ready
+    try { engine.paused = false; engine.stop(); engine.renderOnce(); s.width = Math.round(c.width * k); s.height = Math.round(c.height * k); x.drawImage(c, 0, 0, s.width, s.height); const d = x.getImageData(0, 0, s.width, s.height).data; for (let i = 0; i < d.length; i += 388) if (d[i] > 6 || d[i + 1] > 6 || d[i + 2] > 6) return s.toDataURL('image/jpeg', 0.7); return null; /* black: a phone does not draw in the background, or he was just jumping */ } catch { return null; } finally { engine.paused = paused; engine.start(); }
+  }
+  /** Is there anything to be seen in the next picture? Three rows of it are read back without making the page wait, once, while something else still stands in front: a graphics system on its way out reports success and shows black. */
+  shows(): Promise<boolean> {
+    const { renderer } = this.engine, g = renderer.getContext() as WebGL2RenderingContext, P = g.PIXEL_PACK_BUFFER;
+    return new Promise((ok, no) => this.engine['after'].push(() => void (async () => {
+      renderer.setRenderTarget(null); const w = g.drawingBufferWidth, px = new Uint8Array(w * 12), b = g.createBuffer(); g.bindBuffer(P, b); g.bufferData(P, px.length, g.STREAM_READ); [0.3, 0.5, 0.7].forEach((y, i) => g.readPixels(0, Math.floor(g.drawingBufferHeight * y), w, 1, g.RGBA, g.UNSIGNED_BYTE, i * w * 4)); g.bindBuffer(P, null);
+      await new Portions(g).done(); g.bindBuffer(P, b); g.getBufferSubData(P, 0, px); g.bindBuffer(P, null); g.deleteBuffer(b); let lo = 255, hi = 0; for (let i = 1; i < px.length; i += 4) { lo = Math.min(lo, px[i]); hi = Math.max(hi, px[i]); } ok(hi - lo > 3);
+    })().catch(no)));
+  }
+  /** Resolves when so many pictures have been drawn of a place that has arrived; after `ms` two of them are enough, for a device that takes half a second for each. */
+  async seen(pictures: number, ms = Infinity): Promise<void> { const end = performance.now() + ms; for (this.drawn = 0; this.drawn < pictures && (this.drawn < 2 || performance.now() < end); ) await new Promise((f) => setTimeout(f, 16)); }
+  /** Called once, when the living campus is drawn but nobody sees it yet: half a second to find out what this computer can do, and longer only if another quality suits it better. `stop`: see there. */
+  measure(stop = false): Promise<void> { return this.engine.settle((n) => this.seen(n, 1000), stop); }
 }

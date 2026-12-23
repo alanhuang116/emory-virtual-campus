@@ -1,7 +1,9 @@
+import { Face, MIENS } from './face.ts';
 import type { PlayerState } from '../core/types.ts';
 import type { Spot3 } from '../play/contracts.ts';
 import { BONE_COUNT, type AnimSet, type Clip, type Gender } from './data.ts';
-import { Feet, type Ground, type Stand } from './feet.ts';
+import { Feet, type Ground, type Moved, type Stand } from './feet.ts';
+import { Gait } from './gait.ts';
 import { Limbs, mul, rotate, type V3 } from './limbs.ts';
 import { Moves } from './moves.ts';
 import { blend, Pose, sample, Skeleton, turn } from './pose.ts';
@@ -14,6 +16,7 @@ const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 -
 export interface MoveState {
   speed: number; grounded: boolean; verticalSpeed: number; mode: PlayerState['mode']; turnRate: number;
   /** Rise per metre in the direction of travel, smoothed; stairs are about ±0.5. */ grade?: number;
+  /** Metres per second he is asked for (0: he comes to a stand); metres he still goes until he stands, if he stops from now on. */ wish?: number; stop?: number; /** m/s² along his way and to the right of it. */ along?: number; across?: number;
   /** Pulling oneself up a low wall: progress 0 … 1, height of the edge over the own feet now, metres from the middle of the body to the edge. */ climb?: { t: number; ledge: number; ahead: number } | null;
 }
 /** What the animator has to know about the place it stands in. All of it is read again on every call. */
@@ -23,8 +26,6 @@ export interface Place {
 }
 export type Held = 'umbrella' | 'phone' | null;
 
-/** Speeds between which one gait hands over to the next; inside its own range a gait only changes tempo. */
-const GAITS: [string, number, number][] = [['walk', 0, 1.75], ['jog', 2.35, 2.65], ['run', 3.05, 4.1], ['sprint', 5.5, 99]];
 /** Seconds that sitting down and getting up take; the height of the seat in the clips. */
 const SIT_DOWN = 1.9, STAND_UP = 1.75, FADE = 0.35, SEAT = 0.46;
 /** What people do while they wait: with nothing to look at, and while they look at something. The clips in AWAY turn the head far aside. */
@@ -35,78 +36,57 @@ interface Action { clip: Clip; t: number; rate: number; w: number; fadeIn: numbe
 type Stage = 'foot' | 'sit' | 'lawn' | 'ride';
 
 /**
- * Turns the controller's speed into body motion.  Gait cycles are blended by speed and advanced by distance (phase = metres / stride),
- * so a planted foot stays where it is whatever the speed.  On top: seats, the lawn, a bicycle, low walls, gestures, and feet that find the ground.
+ * Turns the controller's speed into body motion.  The stride comes from measured walkers and runners (`Gait`), the feet stay where they are put (`Feet`).
+ * On top: seats, the lawn, a bicycle, low walls and gestures.
  */
 export class PlayerAnimator {
   readonly skeleton: Skeleton; readonly limbs: Limbs; readonly moves: Moves; readonly rider: Rider; onFoot: ((left: boolean) => void) | null = null;
   /** Where to look, radians from straight ahead (left and down positive); eased. */
   lookYaw = 0; lookPitch = 0;
-  /** Whole-body lean for the owner to apply: rotation about x (forward) and z (to the right, into the turn). */
+  /** The whole body leans about the ground under it, radians: forward, and to the right. It is part of the pose. */
   leanPitch = 0; leanRoll = 0;
-  /** Metres to raise the whole body (after leaning it) so that the soles meet the ground. */
-  lift = 0;
   /** Seconds the present line still takes: keeps a pointing arm up and the lips moving. */
   talking = 0; /** An umbrella in the left hand, a phone in the right one. */ held: Held = null;
+  /** How much of each shape is in the face, and what they do to this jaw. */ readonly mien = new Float32Array(MIENS); jaws: readonly number[] | undefined; readonly face = new Face(); private said = 0;
   bike: Bike | null = null; riding: Riding = { crank: 0, lean: 0, steer: 0, coasting: true };
-  private out = new Pose(); private a = new Pose(); private b = new Pose(); private from = new Pose(); private keep = 0; private gaits: { clip: Clip; lo: number; hi: number }[]; private idle: Clip; private feet = new Feet();
-  private v = 0; private phase = 0.25; private startLeft = false; private wasMoving = false; private idleT = 0; private rest = 0; private nextVariation = 7; private act: Action | null = null;
+  private out = new Pose(); private a = new Pose(); private b = new Pose(); private from = new Pose(); private keep = 0; readonly gait: Gait; private idle: Clip; private feet = new Feet(); private moved: Moved = { yaw: 0, x: 0, z: 0 }; private tilt = new Float32Array([0, 0, 0, 1]); private dir = 0; private twist = 0; private sole = 0; private soleAt = NaN;
+  private v = 0; private idleT = 0; private rest = 0; private nextVariation = 7; private act: Action | null = null;
   private air = 0; private airTime = 0; private vy = 0; private leap = 0; private stage: Stage = 'foot'; private stageT = 0; private rise: { clip: Clip; t: number; rate: number; z: number; w: number } | null = null; private climbW = 0; private hill = 0; private heldW = 0; private heldIs: Held = null;
-  private step = 0; private keen = 0; private acc = 0; private lean = 0; private look = [0, 0]; private blinkT = 2; private blinkP = 0; private eye = [0, 0]; private eyeT = 1; private aimed = new Float32Array(3);
-  /** Bone, distance forward of the joint, height over the ground at rest. */
-  private soles: [number, number, number][];
+  private keen = 0; private look = [0, 0]; private blinkT = 2; private blinkP = 0; private eye = [0, 0]; private eyeT = 1; private aimed = new Float32Array(3);
   private readonly B: Record<string, number> = {}; private seed = 1234567;
 
-  constructor(private anim: AnimSet, private g: Gender) {
-    this.skeleton = new Skeleton(anim, g); this.limbs = new Limbs(anim, g, this.skeleton); this.moves = new Moves(anim, g); this.rider = new Rider(this.limbs); this.idle = anim.clip(g, 'idle'); this.gaits = GAITS.map(([n, lo, hi]) => ({ clip: anim.clip(g, n), lo, hi }));
-    for (let i = 0; i < BONE_COUNT; i++) this.B[anim.bones[i]] = i;
-    this.soles = ['L', 'R'].flatMap((f): [number, number, number][] => [[this.B[f + ' Foot'], -0.05, 0], [this.B[f + ' Toe'], 0, 0], [this.B[f + ' Toe'], 0.06, 0.006]]);
+  constructor(private anim: AnimSet, private g: Gender, long = false) {
+    this.skeleton = new Skeleton(anim, g); this.limbs = new Limbs(anim, g, this.skeleton); this.moves = new Moves(anim, g); this.rider = new Rider(this.limbs); this.idle = anim.clip(g, 'idle'); this.gait = new Gait(anim, g, long);
+    for (let i = 0; i < BONE_COUNT; i++) this.B[anim.bones[i]] = i; this.feet.stepped = (left) => this.onFoot?.(left);
   }
   /** Where to stand before sitting down, and where one stands after getting up: metres in front of the seat. */
   get sitTravel(): { down: number; up: number } { return { down: this.anim.clip(this.g, 'sitdown').travel[0], up: this.anim.clip(this.g, 'standup').travel[1] }; }
-  /** Blending two gaits, and leaning, can leave the soles a little under or over the ground: how far to lift the whole body so they touch. While running only sinking is corrected. */
-  private level(walking: number): number {
-    const { D, P, J } = this.skeleton, sp = Math.sin(this.leanPitch), cp = Math.cos(this.leanPitch), sr = Math.sin(this.leanRoll), cr = Math.cos(this.leanRoll); let low = 1;
-    for (const [b, z, up] of this.soles) {   // D is a rotation (quaternion), P the joint: only the parts of the product that are needed
-      const x = D[b * 4], y = D[b * 4 + 1], q = D[b * 4 + 2], w = D[b * 4 + 3], oy = up - J[b * 3 + 1], X = P[b * 3] + 2 * (x * y - q * w) * oy + 2 * (x * q + y * w) * z, Y = P[b * 3 + 1] + (1 - 2 * (x * x + q * q)) * oy + 2 * (y * q - x * w) * z, Z = P[b * 3 + 2] + 2 * (y * q + x * w) * oy + (1 - 2 * (x * x + y * y)) * z;
-      low = Math.min(low, (X * sr + Y * cr) * cp - Z * sp);
-    }
-    return low < 0 ? -low : -low * walking;
-  }
   private rnd(): number { this.seed = (Math.imul(this.seed, 1103515245) + 12345) & 0x7fffffff; return this.seed / 0x7fffffff; }
   play(name: string, o: { rate?: number; fadeIn?: number; fadeOut?: number; peak?: number; from?: number; to?: number } = {}): void {
     const c = this.anim.clip(this.g, name); this.act = { clip: c, t: o.from ?? 0, rate: o.rate ?? 1, w: 0, fadeIn: o.fadeIn ?? 0.35, fadeOut: o.fadeOut ?? 0.45, peak: o.peak ?? 1, end: o.to ?? c.duration };
   }
   get playing(): string | null { return this.act?.clip.name ?? null; }
 
-  /** The pose just shown becomes the old one that fades out, lean included, at its place in the world. */
-  private capture(): void {
-    const f = this.from, o = this.out; f.copy(o); const p = this.leanPitch / 2, r = this.leanRoll / 2, q = [Math.sin(p) * Math.cos(r), -Math.sin(p) * Math.sin(r), Math.cos(p) * Math.sin(r), Math.cos(p) * Math.cos(r)]; mul(q, 0, o.q, 0, f.q, 0); rotate(q, 0, o.root, f.root); f.root[1] += this.lift; this.keep = 1;
-  }
+  /** The pose just shown becomes the old one that fades out, at its place in the world. */
+  private capture(): void { this.from.copy(this.out); this.keep = 1; }
   private relocate(q: ArrayLike<number>, t: V3): void {
     const f = this.from; if (Math.hypot(t[0], t[1], t[2]) > 3) { this.keep = 0; return; } mul(q, 0, f.q.slice(0, 4), 0, f.q, 0); rotate(q, 0, f.root, f.root); for (let k = 0; k < 3; k++) f.root[k] += t[k];
   }
 
   update(dt: number, s: MoveState, at: Place): void {
-    const g = this.gaits, C = this.anim, G = this.g, want: Stage = s.mode === 'sit' ? 'sit' : s.mode === 'lawn' ? 'lawn' : s.mode === 'ride' && this.bike ? 'ride' : 'foot', onFoot = want === 'foot';
+    const C = this.anim, G = this.g, want: Stage = s.mode === 'sit' ? 'sit' : s.mode === 'lawn' ? 'lawn' : s.mode === 'ride' && this.bike ? 'ride' : 'foot', onFoot = want === 'foot';
     if (want !== this.stage) {
-      const was = this.stage, sat = this.stageT; if (dt > 0) this.capture(); this.stage = want; this.stageT = 0; this.act = null; this.rise = null; if (want === 'ride') this.rider.begin(s.speed);
+      const was = this.stage, sat = this.stageT; if (dt > 0) this.capture(); if (!onFoot) this.feet.leave(); this.stage = want; this.stageT = 0; this.act = null; this.rise = null; if (want === 'ride') this.rider.begin(s.speed);
       if (onFoot && was === 'sit' && sat > SIT_DOWN * 0.7) { const c = C.clip(G, 'standup'); this.rise = { clip: c, t: 0, rate: c.duration / STAND_UP, z: -c.travel[1], w: 1 }; } else if (onFoot && was === 'lawn' && sat > 0.8) this.rise = { clip: C.clip(G, 'rise'), t: 0, rate: 0.8, z: 0, w: 1 };
     }
     if (this.keep > 0) this.relocate(at.movedQ, at.movedT); this.stageT += dt;
-    const moving = s.speed > 0.12 && s.grounded && onFoot, dv = dt > 0 ? (s.speed - this.v) / dt : 0, speed = onFoot ? s.speed : 0; this.v = damp(this.v, speed, 12, dt); if (this.v < 0.01 && speed === 0) this.v = 0;
+    const moving = s.speed > 0.12 && s.grounded && onFoot, scale = at.stand.scale, speed = onFoot ? s.speed : 0; this.v = damp(this.v, speed, 24, dt); if (this.v < 0.01 && speed === 0) this.v = 0; const v = this.v; this.travel(s, at, dt);
 
-    // --- ground locomotion: which gaits, how long a stride ---
-    const v = this.v; let i = 0; while (i < g.length - 1 && v > g[i].hi) { if (v < g[i + 1].lo) break; i++; }
-    this.hill = damp(this.hill, onFoot && moving ? clamp(s.grade ?? 0, -0.7, 0.7) : 0, 5, dt); const short = 1 - 0.18 * Math.abs(this.hill) / 0.6;   // shorter steps on hills and stairs
-    const mix = i < g.length - 1 && v > g[i].hi ? (v - g[i].hi) / (g[i + 1].lo - g[i].hi) : 0, len = (k: number) => g[k].clip.speed * g[k].clip.duration;
-    if (moving && !this.wasMoving && this.step < 0.2) { this.phase = this.startLeft ? 0.2 : 0.7; this.startLeft = !this.startLeft; } this.wasMoving = moving;
-    const amp = smooth(0, 0.95, v), stride = (len(i) * (1 - mix) + (mix > 0 ? len(i + 1) * mix : 0)) * Math.max(amp, 0.25) * short;
-    // Turning on the spot: small steps, driven by the angle turned.
-    const pivot = moving || !onFoot ? 0 : clamp(Math.abs(s.turnRate) / 3.5, 0, 1); this.step = damp(this.step, pivot > 0.12 ? 0.42 * pivot : 0, 9, dt); const w = Math.max(amp * short, this.step), before = this.phase;
-    this.phase += (speed * dt) / stride + (moving || !onFoot ? 0 : (Math.abs(s.turnRate) * dt) / 2.6); if (this.onFoot && s.grounded && w > 0.35) { if (Math.floor(this.phase) > Math.floor(before)) this.onFoot(true); else if (before % 1 < 0.5 && this.phase % 1 >= 0.5) this.onFoot(false); } this.phase %= 1;
-    this.idleT = (this.idleT + dt) % this.idle.duration; sample(C, this.idle, this.idleT, this.out, true);
-    if (w > 0.002) { sample(C, g[i].clip, this.phase, this.a); if (mix > 0) blend(this.a, sample(C, g[i + 1].clip, this.phase, this.b), mix); blend(this.out, this.a, w); }
+    // --- the stride ---
+    this.hill = damp(this.hill, onFoot && moving ? clamp(s.grade ?? 0, -0.7, 0.7) : 0, 5, dt); const L = this.gait, go = onFoot && s.grounded && !s.climb, back = Math.abs(this.dir) > 1.9;
+    if (go || !onFoot) { const landed = L.advance(dt, go ? v / scale : 0, go ? s.wish ?? s.speed : 0, (s.stop ?? 0.08 * v * v) / scale, 1 - 0.3 * Math.abs(this.hill), back, this.feet.behind, Math.abs(s.turnRate)); if (landed && this.onFoot && L.w > 0.3) this.onFoot(landed === 1); } const w = L.w;
+    this.idleT = (this.idleT + dt) % this.idle.duration; sample(C, this.idle, this.idleT, this.out, true); if (w > 0.002) { L.pose(this.a, dt); blend(this.out, this.a, w); }
+    const side0 = clamp(back ? Math.atan2(-Math.sin(this.dir), -Math.cos(this.dir)) : this.dir, -1.1, 1.1); this.twist = w < 0.02 ? side0 : this.twist + clamp(side0 - this.twist, -5 * dt, 5 * dt); const aside = this.twist * w; if (Math.abs(aside) > 0.01) { const o = this.out; turn(o, 0, 0, aside * 0.8); const c = Math.cos(aside * 0.8), n = Math.sin(aside * 0.8), x = o.root[0], z = o.root[2]; o.root[0] = x * c + z * n; o.root[2] = z * c - x * n; for (const b of ['Spine', 'Spine1', 'Spine2']) turn(o, this.B[b], 0, -aside * 0.25); }   // he goes to the side of where he faces: the hips and legs turn there
 
     // --- small things people do when they stand around ---
     const seen = Math.abs(this.lookYaw) + Math.abs(this.lookPitch) > 0.004 || !!this.moves.target; this.keen = damp(this.keen, seen ? 1 : 0, seen ? 5 : 2, dt); if (seen && this.act && AWAY.has(this.act.clip.name) && this.act.end > this.act.t) { this.act.end = this.act.t; this.act.fadeOut = 0.5; }
@@ -142,16 +122,25 @@ export class PlayerAnimator {
     const M = this.moves; M.busy.left = this.held === 'umbrella' || this.stage === 'ride'; M.busy.right = this.held === 'phone' || (this.stage === 'ride' && s.speed > 0.4); this.talking = Math.max(0, this.talking - dt); M.advance(dt, this.talking > 0); const hands = !M.idle && this.climbW <= 0; if (hands) M.body(this.out, this.stage === 'foot' ? Math.min(1, w * 1.4) : 1, at.aim);
 
     // --- lean, gaze, blinking ---
-    this.acc = damp(this.acc, onFoot ? clamp(dv, -25, 25) : 0, 7, dt); this.lean = damp(this.lean, onFoot ? clamp(this.acc * 0.012, -0.1, 0.13) * (s.grounded ? 1 : 0.3) : 0, 9, dt); this.leanPitch = this.lean * 0.4; this.leanRoll = damp(this.leanRoll, onFoot ? clamp(s.turnRate * v * 0.028, -0.17, 0.17) : 0, 7, dt);
+    const free = s.grounded ? 1 : 0.3, side = s.across ?? s.turnRate * v; this.leanPitch = damp(this.leanPitch, onFoot && !s.climb ? clamp((s.along ?? 0) * (back ? -0.018 : 0.018), -0.15, 0.14) * free + clamp(this.hill * 0.12, -0.05, 0.08) : 0, 10, dt); this.leanRoll = damp(this.leanRoll, onFoot && !s.climb ? clamp(Math.atan(side / 9.81) * 0.5, -0.3, 0.3) * smooth(0.5, 1.6, v) * free : 0, 9, dt); const own = 1 - smooth(0, 1, this.keep), lean = this.leanPitch * own, roll = this.leanRoll * own;   /* the pose that fades out has its lean and its gaze in it already */
     let ly = this.lookYaw, lp = this.lookPitch, quick = 6; const eyes = M.target; if (eyes) { const o = this.aimed; at.aim(eyes, o); ly = Math.atan2(o[0], o[2]); lp = Math.atan2(1.55 - o[1], Math.max(0.5, Math.hypot(o[0], o[2]))); quick = 9; } const ty = clamp(ly - (moving ? s.turnRate * 0.12 : s.turnRate * 0.08), -1.25, 1.25);
     this.look[0] = damp(this.look[0], ty, quick, dt); this.look[1] = damp(this.look[1], clamp(lp, -0.6, 0.65), quick, dt);
     if ((this.eyeT -= dt) < 0) { this.eyeT = 0.6 + this.rnd() * 2.4; this.eye[0] = (this.rnd() - 0.5) * 0.24; this.eye[1] = (this.rnd() - 0.5) * 0.1; }
     if ((this.blinkT -= dt) < 0) { this.blinkT = 1.8 + this.rnd() * 4.5; this.blinkP = 1; } if (this.blinkP > 0) this.blinkP = Math.max(0, this.blinkP - dt / 0.17);
-    const [yaw, pitch] = this.look, B = this.B, o = this.out, lid = this.blinkP > 0 ? Math.sin(Math.PI * this.blinkP) : 0, bend = this.lean * 0.6 + (this.hill > 0 ? this.hill * 0.26 : this.hill * 0.1); if (this.keep > 0) { blend(o, this.from, smooth(0, 1, this.keep)); this.keep = Math.max(0, this.keep - dt / FADE); }
-    let by = 0, bp = 0; if (this.keen > 0.01) { this.skeleton.solve(o); const D = this.skeleton.D, h = B.Head * 4, x = D[h], y = D[h + 1], z = D[h + 2], w = D[h + 3], fx = 2 * (x * z + y * w), fy = 2 * (y * z - x * w), fz = 1 - 2 * (x * x + y * y); by = clamp(Math.atan2(fx, fz), -1.6, 1.6) * this.keen; bp = clamp(Math.atan2(-fy, Math.hypot(fx, fz)), -0.6, 0.6) * this.keen; }
-    turn(o, B.Spine1, bend, 0); turn(o, B.Spine2, pitch * 0.1, yaw * 0.12); turn(o, B.Neck, pitch * 0.35 - bp * 0.4 - bend * 0.5 + M.head[1] * 0.4, yaw * 0.36 - by * 0.45 + M.head[0] * 0.4, M.head[2] * 0.4); turn(o, B.Head, pitch * 0.5 - bp * 0.6 + M.head[1] * 0.6, yaw * 0.44 - by * 0.55 + M.head[0] * 0.6, M.head[2] * 0.6);
-    const ex = this.eye[0] + clamp((ty - yaw) * 0.5, -0.45, 0.45), ep = this.eye[1]; turn(o, B.Jaw, M.open * 0.2, 0); turn(o, B.LEye, ep, ex); turn(o, B.REye, ep, ex); turn(o, B.Lid, lid * this.anim.blink + ep * 0.5 + 0.03, 0); this.skeleton.solve(o);
-    if (hands) M.arms(o, this.limbs, at.aim); const on = onFoot && s.grounded && !s.climb ? 1 : 0; if (at.ground) this.feet.apply(o, this.limbs, at.stand, at.ground, on, s.speed, dt); this.lift = on ? this.level(i === 0 ? 1 - mix : 0) * (1 - this.air) * (this.rise ? 1 - this.rise.w : 1) : 0;
+    const yaw = this.look[0] * own, pitch = this.look[1] * own, B = this.B, o = this.out, lid = this.blinkP > 0 ? Math.sin(Math.PI * this.blinkP) : 0, bend = lean * 0.3 + (this.hill > 0 ? this.hill * 0.2 : this.hill * 0.08) * own; if (this.keep > 0) { blend(o, this.from, smooth(0, 1, this.keep)); this.keep = Math.max(0, this.keep - dt / FADE); }
+    let by = 0, bp = 0; if (this.keen > 0.01) { this.skeleton.solve(o); const D = this.skeleton.D, h = B.Head * 4, x = D[h], y = D[h + 1], z = D[h + 2], w = D[h + 3], fx = 2 * (x * z + y * w), fy = 2 * (y * z - x * w), fz = 1 - 2 * (x * x + y * y); by = clamp(Math.atan2(fx, fz), -1.6, 1.6) * this.keen * own; bp = clamp(Math.atan2(-fy, Math.hypot(fx, fz)), -0.6, 0.6) * this.keen * own; }
+    turn(o, B.Spine1, bend, 0); turn(o, B.Spine2, pitch * 0.1, yaw * 0.12); turn(o, B.Spine2, 0, 0, -roll * 0.2); turn(o, B.Neck, pitch * 0.35 - bp * 0.4 - bend * 0.5 - lean * 0.35 + M.head[1] * 0.4, yaw * 0.36 - by * 0.45 + M.head[0] * 0.4, M.head[2] * 0.4 - roll * 0.3); turn(o, B.Head, pitch * 0.5 - bp * 0.6 - lean * 0.35 + M.head[1] * 0.6, yaw * 0.44 - by * 0.55 + M.head[0] * 0.6, M.head[2] * 0.6 - roll * 0.3);
+    const ex = this.eye[0] + clamp((ty - yaw) * 0.5, -0.45, 0.45), ep = this.eye[1]; if (this.talking > 0) this.said += dt; this.face.show(dt, this.talking > 0, this.said, Math.max(M.smile, this.talking > 0 ? 0.2 : 0), Math.max(0, M.brow), Math.max(0, -M.brow), M.open * 0.6, this.jaws, this.mien, 0); turn(o, B.Jaw, this.face.jaw, 0); turn(o, B.LEye, ep, ex); turn(o, B.REye, ep, ex); turn(o, B.Lid, lid * this.anim.blink + ep * 0.5 + 0.03, 0);
+    const T = this.tilt, hp = lean / 2, hr = roll / 2; T[0] = Math.sin(hp) * Math.cos(hr); T[1] = -Math.sin(hp) * Math.sin(hr); T[2] = Math.cos(hp) * Math.sin(hr); T[3] = Math.cos(hp) * Math.cos(hr); if (Math.abs(lean) + Math.abs(roll) > 0.001) { mul(T, 0, o.q, 0, o.q, 0); rotate(T, 0, o.root, o.root); } this.skeleton.solve(o);
+    if (this.stage === 'sit' && at.ground) { const q = at.stand, k = q.x + q.y * 7 + q.z * 3; if (this.soleAt !== k) { this.soleAt = k; const y = at.ground(q.x + Math.sin(q.yaw) * 0.45, q.z + Math.cos(q.yaw) * 0.45, q.y + 0.2) - (q.y - SEAT * q.scale); this.sole = y < -0.11 || y > 0.2 ? 0 : clamp(y, -0.08, 0.15) / q.scale; } const sole = this.sole * (1 - smooth(0, 1, this.keep)); if (Math.abs(sole) > 0.004) this.limbs.plant(o, sole); }   // benches are not all equally high
+    if (hands) M.arms(o, this.limbs, at.aim); this.feet.apply(o, this.limbs, at.stand, at.ground, go, L, this.moved, -s.turnRate, v, s.stop ?? 0.08 * v * v, T, dt);
+  }
+
+  /** How the body went on since the last call, in its own frame, and which way it goes against where it faces. On something that moves itself (the aisle of a bus) only what his feet do counts. */
+  private travel(s: MoveState, at: Place, dt: number): void {
+    const m = this.moved, q = at.movedQ, t = at.movedT, k = at.stand.scale; m.yaw = 2 * Math.atan2(q[1], q[3]); m.yaw = Math.atan2(Math.sin(m.yaw), Math.cos(m.yaw)); m.x = t[0]; m.z = t[2]; const d = Math.hypot(t[0], t[2]) * k, own = s.speed * dt;
+    if (d > 3) this.feet.reset(); if (dt <= 0) return; if (Math.abs(d - own) > 0.04 + own * 0.6) { m.yaw = s.turnRate * dt; m.x = 0; m.z = -own / k; }
+    const to = d > 0.004 && s.speed > 0.25 ? Math.atan2(-m.x, -m.z) : 0, e = Math.atan2(Math.sin(to - this.dir), Math.cos(to - this.dir)), calm = Math.abs(s.turnRate) < 2.5 || s.speed > 1.4; if (this.gait.w < 0.02) this.dir = calm ? to : 0; else if (calm || Math.abs(to) < 1) { this.dir += e * (1 - Math.exp(-(Math.abs(e) > 1.9 ? 30 : 9) * dt)); this.dir = Math.atan2(Math.sin(this.dir), Math.cos(this.dir)); } if (Math.abs(this.dir) < 0.004) this.dir = 0;
   }
 
   /** Up a low wall: hands on the edge, the body follows, one foot up, stand. The clip gives the shapes, the edge the places. */

@@ -98,7 +98,7 @@ export class Squirrel {
   /** Does a trunk stand free on all sides, not half buried in a bank? */
   private even(t: number): boolean { const H = this.s.hab, T = H.trunks, R = T.girth[t] * 1.3 + 0.2; for (let i = 0; i < 6; i++) if (Math.abs(H.height(T.x[t] + sin(i * 1.047) * R, T.z[t] + cos(i * 1.047) * R) - T.y[t]) > 0.45) return false; return true; }
   /** Is the way to a trunk open: no wall, no step in the ground? */
-  private reach(t: number): boolean { const H = this.s.hab, T = H.trunks, dx = this.x - T.x[t], dz = this.z - T.z[t], D = len2(dx, dz) || 1, to = T.girth[t] * 1.45 + 0.3; if (!this.even(t)) return false; if (D < to + 0.06) return true; const x = T.x[t] + (dx / D) * to, z = T.z[t] + (dz / D) * to; return H.cliff(this.x, this.z, x, z) === Infinity && (!H.may() || H.blocked(this.x, this.z, x, z) === Infinity); }
+  private reach(t: number): boolean { const H = this.s.hab, T = H.trunks, dx = this.x - T.x[t], dz = this.z - T.z[t], D = len2(dx, dz) || 1, to = T.girth[t] * 1.45 + 0.3; if (!this.even(t)) return false; if (D < to + 0.06) return true; const x = T.x[t] + (dx / D) * to, z = T.z[t] + (dz / D) * to; return H.cliff(this.x, this.z, x, z) === Infinity && (!H.may() || H.blocked(this.x, this.z, x, z, 0.1) === Infinity); }
   private flee(): void {
     const H = this.s.hab; this.plan = 'flee'; this.unpair(); this.calm = 0; if (H.rnd() < 0.35) H.call('squirrel', 'rustle', this.O[0], this.O[1], this.O[2]); const t = this.pickTree(32, true); if (t >= 0) { this.mount(t, 'sprint'); return; }
     let a = 0, far = 0; const from = Math.atan2(this.x - this.ox, this.z - this.oz); for (let i = 0; i < 3 && far < 6; i++) { const b = from + H.between(-0.5, 0.5) * (1 + i), d = H.between(9, 15), x = this.x + sin(b) * d, z = this.z + cos(b) * d, l = Math.min(d, H.cliff(this.x, this.z, x, z) - 0.4, H.may() ? H.blocked(this.x, this.z, x, z) - 0.3 : d); if (l > far) { far = l; a = b; } }
@@ -122,9 +122,23 @@ export class Squirrel {
     const H = this.s.hab; if (!H.may()) { this.act('hang', 0.12, 0.1); return; } const d = H.between(0.32, 0.5), c = this.bark.centre(0.1, W3), R = this.bark.radius(0.06); let a = this.az + H.between(-0.5, 0.5), x = 0, z = 0, k = 0; for (; k < ASIDE.length; k++) { x = c[0] + sin(this.az + ASIDE[k]) * (R + d); z = c[2] + cos(this.az + ASIDE[k]) * (R + d); if (this.free(x, z, this.tree) && Math.abs(H.height(x, z) - this.bark.y) < 0.6) break; } if (k === ASIDE.length || this.covered(x, z)) { this.plan = 'hold'; this.up(); return; } if (!H.soft(x, z)) a = this.az; this.frameGround(x, z, a, this.O1, this.E1);
     this.leap(0.2, 0.05, 'bound', 0.3, 0.62, () => { this.place = GROUND; this.x = x; this.z = z; this.a = wrap(a); this.tree = -1; this.plan = 'live'; this.act('crouch', H.between(0.3, 1.2), 0.12); });
   }
+  /** hops left on the way over open ground to another tree */ private trek = 0;
+  /** Off to another tree across the lawn, in a few runs with a look round after each. `show`: where the visitor would see it. */
+  private setOff(show: boolean): boolean {
+    const H = this.s.hab, T = H.trunks, near = this.s.scan, n = near.length; if (!n || this.partner || this.distance() > 55) return false;
+    for (let i = 0; i < 16; i++) {
+      const t = near[Math.floor(H.rnd() * n)], dx = T.x[t] - this.x, dz = T.z[t] - this.z, d = len2(dx, dz); if (d < 12 || d > (show ? 62 : 40) || T.bare[t] < 2 || T.girth[t] < 0.11) continue;
+      const k = clamp(((H.px - this.x) * dx + (H.pz - this.z) * dz) / (d * d), 0, 1); if (H.here && len2(this.x + dx * k - H.px, this.z + dz * k - H.pz) < this.flight() + 3) continue; // not past the feet of the visitor
+      if (show) { const x = this.x + dx * 0.5, z = this.z + dz * 0.5; if (len2(x - H.px, z - H.pz) > 36 || !H.sees(x, H.height(x, z), z, 0.5)) continue; }
+      let hard = 0; for (let j = 1; j < 8; j++) if (!H.soft(this.x + (dx * j) / 8, this.z + (dz * j) / 8)) hard++; if (hard > 2 || !this.even(t) || H.cliff(this.x, this.z, this.x + dx * 0.95, this.z + dz * 0.95) < Infinity) continue;
+      this.home = t; this.trek = 16; this.s.unseen = 0; return true;
+    } return false;
+  }
   /** Something to do on the lawn. */
   private live(): void {
     const H = this.s.hab, e = H.ctx.env, r = H.rnd(), autumn = e.season === 'autumn' ? 1 : 0; this.plan = 'live'; if (H.day < 0.25 || this.soaked()) { this.retire(); return; }
+    if (this.trek > 0) { const T = H.trunks, dx = T.x[this.home] - this.x, dz = T.z[this.home] - this.z, far = len2(dx, dz); if (far > 4.5 && --this.trek > 0) { const a = Math.atan2(dx, dz) + H.between(-0.25, 0.25), s = Math.min(far - 1.6, H.between(3, 7.5)); if (!this.hopTo(this.x + sin(a) * s, this.z + cos(a) * s, 'bound')) this.act('alert', 0.35, 0.1); return; } this.trek = 0; }
+    else if ((H.rnd() < 0.02 && this.setOff(false)) || (this.s.unseen > 8 && H.rnd() < 0.6 && this.setOff(true))) { this.act('alert', H.between(0.3, 0.8), 0.12); return; }
     // a visitor who has been quiet for a while may have something to eat
     if (H.here && H.still > 9 && this.bold < 1.05) { const d = this.distance(); if (d < 9 && d > 1.9 * this.bold && H.rnd() < 0.5) { const a = Math.atan2(H.px - this.x, H.pz - this.z) + H.between(-0.6, 0.6), s = Math.min(d - 1.6 * this.bold, H.between(0.5, 1.6)); if (s > 0.25 && this.hopTo(this.x + sin(a) * s, this.z + cos(a) * s, 'hop')) return; } else if (d < 3.2 && H.rnd() < 0.55) { this.face(H.px, H.pz); this.act('sit', H.between(1.5, 4)); this.lookTo = 1; return; } }
     if (r < 0.34) { this.act('forage', H.between(1.2, 4.2)); this.lookTo = 0; } else if (r < 0.62) this.wander(); else if (r < 0.75) this.act('eat', H.between(3.5, 9)); else if (r < 0.75 + 0.01 + autumn * 0.05) this.act('bury', 5.6, 0.12); else if (r < 0.86) this.act('sit', H.between(0.9, 2.6)); else if (r < 0.90) this.act('alert', H.between(0.8, 2)); else if (r < 0.925) this.act('wash', 2.8); else if (r < 0.94) this.act('scratch', 1.7); else { const t = this.pickTree(14, false); if (t >= 0) { this.plan = 'hold'; this.mount(t, 'bound'); } else this.wander(); }
@@ -139,7 +153,7 @@ export class Squirrel {
   private covered(x: number, z: number): boolean { const H = this.s.hab, y = H.height(x, z); return H.floor(x, z, y + 2.5) > y + 0.06; }
   private hopTo(x: number, z: number, gait: string): boolean {
     const H = this.s.hab, far = len2(x - this.x, z - this.z); if (!H.soft(x, z) || !this.free(x, z) || !H.level(x, z) || H.cliff(this.x, this.z, x, z) < Infinity) return false; if (far > 0.12) { if (H.purse < 2 || !H.may() || H.blocked(this.x, this.z, x, z, 0.1) < Infinity || !H.may() || this.covered(x, z)) return false; }
-    for (const o of this.s.all) if (o !== this && o.place === GROUND && len2(o.x - x, o.z - z) < 0.55) return false; this.tree = -1; this.go(gait, x, z, () => { this.act(H.rnd() < 0.6 ? 'forage' : 'crouch', H.between(0.5, 2.6), 0.13); }); return true;
+    for (const o of this.s.all) if (o !== this && o.place === GROUND && len2(o.x - x, o.z - z) < 0.55) return false; this.tree = -1; this.go(gait, x, z, () => { if (this.trek > 0) this.act(H.rnd() < 0.55 ? 'alert' : 'crouch', H.between(0.25, 1.4), 0.1); else this.act(H.rnd() < 0.6 ? 'forage' : 'crouch', H.between(0.5, 2.6), 0.13); }); return true;
   }
   /** Too wet for it? A few go on in steady rain, nobody in a storm. */
   private soaked(): boolean { return this.s.hab.rain > (this.id < this.s.wanted ? 0.78 : 0.42); }
@@ -170,9 +184,10 @@ export class Squirrel {
   }
 
   // ---- one step --------------------------------------------------------------------------------------------------------
+  private tries = 0;
   /** Puts the animal somewhere near the visitor, in plain view only while the picture is black. */
   private spawn(): boolean {
-    const H = this.s.hab, T = H.trunks, near = this.s.scan, n = near.length, f = H.fresh; if (!n || H.day < 0.25 || this.soaked()) return false; const t = near[Math.floor(H.rnd() * n)], d = len2(T.x[t] - H.fx, T.z[t] - H.fz); if (T.bare[t] < 2.2 || T.girth[t] < 0.11 || d < (f ? 7 : 26) || d > (f ? 62 : 72) || (f && this.id % 3 < 1 && d > 24) || !this.even(t)) return false;
+    const H = this.s.hab, T = H.trunks, near = this.s.scan, n = near.length, f = H.fresh; if (!n || H.day < 0.25 || this.soaked()) return false; const t = near[Math.floor(H.rnd() * n)], d = len2(T.x[t] - H.fx, T.z[t] - H.fz); if (T.bare[t] < 2.2 || T.girth[t] < 0.11 || d < (f ? 7 : 26) || d > (f ? 62 : 72) || (f && this.id % 3 < 1 && d > 24) || !this.even(t)) return false; if (f && this.id % 6 < 1 && this.tries++ < 220 && (T.x[t] - H.fx) * H.gx + (T.z[t] - H.fz) * H.gz < 0.83 * d) return false; // some of the near ones sit in front of the visitor, behind their trunks
     const a = H.rnd() * 6.28, r = T.girth[t] * 1.6 + H.between(0.5, 5), x = T.x[t] + sin(a) * r, z = T.z[t] + cos(a) * r, y = H.height(x, z), seen = f < 2 && d < 52 && H.sees(x, y, z, 1.5), behind = seen && f === 1 && T.girth[t] > 0.15; // on the far side of the trunk, whence it comes round
     if ((seen && !behind) || (!behind && (!H.soft(x, z) || !H.level(x, z) || !H.may() || this.covered(x, z)))) return false; T.near(x, z, 2, this.near); if (!behind && !this.free(x, z)) return false; for (const o of this.s.all) if (o !== this && o.place !== AWAY && len2(o.O[0] - x, o.O[2] - z) < 2.5) return false;
     this.home = t; this.tree = -1; this.vanish = false; this.fade = f === 2 || behind ? 1 : 0; this.plan = 'live'; this.x = x; this.z = z; this.a = H.rnd() * 6.28; this.calm = 9; this.state.fill(0); this.stepT.fill(9);
@@ -194,7 +209,7 @@ export class Squirrel {
     this.rigid = t0 !== this.clip || Math.abs(this.O[0] + this.O[1] + this.O[2] + this.a - moved) > 1e-5 || this.over ? 0 : this.rigid + dt;
   }
   private su = 0; private sv = 0; private sa = 9; private sat = 0;
-  private leave(after: number): void { this.sa = 9; this.place = AWAY; this.moving = false; this.plan = 'live'; this.timer = this.s.hab.now + after; this.s.present--; this.unpair(); }
+  private leave(after: number): void { this.sa = 9; this.tries = this.trek = 0; this.place = AWAY; this.moving = false; this.plan = 'live'; this.timer = this.s.hab.now + after; this.s.present--; this.unpair(); }
   /** Follows the plane of the ground or of the bark, a little softened. */
   private settle(dt: number, bark: boolean): void { const u = bark ? this.h : this.x, v = bark ? this.az : this.z; if (u !== this.su || v !== this.sv || this.a !== this.sa) { this.su = u; this.sv = v; this.sa = this.a; this.sat = 0; } else if ((this.sat += dt) > 0.4) return; /* it sits still and lies flat already */ if (bark) this.frameBark(this.h, this.az, this.a, this.O, this.E1); else { this.frameGround(this.x, this.z, this.a, this.O, this.E1); this.y = this.O[1]; } mix3(this.E, 0, this.E, 0, this.E1, 0, ease1(dt * (bark ? 26 : 34))); }
 
@@ -255,7 +270,7 @@ export class Squirrel {
     if (this.place === AWAY) { this.seen = 0; this.drawn = false; return; } const S = this.s, H = S.hab, O = this.O, d = len3(O[0] - H.cx, O[1] - H.cy, O[2] - H.cz), z = d * H.zoom, vis = d < S.range && H.sees(O[0], O[1] + 0.1, O[2], 0.4); this.seen = vis ? 1 : 0; if (!vis && !S.probe) { this.every = this.lively() ? 2 : 4; if (this.drawn) { this.state.fill(0); this.drawn = false; this.owed = 0; } return; }
     const lod = z < S.near && S.closeups < 2 ? 0 : z < S.mid ? 1 : 2; if (!lod) S.closeups++;
     // what is far away gets a new pose every second or third frame and is only pushed along in between
-    const lively = this.lively(), every = (this.every = S.probe || z < (lively ? 13 : 6.5) ? 1 : z < (lively ? 32 : 15) ? 2 : z < 30 || lively ? 3 : 4), D = this.drawnAt; this.owed += dt; if ((frame + this.id) % every === 0 || !this.drawn) { this.pose(this.owed, z < 14 || S.probe); this.owed = 0; } else if (O[0] !== D[0] || O[1] !== D[1] || O[2] !== D[2]) S.herd.shift(this.slot, S.rig.n, O[0] - D[0], O[1] - D[1], O[2] - D[2]); D[0] = O[0]; D[1] = O[1]; D[2] = O[2]; this.drawn = true; if (!vis) return;
+    const lively = this.lively(), every = (this.every = S.probe || z < (lively ? 13 : 6.5) ? 1 : z < (lively ? 32 : 15) ? 2 : z < 30 || lively ? 3 : 4), D = this.drawnAt; this.owed += dt; if ((frame + this.id) % every === 0 || !this.drawn) { this.pose(this.owed, z < 14 || S.probe); this.owed = 0; } else if (O[0] !== D[0] || O[1] !== D[1] || O[2] !== D[2]) S.herd.shift(this.slot, S.rig.n, O[0] - D[0], O[1] - D[1], O[2] - D[2]); D[0] = O[0]; D[1] = O[1]; D[2] = O[2]; this.drawn = true; if (!vis) return; if (d < 40 && this.place === GROUND) S.unseen = 0;
     const m = S.meta, taa = this.v > 0.3 || this.place === AIR ? 0.93 : 0.965, fade = this.fade >= 1 ? 0 : Math.max(0.001, 1 - this.fade); S.herd.add(m.lods, lod, this.slot, taa, H.ctx.env.wetness * 0.6, this.tone, fade); if (d < 30) S.herd.add(m.lods, Math.max(1, lod), this.slot, 1, 0, 1, 0, true);
   }
   /** Moves its place, not only its limbs. */
@@ -269,16 +284,16 @@ function axes(E: Mat, nx: number, ny: number, nz: number, fx: number, fy: number
 
 export class Squirrels {
   readonly all: Squirrel[] = []; readonly meta: ModelMeta; readonly rig: SquirrelRig; readonly clips: Record<string, Clip>; readonly order: Clip[]; readonly ends: number[];
-  /** how many there should be and are; how many may exist at this quality; metres at which they vanish and change detail */ wanted = 12; present = 0; limit = 12; range = 78; near = 4.4; mid = 13; closeups = 0; /** the test reads the feet of all */ probe = false; readonly scan: number[] = []; private scanT = 0; private chaseT = 12;
+  /** how many there should be and are; how many may exist at this quality; metres at which they vanish and change detail */ wanted = 12; present = 0; limit = 12; range = 78; near = 4.4; mid = 13; closeups = 0; /** seconds since one could be seen on the ground */ unseen = 0; /** the test reads the feet of all */ probe = false; readonly scan: number[] = []; private scanT = 0; private chaseT = 12;
   constructor(readonly hab: Habitat, readonly herd: Herd, data: LifeData, max: number, rig?: SquirrelRig, clips?: Record<string, Clip>) {
     this.meta = data.meta.models.squirrel; this.rig = rig ?? new SquirrelRig(this.meta); this.clips = clips ?? compile(this.rig); this.order = Object.values(this.clips); const b = this.rig.bone; this.ends = [b.handL, b.handR, b.footL, b.footR]; for (let i = 0; i < max; i++) this.all.push(new Squirrel(this, i, herd.reserve(this.meta.bones.length)));
   }
   /** The visitor was put somewhere else: start over around the new place. */
-  renew(): void { this.scanT = 0; }
+  renew(): void { this.scanT = 0; this.unseen = 6; }
   update(dt: number): void {
     const H = this.hab; if ((this.scanT -= dt) < 0) { this.scanT = 1.5; H.trunks.near(H.fx, H.fz, 74, this.scan); }
     const s = H.ctx.env.season; this.wanted = Math.round(this.limit * (s === 'autumn' ? 1 : s === 'winter' ? 0.62 : 0.8) * smooth(H.day * 1.5) * (1 - 0.72 * smooth((H.rain - 0.2) * 3)) * (1 - smooth((H.rain - 0.7) * 6)));
-    for (const o of this.all) o.tick(dt, H.frame);
+    this.unseen += dt; for (const o of this.all) o.tick(dt, H.frame);
     if ((this.chaseT -= dt) < 0) { this.chaseT = H.between(6, 16); for (const p of this.all) { if (p.place !== GROUND || p.partner || p.plan !== 'live' || p.distance() < 7) continue; const l = this.all.find((o) => o !== p && o.place === GROUND && !o.partner && o.plan === 'live' && len2(o.x - p.x, o.z - p.z) < 5 && o.distance() > 7); if (l && l.startChase(p)) break; } }
   }
   draw(dt: number, frame: number): void { this.closeups = 0; for (const o of this.all) o.draw(dt, frame); }

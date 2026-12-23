@@ -22,6 +22,8 @@ export class Guide {
   start(t: Target, stepFree = this.stepFree): boolean {
     const p = this.ctx?.player.position, r = p && this.graph?.route(p.x, p.z, t.x, t.z, stepFree, t.door ? DOOR : 0); if (!p || !r) return false; this.stepFree = stepFree; this.target = t; this.led = false; this.use(r); this.onChange?.(); return true;
   }
+  /** As near as one can come to the goal: also when that is not where the line ends (the campus in pictures). */
+  finish(): void { const t = this.target; this.stop(); if (t) this.onArrive?.(t); }
   stop(): void { if (!this.target) return; this.target = null; this.led = false; this.points = new Float32Array(0); this.length = this.at = 0; this.version++; this.onChange?.(); }
   private use(r: Path): void {
     this.points = r.points; this.steps = r.steps; const n = r.points.length / 2; this.cum = new Float32Array(n); for (let i = 1; i < n; i++) this.cum[i] = this.cum[i - 1] + Math.hypot(r.points[i * 2] - r.points[i * 2 - 2], r.points[i * 2 + 1] - r.points[i * 2 - 1]);

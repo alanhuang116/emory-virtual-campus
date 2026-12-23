@@ -29,6 +29,19 @@ def rnd(i, j, k, seed):
     r = np.random.default_rng(seed); t = r.random((64, 64, 8)).astype(np.float32); return t[i % 64, j % 64, k]
 
 
+# ---------------------------------------------------------------- marble of the gate
+def fleck(n=1024, seed=331):
+    """Haygood-Hopkins Gate: polished, near-white, with short blue-grey dabs of 2 to 15 cm that fall from the upper right to the lower left, thinly scattered in loose shoals, soft at their
+    ends; a few hairlines; hardly any clouds."""
+    from marble import bedding, streaks, lines, grain
+    S = 2.0; x, y = grid(n); s, t = bedding(x, y, seed, .16, .045, .006, (-1, 1)); g = grain(n, seed + 99)
+    shoal = smooth(-.06, .34, fbm(x, y, 3, 3, 4, .6, seed + 60) + .20 * streaks(s, t, 3, 1, 2, seed + 61)); dab = streaks(s, t, 21, 9, 4, seed + 30, .55, 1.15); fine = streaks(s, t, 47, 21, 3, seed + 31, .6, 1.2)
+    ink = smooth(.15, .50, dab + .10 * fbm(x, y, 5, 5, 3, .55, seed + 65)) * (.12 + .88 * shoal); small = smooth(.24, .55, fine) * (.2 + .8 * shoal); halo = blur(ink, .009 * n) * 1.7; hair = lines(s, t, 9, 2, seed + 80, .975, .5, 1) * smooth(.05, .4, fbm(x, y, 2, 2, 3, .5, seed + 71))
+    cloud = smooth(-.10, .50, fbm(x, y, 4, 4, 5, .60, seed + 20) + .5 * streaks(s, t, 5, 3, 4, seed + 21)); tan = lines(s, t, 7, 3, seed + 90, .95, .6, 2) * smooth(.12, .45, fbm(x, y, 3, 3, 3, .5, seed + 91))
+    c = mix(C(.655, .655, .652), C(.500, .520, .570), cloud * .62); c = mix(c, C(.43, .465, .535), np.clip(halo, 0, 1) * .75)
+    c = mix(c, C(.215, .245, .315), ink * .82); c = mix(c, C(.30, .33, .39), small * .62); c = mix(c, C(.42, .43, .45), hair * .35); c = mix(c, C(.43, .385, .325), tan * .38); return np.clip(c * (1 + .022 * g[..., None]), .02, 1).astype(np.float32), np.zeros((n, n), np.float32), S
+
+
 # ---------------------------------------------------------------- clay roof tile
 def roof_tile(n=1024, seed=5):
     """One-piece barrel tiles, 24 cm wide and laid 34.3 cm to the weather. u = 0 is the middle of a valley, v = 0 a butt edge."""
@@ -182,7 +195,9 @@ def concrete_smooth(n=1024):
 
 
 def concrete_boards(n=1024): return scan('Concrete044A', n, 2.4, sat=.35, k=.35, contrast=.9, relief=1.4)
-def granite(n=1024): return scan('Granite002A', n, .9, sat=.8, k=1, contrast=1.0, relief=.5)
+def granite(n=1024):
+    """Crystals only: patches as large as a hand would show the repeat on every flight of steps."""
+    c, nm, S = scan('Granite002A', n, .9, sat=.8, k=1, relief=.5); return neutral(flatten(c, n / 34, .92)), nm, S
 def gravel(n=1024): return scan('Gravel040', n, 1.6, sat=.7, k=.8, relief=1.0)
 def wood(n=1024): return scan('Wood060', n, 1.2, rot=True, sat=.8, k=.6, contrast=.9, relief=.4)
 
@@ -193,7 +208,7 @@ def slate(n=1024):
 
 
 LAYERS = [('limestone', limestone), ('granite', granite), ('stucco', stucco), ('concrete_smooth', concrete_smooth), ('concrete_boards', concrete_boards),
-          ('brick', brick), ('wood', wood), ('roof_tile', roof_tile), ('shingle', shingle), ('slate', slate), ('gravel', gravel), ('granite_ashlar', granite_ashlar)]
+          ('brick', brick), ('wood', wood), ('fleck', fleck), ('shingle', shingle), ('slate', slate), ('gravel', gravel), ('granite_ashlar', granite_ashlar)]
 
 
 def normal(h, S): return h if h.ndim == 3 else normal_from_height(h, S / h.shape[0])

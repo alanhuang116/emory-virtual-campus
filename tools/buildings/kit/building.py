@@ -44,7 +44,7 @@ class Building(Part):
     are the lidar's. floors: heights of the storey floors, needed by the rooms behind the windows."""
 
     main = True
-    thrift = False  # True: middle and far stage as cheap as possible, for the many ordinary buildings: the middle one is the far one with windows painted in more detail; "one": both share a single stage
+    thrift = False  # True: middle and far stage as cheap as possible, for the many ordinary buildings: the middle one is the far one with windows painted in more detail; "one": both share a single stage; "far": only the far stage is thrifty (closed walls, painted openings, shallow recesses left out, nothing smaller than 1 m), for landmarks
     entrance = None  # (x, y): the main entrance; the door nearest to it is the first in meta.doors. Without it the widest door comes first
     services = "campus"  # card readers, cameras, taps... placed by save() (services.py): "campus", "house" or None
 
@@ -72,21 +72,24 @@ class Building(Part):
     def ground_along(self, a, b, step=1.0): """Terrain heights along a wall, half a metre in front of it."""; a, b = np.asarray(a, float), np.asarray(b, float); d = b - a; L = max(np.hypot(*d), 1e-6); o = np.array([d[1], -d[0]]) / L * .5; t = np.linspace(0, 1, max(2, int(L / step) + 1))[:, None]; q = a + d * t + o; return self.ground(q[:, 0], q[:, 1])
 
     # ------------------------------------------------------------ big pieces
-    def walls(self, path, z1, z0=None, mat="marble_white", *, closed=True, name=None, tint=None, thick=0.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL, uv0=(0, 0), uvk=(1, 1)) -> Walls:
+    def walls(self, path, z1, z0=None, mat="marble_white", *, closed=True, name=None, tint=None, thick=0.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL, uv0=(0, 0), uvk=(1, 1), thrift=False) -> Walls:
         """Walls along a plan path that goes counter-clockwise round the building, up to z1 (one height or one per side). z0: their foot; None = `below` metres under the
         lowest ground along each side. closed=False: an open run (porch, wing against another wall). name: shows up in messages. tint: 0..255, 128 neutral.
         thick + inner: also draw the inside, that far behind, in this material (arcades, parapets seen from within). shadow, collide: leave out of the shadow proxy or the
         collision mesh. lod: levels of detail it appears in. uv0: shifts the pattern of the wall material (courses, panel joints) to the left and down by this many
         metres, so that joints meet sills at measured heights; one side alone: f.uv0 = np.array([du, dv]). uvk: scale of the pattern along and up the wall: 1.049 draws
-        courses of 0.438 m as 0.4175 m (drawn / wanted); one side: f.uvk = np.array([ku, kv]). Rooms behind windows stay where they are."""
-        return Walls(self, path, z1, z0, mat, closed=closed, name=name, tint=tint, thick=thick, inner=inner, shadow=shadow, collide=collide, below=below, lod=lod, uv0=uv0, uvk=uvk)
+        courses of 0.438 m as 0.4175 m (drawn / wanted); one side: f.uvk = np.array([ku, kv]). Rooms behind windows stay where they are.
+        thrift: in the middle and far stage this run is a closed wall with its windows as flat pictures on it, about a third of the triangles; "far": only in the far stage.
+        For the whole building set b.thrift = "far" (or True) before the first wall."""
+        return Walls(self, path, z1, z0, mat, closed=closed, name=name, tint=tint, thick=thick, inner=inner, shadow=shadow, collide=collide, below=below, lod=lod, uv0=uv0, uvk=uvk, thrift=thrift)
 
-    def roof(self, ring=None, z=0.0, pitch=None, *, walls=None, overhang=0.0, stages=None, mat="roof_tile", to=None, gables=(), pitches=None, deck=None, holes=(), name=None, tint=None, tiles=None, caps=True, shadow=True) -> Roof:
+    def roof(self, ring=None, z=0.0, pitch=None, *, walls=None, overhang=0.0, stages=None, mat="roof_tile", to=None, gables=(), pitches=None, deck=None, holes=(), name=None, tint=None, tiles=None, caps=True, shadow=True, valley=None) -> Roof:
         """Roof over an eave line `ring`, or over `walls` plus `overhang`. z: height of the covering at the eave. pitch in degrees (up to the ridge, or to the height `to`), or a
         list of stages. gables: numbers of the edges that rise as gables. pitches: {edge: degrees} for slopes steeper or flatter than the rest. deck: material of the flat top.
-        holes: plan polygons cut out. tiles: False = no modelled tile ends. caps: tiles on ridges and hips. Edge i of the roof lies over side i of the walls."""
+        holes: plan polygons cut out. tiles: False = no modelled tile ends. caps: tiles on ridges and hips.
+        valley: material of the metal strip in the valleys (default copper_brown under tiles, slates and copper, none in woven shingles; "" = none). Edge i of the roof lies over side i of the walls."""
         if ring is None: ring = offset_ring(walls.pts if isinstance(walls, Walls) else walls, overhang)
-        return Roof(self, ring, z, stages or [stage(pitch=pitch if pitch is not None else 30.0, to=to)], mat, gables=gables, pitches=pitches, deck=deck, holes=holes, name=name, tint=tint, tiles=tiles, caps=caps, shadow=shadow)
+        return Roof(self, ring, z, stages or [stage(pitch=pitch if pitch is not None else 30.0, to=to)], mat, gables=gables, pitches=pitches, deck=deck, holes=holes, name=name, tint=tint, tiles=tiles, caps=caps, shadow=shadow, valley=valley)
 
     def note(self, text): """A guess that should end up in docs/KNOWN_GAPS.md."""; self.notes.append(text)
     def pit(self, ring, z, open=True): """The drawn terrain is lowered to z inside this plan polygon (local coordinates): open basement stairs, floors of a parking deck. open=True: nothing lies above it, the hole is seen from outside."""; self.pits.append(dict(ring=np.round(self.campus(np.asarray(ring, float)[:, :2]), 2).tolist(), z=round(float(z) + self.datum, 2), open=bool(open)))
@@ -128,14 +131,15 @@ class Building(Part):
     def save(self, budget=BUDGET, check=False, quiet=False):
         """Finish, bake and write .cache/buildings/<slug>.npz. Prints one line of statistics; check=True also looks for flicker and inverted faces."""
         self.finish(); services.place(self); t1 = time.time()
-        one = self.thrift == "one"
+        one = self.thrift == "one"; cheap = lambda l: l and self.thrift and (self.thrift != "far" or l == 2)
         if one: self.geo[1], self.geo[2] = Geo(), self.geo[2].larger(.6, self.exact[2])
+        elif self.thrift == "far": self.geo[2] = self.geo[2].larger(1.0, self.exact[2])
         elif self.thrift: far = self.geo[2]; self.geo[1], self.geo[2] = far.larger(.3, self.exact[1]), far.larger(1.0, self.exact[2])
         out = {}; stats = {}; tj = []; warn = []; lv = []
         for l in ALL:
             P, N, T, E, I = self.geo[l].arrays(); I = bake.drop_slivers(P, I); n = 0
             if l == 0: P, N, T, E, I, n = bake.close_tjunctions(P, N, T, E, I)  # the coarser levels overlap their pieces a little instead
-            P, N, T, E, I = bake.weld(*bake.range_uv(*bake.weld(*(bake.compact(P, N, T, E, I, 1 / 32 if l == 2 else 1 / 64) if l and self.thrift else bake.mend_uv(P, N, T, E, I))))); I = bake.drop_slivers(P, I); tj.append(n); lv.append((P, N, T, E, I))
+            P, N, T, E, I = bake.weld(*bake.range_uv(*bake.weld(*(bake.compact(P, N, T, E, I, 1 / 32 if l == 2 else 1 / 64) if cheap(l) else bake.mend_uv(P, N, T, E, I))))); I = bake.drop_slivers(P, I); tj.append(n); lv.append((P, N, T, E, I))
             if len(P) == 0:
                 if not (one and l == 1): warn.append(f"LOD{l} is empty")
                 continue
@@ -145,7 +149,7 @@ class Building(Part):
         for l, (P, N, T, E, I) in enumerate(lv):
             if one and l == 1: continue  # no arrays for a missing stage: the packer and the viewer take the far one instead
             if len(P):
-                E = E.copy(); a = bake.ambient(P, N, E, I, g); E[:, 3] = bake.compact_ao(a, I) if l and self.thrift else a
+                E = E.copy(); a = bake.ambient(P, N, E, I, g); E[:, 3] = bake.compact_ao(a, I) if cheap(l) else a
             out[f"pos{l}"] = self.to_world(P).astype(np.float32); out[f"nrm{l}"] = self._dir_world(N).astype(np.float32); out[f"uv{l}"] = T.astype(np.float32); out[f"em{l}"] = E; out[f"idx{l}"] = I.astype(np.uint32)
         for key, geo in (("shadow", self.shd), ("col", self.col)):
             P, _, _, _, I = geo.arrays(); I = bake.drop_slivers(P, I) if len(I) else I
@@ -160,7 +164,7 @@ class Building(Part):
             pts.setdefault(q["kind"], []).append(e)
         e = None if self.entrance is None else self.to_world(np.array([[*self.entrance[:2], 0.0]]))[0]; pts["door"].sort(key=lambda d: -d.get("w", 0) if e is None else np.hypot(d["x"] - e[0], d["z"] - e[2]))
         W = out["pos0"] if len(out["pos0"]) else np.zeros((1, 3)); tri = [len(out[f"idx{2 if one and l == 1 else l}"]) for l in ALL]
-        meta = dict(slug=self.slug, name=self.name, osmIds=self.osm, bbox=[round(float(v), 2) for v in np.r_[W.min(0), W.max(0)]], doors=pts["door"], lights=pts["light"], seats=pts["seat"], views=pts["view"], clocks=pts.get("clock", []), tris=tri, verts=[len(out[f"pos{2 if one and l == 1 else l}"]) for l in ALL], origin=self.origin.tolist(), angle=self.angle, datum=self.datum, floors=self.floors, notes=self.notes, foot=self.foot, paving=self.paving, pits=self.pits, cars=self.cars)
+        meta = dict(slug=self.slug, name=self.name, osmIds=self.osm, bbox=[round(float(v), 2) for v in np.r_[W.min(0), W.max(0)]], doors=pts["door"], exits=pts.get("exit", []) + pts.get("service", []), lights=pts["light"], seats=pts["seat"], views=pts["view"], clocks=pts.get("clock", []), tris=tri, verts=[len(out[f"pos{2 if one and l == 1 else l}"]) for l in ALL], origin=self.origin.tolist(), angle=self.angle, datum=self.datum, floors=self.floors, notes=self.notes, foot=self.foot, paving=self.paving, pits=self.pits, cars=self.cars)
         os.makedirs(OUT, exist_ok=True); f = os.path.join(OUT, f"{PREFIX}{self.slug}.npz"); tmp = f + f".{os.getpid()}.tmp.npz"; np.savez_compressed(tmp, meta=np.array(json.dumps(meta, ensure_ascii=False)), **out); os.replace(tmp, f); self.stats = dict(tris=tri, seconds=round(time.time() - self._t0, 2), warnings=warn, tjunctions=tj)
         if not PREFIX and self.slug[:1] != "_": register(self.slug, True, name=self.name, tris=tri, osm=self.osm, bbox=meta["bbox"], notes=self.notes)
         if check:

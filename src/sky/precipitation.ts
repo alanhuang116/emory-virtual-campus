@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameContext, SurfaceType } from '../core/types.ts';
-import { EM_PARS, G } from '../render/globals.ts';
+import { EM_LENS, EM_PARS, EM_SHARED, G } from '../render/globals.ts';
 import { SHELTER_GLSL, type Shelter } from './shelter.ts';
 
 /**
@@ -14,8 +14,7 @@ const PERIOD = 90;                                                  // metres; e
 const CORNERS = new Float32Array([-1, 0, 1, 0, 1, 1, -1, 0, 1, 1, -1, 1]);
 
 const COMMON = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D;
-uniform mat4 viewMatrix, projectionMatrix; uniform vec3 cameraPosition;
-${EM_PARS}${SHELTER_GLSL}
+${EM_SHARED}${EM_LENS}${EM_PARS}${SHELTER_GLSL}
 uniform vec3 uFall[ 4 ]; uniform vec3 uFallV[ 4 ]; uniform vec3 uCamV, uFlashC; uniform float uPix;   // displacement and velocity of four classes of drops; size of a pixel at 1 m
 uvec4 pcg4( uvec4 v ) { v = v * 1664525u + 1013904223u; v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z; v ^= v >> 16u; v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z; return v; }
 vec4 rnd( uint a, uint b ) { return vec4( pcg4( uvec4( a, b, a ^ 3141592653u, b + 271828u ) ) ) * 2.3283064e-10; }
@@ -114,7 +113,7 @@ export class Precipitation {
   readonly group = new THREE.Group();
   /** Added light on drops while lightning flickers. */
   readonly flash = new THREE.Color(0, 0, 0);
-  private rain: THREE.Mesh; private snow: THREE.Mesh; private splash: THREE.Mesh; private cells: THREE.InstancedBufferAttribute; private cellKey = new Int32Array(CELLS * CELLS * 2).fill(1 << 30); private cursor = 0;
+  readonly rain: THREE.Mesh; readonly snow: THREE.Mesh; readonly splash: THREE.Mesh; private cells: THREE.InstancedBufferAttribute; private cellKey = new Int32Array(CELLS * CELLS * 2).fill(1 << 30); private cursor = 0;
   private u; private us;
   private base = { ...G, uFall: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFallV: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, -8, 0)) }, uCamV: { value: new THREE.Vector3() }, uFlashC: { value: this.flash }, uPix: { value: 0.0015 } };
   private snowU = { uFall: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFallV: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, -1, 0)) } };
@@ -139,7 +138,7 @@ export class Precipitation {
     amount(this.rain, Math.round(this.max.rain * Math.min(1, rain))); amount(this.snow, Math.round(this.max.snow * Math.min(1, snow))); amount(this.splash, rain > 0.02 ? CELLS * CELLS : 0);
     if (rain > 0) this.fall(this.u.uFall.value, this.u.uFallV.value, dt, wind, 0.55, 7.2, 0.75); if (snow > 0) this.fall(this.us.uFall.value, this.us.uFallV.value, dt, wind, 0.75, 0.85, 0.28);
     if (rain > 0.02) this.ground(cam);
-    if (this.exact && (rain > 0.02 || snow > 0.02)) this.shelter.update(dt, this.ctx.camera, (rain > 0 ? this.u : this.us).uFallV.value[1]); else this.shelter.off();
+    if (this.exact && (rain > 0.02 || snow > 0.02)) this.shelter.update(dt, this.ctx.camera, (rain > 0 ? this.u : this.us).uFallV.value[1]); else if (rain > 0 || snow > 0) this.shelter.coarse(); else this.shelter.off();
   }
   private fall(at: THREE.Vector3[], vel: THREE.Vector3[], dt: number, wind: THREE.Vector3, drag: number, speed: number, spread: number): void {
     for (let i = 0; i < 4; i++) { const a = at[i], v = vel[i], k = drag * (1.12 - i * 0.08); v.set(wind.x * k, -(speed + i * spread), wind.z * k); a.addScaledVector(v, dt); a.x %= PERIOD; a.y %= PERIOD; a.z %= PERIOD; }

@@ -1,1 +1,0 @@
-{"x0": -620.0, "y0": -480.0, "tiles": [45, 23], "size": [32, 64], "piece": 256, "pieces": 6, "heights": {"file": "ground/height_core.bin.gz", "cols": 1441, "rows": 1441, "x0": -620.0, "y1": 960.0, "res": 1.0, "offset": -25.0, "scale": 0.0025, "enc": "delta2", "cut": {"file": "ground/cuts.bin.gz", "cells": 15653, "verts": 129933, "tris": 66027}}}

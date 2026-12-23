@@ -1,0 +1,16 @@
+/* The campus in pictures (pictures.ts): what only the living campus can do is not offered. */
+.em-ui.pictures :is(.touch, .thumb, .trow, .mini-line > :last-child, .tbar [data-hand=sky], .tbar [data-hand=photo], .tbar [data-hand=gesture]) { display: none; }
+/* The mouse is free here, so there is something to point at. With thumbs the usual bar does the same. */
+.em-ui .vw-bar { position: absolute; z-index: 3; top: calc(1.15rem + var(--st)); right: calc(1.5rem + var(--sr)); display: none; gap: .5rem; }
+.em-ui.pictures:not(.is-touch)[data-screen=play] .vw-bar { display: flex; }
+.em-ui .vw-tool { display: inline-flex; align-items: center; gap: .6rem; height: 2.6rem; padding: 0 1rem 0 .85rem; color: #fff; background: rgb(var(--night) / .76); border-radius: 2px; font-size: var(--small); font-weight: 600; white-space: nowrap; pointer-events: auto; cursor: pointer; transition: background .15s; }
+.em-ui .vw-tool:is(:hover, :focus-visible) { background: var(--blue); } .em-ui .vw-tool .ico { font-size: 1.15em; }
+.em-ui.pictures.w66:not(.is-touch) .vw-tool span { display: none; } .em-ui.pictures.w66 .vw-tool { padding: 0 .8rem; }
+.em-ui.pictures:not(.is-touch)[data-screen=play] > .toasts { top: calc(4.6rem + var(--st)); }
+/* The sentence that says why takes the room of the other one. */
+.em-ui.pictures:is(.w30, .flat) .st-fact { display: none; }
+.em-ui.pictures.flat .st-warn { position: absolute; left: calc(50% + .8rem); right: calc(var(--edge) + var(--sr)); top: calc(4.7rem + var(--st)); max-width: none; margin: 0; }
+.em-ui.pictures:is(.w30.h40, .flat.h22) .st-warn { padding: .45rem .8rem .5rem; font-size: .94rem; line-height: 1.4; } .em-ui.pictures.w30.h40 .st-warn { margin-top: .9rem; } .em-ui.pictures:is(.w30.h40, .flat.h22) .st-warn > .ico { display: none; }
+.em-ui .st-warn .link { min-height: 0; color: var(--yellow); font-weight: 600; text-decoration-color: currentColor; }
+/* A picture is on its way to somewhere no arrow points. */
+.vw.busy { cursor: progress; }

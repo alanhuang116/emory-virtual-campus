@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { createStage, num, params } from './stage.ts';
 import { Assets } from '../src/core/assets.ts';
 import { G } from '../src/render/globals.ts';
-import { loadLibrary } from '../src/world/props/library.ts';
+import { loadLibrary, stack } from '../src/world/props/library.ts';
 import { PropField } from '../src/world/props/field.ts';
 import { makeBicycle, makeDisc, makeShuttle } from '../src/world/props/rides.ts';
 const what = params.get('what') ?? 'bicycle', s = createStage({ target: [0, what === 'shuttle' ? 1.5 : 0.55, what === 'shuttle' ? 2.5 : 0], dist: what === 'shuttle' ? 14 : 3, az: 60, el: 10, fov: 40 }), as = new Assets(s.renderer), lib = await loadLibrary(as), f = new PropField(lib, s.scene); f.setQuality(s.quality); f.showLod = -1;
-f.uniforms.uPropDetail.value = await as.texture('props/detail.ktx2', { repeat: true }); f.uniforms.uPropSigns.value = await as.texture('props/signs.ktx2'); f.uniforms.uPropCars.value = await as.texture('props/cars.ktx2'); for (const k of ['uPropDetail', 'uPropSigns', 'uPropCars']) f.uniforms[k].value.anisotropy = s.quality.anisotropy;
+for (const [slot, n] of [['uPropDetail', 'detail'], ['uPropSigns', 'signs'], ['uPropCars', 'cars']]) { const low = await as.texture(`props/${n}.ktx2`, { repeat: n === 'detail' }); f.uniforms[slot].value = params.has('half') ? low : stack(await as.texture(`props/${n}_top.ktx2`), low); f.uniforms[slot].value.anisotropy = s.quality.anisotropy; }
 if (s.ground) (s.ground.material as THREE.MeshStandardMaterial).color.set(params.get('ground') ?? '#8d8880'); f.set([]); if (s.ground) s.ground.position.y = 0;
 if (params.has('night')) { G.uEmNight.value = 1; G.uEmSunColor.value.setRGB(0.02, 0.03, 0.05); s.shadows.sun.color.copy(G.uEmSunColor.value); s.scene.environmentIntensity = 0.03; setTimeout(() => { for (const v of G.uEmSH.value) v.multiplyScalar(0.02); }, 300); }
 const D = Math.PI / 180, colour = parseInt(params.get('colour') ?? '1f5a4a', 16); let tick = (_t: number) => {};

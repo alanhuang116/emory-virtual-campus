@@ -20,8 +20,8 @@ export function prose(text: string): HTMLElement[] {
   return out;
 }
 /** Long addresses and paths may break after a slash, a dot or a line, not in the middle of a word. */
-export const soft = (text: string): (Node | string)[] => text.split(/(?<=[/_.-])(?=[^/_.\s-])/).flatMap((x, i) => (i ? [document.createElement('wbr'), x] : [x]));
-const tail = (parts: (Node | string)[]): (Node | string)[] => [...parts.slice(0, -1), h('span', { class: 'nb' }, parts[parts.length - 1], icon('external'))];
+export const soft = (text: string): (Node | string)[] => (text.match(/[^/_.-]*[/_.-]+|[^/_.-]+$/g) ?? [text]).flatMap((x, i) => (i ? [document.createElement('wbr'), x] : [x])); // without looking back: older Safaris cannot read that, and then the whole program is lost
+const tail = (parts: (Node | string)[]): (Node | string)[] => [...parts.slice(0, -1), h('span', { class: 'nb' }, parts[parts.length - 1])];
 /** A link that leaves the site. The sign for that never stands alone on a line: it keeps to the last word. */
 export function outLink(label: string, url: string, cls = 'ext'): HTMLElement {
   if (!/^https?:/.test(url)) return h('span', null, label);
@@ -48,10 +48,11 @@ export function placeSheet(app: App, p: Place, onMap: boolean, close: () => void
   const tip = p.visitorTip ? section('place.tip', 'tip', prose(pick(p.visitorTip))) : null;
   const spot = () => app.atlas?.spot(p) ?? { id: p.id, name: p.name, x: p.x, y: p.y, building: null };
   const btn = (cls: string, ic: IconName, label: string, go: () => void) => h('button', { type: 'button', class: cls, onclick: go }, icon(ic), h('span', null, label));
-  return h('article', { class: `sheet${onMap ? ' on-map' : ''}`, role: 'dialog', 'aria-labelledby': 'sheet-title' },
-    h('button', { type: 'button', class: 'x sh-x', 'aria-label': t('close'), onclick: close }, icon('close')),
-    h('div', { class: 'sh-scroll', tabindex: '-1' },
-      h('header', { class: 'sh-head bar' }, category(p), h('h2', { id: 'sheet-title', tabindex: '-1' }, heading(p.name)), englishName(p)),
-      h('div', { class: 'sh-body' }, pick(p.summary) ? h('p', { class: 'lede' }, pick(p.summary)) : null, h('div', { class: 'prose' }, prose(pick(p.about))), entry(p), facts, tip, p.link ? h('p', { class: 'official' }, outLink(t('place.official'), p.link)) : null, sourceList(p.sources))),
+  const title = h('h2', { id: 'sheet-title', tabindex: '-1' }, heading(p.name)), strip = h('div', { class: 'sh-strip bar', 'aria-hidden': 'true' }, h('span', null, heading(p.name))), scroll = h('div', { class: 'sh-scroll', tabindex: '-1' },
+    h('header', { class: 'sh-head bar' }, category(p), title, englishName(p)),
+    h('div', { class: 'sh-body' }, pick(p.summary) ? h('p', { class: 'lede' }, pick(p.summary)) : null, h('div', { class: 'prose' }, prose(pick(p.about))), entry(p), facts, tip, p.link ? h('p', { class: 'official' }, outLink(t('place.official'), p.link)) : null, sourceList(p.sources)));
+  const sheet = h('article', { class: `sheet${onMap ? ' on-map' : ''}`, role: 'dialog', 'aria-labelledby': 'sheet-title' },
+    h('button', { type: 'button', class: 'x sh-x', 'aria-label': t('close'), onclick: close }, icon('close')), strip, scroll,
     h('footer', { class: 'sh-foot' }, btn('btn main', 'flag', t('map.guide'), () => app.guideTo(spot())), onMap ? btn('btn', 'teleport', t('map.go'), () => app.goTo(spot())) : btn('btn', 'map', t('place.show'), () => app.openPage('map', p.id))));
+  new IntersectionObserver((es) => { const e = es[es.length - 1]; /* the first may date from before the sheet had a place */ sheet.classList.toggle('past', !e.isIntersecting && e.boundingClientRect.height > 0 && e.boundingClientRect.bottom < e.rootBounds!.top + 60); }, { root: scroll, rootMargin: '-8px 0px 0px' }).observe(title); return sheet;
 }

@@ -12,9 +12,9 @@ from .mesh import _LABEL, ALL, COARSE, FAR, FINE, MID, Part, earcut2, unit
 from .shapes import P as Prof, Profile, method
 from .skeleton import _clean_ring, facets
 
-#: one barrel (u) and one course (v) of the clay tile as the shader draws it (grid "tile" in src/world/buildings/table.ts); the kit fits a whole
-#: number of barrels to every eave
-TILE_U, TILE_V = .24, 12 / 35
+#: one Spanish tile (u) and one course (v) as the shader draws them (grid "tile" in src/world/buildings/table.ts: pans at whole tiles, crowns half way, 48 mm higher); the kit
+#: fits a whole number of tiles to every eave
+TILE_U, TILE_V, WAVE = .2096, .2667, .024
 TILED = {"roof_tile", "roof_tile_red"}
 CAPPED = {"roof_tile", "roof_tile_red", "roof_slate", "roof_shingle_grey", "roof_shingle_brown"}
 
@@ -37,7 +37,8 @@ def offset_ring(ring, d):
 
 
 class Roof:
-    def __init__(self, b, ring, z, stages, mat, gables=(), pitches=None, deck=None, holes=(), name=None, tint=None, tiles=None, caps=True, shadow=True):
+    def __init__(self, b, ring, z, stages, mat, gables=(), pitches=None, deck=None, holes=(), name=None, tint=None, tiles=None, caps=True, shadow=True, valley=None):
+        self.valley = ("copper_brown" if "tile" in mat or "slate" in mat or "copper" in mat else "") if valley is None else valley  # metal strip in the valleys; shingles are woven through
         self.b, self.z, self.mat, self.tint, self.holes, self.name, self.deck_mat = b, float(z), mat, tint, [np.asarray(h, float) for h in holes], name or f"roof{len(b._roofs)}", deck
         self.ring = _clean_ring(ring); n = len(self.ring); self.tiles = {**dict(on=tiles is not False, seg=3, rim=False), **(tiles if isinstance(tiles, dict) else {})}; self.caps, self.shadow = caps, shadow; T, Z, S = [0.0], [self.z], []
         for s in stages:
@@ -105,27 +106,27 @@ class Roof:
     def _scale(self, e): L = np.linalg.norm(self.ring[(e + 1) % len(self.ring)] - self.ring[e]); return max(1, round(L / TILE_U)) * TILE_U / L
 
     def _tile_edges(self, seg=3, rim=False):
-        """Row of real barrel ends along the lower edge of each tiled slope that asks for it: open half pipes with the dark hollow inside. seg: sides of a barrel;
-        rim: also draw the thickness of the clay (for eaves within arm's reach)."""
+        """Row of real tile ends along the lower edge of each tiled slope that asks for it: Spanish tiles, one soft wave each, that stand out over the eave and sink into the drawn
+        covering one course behind it, with the dark hollow under every crown. seg: 2 = plain zigzag for half the triangles, 3 = pans and crowns; rim: also draw the thickness of the
+        clay (for eaves within arm's reach)."""
+        X0 = np.array([.12, .36, .64, .88, 1.12]) if seg > 2 else np.array([0, .5, 1.0]); W0 = WAVE * (1 - np.cos(2 * np.pi * X0)) * (1.1 if seg > 2 else 1.0) + .004; k1 = len(X0); s1 = k1 - 1
         for f in self.facets:
             k, e = f["k"], f["e"]; st = self.stages[k]; m = st["mat"] or self.mat
-            if m not in TILED or not (st["ends"] if st["ends"] is not None else k == 0): continue
+            if m not in TILED or e in self.tiles.get("skip", ()) or not (st["ends"] if st["ends"] is not None else k == 0): continue
             d, n = self.F.d[e], self.F.n[e]; r = f["ring"]; t = (r @ n - self.F.c[e]) / self.F.s[e]; low = np.abs(t - self.T[k]) < 1e-3
             if low.sum() < 2: continue
             u = (r - self.ring[e]) @ d; ua, ub = u[low].min(), u[low].max(); up = np.abs(t - t.max()) < 1e-3; h0, h1 = u[up].min() - ua, ub - u[up].max(); run = t.max() - self.T[k]
             w = TILE_U / self._scale(e); c = np.arange(np.ceil(ua / w - .499), np.floor(ub / w - .501) + 1); c = (c + .5) * w; c = c[(c > ua + w * .2) & (c < ub - w * .2)]
             for hole in self.holes: c = c[~_inside(hole, self.ring[e] + d * c[:, None] + n * (self.T[k] + .02))]
             if not len(c): continue
-            room = np.minimum((c - ua) * (run / h0 if h0 > 1e-3 else 1e9), (ub - c) * (run / h1 if h1 > 1e-3 else 1e9)); L = np.clip(np.minimum(room, min(.42, run)), .04, None)  # stay on this side of the hips
-            sl = self.S[k] / self.F.s[e]; o = self.ring[e] + n * self.T[k] * self.F.s[e]; q = np.linspace(np.pi, 0, seg + 1); X, H = np.cos(q) * w * .34, np.sin(q) * .066 - .008; lip = .035; m0 = len(c)
-            def pts(cx, y, z): """cx along the eave, y up the slope in plan, z above the roof plane."""; p = o + d * cx[..., None] + n * y[..., None]; return np.concatenate([p, (self.Z[k] + sl * y + z)[..., None]], -1)
-            cx = c[:, None] + X[None]; one = np.ones_like(cx); front, back = pts(cx, -lip * one, H[None] * one), pts(c[:, None] + X[None] * .96, L[:, None] * one, np.maximum(H, -.004)[None] * one * .12); g = .78 if rim else .97
-            hole = pts(c[:, None] + X[None] * g, (.02 if rim else -.012) * one, H[None] * (g - .02) - .004 * one); up3 = unit(np.r_[-n * sl, 1.0]); fw = np.r_[-n, 0.0]; d3 = np.r_[d, 0.0]; i = np.arange(seg)[None] + np.arange(m0)[:, None] * (seg + 1); Q = m0 * (seg + 1); a = i.reshape(-1)
-            NN = unit(np.cos(q)[:, None] * d3 + np.sin(q)[:, None] * up3); N = np.broadcast_to(NN, (m0, seg + 1, 3)).reshape(-1, 3); uvf = np.dstack([cx * self._scale(e), np.zeros_like(cx)]).reshape(-1, 2); b = self.b
-            I2 = np.r_[np.c_[a, a + 1, a + 1 + Q], np.c_[a, a + 1 + Q, a + Q]]
-            b.emit(np.r_[front.reshape(-1, 3), back.reshape(-1, 3)], I2, np.r_[N, N], np.r_[uvf, uvf + [0, .4]], m, self.tint, lod=FINE)
-            if rim: inner = pts(c[:, None] + X[None] * .78, -lip * one, H[None] * .74 - .004 * one); b.emit(np.r_[inner.reshape(-1, 3), front.reshape(-1, 3)], I2, np.broadcast_to(fw, (2 * Q, 3)), np.r_[uvf, uvf + [0, .02]], m, self.tint, lod=FINE)
-            fan = np.array([[0, j, j + 1] for j in range(1, seg)])[None] + np.arange(m0)[:, None, None] * (seg + 1); b.emit(hole.reshape(-1, 3), fan.reshape(-1, 3)[:, ::-1], np.broadcast_to(fw, (Q, 3)), uvf, "shadow_void", lod=FINE)
+            room = np.minimum((c - ua) * (run / h0 if h0 > 1e-3 else 1e9), (ub - c) * (run / h1 if h1 > 1e-3 else 1e9)); L = np.clip(np.minimum(room, min(TILE_V, run)), .04, None)  # stay on this side of the hips
+            sl = self.S[k] / self.F.s[e]; o = self.ring[e] + n * self.T[k] * self.F.s[e]; lip = .035; m0 = len(c); cx = np.clip(c[:, None] + (X0 - .5)[None] * w, None, ub + .03); one = np.ones_like(cx); H = W0[None] * one
+            def pts(y, z): """y up the slope in plan, z above the roof plane."""; p = o + d * cx[..., None] + n * y[..., None]; return np.concatenate([p, (self.Z[k] + sl * y + z)[..., None]], -1).reshape(-1, 3)
+            up3 = unit(np.r_[-n * sl, 1.0]); fw = np.r_[-n, 0.0]; Q = m0 * k1; a = (np.arange(s1)[None] + np.arange(m0)[:, None] * k1).reshape(-1); U = (cx * self._scale(e)).reshape(-1); b = self.b
+            I2 = np.r_[np.c_[a, a + 1, a + 1 + Q], np.c_[a, a + 1 + Q, a + Q]]; front = pts(-lip * one, H); V = np.repeat(L, k1)  # the shader lights the wave itself, so the pieces carry the normal of the slope
+            b.emit(np.r_[front, pts(L[:, None] * one, .003 * one)], I2, np.broadcast_to(up3, (2 * Q, 3)), np.r_[np.c_[U, np.zeros(Q)], np.c_[U, V]], m, self.tint, lod=FINE)
+            if rim: b.emit(np.r_[pts(-lip * one, H - .016), front], I2, np.broadcast_to(fw, (2 * Q, 3)), np.r_[np.c_[U, np.full(Q, .1)], np.c_[U, np.full(Q, .116)]], m, self.tint, lod=FINE)
+            j = min(4, k1); fan = np.array([[0, q, q + 1] for q in range(1, j - 1)])[None] + np.arange(m0)[:, None, None] * k1; b.emit(pts((-lip + .014) * one, H - (.016 if rim else .003)), fan.reshape(-1, 3)[:, ::-1], np.broadcast_to(fw, (Q, 3)), np.c_[U, np.zeros(Q)], "shadow_void", lod=FINE)
             A, B = o + d * ua, o + d * ub; z = self.Z[k]; b.quad([*A, z - .045], [*B, z - .045], [*B, z + .006], [*A, z + .006], m, tint=self.tint, lod=FINE)
 
     def _cap(self, a, c, r=.11, piece=.40, seg=3, mat=None):
@@ -149,7 +150,7 @@ class Roof:
         out = []; n = len(self.ring)
         for e in range(n):
             a, c = self.ring[e], self.ring[(e + 1) % n]; L = np.linalg.norm(c - a); d = (c - a) / L; hit = {}
-            for f in self.facets:
+            for f in self.facets + [dict(ring=np.asarray(k, float), z=np.full(len(k), self.Z[-1])) for k in self.decks]:
                 q = f["ring"] - a; u = q @ d; on = (np.abs(q[:, 0] * d[1] - q[:, 1] * d[0]) < 1e-4) & (u > -1e-4) & (u < L - 1e-3)
                 for uu, zz in zip(u[on], f["z"][on]): hit[round(float(uu), 3)] = max(hit.get(round(float(uu), 3), -1e9), float(zz))
             for u in sorted(hit): out.append([*(a + d * max(u, 0.0)), hit[u]])
@@ -168,30 +169,69 @@ class Roof:
                 for q in getattr(g, "geoms", [g]):
                     if q.geom_type != "LineString" or q.length < 1e-3: continue
                     for p in q.coords: u = round(float((np.array(p) - s.a) @ s.dir), 3); H[u] = max(H.get(u, -1e9), float(self._under(f, [p], drop)[0]))
+            for d in self.decks:  # a flat top
+                g = Polygon(d).buffer(1e-6).intersection(ln)
+                for q in getattr(g, "geoms", [g]):
+                    if q.geom_type == "LineString" and q.length > 1e-3:
+                        for p in q.coords: u = round(float((np.array(p) - s.a) @ s.dir), 3); H[u] = max(H.get(u, -1e9), self.Z[-1] - drop)
             if not H: continue
             us = sorted(H); z = [H[u] for u in us]; lo = min(z)
             if max(z) - lo < .02: s.z1 = max(s.z1, lo + .01)
-            else: s.z1 = max(z0 for z0 in (z[0], z[-1])) if abs(z[0] - z[-1]) < .02 else min(z[0], z[-1]); s.outline = [(u, h) for u, h in zip(us, z) if 1e-3 < u < s.L - 1e-3]
+            else: s.z1 = max(z0 for z0 in (z[0], z[-1])) if abs(z[0] - z[-1]) < .02 else min(z[0], z[-1]); s.outline = [(u, h) for u, h in zip(us, z) if 1e-3 < u < s.L - 1e-3 or h > s.z1 + .02]  # a wall under half a gable is higher at one end
 
     def eaves(self, walls, *, drop=.10, slope=True, mat="wood_soffit", fascia=None, fascia_mat=None, far_mat=None, rafters=None, lod=ALL):
         """Underside of the overhang. slope: boards follow the roof (exposed rafters), else level at the eave. drop: how far below the tiles.
         fascia: Profile hung on the outer edge (default a plain board that closes the edge). far_mat: its material in the far stage, that of a gutter
         which is no longer drawn there. rafters: dict(step, w, h, mat, inset, tail)."""
         from shapely.geometry import Polygon
-        gap = self.wall_gap(walls); b = self.b; zlow = self.z - drop
+        gap = self.wall_gap(walls); b = self.b; zlow = self.z - drop; rake = None if slope else self._rakes(walls, gap, drop, mat, lod)
         for f in self.facets:
-            g = Polygon(f["ring"]).intersection(gap)
-            for q in getattr(g, "geoms", [g]):
-                if q.geom_type != "Polygon" or q.area < 1e-4: continue
-                r = np.array(q.exterior.coords)[:-1]; r = r if q.exterior.is_ccw else r[::-1]
-                b.poly(np.c_[r, self._under(f, r, drop) if slope else np.full(len(r), zlow)][::-1], mat, lod=lod)
-        pr = fascia or Profile(-.02, -drop).to(0, -drop).to(0, -.045).to(-.02, -.045); fm = fascia_mat or mat
+            for part, tilted in ((gap, slope),) if rake is None else ((gap.difference(rake), False), (gap.intersection(rake), True)):
+                g = Polygon(f["ring"]).intersection(part)
+                for q in getattr(g, "geoms", [g]):
+                    if q.geom_type != "Polygon" or q.area < 1e-4: continue
+                    r = np.array(q.exterior.coords)[:-1]; r = r if q.exterior.is_ccw else r[::-1]
+                    b.poly(np.c_[r, self._under(f, r, drop) if tilted else np.full(len(r), zlow)][::-1], mat, lod=lod)
+        pr = fascia or Profile(-.02, -drop - .004).to(0, -drop - .004).to(0, -.004).to(-.02, -.004); fm = fascia_mat or mat
         for L in (lod,) if far_mat is None else (tuple(l for l in lod if l < 2), tuple(l for l in lod if l == 2)):
             if L: b.sweep(self.rim(), pr, far_mat if far_mat is not None and L == (2,) else fm, closed=True, lod=L, min_out=(0, 0, 0), tol=(0, .02, .1))
         self._drop = drop; self._slope = slope
         if hasattr(walls, "sides"): self.carry(walls, drop)
         if rafters: self.rafters(walls, **rafters)
         return self
+
+    def _reach(self, e, W):
+        """Distance from the middle of an edge of the roof inward to the wall under it."""
+        from shapely.geometry import LineString
+        a, c = self.ring[e], self.ring[(e + 1) % len(self.ring)]; out = []
+        for t in (.5, .25, .75):
+            p = a + (c - a) * t; hit = W.intersection(LineString([p, p + self.F.n[e] * 6]))
+            if not hit.is_empty: out.append(min(float(np.hypot(*(np.array(g.coords[0]) - p))) for g in getattr(hit, "geoms", [hit]) if g.geom_type in ("LineString", "Point")))
+        return min(out) if out else 0.0
+
+    def _rakes(self, walls, gap, drop, mat, lod):
+        """Boxed eaves of a gabled roof: under the gable ends the soffit follows the slope, and the level box of the eaves ends there with a small cheek.
+        Draws the cheeks and returns the plan area of the sloping parts."""
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+        W = Polygon(walls.pts if hasattr(walls, "pts") else np.asarray(walls, float)); n = len(self.ring); R = self.ring; out = []; zl = self.z - drop
+        for e in self.gables:
+            a, c = R[e], R[(e + 1) % n]; L = float(np.linalg.norm(c - a)); d = (c - a) / L; m = self.F.n[e]; dep = self._reach(e, W)
+            if dep < .02: continue
+            far = 2 * L + 9; strip = Polygon([a - d * far, c + d * far, c + d * far + m * dep, a - d * far + m * dep])
+            for k, p, s in (((e - 1) % n, a, 1), ((e + 1) % n, c, -1)):
+                if self.F.s[k] < 1e-9: continue
+                w = self._reach(k, W); nk = self.F.n[k]; run = float(nk @ (d * s))
+                if w < .02 or run < .2: continue
+                q = p + nk * w; dk = self.F.d[k]; strip = strip.intersection(Polygon([q - dk * far, q + dk * far, q + dk * far + nk * far, q - dk * far + nk * far]))
+                P0 = p + d * s * (w / run); P1 = P0 + m * dep + dk * 0; cut = sorted({0.0, w / run} | {round(float((v - p) @ (d * s)), 4) for f in self.facets for v in f["ring"] if abs((v - p) @ m) < 1e-4 and 1e-3 < (v - p) @ (d * s) < w / run - 1e-3})
+                top = [np.r_[p + d * s * u, float(self._under(self._facet_at(*(p + d * s * max(u - 1e-3, 1e-3) + m * 1e-3)), [p + d * s * u], drop)[0])] for u in cut]
+                cheek = [np.r_[p, zl], np.r_[P0, zl]] + [t for t in top[::-1] if t[2] > zl + 1e-3]
+                if len(cheek) > 2: self.b.poly(np.array(cheek if s > 0 else cheek[::-1]), mat, lod=lod)
+                z1 = float(self._under(self._facet_at(*(P1 - d * s * 1e-3)), [P1], drop)[0]); quad = [np.r_[P1, zl], np.r_[P0, zl], np.r_[P0, top[-1][2]], np.r_[P1, z1]]
+                self.b.quad(*(quad if s > 0 else quad[::-1]), mat, lod=lod)
+            out.append(strip)
+        return unary_union(out) if out else None
 
     def _under(self, f, r, drop):
         """Height of the soffit: parallel to the lowest slope only, whatever steps the roof makes above it."""
@@ -226,6 +266,8 @@ class Roof:
 
     def gutter(self, profile, mat, *, drop=.05, lod=MID, edges=None):
         """Gutter hung on the eave line."""
+        back = Profile(0, profile.height).to(0, 0)          # its rear side: without it one looks from below between fascia and gutter at the sky
+        for r, c in ((self.ring, True),) if edges is None else [([self.ring[e], self.ring[(e + 1) % len(self.ring)]], False) for e in edges]: self.b.sweep(r, back, mat, z=self.z - drop - profile.height, closed=c, lod=FINE, min_out=(0, 0, 0), caps=False)
         self.b.sweep(self.ring, profile, mat, z=self.z - drop - profile.height, closed=True, lod=lod, min_out=(0, .04, .3)) if edges is None else [self.b.sweep([self.ring[e], self.ring[(e + 1) % len(self.ring)]], profile, mat, z=self.z - drop - profile.height, lod=lod, min_out=(0, .04, .3)) for e in edges]; return self
 
     def snow_guards(self, rows=2, step=.6, *, first=.45, gap=.35, mat="copper_brown", edges=None):
@@ -282,7 +324,7 @@ class Roof:
             L = self.lines(tiled=True); cut = [_inside(h, np.array([(a + c)[:2] / 2 for a, c in L["ridge"] + L["hip"]]).reshape(-1, 2)) for h in self.holes]
             for i, (a, c) in enumerate(L["ridge"] + L["hip"]):
                 if np.linalg.norm(c - a) > .3 and not any(h[i] for h in cut): self._cap(a, c)
-            for a, c in L["valley"]: d = unit(c - a); s = unit(np.cross(d, [0, 0, 1.0])) * .09; u = np.array([0, 0, .035]); self.b.quad(a + s + u, c + s + u, c - s + u, a - s + u, "copper_brown", lod=FINE)
+            for a, c in L["valley"] if self.valley else (): d = unit(c - a); s = unit(np.cross(d, [0, 0, 1.0])) * .09; u = np.array([0, 0, .035]); self.b.quad(a + s + u, c + s + u, c - s + u, a - s + u, self.valley, lod=FINE)
         _LABEL.pop()
         if self.shadow: self._shadow()
 

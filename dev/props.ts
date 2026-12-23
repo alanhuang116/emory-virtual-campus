@@ -1,12 +1,12 @@
-// Every prop beside a 1.75 m figure.  ?set=lamp,bench,…  ?lod=0..3  ?gap=  ?night=1  ?all=1  ?turn=deg  ?sx=  (or no set: a street of everything)
+// Every prop beside a 1.75 m figure.  ?set=lamp,bench,…  ?lod=0..3  ?gap=  ?night=1  ?all=1  ?turn=deg  ?half=1 (pictures as small devices have them)  ?sx=  (or no set: a street of everything)
 import * as THREE from 'three';
 import { createStage, num, params } from './stage.ts';
 import { Assets } from '../src/core/assets.ts';
 import { G } from '../src/render/globals.ts';
-import { loadLibrary } from '../src/world/props/library.ts';
+import { loadLibrary, stack } from '../src/world/props/library.ts';
 import { PropField, type Placed } from '../src/world/props/field.ts';
 const s = createStage({ target: [num('tx', 0), num('ty', 1.1), 0], dist: 8, az: 25, el: 8, fov: 40 }), as = new Assets(s.renderer), lib = await loadLibrary(as), f = new PropField(lib, s.scene); f.setQuality(s.quality); f.showLod = params.has('lod') ? num('lod', 0) : -1;
-f.uniforms.uPropDetail.value = await as.texture('props/detail.ktx2', { repeat: true }); f.uniforms.uPropSigns.value = await as.texture('props/signs.ktx2'); f.uniforms.uPropCars.value = await as.texture('props/cars.ktx2'); for (const k of ['uPropDetail', 'uPropSigns', 'uPropCars']) f.uniforms[k].value.anisotropy = s.quality.anisotropy;
+for (const [slot, n] of [['uPropDetail', 'detail'], ['uPropSigns', 'signs'], ['uPropCars', 'cars']]) { const low = await as.texture(`props/${n}.ktx2`, { repeat: n === 'detail' }); f.uniforms[slot].value = params.has('half') ? low : stack(await as.texture(`props/${n}_top.ktx2`), low); f.uniforms[slot].value.anisotropy = s.quality.anisotropy; }
 if (params.has('raw')) { // uncompressed car maps, to judge what the compression costs
   const im = await Promise.all([0, 1].map(async (i) => { const b = await createImageBitmap(await (await fetch(`/.cache/props/tex/cars${i}.png`)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('webgl2', { premultipliedAlpha: false })!; const t = g.createTexture(), f2 = g.createFramebuffer(), o = new Uint8Array(b.width * b.height * 4); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, b); g.bindFramebuffer(g.FRAMEBUFFER, f2); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.readPixels(0, 0, b.width, b.height, g.RGBA, g.UNSIGNED_BYTE, o); return { o, w: b.width, h: b.height }; }));
   const a = new Uint8Array(im[0].o.length * 2); a.set(im[0].o); a.set(im[1].o, im[0].o.length); const t = new THREE.DataArrayTexture(a, im[0].w, im[0].h, 2); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; f.uniforms.uPropCars.value = t;

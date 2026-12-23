@@ -1,11 +1,11 @@
 """Builds every texture of the building material and encodes it.   .cache/tools/venv/Scripts/python.exe -X utf8 tools/buildings/textures/build.py [step…]
 Steps: marble layers macro noise rooms encode (default: all, in that order; each can run on its own; `rooms` needs a GPU and about two minutes).
 
-Each array is two files: <name>_half.ktx2 with every level but the largest, which is all that the start needs, and <name>_top.ktx2 with the largest alone, loaded while the game runs.
-  albedo        array, sRGB: 7 marbles, then LAYERS; plain RGB        normal       array: layers with relief, X in RGB, Y in A
-  walls         array, sRGB, 2048×1024: the five complete marble walls as seen from a distance (same slabs as the near shader draws)
+Each array is two files: <name>_half.ktx2 with every level but the largest, which is all that the start needs, and <name>_top.ktx2 with the largest alone, loaded while the game runs. <name>_mini.ktx2: a quarter of the size, for the smallest devices.
+  albedo        array, sRGB: 8 marbles, then LAYERS; plain RGB        normal       array: layers with relief, X in RGB, Y in A
+  walls         array, sRGB, 2048×1024: the seven complete marble walls as seen from a distance (same slabs as the near shader draws)
   rooms         array, sRGB, 512²: the rooms behind the windows (rooms.py), a leaded window and the tree line that glass mirrors (panes.py)
-  slabs.bin.gz  every slab of the five walls, 8 bytes each (layout.py)  macro.ktx2   large soft patterns: R clouds, G vertical runs, B blotches, A fine grain
+  slabs.bin.gz  every slab of the seven walls, 8 bytes each (layout.py)  macro.ktx2   large soft patterns: R clouds, G vertical runs, B blotches, A fine grain
 """
 import gzip, json, os, subprocess, sys, time
 import numpy as np
@@ -14,8 +14,8 @@ from noise import blur, clouds, fbm, grid, save, srgb
 import cv2
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..'))
-TMP = os.path.join(ROOT, '.cache/work/bmat/tex'); OUT = os.path.join(ROOT, 'public/assets/buildings'); os.makedirs(TMP, exist_ok=True); os.makedirs(OUT, exist_ok=True)
-RELIEF = ['stucco', 'concrete_boards', 'brick', 'roof_tile', 'shingle', 'slate', 'granite_ashlar']
+TMP = os.path.join(ROOT, '.cache/work/bmat/tex'); OUT = os.environ.get('OUT') or os.path.join(ROOT, 'public/assets/buildings'); os.makedirs(TMP, exist_ok=True); os.makedirs(OUT, exist_ok=True)
+RELIEF = ['stucco', 'concrete_boards', 'brick', 'shingle', 'slate', 'granite_ashlar']
 
 
 def marble():
@@ -43,7 +43,7 @@ def macro():
     from layout import all_walls, bake
     S = [sheet(k, 1024, s)[0] for k, s in KINDS]; Ws = all_walls(); Ls = [w.pack() for w in Ws]
     T = [w.table() for w in Ws]; raw = np.array([len(t) for t in T], '<u4').tobytes() + b''.join(t.tobytes() for t in T); os.makedirs(f'{TMP}/out', exist_ok=True); z = gzip.compress(raw, 9, mtime=0); open(f'{TMP}/out/slabs.bin.gz', 'wb').write(z); print('slabs', [len(t) for t in T], len(z), 'bytes; they reach the game with the next `encode`')
-    for i, L in enumerate([*Ls, Ls[1]]): im = bake(L, S, i); save(f'{TMP}/w{i}.png', srgb(im)); save(f'{TMP}/v{i}.png', srgb(im.reshape(512, 2, 1024, 2, 3).mean((1, 3)))); print('wall', i, im.mean((0, 1)).round(3))
+    for i, L in enumerate(Ls): im = bake(L, S, i); save(f'{TMP}/w{i}.png', srgb(im)); save(f'{TMP}/v{i}.png', srgb(im.reshape(512, 2, 1024, 2, 3).mean((1, 3)))); print('wall', i, im.mean((0, 1)).round(3))
 
 
 def noise():
@@ -65,13 +65,14 @@ def encode(only=os.environ.get('ONLY', '')):
     alb, nor, out = ls('a'), ls('n'), f'{TMP}/out'; os.makedirs(out, exist_ok=True)
     half = lambda n, *a: ['node', f'{ROOT}/tools/ktx.mjs', f'{out}/{n}.ktx2', *a]
     top = lambda n, q, files, *a: [exe, '--t2', *(a or ('--assign_oetf', 'srgb')), '--layers', str(len(files)), '--encode', 'etc1s', '--clevel', '2', '--qlevel', str(q), '--', f'{out}/{n}.ktx2', *files]
-    jobs = {'albedo_half': half('albedo_half', '--size', '512', '--q', '140', *alb), 'albedo_top': top('albedo_top', 140, alb), 'normal_half': half('normal_half', '--normal', '--linear', '--size', '512', '--q', '110', *nor),
-            'normal_top': top('normal_top', 110, nor, '--assign_oetf', 'linear', '--normal_mode', '--normalize'), 'walls_half': half('walls_half', '--q', '140', *ls('v')), 'walls_top': top('walls_top', 140, ls('w')),
-            'rooms_half': half('rooms_half', '--size', '256', '--q', '170', *rm), 'rooms_top': top('rooms_top', 170, rm), 'macro': half('macro', '--linear', '--uastc', '1', f'{TMP}/macro.png')}
+    jobs = {'albedo_half': half('albedo_half', '--size', '512', '--q', '100', *alb), 'albedo_top': top('albedo_top', 90, alb), 'normal_half': half('normal_half', '--normal', '--linear', '--size', '512', '--q', '80', *nor),
+            'normal_top': top('normal_top', 70, nor, '--assign_oetf', 'linear', '--normal_mode', '--normalize'), 'walls_half': half('walls_half', '--q', '100', *ls('v')), 'walls_top': top('walls_top', 90, ls('w')),
+            'rooms_half': half('rooms_half', '--size', '256', '--q', '170', *rm), 'rooms_top': top('rooms_top', 170, rm), 'macro': half('macro', '--linear', '--uastc', '1', f'{TMP}/macro.png'),
+            'albedo_mini': half('albedo_mini', '--size', '256', '--q', '110', *alb), 'macro_mini': half('macro_mini', '--linear', '--uastc', '1', '--size', '256', f'{TMP}/macro.png')}
     jobs = {k: v for k, v in jobs.items() if only in k}; run = [(k, subprocess.Popen(v, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for k, v in jobs.items()]; good = True
     for k, p in run:
         o = p.communicate()[0].decode(errors='replace').strip().splitlines(); good &= p.returncode == 0; print(f'{k:14s} {os.path.getsize(f"{out}/{k}.ktx2") / 1e6 if p.returncode == 0 else -1:.2f} MB', '' if p.returncode == 0 else '\n'.join(o[-6:]))
-    if good: publish()
+    if good: publish()   # qualities: 90 instead of 140 costs less than 1 dB and saves 15 %
 
 
 def publish():

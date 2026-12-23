@@ -157,3 +157,20 @@ def cart(slug, name, pts, hs, hz, W, pier=()):
     for s, k in ((.22, 1), (L - .22, -1)): w.sill(s, W + .15, zt - h, k, mat="concrete_stained", t=.44, foot=.8, back=h)
     w.shade(W, 0, L, .5, step=6)
     return w.done(f"{name}: position, width, height, camber and the missing rail are measured (lidar 2018), boards and wheel tracks are seen on the aerial of 2021; beams, kerbs and abutments are guessed")
+
+
+def pad(b, ring, z0, mat="walk_concrete", lift=.03, cell=.8, deep=.30, tint=None):
+    """A concrete slab on the ground, for example between two bridges: ring in campus metres, z0 its least height; where the ground is higher the slab lies `lift` above it. Its edges go into the ground."""
+    from shapely.geometry import Polygon, box as sbox
+    from shapely.geometry.polygon import orient
+    R = np.array(orient(Polygon(b.local(np.asarray(ring, float)))).exterior.coords)[:-1]; whole = Polygon(R); up = np.array([0, 0, 1.0]); z = lambda p: np.maximum(z0, b.high(p[:, 0], p[:, 1], .6) + lift); V, I, m = [], [], 0; x0, y0, x1, y1 = whole.bounds
+    for x in np.arange(np.floor(x0 / cell), np.ceil(x1 / cell)) * cell:
+        for y in np.arange(np.floor(y0 / cell), np.ceil(y1 / cell)) * cell:
+            q = whole.intersection(sbox(x, y, x + cell, y + cell))
+            for g in getattr(q, "geoms", [q]):
+                if g.geom_type != "Polygon" or g.area < 1e-4: continue
+                r = np.array(orient(g).exterior.coords)[:-1]; V.append(np.c_[r, z(r)]); I.append(earcut2([r]) + m); m += len(r)
+    V, I = np.vstack(V), np.vstack(I); b.emit(V, I, np.tile(up, (len(V), 1)), V[:, :2], mat, tint=tint, lod=FINE)
+    T = earcut2([R]); C = np.c_[R, z(R)]; b.emit(C, T, np.tile(up, (len(C), 1)), C[:, :2], mat, tint=tint, lod=COARSE); b.collide(C - [0, 0, .012], T)
+    for a, c in zip(R, np.roll(R, -1, 0)):                     # the edge of the slab
+        n = max(1, int(round(np.hypot(*(c - a)) / cell))); e = a + (c - a) * np.linspace(0, 1, n + 1)[:, None]; t = z(e); g = np.asarray(b.ground(e[:, 0], e[:, 1])); b.grid(np.stack([np.c_[e, np.minimum(g, t) - deep], np.c_[e, t]], 1), "concrete_stained", lod=MID)

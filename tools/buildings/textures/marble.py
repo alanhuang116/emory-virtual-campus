@@ -1,5 +1,5 @@
-"""Georgia marble, made from scratch: seven tileable sheets (white, lavender grey, the torn slate-and-white kind, Etowah pink,
-the grey stone with sweeping dark bands of Candler Library, white with ochre seams, and pale peach).
+"""Georgia marble, made from scratch: eight tileable sheets (white, lavender grey, the torn slate-and-white kind, Etowah pink,
+the grey stone with sweeping dark bands of Candler Library, white with ochre seams, pale peach, and white with grey veils and ink-like veins).
 
 The stone is a folded metamorphic rock, so everything starts from one bedding coordinate that is bent by slow noise; streaks and
 veins are noise stretched along that bedding, then frayed by the coarse calcite grain. Colours are matched to photographs of the
@@ -9,9 +9,9 @@ import numpy as np
 from noise import perlin, fbm, grid, smooth, lin, srgb, blur
 
 SHEET_M = 1.28  # metres covered by one sheet
-KINDS = (('white', 11), ('grey', 23), ('dark', 37), ('pink', 53), ('flow', 71), ('gold', 83), ('peach', 97))
+KINDS = (('white', 11), ('grey', 23), ('dark', 47), ('pink', 53), ('flow', 71), ('gold', 83), ('peach', 97), ('veil', 211))
 # The colours below are those of clean, sunlit slabs. Eighty summers of rain and dust take some of the light and much of the colour: (share of light left, share of saturation left, contrast)
-AGED = dict(white=(.845, .85, 1.16), grey=(.80, .52, 1.10), dark=(.86, .56, .96), pink=(.88, .74, 1.0), flow=(.86, .68, 1.04), gold=(.84, .80, 1.08), peach=(.86, .66, 1.0))
+AGED = dict(white=(.845, .85, 1.16), grey=(.80, .52, 1.10), dark=(.86, .56, .96), pink=(.88, .74, 1.0), flow=(.86, .68, 1.04), gold=(.84, .80, 1.08), peach=(.86, .66, 1.0), veil=(.875, .85, 1.0))
 
 
 def grain(n, seed, px=1.1):
@@ -75,9 +75,9 @@ def sheet(kind, n=2048, seed=1):
         dash = smooth(.72, .95, lines(s, t, 12, 6, seed + 80, .86, .8, 2)) * smooth(.12, .4, fbm(x, y, 3, 3, 3, .5, seed + 44))
         c = mix(C(.505, .518, .566), C(.572, .583, .620), smooth(-.45, .45, broad)); c = c * (1 + .20 * fine)[..., None]
         c = mix(c, C(.215, .225, .262), vein * .80); c = mix(c, C(.17, .175, .185), dash * .7); c = c * (1 + .045 * g[..., None]); rough = .3 * vein + .4 * dash
-    elif kind == 'dark':    # Creole: slate blue and white torn into each other, sharp at the crystal, folded in big swirls
-        s, t = bedding(x, y, seed, .40, .13, .016)
-        big = streaks(s, t, 4, 1, 3, seed + 40, .6) + .30 * patch; fine = streaks(s, t, 16, 5, 6, seed + 30, .88, 1.45); v = .55 * big + fine
+    elif kind == 'dark':    # Creole: slate blue and white torn into each other, sharp at the crystal; folded more gently than the white, or the bands close into rings that catch the eye on every slab
+        s, t = bedding(x, y, seed, .26, .09, .012)
+        big = streaks(s, t, 4, 1, 3, seed + 40, .6) + .12 * patch; fine = streaks(s, t, 16, 5, 6, seed + 30, .88, 1.45); v = .55 * big + fine
         slate = smooth(-.20, .17, v); ink = smooth(.12, .52, v + .5 * streaks(s, t, 21, 5, 4, seed + 70, .8)); light = smooth(.10, .5, streaks(s, t, 30, 8, 4, seed + 75, .8)) * slate
         c = mix(C(.695, .70, .72), C(.215, .240, .305), slate * .92); c = mix(c, C(.125, .14, .178), ink * .75); c = mix(c, C(.56, .575, .61), light * .55)
         c = c * (1 + .05 * g[..., None]); rough = .35 * slate
@@ -91,6 +91,18 @@ def sheet(kind, n=2048, seed=1):
         seam = np.maximum(smooth(.052, .006, np.abs(v) / thick), .7 * smooth(.034, .004, np.abs(v - .20) / thick)) * zone; near = smooth(.20, .0, np.abs(v - .03)) * zone; bed = smooth(.0, .035, v) * smooth(.24, .17, v) * smooth(.0, .30, fbm(x, y, 3, 3, 3, .55, seed + 14) + .12) * zone; wisp = smooth(-.3, .4, streaks(s, t, 23, 5, 4, seed + 15, .75))
         c = mix(C(.690, .685, .665), C(.575, .585, .595), .7 * smooth(-.2, .5, fbm(x, y, 3, 3, 5, .55, seed + 16) + .4 * streaks(s, t, 9, 3, 4, seed + 17, .7))); c = mix(c, C(.44, .445, .44), near * .55 * wisp); c = mix(c, C(.47, .285, .105), bed * (.35 + .55 * wisp)); c = mix(c, C(.20, .195, .185), seam * (.45 + .4 * wisp))
         c = c * (1 + .034 * g[..., None]); rough = .35 * seam + .25 * bed
+    elif kind == 'veil':    # School of Medicine: white with soft veils of lavender grey; along them long seams of one to five millimetres like drawn with ink, in loose bundles, that swell, fork and end
+        s, t = bedding(x, y, seed, .30, .055, .0065); s2 = s + .020 * fbm(x, y, 11, 11, 4, .6, seed + 3); patch = fbm(x, y, 2, 2, 4, .5, seed + 41); k = n / 1024
+        broad = streaks(s, t, 3, 1, 4, seed + 20, .58, 1.1) + .42 * patch; mid = streaks(s2, t, 9, 1, 5, seed + 33, .72, 1.25); fine = streaks(s2, t, 27, 4, 5, seed + 30, .80, 1.25)
+        cloud = smooth(-.34, .40, broad); strand = smooth(-.10, .46, mid + .35 * broad) * (.30 + .70 * cloud)
+        c = mix(C(.700, .700, .696), C(.560, .572, .604), cloud * .80); c = mix(c, C(.455, .472, .515), strand * .62); c = c * (1 + .10 * fine * (.4 + .6 * cloud))[..., None]
+        def off(v): gx = (np.roll(v, -1, 1) - np.roll(v, 1, 1)) / 2; gy = (np.roll(v, -1, 0) - np.roll(v, 1, 0)) / 2; return np.abs(v) / np.maximum(blur(np.hypot(gx, gy), 2 * k), 1e-4) / k   # pixels to the zero line of v, so that a bend does not thicken the seam
+        where = smooth(-.06, .30, streaks(s, t, 3, 1, 3, seed + 60, .55) + .34 * fbm(x, y, 3, 3, 3, .5, seed + 61)); w = .5 + 3.0 * smooth(-.20, .55, perlin(s * 6, t * 5, 6, 5, seed + 62)) ** 2
+        v1 = off(perlin(s2 * 8 + .22 * fbm(x, y, 7, 7, 4, .6, seed + 64), t, 8, 1, seed + 63)); v2 = off(perlin(s2 * 19 + .30 * fbm(x, y, 9, 9, 4, .6, seed + 65), t * 2, 19, 2, seed + 66)); part = smooth(-.10, .30, perlin(s * 5, t * 4, 5, 4, seed + 67))
+        seam = np.maximum(smooth(w + .8, w * .2, v1), .75 * smooth(w * .7 + .8, w * .15, v2) * part) * where; halo = smooth(15, 0, v1) * where
+        c = mix(c, C(.42, .440, .490), halo * .42 * smooth(-.5, .4, fine)); c = mix(c, C(.215, .232, .272), seam * (.42 + .35 * smooth(-.3, .3, fine)))
+        hook = lines(s2 + .03 * fbm(x, y, 17, 17, 3, .6, seed + 71), t, 11, 7, seed + 72, .86, .8, 2) * smooth(.12, .46, fbm(x, y, 3, 3, 3, .55, seed + 70)); c = mix(c, C(.22, .235, .265), hook * .45)   # short dark marks in shoals
+        c = c * (1 + .034 * g[..., None]); rough = .35 * seam + .2 * strand
     elif kind == 'peach':   # pale peach with bundles of grey-brown streaks
         s, t = bedding(x, y, seed, .30, .06, .008); fine = streaks(s, t, 17, 4, 5, seed + 30, .78); band = smooth(.0, .5, streaks(s, t, 3, 1, 3, seed + 40, .55) + .45 * patch)
         c = mix(C(.705, .610, .515), C(.655, .535, .455), smooth(-.4, .5, streaks(s, t, 3, 1, 4, seed + 20) + .4 * patch)); c = mix(c, C(.70, .655, .59), .5 * smooth(0, .5, -fine))
@@ -108,5 +120,4 @@ if __name__ == '__main__':
     import sys, cv2
     tiles = []
     for k, sd in KINDS: c, r = sheet(k, 1024, sd); print(k, 'mean', c.reshape(-1, 3).mean(0).round(3)); tiles.append(srgb(c))
-    tiles.append(tiles[0] * 0)
-    cv2.imwrite(sys.argv[1], (np.vstack([np.hstack(tiles[:3]), np.hstack(tiles[3:])])[:, :, ::-1] * 255).astype(np.uint8))
+    cv2.imwrite(sys.argv[1], (np.vstack([np.hstack(tiles[:4]), np.hstack(tiles[4:])])[:, :, ::-1] * 255).astype(np.uint8))

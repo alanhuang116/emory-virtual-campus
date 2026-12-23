@@ -1,11 +1,31 @@
-"""Run the ground pipeline in order: python tools/ground/build_all.py [first step] [last step].  Work files go to .cache/ground, results to public/assets/ground
-(by the last step, publish)."""
+"""The whole ground, step by step, in this order:
+
+  .cache/tools/venv/Scripts/python.exe -X utf8 tools/ground/build_all.py                  everything (about half an hour)
+  .cache/tools/venv/Scripts/python.exe -X utf8 tools/ground/build_all.py heights          from one step to the end
+  .cache/tools/venv/Scripts/python.exe -X utf8 tools/ground/build_all.py heights bake     from one step to another
+
+Work files go to .cache/ground, finished files wait in .cache/ground/stage (look at them with dev/ground.html?stage=1) until the last step, publish, puts all of them into public/assets at once.
+After it the stairs and garden walls have to be packed with the buildings: node tools/buildings/pack/pack.mjs, or tools/refresh.mjs.
+A new model of a building, or a changed one: from footprints.  New orders of the modellers (*_terrain.json): from walls.  A correction in edits.py or late.py: from final."""
 import os, subprocess, sys, time
-HERE = os.path.dirname(os.path.abspath(__file__))
-STEPS = ["evidence", "fit_ways", "smooth_ways", "segment", "redness", "layout", "footprints", "flats", "walls", "final", "heights", "bridges", "kerbs", "mesh2d", "soil", "pack", "macro", "walk", "publish"]
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
+STEPS = ["evidence", "fit_ways", "smooth_ways", "segment", "redness", "layout",  # what the aerial photo, the map and the laser survey say
+         "footprints", "flats", "walls", "stairs", "final", "late",              # houses, walls, stairs; the layout of all surfaces; corrections place by place
+         "heights", "kerbs", "banks", "bridges", "mesh2d", "soil", "macro", "walk",  # the shape; kerbs; no paving on steep banks; triangles; litter and wear; slow colours; what one walks on
+         "pack", "lanes", "markings", "heights_small", "pieces", "far", "rims", "bake",  # the files of the browser
+         "publish"]
+PLAIN = {"walls", "stairs", "pieces"}  # they load parts of tools/buildings and run as scripts
+
+
+def command(s):
+    if s == "bake": return ["node", os.path.join(HERE, "bake.mjs"), os.path.join(".cache", "ground", "stage"), os.path.join(".cache", "ground", "stage", "ground")]
+    if s in PLAIN: return [sys.executable, "-X", "utf8", "-W", "ignore", "-u", os.path.join(HERE, s + ".py")]
+    if s == "mesh2d": return [sys.executable, "-I", "-X", "utf8", "-W", "ignore", "-u", os.path.join(HERE, s + ".py")]  # starts processes of its own
+    return [sys.executable, "-I", "-X", "utf8", "-W", "ignore", "-u", "-c", f"import sys; sys.path.insert(0, r'{HERE}'); import {s}; {s}.main()"]
+
 
 if __name__ == "__main__":
     a = STEPS.index(sys.argv[1]) if len(sys.argv) > 1 else 0; b = STEPS.index(sys.argv[2]) + 1 if len(sys.argv) > 2 else len(STEPS)
     for s in STEPS[a:b]:
-        t = time.time(); r = subprocess.run([sys.executable, "-I", "-X", "utf8", "-W", "ignore", "-u", os.path.join(HERE, s + ".py")] if s == "mesh2d" else [sys.executable, "-I", "-X", "utf8", "-W", "ignore", "-u", "-c", f"import sys; sys.path.insert(0, r'{HERE}'); import {s}; {s}.main()"], cwd=os.path.dirname(os.path.dirname(HERE))); print("==", s, "exit", r.returncode, round(time.time() - t, 1), "s", flush=True)
+        t = time.time(); r = subprocess.run(command(s), cwd=ROOT); print("==", s, "exit", r.returncode, round(time.time() - t, 1), "s", flush=True)
         if r.returncode: sys.exit(r.returncode)

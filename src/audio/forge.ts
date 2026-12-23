@@ -1,9 +1,10 @@
 /**
- * Loops that are computed instead of downloaded: tyres on every ground, the freewheel, a diesel engine. Each is made when it is first needed, in a few milliseconds.
+ * Loops that are computed instead of downloaded: tyres on every ground, the freewheel, a diesel engine. They are made beside the page (forge.worker.ts), or when one is needed before that.
  * Everything wraps round, filters included, so none of them has a join.
  */
 const SR = 24000;
-export type Loop = 'hum' | 'grit' | 'grass' | 'bricks' | 'knock' | 'tick-1' | 'tick-2' | 'tick-3' | 'diesel';
+export const LOOPS = ['hum', 'diesel', 'knock', 'tick-1', 'tick-2', 'tick-3', 'grit', 'bricks', 'grass'] as const;
+export type Loop = (typeof LOOPS)[number];
 /** Metres a second at which the freewheel of each loop turns, and metres of brick pavement or beats a second in the others. */
 export const TICKS = [1.7, 3.4, 6.8], BRICK = 0.2, BRICKS_AT = 4, IDLE = 650;
 /** Teeth of the freewheel, metres round the wheel. */
@@ -39,11 +40,17 @@ const MAKE = {
     for (let k = 0; k < 48; k++) { const a = g[k % 6] * (0.95 + 0.1 * r()), f = 58 + 5 * r(); put(y, k * every + 0.0012 * r(), 0.11, (t) => a * Math.min(1, t / 0.002) * (Math.sin(w * f * t) * Math.exp(-t / 0.026) + 0.55 * Math.sin(w * 2.1 * f * t + 1) * Math.exp(-t / 0.015) + 0.28 * Math.sin(w * 4.6 * f * t) * Math.exp(-t / 0.008) + 0.42 * (r() - 0.5) * Math.exp(-t / 0.0026))); } return level(y); },
 };
 
+/** One loop, ten milliseconds on a desk and sixty on a telephone. */
+export function shape(name: Loop, r: () => number): Wave { const i = name.startsWith('tick') ? Number(name[5]) - 1 : -1; return i >= 0 ? MAKE.tick(r, TICKS[i]) : MAKE[name as 'hum'](r); }
+
 export class Forge {
-  private kept = new Map<Loop, AudioBuffer>();
+  private kept = new Map<Loop, AudioBuffer>(); private asked = false;
   constructor(private random: () => number) {}
-  get(name: Loop): AudioBuffer {
-    let b = this.kept.get(name); if (b) return b; const i = name.startsWith('tick') ? Number(name[5]) - 1 : -1, y = i >= 0 ? MAKE.tick(this.random, TICKS[i]) : MAKE[name as 'hum'](this.random);
-    b = new AudioBuffer({ length: y.length, numberOfChannels: 1, sampleRate: SR }); b.getChannelData(0).set(y); this.kept.set(name, b); return b;
+  get(name: Loop): AudioBuffer { return this.kept.get(name) ?? this.keep(name, shape(name, this.random)); }
+  private keep(name: Loop, y: Wave): AudioBuffer { const b = new AudioBuffer({ length: y.length, numberOfChannels: 1, sampleRate: SR }); b.getChannelData(0).set(y); this.kept.set(name, b); return b; }
+  /** All of them, made beside the page: else the first ride, or the first car that passes, begins with a jolt. */
+  prepare(): void {
+    if (this.asked) return; this.asked = true;
+    try { const w = new Worker(new URL('./forge.worker.ts', import.meta.url), { type: 'module', name: 'sounds' }); let left = LOOPS.length; w.onmessage = (e: MessageEvent<{ name: Loop; y: Wave }>) => { if (!this.kept.has(e.data.name)) this.keep(e.data.name, e.data.y); if (!--left) w.terminate(); }; w.onerror = () => w.terminate(); } catch { /* then each is made when it is needed */ }
   }
 }

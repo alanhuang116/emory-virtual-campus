@@ -55,7 +55,7 @@ def kerbs(S, G):
 
 def modelled():
     """OSM ways of the bridges whose finished model is in the game: it brings its own floor and parapets."""
-    T = json.load(open(os.path.join(ROOT, ".cache", "work", "bridges_models.json"), encoding="utf8")); have = {f[0].split("/")[-1] for f in json.load(open(os.path.join(ROOT, "public", "assets", "buildings", "index.json"), encoding="utf8"))["files"]}; return {int(w): n for w, n in T.items() if w.isdigit() and n in have}
+    T = json.load(open(os.path.join(ROOT, ".cache", "work", "bridges_models.json"), encoding="utf8")); have = {q["slug"] for q in json.load(open(os.path.join(ROOT, "public", "assets", "buildings", "buildings.json"), encoding="utf8"))}; return {int(w): n for w, n in T.items() if w.isdigit() and n in have}
 
 
 def decks(S, W):

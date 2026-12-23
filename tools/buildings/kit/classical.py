@@ -306,23 +306,32 @@ def cupola(self, w, h, *, sides=4, mat="paint_white", opening=None, sill=.35, ba
 
 # ---------------------------------------------------------------------------------------------- letters
 @functools.lru_cache(None)
-def _glyphs(text, font, weight):
+def _glyphs(text, font, weight, tracking=0.0):
     from matplotlib.font_manager import FontProperties
     from matplotlib.textpath import TextPath
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
-    tp = TextPath((0, 0), text, size=100, prop=FontProperties(family=font, weight=weight)); tp.should_simplify = False; rings = [np.asarray(r) for r in tp.to_polygons(closed_only=True) if len(r) > 3]; g = None
+    pr = FontProperties(family=font, weight=weight)
+    if tracking:  # letter by letter, each moved on by the extra space
+        from matplotlib.textpath import text_to_path
+        cap = TextPath((0, 0), "H", size=100, prop=pr).get_extents().height; adv = lambda s: text_to_path.get_text_width_height_descent(s, pr, False)[0] * 100 / pr.get_size_in_points() if s else 0.0; out = []
+        for i, ch in enumerate(text):
+            if ch.isspace(): continue
+            from shapely.affinity import translate
+            out += [translate(q, adv(text[:i + 1]) - adv(ch) + i * tracking * cap) for q in _glyphs(ch, font, weight)[0]]
+        return out, (min(q.bounds[0] for q in out), max(q.bounds[2] for q in out)), cap
+    tp = TextPath((0, 0), text, size=100, prop=pr); tp.should_simplify = False; rings = [np.asarray(r) for r in tp.to_polygons(closed_only=True) if len(r) > 3]; g = None
     for r in sorted(rings, key=lambda r: -abs(Polygon(r).area)):  # holes are the rings that lie inside others
         p = Polygon(r).buffer(0); g = p if g is None else (g.difference(p) if g.contains(p.representative_point()) else g.union(p))
-    b = g.bounds; cap = TextPath((0, 0), "H", size=100, prop=FontProperties(family=font, weight=weight)).get_extents().height
+    b = g.bounds; cap = TextPath((0, 0), "H", size=100, prop=pr).get_extents().height
     return [q for q in getattr(g, "geoms", [g])], (b[0], b[2]), cap
 
 
 @method(Part)
-def letters(self, text, h, mat, *, x=0.0, z=0.0, y=-.004, raised=0.0, font="STIXGeneral", weight="normal", width=None, align="center", lod=FINE):
+def letters(self, text, h, mat, *, x=0.0, z=0.0, y=-.004, raised=0.0, font="STIXGeneral", weight="normal", width=None, align="center", tracking=0.0, lod=FINE):
     """Lettering on the plane y (just in front of the wall): capital height h, its foot at z. raised > 0: solid letters that thick. width: squeeze or stretch the
-    line to this width. Names of buildings only, never logos or seals."""
-    G, (b0, b1), cap = _glyphs(text, font, weight); k = h / cap; kx = k if width is None else width / (b1 - b0); x0 = {"center": -(b0 + b1) / 2 * kx, "left": -b0 * kx, "right": -b1 * kx}[align] + x
+    line to this width. tracking: extra space between the letters, as a share of the capital height. Names of buildings only, never logos or seals."""
+    G, (b0, b1), cap = _glyphs(text, font, weight, tracking); k = h / cap; kx = k if width is None else width / (b1 - b0); x0 = {"center": -(b0 + b1) / 2 * kx, "left": -b0 * kx, "right": -b1 * kx}[align] + x
     for g in G:
         g = g.simplify(cap * .012); rs = [np.array(g.exterior.coords)[:-1]] + [np.array(i.coords)[:-1] for i in g.interiors]; rs = [r * [kx, k] + [x0, z] for r in rs]; rs[0] = rs[0] if _ccw(rs[0]) else rs[0][::-1]; rs[1:] = [r[::-1] if _ccw(r) else r for r in rs[1:]]
         V = np.vstack(rs); yy = y - raised; self.emit(np.c_[V[:, 0], np.full(len(V), yy), V[:, 1]], earcut2(rs), np.broadcast_to([0, -1.0, 0], (len(V), 3)), V, mat, lod=lod)

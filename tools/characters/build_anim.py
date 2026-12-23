@@ -10,6 +10,8 @@ import gzip, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from common import *
+from gait import cycle
+from poses import ground, hinges
 from retarget import load_m2m
 
 QUANT = 16384       # quaternion scale (int16)
@@ -84,8 +86,11 @@ def carry(d, root, J):
 def main():
     clips = json.load(open(os.path.join(HERE, 'clips.json'), encoding='utf8'))['clips']
     B = {g: skeleton(g) for g in 'mf'}; J = {g: B[g][:, :3, 3] for g in 'mf'}; S = {g: sole(g) for g in 'mf'}; Q, roots, meta = [], [], []; at = 0
+    bent = {}   # elbows and knees as they bend in somebody who sits
     for c in clips:
         g = c['g']; truth = None
+        if c['src'].startswith('gait:'):   # built from measured people instead of played recordings
+            d, root, more = cycle(g, c, S[g]); q = quat(d); q *= np.where(q[:1, :, 3:] < 0, -1, 1); n = len(q); info = {'name': c['name'], 'g': g, 'kind': 'move', **more, 'start': at, 'frames': n}; at += n; meta.append(info); Q.append(q); roots.append(root); print(f"{g} {c['name']:9s} {n:4d} frames {info['fps']:5.1f} fps {(n - 1) / info['fps']:5.2f} s  {info['speed']:.2f} m/s, on the ground {info['down']}"); continue
         if c['src'].startswith('m2m:'): D, root = load_m2m(c['src'][4:], g, J[g])
         else:
             a = np.load(os.path.join(WORK, 'anim', c['src'] + '.npz')); names = [str(x).replace('Bip01 ', '') for x in a['bones']]; ix = {n: i for i, n in enumerate(names)}; R, P = a['R'].astype(np.float64), a['P'].astype(np.float64)
@@ -104,7 +109,9 @@ def main():
         for b, p in enumerate(PARENT):
             if p >= 0: d[:, b] = np.swapaxes(D[:, p], -1, -2) @ D[:, b]
         lo, hi = c.get('cut', [0, len(d) - 1]); hi = min(hi, len(d) - 1); d, root = d[lo:hi + 1], root[lo:hi + 1]; n = len(d); info = {'name': c['name'], 'g': g, 'kind': c['kind']}
-        _, X = fk(d, root, J[g]); err = max(np.linalg.norm(X[:, BI[b]] - v[lo:hi + 1], axis=1).max() for b, v in truth.items()) if truth else 0
+        if c['name'] == 'sit': bent[g] = hinges(d[n // 2], root[n // 2], J[g])
+        if c.get('times'): k = c['times']; d, root = np.concatenate([d] + [d[1:]] * (k - 1)), np.concatenate([root] + [root[1:]] * (k - 1)); n = len(d)
+        _, X = fk(d, root, J[g]); err = max(np.linalg.norm(X[:, BI[b]] - v[lo:hi + 1], axis=1).max() for b, v in truth.items()) if truth and not c.get('times') else 0
         if c['kind'] == 'move':   # stationary cycle starting when the left heel lands
             v = (root[-1] - root[0]) / (n - 1); root = root - v * np.arange(n)[:, None]; d, root = d[:-1], root[:-1]; n -= 1; root[:, 0] -= root[:, 0].mean(); root[:, 2] -= root[:, 2].mean()
             _, X = fk(d, root, J[g]); lf = X[:, BI['L Foot'], 2] - root[:, 2]; k = int(np.argmax(lf)); roll = lambda x: np.concatenate([x[k:], x[:k], x[k:k + 1]]); d, root = roll(d), roll(root); n += 1
@@ -112,7 +119,8 @@ def main():
         elif c['kind'] == 'seat':
             z = {'start': root[0, 2], 'end': root[-1, 2]}.get(c.get('anchor'), 0.0); x = {'start': root[0, 0], 'end': root[-1, 0]}.get(c.get('anchor'), 0.0); root = root - [x, 0, z]
             if c.get('anchor'): info['travel'] = [round(float(root[0, 2]), 4), round(float(root[-1, 2]), 4)]
-        if c['kind'] == 'move' or (c['kind'] in ('once', 'loop') and c['name'] not in ('jump', 'leap', 'fall', 'land', 'landhard', 'prone', 'climb')):
+        if c.get('make'): d, root = ground(d, root, J[g], c['name'], g, bent[g], 30)
+        elif c['kind'] == 'move' or (c['kind'] in ('once', 'loop') and c['name'] not in ('jump', 'leap', 'fall', 'land', 'landhard', 'climb')):
             root, v_, mv, low = plant(d, root, J[g], S[g], info.get('speed', 0), 30, c['kind'] == 'move'); print(f'   planted: sole was {low.min() * 1000:.0f} … {low.max() * 1000:.0f} mm, pelvis moved {mv * 1000:.0f} mm fore and aft' + (f", speed {info['speed']} → {v_:.3f}" if 'speed' in info else ''))
             if 'speed' in info: info['speed'] = round(float(v_), 4)
         if c['name'] == 'umbrella': d = carry(d, root, J[g])

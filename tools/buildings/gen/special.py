@@ -172,3 +172,60 @@ def eagle_15(g):
         for u in (np.arange(n) + .5) * h.L / max(n, 1):
             if h is f and abs(u - u0) < a + .2 or not g.open(h, u - .1, u + .1, h.top - 1): continue
             with h.on(float(u), h.top + .0) as p: p.bracket(.1, .75, .42, W, kind="knee", lod=FINE)
+
+
+@special("way/42562695")
+def rollins(g):
+    """O. Wayne Rollins Research Center: the front toward the lawn, read through the solved camera of photograph 004 (rms 1 pixel): twelve bays of 3.29 m, five storeys of 4.3 m,
+    deep openings with a light above each, L-shaped fields of glass that climb from storey to storey, the entrance bay with its portal of precast concrete and pink granite."""
+    b, q = g.b, g.sp; f = max((x for x in g.sides() if turn(x.head, 61) < 5), key=lambda x: x.L + (30 if x.a[1] < 1 else 0)); wing = [x for x in g.sides() if turn(x.head, 61) < 5 and x.L > 40 and x is not f]
+    F = [15.6 + 4.3 * k for k in range(5)]; PINK, WHITE_ = "granite_pink", "paint_white"; w = 2.75; mid = lambda k: 60.52 - 3.29 * k; tint = q["wall"][0].get("tint"); wall = q["wall"][0]["mat"]
+    deep = Window(w, 2.27, Fixed(2, 1, .05), depth=.62, frame=.05, mat="aluminium", use="lab")
+    def unit(x, u, k):
+        """One bay of one storey: deep window between two bands of granite, above it a light in a white frame."""
+        if not g.free(x, u - w / 2, u + w / 2, F[k] - .1, F[k] + 3.09, .02) or float(x.gr[g.over(x, u - w / 2, u + w / 2)].max()) > F[k] + .1: return
+        x.put(deep, u, F[k] + .05, use="lab", floor=F[k]); g.reserve(x, u - w / 2, u + w / 2, F[k] - .1, F[k] + 3.09)
+        with x.on(u, F[k]) as p:
+            for z0, z1 in ((-.10, .05), (2.32, 2.47)): p.quad((-w / 2, -.012, z0), (w / 2, -.012, z0), (w / 2, -.012, z1), (-w / 2, -.012, z1), PINK, lod=FINE)
+            p.frame(-w / 2, w / 2, 2.47, 3.09, .055, -.025, -.012, WHITE_, lod=FINE); p.quad((-w / 2, -.012, 2.47), (w / 2, -.012, 2.47), (w / 2, -.012, 3.09), (-w / 2, -.012, 3.09), "glass_window", lod=FINE)
+            p.quad((-w / 2, -.02, 2.47), (w / 2, -.02, 2.47), (w / 2, -.02, 3.09), (-w / 2, -.02, 3.09), WHITE_, lod=(1,)); p.quad((-w / 2 + .07, -.035, 2.54), (w / 2 - .07, -.035, 2.54), (w / 2 - .07, -.035, 3.02), (-w / 2 + .07, -.035, 3.02), "glass_window", lod=(1,)); p.quad((-w / 2, -.02, -.1), (w / 2, -.02, -.1), (w / 2, -.02, .05), (-w / 2, -.02, .05), PINK, lod=(1,))
+    def field(k, a, m, c):
+        """Glass over two storeys: bays a..c in the upper storey k + 1, only a..m in the lower one."""
+        L = mid(a) - w / 2; zs = F[k + 1] - .65
+        for u0, u1, z0, z1, rows in ((L, mid(m) + w / 2, F[k] + .05, zs - .02, []), (L, mid(c) + w / 2, zs, F[k + 1] + 3.09, [1.4 / 3.74])):
+            n = round((u1 - u0) / 1.55); f.put(Curtain(u1 - u0, z1 - z0, cols=n, rows=rows or 1, cap=(.05, .05), hcap=(.09, .06), mat=WHITE_, glass="glass_curtain", depth=.12, use="atrium"), (u0 + u1) / 2, z0, floor=F[k]); g.reserve(f, u0, u1, z0 - .02, z1 + .02)
+    # ------------------------------------------------------------ entrance bay between the wall and the block at its right
+    zf = 15.61; zt = 35.94; a0, a1 = 62.40, 70.61; back = f.recess(Void(a1 - a0, zt - zf, depth=.95, passage=True), (a0 + a1) / 2, zf); g.reserve(f, a0, a1, zf, 38.2); U = lambda u: back.L / 2 + (u - (a0 + a1) / 2)
+    back.put(Curtain(back.L - .1, zt - 28.35 - .1, cols=[.175, .36, .545, .73, .915], rows=[(32.15 - 28.35) / 7.49, (33.55 - 28.35) / 7.49], cap=(.05, .06), hcap=(.10, .07), mat=WHITE_, glass="glass_curtain", depth=.03, use="atrium"), back.L / 2, 28.35, floor=28.5)
+    for z0, z1 in ((24.2, 27.4), (19.95, 23.1)):
+        for u, ww in ((63.15, 1.3), (70.15, .75)): back.put(Curtain(ww, z1 - z0, cols=1, rows=[.72], cap=(.05, .05), hcap=(.06, .05), mat="aluminium", glass="glass_curtain", depth=.03, use="lobby"), U(u), z0)
+    back.put(Curtain(1.3, 2.9, cols=1, rows=[.75], cap=(.05, .05), mat="aluminium", glass="glass_curtain", depth=.03, use="lobby"), U(63.15), zf + .05)
+    door = Door(2.3, 2.45, leaves=2, leaf=Leaf("g", (), handle="bar"), transom=.5, mat="paint_black", kind="door", use="lobby")
+    back.put(door, U(66.83), zf + .01); g.done_doors.append(dict(d=dict(kind="main"), f=back, u=U(66.83), z=zf + .01, op=door, w=2.3)); q["sign"] = None
+    with f.on(0, 0) as p:
+        kw = dict(tint=tint, bevel=0); p.box(68.36, 69.80, 0, .95, zf - .3, 28.53, wall, skip="DB", collide=True, **kw); p.box(63.88, 68.36, 0, .95, 27.41, 28.53, wall, skip="BR", **kw)
+        for z0, z1 in ((23.03, 24.18), (18.71, 19.95)): p.box(a0, 68.36, 0, .95, z0, z1, wall, skip="BLR", **kw)
+        for z0, z1 in ((zf, 18.71), (19.95, 23.03), (24.18, 27.41)):
+            p.box(63.92, 65.43, .04, .95, z0, z1, PINK, skip="BTD", collide=z0 < 16, bevel=0); [p.box(63.9, 68.36, -.02, .9, za, zb, PINK, skip="BR", bevel=0, lod=MID) for za, zb in ((z1 - .14, z1), (z0, z0 + .14))[:1 if z0 < 16 else 2]]; p.box(68.22, 68.36, -.02, .9, z0, z1, PINK, skip="BR", bevel=0, lod=MID)
+            if z0 > 16:
+                p.quad((65.43, .70, z0), (68.22, .70, z0), (68.22, .70, z1), (65.43, .70, z1), "glass_curtain"); p.box(65.43, 68.22, .64, .70, z1 - .86, z1 - .76, WHITE_, skip="BLR", bevel=0, lod=MID); [p.box(u - .03, u + .03, .65, .70, z0, z1, "aluminium", skip="BTD", bevel=0, lod=FINE) for u in (66.36, 67.29)]
+        p.quad((a0, 0, zf + .004), (a1, 0, zf + .004), (a1, .95, zf + .004), (a0, .95, zf + .004), "walk_concrete", lod=MID); p.collide_quad((a0, -.02, zf), (a1, -.02, zf), (a1, .95, zf), (a0, .95, zf))
+        for text, h, u, z in (("1510", .40, 66.73, 19.02), ("O. WAYNE ROLLINS", .60, 66.45, 37.22), ("RESEARCH CENTER", .40, 66.45, 36.50)):
+            with p.at(u, -.002, z) as t: t.letters(text, h, "stucco_taupe", raised=.004)
+    f.recess(Void(.85, 2.05, depth=.9), 70.17, zt + .03)                       # the beam with the name ends short of the block
+    # ------------------------------------------------------------ bays
+    f.bare = "all"; [field(*v) for v in ((3, 2, 1, 0), (2, 5, 4, 3), (1, 8, 7, 6), (0, 11, 10, 9))]
+    wide = lambda k, a, c, h=2.62: (f.put(Curtain(mid(c) - mid(a) + w, h, cols=2 * (a - c + 1), rows=[.72], cap=(.05, .05), hcap=(.07, .05), mat="aluminium", glass="glass_curtain", depth=.62, use="lab"), (mid(a) + mid(c)) / 2, F[k] + .05, floor=F[k]), g.reserve(f, mid(a) - w / 2, mid(c) + w / 2, F[k] - .1, F[k] + 3.09))
+    wide(1, 5, 4, 3.0); wide(0, 8, 7, 3.0); wide(1, 1, 1, 3.0)
+    for k in range(5): [unit(f, mid(i), k) for i in range(12)]; unit(f, 73.19, k); unit(f, 5.96, k); [unit(f, mid(i), k) for i in (12, 13, 14, 15) if k < 4]
+    top = f.recess(Void(12.4, 4.6, depth=2.8), 14.3, 33.35); top.zone(-9, 99, PINK, 70); top.put(Curtain(8.0, 2.4, cols=5, rows=1, cap=(.06, .05), mat="aluminium", glass="glass_curtain", depth=.1, use="office"), top.L / 2, 33.4)
+    with f.on(14.3, 33.35) as p: p.box(-6.2, 6.2, 0, .25, 0, .55, wall, skip="BLRD", tint=tint, bevel=0)
+    for x in wing:
+        x.bare = "all"; n = int((x.L - 2.2) / 3.29); s0 = (x.L - 3.29 * (n - 1)) / 2
+        for k in range(5): [unit(x, s0 + 3.29 * i, k) for i in range(n)]
+    # joints of the precast pieces at the floors, near the camera only
+    for x in (f, *wing):
+        for z in (19.38, 23.68, 27.98, 32.28):
+            for u0, u1 in (((.05, 62.35), (70.65, x.L - .05)) if x is f else ((.05, x.L - .05),)):
+                with x.on(0, z) as p: p.quad((u0, -.004, 0), (u1, -.004, 0), (u1, -.004, .02), (u0, -.004, .02), "stucco_taupe", lod=FINE)
+    b.note("Rollins Research Center: the front between the entrance and the corner of the lower part is measured in a photograph; the left end of the front, the wing in the north and the terrace on the fourth floor repeat it, sides toward the railway follow the rule.")

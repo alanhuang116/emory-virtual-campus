@@ -2,39 +2,44 @@ import '../render/shaderCore.ts';
 import * as THREE from 'three';
 import { G } from '../render/globals.ts';
 import { PostChain } from '../render/post.ts';
+import { rehearsal, share } from '../render/share.ts';
 import { SunShadows } from '../render/sunShadows.ts';
 import { Assets } from './assets.ts';
 import { Events } from './events.ts';
 import { PerfProbe } from './perf.ts';
-import { guessTier, QUALITY } from './quality.ts';
-import type { EnvironmentState, GameContext, GameSystem, PlayerState, QualityTier, WorldQuery } from './types.ts';
+import { best, budget, cost, crawls, CRISP, device, ENOUGH, guessTier, highest, hopeless, lower, pace, QUALITY, ratio, SCRIPT } from './quality.ts';
+import type { EnvironmentState, GameContext, GameSystem, PlayerState, QualitySettings, QualityTier, WorldQuery } from './types.ts';
 
 const defaultEnv = (): EnvironmentState => ({ hour: 10.5, dayOfYear: 288, season: 'autumn', weather: 'clear', lightDir: new THREE.Vector3(0.4, 0.75, 0.3).normalize(), sunElevation: 0.8, night: 0, cloudCover: 0.2, rain: 0, snowfall: 0, wetness: 0, snowCover: 0, fog: 0, wind: new THREE.Vector3(1.2, 0, 0.6), exposure: 1 });
 
 /** Keeps the frame rate by trading internal resolution. Changing it costs nothing (the post chain only narrows its viewports), so it moves in small, invisible steps. */
 class Governor {
-  scale = 1; private t = 0; private n = 0; private gpu = 0; private wall = 0; private ceiling = 1; private hold = 0; private calm = 0; strained = 0;
-  reset(scale: number): void { this.scale = scale; this.ceiling = scale; this.t = this.n = this.gpu = this.wall = 0; this.hold = 1.5; this.strained = this.calm = 0; }
-  /** Returns a new scale when it should change. */
-  sample(dt: number, gpuMs: number, cpuMs: number, min: number, max: number, fps: number): number | null {
-    if (dt > 0.25) return null; this.hold -= dt; if (this.hold > 0) return null;
-    this.t += dt; this.n++; this.gpu += gpuMs; this.wall += dt; if (this.t < 0.7 || this.n < 10) return null;
-    const g = this.gpu / this.n, w = (this.wall / this.n) * 1000, budget = 1000 / fps; this.t = this.n = this.gpu = this.wall = 0;
-    const cpuBound = cpuMs > budget * 0.8, load = g > 0 ? g / (budget * 0.86) : w / (budget * 1.12); let s = this.scale;
-    if (cpuBound) { if (w > budget * 1.2) this.strained += 0.6; } // fewer pixels do not help here, a lower quality does
-    else if (load > 1) { s = Math.max(min, this.scale * Math.max(0.78, Math.sqrt(1 / load))); this.ceiling = Math.min(max, this.scale * 0.97); this.strained = this.scale <= min + 0.01 ? this.strained + 1 : 0; this.hold = 0.35; this.calm = -20; }
-    else {
-      this.strained = 0; // Safari and Firefox do not tell what the graphics unit needs, and a frame never takes less than one turn of the screen: after some quiet seconds one step up is simply tried
-      if (g > 0 ? load < 0.62 : ++this.calm > 8) { this.calm = 0; this.ceiling = Math.min(max, this.ceiling + 0.02); s = Math.min(this.ceiling, this.scale * 1.06); this.hold = 1.6; }
-    }
+  scale = 1; private t = 0; private n = 0; private gpu = 0; private cpu = 0; private short = 1e9; private long = 0; private ceiling = 1; private hold = 0; private calm = 0; private stops = 0; /** For so many looks in a row a lighter quality would have been better. */ strained = 0;
+  /** Why it would have been: neither the graphics unit nor the script is slow, and yet the pictures come late (the browser is busy passing orders on). */ odd = false; /** Mean time from picture to picture at the last look, ms. */ wall = 0;
+  reset(scale: number, ceiling = scale): void { this.scale = scale; this.ceiling = ceiling; this.hold = 1.5; this.strained = this.calm = 0; this.odd = false; this.clear(); }
+  private clear(): void { this.t = this.n = this.gpu = this.cpu = this.long = 0; this.short = 1e9; }
+  /**
+   * Returns a new scale when it should change. `turn`: a picture never takes less, however fast the machine (one turn of the screen, or more when the system saves its battery). `exact`: the browser times the graphics card.
+   * Where it does not, the number is a hint: while the pictures come in time the card cannot be overworked, and it never takes longer for a picture than there is between two of them.
+   */
+  sample(dt: number, gpuMs: number, cpuMs: number, q: QualitySettings, turn: number, exact: boolean): number | null {
+    if (dt <= 0.25) this.stops = 0; else if (++this.stops < 3) return null; else dt = Math.min(dt, 1); this.hold -= dt; if (this.hold > 0) return null; // one long pause is another window or a door that opens; three in a row are this device
+    this.t += dt; this.n++; this.gpu += gpuMs; this.cpu += cpuMs; this.short = Math.min(this.short, dt); this.long = Math.max(this.long, dt); if (this.t < 0.7 || (this.n < 10 && this.t < 2.5)) return null;
+    const { n } = this, g = this.gpu / n, c = this.cpu / n, w = (this.wall = (this.t / n) * 1000), even = this.long - this.short < 0.006, b = Math.max(budget(q, this.scale), turn), room = Math.max(b, c * 1.2), hint = !exact && g > 0, punctual = w < b * 1.08, load = !g ? w / (room * 1.12) : !hint ? g / (room * 0.86) : punctual ? Math.min(0.95, g / (room * 0.86)) : Math.min(g, w) / (room * 0.86); let s = this.scale; this.clear(); // where the script takes longer than the graphics unit should, fewer pixels win nothing beyond that
+    const slow = c > SCRIPT * 1.1 && w > b * 1.2, odd = !slow && load <= 1 && w > b * 1.35 && !even; this.odd = odd;
+    if (load > 1) { s = Math.max(q.minScale, this.scale * Math.max(0.78, Math.sqrt(1 / load))); this.ceiling = Math.min(q.maxScale, this.scale * 0.97); this.hold = 0.35; this.calm = -20; }
+    else if ((g > 0 && load < 0.7 && !odd) || ((!g || (hint && punctual)) && ++this.calm > 8)) { this.calm = 0; this.ceiling = Math.min(q.maxScale, this.ceiling + 0.02); s = Math.min(this.ceiling, this.scale * 1.06); this.hold = 1.6; } // where nothing tells what the graphics unit needs, one step up is simply tried after some quiet seconds
+    if (load > 1 && this.scale <= q.minScale + 0.01) this.strained++; else if (slow) this.strained += 0.6; else if (odd) this.strained += 0.4; else this.strained = Math.max(0, this.strained - 1);
     s = Math.round(s * 50) / 50; if (Math.abs(s - this.scale) < 0.019) return null; this.scale = s; return s;
   }
 }
 
-/** What this computer turned out to manage last time, so that a slow one starts gently on the next visit. Forgotten after a week: perhaps it was only busy. */
-const MEMORY = 'campus.auto', WEEK = 7 * 864e5;
-function firstTier(gpu: string): QualityTier { try { const m = JSON.parse(localStorage.getItem(MEMORY) ?? 'null') as { gpu: string; tier: QualityTier; at?: number } | null; if (m && m.gpu === gpu && m.tier in QUALITY && Date.now() - (m.at ?? 0) < WEEK) return m.tier; } catch { /* private mode */ } return guessTier(gpu); }
-function rememberTier(gpu: string, tier: QualityTier): void { try { localStorage.setItem(MEMORY, JSON.stringify({ gpu, tier, at: Date.now() })); } catch { /* private mode */ } }
+/** What this computer turned out to manage last time, so that a slow one starts gently on the next visit, and a quick one richly. `top`: more has been tried and was too much. Forgotten after a week: perhaps it was only busy. */
+const MEMORY = 'campus.auto', WEEK = 7 * 864e5; interface Memory { gpu: string; tier: QualityTier; at?: number; top?: boolean }
+function memory(gpu: string): Memory | null { try { const m = JSON.parse(localStorage.getItem(MEMORY) ?? 'null') as Memory | null; if (m && m.gpu === gpu && m.tier in QUALITY && Date.now() - (m.at ?? 0) < WEEK) return m; } catch { /* private mode */ } return null; }
+const firstTier = (gpu: string): QualityTier => memory(gpu)?.tier ?? guessTier(gpu);
+function rememberTier(gpu: string, tier: QualityTier, top = false): void { try { localStorage.setItem(MEMORY, JSON.stringify({ gpu, tier, at: Date.now(), top } satisfies Memory)); } catch { /* private mode */ } }
+const DOWN: Partial<Record<QualityTier, QualityTier>> = { ultra: 'high', high: 'medium', medium: 'low', low: 'mini' };
 /** Screens of 120 Hz and more get every second or third picture: 60 to 80 even frames look the same and leave a laptop cool and quiet. */
 const SHORTEST = 9.5;
 
@@ -42,12 +47,13 @@ export class Engine {
   readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(62, 1, 0.12, 3500);
   readonly assets: Assets; readonly events = new Events(); readonly probe: PerfProbe; readonly shadows: SunShadows; readonly post: PostChain; readonly ctx: GameContext; readonly gpu: string;
   readonly systems: GameSystem[] = []; private gov = new Governor(); auto = true; /** Shadows and streaming follow this point. */ readonly focus = new THREE.Vector3();
-  private last = 0; private running = false; private after: (() => void)[] = []; private hooks: ((dt: number) => void)[] = []; paused = false; frozenScale: number | null = null; private fpsEma = 60; private cssW = 1; private cssH = 1;
+  private last = 0; private running = false; private after: (() => void)[] = []; private hooks: ((dt: number) => void)[] = []; paused = false; frozenScale: number | null = null; /** What `settle` has found, for the tools: quality, ms whatever the size and for the full size, script, share of the size, what would be right. */ readonly looks: string[] = []; /** The living campus would only stumble here (`settle`). */ hopeless = false; private fpsEma = 60; private cssW = 1; private cssH = 1;
   private faults = new Map<unknown, number>(); /** Measuring tools switch this off. */ capped = true;
 
   constructor(host: HTMLElement, tier: QualityTier | 'auto' = 'auto') {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true, alpha: false }); const gl = this.renderer.getContext();
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking a program for its log makes the page wait for the graphics card
+    share(this.renderer);
     const dbg = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     this.auto = tier === 'auto'; const q = { ...QUALITY[tier === 'auto' ? firstTier(this.gpu) : tier] };
     host.append(this.renderer.domElement); this.renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none'; this.renderer.domElement.tabIndex = -1;
@@ -55,32 +61,78 @@ export class Engine {
     this.shadows = new SunShadows(this.scene, this.renderer, q); this.post = new PostChain(this.renderer, this.scene, this.camera, q);
     const player: PlayerState = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), heading: 0, mode: 'walk', grounded: true, avatar: '' };
     this.ctx = { renderer: this.renderer, scene: this.scene, camera: this.camera, quality: q, env: defaultEnv(), world: null as unknown as WorldQuery, player, assets: this.assets, events: this.events, time: { now: 0, dt: 0, frame: 0 } };
-    this.gov.reset(q.maxScale); this.resize(); addEventListener('resize', () => this.resize()); document.addEventListener('visibilitychange', () => { this.last = 0; });
-    this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.stop(); document.dispatchEvent(new CustomEvent('em:gpu-lost')); });
+    this.gov.reset(q.maxScale); this.resize(); addEventListener('resize', () => this.resize()); if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.resize()).observe(host); /* WebKit tells of a turned phone before the new size is there; this comes after the layout and before the picture */ document.addEventListener('visibilitychange', () => { this.last = 0; });
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.gone) return; this.stop(); document.dispatchEvent(new CustomEvent('em:gpu-lost')); });
+    addEventListener('pagehide', (e) => { if (!e.persisted) this.leave(); }); // a page that is only put aside may come back and goes on then
   }
   add<T extends GameSystem>(s: T): T { this.systems.push(s); return s; }
   onFrame(fn: (dt: number) => void): void { this.hooks.push(fn); }
+  /** One of the first pictures took so many ms, with everything that the graphics card had to do for it: a device that needs so long will not get anywhere. */
+  crawls(ms: number): boolean { return crawls(this.tier, ms, this.cssW, this.cssH); }
   get fps(): number { return this.fpsEma; }
   get scale(): number { return this.gov.scale; }
   get tier(): QualityTier { return this.ctx.quality.tier; }
 
   setTier(t: QualityTier | 'auto'): void {
-    this.auto = t === 'auto'; const q = QUALITY[t === 'auto' ? firstTier(this.gpu) : t]; if (q.tier === this.ctx.quality.tier) return; this.apply(q.tier);
+    this.auto = t === 'auto'; const q = QUALITY[t === 'auto' ? firstTier(this.gpu) : t]; if (q.tier === this.ctx.quality.tier) return; void this.change(q.tier);
+  }
+  /** Makes programs and textures ready in portions while nothing is drawn; game.ts sets it. Without it the first picture of another quality makes the page stand still, a cheap phone for ten seconds. */
+  prepare: (() => Promise<void>) | null = null; private changing: QualityTier | null = null;
+  /** To another quality. The last picture stays until the first new one is ready; the page goes on listening. The last wish counts. */
+  async change(t: QualityTier): Promise<void> {
+    if (this.changing) { this.changing = t; return; } const run = this.running; this.changing = t; this.events.emit('quality:busy', { on: true });
+    try { if (this.prepare) this.stop(); for (let now: QualityTier | null = null; now !== this.changing; ) { now = this.changing; this.apply(now); await this.prepare?.(); } } finally { this.changing = null; if (run) this.start(); this.probe.forget(); this.gov.reset(this.gov.scale, this.ctx.quality.maxScale); this.events.emit('quality:busy', { on: false }); }
   }
   private apply(t: QualityTier): void {
     Object.assign(this.ctx.quality, structuredClone(QUALITY[t])); const q = this.ctx.quality; this.shadows.setQuality(q); this.post.setQuality(q); this.gov.reset(q.maxScale); this.resize();
     for (const s of this.systems) s.setQuality?.(q); this.events.emit('quality:changed', q); this.shadows.invalidate();
   }
+  /** Shortest time between two pictures on this screen, ms. */ private turn = 0; /** A lighter quality has not made the late pictures come earlier: it is not the campus that holds them up. */ private deaf = false;
+  /** How often this browser lets a page draw: with nothing to draw. Sixty times a second as a rule; thirty when a telephone or a laptop saves its battery. */
+  private async beat(): Promise<number> {
+    const run = this.running, t: number[] = []; if (run) this.stop(); await new Promise<void>((ok) => { let last = 0; const end = setTimeout(ok, 400), look = (now: number): void => { if (last) t.push(now - last); last = now; if (t.length < 9) requestAnimationFrame(look); else { clearTimeout(end); ok(); } }; requestAnimationFrame(look); });
+    if (run) this.start(); t.sort((a, b) => a - b); return t.length > 3 ? Math.min(50, t[t.length >> 1]) : 0;
+  }
+  /**
+   * Called when the campus is drawn but nobody sees it yet: finds the quality and the size of the picture with which this very device shows sixty pictures a second, so that nothing has to change under the eyes of the visitor. What
+   * the speed test before has guessed is only the beginning. A frame is timed at two sizes: that tells what depends on the size and what does not. `seen` waits for so many pictures.
+   * `stop`: there is something better to show than a campus that stumbles (src/main.ts). Then this ends, `hopeless`, as soon as it is clear that not even the lightest quality would do: seen twice, or at once where three times the speed would not be enough.
+   */
+  async settle(seen: (pictures: number) => Promise<void>, stop = false): Promise<void> {
+    if (this.frozenScale !== null) return; this.turn = await this.beat(); const known = new Map<QualityTier, number | null>(); // the scale at which a quality holds its rate here, null: at none
+    for (let i = 0; i < 4; i++) {
+      const q = this.ctx.quality, hi = q.maxScale, lo = Math.max(q.minScale, hi * 0.6), { probe, cssW: w, cssH: h } = this, at = async (s: number): Promise<{ gpu: number; cpu: number }> => { this.gov.reset(s, hi); this.post.scale = s; probe.eager = probe.hard = true; await seen(3); probe.forget(); for (let k = 0; ; k++) { await seen(8); const r = probe.recent(); if ((r.gpu && r.cpu) || k > 3) return r; } };
+      const single = !!device.speed?.single; // there another quality keeps the visitor waiting for as long again
+      let a = await at(hi), b = await at(lo), s = hi, to = q.tier, poor = false;
+      for (let again = false; ; again = true) {
+        if (!a.gpu || !b.gpu) { probe.eager = probe.hard = false; this.gov.reset(Math.min(hi, 0.8), hi); this.post.scale = this.gov.scale; return; }
+        const each = Math.max(0, (a.gpu - b.gpu) / (hi * hi - lo * lo)), fixed = Math.max(0.01, a.gpu - each * hi * hi), script = Math.min(a.cpu, b.cpu), fits = (s: number): boolean => fixed + each * s * s < Math.max(budget(q, s), this.turn, script * 1.15) * 0.76;
+        s = hi; while (s > q.minScale && !fits(s)) s = Math.max(q.minScale, s - 0.02);
+        const holds = fits(s), p = pace(q.tier, fixed, each, script, w, h), fit = best(p, w, h); poor = single ? fixed + each * q.minScale ** 2 > 1100 / q.targetFps : !holds || lower(fit, q.tier) || script > SCRIPT * 1.1; known.set(q.tier, holds ? s : null);
+        this.looks.push(`${q.tier} ${fixed.toFixed(1)} + ${each.toFixed(1)} ms, script ${script.toFixed(1)}: ${s.toFixed(2)}${holds ? '' : ' too slow'}${poor ? `, ${fit} fits` : ''}`);
+        if (stop && hopeless(p, w, h, again ? 1 : 3)) { probe.eager = probe.hard = false; this.hopeless = true; return; }
+        if (!poor || again) { to = poor ? (lower(fit, q.tier) ? fit : DOWN[q.tier] ?? q.tier) : best(p, w, h, 0.82); break; } // a richer one has to promise a little more: it is measured at one place only
+        const c = await at(hi), d = await at(lo); if (c.gpu && d.gpu) { a = { gpu: Math.min(a.gpu, c.gpu), cpu: Math.min(a.cpu, c.cpu) }; b = { gpu: Math.min(b.gpu, d.gpu), cpu: Math.min(b.cpu, d.cpu) }; } // before anything is taken away from the visitor: was the device only busy just now?
+      }
+      probe.eager = probe.hard = false; this.gov.reset(Math.round(s * 50) / 50, hi); this.post.scale = this.gov.scale; if (!this.auto || (!poor && (single || !lower(q.tier, to)))) return;
+      // Something richer would hold. Up to ENOUGH that is worth the wait; beyond it the next visit begins with it, unless it has been too much here before.
+      if (!poor && !lower(q.tier, ENOUGH)) { if (!memory(this.gpu)?.top) rememberTier(this.gpu, to); return; } if (!poor && lower(ENOUGH, to)) to = ENOUGH;
+      if (known.has(to)) { if (!poor || to === q.tier || known.get(to) === null) return; const scale = known.get(to)!; rememberTier(this.gpu, to, true); await this.change(to); this.gov.reset(scale, this.ctx.quality.maxScale); this.post.scale = scale; return; } // it has been here before, and that was better
+      rememberTier(this.gpu, to, poor); await this.change(to); await seen(12);
+    }
+  }
   resize(): void {
     const el = this.renderer.domElement.parentElement; this.cssW = Math.max(16, el?.clientWidth || innerWidth); this.cssH = Math.max(16, el?.clientHeight || innerHeight); this.applySize();
   }
   private applySize(): void {
-    const q = this.ctx.quality; let r = Math.min(devicePixelRatio || 1, q.maxDpr); this.post.scale = this.frozenScale ?? this.gov.scale;
-    const cap = { low: 1.1e6, medium: 1.8e6, high: 3.8e6, ultra: 8.4e6 }[q.tier], px = this.cssW * this.cssH * r * r; if (px > cap) r *= Math.sqrt(cap / px); // a 4K laptop panel must not quadruple the work
-    const w = Math.max(16, Math.round(this.cssW * r)), h = Math.max(16, Math.round(this.cssH * r)); this.renderer.setSize(w, h, false); this.post.setSize(w, h); this.camera.aspect = this.cssW / this.cssH; this.camera.updateProjectionMatrix();
+    const r = ratio(this.ctx.quality, this.cssW, this.cssH); this.post.scale = this.frozenScale ?? this.gov.scale;
+    const w = Math.max(16, Math.round(this.cssW * r)), h = Math.max(16, Math.round(this.cssH * r)); const c = this.renderer.domElement; if (w !== c.width || h !== c.height) this.renderer.setSize(w, h, false); this.post.setSize(w, h); this.camera.aspect = this.cssW / this.cssH; this.camera.updateProjectionMatrix();
   }
   start(): void { if (!this.running) { this.running = true; this.last = 0; this.renderer.setAnimationLoop((t) => { try { this.frame(t); } catch (e) { this.fault(this, 'frame', e); } }); } }
   stop(): void { this.running = false; this.renderer.setAnimationLoop(null); }
+  private gone = false;
+  /** He leaves for good. Firefox would keep what lies on the graphics card, and with every reload another gigabyte, until it breaks down: so the page gives it back at once. */
+  private leave(): void { this.gone = true; this.stop(); this.renderer.forceContextLoss(); }
 
   /** One part that fails must not stop the campus: it is reported once, and everything else goes on. */
   private fault(who: unknown, name: string, e: unknown): void { const n = (this.faults.get(who) ?? 0) + 1; this.faults.set(who, n); if (n === 1) { console.error(`${name} failed`, e); if (typeof reportError === 'function') reportError(e); } }
@@ -88,16 +140,26 @@ export class Engine {
   private frame(t: number): void {
     if (this.paused) { this.last = 0; return; } // an opaque page covers the view: leave the machine alone
     if (this.capped && this.last && t - this.last < SHORTEST && this.tier !== 'ultra') return;
-    const raw = this.last ? (t - this.last) / 1000 : 1 / 60; this.last = t; const dt = Math.min(raw, 1 / 12), c = this.ctx; c.time.now = t / 1000; c.time.dt = dt; c.time.frame++; G.uEmTime.value = (G.uEmTime.value + dt) % 3600; if (raw < 0.5) this.fpsEma += (1 / Math.max(raw, 1e-3) - this.fpsEma) * 0.06;
+    const raw = this.last ? Math.max(0, t - this.last) / 1000 : 1 / 60; this.last = t; const dt = Math.min(raw, 1 / 12), c = this.ctx; c.time.now = t / 1000; c.time.dt = dt; c.time.frame++; G.uEmTime.value = (G.uEmTime.value + dt) % 3600; if (raw < 0.5) this.fpsEma += (1 / Math.max(raw, 1e-3) - this.fpsEma) * 0.06;
     this.probe.begin();
     for (const s of this.systems) try { s.update(dt); } catch (e) { this.fault(s, s.name, e); }
     for (const f of this.hooks) try { f(dt); } catch (e) { this.fault(f, 'frame hook', e); }
-    this.shadows.sun.color.copy(G.uEmSunColor.value); this.shadows.update(this.camera, this.focus, G.uEmSunDir.value); this.post.render(raw);
+    this.shadows.sun.color.copy(G.uEmSunColor.value); this.shadows.update(this.camera, this.focus, G.uEmSunDir.value); this.probe.draw(); this.post.render(raw);
     this.probe.end(); if (this.after.length) { const a = this.after; this.after = []; for (const f of a) f(); }
     if (this.frozenScale === null && !document.hidden) {
-      const q = c.quality, s = this.gov.sample(raw, this.probe.lastGpuMs, this.probe.lastCpuMs, q.minScale, q.maxScale, q.targetFps); if (s !== null) this.post.scale = s;
-      if (this.auto && this.gov.strained >= 4) { const down: Partial<Record<QualityTier, QualityTier>> = { ultra: 'high', high: 'medium', medium: 'low' }, n = down[q.tier]; this.gov.strained = 0; if (n) { rememberTier(this.gpu, n); this.apply(n); } }
+      const q = c.quality, s = this.gov.sample(raw, this.probe.lastGpuMs, this.probe.lastCpuMs, q, this.turn, this.probe.exact); if (s !== null) this.post.scale = s;
+      // The picture stands still while another quality is made ready, so it has to be worth it.
+      if (this.auto && this.gov.strained >= (this.probe.exact ? 4 : device.speed?.single ? 24 : 9)) { const n = DOWN[q.tier], { odd, wall } = this.gov; this.gov.strained = 0; if (n && !(odd && this.deaf)) { rememberTier(this.gpu, n, true); void this.change(n).then(() => { if (odd) setTimeout(() => { this.deaf = this.gov.wall > wall * 0.9; }, 6000); }); } }
     }
+  }
+  /**
+   * Draws three corners of each of these, wherever they stand and whether they are to be seen now or not: rain, stars, the hedge round the corner. Many graphics systems finish a program only when it meets its first vertices and its
+   * first target, and in the middle of a walk the picture would stand still for that.
+   */
+  rehearse(things: THREE.Object3D[]): void {
+    const { scene, renderer, post } = this, root = scene as unknown as { children: THREE.Object3D[] }, { children } = root, maps = renderer.shadowMap, { render } = maps, lights: THREE.Object3D[] = [], was = things.map((o) => [o.visible, o.frustumCulled]); scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lights.push(o); });
+    try { root.children = [...lights, ...things]; scene.matrixWorldAutoUpdate = false; maps.render = () => {}; rehearsal.on = true; for (const o of things) { o.visible = true; o.frustumCulled = false; } post.render(1 / 60); }
+    finally { rehearsal.on = false; maps.render = render; scene.matrixWorldAutoUpdate = true; root.children = children; things.forEach((o, i) => { [o.visible, o.frustumCulled] = was[i]; }); post.reset(); }
   }
   /** One frame outside the loop, for warming up behind the loading screen. */
   renderOnce(): void { const run = this.running; if (run) return; this.frame(performance.now()); }

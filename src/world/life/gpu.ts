@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { G } from '../../render/globals.ts';
-import { injectCore } from '../../render/shaderCore.ts';
+import { EM_LENS_VERTEX, EM_PARS, EM_SHARED, G } from '../../render/globals.ts';
 import { blanks, CLUSTER, RANGE, type LifeData } from './data.ts';
 
 const W = 256;
@@ -17,16 +16,117 @@ void lifeVertex() {
 	vec4 p = vec4( vec3( a.x & 65535u, a.x >> 16, a.y & 65535u ) * ${((2 * RANGE) / 65535).toExponential(8)} - ${RANGE.toFixed(3)}, 1.0 );
 	lUv = vec2( a.y >> 16, a.z & 65535u ) / 65535.0; vec2 o = vec2( ( a.z >> 16 ) & 255u, a.z >> 24 ) / 127.5 - 1.0; vec3 n = vec3( o, 1.0 - abs( o.x ) - abs( o.y ) ); float t = max( - n.z, 0.0 ); n.xy += mix( vec2( t ), vec2( - t ), step( 0.0, n.xy ) );
 	vec4 c = lBytes( a.w ); lCol = vec4( c.rgb * c.rgb * 2.0, c.a ); lMat = float( b.z & 255u ); lWet = I.z;
-	vec4 r0 = vec4( 0.0 ), r1 = r0, r2 = r0; vec4 w = lBytes( b.y );
-	for ( int i = 0; i < 4; i ++ ) { if ( w[ i ] <= 0.0 ) break; int k = base + int( ( b.x >> uint( 8 * i ) ) & 255u ) * 3; r0 += w[ i ] * lState( k ); r1 += w[ i ] * lState( k + 1 ); r2 += w[ i ] * lState( k + 2 ); }
+	vec4 r0, r1, r2, w = lBytes( b.y );
+	ivec4 k = base + ivec4( ( uvec4( b.x ) >> uvec4( 0u, 8u, 16u, 24u ) ) & 255u ) * 3; // written out: a loop with a way out of it takes the compiler half as long again
+	r0 = mat4( lState( k.x ), lState( k.y ), lState( k.z ), lState( k.w ) ) * w; r1 = mat4( lState( k.x + 1 ), lState( k.y + 1 ), lState( k.z + 1 ), lState( k.w + 1 ) ) * w; r2 = mat4( lState( k.x + 2 ), lState( k.y + 2 ), lState( k.z + 2 ), lState( k.w + 2 ) ) * w;
 	lPos = vec3( dot( r0, p ), dot( r1, p ), dot( r2, p ) ); lNor = normalize( vec3( dot( r0.xyz, n ), dot( r1.xyz, n ), dot( r2.xyz, n ) ) + 1e-7 );
 }`;
 
-const FRAG_PARS = /* glsl */ `
-uniform sampler2D uLAtlas; uniform sampler2D uLNormal; uniform float uLPhase;
-in vec2 vLUv; in vec4 vLCol; flat in vec4 vLRec; flat in vec2 vLMat; float lifeThin = 0.0;
+const VARY = /* glsl */ `
+vary vec4 vLUv;   // place in the picture, wetness, share of what the haze lets through
+vary vec4 vLCol;  // tint, share of the sky that is open
+vary vec3 vLNor;
+vary vec4 vLAt;   // from the eye to here; share of the sun that arrives by the map of the whole campus
+vary vec3 vLAmb;  // light from the sky, the ground and lamps / PI
+vary vec3 vLHigh; // what polished things mirror: the sky …
+vary vec3 vLLow;  // … and the ground
+vary vec4 vLHaze; // its light, shadow of the clouds
+flat vary vec4 vLRec; flat vary float vLMat;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+	vary highp vec3 vLSh0; // places in the shadow maps
+	#if NUM_DIR_LIGHT_SHADOWS > 1
+		vary highp vec3 vLSh1;
+	#endif
+	#ifdef EM_MOVERS
+		vary highp vec3 vLMv;
+	#endif
+#endif`;
+
+/**
+ * The light of the campus on something as small as a squirrel: whatever changes little from one corner of a triangle to the next is worked out there, with the formulas of the core.
+ * The full lit program of three.js took three times as long to be built, and the visitor waits for that.
+ */
+const LIT_VERT = /* glsl */ `
+#define EM_CORE
+${EM_SHARED}${EM_LENS_VERTEX}precision highp sampler3D;
+${EM_PARS}
+${VERT}
+${VARY.replace(/\bvary\b/g, 'out')}
+void main() {
+	lifeVertex(); vec3 p = lPos, n = lNor, sun = uEmSunDir; float thin = lMat == 4.0 || lMat == 9.0 ? 0.42 : lMat == 1.0 ? 0.21 : lMat == 6.0 ? 0.245 : 0.0;
+	vec4 vis = emVisCoeffs( p + n * 0.6 ); float cloud = emCloudShadow( p );
+	// as emAmbientIrradiance() has it; what shines through thin hair and feathers from behind makes the light that comes from all sides more even
+	vec3 low = emBounceRadiance( p, vis ), m = n * ( ( 1.0 - thin ) / ( 1.0 + thin ) ); float v = emVis( vis, m );
+	vLAmb = ( ( emSkyIrradiance( m ) * min( v / max( 0.5 + 0.5 * m.y, 0.08 ), 1.15 ) + low * ( 3.14159 * ( 1.0 - v ) ) ) * ( 1.0 + thin ) + emLampIrradiance( p ) * ( 0.6 + 0.4 * n.y ) ) * 0.31831;
+	vLHigh = mix( low, uEmGroundSky, smoothstep( 0.05, 0.75, vis.x * 1.25 + vis.z ) ); vLLow = low; vLAt = vec4( p - cameraPosition, emSunFar( p, n ) );
+	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+		vLSh0 = ( uEmCascade[ 0 ] * vec4( p + n * uEmCascadeFit[ 0 ].y, 1.0 ) ).xyz; vLSh0.z += uEmCascadeFit[ 0 ].x;
+		#if NUM_DIR_LIGHT_SHADOWS > 1
+			vLSh1 = ( uEmCascade[ 1 ] * vec4( p + n * uEmCascadeFit[ 1 ].y, 1.0 ) ).xyz; vLSh1.z += uEmCascadeFit[ 1 ].x;
+		#endif
+		#ifdef EM_MOVERS
+			vLMv = ( uEmMoversXf * vec4( p + n * 0.04, 1.0 ) ).xyz; vLMv.z -= 0.00013;
+		#endif
+	#endif
+	vec3 V = p - cameraPosition; float d = length( V ), x = V.y * uEmHaze.y, t = exp( uEmHaze.x * d * exp( x ) * ( 1.0 + 0.1667 * x * x ) ), g = max( dot( V, sun ) / max( d, 1e-4 ), 0.0 ); g *= g; g *= g; // emAtmosphere()
+	vLHaze = vec4( ( uEmFogColor + uEmFogSun * ( g * 0.35 + g * g * g * 0.65 ) ) * ( 1.0 - t ), cloud );
+	vLUv = vec4( lUv, uEmWeather.x * 0.7 * mix( 0.45, 1.0, smoothstep( - 0.1, 0.7, n.y ) ) * mix( 0.35, 1.0, emOpen( vis ) ), t ); vLCol = lCol; vLNor = n; vLRec = lRec; vLMat = lMat; gl_Position = projectionMatrix * ( viewMatrix * vec4( p, 1.0 ) );
+}`;
+
+const LIT_FRAG = /* glsl */ `
+${EM_SHARED}uniform sampler2D uLAtlas; uniform sampler2D uLNormal; uniform float uLPhase; out vec4 o;
+${VARY.replace(/\bvary\b/g, 'in')}
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+	uniform highp sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];
+	#ifdef EM_MOVERS
+		uniform highp sampler2DShadow uEmMovers;
+	#endif
+	/** 0 well inside a shadow map round the visitor … 1 where the next one has taken over, see emRim(). */
+	float lRim( vec2 c, vec2 at ) { vec2 d = abs( c - at ), o = abs( c - 0.5 ); return clamp( max( max( d.x, d.y ) * uEmRimAt.x + uEmRimAt.y, max( o.x, o.y ) * 400.0 - 194.0 ), 0.0, 1.0 ); }
+#endif
+/** Share of the sun: the maps round the visitor, each passes softly into the next, then the map of the whole campus; on small devices the shadows of moving things besides. All of them are read every time: an animal is small, and branches make the program long. */
+float lifeSun() {
+	float lit = vLAt.w;
+	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+		#if NUM_DIR_LIGHT_SHADOWS > 1
+			lit = mix( textureLod( directionalShadowMap[ 1 ], vLSh1, 0.0 ), lit, lRim( vLSh1.xy, uEmNear.zw ) );
+		#endif
+		lit = mix( textureLod( directionalShadowMap[ 0 ], vLSh0, 0.0 ), lit, lRim( vLSh0.xy, uEmNear.xy ) );
+		#ifdef EM_MOVERS
+			vec2 d = abs( vLMv.xy - 0.5 ); lit *= mix( textureLod( uEmMovers, vLMv, 0.0 ), 1.0, clamp( max( d.x, d.y ) * 11.1 - 4.44, 0.0, 1.0 ) );
+		#endif
+	#endif
+	return lit * vLHaze.w;
+}
 float lDither() { return fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) + uLPhase ); }
-`;
+void main() {
+	int lm = int( vLMat + 0.5 ); bool lLock = lm == 9, lTail = lLock || lm == 4, lCard = lTail || lm == 1 || lm == 6, lRuns = vLRec.x < 0.95; float lFace = gl_FrontFacing ? 1.0 : - 1.0, lN = lDither(); vec2 uv = vLUv.xy;
+	// another plumage lies beside the first, the lower side of a wing 64 px below the upper; the black and white hairs of a tail would flicker
+	vec4 lTex = texture( uLAtlas, uv + vec2( lm == 5 || lm == 6 ? vLRec.w : 0.0, lm == 6 && ! gl_FrontFacing ? 0.0625 : 0.0 ), lm == 4 ? ( lRuns ? 1.8 : 0.7 ) : lLock ? ( lRuns ? 0.4 : 0.6 ) : lm == 1 && lRuns ? 1.6 : 0.0 );
+	vec2 px = uv * vec2( textureSize( uLAtlas, 0 ) ), gx = dFdx( px ), gy = dFdy( px ); float lv = 0.5 * log2( max( max( dot( gx, gx ), dot( gy, gy ) ), 1e-6 ) ), k = mix( 1.0, 3.5, clamp( - lv * 0.5, 0.0, 1.0 ) );
+	if ( lCard && ( lTex.a - 0.42 ) * k + 0.42 <= ( lRuns ? ( lTail ? 0.40 : 0.36 + lN * 0.22 ) : 0.04 + lN * 0.9 ) ) discard; // no grain on what moves: the temporal filter cannot average it
+	if ( vLRec.y > 0.0 && lN < vLRec.y || vLRec.y < 0.0 && lN >= - vLRec.y ) discard;
+	vec3 c = lTex.rgb * vLCol.rgb * ( lm == 2 || lm == 3 ? 1.0 : vLRec.z ), V = - normalize( vLAt.xyz ), N = normalize( vLNor + 1e-5 ), T0 = dFdx( vLAt.xyz ), T1 = dFdy( vLAt.xyz ); float ao = vLCol.a;
+	if ( lTail ) { // what points at the eye shows only its grizzled outside; brown root, black band and pale tip are seen along the outline of the tail
+		float at = lLock ? clamp( ( ao - 0.3 ) / 0.7, 0.0, 1.0 ) : 0.6, mid = lLock ? smoothstep( 0.18, 0.72, abs( dot( N, V ) ) ) : 1.0 - 0.62 * smoothstep( 0.30, 0.80, abs( dot( normalize( cross( T0, T1 ) ), V ) ) ); mid *= lRuns ? 0.84 : 0.72; float hair = clamp( dot( lTex.rgb, vec3( 2.0 ) ), 0.45, 1.5 );
+		c = mix( c, vec3( 0.150, 0.118, 0.084 ) * ( lRuns ? 0.88 + 0.16 * at : 0.72 + 0.45 * at ) * mix( 1.0, hair, 0.4 ) * vLRec.z, mid ); ao = mix( ao, 0.88, mid );
+	}
+	if ( lm == 6 ) N *= lFace; if ( lLock ) N = normalize( N * ( dot( N, V ) < 0.0 ? - 0.6 : 0.6 ) + V * 0.55 + vec3( 0.0, 0.12, 0.0 ) ); // a plume scatters the light: its locks do not shade one by one
+	float flat_ = N.y; vec2 nt = texture( uLNormal, uv ).ga * 2.0 - 1.0;
+	if ( ! lCard && lm != 2 ) {
+		vec2 s0 = dFdx( uv ), s1 = dFdy( uv ); vec3 c1 = cross( T1, N ), c0 = cross( N, T0 ), T = c1 * s0.x + c0 * s1.x, B = c1 * s0.y + c0 * s1.y; float d = max( dot( T, T ), dot( B, B ) );
+		N = normalize( ( T * nt.x + B * nt.y ) * ( d == 0.0 ? 0.0 : inversesqrt( d ) ) * lFace + N * sqrt( max( 1.0 - dot( nt, nt ), 0.05 ) ) );
+	}
+	// barbs and hairs are not a closed surface: they swallow about half of what a smooth skin would reflect
+	float rough = lm == 2 ? 0.05 : lm == 3 ? 0.44 : lm == 7 ? 0.45 : lm == 8 ? 0.46 : lm == 5 || lm == 6 ? 0.66 : 0.82, gloss = lm == 2 || lm == 3 || lm == 7 ? 1.0 : lm == 8 ? 0.42 : 0.55, thin = lTail ? 0.6 : lm == 1 ? 0.3 : lm == 6 ? 0.35 : 0.0;
+	c *= 1.0 - 0.48 * vLUv.z * smoothstep( 0.35, 0.9, rough ); rough = mix( rough, mix( 0.22, 0.42, rough ), vLUv.z );
+	vec3 L = uEmSunDir, H = normalize( L + V + 1e-4 ), sun = uEmSunColor * ( lifeSun() * mix( 1.0, ao, 0.5 ) ); float nl = dot( N, L ), on = max( nl, 0.0 ), nv = max( dot( N, V ), 0.001 ), nh = max( dot( N, H ), 0.0 ), a = rough * rough, q = nh * nh * ( a * a - 1.0 ) + 1.0;
+	vec2 g = 1.0 - vec2( max( dot( L, H ), 0.0 ), nv ), f = g * g; f = f * f * g; float back = max( - nl, 0.0 ) * 0.7, through = max( - dot( V, L ), 0.0 ), R = 2.0 * dot( N, V ) * N.y - V.y; through *= through; back += 0.3 * through * through;
+	vec3 lit = c * ( vLAmb * ( ao * ( 1.0 + 0.3 * ( N.y - flat_ ) ) ) + sun * ( 0.31831 * ( vec3( on ) + vec3( 1.08, 1.0, 0.86 ) * ( back * thin ) ) ) )
+		+ sun * ( gloss * ( 0.04 + 0.96 * f.x ) * on * a * a / ( 12.566 * q * q * mix( 2.0 * on * nv, on + nv, a ) + 1e-4 ) )
+		+ mix( vLLow, vLHigh, smoothstep( - 0.06 - rough, 0.06 + rough, R ) ) * ( gloss * ao * ( 0.04 + max( 0.96 - rough, 0.0 ) * f.y ) );
+	o = vec4( min( max( lit * vLUv.w + vLHaze.rgb, 0.0 ), 40.0 ), vLRec.x );
+}`;
 
 export interface Drawn { model: number; lod: number; base: number }
 /** Instance records of one pass: which cluster of which animal. */
@@ -38,7 +138,7 @@ class List { first: number; n = 0; max: number; constructor(first: number, max: 
  * It exists before the animals are downloaded: until `fill` it draws one point without extent, so that the programs are built and used once behind the start page.
  */
 export class Herd {
-  readonly group = new THREE.Group(); readonly mesh: THREE.Mesh; readonly shadow: THREE.Mesh; readonly material: THREE.MeshStandardMaterial;
+  readonly group = new THREE.Group(); readonly mesh: THREE.Mesh; readonly shadow: THREE.Mesh; readonly material: THREE.ShaderMaterial;
   /** World matrices, 12 floats per bone; write at `slot * 12`. */
   bones = new Float32Array(W * 4); private state!: THREE.DataTexture; private lists = { main: new List(0, 0), shadow: new List(0, 0) }; private data: Omit<LifeData, 'meta'> = blanks(); private used = 0; maxBones = 0; private first = { main: { value: 0 }, shadow: { value: 0 } };
   private uniforms; private geo: THREE.InstancedBufferGeometry; private shGeo: THREE.InstancedBufferGeometry;
@@ -48,40 +148,8 @@ export class Herd {
   constructor() {
     this.makeState(1); const data = this.data; this.uniforms = { uLVert: { value: data.vert }, uLTri: { value: data.tri }, uLState: { value: this.state }, uLAtlas: { value: data.atlas }, uLNormal: { value: data.normal }, uLPhase: { value: 0 } };
     const geometry = (): THREE.InstancedBufferGeometry => { const g = new THREE.InstancedBufferGeometry(); g.setDrawRange(0, CLUSTER * 3); g.instanceCount = 1; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); /* never read, but without it three.js falls back to flat shading */ g.setAttribute('normal', new THREE.InstancedBufferAttribute(new Float32Array(3), 3, false, 1e6)); return g; }; this.geo = geometry(); this.shGeo = geometry();
-    const m = (this.material = new THREE.MeshStandardMaterial({ name: 'life', roughness: 1, metalness: 0, side: THREE.DoubleSide })); m.userData.em = { wet: 0.7, snow: 0, translucency: 0.5 }; const u = this.uniforms, first = this.first;
-    m.onBeforeCompile = (s) => {
-      injectCore(s, m); Object.assign(s.uniforms, u, { uLList: first.main });
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}\nout vec2 vLUv; out vec4 vLCol; flat out vec4 vLRec; flat out vec2 vLMat;`)
-        .replace('#include <beginnormal_vertex>', 'lifeVertex(); vec3 objectNormal = lNor; vLUv = lUv; vLCol = lCol; vLRec = lRec; vLMat = vec2( lMat, lWet );').replace('#include <begin_vertex>', 'vec3 transformed = lPos;');
-      s.fragmentShader = s.fragmentShader.replace('#define EM_TRANSLUCENT 0.500', '#define EM_TRANSLUCENT lifeThin').replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
-        .replace('#include <map_fragment>', /* glsl */ `
-	int lm = int( vLMat.x + 0.5 ); bool lLock = lm == 9, lCard = lm == 1 || lm == 4 || lm == 6 || lLock; vec2 lSide = vec2( vLUv.x + ( lm == 5 || lm == 6 ? vLRec.w : 0.0 ), vLUv.y + ( lm == 6 && ! gl_FrontFacing ? 0.0625 : 0.0 ) ); bool lRuns = vLRec.x < 0.95; vec4 lTex = texture( uLAtlas, lSide, lm == 4 ? ( lRuns ? 1.8 : 0.7 ) : lLock ? ( lRuns ? 0.4 : 0.6 ) : lm == 1 && lRuns ? 1.6 : 0.0 ); /* another plumage lies beside the first, the lower side of a wing 64 px below the upper; the black and white hairs of a tail would flicker */ float lN = lDither();
-	if ( lCard ) {
-		vec2 px = vLUv * vec2( textureSize( uLAtlas, 0 ) ), gx = dFdx( px ), gy = dFdy( px ); float lv = 0.5 * log2( max( dot( gx, gx ), dot( gy, gy ) ) ), k = mix( 1.0, 3.5, clamp( - lv * 0.5, 0.0, 1.0 ) );
-		if ( ( lTex.a - 0.42 ) * k + 0.42 <= ( lRuns ? ( lm == 4 || lLock ? 0.40 : 0.36 + lN * 0.22 ) : 0.04 + lN * 0.9 ) ) discard; // no grain on what moves: the temporal filter cannot average it
-	}
-	if ( vLRec.y > 0.0 && lN < vLRec.y ) discard; if ( vLRec.y < 0.0 && lN >= - vLRec.y ) discard;
-	diffuseColor.rgb = lTex.rgb * vLCol.rgb; if ( lm != 2 && lm != 3 ) diffuseColor.rgb *= vLRec.z; float lAo = vLCol.a;
-	if ( lLock || lm == 4 ) { // what points at the eye shows only its grizzled outside; brown root, black band and pale tip are seen along the outline of the tail
-		vec3 lV = normalize( vViewPosition ); float lOut = lLock ? clamp( ( lAo - 0.3 ) / 0.7, 0.0, 1.0 ) : 0.6, lMid = lLock ? smoothstep( 0.18, 0.72, abs( dot( normalize( vNormal ), lV ) ) ) : 1.0 - 0.62 * smoothstep( 0.30, 0.80, abs( dot( normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ), lV ) ) ); lMid *= lRuns ? 0.84 : 0.72; float lHair = clamp( dot( lTex.rgb, vec3( 2.0 ) ), 0.45, 1.5 );
-		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.150, 0.118, 0.084 ) * ( lRuns ? 0.88 + 0.16 * lOut : 0.72 + 0.45 * lOut ) * mix( 1.0, lHair, 0.4 ) * vLRec.z, lMid ); lAo = mix( lAo, 0.88, lMid );
-	}
-	lifeThin = lm == 4 || lLock ? 0.6 : lm == 1 ? 0.3 : lm == 6 ? 0.35 : 0.0;`)
-        .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('vec3( 1.05, 1.15, 0.55 )', 'vec3( 1.08, 1.0, 0.86 )'))
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lm == 2 ? 0.045 : lm == 3 ? 0.44 : lm == 7 ? 0.45 : lm == 8 ? 0.46 : lm == 5 || lm == 6 ? 0.66 : 0.82;')
-        // barbs and hairs are not a closed surface: they swallow about half of what a smooth skin would reflect
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tif ( lm != 2 && lm != 3 && lm != 7 ) { float lG = lm == 8 ? 0.42 : 0.55; material.specularColor *= lG; material.specularColorBlended *= lG; material.specularF90 = lG; }')
-        .replace('#include <normal_fragment_begin>', /* glsl */ `
-	float faceDirection = gl_FrontFacing ? 1.0 : - 1.0; vec3 normal = normalize( vNormal + vec3( 1e-5, 0.0, 1e-5 ) ); if ( lm == 6 ) normal *= faceDirection; if ( lLock ) { vec3 lV = normalize( vViewPosition ); normal = normalize( normal * ( dot( normal, lV ) < 0.0 ? - 0.6 : 0.6 ) + lV * 0.55 + vec3( 0.0, 0.12, 0.0 ) ); } /* a plume scatters the light: its locks do not shade one by one */ vec3 nonPerturbedNormal = normal;`)
-        .replace('#include <normal_fragment_maps>', /* glsl */ `
-	if ( ! lCard && lm != 2 ) {
-		vec3 q0 = dFdx( - vViewPosition ), q1 = dFdy( - vViewPosition ); vec2 s0 = dFdx( vLUv ), s1 = dFdy( vLUv ); vec3 c1 = cross( q1, normal ), c0 = cross( normal, q0 ), T = c1 * s0.x + c0 * s1.x, B = c1 * s0.y + c0 * s1.y; float d = max( dot( T, T ), dot( B, B ) ), sc = d == 0.0 ? 0.0 : inversesqrt( d );
-		vec2 nt = texture( uLNormal, vLUv ).ga * 2.0 - 1.0; normal = normalize( ( T * nt.x + B * nt.y ) * sc * faceDirection + normal * sqrt( max( 1.0 - dot( nt, nt ), 0.05 ) ) );
-	}`)
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= lAo; reflectedLight.indirectSpecular *= lAo; reflectedLight.directDiffuse *= mix( 1.0, lAo, 0.5 );')
-        .replace('#include <fog_fragment>', '#include <fog_fragment>\n\tgl_FragColor = vec4( min( max( gl_FragColor.rgb, vec3( 0.0 ) ), vec3( 40.0 ) ), vLRec.x );');
-    };
-    m.customProgramCacheKey = () => 'life-12';
+    const u = this.uniforms, first = this.first, m = (this.material = new THREE.ShaderMaterial({ name: 'life', glslVersion: THREE.GLSL3, lights: true, side: THREE.DoubleSide, vertexShader: LIT_VERT, fragmentShader: LIT_FRAG, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...G, ...u, uLList: first.main } }));
+    m.onBeforeCompile = (s) => { if (G.uEmMovers.value) { s.vertexShader = `#define EM_MOVERS\n${s.vertexShader}`; s.fragmentShader = `#define EM_MOVERS\n${s.fragmentShader}`; } }; // small devices: moving things have a shadow map of their own
     const depth = new THREE.ShaderMaterial({ name: 'life-depth', glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...G, ...u, uLList: first.shadow }, vertexShader: `${VERT}\nout vec2 vUv; flat out float vM; void main() { lifeVertex(); vUv = lUv; vM = lMat; gl_Position = projectionMatrix * viewMatrix * vec4( lPos, 1.0 ); }`,
       fragmentShader: 'uniform sampler2D uLAtlas; in vec2 vUv; flat in float vM; out vec4 o; void main() { if ( ( vM == 1.0 || vM == 4.0 || vM == 6.0 || vM == 9.0 ) && texture( uLAtlas, vUv ).a < 0.4 ) discard; o = vec4( 1.0 ); }' });
     this.mesh = new THREE.Mesh(this.geo, m); this.mesh.name = 'life'; this.mesh.receiveShadow = true; this.shadow = new THREE.Mesh(this.shGeo, new THREE.MeshBasicMaterial({ name: 'life-shadow', colorWrite: false, depthWrite: false })); this.shadow.name = 'life-shadow'; this.shadow.castShadow = true; this.shadow.customDepthMaterial = depth;

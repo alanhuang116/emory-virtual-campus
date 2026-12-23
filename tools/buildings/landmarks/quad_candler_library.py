@@ -142,7 +142,7 @@ def main_block(b):
 
 
 def main_roof(b, w):
-    r = b.roof(walls=w, overhang=OV, z=12.72, deck="roof_membrane", stages=[stage(run=.95, rise=.15), stage(run=.05, rise=.27, mat=DK), stage(run=.30, rise=.01, mat=DK), stage(pitch=26.3, to=16.86)])
+    r = b.roof(walls=w, overhang=OV, z=12.72, deck="roof_membrane", stages=[stage(run=.95, rise=.15), stage(run=.05, rise=.27, mat=DK), stage(run=.30, rise=.01, mat=DK), stage(pitch=26.3, to=16.86)], tiles=dict(seg=2))
     r.eaves(w, drop=.12, mat="paint_black", fascia=Profile(-.03, -.12).to(0, -.12).to(.012, -.05).to(-.03, -.045), fascia_mat="copper_brown")
     r.rafters(w, step=.9, w=.11, h=.25, inset=.24, tail=[(0, 0), (0, -.11), (.55, -.11), (.55, -.25)], mat="paint_black", ends=.55)
     rng = np.random.default_rng(3)
@@ -183,12 +183,16 @@ def rear_wing(b):
     w.band(1.62, WATER.scaled(.9, .85), W, sides=[E, N, Q], gaps=gap, tol=(0, .02, .2)); w.band(2.98, BELT, W, sides=[E, N, Q], gaps=gap, min_out=(0, .02, .2)); w.band(6.08, Profile().by(.02).by(0, .2).by(.01).cyma(.09, .17).by(0, .06).back(), PK, sides=[E, N, Q], gaps=gap, min_out=(0, 0, .0), tol=(0, .02, .09))
     # roof: low hipped tile roof; its back slope ends in a flat gutter strip along the old wall
     hole = [(xl - 3, 24.0), (xr + 3, 24.0), (xr + 3, 27.0), (xl - 3, 27.0)]; body = [(px0, 34.3), (px1, 34.3), (px1, 37.6), (px0, 37.6)]
-    r = b.roof([(8.75, 25.3), (46.73, 25.3), (46.73, 36.75), (8.75, 36.75)], z=6.93, stages=[stage(run=.5, rise=.11), stage(pitch=26.2)], holes=[hole, body], shadow=False); r.eaves([(xl, 20), (xr, 20), (xr, yw), (xl, yw)], drop=.12, mat="paint_black", fascia_mat="copper_brown"); r.carry([E, N, Q], .12)
+    r = b.roof([(8.75, 25.3), (46.73, 25.3), (46.73, 36.75), (8.75, 36.75)], z=6.93, stages=[stage(run=.5, rise=.11), stage(pitch=26.2)], holes=[hole, body], shadow=False, tiles=dict(seg=2)); r.eaves([(xl, 20), (xr, 20), (xr, yw), (xl, yw)], drop=.12, mat="paint_black", fascia_mat="copper_brown"); r.carry([E, N, Q], .12)
     r.rafters([(xl, 20), (xr, 20), (xr, yw), (xl, yw)], step=.9, w=.11, h=.22, inset=.24, tail=[(0, 0), (0, -.10), (.55, -.10), (.55, -.22)], mat="paint_black", ends=.55, edges=(1, 2, 3)); r.gutter(P.gutter(.12, .11), DK, edges=(1, 2, 3))
-    b.poly([(8.75, yb, 6.74), (46.73, yb, 6.74), (46.73, 27.0, 6.74), (8.75, 27.0, 6.74)], "roof_membrane"); b.quad((9.6, 27.0, 6.74), (45.9, 27.0, 6.74), (45.9, 27.0, 7.68), (9.6, 27.0, 7.68), DK, lod=MID)
+    b.poly([(8.75, yb, 6.74), (46.73, yb, 6.74), (46.73, 27.0, 6.74), (8.75, 27.0, 6.74)], "roof_membrane")
+    for x0, x1, xe in ((8.75, xl + .02, 8.75), (xr - .02, 46.73, 46.73)):                                 # ends of this strip over the side walls: soffit and edge board
+        b.quad((x0, 25.4, 6.72), (x1, 25.4, 6.72), (x1, yb, 6.72), (x0, yb, 6.72), "paint_black", lod=MID); edge = [(xe, 25.3, 6.62), (xe, yb, 6.62), (xe, yb, 6.76), (xe, 25.3, 6.76)]; b.poly(edge if xe < 20 else edge[::-1], "copper_brown", lod=MID)
+    b.quad((9.6, 27.0, 6.74), (45.9, 27.0, 6.74), (45.9, 27.0, 7.68), (9.6, 27.0, 7.68), DK, lod=MID)
     # porch
     g = b.walls([(px1, 34.3), (px1, pf), (px0, pf), (px0, 34.3)], z1=7.95 - .3, mat=W, name="porch", closed=False, shadow=False); A, F, B = g; m = F.L / 2; v0 = 2.52
     n = F.recess(Void(3.42, 2.91, depth=1.65), m, v0); k = n.L / 2; g.band(6.27, Profile().by(.02).by(0, .22).by(.01).cyma(.13, .13, True).by(0, .04).back(), PK, min_out=(0, 0, .1)); g.band(3.02, Profile().by(.06).by(0, .20).to(.02, .27).to(0, .27), W, gaps=[(F, m - 1.71, m + 1.71)], min_out=(0, 0, .2))
+    with F.on(m, v0) as p: p.collide_quad((-1.71, -.02, 0), (1.71, -.02, 0), (1.71, 1.65, 0), (-1.71, 1.65, 0)); [p.collide_quad((s * 1.71, 0, -.1), (s * 1.71, 1.65, -.1), (s * 1.71, 1.65, 2.95), (s * 1.71, 0, 2.95)) for s in (-1, 1)]    # floor and cheeks of the porch for whoever walks in from the stair
     slot = Panel(.34, 2.14, GR, .5); F.put(slot, m - 2.46, 3.29); F.put(slot, m + 2.46, 3.29); A.put(slot, A.L - .87, 3.29); B.put(slot, .87, 3.29)
     n.put(Door(2.74, 2.55, leaves=2, leaf=Leaf("gp", (.47,), stile=.11, kick=.15, hmat="bronze_dark"), side=.36, side_light=Fixed(1, [.40], .03), transom=.32, frame=.07, mullion=.06, mat="wood_door", depth=.12, reveal=PK, use="lobby"), k, v0)
     n.zone(v0 - 1, 9, PK); F.put(Panel(2.96, .60, W, .03), m, 6.86)

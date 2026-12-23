@@ -13,6 +13,7 @@
 //     &sky=plain                                      the simple sky of dev/stage.ts instead
 import * as THREE from 'three';
 import { Assets } from '../src/core/assets.ts';
+import { LAYER_SHADOW_PROXY } from '../src/render/globals.ts';
 import { injectCore } from '../src/render/shaderCore.ts';
 import { attachToStage } from '../src/sky/sky.ts';
 import { addSteps, CutCells, type CutInfo } from '../src/world/terrain/cut.ts';
@@ -93,7 +94,7 @@ function toMesh(z: Npz, l: number, mats: (id: number, name: string) => THREE.Mat
   g.setAttribute('position', new THREE.BufferAttribute(z[`pos${l}`].data as Float32Array, 3)); g.setAttribute('normal', new THREE.BufferAttribute(z[`nrm${l}`].data as Float32Array, 3)); g.setAttribute('uv', new THREE.BufferAttribute(ownUv(z[`uv${l}`].data as Float32Array, z[`pos${l}`].data as Float32Array, z[`nrm${l}`].data as Float32Array), 2)); g.setAttribute('em', new THREE.BufferAttribute(em, 4, true));
   const by = new Map<number, number[]>(); for (let i = 0; i < idx.length; i += 3) { const m = em[idx[i] * 4]; let a = by.get(m); if (!a) by.set(m, (a = [])); a.push(idx[i], idx[i + 1], idx[i + 2]); }
   const all: number[] = [], list: THREE.Material[] = []; for (const [m, a] of by) { g.addGroup(all.length, a.length, list.length); list.push(mats(m, nameOf.get(m) ?? '?')); for (const v of a) all.push(v); }
-  g.setIndex(all); const o = new THREE.Mesh(g, list); o.castShadow = o.receiveShadow = true; o.name = name; return o;
+  g.setIndex(all); const o = new THREE.Mesh(g, list); o.castShadow = o.receiveShadow = true; o.layers.enable(LAYER_SHADOW_PROXY); o.name = name; return o;
 }
 
 // Flat colours of the ground classes in public/assets/world/world.json (lawn, concrete walk, brick, asphalt, mulch, leaf litter, gravel, stone, deck, turf, track, water, metal, garden, golf, sports, clay, sand, court, kerb, meadow, creek).
@@ -119,7 +120,7 @@ function terrainPatch(t: TerrainData, cx: number, cz: number, half: number, map:
   // The triangles of the game: 1 m cells split from north-west to south-east, small meshes of their own where a wall or a stair crosses a cell, and the upright faces of those steps.
   const n = half * 2, x0 = Math.round(cx) - half, z0 = Math.round(cz) - half, { x0: gx, y1: gy, cols, rows } = t.core.info, w = n + 3, H = new Float32Array(w * w), P: number[] = [], N: number[] = [], S: number[] = [];
   const low = (x: number, y: number, z: number): number => { for (const q of pits) if (!q.open && y > q.z && within(q.ring, x, -z)) y = q.z; return y; };
-  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const x = x0 + i - 1, z = z0 + j - 1, c = x - gx, r = gy + z; H[j * w + i] = low(x, c >= 0 && r >= 0 && c < cols && r < rows ? t.core.data[r * cols + c] : t.height(x, z), z); }
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const x = x0 + i - 1, z = z0 + j - 1, c = x - gx, r = gy + z; H[j * w + i] = low(x, c >= 0 && r >= 0 && c < cols && r < rows ? t.core.info.offset + t.core.info.scale * t.core.data[r * cols + c] : t.height(x, z), z); }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = x0 + i, z = z0 + j, k = steps?.find(x - gx, gy + z) ?? -1;
     if (k < 0) { for (const [a, b] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) { const m = (j + 1 + b) * w + i + 1 + a; P.push(x + a, H[m], z + b); N.push((H[m - 1] - H[m + 1]) / 2, 1, (H[m - w] - H[m + w]) / 2); } continue; }
@@ -151,16 +152,16 @@ const stage = createStage({ ground: false }); const { scene, camera, controls } 
 
 /** Photo viewpoint: campus metres x east, y north, h world height; degrees; fov vertical; cx, cy: principal point off the middle, as a fraction of the picture; asp: vertical stretch of the picture. */
 interface Cam { x: number; y: number; h: number; head: number; pitch: number; roll?: number; fov: number; cx?: number; cy?: number; asp?: number }
-let fixed: { pos: THREE.Vector3; q: THREE.Quaternion } | null = null;
+let fixed: { pos: THREE.Vector3; q: THREE.Quaternion; ahead: THREE.Vector3 } | null = null;
 function setCam(o: Cam): void {
   const hd = THREE.MathUtils.degToRad(o.head), pt = THREE.MathUtils.degToRad(o.pitch), pos = new THREE.Vector3(o.x, o.h, -o.y), dir = new THREE.Vector3(Math.sin(hd) * Math.cos(pt), Math.sin(pt), -Math.cos(hd) * Math.cos(pt));
   camera.clearViewOffset(); camera.aspect = innerWidth / innerHeight; camera.fov = o.fov; const cx = o.cx ?? 0, cy = o.cy ?? 0;
   if (cx || cy) { const w = innerWidth, h = innerHeight, W = w * (1 + 2 * Math.abs(cx)), H = h * (1 + 2 * Math.abs(cy)); camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(o.fov) / 2) * H / h)); camera.aspect = W / H; camera.setViewOffset(W, H, cx < 0 ? 2 * w * -cx : 0, cy < 0 ? 2 * h * -cy : 0, w, h); }
   camera.updateProjectionMatrix(); if (o.asp && o.asp !== 1) { camera.projectionMatrix.elements[5] *= o.asp; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
   const m = new THREE.Matrix4().lookAt(pos, pos.clone().add(dir), new THREE.Vector3(0, 1, 0)); const q = new THREE.Quaternion().setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(-(o.roll ?? 0))));
-  controls.target.copy(pos).addScaledVector(dir, 40); camera.position.copy(pos); fixed = { pos, q };
+  controls.target.copy(pos).addScaledVector(dir, 0.5); camera.position.copy(pos); fixed = { pos, q, ahead: pos.clone().addScaledVector(dir, 40) };   // the stage lays the shadow maps round the target: as in the game, round the visitor
 }
-addEventListener('pointerdown', () => { fixed = null; }); stage.onFrame(() => { if (fixed) { camera.position.copy(fixed.pos); camera.quaternion.copy(fixed.q); camera.updateMatrixWorld(); } });
+addEventListener('pointerdown', () => { if (fixed) controls.target.copy(fixed.ahead); fixed = null; }); stage.onFrame(() => { if (fixed) { camera.position.copy(fixed.pos); camera.quaternion.copy(fixed.q); camera.updateMatrixWorld(); } });
 
 try {
   const slug = params.get('slug') ?? '_example-cottage', assets = new Assets(stage.renderer), show = params.get('show'), src = await materialSource(assets), cache = new Map<number, THREE.Material>();

@@ -34,7 +34,7 @@ GUT = Profile(0, .02); GUT.to(.035, .0); GUT.to(.09, .0); GUT.to(.135, .03); GUT
 
 def hall(slug, name, osm, origin, angle, dz=.0, rx=21.0, ry=6.87, ze=17.37, windows={}):
     """One hall: walls, roof, deep eaves with framed soffit, windows. windows: {side: {row: columns}}; sides 0 road, 1 right end, 2 court, 3 left end."""
-    b = Building(slug, name, osm=osm, origin=origin, angle=angle, floors=tuple(v + dz for v in (5.2, 8.25, 11.3, 14.35))); b.services = None
+    b = Building(slug, name, osm=osm, origin=origin, angle=angle, floors=tuple(v + dz for v in (5.2, 8.25, 11.3, 14.35))); b.services = None; b.thrift = "far"
     w = b.walls(ring(-HX, -HY, HX, HY), z1=ze + .09, mat=W, name=name)
     for k, rows in windows.items():
         f = w[k]

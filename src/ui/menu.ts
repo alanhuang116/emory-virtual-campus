@@ -3,6 +3,7 @@ import { h, roving, trap } from './dom.ts';
 import type { UIHost } from './host.ts';
 import { t, type Key } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
+import { kbd } from './keycaps.ts';
 import { outLink } from './sheet.ts';
 
 /** The switch for the music, and what is playing: title and author, linked to the page it comes from. Silent about it in the pauses between two pieces. */
@@ -16,7 +17,7 @@ export interface MenuItem { key: Key; icon: IconName; hint?: string; go: () => v
 export class Menu {
   readonly el: HTMLElement; private free: () => void = () => undefined;
   constructor(items: MenuItem[], foot: HTMLElement[], here: [IconName, string] | null, private gone: () => void) {
-    const list = h('nav', { class: 'menu-list' }, items.map((i, n) => h('button', { type: 'button', class: n ? (n === 1 ? 'after' : '') : 'first', onclick: i.go }, icon(i.icon), h('span', null, t(i.key)), i.hint ? h('kbd', null, i.hint) : null))); roving(list, 'button', false);
+    const list = h('nav', { class: 'menu-list' }, items.map((i, n) => h('button', { type: 'button', class: n ? (n === 1 ? 'after' : '') : 'first', 'data-key': i.key, onclick: i.go }, icon(i.icon), h('span', null, t(i.key)), i.hint ? kbd(i.hint) : null))); roving(list, 'button', false);
     this.el = h('section', { class: 'menu', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('hud.menu') }, h('header', { class: 'bar' }, logo(), h('h1', null, t('title')), here ? h('p', { class: 'menu-here' }, icon(here[0]), h('span', null, here[1])) : null), list, h('footer', null, foot));
   }
   open(): void { this.free = trap(this.el, this.el.querySelector<HTMLElement>('.first')); }

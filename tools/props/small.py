@@ -98,7 +98,7 @@ def mailbox(q):
 @prop("tennislight", (22, 70, 160, 700), near=1, post=(.12, 10), lamp=(0, 10.3, -.35, "stadium"))
 def tennislight(q):
     k = I["bronzepaint"]; m = [L([(.20, 0), (.20, .025), (.105, .03), (.10, .30), (.055, 10.35), (0, 10.37)], q, 12, k, cap=False)] if q < 2 else [thin(lathe([(.10, 0), (.055, 10.3)], 4 if q == 2 else 3, k, cap=False), .06)]; m.append(B(1.62, .08, .08, q, k, (0, 10.18, 0), .006))
-    for s in (-1, 1): h = [box(.46, .15, .56, .03 if q == 0 else 0, k), quad((-.19, -.002, -.24), (.19, -.002, -.24), (.19, -.002, .24), (-.19, -.002, .24), I["roadlens"])]; m.append(join(h).rx(12).move(s * .62, 10.22, -.34)); m.append(B(.07, .07, .16, q, k, (s * .62, 10.2, -.08), .004) if q < 2 else None)
+    for s in (-1, 1): h = [box(.46, .15, .56, .03 if q == 0 else 0, k), quad((-.19, -.002, -.24), (.19, -.002, -.24), (.19, -.002, .24), (-.19, -.002, .24), I["aluminium"])]; m.append(join(h).rx(12).move(s * .62, 10.22, -.34)); m.append(B(.07, .07, .16, q, k, (s * .62, 10.2, -.08), .004) if q < 2 else None)
     return join(m)
 
 

@@ -86,6 +86,8 @@ export class Puppet implements Actor {
 /** One line of a script: from this second on, these keys are down. */
 export interface Line { at: number; keys?: string; act?: Action; yaw?: number; run?: () => void }
 export interface Frame { t: number; dt: number }
+/** The pictures of a cheap phone: between 22 and 36 a second, no two alike, and now and then nothing at all for a tenth to a quarter of a second, which the engine counts as a twelfth. */
+export function phone(seed = 1): () => number { let s = seed; const rnd = (): number => (s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff; return () => (rnd() < 0.04 ? Math.min(1 / 12, 0.1 + 0.15 * rnd()) : 1 / (22 + 14 * rnd())); }
 
 /** The player in a world without pictures, stepped by hand. */
 export class Lab {
@@ -110,11 +112,12 @@ export class Lab {
   note(what: string, v = 0): void { this.log.push({ t: +this.t.toFixed(3), what, v: +v.toFixed(3) }); }
   add(s: { update(dt: number): void }): void { this.systems.push(s); }
   /** Plays a script at a frame rate; `each` sees every frame. */
-  play(seconds: number, fps: number, script: Line[], each?: (f: Frame) => void): void {
-    const n = Math.round(seconds * fps), dt = 1 / fps; let i = 0, held: string[] = []; this.t = 0;
+  play(seconds: number, fps: number | (() => number), script: Line[], each?: (f: Frame) => void): void {
+    const even = typeof fps === 'number', n = even ? Math.round(seconds * fps) : Infinity; let i = 0, held: string[] = [], dt = even ? 1 / fps : 0; this.t = 0;
     for (let f = 0; f < n; f++) {
-      const t = f / fps; while (i < script.length && script[i].at <= t + 1e-9) { const s = script[i++]; if (s.keys !== undefined) { for (const k of held) this.input.press(k, false); held = s.keys.split(' ').filter(Boolean); for (const k of held) this.input.press(k, true); } if (s.yaw !== undefined) this.player.yaw = s.yaw; s.run?.(); if (s.act) this.input.fire(s.act); }
-      this.t = t + dt; const c = this.ctx; c.time.now += dt; c.time.dt = dt; c.time.frame++; for (const s of this.systems) s.update(dt); each?.({ t: this.t, dt });
+      const t = even ? f / fps : this.t; if (!even && t > seconds - 1e-9) break; while (i < script.length && script[i].at <= t + 1e-9) { const s = script[i++]; if (s.keys !== undefined) { for (const k of held) this.input.press(k, false); held = s.keys.split(' ').filter(Boolean); for (const k of held) this.input.press(k, true); } if (s.yaw !== undefined) this.player.yaw = s.yaw; s.run?.(); if (s.act) this.input.fire(s.act); }
+      // A key is pressed at its time, not up to a picture later: otherwise two rides could not be compared.
+      if (!even) dt = Math.min(fps(), (script[i]?.at ?? seconds) - t, seconds - t); this.t = t + dt; const c = this.ctx; c.time.now += dt; c.time.dt = dt; c.time.frame++; for (const s of this.systems) s.update(dt); each?.({ t: this.t, dt });
     }
     for (const k of held) this.input.press(k, false);
   }

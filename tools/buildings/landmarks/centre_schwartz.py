@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import numpy as np
 from kit import *
 
-ST, SC, GR, MT, RF, WH, GL, SO = "limestone_large", "stucco_greige", "granite", "bronze_dark", "roof_metal_dark", "paint_white", "glass_window", "paint_grey"
+ST, SC, GR, MT, RF, WH, GL, SO = "limestone_large", "stucco_sand", "granite_brown", "bronze_dark", "roof_metal_dark", "paint_white", "glass_window", "paint_grey"
 F0, F1 = 8.55, 12.50                                                     # floors
 XW, XE, YB = -19.03, 19.10, 6.84                                         # south block
 HX0, HX1, HY0, HY1, HA = -11.05, 11.17, 6.15, 54.20, .055                # concert hall: faces of its pilasters and its axis
@@ -52,7 +52,7 @@ class Lights(Window):
     def _cells(self): a = np.array(self.q); return [(a[:, 0].min(), a[:, 1].max())], [(a[:, 2].min(), a[:, 3].max())]
     def inset2(self): return min((self.w * self.h - sum((b - a) * (d - c) for a, b, c, d in self.q)) * .5 / (2 * (self.w + self.h)), .16 * min(self.w, self.h))
     def fill(self, p, mat):
-        o = (-self.w / 2, self.w / 2, 0, self.h); y = self.depth; plate(p, o, y, self.q, self.back, self.mat, self.glass); p.quad(*rect(o, y + .055), self.mat, lod=(1,)); [p.quad(*rect(q, y), self.glass, lod=(1,)) for q in merged(self.q)]; self.far(p)
+        o = (-self.w / 2, self.w / 2, 0, self.h); y = self.depth; plate(p, o, y, self.q, self.back, self.mat, self.glass); p.quad(*rect(o, y + .055), self.mat, lod=(1,)); [p.quad(*rect(q, y), self.glass, lod=(1,)) for q in (self.q if len(self.q) <= 24 else merged(self.q))]; self.far(p)     # the middle stage keeps the bars: they are seen from 60 m
     def far(self, p):
         c = self.cell(2)
         if c: p.quad(*rect(c, 0), self.glass, lod=FAR)
@@ -83,9 +83,9 @@ class Bay(Lights):
     def fill(self, p, mat):
         H, a, e, T = self.h, self.half, self.hole, 5.43 if self.board else self.h; y, d = .045, .285; sl = [(1.10, e - .03, c, f) for *_, c, f in self.q[:4]]
         for s in (-1, 1):
-            q = sorted((s * e, s * a)); p.quad(*rect((*q, 0, H), y), mat, lod=FINE); c = [(s * e, y, .11), (s * e, y, T), (s * e, d, T), (s * e, d, .11)]; p.quad(*(c if s < 0 else c[::-1]), mat, lod=FINE)
+            q = sorted((s * e, s * a)); p.quad(*rect((*q, 0, H), y), mat, lod=FINE); c = [(s * e, y, .11), (s * e, y, T), (s * e, d, T), (s * e, d, .11)]; p.quad(*(c if s > 0 else c[::-1]), mat, lod=FINE)
             out = (e, 1.07) if s > 0 else (-1.07, -e); plate(p, (min(out), max(out), .11, 4.92), d - .03, [(*sorted((s * u, s * v)), c, f) for u, v, c, f in sl], .03, WH, GL)
-            c = [(s * 1.07, .03, .11), (s * 1.07, .03, 4.89), (s * 1.07, d, 4.89), (s * 1.07, d, .11)]; p.quad(*(c if s > 0 else c[::-1]), WH, lod=FINE)
+            c = [(s * 1.07, .03, .11), (s * 1.07, .03, 4.89), (s * 1.07, d, 4.89), (s * 1.07, d, .11)]; p.quad(*(c if s < 0 else c[::-1]), WH, lod=FINE)
         plate(p, (-1.07, 1.07, .11, 4.89), .03, self.q, .06, WH, GL); [p.quad(*rect((x - .003, x + .003, .11, 4.89), .028), "shadow_void", tint=128, lod=FINE) for x in (-.985, .985)]
         p.box(-a, a, -.03, d, 0, .11, mat, skip="B", lod=FINE)
         if self.board: p.quad(*rect((-e, e, T, H), y), mat, lod=FINE); p.box(-e, e, .015, d, 4.86, T, WH, skip="B", lod=FINE); p.box(-e, e, -.03, .015, 5.335, T, WH, skip="B", lod=FINE); p.box(-e, e, -.005, .015, 4.86, 4.915, WH, skip="B", lod=FINE)
@@ -164,7 +164,7 @@ def south(b):
     for x in (-4.875, 4.875): S.put(side, u(x), 8.57, floor=F0); S.put(Panel(2.10, .40, ST, .03, lod2=False), u(x), 11.53)
     S.put(main, u(0), 8.57, floor=F0); S.put(Panel(2.95, .40, ST, .03, lod2=False), u(0), 11.53); [S.put(Panel(2.12, 2.90, ST, .045, lod2=False), u(x), 9.03) for x in (-16.60, 16.60)]
     with S.on(u(.03), 11.62) as p: p.letters("1700", .19, "aluminium", raised=.03, y=.03, font="DejaVu Sans")
-    w.zone(0, 8.98, GR, 118); w.band(8.98, BASE, GR, tint=118)
+    w.zone(0, 8.98, GR, 52); w.band(8.98, BASE, GR, tint=52)
     lamp, pipe = sconce(), spout(8.3, 18.95)
     for x in (-6.87, -1.80, 1.80, 6.87):
         with S.on(u(x), 11.02) as p: p.put(lamp)
@@ -200,7 +200,7 @@ def ends(b, w):
     q[0].put(Lights(.22, 4.60, [(-.085, .085, r0 - 12.67, r1 - 12.67) for r0, r1 in ROWS], depth=.10, use="lobby"), .32, 12.67, floor=F1); K = q[2].L; hi = rows; lo = [(11.42, 13.165)] + rows[1:]
     q[2].put(Lights(1.66, 6.30, [(.585 + .03 - 1.415, .944 - 1.415, *(c - 11.33 for c in r)) for r in hi] + [(1.127 - 1.415, 1.898 - 1.415, *(c - 11.33 for c in r)) for r in lo], depth=.04, use="lobby"), 1.415, 11.33, floor=F1)
     M = q[3].L; q[3].put(Lights(M - .16, 6.30, [(x0, x1, *(c - 11.33 for c in r)) for r in lo for x0, x1 in ((-M / 2 + .30, -.05), (.05, M / 2 - .30))], depth=.04, use="lobby"), M / 2, 11.33, floor=F1)
-    slab(b, [(XE, .47), (20.32, .47), (20.32, 1.43), (21.47, 1.44), (22.0, 3.61), (20.75, 5.65), (XE, 6.1)], 17.63, 18.0, WH); b.box(XE, 20.18, .47, 1.3, 17.34, 17.63, ST, skip="BLTD", lod=MID); q.zone(0, 8.98, GR, 118); q.band(8.98, BASE, GR, tint=118)
+    slab(b, [(XE, .47), (20.32, .47), (20.32, 1.43), (21.47, 1.44), (22.0, 3.61), (20.75, 5.65), (XE, 6.1)], 17.63, 18.0, WH); b.box(XE, 20.18, .47, 1.3, 17.34, 17.63, ST, skip="BLTD", lod=MID); q.zone(0, 8.98, GR, 52); q.band(8.98, BASE, GR, tint=52)
 
 
 # ------------------------------------------------------------------------------------------------ concert hall
@@ -249,22 +249,28 @@ def low(b):
     for k in range(-2, 9):
         y = 15.87 + 3.465 * k + 1.225; n = f.recess(Void(2.45, 5.25, depth=.10, passage=False), y - YB, 11.43)
         if k > 0: n.put(win, n.L / 2, 12.02, floor=11.6)
-    E.zone(0, 11.43, ST); E.zone(0, 9.0, GR, 118); E.band(9.0, BASE, GR, tint=118); q = E[7]; up = Lights(1.10, 2.90, cols((.0375, .47), rows=[(.06, .55), (.62, 2.84)]), depth=.12, use="classroom")
+    E.zone(0, 11.43, ST); E.zone(0, 9.0, GR, 52); E.band(9.0, BASE, GR, tint=52); q = E[7]; up = Lights(1.10, 2.90, cols((.0375, .47), rows=[(.06, .55), (.62, 2.84)]), depth=.12, use="classroom")
     for x in (9.6, 11.4, 13.1, 14.8, 16.5): q.put(up, q.u_of(x, 0), 12.55, floor=F1)
     b.walls([(22.9, 60.30), (24.10, 60.30), (24.76, 63.20), (22.9, 63.20)], z1=16.1, mat=SC, name="north-east lobby"); b.box(22.86, 24.80, 60.2, 63.25, 16.1, 16.25, MT, skip="D")
     with b.at(23.85, 63.20, 8.80, rot=180) as p: door = Door(1.05, 2.20, leaves=1, leaf=Leaf("p", (), stile=.10, handle="lever", hmat="aluminium"), mat="paint_grey", depth=.08, use="office")
     b._walls[-1][2].put(door, b._walls[-1][2].u_of(23.85, 63.2), 8.82, floor=8.8)
 
     # west wall: stucco over stone, slots with lamps above them
-    path = [(WX, NY), (WX, 64.0), (-33.0, 62.0), (-33.0, 59.0), (WX, 56.9), (WX, 28.45)]; W = b.walls(path, z1=[17.85, 17.85, 17.85, 17.85, 17.85], mat=SC, closed=False, name="west"); W.zone(0, 11.65, ST, 134); W.zone(0, 9.15, GR, 118); W.band(9.15, BASE, GR, tint=118); W.band(11.65, Profile(0, 0).to(.05, 0).to(.05, .12).to(0, .16), ST)
+    path = [(WX, NY), (WX, 64.0), (-33.0, 62.0), (-33.0, 59.0), (WX, 56.9), (WX, 32.90)]; W = b.walls(path, z1=[17.85, 17.85, 17.85, 17.85, 17.85], mat=SC, closed=False, name="west"); W.zone(0, 11.65, ST, 134); W.zone(0, 9.15, GR, 52); W.band(9.15, BASE, GR, tint=52); W.band(11.65, Profile(0, 0).to(.05, 0).to(.05, .12).to(0, .16), ST)
     slot = Lights(.25, 1.70, [(-.075, .075, .05, 1.65)], depth=.16, back=.03, use="office"); lamp = sconce()
     for y in (80.10, 76.20, 72.30, 68.40, 52.80, 48.90, 45.0, 37.20, 33.30):
         g = W[0] if y > 64 else W[4]; g.put(slot, g.u_of(0, y), 9.20, floor=F0)
         with g.on(g.u_of(0, y), 11.0) as p: p.put(lamp)
     g = W[0]; g.put(Panel(.42, 1.87, ST, .05, lod2=False), g.u_of(0, 83.76), 9.16); g.put(Panel(2.05, 6.05, SC, .05, lod2=False), g.u_of(0, 83.72), 11.84)
     with g.on(g.u_of(0, 83.72)) as p: p.box(-.175, .175, -.0, .05, 16.87, 17.89, SC, skip="B", lod=FINE)
-    g = W[4]; g.put(Door(1.95, 2.20, leaves=2, leaf=Leaf("p", (), stile=.10, handle="lever", hmat="aluminium"), mat="paint_grey", depth=.10, use="office"), g.u_of(0, 41.5), 8.50, floor=8.5)
+    g = W[4]; g.put(Door(1.95, 2.20, leaves=2, leaf=Leaf("p", (), stile=.10, handle="lever", hmat="aluminium"), mat="paint_grey", depth=.10, use="office"), g.u_of(0, 41.5), 8.565, floor=F0)
     with g.on(g.u_of(0, 41.5), 11.0) as p: p.put(lamp)
+
+    # joints of the stucco: one level line 0.9 m under the coping, upright ones between the lamps (photo 031: z 16.93, y 77.95; the others repeat it)
+    def joint(q, u0, u1, z0, z1):
+        with q.on(0, 0) as p: p.quad((u0, -.004, z0), (u1, -.004, z0), (u1, -.004, z1), (u0, -.004, z1), SC, tint=62, lod=MID)
+    for k, q in enumerate(W): joint(q, 2.92 if k == 0 else 0, q.L, 16.918, 16.942)
+    for y in (82.0, 77.95, 70.35, 50.85, 43.05, 35.25): q = W[0] if y > 64 else W[4]; u = q.u_of(0, y); joint(q, u - .011, u + .011, 11.82, 17.80)
 
     # upper walls behind the two loggias
     U = b.walls([(WX, 32.90), (-14.4, 32.90), (-14.4, YB)], z1=17.85, z0=13.1, mat=SC, closed=False, name="upper", collide=False); s, t = U
@@ -291,7 +297,7 @@ def low(b):
 
 def north(b):
     x0, x1 = -8.08, 8.23; A = b.walls([(x1, 61.65), (x1, NY)], z1=20.92, mat=SC, closed=False, name="north hall east"); G = b.walls([(x1, NY - .12), (x0, NY - .12), (x0, 63.90), (x1, 63.90)], z1=[20.9, 20.95, 20.9, 20.95], z0=17.4, mat=SC, name="north hall", collide=False)
-    A.zone(0, 11.65, ST, 134); A.zone(0, 9.0, GR, 118); A.band(9.0, BASE, GR, tint=118); r, H = gable_roof(b, -9.41, 9.55, 63.50, 85.26, 20.70, 14.45, (x0, x1, 63.90, NY - .12), "north hall roof"); m = (x0 + x1) / 2
+    A.zone(0, 11.65, ST, 134); A.zone(0, 9.0, GR, 52); A.band(9.0, BASE, GR, tint=52); r, H = gable_roof(b, -9.41, 9.55, 63.50, 85.26, 20.70, 14.45, (x0, x1, 63.90, NY - .12), "north hall roof"); m = (x0 + x1) / 2
     for f in (G[0], G[2]): f.gable((0, H(x1) + .02), (f.L / 2, H(.07) + .02), (f.L, H(x0) + .02))
     with G[0].on(0) as p: [p.box(x1 - x - .008, x1 - x + .008, -.003, .0, 18.0, z, "sign_dark", skip="BTD", lod=FINE) for x, z in ((4.69, 21.6), (-4.55, 21.6))]
     with A[0].on(A[0].L - .35) as p: p.put(spout(8.2, 20.6, False))
@@ -303,10 +309,10 @@ def north(b):
     for x in (6.37, 3.46, .56, -2.35, -5.26, -8.20, -16.95, -19.87, -22.79, -25.70, -28.60): N.put(Panel(1.95, 2.60, SC, .02, lod2=False), u(x), 11.55)
     n = N.recess(Void(5.36, 3.0, depth=.65, passage=False), u(AX), 8.47); b.box(AX - 2.68, AX + 2.68, NY - .65, NY - .02, 7.8, 8.473, "paver_brick", skip="D", bevel=0); n.put(Entry(5.20, 2.95, 1.09, head=2.24, side=((1.45, 2.02), (2.09, 2.52)), trans=((.0375, 1.10), (1.45, 2.02), (2.09, 2.52)), button=True, depth=.05), n.L / 2, 8.47, floor=8.47)
     with N.on(u(AX)) as p: p.box(-2.70, 2.70, -.03, 0, 11.47, 12.60, ST, skip="B", tint=134, lod=MID); smallcaps(p, "Donna & Marvin Schwartz", .185, 12.10, -1.58, 1.58, "sign_dark", -.034); smallcaps(p, "Center for Performing Arts", .205, 11.77, -1.93, 1.93, "sign_dark", -.034)
-    N.put(Lights(5.50, 2.62, [(a, e, c, d) for a, e in ((-2.62, -2.06), (-1.70, -.82), (-.74, .74), (.82, 1.70), (2.06, 2.62)) for c, d in ((.08, .42), (.50, 2.54))], depth=.18, use="lobby"), u(AX), 12.70, floor=F1); N.zone(0, 9.0, GR, 118); N.run.band(9.0, BASE, GR, tint=118)
+    N.put(Lights(5.50, 2.62, [(a, e, c, d) for a, e in ((-2.62, -2.06), (-1.70, -.82), (-.74, .74), (.82, 1.70), (2.06, 2.62)) for c, d in ((.08, .42), (.50, 2.54))], depth=.18, use="lobby"), u(AX), 12.70, floor=F1); N.zone(0, 9.0, GR, 52); N.run.band(9.0, BASE, GR, tint=52)
 
     # piers, necks, trusses
-    off = (-18.532, -17.471, -14.592, -11.669, -8.767, -5.840, -2.949, -1.741, 1.741, 2.949, 5.840, 8.767, 11.669, 14.592, 17.471, 20.412); yf = 88.056; hw, dp, nk = .472, .615, .225; P = Part(); P._tint = 134; P.box(-hw, hw, 0, dp, 7.2, 14.43, ST, skip="TD"); P.box(-hw - .02, hw + .02, -.02, dp + .02, 14.43, 14.49, ST, skip="D", bevel=0, lod=MID); P.box(-nk, nk, .08, dp - .08, 14.49, 15.26, ST, skip="TD"); P.sweep([(-hw, dp), (-hw, 0), (hw, 0), (hw, dp)], BASE, GR, z=9.0, closed=True, tint=118); P.collide_box(-hw, hw, 0, dp, 7.2, 12); P.shadow_box(-hw, hw, 0, dp, 7.2, 14.4)
+    off = (-18.532, -17.471, -14.592, -11.669, -8.767, -5.840, -2.949, -1.741, 1.741, 2.949, 5.840, 8.767, 11.669, 14.592, 17.471, 20.412); yf = 88.056; hw, dp, nk = .472, .615, .225; P = Part(); P._tint = 134; P.box(-hw, hw, 0, dp, 7.2, 14.43, ST, skip="TD"); P.box(-hw - .02, hw + .02, -.02, dp + .02, 14.43, 14.49, ST, skip="D", bevel=0, lod=MID); P.box(-nk, nk, .08, dp - .08, 14.49, 15.26, ST, skip="TD"); P.sweep([(-hw, dp), (-hw, 0), (hw, 0), (hw, dp)], BASE, GR, z=9.0, closed=True, tint=52); P.collide_box(-hw, hw, 0, dp, 7.2, 12); P.shadow_box(-hw, hw, 0, dp, 7.2, 14.4)
     pipe = spout(7.6, 15.4, False); gaps = list(zip(off[:-1], off[1:]))
     for k, o in enumerate(off):
         with b.at(AX + o, yf, 0, rot=180) as p:
@@ -320,6 +326,7 @@ def north(b):
         if L > 1.2: xm = (x0_ + x1_) / 2; T([(x0_, ym, 15.22), (xm, ym, 14.57)]); T([(xm, ym, 14.57), (x1_, ym, 15.22)]); T([(xm, ym, 14.55), (xm, ym, 15.25)], .04, .04); b.box(xm - .11, xm + .11, ym - .012, ym + .012, 14.50, 14.66, WH, lod=FINE)
 
     # pent roof with its fascia and soffit
+    for x0, x1 in ((-31.86, -31.60), (8.20, 8.43)): b.quad((x0, NY, 15.25), (x1, NY, 15.25), (x1, NY, 16.74), (x0, NY, 16.74), MT)      # back of the roof where it stands out beside the wall
     a, c, ye = -31.86, 8.43, 88.48; zr, ze = 16.74, 15.93; b.quad((c, ye, ze), (a, ye, ze), (a, NY, zr), (c, NY, zr), RF, uv=np.array([(0, 0), (c - a, 0), (c - a, 3.7), (0, 3.7)])); facing_down(b, [(a, NY, 15.26), (c, NY, 15.26), (c, ye - .05, 15.26), (a, ye - .05, 15.26)], SC)
     b.sweep([(c, NY, 0), (c, ye, 0), (a, ye, 0), (a, NY, 0)][1:3], Profile(-.12, 15.25).to(0, 15.25).to(0, 15.78).to(.03, 15.80).to(.03, 15.935).to(-.06, 15.94), MT, tol=(0, .02, .05), min_out=(0, 0, 0))
     for x, s in ((a, -1), (c, 1)): q = [(x, NY, 15.25), (x, ye, 15.25), (x, ye, ze), (x, NY, zr)]; b.poly(q if s > 0 else q[::-1], MT)
@@ -335,29 +342,35 @@ def north(b):
 
     # floor of the colonnade; five steps at its west end, where the drive is lower
     ys, yn = NY - .02, yf + .05; F = [(-30.0, 8.49), (-11.0, 8.49), (2.0, 8.655), (8.35, 8.655)]
-    for (p0, z0), (p1, z1) in zip(F[:-1], F[1:]): q = [(p0, ys, z0), (p1, ys, z1), (p1, yn, z1), (p0, yn, z0)]; b.quad(*q, "paver_brick", uv=np.array([(p0, ys), (p1, ys), (p1, yn), (p0, yn)])); b.collide_quad(*q); q = [(p1, yn, z1), (p0, yn, z0), (p0, yn, 7.3), (p1, yn, 7.3)]; b.quad(q[3], q[2], q[1], q[0], GR, tint=118)
-    b.quad((8.35, ys, 7.6), (8.35, yn, 7.6), (8.35, yn, 8.655), (8.35, ys, 8.655), GR, tint=118); y1 = yf - dp
+    for (p0, z0), (p1, z1) in zip(F[:-1], F[1:]): q = [(p0, ys, z0), (p1, ys, z1), (p1, yn, z1), (p0, yn, z0)]; b.quad(*q, "paver_brick", uv=np.array([(p0, ys), (p1, ys), (p1, yn), (p0, yn)])); b.collide_quad(*q); q = [(p1, yn, z1), (p0, yn, z0), (p0, yn, 7.3), (p1, yn, 7.3)]; b.quad(q[3], q[2], q[1], q[0], GR, tint=52)
+    b.quad((8.35, ys, 7.6), (8.35, yn, 7.6), (8.35, yn, 8.655), (8.35, ys, 8.655), GR, tint=52); y1 = yf - dp
     with b.at(-30.0, (NY + y1) / 2, 8.49, rot=-90) as p: p.steps(y1 - NY - .04, 5, .15, .33, "step_concrete", below=.6); p.handrail([(y1 - NY) / 2 * np.array([1, 0, 0]) + (-.12, -.1, 0), (y1 - NY) / 2 * np.array([1, 0, 0]) + (-.12, -1.42, -.60)], end=.3, mat="paint_black")
     return N
 
 
 # ------------------------------------------------------------------------------------------------ the loggias round the terrace
 def loggias(b):
-    xf, yf = -17.90, 28.45; w = b.walls([(WX, 32.90), (WX, yf), (xf, yf), (xf, YB)], z1=13.10, mat=ST, closed=False, name="loggia", tint=134); _, S, W = w
+    xf, yf = -17.90, 28.45; w = b.walls([(WX, 32.90), (WX, yf), (xf, yf), (xf, YB)], z1=13.10, mat=ST, closed=False, name="loggia", tint=134); V, S, W = w
     glass = Lights(2.0, 3.74, [(-.74, .74, 2.85, 3.69)] + cols((.80, .95), rows=[(2.85, 3.69)]) + cols((.10, .95), rows=[(2.35, 2.79)]) + cols((.0375, .64), (.70, .95), rows=[(.22, 2.29)]), depth=.30, use="lobby")
-    ent = Entry(2.0, 3.74, .90, head=2.24, trans=(), depth=.30); ent.q += [(-.74, .74, 2.85, 3.69)] + cols((.80, .95), rows=[(2.85, 3.69)]) + cols((.10, .95), rows=[(2.35, 2.79)])
+    def entry(e):                                                                    # e: how much further down it reaches than the windows (the ground falls to the west)
+        q = Entry(2.0, 3.74 + e, .90, head=2.24 + e, trans=(), depth=.30); q.q += [(-.74, .74, 2.85 + e, 3.69 + e)] + cols((.80, .95), rows=[(2.85 + e, 3.69 + e)]) + cols((.10, .95), rows=[(2.35 + e, 2.79 + e)]); return q
     lamp = sconce(); xs = [-19.40 - 2.925 * k for k in range(4)]; ys = [26.95 - 2.925 * k for k in range(7)]
     for f, c, d in ((S, [f_ for f_ in xs], 2), (W, ys, 3)):
-        for k, v in enumerate(c): u = f.u_of(v, 0) if f is S else f.u_of(0, v); f.put(ent if k == d else glass, u, 8.56, floor=F0)
+        for k, v in enumerate(c): u = f.u_of(v, 0) if f is S else f.u_of(0, v); e = .055 if f is S else 0; f.put(entry(e) if k == d else glass, u, 8.56 - (e if k == d else 0), floor=F0)
         u = (f.u_of(c[d], 0) if f is S else f.u_of(0, c[d]))
         with f.on(u - 1.46, 10.95) as p: p.put(lamp)
-    w.zone(12.30, 13.2, MT); w.zone(0, 9.0, GR, 118); w.band(9.0, BASE, GR, tint=118); pipe = spout(8.3, 13.0, False)
+    w.zone(12.30, 13.2, MT); w.zone(0, 9.0, GR, 52); w.band(9.0, BASE, GR, tint=52); pipe = spout(8.3, 13.0, False)
     for v in (-20.87, -26.72):
         with S.on(S.u_of(v, 0)) as p: p.put(pipe)
     for v in (25.48, 13.78, 7.93):
         with W.on(W.u_of(0, v)) as p: p.put(pipe)
-    e = [(-31.86, 32.9), (-31.86, 28.10), (-18.20, 28.10), (-18.20, YB)]; z0, z1 = 13.28, 13.80; b.quad((-31.86, 28.10, z0), (-18.20, 28.10, z0), (-14.4, 32.9, z1), (-31.86, 32.9, z1), RF, uv=np.array([(0, 0), (13.66, 0), (17.46, 4.83), (0, 4.83)])); b.quad((-18.20, 28.10, z0), (-18.20, YB, z0), (-14.4, YB, z1), (-14.4, 32.9, z1), RF, uv=np.array([(0, 0), (21.26, 0), (21.26, 3.84), (-4.8, 3.84)]))
+    e = [(-31.86, 32.9), (-31.86, 28.10), (-18.20, 28.10), (-18.20, YB)]; z0, z1 = 13.28, 13.80; b.quad((-31.60, 32.9, 12.95), (-31.86, 32.9, 12.95), (-31.86, 32.9, z1), (-31.60, 32.9, z1), MT); b.quad((-31.86, 28.10, z0), (-18.20, 28.10, z0), (-14.4, 32.9, z1), (-31.86, 32.9, z1), RF, uv=np.array([(0, 0), (13.66, 0), (17.46, 4.83), (0, 4.83)])); b.quad((-18.20, 28.10, z0), (-18.20, YB, z0), (-14.4, YB, z1), (-14.4, 32.9, z1), RF, uv=np.array([(0, 0), (21.26, 0), (21.26, 3.84), (-4.8, 3.84)]))
     b.sweep(e, Profile(-.14, z0 - .40).to(0, z0 - .40).to(0, z0 - .10).to(.03, z0 - .08).to(.03, z0 + .01).to(-.06, z0 + .02), MT, tol=(0, .02, .05), min_out=(0, 0, 0)); facing_down(b, [(-31.86, 28.12, z0 - .38), (-18.18, 28.12, z0 - .38), (-18.18, yf, z0 - .38), (-31.86, yf, z0 - .38)], MT); facing_down(b, [(-18.18, YB, z0 - .38), (xf, YB, z0 - .38), (xf, 28.45, z0 - .38), (-18.18, 28.45, z0 - .38)], MT)
+    b.poly([(-31.86, 28.10, z0), (-31.86, 32.9, z1), (-31.86, 32.9, z0)], MT)
+    # west entrance ("West Entrance" on the sign in photo 031): flat canopy measured by the lidar (y 29.4 to 32.5, 1.95 m deep, top 12.87); the door under it is taken from the other two
+    ym, a, d = 30.95, 1.55, 1.95; V.put(entry(0), V.u_of(0, ym), 8.575, floor=F0); U = [(WX, ym + a), (WX - d, ym + a), (WX - d, ym - a), (WX, ym - a)]
+    b.sweep(U, Profile(0, 12.59).to(0, 12.745).to(.028, 12.765).to(.028, 12.80).to(.055, 12.815).to(.055, 12.86).to(-.25, 12.875), MT, caps=False, min_out=(0, 0, 0), tol=(0, .02, .1)); b.poly([(x, y, 12.87) for x, y in U[::-1]][::-1], MT); facing_down(b, [(x, y, 12.59) for x, y in U], MT, tint=140)
+    for y in (ym - .8, ym + .8): t = np.arange(8) * np.pi / 4; b.poly(np.c_[WX - 1.0 + np.cos(t) * .07, y + np.sin(t) * .07, np.full(8, 12.585)][::-1], "lamp_glow", lod=FINE); b.mark("light", WX - 1.0, y, 12.49, d=(0, 0, -1), light="canopy")
     b.shadow_box(-31.7, -14.4, 28.5, 32.9, 8, 13.3); b.shadow_box(-17.9, -14.4, YB, 32.9, 8, 13.3); return w
 
 
@@ -367,6 +380,8 @@ def build():
     w = south(b); ends(b, w); hall(b); low(b); north(b); loggias(b)
     b.note("Schwartz Center: the wall behind the trees on the east side (window axes from a night photograph), the yard at the north-east corner and the rear gable of the concert hall (seen from the air only) are partly guessed.")
     b.note("Schwartz Center: the shallow bulge of the west wall is measured from the lidar, its surface is guessed; the steel double door in that wall is a guess at the end of a mapped footpath.")
+    b.note("Schwartz Center, west entrance: its canopy is measured by the lidar and a sign names the entrance; the glass door under it is copied from the other two doors of the terrace.")
+    b.foot_ok(11, "the brick plaza itself falls by 5 % to the west here, lidar", x=-31.65, y=30.95, r=2)
     b.note("Schwartz Center: the banners in the sunk fields of the front change with the season and are left out.")
     b.foot_ok(4, "glass doors and windows down to the paving of the loggias round Allen Plaza, photo 007", x=-20, y=22, r=20); b.foot_ok(4, "windows down to the floor of the north colonnade, photo 033", x=-12, y=85, r=24)
     return b

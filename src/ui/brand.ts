@@ -1,7 +1,6 @@
 import FILES from 'virtual:assets';
 import { h, tx } from './dom.ts';
 
-/** The place prepared for Emory's own logo: put the file at public/assets/ui/logo.svg and it stands in every header. Until then the title is plain text. */
-const LOGO = 'ui/logo.svg', own = FILES[LOGO];
-export const logo = (): HTMLElement | null => (own ? h('img', { class: 'logo', src: `${import.meta.env.BASE_URL}assets/${LOGO}?${own[1]}`, alt: 'Emory University' }) : null);
-export const brand = (): HTMLElement => h('p', { class: 'brand' }, logo(), tx('span', 'title'));
+/** The logo of the department that presents the campus, as the department supplied it: white on dark grounds, in its own ink on light ones, never redrawn, recoloured or cut (docs/STYLE.md). */
+export const logo = (ink = false): HTMLElement => { const f = `ui/logo-${ink ? 'ink' : 'white'}.png`; return h('img', { class: 'logo', src: `${import.meta.env.BASE_URL}assets/${f}?${FILES[f]?.[1] ?? ''}`, width: '780', height: '122', alt: 'Emory University, Department of Environmental Sciences, Emory College of Arts and Sciences', lang: 'en', decoding: 'async' }); };
+export const brand = (): HTMLElement => h('p', { class: 'brand' }, tx('span', 'title'));

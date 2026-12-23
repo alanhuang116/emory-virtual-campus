@@ -133,6 +133,53 @@
    "w": 640,
    "hpx": 451,
    "rms": 0.67
+  },
+  ".cache/ref/quad/atwood/film_mc_atwoodchem_exterior_03.jpg": {
+   "x": -280.46025,
+   "y": 77.44987,
+   "h": -15.10891,
+   "head": 93.53794,
+   "pitch": 20.34168,
+   "roll": -2.48327,
+   "fov": 60.40511,
+   "cx": -0.01832,
+   "cy": 0.00414,
+   "asp": 1.0,
+   "w": 1200,
+   "hpx": 800,
+   "rms": 5.0
+  },
+  ".cache/ref/quad/pais/tour_9866_Psychology_and_Interdisciplinary_Science.jpg": {
+   "x": -268.22934,
+   "y": 85.98202,
+   "h": -15.28418,
+   "head": -151.02008,
+   "pitch": 12.75905,
+   "roll": 0.23452,
+   "fov": 48.01252,
+   "cx": -0.00628,
+   "cy": 0.00109,
+   "asp": 1.0,
+   "k1": -0.04026,
+   "w": 1500,
+   "hpx": 996,
+   "rms": 1.66
+  },
+  ".cache/ref/quad/pais/film_mc_pais_exterior_front_03.jpg": {
+   "x": -261.87972,
+   "y": 91.39884,
+   "h": -14.26596,
+   "head": -131.11678,
+   "pitch": 2.12297,
+   "roll": 0.0372,
+   "fov": 47.83806,
+   "cx": 0.0014,
+   "cy": 0.00835,
+   "asp": 1.0,
+   "k1": 0.00825,
+   "w": 1200,
+   "hpx": 900,
+   "rms": 1.25
   }
  }
 }

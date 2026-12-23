@@ -1,8 +1,9 @@
 import type { GameContext, GameSystem, QualitySettings } from '../core/types.ts';
 import type { AudioBus, UiSound } from '../ui/host.ts';
-import { Bank, type Pack } from './bank.ts';
+import { Bank, MUTE, type Pack } from './bank.ts';
 import { Bed } from './bed.ts';
 import { Birds, type Ear } from './birds.ts';
+import { shoot } from './chains.ts';
 import { Forge } from './forge.ts';
 import { Music } from './music.ts';
 import { Place } from './place.ts';
@@ -16,8 +17,14 @@ const NEUTRAL: Record<AudioBus, number> = { master: 0.8, nature: 0.8, people: 0.
 /** Loudness of the interface sounds, over the level they were mastered at. */
 const UI: Record<UiSound, number> = { tick: 0.8, open: 0.9, close: 0.85, page: 0.9, select: 0.9, arrive: 1, shutter: 0.9, start: 1 };
 
+/**
+ * Chrome starts its sound service with the first context, and the page stands still for up to a fifth of a second meanwhile. Asked which devices there are it starts the service beside the page
+ * (the visitor is asked nothing, and the answer names no device). Other browsers need nothing of the kind.
+ */
+const service = (): Promise<unknown> | null => { const m = /Chrome\//.test(navigator.userAgent) ? navigator.mediaDevices : undefined; return m?.enumerateDevices ? Promise.race([m.enumerateDevices().catch(() => null), new Promise((f) => setTimeout(f, 2500))]) : null; };
+
 /** The nodes that exist once sound may play. */
-interface Desk { ac: BaseAudioContext; master: GainNode; bus: Record<Exclude<AudioBus, 'master'>, GainNode>; veil: BiquadFilterNode; duck: GainNode; beds: Record<'leaves' | 'air' | 'rainLeaves' | 'rainHard' | 'crickets' | 'chorus' | 'cicadas' | 'traffic' | 'murmur' | 'brook', Bed>; steps: Steps; birds: Birds; spots: Spots; bike: Bicycle; street: Street; cabin: Cabin }
+interface Desk { ac: BaseAudioContext; master: GainNode; bus: Record<Exclude<AudioBus, 'master'>, GainNode>; veil: BiquadFilterNode; duck: GainNode; beds: Record<'leaves' | 'air' | 'rainLeaves' | 'rainHard' | 'crickets' | 'chorus' | 'cicadas' | 'traffic' | 'murmur' | 'brook', Bed>; steps: Steps; birds: Birds; spots: Spots; bike: Bicycle; street: Street; cabin: Cabin; /** One gain for every sound of the interface. */ taps: Map<UiSound, GainNode> }
 
 /**
  * Everything one hears. Layers follow `ctx.env` and the place where the camera is; nothing sounds before the visitor has touched something, nothing sounds
@@ -36,15 +43,15 @@ export class AudioSystem implements GameSystem {
   /** Pieces of light music with pauses between them; `music.now` tells title and author. */ music: Music | null = null;
   /** What is being heard now, for tests. */
   now: Mix | null = null;
-  private ctx!: GameContext; private bank!: Bank; readonly place = new Place(); private forge = new Forge(() => this.random()); private desk: Desk | null = null; private volume = { ...NEUTRAL }; private t = 0; private slow = 0; private inside = false; private up = 0; private ear: Ear = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, rx: 1, ry: 0, rz: 0 }; private lastTick = 0; private rolls = 0; private off: (() => void)[] = [];
+  private ctx!: GameContext; private bank!: Bank; readonly place = new Place(); private forge = new Forge(() => this.random()); private desk: Desk | null = null; private volume = { ...NEUTRAL }; private t = 0; private slow = 0; private inside = false; private up = 0; private ear: Ear = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, rx: 1, ry: 0, rz: 0 }; private lastTick = 0; private rolls = 0; /** The sound service is on its way; somebody has already touched the page. */ private coming = false; private wanted = false; private off: (() => void)[] = [];
 
   async init(ctx: GameContext): Promise<void> {
-    this.ctx = ctx; this.bank = new Bank((p) => ctx.assets.url(p)); this.music = new Music(ctx, () => this.random()); const on = ctx.events;
+    this.ctx = ctx; this.bank = new Bank((p) => ctx.assets.url(p), () => ctx.quality.tier === 'mini' || ctx.quality.tier === 'low'); this.music = new Music(ctx, () => this.random()); const on = ctx.events;
     this.off.push(on.on('player:step', (e) => this.desk?.steps.step(e.surface, e.speed, e.left)), on.on('player:jump', () => this.desk?.steps.jump()), on.on('player:land', (e) => this.desk?.steps.land(e.surface, e.impact)),
       ...this.things(on), on.on('env:thunder', (e) => this.thunder(e.distance)), on.on('player:teleport', () => { this.slow = 0; this.desk?.birds.clear(); this.desk?.street.clear(); }), on.on('ui:mode', (e) => this.veil(e.mode === 'map' || e.mode === 'panel')));
     // One gesture anywhere on the page is what browsers ask for; it stays registered because phones may interrupt sound at any time.
     const wake = () => this.wake(); for (const k of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(k, wake, { capture: true, passive: true }); document.addEventListener('visibilitychange', () => this.hidden()); this.off.push(() => { for (const k of ['pointerdown', 'keydown', 'touchend'] as const) removeEventListener(k, wake, { capture: true }); });
-    void this.place.load(ctx.assets).catch((e) => console.warn('sound: trees', e)); void this.bank.load('taps').then(() => this.bank.load('steps')).then(() => Promise.all([this.bank.load('wind'), this.bank.load('birds'), this.bank.load('town')])).then(() => this.bank.load('things')); if ((navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) this.wake();
+    void this.place.load(ctx.assets, ctx.world).catch((e) => console.warn('sound: trees', e)); void this.bank.load('taps').then(() => this.bank.load('steps')).then(() => Promise.all([this.bank.load('wind'), this.bank.load('birds'), this.bank.load('town')])).then(() => this.bank.load('things')); const s = service(); if (s) { this.coming = true; void s.then(() => { this.coming = false; if (this.wanted) this.wake(); }); } if ((navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) this.wake();
   }
 
   /** Single things that happen: on the bicycle, with the disc, among the animals, at the shuttle. */
@@ -56,23 +63,25 @@ export class AudioSystem implements GameSystem {
   }
 
   private wake(): void {
-    if (document.hidden) return; if (!this.desk) { try { this.attach(new AudioContext({ latencyHint: 'interactive' })); } catch (e) { console.warn('no sound', e); return; } }
-    const ac = this.desk!.ac as AudioContext; if (ac.state !== 'running') void ac.resume().catch(() => {}); this.music?.wake();
+    if (MUTE || document.hidden) return; if (this.coming) { this.wanted = true; return; } if (!this.desk) { try { this.attach(new AudioContext({ latencyHint: 'interactive' })); this.forge.prepare(); } catch (e) { console.warn('no sound', e); return; } }
+    const ac = this.desk!.ac as AudioContext; if (ac.state !== 'running') void ac.resume().then(() => this.rise()).catch(() => {}); this.music?.wake();
   }
   private hidden(): void {
     const d = this.desk; if (!d) return; const ac = d.ac as AudioContext, t = ac.currentTime;
-    if (document.hidden) { d.master.gain.cancelScheduledValues(t); d.master.gain.setTargetAtTime(0, t, 0.05); setTimeout(() => { if (document.hidden) void ac.suspend(); }, 250); } else void ac.resume().then(() => d.master.gain.setTargetAtTime(this.gain('master'), ac.currentTime, 0.35)).catch(() => {});
+    if (document.hidden) { d.master.gain.cancelScheduledValues(t); d.master.gain.setTargetAtTime(0, t, 0.05); setTimeout(() => { if (document.hidden) void ac.suspend(); }, 250); } else void ac.resume().then(() => this.rise()).catch(() => {});
   }
+  /** Sound is there (again). After a telephone call an iPhone may refuse the first attempt to go on, and allow the one of the next touch, or begin by itself. */
+  private rise(): void { const d = this.desk; if (d && !document.hidden) d.master.gain.setTargetAtTime(this.gain('master'), d.ac.currentTime, 0.35); }
 
   /** Build the mixing desk. Public, because the tests render it with an offline context. */
   attach(ac: BaseAudioContext): void {
     const master = ac.createGain(), limit = ac.createDynamicsCompressor(), trim = ac.createGain(), node = () => ac.createGain(); limit.threshold.value = -9; limit.knee.value = 6; limit.ratio.value = 14; limit.attack.value = 0.004; limit.release.value = 0.22;
     trim.gain.value = 0.64; // the browser's compressor lifts everything by a fixed amount; this takes it back
     master.connect(limit).connect(trim).connect(ac.destination); master.gain.value = 0; master.gain.setTargetAtTime(this.gain('master'), ac.currentTime, 0.6);
-    const veil = ac.createBiquadFilter(), duck = node(); veil.type = 'lowpass'; veil.Q.value = 0.2; veil.frequency.value = 19000; veil.connect(duck).connect(master); const bus = { nature: node(), people: node(), steps: node(), ui: node(), music: node() }; bus.nature.connect(veil); bus.people.connect(veil); bus.steps.connect(master); bus.ui.connect(master); bus.music.connect(master); if (ac instanceof AudioContext) this.music?.attach(ac, bus.music); for (const k of ['nature', 'people', 'steps', 'ui', 'music'] as const) bus[k].gain.value = this.gain(k);
+    const veil = ac.createBiquadFilter(), duck = node(); veil.type = 'lowpass'; veil.Q.value = 0.2; veil.frequency.value = 19000; veil.connect(duck).connect(master); const bus = { nature: node(), people: node(), steps: node(), ui: node(), music: node() }; bus.nature.connect(veil); bus.people.connect(veil); bus.steps.connect(master); bus.ui.connect(master); bus.music.connect(master); if (ac instanceof AudioContext) { this.music?.attach(ac, bus.music); ac.addEventListener('statechange', () => { if (ac.state === 'running') this.rise(); }); } for (const k of ['nature', 'people', 'steps', 'ui', 'music'] as const) bus[k].gain.value = this.gain(k);
     const n = bus.nature, bed = (o: AudioNode, boost: number, width: number, rate = 1) => new Bed(ac, o, boost, width, rate);
     const beds = { leaves: bed(n, 1.05, 0.85), air: bed(n, 0.72, 0.6), rainLeaves: bed(n, 0.82, 0.9), rainHard: bed(n, 0.6, 0.9), crickets: bed(n, 0.6, 0.9), chorus: bed(n, 0.56, 0.95), cicadas: bed(n, 0.7, 0.8), traffic: bed(bus.people, 1, 0.7), murmur: bed(bus.people, 1, 0.8), brook: bed(n, 1, 0.45) };
-    const rnd = () => this.random(); this.desk = { ac, master, bus, veil, duck, beds, steps: new Steps(ac, bus.steps, this.bank, this.ctx.env, rnd), birds: new Birds(ac, bus.nature, this.bank, this.place, rnd), spots: new Spots(ac, this.bank, this.ear, rnd), bike: new Bicycle(ac, bus.steps, this.forge, rnd), street: new Street(ac, bus.people, this.forge, rnd), cabin: new Cabin(ac, bus.people, this.forge) }; this.desk.birds.hrtf = this.ctx.quality.tier !== 'low'; this.t = this.slow = 0;
+    const rnd = () => this.random(); this.desk = { ac, master, bus, veil, duck, beds, steps: new Steps(ac, bus.steps, this.bank, this.ctx.env, rnd), birds: new Birds(ac, bus.nature, this.bank, this.place, rnd), spots: new Spots(ac, this.bank, this.ear, rnd), bike: new Bicycle(ac, bus.steps, this.forge, rnd), street: new Street(ac, bus.people, this.forge, rnd), cabin: new Cabin(ac, bus.people, this.forge), taps: new Map() }; this.desk.birds.hrtf = this.ctx.quality.tier !== 'low'; this.t = this.slow = 0;
   }
   private gain(b: AudioBus): number { return (this.volume[b] / NEUTRAL[b]) ** 2; }
   setVolume(b: AudioBus, v: number): void { this.volume[b] = clamp(v); const d = this.desk; if (d) (b === 'master' ? d.master : d.bus[b])?.gain.setTargetAtTime(this.gain(b), d.ac.currentTime, 0.04); this.music?.volume(this.volume.music, this.volume.master); }
@@ -80,13 +89,13 @@ export class AudioSystem implements GameSystem {
   talking(on: boolean): void { this.music?.talking(on); }
   /** The piece of music one hears just now, for a line with title and author. */
   piece(): { title: string; author: string; source: string } | null { return this.music?.now ?? null; }
-  setQuality(q: QualitySettings): void { if (this.desk) this.desk.birds.hrtf = q.tier !== 'low'; }
+  setQuality(q: QualitySettings): void { if (this.desk) this.desk.birds.hrtf = q.tier !== 'low' && q.tier !== 'mini'; }
   /** While a page or the map covers the view, the campus goes on behind it, quieter and further away. */
   private veil(on: boolean): void { if (this.inside === on) return; this.inside = on; const d = this.desk; if (!d) return; const t = d.ac.currentTime; d.veil.frequency.setTargetAtTime(on ? 1700 : 19000, t, on ? 0.12 : 0.3); d.duck.gain.setTargetAtTime(on ? 0.5 : 1, t, 0.15); }
 
   play(s: UiSound): void {
     const now = performance.now(); if (s === 'tick' && now - this.lastTick < 45) return; this.lastTick = now; this.wake(); const d = this.desk; if (!d) return; const l = s === 'page' ? ['page', 'page-2'] : [s], shot = this.bank.shot(l[Math.floor(this.random() * l.length)]) ?? this.bank.shot(s); if (!shot) return;
-    const n = d.ac.createBufferSource(), g = d.ac.createGain(); n.buffer = shot.buffer; n.playbackRate.value = s === 'arrive' || s === 'start' ? 1 : 0.97 + 0.06 * this.random(); g.gain.value = UI[s] ?? 1; n.connect(g).connect(d.bus.ui); n.start(0, shot.at, shot.length); n.onended = () => g.disconnect();
+    let g = d.taps.get(s); if (!g) { d.taps.set(s, (g = d.ac.createGain())); g.gain.value = UI[s] ?? 1; g.connect(d.bus.ui); } shoot(d.ac, shot, s === 'arrive' || s === 'start' ? 1 : 0.97 + 0.06 * this.random(), g);
   }
 
   update(dt: number): void {

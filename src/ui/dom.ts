@@ -4,6 +4,8 @@ import { rich, t } from './i18n.ts';
 type Child = Node | string | number | null | undefined | false | Child[];
 type Props = Record<string, unknown>;
 const SVG = 'http://www.w3.org/2000/svg';
+/** Safari knows `inert` since 15.5; before that a rule in base.css at least takes the fingers away from what is not to be pressed. */
+if (typeof HTMLElement === 'function' && !('inert' in HTMLElement.prototype)) Object.defineProperty(HTMLElement.prototype, 'inert', { configurable: true, get(this: HTMLElement) { return this.hasAttribute('inert'); }, set(this: HTMLElement, on: boolean) { this.toggleAttribute('inert', !!on); } });
 
 function apply(el: Element, p: Props | null | undefined): void {
   if (!p) return;
@@ -51,7 +53,13 @@ export function roving(group: HTMLElement, sel: string, pickOnMove = true): void
     const to = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : d && i >= 0 ? (i + d + all.length) % all.length : -1; if (to < 0 || i < 0) return; e.preventDefault(); e.stopPropagation(); all[to].focus(); if (pickOnMove) all[to].click();
   });
 }
+/** A small picture painted by the processor and only copied afterwards. For soft edges, shadows and glows: painted by the graphics card, each kind of them needs a program of its own, 50 to 250 ms at its first use. */
+export function brush(w: number, hh = w): [HTMLCanvasElement, CanvasRenderingContext2D] { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(hh)); return [c, c.getContext('2d', { willReadFrequently: true })!]; }
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 /** Signed difference between two headings, −180…180. */
 export const turn = (a: number): number => ((((a + 180) % 360) + 360) % 360) - 180;
+/** A class of an element that is only written when it changes. What it is now is remembered here: asking the page costs more than all our arithmetic. */
+export class Flag { private is = false; constructor(private el: Element, private name: string) {} get on(): boolean { return this.is; } set(on: boolean): void { if (on !== this.is) { this.is = on; this.el.classList.toggle(this.name, on); } } }
+/** The text of an element, written only when it changes. */
+export class Said { private s = ''; constructor(private el: HTMLElement) {} set(s: string): void { if (s !== this.s) this.el.textContent = this.s = s; } }

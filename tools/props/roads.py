@@ -123,6 +123,12 @@ def lanes(net, box, signals, crossings, stops, room=None):
             while j + 1 < len(l) and k[j + 1]: j += 1
             if j - i >= 2 or j - i == len(l) - 1: S.append({**r, "line": l[i:j + 1], "a": r["a"] if i == 0 else ("cut", len(S), 0), "b": r["b"] if j == len(l) - 1 else ("cut", len(S), 1)})
             i = j + 1
+    inside = lambda p: room is not None and bool(((p > ROOMBOX[0]) & (p < ROOMBOX[1])).all())
+    def tight(r):
+        """Metres of a two-way street whose drawn surface has no room for two cars."""
+        if r["oneway"] or r["rank"] > 3 or not inside(r["line"]): return 0.
+        d = room(keep_in(r["line"], room, 1.95, 1.)); return cum(r["line"])[-1] * float(((d > -1.88) & (d < 0)).mean())
+    S = [r for r in S if tight(r) < 25]
     deg = defaultdict(int)
     for r in S: deg[r["a"]] += 1; deg[r["b"]] += 1
     for i, r in enumerate(S):                                                        # a main street does not end: there the map data does, and cars come and go
@@ -167,6 +173,7 @@ def lanes(net, box, signals, crossings, stops, room=None):
         L = cum(r["line"])[-1]; ta, tb = trim(i, 0), trim(i, 1)
         if ta + tb > L - 3: k = max(0., (L - 3) / (ta + tb)); ta, tb = ta * k, tb * k
         c = part(r["line"], ta, L - tb); w = r["w"]; many = w >= 12.6 and r["rank"] >= 3
+        if not r["oneway"] and inside(c): c = keep_in(c, room, 1.95, 1.)            # on a narrow street both directions need the true middle
         off = ([0.] if w < 5.6 else [w / 4]) if r["oneway"] else [w * .375, w * .125] if many else [min(max(w / 4, 1.45), 2.4)]
         for d in ((0,) if r["oneway"] else (0, 1)):
             q = c if d == 0 else c[::-1]; a, b = (r["a"], r["b"]) if d == 0 else (r["b"], r["a"])
@@ -175,9 +182,8 @@ def lanes(net, box, signals, crossings, stops, room=None):
                 if not links[m]["exit"]: ends[find(b)][0].append(m)
                 if not links[m]["entry"]: ends[find(a)][1].append(m)
     apart(links)
-    inside = lambda p: room is not None and bool(((p > ROOMBOX[0]) & (p < ROOMBOX[1])).all())
     for l in links:
-        if inside(l["p"]): l["p"] = keep_in(l["p"], room, most=1.6 if S[l["street"]]["oneway"] else max(.15, l["out"] - 1.05))   # opposite lanes stay two metres apart
+        if inside(l["p"]): l["p"] = keep_in(l["p"], room, 1.35, 1.6 if S[l["street"]]["oneway"] else max(.15, l["out"] - 1.05))   # opposite lanes stay two metres apart
     def corner(l): """Front corners of a car that waits at the end of a lane."""; p = l["p"]; t = _tan(p)[-1]; e = p[-1] - .5 * t; r = np.array([t[1], -t[0]]) * .95; return np.stack([e - r, e, e + r])
     def hold(I, others):
         """Take back the ends of lanes whose waiting cars would stand in the way of others."""
@@ -212,7 +218,7 @@ def lanes(net, box, signals, crossings, stops, room=None):
                     a, b = l["p"][-1], q["p"][0]; da, db = np.array([np.sin(np.radians(hi[m])), np.cos(np.radians(hi[m]))]), np.array([np.sin(np.radians(ho[o])), np.cos(np.radians(ho[o]))]); D = np.hypot(*(b - a))
                     if (b - a) @ da < -1.: continue                                  # it begins behind the end of this lane: no hooks
                     if D < .6: l["next"].append((o, 1. if abs(g) < 32 else .3)); continue
-                    k = D * (.36 if abs(g) < 32 else .40 if abs(g) < 100 else .55); t = np.linspace(0, 1, max(4, int(D / 1.6) + 2))[:, None]; p = (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * (a + da * k) + 3 * t * t * (1 - t) * (b - db * k) + t ** 3 * b; p = keep_in(p, room, ends=False) if inside(p) else p
+                    k = D * (.36 if abs(g) < 32 else .40 if abs(g) < 100 else .55); t = np.linspace(0, 1, max(4, int(D / 1.6) + 2))[:, None]; p = (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * (a + da * k) + 3 * t * t * (1 - t) * (b - db * k) + t ** 3 * b; p = keep_in(p, room, 1.55, ends=False) if inside(p) else p
                     links.append(dict(p=p, kind=1, speed=min(l["speed"], q["speed"]) if abs(g) < 32 else 5.2 if g > 0 else 6.2, street=-1, dir=0, lane=0, lanes=1, rank=l["rank"], ring=False, w=3., next=[(o, 1.)], cross=[], junction=jid[n], group=l["group"], rule=0, entry=False, exit=False, conflict=[], src=m, turn=g)); c = len(links) - 1
                     con.append(c); wt = (1. if abs(g) < 32 else .28 if g > 0 else .22) * (.35 + .2 * q["rank"]) * (.5 if q["lanes"] > l["lanes"] and q["lane"] else 1.); l["next"].append((c, wt))
             for i, a in enumerate(con):                                                   # paths that cross or merge

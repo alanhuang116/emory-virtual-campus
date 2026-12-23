@@ -1,4 +1,5 @@
 import type { Page } from './app.ts';
+import { logo } from './brand.ts';
 import { h } from './dom.ts';
 import { getLang, t, type Key } from './i18n.ts';
 import { outLink, soft } from './sheet.ts';
@@ -11,11 +12,11 @@ function inline(text: string): (Node | string)[] {
   for (let m = LINK.exec(rest); m; m = LINK.exec(rest)) {
     if (m.index) out.push(rest.slice(0, m.index)); const url = m[2] ?? m[3] ?? m[4], file = m[6];
     if (url) out.push(outLink(m[1] ?? short(url), url, 'plain'));
-    else if (file && /^public\/.*\.txt$/.test(file)) out.push(h('a', { class: 'plain', href: import.meta.env.BASE_URL + file.slice(7), target: '_blank', rel: 'noopener' }, h('code', null, file))); // a licence that lies beside the shipped files
+    else if (file && /^public\/.*\.txt$/.test(file)) out.push(h('a', { class: 'plain', href: import.meta.env.BASE_URL + file.slice(7), target: '_blank', rel: 'noopener' }, h('code', null, soft(file)))); // a licence that lies beside the shipped files
     else out.push(m[5] ? h('b', null, m[5]) : h('code', null, soft(file))); rest = rest.slice(m.index + m[0].length);
   }
   if (rest) out.push(rest);
-  return out.map((x, i) => (typeof x === 'string' && i && /^[;,.)，。；）、]/.test(x) ? `\u2060${x}` : x)); // no comma at the beginning of a line
+  return out.map((x, i) => (typeof x !== 'string' ? x : (i && /^[;,.)，。；）、]/.test(x) ? '\u2060' : '') + x.replace(i ? /(^|[a-z0-9])（/gi : /([a-z0-9])（/gi, '$1\u200b（'))); // no comma at the beginning of a line; before a Chinese bracket it may end, which Firefox does not know after a Latin word
 }
 const cells = (l: string) => l.replace(/^\s*\||\|\s*$/g, '').split('|').map((c) => c.trim());
 /** On a narrow page the rows of a table turn into blocks, so every cell carries the name of its column. */
@@ -48,5 +49,5 @@ export function creditsPage(): Page {
     const text = [...by].map(([author, q]) => `${author}${zh ? '：' : ': '}${q.map((p) => (zh ? `《[${p.title}](${p.source})》` : `[${p.title}](${p.source})`)).join(zh ? '' : ', ')}${zh ? '，' : ', '}[${q[0].licence}](${q[0].licenceUrl})`).join(zh ? '；' : '; ');
     if (text) list.insertBefore(line('set.music', text), list.children[SHORT.indexOf('sound') + 1]);
   }).catch(() => {});
-  return { el: h('div', { class: 'pg scroll' }, h('div', { class: 'sheet-wide credits' }, h('header', { class: 'intro' }, h('h2', { tabindex: '-1' }, t('credits')), h('p', null, t('independent'))), list, h('h3', null, t('cr.files')), h('p', { class: 'cr-note' }, t('cr.note')), box)) };
+  return { el: h('div', { class: 'pg scroll' }, h('div', { class: 'sheet-wide credits' }, h('header', { class: 'intro' }, h('h2', { tabindex: '-1' }, t('credits')), h('p', null, t('independent')), logo(true)), list, h('h3', null, t('cr.files')), h('p', { class: 'cr-note' }, t('cr.note')), box)) };
 }

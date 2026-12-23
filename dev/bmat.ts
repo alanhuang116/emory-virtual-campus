@@ -15,8 +15,8 @@ const stage = createStage({ target: turn(num('x', 0), num('y', H / 2 + 0.02), 0)
 if (num('sky', 1)) (await attachToStage(stage, { hour: 15, day: 290, weather: 'clear' })).snap();
 
 export function mesh(raw: Raw, idx: number[], mat: THREE.Material, depth?: THREE.Material): THREE.Mesh {
-  const e = encode(raw), g = new THREE.BufferGeometry(); g.setAttribute('aPos', new THREE.BufferAttribute(e.aPos, 4)); g.setAttribute('aUv', new THREE.BufferAttribute(e.aUv, 4));
-  g.setAttribute('aNrm', new THREE.BufferAttribute(e.aNrm, 2, true)); g.setAttribute('aEm', new THREE.BufferAttribute(e.aEm, 4)); g.setIndex(idx);
+  const e = encode(raw), g = new THREE.BufferGeometry(); g.setAttribute('aNrm', new THREE.BufferAttribute(e.aNrm, 2, true)); g.setIndex(idx);
+  for (const [k, a] of [['aPos', e.aPos], ['aUv', e.aUv], ['aEm', e.aEm]] as const) { const q = new THREE.BufferAttribute(a, 4); q.gpuType = THREE.IntType; g.setAttribute(k, q); }
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = depth; return m;
 }
 const mats = await createBuildingMaterial(new Assets(stage.renderer), stage.quality); if (num('half', 0) === 0) await mats.refine(); console.log('building textures', mats.textureMB.toFixed(1), 'MB');

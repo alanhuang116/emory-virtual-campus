@@ -5,7 +5,8 @@
 | File | What | Source | Licence |
 |---|---|---|---|
 | `public/assets/sky/stars.bin` | position, brightness and colour of 3249 stars down to magnitude 5.6 | Yale Bright Star Catalogue, 5th revised edition, D. Hoffleit and W. H. Warren Jr., 1991, http://tdc-www.harvard.edu/catalogs/BSC5; converted by `tools/sky/build_stars.mjs` | public domain |
-| `public/assets/sky/noise.bin.gz` | noise volumes and weather map for the clouds | computed by our own code (`tools/sky/noise_gen.ts`, `tools/sky/bake_noise.mjs`) | part of this project |
+| `public/assets/sky/noise.bin.gz`, `noise-small.bin.gz` | noise volumes and weather map for the clouds, fine and coarse | computed by our own code (`tools/sky/noise_gen.ts`, `tools/sky/bake_noise.mjs`) | part of this project |
+| `public/assets/sky/light.bin.gz` | light of the sky for every weather, height of the sun and haze | measured from our own sky (`dev/sky-light.ts`, `tools/sky/bake_light.mjs`) | part of this project |
 
 No photographs, textures or models by others are used in the sky. Photographs of real weather were only looked at for comparison.
 

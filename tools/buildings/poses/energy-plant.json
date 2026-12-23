@@ -14,6 +14,51 @@
    "w": 1920,
    "hpx": 1440,
    "rms": 3.0
+  },
+  ".cache/ref/quad/modern-languages/Modern_Languages_Building_Emory_University.jpg": {
+   "x": -30.8586,
+   "y": 133.8912,
+   "h": -2.93,
+   "head": -127.13,
+   "pitch": -2.68,
+   "roll": 0.69,
+   "fov": 48.6843,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 1280,
+   "hpx": 960,
+   "rms": 4.0
+  },
+  ".cache/ref/quad/modern-languages/film_mc_modernlang_exterior_07.jpg": {
+   "x": -7.1505,
+   "y": 98.9569,
+   "h": -2.95,
+   "head": -20.81,
+   "pitch": -3.32,
+   "roll": 1.0,
+   "fov": 52.339,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.0,
+   "w": 1200,
+   "hpx": 800,
+   "rms": 4.0
+  },
+  ".cache/ref/quad/_flickr/fl_3667694925.jpg": {
+   "x": 18.3837,
+   "y": 120.8478,
+   "h": -2.86,
+   "head": -40.8964,
+   "pitch": 4.755549699585833,
+   "roll": 1.088619810748564,
+   "fov": 19.971,
+   "cx": 0.0,
+   "cy": 0.0,
+   "asp": 1.167,
+   "w": 625,
+   "hpx": 1024,
+   "rms": 4.0
   }
  },
  "frame": [

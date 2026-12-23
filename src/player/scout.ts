@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { WorldQuery } from '../core/types.ts';
 import { STEP } from '../world/query.ts';
-import { HEIGHT } from './motor.ts';
+import { HEIGHT, inside } from './motor.ts';
 
 const FALL = new THREE.Vector3(0, -1, 0);
 
@@ -25,7 +25,7 @@ export class Scout {
 
   /** What stands at a point for feet that come from the height `y`: leaves the height of the floor in `q.y`, and the push of the walls in `ox`, `oz`. */
   private feel(x: number, z: number, y: number): number {
-    const { world, q } = this, b = this.area?.bounds, f = world.floorHeight(x, z, y + STEP + 0.35); q.set(x, f, z); this.ox = this.oz = 0; if (f > y + STEP || f < y - DOWN || (b && (x < b[0] || z < b[1] || x > b[2] || z > b[3]))) return SHUT; if (world.surfaceAt(x, z) === 'water' && f - world.groundHeight(x, z) < 0.3) return SHUT;
+    const { world, q } = this, b = this.area?.bounds, f = world.floorHeight(x, z, y + STEP + 0.35); q.set(x, f, z); this.ox = this.oz = 0; if (f > y + STEP || f < y - DOWN || (b && !inside(x, z, b))) return SHUT; if (world.surfaceAt(x, z) === 'water' && f - world.groundHeight(x, z) < 0.3) return SHUT;
     world.resolveCapsule(q, BODY, HEIGHT); const ox = this.ox = q.x - x, oz = this.oz = q.z - z; if (Math.hypot(ox, oz) <= SLIDE) { const h = world.raycast(q.set(x, f + STEP, z), FALL, STEP - 0.3); q.y = f; return h ? HOP : FREE; } // a seat or a low wall stops the feet
     q.set(x, f + 0.42, z); world.resolveCapsule(q, BODY, HEIGHT - 0.42); const low = Math.hypot(q.x - x, q.z - z) <= SLIDE; q.y = f; return low ? HOP : SHUT;
   }

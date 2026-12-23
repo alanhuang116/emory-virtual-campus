@@ -38,6 +38,8 @@ The first run after a change of the kit compiles its inner loops and takes up to
   (1.33 m at Candler), and give the wall line to `b.walls`, the overhang to `b.roof`.
 * Levels of detail: `lod=` takes `ALL`, `FINE` (0: up to 60 m), `MID` (0 and 1), `COARSE` (1 and 2), `FAR` (2: beyond 200 m). All builders choose sensibly by themselves;
   you need it only for things you draw by hand.
+* **Check the direction of the frame** before the first facade: a long straight eave in the lidar must run parallel to x or y (`survey.py` prints the angle it found; the outlines of
+  the map are up to 1.2° off, which is 1.5 m at the end of a long front).
 * Frames nest: `with b.at(x, y, z, rot=90) as p:` or, on a wall, `with f.on(u, z) as p:`. Inside, the same rules hold: x right, y into the wall, z up.
 
 ## Walls
@@ -59,8 +61,12 @@ with f.on(14, 9.5) as p: p.letters("BOWDEN HALL", .3, "sign_dark")              
   Give the same step to bands with `breaks=[(side, u0, u1, out)]`. Candler's entrance pavilion shows all of this.
 * Deep recess with something at its back: `n = f.recess(Void(3.9, 8.1, shape="round", depth=.45), u, v)`, then `n.put(...)` with the middle at `n.L / 2`.
 * Stone fields: `Panel(w, h, mat, depth, field=(mat2, w2, h2))`, lozenges with `field=(mat2, LOZENGE(.5, .9))`.
+* `f.pier` leaves the wall behind it closed. If its front has openings, cut a `Void` into the wall behind them, else the rooms are black.
+* Courses that must start or end somewhere: `b.walls(..., uv0=(du, dv))` moves the pattern of the shader, `uvk=(ku, kv)` stretches it (drawn size / wanted size of a stone).
 * Gables: `r.eaves(w)` raises the walls to the roof by itself; by hand `f.gable((f.L / 2, 14.2))`.
 * Small rings inside a frame (cupolas, bays, kiosks): `with p.shell(ring, 3.0) as s: s.front.put(...)`.
+* Closed rings throw a shadow by themselves, open wall paths do not: add the mass they enclose, `b.shadow(*prism_mesh(ring, z0, z1))` (`from kit.mesh import prism_mesh`).
+* A wall that rises out of a mound collides only where it is drawn: two runs above each other need `collide=True` on the upper one too, else a visitor walks in from the higher side.
 
 ## Windows and doors
 
@@ -77,6 +83,9 @@ CW = Curtain(9, 3.4, cols=6, rows=[.62, .74], spandrel=(1,), doors={2: Leaf("g",
 * Count the panes on the photograph: `Sash(columns, rows above, rows below)`. Same window everywhere? Make it once, place it many times; exceptions with `swap={index: other}`.
 * Shapes: `rect, segment, round, ellipse, gothic, circle` or your own outline. Lights that differ: `lights={(column, row): Louver()}`.
 * `use=` says what the room behind is for (table below); `rooms=` how many windows look into the same room. Doors are reported to the game by themselves.
+* `Curtain(cols=, rows=)`: a number means equal fields, a list gives the **positions** of the bars as fractions of the width or height ([.62, .74]: bars at 62 and 74 %), not the sizes of the fields.
+* What one window costs near the camera: double-hung sash with a sill 112 triangles, without sill 76, `Fixed(1, 2)` 62, the same with `frame=0` 46, a sill drawn as a plain box 10. With more than 150 windows this
+  decides the budget: the fine window where people pass, the plain one above.
 * Lamps and lanterns (`p.lamp`, `p.lantern`, `p.wall_lantern`) report themselves as lights; other light sources with `p.mark("light", x, y, z, light="spot")`.
 
 ## Mouldings and ornament
@@ -100,7 +109,10 @@ b.flat_roof(ring, 9.0, "roof_gravel", parapet=.9)                               
 
 * `z` is the height of the covering at the eave line; read it and the pitch off `survey.py` (z at the eave = the plane's equation at the eave).
 * Stages go from the eave up: skirt, step, main slope, flat deck. Different pitches per side: `pitches={2: 19}`.
-* Clay tiles get real ends at the eaves and real caps on hips and ridges near the camera. Do not add your own.
+* Clay tiles get real ends at the eaves and real caps on hips and ridges near the camera. Do not add your own. One tile is 0.2096 m wide and 0.2667 m long in the shader as in the geometry (Spanish tile, 9 by 13
+  inches less the overlap); roofs drawn by hand with `roof_tile` need UVs in metres with v along the slope from the eave, then the courses meet the ends.
+* `r.eaves(w)` lets the soffit follow the slope; `slope=False` makes the level box of the eaves, which ends with a cheek at the gables, where the soffit always follows the slope.
+* Where a roof runs into a wall or another roof: `tiles=dict(skip=(1, 2))` leaves the tile ends of these edges away.
 * On the roof: `with r.on(x, y) as p:` stands on the slope, `b.at(x, y, r.height(x, y))` stands upright. `r.dormer, p.chimney, p.skylight, p.equipment`.
 * `b.survey.bumps(r.height)` lists what stands on the roof in the lidar: `for q in ...: with b.at(q["x"], q["y"], q["z0"]) as p: p.equipment(q["w"], q["d"], q["h"])`.
 
@@ -112,6 +124,16 @@ with b.at(15, 0, 1.07) as p:                                       # origin: the
     p.handrail([(-1, -1.5, 0), (-1, -3.4, -.9)], end=.3)
 b.garden_wall([(0, -6), (12, -6)], top=1.1); b.terrace(ring, .6)   # both follow the ground
 ```
+
+`steps(w, n)` has n risers and n - 1 treads: the upper level itself is the last tread. The flight is open at its back, so it must touch a wall or a landing there. Write doors and landings with fixed heights once
+they fit; a script that asks `b.ground()` for them moves its floors by a few centimetres with every new ground.
+
+**Joint between your floor and the drawn ground.** Where the model paves (`b.paving`), the ground of the game ends a few centimetres before or below your edge, and from some places one looks through
+that joint into the sky: a white line on the asphalt. Let the edge run on under the ground: half a metre outward at `min(b.ground(x, y) - .06, edge + .05)`, then 0.35 m straight down, same material
+(`skirt()` in `centre_clinic_a.py`; the strip `E, O` in `centre_hospital_gallery.py`). Where steps go down from a pavement, give the top flight a `landing=` that reaches back to where ground and landing are level.
+`holes.py SLUG` finds such joints (lines RIM).
+
+Rails: `kind="pipe|pickets|glass|bars|bar"`; for long fences on roofs and decks take fewer sides, `n=(6, 4, 3)`, and `flange=False`.
 
 Measure the ground first (`b.ground(x, y)`): the lowest riser reaches below it by itself (`below=`). Everything people walk on is a gentle ramp in the collision mesh:
 faces that look up are floors, all others block. `steps`, `ramp`, `terrace`, `deck`, `garden_wall` and railings with `collide=True` do it right; for your own floors use
@@ -153,12 +175,29 @@ Room use (`use=` on a window or a row of windows):
 | `lab` | 50 | | `church`, `hall` | 150 |
 | `library` | 70 | | not given | 128 |
 
+Another tint for a group of pieces: `with p.at(tint=100) as q:` (works for steps, boxes, everything drawn inside). Colours are judged in `dev/world.html`, not in the plain viewer.
+
 **Do not model joints in flat walls and roof planes.** Courses, slab, brick and tile joints and their relief come from the shader, which lays them out
 from the UVs in metres. What does need geometry at LOD0: real tile edges at eaves, ridge and hip caps, and everything that casts a shadow
 (reveals, mouldings, sills, quoins that stand proud).
 
 **One glass quad per pane at LOD0**, not one per sash: each pane then tilts a little by itself and reflects the sky differently, as real windows do.
 The kit's windows do this for you; keep it in mind when you build glass by hand.
+
+### Glass one can see through
+
+`glass_clear` (175) is glass without a room behind it: canopies, rails, bus shelters, the sides of a footbridge or of a glazed gallery. The game shows what stands behind it, a little dimmed, under a mirror
+image of the sky, some dust and a glint of the sun. All such panes of the campus are one draw call, so use as many as the real thing has.
+
+* **One sheet per pane, as a plain face:** `p.poly(ring, "glass_clear", lod=ALL)`. It is seen from both sides: no second sheet for the back, no box with a thickness (the packer drops doubled sheets and
+  the narrow edges of thin boxes).
+* It works wherever there is a `glass=`: `b.handrail(line, kind="glass", glass="glass_clear")`. `canopy(..., glass=True)` and rails in ordinary window glass become see-through by themselves: the packer
+  takes every pane that is drawn from both sides for a free-standing one. `glass_frosted` stays as it is.
+* **Not for windows.** There has to be something to see behind it: floor, far side, posts, the wall with the doors. A pane in the wall of a building stays `glass_window` or `glass_curtain`; those bring their
+  room along, behind clear glass one would look into the hollow model.
+* Tint: 128 = clear; lower = grey glass, almost black at 0; higher = white print or frosting, plain white at 255. `with p.at(tint=170) as q:` suits a canopy with a dotted pattern.
+* It casts no shadow and does not stop anybody. Give rails and shelters their collision as usual (`collide=True`), and model the frame: it alone carries the shape beyond 75 m on small and 200 m on good
+  devices, where the panes have faded out.
 
 ## Small things: what comes by itself, what you place
 
@@ -192,10 +231,38 @@ Something missing? Two lines and a photograph to the kit's author; do not build 
 |---|---|---|
 | LOD0 | up to 60 000 triangles for a big landmark, 15 000 to 30 000 for the others | `PY landmarks/x.py --where` lists the cost of every line and window type |
 | LOD1 | 5 000 (up to 9 000 with more than 150 windows) | `lod=FINE` for what nobody sees at 60 m; `tol=(0, .03, .2)` on long bands |
-| LOD2 | 600 (up to 2 000 with more than 150 windows) | `lod2=False` on basement windows; bands flatter than 20 cm vanish by themselves |
+| LOD2 | **about 600** (phones see all buildings with 80 000 triangles together, `docs/ANY_DEVICE.md`) | `b.thrift = "far"`, see below; `lod2=False` on basement windows; bands flatter than 20 cm vanish by themselves |
 | shadow, collision | 400 each | only the big masses |
 
 Silhouettes of the three levels must match: look at `--lod 1` and `--lod 2` once.
+
+### The far stage at half the price: `b.thrift = "far"`
+
+One line before the first wall: `b.thrift = "far"`. At LOD2 the walls are then closed faces, every window and door is a flat quad on them (glass on wall, two materials for doors and
+curtain walls), shallow recesses (up to 0.8 m) are left out with their openings moved forward, and loose pieces smaller than 1 m vanish. Near and middle stage stay as they are.
+Measured: Harris Hall 2 032 → 1 110, Dobbs 1 608 → 1 086, Carlos Hall 1 045 → 565, Bowden 990 → 655, Math and Science 2 573 → 1 758. What is left above 600 is
+drawn by hand: put `lod=MID` on it (steps, rails, lamps, thin bands, everything under 1 m).
+
+* `lod2=False` on an opening takes it out of the far stage here as well (closed wall).
+* For a single run of walls: `b.walls(..., thrift="far")`; `thrift=True` also makes the middle stage of that run flat.
+* `b.thrift = True` (ordinary buildings): middle and far stage are both flat; the middle one is the far one plus what is larger than 0.3 m. Pieces with `lod=(1,)` then vanish, unless
+  they are drawn inside `with b.middle_only() as p:`.
+* Something that must survive in the far stage although it is small: draw it with `lod=FAR` and at least 1 m long.
+* `r.eaves(..., far_mat=)`: material of the fascia in the far stage, where the gutter in front of it is no longer drawn.
+
+## What the script tells the game
+
+The numbers in `meta` that other modules read. Doors, lamps, benches and exits come from the openings and fittings; the rest is one line each.
+
+* `b.entrance = (x, y)`: the main door, first in `meta.doors`. Without it the widest door comes first. `Door(..., kind="exit")` and `kind="service"` land in `meta.exits`.
+* `b.pit(ring, z)`: the drawn terrain is lowered to z inside this ring: open basement stairs, area ways, floors of a deck below the grass. `open=False` if something lies above it.
+* `b.paving.append(ring)`, ring in **campus** metres (`np.round(b.campus(ring), 2).tolist()`): "the ground module shall pave this", for a walk from your landing to the next path. Never draw slabs
+  on the terrain yourself.
+* **Floors near the ground cut the earth.** The ground module removes the terrain under every surface of your model that looks up and lies between 0.9 m below and 7 cm above it. Change
+  a landing, a pit or a terrace of a finished building, and the ground must be built again, else a hole shows: say so when you hand over.
+* `b.cars`: places on a deck where the game may park one, `[east, north, height of the floor, compass heading of the nose]`. `b.mark("clock" | "view" | "seat" | "light", x, y, z, d)` for a clock face, a
+  good place to look from, a bench, a light source.
+* Entrances of decks, passages and courts must be walkable in the collision mesh: everything that looks up is floor, everything else blocks; slots narrower than a foot are traps.
 
 ## Checking
 
@@ -204,7 +271,15 @@ Silhouettes of the three levels must match: look at `--lod 1` and `--lod 2` once
 * **Roof edges and the lidar beam.** A beam is about 0.85 m wide here and counts as roof as soon as it touches the roof, so the outermost roof points lie 0.38 m outside the true edge
   (measured on 149 free edges of the campus). `survey.edge()`, `snap_outline()` and the outline test of `check.py` take that off since 22 December, 02:50; numbers read earlier, or by eye from the
   points, do not: move such a ring in with `offset_ring(ring, -.38)` and raise the eave by `.38 * tan(pitch)`, then the planes of the roof stay where they are. A size fixed with photographs wins.
+* Views of `camera.py`: `30/12/1.2x` (1.2 times the size of the building), `@az/dist/x/y/z` as a visitor sees it (eyes 1.65 m above the ground), `d0/20/9` the first door from 9 m, 20° beside
+  its axis; `fov` is vertical. Several slugs or wildcards give a contact sheet (`"g-*" 25/10/1.1x --sheet 4`). `--query "hour=9.5"` is the light of 9:30, `--query "near=1"` switches the levels by distance.
 * `script.py --check` also looks for flicker (two materials in one plane) and faces that show their back.
+* `holes.py SLUG` (1 to 5 s) walks round the finished house with its neighbours and the live ground: HOLE = one sees the back of a face, RIM = the edge of a floor or step with nothing below it, WAY IN = a visitor
+  can walk through a wall. Every line ends with a `__view(...)` for the console of `dev/world.html`. Look before you change something: rails, places inside a neighbour and drive-throughs are listed too.
+* `peep.py SLUG` (1 to 2 minutes) is the finer sister. The game draws front faces only: it marks every face that a visitor on the walks sees from behind (`.cache/buildings/backs/SLUG.json`; the packer gives those
+  a second, reversed copy) and lists what stays open after that. Run it after every export: old marks do not belong to the new file any more. `--stale` finishes what is missing, but names that begin with `g-` must be written out.
+  Close a body yourself where two parts meet: a box that stands proud of the wall needs its underside (`skip=""`), a wall path its return to the next wall, a roof or floor that reaches past the wall below it a soffit and an
+  edge board. Reveals of windows without a frame, louvers, fascias and the back of gutters close by themselves.
 * `dev/building.html?slug=...&lod=0` in the browser: orbit with the mouse; `&show=ao|nrm|uv|mat|seed`, `&wire=1`, `&col=1` collision, `&shd=1` shadow proxy, `&hour=17.5`.
 * `build_all.py` builds all scripts side by side and prints one line for each. Run it once before you hand over.
 
@@ -218,6 +293,7 @@ lines (0.5 m), doors and numbered findings to `.cache/shots/<slug>/foot.jpg`. `s
 * "wall ends above the ground": lower `z0` (or `below=`); the ground next to a wall often falls away behind steps and in drainage hollows.
 * "m of planting on the way from the door": your landing ends before the paving of the map begins. Extend it, or lay a short walk.
 * "the easiest way out has a jump": usually the last riser, because the terrain is lower than you assumed. Ask `b.ground(x, y)` at the foot of the steps.
+* "a wall covers the door": two parts of the house share that stretch of wall, and the plain one stands in front. Lead the ring of one part round behind the other (`way/51290993` in `own.json`) or move the door.
 * A photograph wins over a rule: `b.foot_ok(4, "basement windows 0.2 m above the bed, photo NAME", x=12.0, y=-0.3, r=8)` moves such findings to the end as explained.
 
 ### Comparing with a photograph
@@ -230,6 +306,7 @@ lines (0.5 m), doors and numbered findings to `.cache/shots/<slug>/foot.jpg`. `s
 4. `photo.py compare SLUG` puts photograph, render and the edges of the render on the photograph side by side.
 5. For the last centimetres `bundle.py SLUG` solves several photographs and unknown points together (`poses/<slug>.points.json`; Candler has an example with known heights
    entered as `"value~sigma"`).
+   `"mode": "lens"` also finds the distortion of a wide-angle picture, `"eye": [10.6, 0.15]` tells it how high the photographer stood (ground + 1.6 m).
    High in the air: the three aerials of June 2024 are calibrated already, `tools/photo/campose.py wall|roof|look aerial_ne|aerial_mid|aerial_east ...`.
 
 Photographs are for looking and measuring only; nothing made from them may ship.
@@ -247,7 +324,35 @@ Photographs are for looking and measuring only; nothing made from them may ship.
 * All windows with `room=` the same number: every room shows the same blinds. Leave `room` out.
 * Balusters, lamps and brackets at LOD1: use `--where` when LOD1 is over 5 000.
 * Letters or quads flush with the wall (`y=0`): give them `y=-.004` or `raised=.02`.
+* A function of your own called `P`, `stage` or `run` hides the helper of the kit with the same name: write `PR = P` first, or choose another name.
+* Two people writing the same `.npz` at once, or one program writing it twice: Windows answers "Access is denied". Give tests a name that starts with `_`; the packer leaves those out.
 * A script that does things at import time: everything belongs into `build()`, which returns the building without saving it. `build_all.py` calls it.
+
+## Ordinary buildings
+
+About two hundred houses, halls, offices, clinics and parking decks (199 on 22 December; 37 of them after photographs, 30 more with corrections in a table, the rest by rule alone) are built by `tools/buildings/generate.py` (code in `tools/buildings/gen/`).
+
+```
+PY tools/buildings/generate.py way/51282722 --check      # these; --near 40: the 40 nearest to the walks; --all: every one of the core
+PY tools/buildings/gen/table.py way/51282722             # everything that is known about one: table line, facts, what is usual for its kind
+PY tools/buildings/camera.py "g-*" 25/12/1.1x --sheet 5 --out .cache/shots/all
+```
+
+1. `gen/masses.py` finds wings, eaves, ridges and pitches in the lidar (`pieces` in the table overrule it when trees or a demolished house confuse it).
+2. `gen/build.py` puts storeys, windows in regular axes, the entrances where the footpaths arrive, plinth, steps, ramp, canopy, down pipes, roof units and chimneys on them, with the ground floor of
+   `docs/buildings/GROUND_FLOOR.md`. `gen/special.py`: hand-written fronts for the few that everybody passes. `gen/deck.py`: parking decks with floors, ramps, stair towers and entrances
+   for cars and for people on foot, found from the driveways and footpaths of the map.
+3. Tables in `tools/buildings/ordinary/`: `centre.json`, `quad.json` (read off photographs by their authors), `own.json` (corrections made while building; wins). One line:
+   `{id, name, sign, use, z0, storeys, low, floor, eave, top, front, entrance, wall:[{mat, to}], plinth, window:{kind, w, h, sill, step, panes}, windows:[...], bands, glass, pilasters, portico, roof, chimney,
+   doors:[{kind: main|side|exit|service|dock|garage, at: [east, north] | xy, side, z, w, h, mat, cover}], pieces:[{box | ring, kind, gables: "LRFB", z, pitch, overhang, parapet}], like, skip, photo, note}`.
+   Leave out what you do not know: what is usual for the kind of building is filled in.
+   Less common keys: `front` (compass heading of the front; also fixes the frame of the house, which otherwise turns with the main door), `entrance: false` and `exits: false` (no doors by rule, only those in `doors`),
+   `shift: [east, north]` (metres by which the outline of the map has to move to lie under the roof of the lidar), `tallest` (what stands higher than this above the ground is a tree), a piece with three gables,
+   `gables: "LRB"`, for a lean-to roof that falls to the fourth side. An id may carry `#name` with a key `ring` for a part that the map does not know. The keys of parking decks (`plates`, `least`, `stairs`, `towers`, `garages`, `piers`, `rails`, `edge` ...) are described at the head of `gen/deck.py`.
+   `gen/special.py`: `@special("way/...")` runs after the doors and the glass; `g.reserve`, `g.free` and `f.bare = "all"` keep the windows by rule out of a front that is drawn by hand.
+
+As soon as somebody models one by hand (`osm=` in its script), the generated file is removed.
+Give all houses of a run in one call. Two runs at the same time can remove each other's file, because the clean-up takes a house that is just being registered for one made by hand; count the files afterwards (199 on 22 December).
 
 ## Working together
 
@@ -273,10 +378,10 @@ other buildings profit. The kit only grows; names and parameters that exist keep
   OSM outline in local coordinates (follows the eaves round the Quad).
 * `ground(x, y)`  
   Height of the drawn terrain above the datum at a local point.
-* `walls(path, z1, z0=None, mat='marble_white', *, closed=True, name=None, tint=None, thick=.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL, uv0=(0, 0), uvk=(1, 1))`  
-  Walls along a plan path that goes counter-clockwise round the building, up to z1 (one height or one per side). z0: their foot; None = `below` metres under the lowest ground along each side. closed=False: an open run (porch, wing against another wall). name: shows up in messages. tint: 0..255, 128 neutral. thick + inner: also draw the inside, that far behind, in this material (arcades, parapets seen from within). shadow, collide: leave out of the shadow proxy or the collision mesh. lod: levels of detail it appears in. uv0: shifts the pattern of the wall material (courses, panel joints) to the left and down by this many metres, so that joints meet sills at measured heights; one side alone: f.uv0 = np.array([du, dv]). uvk: scale of the pattern along and up the wall: 1.049 draws courses of 0.438 m as 0.4175 m (drawn / wanted); one side: f.uvk = np.array([ku, kv]). Rooms behind windows stay where they are.
-* `roof(ring=None, z=.0, pitch=None, *, walls=None, overhang=.0, stages=None, mat='roof_tile', to=None, gables=(), pitches=None, deck=None, holes=(), name=None, tint=None, tiles=None, caps=True, shadow=True)`  
-  Roof over an eave line `ring`, or over `walls` plus `overhang`. z: height of the covering at the eave. pitch in degrees (up to the ridge, or to the height `to`), or a list of stages. gables: numbers of the edges that rise as gables. pitches: {edge: degrees} for slopes steeper or flatter than the rest. deck: material of the flat top. holes: plan polygons cut out. tiles: False = no modelled tile ends. caps: tiles on ridges and hips. Edge i of the roof lies over side i of the walls.
+* `walls(path, z1, z0=None, mat='marble_white', *, closed=True, name=None, tint=None, thick=.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL, uv0=(0, 0), uvk=(1, 1), thrift=False)`  
+  Walls along a plan path that goes counter-clockwise round the building, up to z1 (one height or one per side). z0: their foot; None = `below` metres under the lowest ground along each side. closed=False: an open run (porch, wing against another wall). name: shows up in messages. tint: 0..255, 128 neutral. thick + inner: also draw the inside, that far behind, in this material (arcades, parapets seen from within). shadow, collide: leave out of the shadow proxy or the collision mesh. lod: levels of detail it appears in. uv0: shifts the pattern of the wall material (courses, panel joints) to the left and down by this many metres, so that joints meet sills at measured heights; one side alone: f.uv0 = np.array([du, dv]). uvk: scale of the pattern along and up the wall: 1.049 draws courses of 0.438 m as 0.4175 m (drawn / wanted); one side: f.uvk = np.array([ku, kv]). Rooms behind windows stay where they are. thrift: in the middle and far stage this run is a closed wall with its windows as flat pictures on it, about a third of the triangles; "far": only in the far stage. For the whole building set b.thrift = "far" (or True) before the first wall.
+* `roof(ring=None, z=.0, pitch=None, *, walls=None, overhang=.0, stages=None, mat='roof_tile', to=None, gables=(), pitches=None, deck=None, holes=(), name=None, tint=None, tiles=None, caps=True, shadow=True, valley=None)`  
+  Roof over an eave line `ring`, or over `walls` plus `overhang`. z: height of the covering at the eave. pitch in degrees (up to the ridge, or to the height `to`), or a list of stages. gables: numbers of the edges that rise as gables. pitches: {edge: degrees} for slopes steeper or flatter than the rest. deck: material of the flat top. holes: plan polygons cut out. tiles: False = no modelled tile ends. caps: tiles on ridges and hips. valley: material of the metal strip in the valleys (default copper_brown under tiles, slates and copper, none in woven shingles; "" = none). Edge i of the roof lies over side i of the walls.
 * `note(text)`  
   A guess that should end up in docs/KNOWN_GAPS.md.
 * `pit(ring, z, open=True)`  
@@ -307,7 +412,7 @@ other buildings profit. The kit only grows; names and parameters that exist keep
 
 ### One side of it, a facade `f`
 
-* `on(u=.0, z=.0, y=.0)`  
+* `on(u=.0, z=.0, y=.0, lod=None)`  
   `with f.on() as p:` work on the wall: x = u to the right, y into the wall, z = height above datum.
 * `point(u, out=.0)`  
   Plan position of u on this wall, `out` metres in front of it.
@@ -331,6 +436,8 @@ other buildings profit. The kit only grows; names and parameters that exist keep
   Another material between two heights (base course, frieze...). Later zones win.
 * `gable(*pts)`  
   Raise the top edge: points (u, z) from left to right, for example f.gable((L/2, 11)) for a simple gable.
+* `cheap(l)`  
+  Is this wall a closed face with painted openings at level l? thrift=True: in the middle and far stage, "far": in the far one only.
 
 ### Openings: everything that is cut into a wall
 
@@ -477,8 +584,8 @@ other buildings profit. The kit only grows; names and parameters that exist keep
   Curved glazing bar or arched frame: centre line radius r, from angle a0 to a1 (degrees, 0 = right, 90 = up).
 * `soldier(x0, x1, z, h=.2032, mat='brick_red', *, y=-.004, splay=.0, lod=MID)`  
   Row of standing bricks over an opening or along a wall, from x0 to x1, foot at z; splay: the row leans outward at both ends by this much (flat arch).
-* `panes(xs, zs, y, glass, lod=FINE, tilt=True)`  
-  One glass quad per pane between the cut positions xs and zs.
+* `panes(xs, zs, y, glass, lod=FINE, tilt=True, under=True)`  
+  One glass quad per pane between the cut positions xs and zs. under: high above the ground the outer panes run 3 cm under the frame.
 * `pane(ring, y, glass, lod=FINE, k=.0)`  
   One glass pane of any shape: ring of (x, z), counter-clockwise.
 * `sector(cx, cz, r0, r1, a0, a1, n=4)`  
@@ -512,8 +619,8 @@ other buildings profit. The kit only grows; names and parameters that exist keep
   A small ring (or open run) of walls inside the current frame, with the same facades as b.walls(): `with p.shell(ring, 3.0) as w: w.front.put(...)`. For cupolas, dormers, penthouses, kiosks. It is finished when the block ends.
 * `cupola(w, h, *, sides=4, mat='paint_white', opening=None, sill=.35, base=.0, base_mat=None, cornice=None, roof='dome', roof_h=None, roof_mat='roof_copper', finial=.8, finial_mat=None, pilasters=False)`  
   Lantern or cupola on the origin: w = distance between opposite sides, h = height of its walls. opening: any Window, Louver opening or Void put into every side. roof: dome, pyramid, ogee or flat; base: height of a plain base below it (reaching down 1 m further into the roof).
-* `letters(text, h, mat, *, x=.0, z=.0, y=-.004, raised=.0, font='STIXGeneral', weight='normal', width=None, align='center', lod=FINE)`  
-  Lettering on the plane y (just in front of the wall): capital height h, its foot at z. raised > 0: solid letters that thick. width: squeeze or stretch the line to this width. Names of buildings only, never logos or seals.
+* `letters(text, h, mat, *, x=.0, z=.0, y=-.004, raised=.0, font='STIXGeneral', weight='normal', width=None, align='center', tracking=.0, lod=FINE)`  
+  Lettering on the plane y (just in front of the wall): capital height h, its foot at z. raised > 0: solid letters that thick. width: squeeze or stretch the line to this width. tracking: extra space between the letters, as a share of the capital height. Names of buildings only, never logos or seals.
 * `polygon(r, n, start=None)`  
   Regular polygon ring, counter-clockwise, flat side to the front; r = distance to the flats.
 * `spiral(r, turns=2.25, n=30, inner=.18, start=90.0, ccw=True)`  
@@ -573,8 +680,8 @@ other buildings profit. The kit only grows; names and parameters that exist keep
   Raised platform over a plan polygon (counter-clockwise). below or z0: how far down its walls go. coping: Profile round its edge (default a thin slab, False for none). edges: indices of the sides that show a wall (default all).
 * `garden_wall(path, top, mat='granite_ashlar', *, thick=.4, base=None, coping=.1, coping_mat=None, over=.04, closed=False, collide=True, ends=True)`  
   Free-standing or retaining wall along a plan path (its centre line). top: height, or one per point (the top then slopes between them). base: height of the foot; None = 0.4 m under the ground (needs a Building), so it follows sloping ground.
-* `handrail(path, *, h=.9, r=.022, mat='bronze_dark', kind='pipe', post=1.4, posts=None, rails=1, end=.0, spacing=.12, closed=False, glass='glass_curtain', collide=False, z=.0)`  
-  Railing along a foot line (points x, y, z). kind: 'pipe' (round top rail on posts, `rails` rails), 'pickets' (flat rail and thin uprights), 'glass' (panes under the rail) or 'bars' (horizontal rails). posts: distances along the path, else about every `post` metres and at every corner. end: the top rail runs on level by this much past the last posts, then turns down (as at the foot of stairs).
+* `handrail(path, *, h=.9, r=.022, mat='bronze_dark', kind='pipe', post=1.4, posts=None, rails=1, end=.0, spacing=.12, closed=False, glass='glass_curtain', collide=False, z=.0, n=(8, 6, 5), flange=True)`  
+  Railing along a foot line (points x, y, z). kind: 'pipe' (round top rail on posts, `rails` rails), 'pickets' (flat rail and thin uprights), 'glass' (panes under the rail) or 'bars' (horizontal rails). posts: distances along the path, else about every `post` metres and at every corner. end: the top rail runs on level by this much past the last posts, then turns down (as at the foot of stairs). n: sides of the top rail, the lower rails and the posts; flange: a flat ring round the foot of every post.
 * `lamp(h=2.4, *, kind='globe', mat='bronze_dark', globe=.2, glass='lamp_glow', base=.16, mark=True, collide=True)`  
   Lamp standing on the origin. kind: 'globe' (post with a ball), 'lantern' (post with a glazed lantern), 'arms' (three globes on a cross arm). The runtime gets its position as a light.
 * `lantern(x, y, z, w, h, mat='bronze_dark', glass='lamp_glow', sides=4)`  

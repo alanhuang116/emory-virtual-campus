@@ -54,8 +54,8 @@ class Machine {
  */
 export class BikeSystem implements GameSystem, Mount, Pastime {
   readonly name = 'bike'; readonly shot: Shot = { dist: 3.6, up: 1.34, eye: 1.64, side: 0.3, lead: 0.5, fov: 0, follow: 1.7, down: -0.13 }; private ctx!: GameContext; private racks: Rack[] = []; private out: Machine[] = [];
-  private cur: Machine | null = null; /** @internal for the tests */ cycle: Cycle | null = null; private wish: Ride = { steer: 0, pedal: 0, hard: false, brake: 0, limit: 99, round: 0, shove: 0 }; private acc = 0; private yaw = 0; private leaving = false; private folk = new Float32Array(4 * 24);
-  /** Walking it out of the rack: which way, metres and seconds left. */ private roll = { dir: 0, left: 0, t: 0 }; private side = 0; private rang = -9; private squeal = false; private wait = 0; private near: Rack[] = []; private marks: readonly Marker[] = []; private o = new THREE.Vector3(); private d = new THREE.Vector3(); private e = { x: 0, z: 0 };
+  private cur: Machine | null = null; /** @internal for the tests */ cycle: Cycle | null = null; private wish: Ride = { steer: 0, pedal: 0, hard: false, brake: 0, limit: 99, round: 0, shove: 0, swing: 0 }; private acc = 0; private yaw = 0; private leaving = false; private folk = new Float32Array(4 * 24);
+  /** Walking it out of the rack: which way, metres and seconds left. */ private roll = { dir: 0, left: 0, t: 0 }; /** Then he turns it to where the way is free: the direction looked at just now, where he will stand, the best one so far, and the one it shall have. */ private turn = { k: -1, x: 0, y: 0, z: 0, yaw: 0, best: 0, far: 0, to: NaN, t: 0 }; private jam = 0; /** Metres per second he really gets on, and radians per second he really turns. */ private made = 9; private spun = 9; private side = 0; private rang = -9; private squeal = false; private wait = 0; private near: Rack[] = []; private marks: readonly Marker[] = []; private o = new THREE.Vector3(); private d = new THREE.Vector3(); private e = { x: 0, z: 0 };
   /** While riding the prompt is about nothing else. */ private readonly off: Usable = { x: 0, y: 0, z: 0, reach: 9, label: () => (this.cur ? OFF : null), use: () => this.getOff() };
 
   constructor(private deps: BikeDeps) {}
@@ -70,7 +70,7 @@ export class BikeSystem implements GameSystem, Mount, Pastime {
   }
   private seenBy: { of: unknown; t: number; ok: boolean } = { of: null, t: 0, ok: true };
   get riding(): boolean { return !!this.cur; }
-  /** Metres per second, for the sound of the freewheel and the wind. */ get speed(): number { return this.cycle?.v ?? 0; } get pedalling(): boolean { return this.cycle?.pedalling ?? false; }
+  /** Metres per second, for the sound of the freewheel and the wind. */ get speed(): number { return Math.abs(this.cycle?.v ?? 0); } get pedalling(): boolean { return this.cycle?.pedalling ?? false; }
 
   // ---- getting on and off --------------------------------------------------------------------------------------------------------
   private take(r: Rack): void {
@@ -80,15 +80,30 @@ export class BikeSystem implements GameSystem, Mount, Pastime {
   private mount(m: Machine, racked: boolean): void {
     const { player, interact, props } = this.deps, a = m.at, { world, env, events } = this.ctx, c = this.cycle = new Cycle(world, env, m.m.wheelbase, m.m.wheelRadius); if (m.use) { interact.remove(m.use); m.use = null; } this.cur = m; this.leaving = false; this.acc = 0; this.side = 0; this.squeal = false; m.still = false; m.m.setStand?.(false);
     c.bounds = player.bounds; c.folk = this.folk; c.push = props?.traffic?.push ? (p, r) => props.traffic!.push!(p, r) : null; c.onEdge = () => player.edge(); c.onBump = (strength) => { events.emit('ride:bump', { strength, position: this.ctx.player.position }); player.rig.land(1 + 3.5 * strength); this.input?.rumble(strength * 0.7, strength, 70); };
-    c.place(a.x, a.z, a.yaw, a.y, racked ? 2.2 : 0, a.lean); this.yaw = a.yaw; this.roll.dir = 0; if (racked) this.plan(a.yaw); interact.only = this.off; player.ride(this); this.tell('ride:on'); this.mark();
-    const t0 = this.ctx.time.now, at = { x: 0, y: 0, z: 0 }; if (Math.abs(wrap(a.yaw - player.yaw)) > 0.6 && !player.firstPerson) player.attend(() => { if (this.cur !== m || this.ctx.time.now - t0 > 1.8) return null; at.x = a.x + Math.sin(a.yaw) * 30; at.y = a.y - 1; at.z = a.z - Math.cos(a.yaw) * 30; return at; }); else if (player.firstPerson) player.yaw = a.yaw; // look where the bicycle looks, as on a bench
+    c.place(a.x, a.z, a.yaw, a.y, racked ? 2.2 : 0, a.lean); this.yaw = a.yaw; this.roll.dir = this.jam = 0; this.made = this.spun = 9; if (racked) this.plan(a.yaw); this.seek(); interact.only = this.off; player.ride(this); this.tell('ride:on'); this.mark(); if (Math.abs(wrap(a.yaw - player.yaw)) > 0.6 && !player.firstPerson) this.face(m); else if (player.firstPerson) player.yaw = a.yaw;
+  }
+  /** The view goes to where the bicycle looks, as on a bench, until it stands as it should. */
+  private face(m: Machine): void {
+    const t0 = this.ctx.time.now, at = { x: 0, y: 0, z: 0 }, a = m.at; this.deps.player.attend(() => { if (this.cur !== m || (this.ctx.time.now - t0 > 1.8 && !this.roll.dir && !this.turning)) return null; const y = this.turning && !Number.isNaN(this.turn.to) ? this.turn.to : a.yaw; at.x = a.x + Math.sin(y) * 30; at.y = a.y - 1; at.z = a.z - Math.cos(y) * 30; return at; });
   }
   /** Out of the rack he walks it to where there is room: the way he looks if he can, otherwise backwards. */
-  private plan(yaw: number): void {
-    const look = Math.abs(wrap(yaw - this.deps.player.yaw)), ahead = this.room(1), back = this.room(-1), dir = ahead > 1.3 && (look < 1.7 || back < 1.3) ? 1 : back > 1.3 || back > ahead ? -1 : 1, left = Math.min(1.6, dir > 0 ? ahead : back); if (left > 0.25) { this.roll.dir = dir; this.roll.left = left; this.roll.t = 2.6; }
+  private plan(yaw: number, again = false): void {
+    const look = Math.abs(wrap(yaw - this.deps.player.yaw)), ahead = again ? 0 : this.room(1), back = this.room(-1), dir = ahead > 1.3 && (look < 1.7 || back < 1.3) ? 1 : back > 1.3 || back > ahead ? -1 : 1, left = Math.min(1.6, dir > 0 ? ahead : back); if (left > 0.25) { this.roll.dir = dir; this.roll.left = left; this.roll.t = 2.6; }
+  }
+  /** Most racks stand along a wall. Whoever takes a bicycle out turns it to where he can ride away before he gets going; so does this rider, one direction looked at in every tick, those next to its own first. */
+  private seek(): void { const t = this.turn, r = this.roll, c = this.cycle!, l = c.base / 2 + (r.dir ? r.dir * r.left : 0); t.k = r.dir < 0 ? 8 : 0; t.yaw = c.yaw; t.x = c.rx + Math.sin(c.yaw) * l; t.z = c.rz - Math.cos(c.yaw) * l; t.y = this.ctx.world.floorHeight(t.x, t.z, (c.yF + c.yR) / 2 + 0.5); t.far = 0; t.to = NaN; t.t = 2.4; }
+  private get turning(): boolean { return this.turn.k >= 0 || !Number.isNaN(this.turn.to); }
+  private scan(): void {
+    const t = this.turn, k = t.k++, y = wrap(t.yaw + ((k & 1 ? 1 : -1) * ((k + 1) >> 1) * Math.PI) / 12), l = this.way(t.x, t.y, t.z, y); if (l > t.far + (k ? 0.6 : 0)) { t.far = l; t.best = y; } if (l > 5 || k >= 24) { t.k = -1; if (Math.abs(wrap(t.best - t.yaw)) > 0.1) { t.to = t.best; if (Math.abs(wrap(t.best - this.deps.player.yaw)) > 0.6 && !this.deps.player.firstPerson && this.cur) this.face(this.cur); } }
+  }
+  /** Metres of free way from a place, at most 6: nothing he would touch, no stair, no water; a bank counts for less. */
+  private way(x: number, y: number, z: number, yaw: number): number {
+    const w = this.ctx.world, s = Math.sin(yaw), c = -Math.cos(yaw), o = this.o; let far = 0, last = y; for (let d = 0.5; d < 6.1; d += 0.5) {
+      const a = x + s * d, b = z + c * d, q = w.floorHeight(a, b, last + 0.5); if (Math.abs(q - last) > 0.2 || (w.surfaceAt(a, b) === 'water' && q - w.groundHeight(a, b) < 0.3)) break; w.resolveCapsule(o.set(a, q - 0.04, b), 0.3, 1.7); if (Math.hypot(o.x - a, o.z - b) > 0.03) break; far = d; last = q;
+    } return far - Math.min(far, 26 * Math.max(0, Math.abs(last - y) / Math.max(1, far) - 0.06));
   }
   private room(dir: number): number {
-    const m = this.cur!.at, s = Math.sin(m.yaw) * dir, c = -Math.cos(m.yaw) * dir, w = this.ctx.world, h = w.raycast(this.o.set(m.x + s * 0.85, m.y + 0.55, m.z + c * 0.85), this.d.set(s, 0, c), 2.1), l = (h ? h.distance : 2.1) - 0.35; return Math.abs(w.floorHeight(m.x + s * 2.1, m.z + c * 2.1, m.y + 0.5) - m.y) > 0.5 ? Math.min(l, 0.3) : Math.max(0, l);
+    const b = this.cycle!, k = b.base / 2, s = Math.sin(b.yaw) * dir, c = -Math.cos(b.yaw) * dir, x = b.rx + s * dir * k, y = (b.yF + b.yR) / 2, z = b.rz + c * dir * k, w = this.ctx.world, h = w.raycast(this.o.set(x + s * 0.85, y + 0.55, z + c * 0.85), this.d.set(s, 0, c), 2.1), l = (h ? h.distance : 2.1) - 0.35; return Math.abs(w.floorHeight(x + s * 2.1, z + c * 2.1, y + 0.5) - y) > 0.5 ? Math.min(l, 0.3) : Math.max(0, l);
   }
   /** E or G: he brakes, and gets off when it stands. */
   getOff(): void { if (this.cur) this.leaving = true; }
@@ -112,26 +127,35 @@ export class BikeSystem implements GameSystem, Mount, Pastime {
   // ---- riding --------------------------------------------------------------------------------------------------------------------
   private input: Input | null = null;
   action(a: Action): void {
-    const c = this.cycle; if (!c) return; if (a === 'jump') { if (!this.leaving && !this.roll.dir) c.hop(); }
+    const c = this.cycle; if (!c) return; if (a === 'jump') { if (!this.leaving && !this.roll.dir && !this.turning) c.hop(); }
     else if (a === 'bell') { const { now } = this.ctx.time; if (now - this.rang < 0.3) return; this.rang = now; this.tell('ride:bell'); const p = this.cur!.at; this.deps.crowd?.noticed?.('bell', { x: p.x, y: p.y + 1, z: p.z }); }
   }
   pace(): number { const v = this.cycle?.v ?? 0; return this.roll.dir || v < 0 ? 0 : v; }
   /** With its rider. */ private box: Hull = { at: new THREE.Matrix4(), mid: [0, 1.03, 0], half: [0.55, 0.99, 1.05], dry: false }; get hull(): Hull | null { if (!this.cur) return null; this.box.at = this.cur.m.object.matrixWorld; return this.box; }
 
   drive(dt: number, input: Input, s: Subject): void {
-    const c = this.cycle!, m = this.cur!, w = this.wish, a = m.at, p = this.ctx.player, rig = this.deps.player.rig, roll = this.roll; this.input = input; c.calm = this.deps.player.calm; c.folks = this.deps.crowd?.around?.(a.x, a.y, a.z, 16, this.folk) ?? 0;
+    const c = this.cycle!, m = this.cur!, w = this.wish, a = m.at, p = this.ctx.player, rig = this.deps.player.rig; this.input = input; c.calm = this.deps.player.calm; c.folks = this.deps.crowd?.around?.(a.x, a.y, a.z, 16, this.folk) ?? 0;
     const go = Math.max(0, input.moveY); w.steer = Math.abs(input.moveX) < 0.05 ? 0 : clamp(input.moveX * (Math.abs(input.moveY) > 0.05 ? 1.42 : 1), -1, 1); // forward and aside together are a full turn of the bars, on keys as on a stick
     w.pedal = go > 0.05 ? Math.min(1, go * 1.42) : 0; w.hard = input.sprint; w.brake = input.brake; if (w.pedal > 0 && input.brake > 0.1) w.pedal = 0; if (!input.enabled || this.leaving) { w.pedal = 0; w.steer = input.enabled ? w.steer : 0; w.brake = c.v > 0.12 ? (this.leaving ? 1 : 0.6) : 0; } // the map is open: he stops
-    this.mind(w, c.v);
-    this.acc += dt; while (this.acc >= TICK - 1e-9) {
-      this.acc -= TICK; if (roll.dir) { w.shove = roll.dir * clamp(roll.left * 2.6, 0.35, 1.3); w.steer = 0; roll.left -= Math.abs(c.v) * TICK; roll.t -= TICK; if (roll.left <= 0 || roll.t <= 0 || this.leaving) roll.dir = 0; } else w.shove = 0; c.step(w);
-    }
+    this.mind(w, c.v); const { pedal, steer } = w, alone = input.going && input.enabled && !this.leaving; this.acc += dt; while (this.acc >= TICK - 1e-9) { this.acc -= TICK; this.tick(c, w, pedal, steer, alone); }
     this.acc = Math.max(0, this.acc); c.attitude(clamp(this.acc / TICK, 0, 1), a); m.spin(c.v, c.pedalling, dt); m.lights(this.ctx.env.night > 0.35); m.draw();
     const hard = c.braking > 0.55 && c.v > 2.6; if (hard && !this.squeal) this.ctx.events.emit('ride:brake', { strength: clamp(c.v / 8, 0.3, 1) * c.braking }); this.squeal = hard || (this.squeal && c.braking > 0.2);
     // What the others see of it.
     const sx = Math.sin(a.yaw), sz = -Math.cos(a.yaw), v = c.v, turned = wrap(a.yaw - this.yaw); this.yaw = a.yaw; p.position.set(a.x, a.y, a.z); p.velocity.set(sx * v, 0, sz * v); p.heading = ((a.yaw / DEG) % 360 + 360) % 360; p.grounded = !c.air;
     s.x = a.x; s.y = a.y; s.z = a.z; s.vx = p.velocity.x; s.vz = p.velocity.z; s.vy = 0; s.rise = Math.sin(a.pitch) * v; s.course = a.yaw; s.speed = Math.abs(v); s.grounded = true; const fast = smooth(3.5, 8.5, v), h = this.shot; if (rig.first) rig.yaw = wrap(rig.yaw + turned); s.roll = a.lean * (rig.first ? 0.45 : 0.22) * smooth(1, 3, v);
     h.dist = 3.55 + 1.35 * smooth(0, 8.5, v); h.fov = 7.5 * fast; h.side = 0.32 - 0.2 * fast; h.follow = 1.5 + 0.9 * fast; h.down = -0.14 + 0.03 * fast; if (this.leaving && v < 0.35 && !c.air) this.stepOff();
+  }
+  /** What hands and feet do in one tick, the same at any number of pictures a second. `alone`: one thumb steers by the view. */
+  private tick(c: Cycle, w: Ride, pedal: number, steer: number, alone: boolean): void {
+    const t = this.turn, r = this.roll, off = wrap(this.deps.player.rig.yaw - c.yaw), held = this.spun < 0.25 * Math.abs(w.swing ?? 0), haste = pedal > 0.05 ? 1.45 : 1; w.pedal = pedal; w.steer = alone ? clamp(off * 1.5, -1, 1) : steer; w.swing = w.shove = 0; // whoever already pushes on wants to get away
+    if (this.turning && (Math.abs(w.steer) > 0.25 || this.leaving)) { t.k = -1; t.to = NaN; } if (t.k >= 0) this.scan();
+    // He pushes on, but something stands in the way: he lifts it round to where he steers or looks.
+    this.jam = pedal > 0.05 && this.made < 0.2 && !this.turning && !r.dir ? this.jam + TICK : Math.min(this.jam, 0); if (this.jam > 0.2) w.swing = Math.abs(w.steer) > 0.25 ? 1.7 * Math.sign(w.steer) : Math.abs(off) > 0.45 ? clamp(off * 2.2, -1.7, 1.7) : 0;
+    if (this.jam > 0.55 && !w.swing) { this.jam = -0.8; this.seek(); } // he neither steers nor looks elsewhere, and still wants to get on: round to the nearest free way, as out of a rack
+    else if (held && (this.jam > 0.8 || (t.k < 0 && !r.dir && this.turning && t.t < 1.9))) { this.jam = -0.8; this.plan(c.yaw, true); this.seek(); } // it will not turn here, between two racks for instance: a step back first
+    if (this.turning && (r.dir ? r.left < 0.2 && t.k < 0 : true)) { const e = Number.isNaN(t.to) ? 0 : wrap(t.to - c.yaw); w.pedal = 0; w.swing = Math.sign(e) * clamp(Math.abs(e) * 3.4, 0.25, 2.1) * haste; if (t.k < 0 && (Math.abs(e) < 0.04 || (t.t -= TICK) < 0)) t.to = NaN; }
+    if (r.dir) { w.shove = r.dir * clamp(r.left * 2.6, 0.35, 1.3 * haste); w.steer = 0; r.left -= Math.abs(c.v) * TICK; r.t -= TICK; if (r.left <= 0 || r.t <= 0 || this.leaving) r.dir = 0; }
+    const x = c.rx, z = c.rz, y = c.yaw; c.step(w); this.made = damp(this.made, Math.max(0, (c.rx - x) * Math.sin(y) - (c.rz - z) * Math.cos(y)) / TICK, 9, TICK); this.spun = damp(this.spun, Math.abs(wrap(c.yaw - y)) / TICK, 9, TICK);
   }
   seat(a: AvatarLike): boolean {
     const m = this.cur; if (!m) return true; const o = a.object3D, b = m.m.object; o.position.copy(b.position); o.quaternion.copy(b.quaternion); o.updateMatrixWorld(); a.ride?.(m.fit, m.now); return true;

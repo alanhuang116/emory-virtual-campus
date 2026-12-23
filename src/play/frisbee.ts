@@ -66,7 +66,7 @@ export class FrisbeeSystem implements GameSystem, Pastime {
   private act: ReturnType<Play['activity']> = null; private marks: Marker[] = []; private use: Usable; private off: (() => void) | null = null;
 
   constructor(private d: FrisbeeDeps) {
-    const me = this; this.use = { get x() { return me.closest()?.x ?? 0; }, get y() { return me.closest()?.actor.position.y ?? -99; }, get z() { return me.closest()?.z ?? 0; }, reach: 8, weight: 0.05, label: () => me.label(), use: () => { if (!me.joined) me.join(); else me.poked = true; } };
+    const me = this; this.use = { get x() { return me.closest()?.x ?? 0; }, get y() { return me.closest()?.actor.position.y ?? -99; }, get z() { return me.closest()?.z ?? 0; }, reach: 8, weight: 0.05, label: () => me.label(), use: () => { if (!me.joined) me.join(); else if (!me.d.player.keys.useHeld) me.poked = true; /* a finger sends this when it leaves the glass: its press has long been seen */ } };
   }
   async init(ctx: GameContext): Promise<void> {
     this.ctx = ctx; const { interact, crowd, props, at } = this.d; if (!crowd?.cast || !props?.disc) return; this.lawn = findLawn(ctx.world, at?.x ?? -34, at?.z ?? 18); if (!this.lawn) return; this.disc = new Disc(ctx.world); this.arc = new Arc(ctx.scene); this.off = interact.add(this.use, true);
@@ -108,10 +108,11 @@ export class FrisbeeSystem implements GameSystem, Pastime {
     const l = this.lawn; if (!l || dt <= 0) return; const p = this.ctx.player, far = Math.hypot(p.position.x - l.x, p.position.z - l.z); this.now += dt;
     if (!this.mates.length) { if ((this.look -= dt) > 0) return; this.look = 0.5; if (far < NEAR && this.fine(1) && (this.fresh || far > 70 || !this.seen())) this.begin(); this.fresh = false; return; } this.fresh = false;
     if (this.mates.some((m) => !m.actor.alive)) { if (this.joined) this.leave(true); this.end(); return; } if (!this.joined && this.phase === 'hold' && (far > FAR || (!this.fine(1.7) && this.s > 1))) { this.end(); return; }
-    this.s += dt; this.visitor(dt); if (!this.mates.length) return; this.play(dt); this.fly(dt); this.watch(dt); this.draw(dt); this.arc.update(dt, this.ctx.camera.position, this.ctx.env);
+    const seen = this.joined || this.seen(); this.rest += dt; if (!seen && this.rest < 0.12) return; dt = this.rest; this.rest = 0; // where nobody looks they play on in larger steps
+    this.s += dt; this.visitor(dt); if (!this.mates.length) return; this.play(dt); this.fly(dt); this.watch(dt); this.draw(dt, seen); this.arc.update(dt, this.ctx.camera.position, this.ctx.env);
   }
   /** Is the lawn in the picture? */
-  private seen(): boolean { const c = this.ctx.camera, l = this.lawn!; this.ctx.camera.getWorldDirection(P); const dx = l.x - c.position.x, dz = l.z - c.position.z, d = Math.hypot(dx, dz) || 1; return d < 25 || (P.x * dx + P.z * dz) / d > 0.35; }
+  private seen(): boolean { const c = this.ctx.camera, e = c.matrixWorld.elements, l = this.lawn!, dx = l.x - c.position.x, dz = l.z - c.position.z, d = Math.hypot(dx, dz) || 1; return d < 25 || -(e[8] * dx + e[10] * dz) / d > 0.35; } private rest = 0;
 
   /** What the students do with the disc: whoever has it looks for somebody to throw to, and somebody fetches it when it lies in the grass. */
   private play(dt: number): void {
@@ -123,8 +124,8 @@ export class FrisbeeSystem implements GameSystem, Pastime {
   }
   private at(w: Who): { x: number; z: number } { return w === 'me' ? this.ctx.player.position : w.actor.position; }
   private chest(w: Who, o: THREE.Vector3): THREE.Vector3 { const p = w === 'me' ? this.ctx.player.position : w.actor.position; return o.set(p.x, p.y + 1.25, p.z); }
-  /** Everybody gets his turn; the visitor a little more often, and the one it came from less. */
-  private choose(m: Mate): Who { if (this.joined && this.first) return 'me'; let sum = 0; const l: [Who, number][] = this.mates.filter((q) => q !== m).map((q) => [q, q === this.by ? 0.45 : 1]); if (this.joined && !this.leaving) l.push(['me', (this.by === 'me' ? 0.8 : 1.7) * this.keen]); for (const q of l) sum += q[1]; let r = this.rnd() * sum; for (const [q, w] of l) if ((r -= w) <= 0) return q; return l[0][0]; }
+  /** Everybody gets his turn; the visitor a little more often, and the one it came from less. Whoever has the visitor right beside him throws to another one, who then throws to the visitor. */
+  private choose(m: Mate): Who { const p = this.ctx.player.position, room = m.from(p.x, p.z) > 3.6; if (this.joined && this.first && room) return 'me'; let sum = 0; const l: [Who, number][] = this.mates.filter((q) => q !== m).map((q) => [q, q === this.by ? 0.45 : 1]); if (this.joined && !this.leaving && room) l.push(['me', (this.by === 'me' ? 0.8 : 1.7) * this.keen]); for (const q of l) sum += q[1]; let r = this.rnd() * sum; for (const [q, w] of l) if ((r -= w) <= 0) return q; return l[0][0]; }
   /** The visitor looks this way and stands more or less still. */
   private awake(m: Mate): boolean { const p = this.ctx.player, dx = m.x - p.position.x, dz = m.z - p.position.z, d = Math.hypot(dx, dz); return d > 3.5 && d < 30 && Math.hypot(p.velocity.x, p.velocity.z) < 4 && Math.abs(wrap(Math.atan2(dx, -dz) - this.d.player.yaw)) < 1.15; }
   /** The view goes to whoever throws to him, but only when he could miss it otherwise. */
@@ -248,9 +249,16 @@ export class FrisbeeSystem implements GameSystem, Pastime {
   private hand(w: Who, p: THREE.Vector3, q: THREE.Quaternion): void {
     if (w === 'me') M.copy(this.grip.matrixWorld); else w.actor.hand('right', M); const e = M.elements, k = smooth(0.25, 0.75, e[1]); C.lerpVectors(DOWN, FLAT, k); p.copy(C).applyMatrix4(M); N.set(e[0] * k + e[8] * (1 - k), e[1] * k + e[9] * (1 - k), e[2] * k + e[10] * (1 - k)).normalize(); q.setFromUnitVectors(UP, N);
   }
+  /** Where the disc is at the body of whoever holds it, measured from his feet and from where he faces. */ private kept = { who: null as Mate | null, t: 0, p: new THREE.Vector3(), q: new THREE.Quaternion() };
+  /** The hand of a student costs a whole pose. It is asked for in every frame near by and while he throws; for somebody far away, or whom nobody sees, the disc keeps its place at his body for some frames. */
+  private held(m: Mate, dt: number, seen: boolean): void {
+    const k = this.kept, a = m.actor, o = a.position, c = this.ctx.camera.position, d = Math.hypot(o.x - c.x, o.z - c.z), h = (-a.heading * Math.PI) / 180, small = this.ctx.quality.tier === 'mini' || this.ctx.quality.tier === 'low'; k.t -= dt;
+    if (k.who !== m || k.t <= 0 || this.over > 0 || (seen && (d < (small ? 9 : 25) || (this.phase === 'wind' && d < (small ? 25 : 60))))) { this.hand(m, P, Q); k.who = m; k.t = !seen ? 0.6 : d < 25 ? 0.08 : 0.2; Q1.setFromAxisAngle(UP, -h); k.p.copy(P).sub(o).applyQuaternion(Q1); k.q.copy(Q1).multiply(Q); return; }
+    Q1.setFromAxisAngle(UP, h); P.copy(k.p).applyQuaternion(Q1).add(o); Q.copy(Q1).multiply(k.q);
+  }
   /** In a hand or where it flies. Whoever takes it over takes it from where it was seen last, so it never jumps. */
-  private draw(dt: number): void {
-    const o = this.object!, { has } = this; if (has) { this.hand(has, P, Q); Q.multiply(Q1.setFromAxisAngle(UP, this.disc.turned)); } else { this.disc.place(clamp(this.acc / TICK, 0, 1), o); P.copy(o.position); Q.copy(o.quaternion); }
+  private draw(dt: number, seen = true): void {
+    const o = this.object!, { has } = this; if (has) { if (has === 'me') this.hand(has, P, Q); else this.held(has, dt, seen); Q.multiply(Q1.setFromAxisAngle(UP, this.disc.turned)); } else { this.disc.place(clamp(this.acc / TICK, 0, 1), o); P.copy(o.position); Q.copy(o.quaternion); }
     if (this.over > 0) { this.span = this.over; this.ease = 1; this.over = 0; this.slip.copy(this.last).sub(P); if (this.slip.length() > 2.5) this.ease = 0; this.twist.copy(Q).invert().multiply(this.lastQ); } if (this.ease > 0) { this.ease = Math.max(0, this.ease - dt / this.span); const k = this.ease * this.ease * (3 - 2 * this.ease); P.addScaledVector(this.slip, k); Q.multiply(Q1.identity().slerp(this.twist, k)); }
     o.position.copy(P); o.quaternion.copy(Q); this.last.copy(P); this.lastQ.copy(Q);
   }

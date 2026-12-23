@@ -9,7 +9,7 @@ import type { Places } from './places.ts';
 /** One directed lane (kind 0) or a path across a junction (kind 1). Points are x, y, z; `s` the metres along it. */
 export interface Lane {
   p: Float32Array; s: Float32Array; /** Speed allowed at each point, bends and what comes after them included. */ v: Float32Array; len: number; kind: number; junction: number; /** Signal group or -1. */ group: number; /** At the end: 0 free, 1 stop sign, 2 traffic light. */ rule: number;
-  entry: boolean; exit: boolean; rank: number; lane: number; next: Int16Array; weight: Float32Array; /** Stations of marked crossings. */ cross: Float32Array; /** Paths this one meets. */ hit: Int16Array; /** Stations of shuttle stops. */ stops: Float32Array; /** On a junction: metres along which it runs beside other paths from the same lane. */ fork: number;
+  entry: boolean; exit: boolean; rank: number; lane: number; next: Int16Array; weight: Float32Array; /** Stations of marked crossings. */ cross: Float32Array; /** Paths this one meets. */ hit: Int16Array; /** Stations of shuttle stops. */ stops: Float32Array; /** On a junction: metres along which it runs beside other paths from the same lane. */ fork: number; /** On a junction: the indicator that belongs to this way, a bit of INST or 0. */ sign: number;
 }
 /** Something on the street that is not part of the traffic: cars wait behind it. */
 export interface Obstacle { x: number; z: number; r: number }
@@ -18,11 +18,11 @@ const Rule = { Free: 0, Stop: 1, Signal: 2 };
 interface Kind { name: string; body: number; wheel: number; zf: number; zr: number; half: number; r: number; len: number; nose: number; share: number; reach: number }
 interface Car {
   k: Kind; slot: number; lane: number; next: number; back: number; back2: number; /** Front axle along the lane. */ s: number; v: number; a: number; mood: number; /** The path across the junction ahead is ours. */ go: boolean; stood: number; dwell: number; served: number; clear: number; look: number;
-  spin: number; steer: number; x: number; y: number; z: number; fx: number; fz: number; r: number; g: number; b: number; metal: number; pitch: number; on: boolean; wait: number;
+  spin: number; steer: number; /** Seconds that an unseen car has not been moved yet. */ late: number; x: number; y: number; z: number; fx: number; fz: number; r: number; g: number; b: number; metal: number; pitch: number; on: boolean; wait: number;
 }
 
 const PAINT: [number, number, number][] = [[0.60, 0.61, 0.60], [0.60, 0.61, 0.60], [0.012, 0.013, 0.015], [0.012, 0.013, 0.015], [0.10, 0.105, 0.11], [0.10, 0.105, 0.11], [0.33, 0.34, 0.35], [0.33, 0.34, 0.35], [0.018, 0.045, 0.13], [0.22, 0.012, 0.014], [0.03, 0.055, 0.06], [0.17, 0.155, 0.13]];
-const COUNT: Record<QualityTier, number> = { low: 8, medium: 15, high: 26, ultra: 40 }, REACH: Record<QualityTier, number> = { low: 240, medium: 320, high: 400, ultra: 460 };
+const COUNT: Record<QualityTier, number> = { mini: 3, low: 8, medium: 15, high: 26, ultra: 40 }, REACH: Record<QualityTier, number> = { mini: 120, low: 240, medium: 320, high: 400, ultra: 460 };
 /** How busy the streets are, by hour. */
 const BUSY = [0.12, 0.08, 0.06, 0.06, 0.1, 0.25, 0.6, 1, 1, 0.8, 0.75, 0.8, 0.9, 0.85, 0.8, 0.9, 1, 1, 0.85, 0.65, 0.5, 0.4, 0.3, 0.2];
 const WEIGHT = [0.15, 0.1, 0.5, 0.8, 2.2, 5]; // by rank of the street
@@ -44,8 +44,9 @@ export class Traffic {
         const ax = pts[k * 3] - pts[k * 3 - 3], az = pts[k * 3 + 2] - pts[k * 3 - 1], bx = pts[k * 3 + 3] - pts[k * 3], bz = pts[k * 3 + 5] - pts[k * 3 + 2], t = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)), l = (Math.hypot(ax, az) + Math.hypot(bx, bz)) / 2; if (t > 1e-3) v[k] = Math.min(v[k], Math.max(3, Math.sqrt((2 * l) / t)));
       }
       for (let k = n - 2; k >= 0; k--) v[k] = Math.min(v[k], Math.sqrt(v[k + 1] ** 2 + 2.6 * (s[k + 1] - s[k])));
-      this.lanes.push({ p: pts, s, v, len: s[n - 1], kind: R.kind[i], junction: R.j[i], group: R.g[i], rule: R.r[i], entry: (R.io[i] & 1) > 0, exit: (R.io[i] & 2) > 0, rank: R.rank[i], lane: R.lane[i], next: Int16Array.from(R.next[i], (a) => a[0]), weight: Float32Array.from(R.next[i], (a) => a[1]), cross: Float32Array.from(R.cross[i]), hit: Int16Array.from(R.hit[i]), stops: Float32Array.from(R.stops.filter((a) => a[0] === i), (a) => a[1]), fork: 0 });
+      this.lanes.push({ p: pts, s, v, len: s[n - 1], kind: R.kind[i], junction: R.j[i], group: R.g[i], rule: R.r[i], entry: (R.io[i] & 1) > 0, exit: (R.io[i] & 2) > 0, rank: R.rank[i], lane: R.lane[i], next: Int16Array.from(R.next[i], (a) => a[0]), weight: Float32Array.from(R.next[i], (a) => a[1]), cross: Float32Array.from(R.cross[i]), hit: Int16Array.from(R.hit[i]), stops: Float32Array.from(R.stops.filter((a) => a[0] === i), (a) => a[1]), fork: 0, sign: 0 });
     }
+    for (const l of this.lanes) if (l.kind) { const p = l.p, e = p.length, ax = p[3] - p[0], az = p[5] - p[2], bx = p[e - 3] - p[e - 6], bz = p[e - 1] - p[e - 4], t = Math.atan2(ax * bz - az * bx, ax * bx + az * bz); l.sign = t > 0.45 ? INST.RIGHT : t < -0.45 ? INST.LEFT : 0; }
     for (const l of this.lanes) if (!l.kind) for (const i of l.next) for (const j of l.next) { // where do two ways out of this lane part?
       const a = this.lanes[i], b = this.lanes[j]; if (i === j || !a.kind || !b.kind) continue; let k = 0; for (; k < a.s.length; k++) { let d = 1e9; for (let m = 0; m < b.p.length; m += 3) d = Math.min(d, Math.hypot(a.p[k * 3] - b.p[m], a.p[k * 3 + 2] - b.p[m + 2])); if (d > 2.4) break; } a.fork = Math.max(a.fork, a.s[Math.min(k, a.s.length - 1)]);
     }
@@ -89,10 +90,10 @@ export class Traffic {
   /** Change how many cars there are; the last ones leave when nobody looks. */
   private crew(first: boolean): void {
     const n = this.enabled ? Math.max(1, Math.round(this.want * BUSY[Math.floor(this.ctx.env.hour) % 24])) : 0;
-    while (this.cars.length < n) { const i = this.cars.length, big = this.bus && (i === 1 || i === 14); let r = this.rnd(), k = this.kinds[0]; for (const q of this.kinds) { k = q; r -= q.share; if (r <= 0) break; } if (!k && !this.bus) return; const c: Car = { k: big ? this.bus! : k, slot: i * 5, lane: 0, next: -1, back: -1, back2: -1, s: 0, v: 0, a: 0, mood: 1, go: false, stood: 0, dwell: 0, served: -1, clear: 1e9, look: 0, spin: 0, steer: 0, x: 0, y: -999, z: 0, fx: 0, fz: 1, r: 0, g: 0, b: 0, metal: 0, pitch: 0, on: false, wait: 0 }; this.cars.push(c); this.place(c, first); }
+    while (this.cars.length < n) { const i = this.cars.length, big = this.bus && (i === 1 || i === 14); let r = this.rnd(), k = this.kinds[0]; for (const q of this.kinds) { k = q; r -= q.share; if (r <= 0) break; } if (!k && !this.bus) return; const c: Car = { k: big ? this.bus! : k, slot: i * 5, lane: 0, next: -1, back: -1, back2: -1, s: 0, v: 0, a: 0, mood: 1, go: false, stood: 0, dwell: 0, served: -1, clear: 1e9, look: 0, spin: 0, steer: 0, late: 0, x: 0, y: -999, z: 0, fx: 0, fz: 1, r: 0, g: 0, b: 0, metal: 0, pitch: 0, on: false, wait: 0 }; this.cars.push(c); this.place(c, first); }
     this.n = n;
   }
-  private n = 0;
+  private n = 0; private odd = false;
 
   /** Is the way across the junction free for this car? */
   private free(c: Car, path: number, giveWay: boolean): boolean {
@@ -148,13 +149,15 @@ export class Traffic {
     if (c.s >= L.len) { if (c.next < 0) { if (L.exit || !L.next.length) { c.on = false; c.wait = 0.5; } return; } c.s -= L.len; c.back2 = c.back; c.back = c.lane; c.lane = c.next; c.served = -1; this.choose(c); }
   }
 
+  /** The indicator: on from 40 m before the junction until the car has left it. */
+  private wink(c: Car): number { const l = this.lanes[c.lane]; return l.kind ? l.sign : c.next >= 0 && l.len - c.s < 40 ? this.lanes[c.next].sign : 0; }
   private rises(c: Car, y: number, fy: number): number { const h = this.hit, o = c.s + c.k.nose, l = c.k.len / 2; this.at(c, o + 12.5, h); const near = h.y - y - fy * (l + 12.5); this.at(c, o + 25, h); return roadBits(near, h.y - y - fy * (l + 25)); }
   private pose(c: Car, dt: number): void {
     const h = this.hit, wb = c.k.zr - c.k.zf; this.at(c, c.s, h); const ax = h.x, ay = h.y, az = h.z; this.at(c, c.s - wb, h); let fx = ax - h.x, fy = ay - h.y, fz = az - h.z; const l = Math.hypot(fx, fy, fz) || 1; fx /= l; fy /= l; fz /= l;
     this.at(c, c.s + 0.9, h); const tx = h.x - ax, tz = h.z - az, tl = Math.hypot(tx, tz) || 1, d = Math.asin(Math.max(-0.6, Math.min(0.6, (fx * tz - fz * tx) / tl))); c.steer += (d - c.steer) * Math.min(1, dt * 8); c.pitch += (Math.max(-0.018, Math.min(0.018, c.a * 0.006)) - c.pitch) * Math.min(1, dt * 5);
     const D = this.field.dyn, rl = Math.hypot(fx, fz) || 1, rx = -fz / rl, rz = fx / rl; /* right = forward × up */ const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy; c.fx = fx; c.fz = fz; const mx = ax - fx * (c.k.zf * -1), my = ay - fy * (c.k.zf * -1), mz = az - fz * (c.k.zf * -1); c.x = mx; c.y = my; c.z = mz;
     // the body nods a little when it brakes; wheels stay on the street
-    const bx = fx + ux * c.pitch, by = fy + uy * c.pitch, bz = fz + uz * c.pitch, vx = ux - fx * c.pitch, vy = uy - fy * c.pitch, vz = uz - fz * c.pitch, night = this.ctx.env.night, bits = c.metal | (night > 0.25 || this.ctx.env.rain > 0.3 || c.k === this.bus ? INST.LIGHTS : 0) | (c.a < -0.5 || c.v < 0.1 ? INST.BRAKE : 0) | (night > 0.04 ? this.rises(c, my, by) : 0);
+    const bx = fx + ux * c.pitch, by = fy + uy * c.pitch, bz = fz + uz * c.pitch, vx = ux - fx * c.pitch, vy = uy - fy * c.pitch, vz = uz - fz * c.pitch, night = this.ctx.env.night, bits = c.metal | (night > 0.25 || this.ctx.env.rain > 0.3 || c.k === this.bus ? INST.LIGHTS : 0) | (c.a < -0.5 || c.v < 0.1 ? INST.BRAKE : 0) | this.wink(c) | (night > 0.04 ? this.rises(c, my, by) : 0);
     let o = c.slot * 16; row(D, o, rx, vx, -bx, mx); row(D, o + 4, 0, vy, -by, my); row(D, o + 8, rz, vz, -bz, mz); D[o + 12] = c.r; D[o + 13] = c.g; D[o + 14] = c.b; D[o + 15] = bits;
     for (let w = 0; w < 4; w++) {
       const right = w & 1, fr = w < 2, st = fr ? -c.steer : 0, zz = fr ? c.k.zf : c.k.zr, side = right ? 1 : -1, ca = Math.cos(st) * side, sa = Math.sin(st) * side, sp = c.spin * -side, cs = Math.cos(sp), ss = Math.sin(sp), wx = mx + rx * c.k.half * side + ux * c.k.r - fx * zz, wy = my + uy * c.k.r - fy * zz, wz = mz + rz * c.k.half * side + uz * c.k.r - fz * zz;
@@ -165,13 +168,16 @@ export class Traffic {
 
   update(dt: number): void {
     const cam = this.ctx.camera; if (this.hourSeen !== Math.floor(this.ctx.env.hour)) { const first = this.hourSeen < 0 && !this.cars.length; this.hourSeen = Math.floor(this.ctx.env.hour); this.crew(first); }
-    this.planes.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); dt = Math.min(dt, 0.1); const p = this.ctx.player.position, M = this.field.movers, glow = this.ctx.env.night > 0.04 ? 14 : 0; /* the light on the road may be in view when the car is not */ let n = 0;
+    this.planes.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); dt = Math.min(dt, 0.1); const p = this.ctx.player.position, M = this.field.movers, glow = this.ctx.env.night > 0.04 ? 14 : 0; /* the light on the road may be in view when the car is not */ let n = 0; this.odd = !this.odd;
     for (let i = 0; i < this.cars.length; i++) {
-      const c = this.cars[i]; if (!c.on) { if (i < this.n && (c.wait -= dt) <= 0) this.place(c, false); if (!c.on) continue; } if (dt > 0) this.drive(c, dt); if (!c.on) continue; const d = Math.hypot(c.x - p.x, c.z - p.z);
-      if (c.y > -900 && (d > this.reach + 70 || (i >= this.n && d > 150))) { c.on = false; c.y = -999; c.wait = 0.2 + this.rnd(); continue; } this.pose(c, dt);
+      const c = this.cars[i]; if (!c.on) { if (i < this.n && (c.wait -= dt) <= 0) this.place(c, false); if (!c.on) continue; }
+      // nobody sees it: it keeps to the rules every other time and has no wheels
+      const b = this.ball; b.center.set(c.x, c.y + 0.8, c.z); b.radius = c.k.reach + glow + 3; const d = Math.hypot(c.x - p.x, c.z - p.z), seen = d < 80 || c.y < -900 || this.planes.intersectsSphere(b); c.late += dt; if (!seen && dt < 0.05 && (i & 1) === (this.odd ? 1 : 0)) continue;
+      const step = Math.min(0.1, c.late); c.late = 0; if (step > 0) this.drive(c, step); if (!c.on) continue;
+      if (c.y > -900 && (d > this.reach + 70 || (i >= this.n && d > 150))) { c.on = false; c.y = -999; c.wait = 0.2 + this.rnd(); continue; } if (!seen) { this.at(c, c.s, this.hit); c.x = this.hit.x; c.y = this.hit.y; c.z = this.hit.z; continue; } this.pose(c, step);
       for (let w = 0; w < 5; w++, n++) { let m = M[n]; if (!m) M[n] = m = { type: 0, slot: 0, x: 0, y: 0, z: 0, r: 1 }; const o = (c.slot + w) * 16; m.type = w ? c.k.wheel : c.k.body; m.slot = c.slot + w; m.x = this.field.dyn[o + 3]; m.y = this.field.dyn[o + 7] + (w ? 0 : 0.8); m.z = this.field.dyn[o + 11]; m.r = w ? c.k.r * 1.2 : c.k.reach + glow; }
     }
-    this.field.moverCount = n; this.field.dynDirty = this.cars.length * 5;
+    this.field.moverCount = n;
   }
   /** Start again around a new place (after a teleport). */
   reset(): void { for (const c of this.cars) { c.on = false; c.y = -999; } for (let i = 0; i < this.n; i++) this.place(this.cars[i], true); }

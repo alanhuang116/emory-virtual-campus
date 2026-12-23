@@ -1,4 +1,5 @@
 import type { AssetLoader } from '../core/types.ts';
+import { forest } from '../world/vegetation/woods.ts';
 import type { Content, Place } from './content.ts';
 import type { WalkGraph } from './graph.ts';
 import type { Text } from './host.ts';
@@ -8,7 +9,8 @@ export type P2 = [number, number];
 export interface Building { id: string; name: string | null; ring: P2[]; holes: P2[][]; h: number; cx: number; cy: number; box: [number, number, number, number]; area: number; place: Place | null }
 export interface Area { id: string; kind: string; name: string | null; ring: P2[]; holes: P2[][] }
 export interface PathLine { kind: 'road' | 'service' | 'foot' | 'rail' | 'stream' | 'steps' | string; w: number; pts: P2[]; name?: string; bridge?: boolean; tunnel?: boolean; crossing?: boolean }
-export interface Trees { n: number; x: Float32Array; y: Float32Array; r: Float32Array; h: Float32Array; evergreen: Uint8Array }
+/** Views on the one list of trees that the whole game shares: only ever read. `z` is the world's, so north is negative. */
+export interface Trees { n: number; x: Float32Array; z: Float32Array; r: Float32Array; h: Float32Array; evergreen: Uint8Array }
 
 /** Somewhere to walk to: a described place, or any named building. Campus metres. */
 export interface Spot { id: string; name: Text; /** Goal, usually the entrance. */ x: number; y: number; building: Building | null }
@@ -58,10 +60,10 @@ export class Atlas {
       let zone: Area | null = p.osm.map((id) => ground.get(id)).find((g) => !!g) ?? null, za = 60000; if (!zone) for (const g of this.areas) if (/grass|pitch|track|water|wood|plaza/.test(g.kind)) { const a = Math.abs(signedArea(g.ring)); if (a < za && distanceTo(g.ring, p.x, p.y) < 3) { za = a; zone = g; } } if (zone) this.zone.set(p.id, zone);
     }
   }
-  async loadTrees(assets: AssetLoader): Promise<void> {
+  /** `now`: do not wait for the first picture of the campus. */
+  async loadTrees(assets: AssetLoader, now = false): Promise<void> {
     try {
-      const w = await assets.json<{ trees: { count: number; file: string } }>('world/world.json'), b = await assets.bytes(w.trees.file), n = w.trees.count, f = new Float32Array(b, 0, n * 5), y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = -f[n + i];
-      this.trees = { n, x: f.subarray(0, n), y, h: f.subarray(3 * n, 4 * n), r: f.subarray(4 * n, 5 * n), evergreen: new Uint8Array(b, n * 20, n) };
+      const { n, x, z, h, r, green } = await forest(assets, now); this.trees = { n, x, z, h, r, evergreen: green };
     } catch (e) { console.warn('map: trees', e); }
   }
   spot(p: Place): Spot { return { id: p.id, name: p.name, x: p.x, y: p.y, building: this.outline.get(p.id) ?? null }; }
@@ -75,6 +77,9 @@ export class Atlas {
       const y = -z, wall = own ? distanceTo(own.ring, x, y) : Math.hypot(x - s.x, y - s.y); let score = Math.abs(wall - (own ? 16 : 7)) + 0.45 * Math.hypot(x - s.x, y - s.y); if ((own && wall < 3) || score > low) return;
       for (const b of near) if (b !== own && distanceTo(b.ring, x, y) < 2) return; if (blocked(x, y, s.x, s.y)) score += 25; if (score < low) { low = score; best = { x, y }; }
     });
+    const home = best ? null : own ?? near.find((b) => inside(b.ring, s.x, s.y)); if (home) { // no walkway anywhere near: before the wall that looks to the nearest street, never inside the house
+      const way = graph.snap(s.x, -s.y); for (let i = 0; i < 48; i++) { const a = (i / 24) * Math.PI, dx = Math.sin(a), dy = Math.cos(a); let d = 0; while (d < 160 && distanceTo(home.ring, home.cx + dx * d, home.cy + dy * d) < 12) d += 2; const x = home.cx + dx * d, y = home.cy + dy * d, score = way ? Math.hypot(x - way.x, y + way.z) : d; if (score < low && !near.some((b) => b !== home && distanceTo(b.ring, x, y) < 3)) { low = score; best = { x, y }; } }
+    }
     if (!best) return null; const b = best as { x: number; y: number }, far = own && inside(own.ring, s.x, s.y) ? [cx, cy] : [s.x, s.y]; return { ...b, heading: (Math.atan2(far[0] - b.x, far[1] - b.y) * 180) / Math.PI };
   }
   /** Metres from a point to the walls of a place's building (0 inside), or to its point. */

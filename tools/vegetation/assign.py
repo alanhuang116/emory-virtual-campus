@@ -63,7 +63,7 @@ S = {s: i for i, s in enumerate(SP)}; slim = np.log(np.clip(r / h, 0.05, 1.2) / 
 SHAPE = {'pine': (-.45, .45), 'tulip': (-.25, .5), 'cedar': (-.1, .45), 'sweetgum': (0, .5), 'white_oak': (.45, .6), 'willow_oak': (.4, .6), 'beech': (.35, .6), 'red_maple': (.2, .6), 'magnolia': (.4, .55), 'holly': (.15, .5), 'dogwood': (.85, .6), 'cherry': (.8, .6), 'crape': (.6, .6)}
 for s, (m, w) in SHAPE.items(): P[:, S[s]] *= np.exp(-0.5 * np.clip((slim - m - np.where(wood, -.25, 0)) / w, -2.6, 2.6) ** 2)
 # pines carry high crowns, magnolias, hollies and cedars are green to the ground
-seen = np.where(st == 4, .35, base); P[:, S['pine']] *= np.exp(np.clip((seen - .42) * 3.5, -1.1, .7)); P[:, [S['magnolia'], S['holly'], S['cedar']]] *= np.where(st == 4, 1, np.exp(np.clip((.33 - seen) * 7, -2.2, .7)))[:, None]
+seen = np.where(st == 4, .35, base); P[:, S['pine']] *= np.exp(np.clip((seen - .42) * 3.5, -1.1, .7)); P[:, [S['magnolia'], S['holly'], S['cedar']]] *= np.where(st == 4, 1, np.exp(np.clip((.33 - seen) * 7, -2.2, .7) - np.clip((seen - .42) * 14, 0, 6)))[:, None]  # with a crown that starts higher than that they would look like balls on a stick
 P *= np.where(EVERGREEN[None], np.exp(np.clip((ev - np.where(st == 4, ev, .16)) * 3.2, -.6, 2.2))[:, None], 1)
 stand = noise(x, z, 95, 1) * .6 + noise(x, z, 38, 2) * .4; P[:, S['pine']] *= np.where(wood, np.exp((stand - .5) * 7), 1); P[:, [S['tulip'], S['beech']]] *= np.where(wood, np.exp(low * 1.6), 1)[:, None]
 # limits of growth
@@ -85,7 +85,8 @@ for m in M:
     t = ok & (c < cost); model[t] = i; cost[t] = c[t]
 sx = r / np.array([m['rc'] for m in kit['models']])[model]; sy = h / np.array([m['H'] for m in kit['models']])[model]
 # free height over walks and streets, and room for the mower on lawns; evergreens that are green to the ground keep their skirts where nobody walks
-SF = world['surface']; sf = np.frombuffer(gzip.open(os.path.join(A, *SF['file'].split('/'))).read(), np.uint8).reshape(SF['rows'], SF['cols'])
+SF = world['surface']; live, next_ = os.path.join(A, *SF['file'].split('/')), os.path.join(ROOT, '.cache', 'ground', 'stage', *SF['file'].split('/'))  # a ground that is ready but not yet published counts already
+sf = np.frombuffer(gzip.open(next_ if os.path.exists(next_) and os.path.getmtime(next_) > os.path.getmtime(live) else live).read(), np.uint8).reshape(SF['rows'], SF['cols'])
 def code(px, pz): c, w = np.floor((px - SF['x0']) / SF['res']).astype(int), np.floor((SF['y1'] + pz) / SF['res']).astype(int); ok = (c >= 0) & (w >= 0) & (c < SF['cols']) & (w < SF['rows']); return np.where(ok, sf[w.clip(0, SF['rows'] - 1), c.clip(0, SF['cols'] - 1)], 0)
 walk, road = np.zeros(N, bool), np.zeros(N, bool); near = np.nonzero(st != 4)[0]; low_green = np.isin(pick, [S['magnolia'], S['holly'], S['cedar']])[near]
 for k in range(28): a, f = k * 2.39996, np.sqrt((k + .5) / 28); q = code(x[near] + np.cos(a) * r[near] * f, z[near] + np.sin(a) * r[near] * f); use = ~low_green | (f < .62); walk[near] |= use & np.isin(q, [1, 2, 7, 8, 12, 19]); road[near] |= use & (q == 3)
@@ -108,6 +109,15 @@ for a, c in NO_TREE: gone |= CO & (np.hypot(x - a, z - c) < 1.6)
 for need, who in ((1.4, pick == S['crape']), (.9, True), (.55, True)):  # several stems need more room; first a comfortable place, then a narrow one
     d, (ri, ci) = distance_transform_edt(room < need, return_indices=True); d = d[row, col] * SF['res']; t = CO & ~gone & who & (room[row, col] < need) & (d <= lim) & (dx == 0) & (dz == 0)
     dx[t] = ((ci[row, col] + .5) * SF['res'] + SF['x0'] - x)[t]; dz[t] = ((ri[row, col] + .5) * SF['res'] - SF['y1'] - z)[t]
+stands = lambda: CO & ~gone & hard[row, col] & (dx == 0) & (dz == 0); made = np.min(np.hypot(x[:, None] - old[:, 0], z[:, None] - old[:, 1]), 1) < 1.2 if len(old) else np.zeros(N, bool); made &= sf[row, col] == 4  # an opening in the paving waits for it
+E = json.load(open(os.path.join(ROOT, 'tools', 'vegetation', 'edits.json'), encoding='utf8')); known = np.zeros(N, bool)  # what is corrected by hand stays
+for k in ('move', 'make', 'lift', 'crown'):
+    for e in E.get(k, []): known |= np.hypot(x + dx - e[0], z + dz - e[1]) < 3
+d, (ri, ci) = distance_transform_edt(room < .55, return_indices=True); d = d[row, col] * SF['res']; t = stands() & ~made & ~known & (d <= np.maximum(4.0, .9 * r)); dx[t] = ((ci[row, col] + .5) * SF['res'] + SF['x0'] - x)[t]; dz[t] = ((ri[row, col] + .5) * SF['res'] - SF['y1'] - z)[t]
+import rasterio  # near infrared against red: leaves or none
+with rasterio.open(os.path.join(ROOT, '.cache', 'geo', 'naip_reg.tif')) as im: red, _, _, nir = im.read().astype(np.float32); leafy = (nir - red > .08 * (nir + red)).astype(np.float32)
+for i in np.flatnonzero(stands() & ~made & ~known):
+    u, v = (z[i] + 960) / .3, (x[i] + 620) / .3; k = int(min(r[i], 3) * .8 / .3); q = leafy[max(int(u) - k, 0):int(u) + k + 1, max(int(v) - k, 0):int(v) + k + 1]; gone[i] = q.mean() < .33
 pit = CO & ~gone & hard[row, col] & (dx == 0) & (dz == 0)
 # A crown over a street does not mean a trunk in it: that stands behind the kerb. If there is no place for it within reach of the crown, the echo came from a neighbour.
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'ground')); from ribbon import ribbon

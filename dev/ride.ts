@@ -1,6 +1,6 @@
 // The player's body, the bicycle, the disc and the shuttle, to be tried by hand, looked at frame by frame, and measured.
 //   ?world=lab (default: a course with known slopes, stairs, walls)   ?world=campus&skip=vegetation,…   &quality=medium &hour=15 &x= &z= &yaw= &avatar=
-// In the page: __test('player') runs the measurements of ride-tests.ts; __sheet(columns, rows, everyFrames, script) films a script into one picture.
+// In the page: __test('player') runs the measurements of ride-tests.ts (edges, posts, player, bike, kerbs, disc, frisbee, rough), __test('shuttle') both bus lines on the real streets (also people, traffic, roam, tops); __sheet(columns, rows, everyFrames, script) films a script into one picture.
 import * as THREE from 'three';
 import { AvatarLibrary } from '../src/characters/avatars.ts';
 import { Engine } from '../src/core/engine.ts';
@@ -19,6 +19,7 @@ import { loadLibrary } from '../src/world/props/library.ts';
 import { makeBicycle, makeDisc, makeShuttle } from '../src/world/props/rides.ts';
 import { BOXES, Folk, labHeight, labWorld, LANE, plain, POSTS, RACK, wireProps, type Line } from './ride-lab.ts';
 import * as tests from './ride-tests.ts';
+import type { Real } from './ride-world.ts';
 
 const q = new URLSearchParams(location.search), n = (k: string, d: number): number => (q.has(k) ? Number(q.get(k)) : d), host = document.getElementById('app')!, tier = (q.get('quality') as QualityTier) ?? 'medium', campus = q.get('world') === 'campus';
 const std = (color: number, roughness = 0.85): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness });
@@ -70,5 +71,8 @@ function sheet(cols: number, rows: number, every: number, script: Line[], o: { c
   keys(''); document.body.append(out);
 }
 const clear = (): void => { document.getElementById('sheet')?.remove(); engine.start(); };
-async function test(part = 'all'): Promise<tests.Results> { const out: tests.Results = {}; for (const [k, f] of Object.entries(tests)) if (typeof f === 'function' && (part === 'all' || part === k)) out[k] = await (f as (a?: unknown) => unknown)(); return out; }
+/** The real campus without its pictures, whichever world the page shows: `shuttle` drives both lines from end to end, the others are for whoever asks for them by name. */
+let whole: Promise<Real> | null = null; const real = (): Promise<Real> => (whole ??= import('./ride-world.ts').then((m) => m.makeWorld(engine.assets))), streets = async (part: string): Promise<unknown> => (await import('./ride-road.ts')).shuttle({ ...(await real()), bytes: await engine.assets.bytes('play/shuttle.bin') }, part);
+const campusTests: Record<string, () => Promise<unknown>> = { shuttle: () => streets('line'), people: () => streets('people'), traffic: () => streets('traffic'), roam: async () => (await import('./ride-ways.ts')).roam(await real(), '', 'run', '40'), tops: async () => (await import('./ride-real.ts')).tops(await real()) };
+async function test(part = 'all'): Promise<tests.Results> { const out: tests.Results = {}; for (const [k, f] of Object.entries(tests)) if (typeof f === 'function' && (part === 'all' || part === k)) out[k] = await (f as (a?: unknown) => unknown)(); for (const [k, f] of Object.entries(campusTests)) if (part === k || (part === 'all' && k === 'shuttle')) out[k] = await f(); return out; }
 Object.assign(window, { __bike: bike, __frisbee: frisbee, __shuttle: shuttle, __folk: folk, __props: props, __campus: c, __engine: engine, __player: player, __input: input, __sheet: sheet, __clear: clear, __keys: keys, __test: test, __lane: LANE, THREE }); engine.start(); let warm = 0; engine.onFrame(() => { if (++warm === 20) (window as unknown as { __ready: boolean }).__ready = true; });

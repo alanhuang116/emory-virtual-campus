@@ -87,7 +87,15 @@ class Room:
 
     def plant(s, x, y, h=1.1):
         s.cyl(x, y, 0, .35, .16, mat('pot', (.5, .47, .42)), .2)
-        for _ in range(26): a, r = R.uniform(0, 6.3), R.uniform(.02, .32); z = float(R.uniform(.4, h)); s.box(x + r * np.cos(a) - .07, x + r * np.cos(a) + .07, y + r * np.sin(a) - .02, y + r * np.sin(a) + .02, z, z + .16, mat('leaf', (.05, .13, .04), .6), rot=float(np.degrees(a)))
+        for _ in range(26): R.uniform(0, 6.3), R.uniform(.02, .32), R.uniform(.4, h)   # keeps the row of random numbers, and with it everything else in the room
+        q = np.random.default_rng(int(x * 100)); V, F = [], []
+        for k in range(6):   # stems that lean outwards, with long pointed leaves that hang over
+            a0, lean, top = k * 1.05 + float(q.uniform(-.3, .3)), float(q.uniform(.05, .20)) * (.6 + .4 * h), h * float(q.uniform(.78, 1.0)); s.cyl(x + .03 * np.cos(a0), y + .03 * np.sin(a0), .3, .3 + (top - .3) * .5, .008, mat('stem', (.13, .09, .05), .7))
+            for i in range(int(9 + 7 * h)):
+                t = float(q.uniform(.22, 1)); a = i * 2.4 + float(q.uniform(-.4, .4)); up = float(q.uniform(-.25, .55)) + .5 * (t > .92); n = float(q.uniform(.15, .25)); w = n * float(q.uniform(.17, .23)); o = np.array([x + lean * t * t * np.cos(a0), y + lean * t * t * np.sin(a0), .3 + (top - .3) * t]); d = np.array([np.cos(a), np.sin(a), 0]); c = np.array([-np.sin(a), np.cos(a), float(q.uniform(-.5, .5))]); b = len(V)
+                for u, v in ((.12, .12), (.3, .75), (.5, 1), (.7, .85), (.87, .45), (1.02, .03)): m = o + d * n * u * np.cos(up) + np.array([0, 0, n * (u * np.sin(up) - .45 * u * u)]); V += [tuple(m - c * w * v), tuple(m + np.array([0, 0, -.12 * w * v])), tuple(m + c * w * v)]
+                F += [(b + e * 3 + g, b + e * 3 + g + 1, b + e * 3 + g + 4, b + e * 3 + g + 3) for e in range(5) for g in range(2)]
+        me = bpy.data.meshes.new('plant'); me.from_pydata([tuple(float(c) for c in v) for v in V], [], F); o = bpy.data.objects.new('plant', me); bpy.context.scene.collection.objects.link(o); me.materials.append(mat('leaf', (.075, .17, .05), .45))
 
     def lamp(s, x, y, z, colour=(1.0, .72, .42), power=14.0, r=.14):
         s.cyl(x, y, z, z + .22, r, mat('shade', colour, .8, power), r * .7); s.cyl(x, y, z - .28, z, .015, mat('leg', (.1, .1, .11), .5)); s.cyl(x, y, z - .3, z - .28, .09, mat('leg', (.1, .1, .11), .5))
@@ -160,7 +168,9 @@ def hall():
     for j in range(3):
         for x in (2.5, 7.5): r.cyl(x, 2.4 + j * 3.4, 4.2, 4.8, .34, mat('lantern', (1, .76, .45), .8, 16.0), .3); r.cyl(x, 2.4 + j * 3.4, 4.8, 7, .02, mat('leg', (.1, .1, .11), .5))
         r.box(0, 10, 2.2 + j * 3.4, 2.5 + j * 3.4, 6.5, 7.0, mat('beam', (.14, .08, .045), .5))
-    r.box(3.6, 6.4, 11.0, 11.8, 0, .5, mat('step', (.45, .42, .36), .5)); r.box(4.2, 5.8, 11.5, 11.9, .5, 1.5, w); r.box(4.94, 5.06, 11.9, 11.97, 2.6, 5.0, w); r.box(4.4, 5.6, 11.9, 11.97, 4.1, 4.22, w); return r
+    r.box(3.6, 6.4, 11.0, 11.8, 0, .5, mat('step', (.45, .42, .36), .5)); r.box(4.2, 5.8, 11.5, 11.9, .5, 1.5, w); P = mat('panel', (.27, .15, .075), .5)   # a wooden back wall, no cross: law school and student centre use this picture too
+    for k in range(6): r.box(3.0 + k * .67, 3.65 + k * .67, 11.93, 11.98, .5, 4.4, P)
+    return r
 def lounge():
     r = Room(6.4, 2.9, 6.0, wall=(.66, .60, .48), floor=(.16, .10, .07), back=(.26, .30, .26)); r.sofa(1.0, 2.6, 2.2, c=(.30, .27, .22)); r.sofa(3.8, 2.6, 1.6, c=(.10, .15, .20)); r.box(1.6, 3.2, 1.4, 2.0, .36, .42, mat('ct', WOOD, .3)); r.box(1.75, 3.05, 1.5, 1.9, 0, .36, mat('ct', WOOD, .3)); r.shelf(.3, 2.4, 5.65, 5.98, 2.1, 5, WOOD, 'x', .8, 1.2); r.board(3.0, 4.8, 1.1, 2.1, (.03, .035, .045)); r.door(5.2); r.lamp(3.5, 3.4, 1.35, power=26, r=.2); r.lamp(.6, 3.3, 1.35, power=26, r=.2); r.plant(5.9, 1.0, 1.7)
     for x in (1.6, 3.2, 4.8):

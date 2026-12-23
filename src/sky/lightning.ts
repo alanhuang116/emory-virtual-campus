@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { EM_LENS, EM_SHARED } from '../render/globals.ts';
 
 /** Lightning: when and where it strikes, how bright it is at this moment, and the channel itself when it reaches the ground in view. */
 const SEGMENTS = 230;
@@ -17,7 +18,7 @@ export class Lightning {
     g.setAttribute('position', this.pos); g.setAttribute('uv', this.uv); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     const m = new THREE.RawShaderMaterial({
       name: 'lightning', glslVersion: THREE.GLSL3, uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor,
-      vertexShader: 'in vec3 position; in vec2 uv; uniform mat4 modelViewMatrix, projectionMatrix; out vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+      vertexShader: `precision highp float; precision highp int; in vec3 position; in vec2 uv; out vec2 vUv;\n${EM_SHARED}${EM_LENS}void main() { vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }`,
       fragmentShader: 'precision highp float; in vec2 vUv; uniform float uGain; uniform vec3 uTint; out vec4 outColor; void main() { float x = abs( vUv.x ); outColor = vec4( uTint * uGain * vUv.y * ( smoothstep( 0.42, 0.1, x ) + 0.05 * smoothstep( 1.0, 0.0, x ) ), 0.0 ); }',
     });
     this.bolt = new THREE.Mesh(g, m); this.bolt.name = 'lightning-bolt'; this.bolt.frustumCulled = false; this.bolt.visible = false; this.bolt.renderOrder = 1002;

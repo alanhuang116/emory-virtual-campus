@@ -6,11 +6,11 @@ import type { Play } from '../play/contracts.ts';
  *
  * Mounting:
  * ```ts
- * const ui = new UISystem(host); ui.mount(document.body);            // the loading wall appears at once, before any system exists
+ * const ui = new UISystem(host); ui.mount(document.body);            // the start page appears at once, before any system exists
  * assets.onProgress((done, total) => ui.setProgress(done, total));
  * await ui.init(engine.ctx);                                          // host.play = …; engine.add(ui)
  * // … init the other systems, build the world, start the slow camera flight …
- * ui.ready();                                                         // the wall sinks, the campus fills the screen, the start page is live
+ * ui.ready();                                                         // the living campus is behind the page, and whoever is inside its picture already goes on walking there
  * input.onAction((a) => ui.action(a)); input.onLockLost(() => ui.lockLost());
  * events.on('ui:mode', ({ mode }) => { input.setEnabled(mode === 'play'); if (mode === 'play') input.lock(); else input.unlock(); });
  * ```
@@ -28,7 +28,8 @@ export interface UIHost {
   /** Hour, season, weather and the speed of time. The SkySystem itself fits. */
   sky: SkyControl;
 
-  quality: { readonly tier: QualityTier; set(tier: QualityTier | 'auto'): void };
+  /** `pictures`: the page starts again with the campus in pictures, and from there with any other choice on the living campus. */
+  quality: { readonly tier: QualityTier; set(tier: QualityTier | 'auto' | 'pictures'): void };
 
   /** PNG of the current view without the interface. */
   capture(): Promise<Blob>;
@@ -51,6 +52,12 @@ export interface UIHost {
     bell?(): void;
     /** Optional: the finger is on the prompt (hold to aim a throw). A tap still sends `use`. */
     touchUse?(on: boolean): void;
+    /** Optional, for thumbs: button held or let go; the finger that turned the view has left; factor between two fingers; keep walking (or running) without a finger. */
+    touchJump?(on: boolean): void; touchLookEnd?(): void; touchPinch?(k: number): void; touchLock?(on: boolean, sprint?: boolean): void; readonly going?: boolean;
+    /** What was touched last. */
+    readonly device?: 'mouse' | 'pad' | 'touch';
+    /** Shares of the picture's height that the panel of a conversation covers from above and from below (0…1): the face stands clear between them. 0, 0 when it closes. */
+    frame?(above: number, below: number): void;
   };
 
   /** Photo mode: a free camera that starts where the player looks. `fov` in degrees. */

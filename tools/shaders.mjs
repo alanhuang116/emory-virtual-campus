@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Which shader programs the game links, when, how long each takes and which calls make the page wait for them.
-//   node tools/shaders.mjs [--query "quality=medium"] [--all]
-// Reads the production build in .cache/dist_test (npx vite build --outDir .cache/dist_test), without the browser's shader cache.
+//   node tools/shaders.mjs [--query "quality=mini"] [--dist .cache/dist_test] [--all]
+// Reads a production build, without the browser's shader cache.
 import { preview } from 'vite'; import { chromium } from 'playwright-core'; import { resolve } from 'node:path';
 const arg = {}, argv = process.argv.slice(2); for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) { const n = argv[i + 1]; arg[argv[i].slice(2)] = n === undefined || n.startsWith('--') ? true : (i++, n); }
-const root = process.cwd(), server = await preview({ root, configFile: resolve(root, 'vite.config.ts'), logLevel: 'error', build: { outDir: '.cache/dist_test' }, preview: { port: 21000 + Math.floor(Math.random() * 9000) } }), base = server.resolvedUrls.local[0].replace(/\/$/, '');
+const root = process.cwd(), server = await preview({ root, configFile: resolve(root, 'vite.config.ts'), logLevel: 'error', build: { outDir: arg.dist ?? '.cache/dist_test' }, preview: { port: 21000 + Math.floor(Math.random() * 9000) } }), base = server.resolvedUrls.local[0].replace(/\/$/, '');
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'] }), page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
 await page.addInitScript(() => {
   const P = WebGL2RenderingContext.prototype, S = (window.__shaders = { list: [], wait: 0, waits: {} }), src = new WeakMap(), parts = new WeakMap(), info = new WeakMap(), COMPLETION = 0x91b1;

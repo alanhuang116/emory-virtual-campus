@@ -1,18 +1,21 @@
 import type { EnvironmentState, SurfaceType } from '../core/types.ts';
 import type { Ear } from './birds.ts';
+import { Pool, put } from './chains.ts';
 import { BRICKS_AT, type Forge, IDLE, type Loop, TICKS } from './forge.ts';
 import { clamp, ease } from './scene.ts';
 
 /** One endless loop with its own tone and strength. */
 class Turn {
-  private s: AudioBufferSourceNode; private f: BiquadFilterNode; private g: GainNode; private v = 0;
-  constructor(private ac: BaseAudioContext, b: AudioBuffer, out: AudioNode, at: number, hz = 8000, type: BiquadFilterType = 'lowpass') {
-    this.s = ac.createBufferSource(); this.f = ac.createBiquadFilter(); this.g = ac.createGain(); this.s.buffer = b; this.s.loop = true; this.f.type = type; this.f.Q.value = 0.3; this.f.frequency.value = hz; this.g.gain.value = 0; this.s.connect(this.f).connect(this.g).connect(out); this.s.start(0, at * b.duration);
-  }
+  private s: AudioBufferSourceNode | null = null; private f: BiquadFilterNode; private g: GainNode; private v = 0;
+  constructor(private ac: BaseAudioContext, b: AudioBuffer, out: AudioNode, at: number, hz = 8000, type: BiquadFilterType = 'lowpass') { this.f = ac.createBiquadFilter(); this.g = ac.createGain(); this.f.type = type; this.f.Q.value = 0.3; this.f.connect(this.g).connect(out); this.again(b, at, hz); }
+  /** From silence, `at` a part of the loop, with this tone. */
+  again(b: AudioBuffer, at: number, hz: number): void { const { ac } = this, t = ac.currentTime, s = (this.s = ac.createBufferSource()); this.v = 0; put(this.g.gain, 0, t); put(this.f.frequency, hz, t); s.buffer = b; s.loop = true; s.connect(this.f); s.start(0, at * b.duration); }
   set(gain: number, o: { rate?: number; hz?: number; tc?: number } = {}): void {
-    const t = this.ac.currentTime, tc = o.tc ?? 0.07; if (gain !== this.v) { this.v = gain; this.g.gain.setTargetAtTime(gain, t, tc); } if (o.rate) this.s.playbackRate.setTargetAtTime(o.rate, t, tc); if (o.hz) this.f.frequency.setTargetAtTime(o.hz, t, tc);
+    const t = this.ac.currentTime, tc = o.tc ?? 0.07; if (gain !== this.v) { this.v = gain; this.g.gain.setTargetAtTime(gain, t, tc); } if (o.rate) this.s?.playbackRate.setTargetAtTime(o.rate, t, tc); if (o.hz) this.f.frequency.setTargetAtTime(o.hz, t, tc);
   }
-  stop(): void { this.s.stop(); this.s.disconnect(); this.f.disconnect(); this.g.disconnect(); }
+  /** Silent, and ready for another one. */
+  rest(): void { this.s?.stop(); this.s?.disconnect(); this.s = null; }
+  stop(): void { this.rest(); this.f.disconnect(); this.g.disconnect(); }
 }
 
 /** How a tyre sounds on each ground: the rubber, the grit under it, soft things that give way, and what comes back at regular distances: `step` metres apart. */
@@ -25,7 +28,7 @@ const BASE = 1.05;
 
 /** The bicycle the visitor rides: tyres, joints of the pavement under one wheel and then the other, and the freewheel as soon as he stops pedalling. */
 export class Bicycle {
-  private on: { out: GainNode; hum: Turn; grit: Turn; soft: Turn; bricks: Turn; ticks: Turn[] } | null = null; private left = 1; private idle = 0; private v0 = 0; private push = 0;
+  private on: { out: GainNode; hum: Turn; grit: Turn; soft: Turn; bricks: Turn; ticks: Turn[]; knocks: Pool<GainNode> } | null = null; private left = 1; private idle = 0; private v0 = 0; private push = 0;
   constructor(private ac: BaseAudioContext, private out: AudioNode, private forge: Forge, private random: () => number) {}
 
   /** `pedalling` null: nobody told, so it is judged by the speed: without the feet it falls. */
@@ -39,10 +42,10 @@ export class Bicycle {
   }
   private start() {
     const { ac, forge: f, random: r } = this, out = ac.createGain(); out.connect(this.out); const t = (n: Loop, hz: number, type?: BiquadFilterType) => new Turn(ac, f.get(n), out, r(), hz, type); this.left = 1; this.v0 = 0; this.push = 1;
-    return (this.on = { out, hum: t('hum', 900), grit: t('grit', 1300, 'highpass'), soft: t('grass', 3000), bricks: t('bricks', 2500), ticks: [t('tick-1', 1500, 'highpass'), t('tick-2', 1500, 'highpass'), t('tick-3', 1500, 'highpass')] });
+    return (this.on = { out, hum: t('hum', 900), grit: t('grit', 1300, 'highpass'), soft: t('grass', 3000), bricks: t('bricks', 2500), ticks: [t('tick-1', 1500, 'highpass'), t('tick-2', 1500, 'highpass'), t('tick-3', 1500, 'highpass')], knocks: new Pool(ac, () => { const g = ac.createGain(); g.connect(out); return g; }, 2) });
   }
   private quiet(dt: number): void { const n = this.on!; for (const t of [n.hum, n.grit, n.soft, n.bricks, ...n.ticks]) t.set(0); if ((this.idle += dt) < 1.5) return; for (const t of [n.hum, n.grit, n.soft, n.bricks, ...n.ticks]) t.stop(); n.out.disconnect(); this.on = null; }
-  private knock(at: number, gain: number): void { const { ac } = this, s = ac.createBufferSource(), g = ac.createGain(); s.buffer = this.forge.get('knock'); s.playbackRate.value = 0.9 + 0.25 * this.random(); g.gain.value = gain * (0.8 + 0.4 * this.random()); s.connect(g).connect(this.on!.out); s.start(ac.currentTime + at); s.onended = () => g.disconnect(); }
+  private knock(at: number, gain: number): void { const { ac } = this, s = ac.createBufferSource(), b = this.forge.get('knock'), rate = 0.9 + 0.25 * this.random(), when = ac.currentTime + at, g = this.on!.knocks.take(when + b.duration / rate + 0.01); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain * (0.8 + 0.4 * this.random()); s.connect(g); s.start(when); }
 }
 
 /** What the street tells of a vehicle; `Traffic.list` of the props fits. */
@@ -53,21 +56,25 @@ const HEARD = 75;
 
 /** The three nearest cars, each with its own tyres, and the engine of a shuttle. */
 export class Street {
-  private voices = new Map<Vehicle, Voice>();
+  private voices = new Map<Vehicle, Voice>(); /** Of cars that have passed, for those that come next. */ private spare: Voice[] = [];
   constructor(private ac: BaseAudioContext, private out: AudioNode, private forge: Forge, private random: () => number) {}
   update(dt: number, l: readonly Vehicle[], e: Ear, env: EnvironmentState): void {
     const near: { c: Vehicle; d: number; g: number }[] = []; for (const c of l) { if (!c.on) continue; const d = Math.hypot(c.x - e.x, c.z - e.z, e.y > 12 ? e.y : 0); if (d < HEARD) near.push({ c, d, g: this.loud(c, d) }); } near.sort((a, b) => b.g - a.g); near.length = Math.min(near.length, 3);
-    for (const [c, v] of this.voices) if (!near.some((n) => n.c === c && n.g > 0.004)) { v.hum.stop(); v.motor?.stop(); v.pan.disconnect(); this.voices.delete(c); }
+    for (const [c, v] of this.voices) if (!near.some((n) => n.c === c && n.g > 0.004)) this.rest(c, v);
     for (const { c, d, g } of near) {
       if (g < 0.006 && !this.voices.has(c)) continue; const v = this.voices.get(c) ?? this.make(c, d), side = clamp((((c.x - e.x) * e.rx + (c.z - e.z) * e.rz) / (d + 3)) * 0.9, -0.9, 0.9), doppler = v.fresh ? 1 : clamp(1 - (d - v.d) / Math.max(dt, 0.02) / 343, 0.9, 1.1), t = this.ac.currentTime, far = Math.exp(-d / 55); v.d = d;
       v.hum.set(g * (1 + 0.5 * env.wetness), { hz: (700 + 2600 * far) * (1 + 0.7 * env.wetness), rate: (0.8 + 0.035 * c.v) * doppler, tc: 0.1 }); v.pan.pan.setTargetAtTime(side, t, v.fresh ? 0.001 : 0.1);
       if (v.motor) { const [rpm, load] = gears(c.v); v.motor.set((0.3 + 0.3 * load) * (9 / (9 + d)) * edge(d), { hz: 260 + 900 * far, rate: (rpm / IDLE) * doppler, tc: 0.18 }); } v.fresh = false;
     }
   }
-  clear(): void { for (const v of this.voices.values()) { v.hum.stop(); v.motor?.stop(); v.pan.disconnect(); } this.voices.clear(); }
+  clear(): void { for (const [c, v] of this.voices) this.rest(c, v); }
+  private rest(c: Vehicle, v: Voice): void { v.hum.rest(); v.motor?.rest(); this.voices.delete(c); this.spare.push(v); }
   /** The road under tyres: from walking pace on, twice the speed is about ten decibels. */
   private loud(c: Vehicle, d: number): number { return 1.5 * clamp(c.v / 11, 0, 1.5) ** 1.7 * (7 / (5 + d)) ** 1.1 * edge(d) + (c.k.name === 'bus' ? 0.05 * edge(d) : 0); }
-  private make(c: Vehicle, d: number): Voice { const { ac, forge, random: r } = this, pan = ac.createStereoPanner(); pan.connect(this.out); const v = { hum: new Turn(ac, forge.get('hum'), pan, r(), 1500), motor: c.k.name === 'bus' ? new Turn(ac, forge.get('diesel'), pan, r(), 500) : null, pan, d, fresh: true }; this.voices.set(c, v); return v; }
+  private make(c: Vehicle, d: number): Voice {
+    const { ac, forge, random: r } = this, bus = c.k.name === 'bus', i = this.spare.findIndex((v) => !!v.motor === bus), old = i < 0 ? null : this.spare.splice(i, 1)[0]; if (old) { old.hum.again(forge.get('hum'), r(), 1500); old.motor?.again(forge.get('diesel'), r(), 500); old.d = d; old.fresh = true; this.voices.set(c, old); return old; }
+    const pan = ac.createStereoPanner(); pan.connect(this.out); const v = { hum: new Turn(ac, forge.get('hum'), pan, r(), 1500), motor: bus ? new Turn(ac, forge.get('diesel'), pan, r(), 500) : null, pan, d, fresh: true }; this.voices.set(c, v); return v;
+  }
 }
 const edge = (d: number): number => 1 - ease(d, HEARD * 0.65, HEARD);
 /** Turns a minute and load of an automatic gearbox, by metres a second. */

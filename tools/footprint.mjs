@@ -1,0 +1,37 @@
+#!/usr/bin/env -S node --experimental-websocket
+// The memory a visitor's browser really needs for a finished build. Playwright and the developer tools keep a copy of everything that was downloaded; this tool
+// starts Chrome by itself, watches no network and so sees the true figures.
+//
+//   node --experimental-websocket tools/footprint.mjs [--dist .cache/release/dist] [--quality low] [--size 1280x720] [--seconds 20] [--query "&skip=crowd"] [--detail] [--heap] [--plain [page]] [--block "*.mp3*,*.woff2*"]   (--plain: any other page of the build, by default an empty picture, to know what the browser needs by itself; --heap: who holds the large blocks, in the page and in every worker)
+import { preview } from 'vite';
+import { summary } from './heapsum.mjs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+
+const arg = {}, argv = process.argv.slice(2); for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) { const n = argv[i + 1]; arg[argv[i].slice(2)] = n === undefined || n.startsWith('--') ? true : (i++, n); }
+const root = resolve(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..').replace(/%20/g, ' '), sleep = (ms) => new Promise((f) => setTimeout(f, ms));
+const chrome = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => p && existsSync(p)); if (!chrome) throw new Error('Chrome not found, set CHROME');
+const server = await preview({ root, configFile: resolve(root, 'vite.config.ts'), build: { outDir: resolve(root, arg.dist || 'dist') }, logLevel: 'error', preview: { port: 20000 + Math.floor(Math.random() * 30000) } }), base = server.resolvedUrls.local[0].replace(/\/$/, ''), home = mkdtempSync(join(tmpdir(), 'campus-chrome-'));
+const child = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--no-default-browser-check', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', `--window-size=${String(arg.size || '1280x720').replace('x', ',')}`, 'about:blank'], { stdio: 'ignore' });
+const end = async (code) => { child.kill(); await sleep(800); try { rmSync(home, { recursive: true, force: true }); } catch { /* Chrome lets go a little later */ } process.exit(code); };
+try {
+  const file = join(home, 'DevToolsActivePort'); for (let i = 0; i < 100 && !existsSync(file); i++) await sleep(100); await sleep(200); const [port, path] = readFileSync(file, 'utf8').trim().split('\n'), ws = new WebSocket(`ws://127.0.0.1:${port}${path.trim()}`); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  let id = 0; const open = new Map(), events = []; ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { const p = open.get(d.id); open.delete(d.id); d.error ? p[1](new Error(d.error.message)) : p[0](d.result); } else events.push(d); };
+  const send = (method, params = {}, sessionId) => new Promise((ok, no) => { open.set(++id, [ok, no]); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+  const { targetInfos } = await send('Target.getTargets'), page = targetInfos.find((t) => t.type === 'page'), { sessionId } = await send('Target.attachToTarget', { targetId: page.targetId, flatten: true }), run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 300)); return r.result.value; };
+  if (arg.block) { await send('Network.enable', { maxTotalBufferSize: 0, maxResourceBufferSize: 0 }, sessionId); await send('Network.setBlockedURLs', { urls: String(arg.block).split(',') }, sessionId); }
+  await send('Page.navigate', { url: arg.plain ? `${base}/${arg.plain === true ? 'icon.svg' : arg.plain}` : `${base}/index.html?test&quality=${arg.quality || 'low'}${arg.query || ''}` }, sessionId); const t0 = Date.now(); for (; !arg.plain; ) { await sleep(400); const s = await run('String(window.__ready ?? "")').catch(() => ''); if (s === 'true') break; if (s || Date.now() - t0 > 150e3) throw new Error(`not ready: ${s}`); }
+  const dump = async () => {
+    events.length = 0; await send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], excludedCategories: ['*'], memoryDumpConfig: { triggers: [] } } }); await send('Tracing.requestMemoryDump', { levelOfDetail: 'detailed' }); await send('Tracing.end'); for (let i = 0; i < 100 && !events.some((e) => e.method === 'Tracing.tracingComplete'); i++) await sleep(50);
+    const kind = new Map((await send('SystemInfo.getProcessInfo')).processInfo.map((p) => [p.id, p.type])), out = {}; for (const e of events.filter((e) => e.method === 'Tracing.dataCollected').flatMap((e) => e.params.value)) { if (e.ph !== 'v') continue; const k = kind.get(e.pid); if (k !== 'renderer' && k !== 'GPU') continue; const o = (out[`${k} ${e.pid}`] ??= { all: 0, part: {} }), d = e.args.dumps; if (d.process_totals) o.all = parseInt(d.process_totals.private_footprint_bytes ?? '0', 16); for (const [n, v] of Object.entries(d.allocators ?? {})) if (v.attrs?.size) o.part[n] = Math.max(o.part[n] ?? 0, parseInt(v.attrs.size.value, 16)); } return out;
+  };
+  const mb = (n) => (n / 1048576).toFixed(0).padStart(6), show = (title, d) => { for (const [k, o] of Object.entries(d)) { if (o.all < (arg.plain ? 1e7 : 9e7)) continue; const p = (n) => mb(o.part[n] ?? 0); console.log(`${title.padEnd(22)} ${k.split(' ')[0].padEnd(9)}${mb(o.all)} MB${k.startsWith('r') ? `   arrays${p('partition_alloc/partitions/array_buffer')}, buffers${p('partition_alloc/partitions/buffer')}, scripts${p('v8')} (workers${p('v8/workers')}), other${p('malloc')}` : ''}`); if (arg.detail) for (const [n, v] of Object.entries(o.part).filter(([n, v]) => v > 4e6 && n.split('/').length < 4).sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(mb(v), n); } };
+  console.log(`${arg.quality || 'low'}${arg.query || ''}, ${arg.dist || 'dist'}`); if (arg.plain) await sleep(2500); show('when ready', await dump()); await run('window.__ui?.begin()'); await sleep(Number(arg.seconds || 20) * 1000); show(`${arg.seconds || 20} s later`, await dump()); await send('HeapProfiler.collectGarbage', {}, sessionId).catch(() => {}); await sleep(1500); show('tidied up', await dump());
+  if (arg.heap) {
+    await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, sessionId); await sleep(500); const all = [[sessionId, 'the page'], ...events.filter((e) => e.method === 'Target.attachedToTarget').map((e) => [e.params.sessionId, `worker ${e.params.targetInfo.url.split('/').pop().slice(0, 40)}`])];
+    for (const [s, name] of all) { events.length = 0; await send('HeapProfiler.enable', {}, s); await send('HeapProfiler.takeHeapSnapshot', { reportProgress: false }, s); await sleep(200); summary(events.filter((e) => e.method === 'HeapProfiler.addHeapSnapshotChunk' && e.sessionId === s).map((e) => e.params.chunk).join(''), name, Number(arg.top || 30)); }
+  }
+} catch (e) { console.log('failed:', e.message ?? e); await end(1); }
+await end(0);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Text } from '../ui/host.ts';
+import { forest, type Forest } from '../world/vegetation/woods.ts';
 import type { Core } from './play.ts';
 
 type P2 = readonly [number, number];
@@ -23,7 +24,7 @@ const gap = (r: readonly P2[], x: number, y: number): number => { let d = 1e9; f
 
 /** Looks at a picture as the camera sees it and says what is in it, for the caption: how large each thing is, whether it is in the middle, and what stands in front. */
 export class PhotoEye {
-  subjects: Subject[] = []; private trees: { n: number; f: Float32Array; green: Uint8Array; base: Uint8Array } | null = null; private asked = false; private wood = new Uint32Array(0); private v = new THREE.Vector3(); private o = new THREE.Vector3(); private inv = new THREE.Matrix4();
+  subjects: Subject[] = []; private trees: Forest | null = null; private asked = false; private wood = new Uint32Array(0); private v = new THREE.Vector3(); private o = new THREE.Vector3(); private inv = new THREE.Matrix4();
   constructor(private core: Core) {}
   /** Outlines and heights from the map, sizes of the works from the props. */
   prepare(): void {
@@ -32,7 +33,7 @@ export class PhotoEye {
     for (const a of c.arts.values()) { const s = size.get(a.id); if (s) this.subjects.push({ id: a.id, name: a.title, ring: null, x: s.x, y: -s.z, r: Math.max(0.8, Math.min(3, s.height * 0.45)), base: 0, h: s.height, kind: 'thing' }); } for (const s of this.subjects) s.base = c.floor(s.x, -s.y);
   }
   /** The crowns, once somebody takes the camera out. */
-  async forest(): Promise<void> { if (this.asked) return; this.asked = true; try { const a = this.core.ctx.assets, w = await a.json<{ trees: { count: number; file: string } }>('world/world.json'), b = await a.bytes(w.trees.file), n = w.trees.count; this.trees = { n, f: new Float32Array(b, 0, n * 5), green: new Uint8Array(b, n * 20, n), base: new Uint8Array(b, n * 22, n) }; } catch (e) { console.warn('photos: no trees', e); } }
+  async forest(): Promise<void> { if (this.asked) return; this.asked = true; try { this.trees = await forest(this.core.ctx.assets, true); } catch (e) { console.warn('photos: no trees', e); } }
 
   /** What somebody would say this is a picture of, the most prominent first. A wall along the edge counts less than what stands in the middle, and nobody names a sliver between two trees. `frame`: width and height of the picture as parts of the view. */
   look(frame: { w: number; h: number } = { w: 1, h: 1 }): Seen[] {
@@ -40,7 +41,7 @@ export class PhotoEye {
     out.sort((a, b) => b.v - a.v); return out.filter((o) => o.v >= out[0].v * 0.12).map((o) => o.q);
   }
   /** The trees in front of the camera: a few thousand of a hundred thousand. */
-  private gather(): void { const t = this.trees; if (!t) return; const cam = this.core.ctx.camera; cam.updateMatrixWorld(); const p = this.o.setFromMatrixPosition(cam.matrixWorld), d = cam.getWorldDirection(this.v), l: number[] = [], { n, f } = t; for (let i = 0; i < n; i++) { const x = f[i] - p.x, z = f[n + i] - p.z, q = x * x + z * z; if (q < 170000 && x * d.x + z * d.z > -8) l.push(i); } this.wood = Uint32Array.from(l); }
+  private gather(): void { const t = this.trees; if (!t) return; const cam = this.core.ctx.camera; cam.updateMatrixWorld(); const p = this.o.setFromMatrixPosition(cam.matrixWorld), d = cam.getWorldDirection(this.v), l: number[] = [], { n } = t; for (let i = 0; i < n; i++) { const x = t.x[i] - p.x, z = t.z[i] - p.z, q = x * x + z * z; if (q < 170000 && x * d.x + z * d.z > -8) l.push(i); } this.wood = Uint32Array.from(l); }
   private measure(s: Subject, frame: { w: number; h: number }): Seen | null {
     const cam = this.core.ctx.camera; cam.updateMatrixWorld(); const m = this.inv.copy(cam.matrixWorld).invert(), at = this.o.setFromMatrixPosition(cam.matrixWorld), dist = Math.max(0.1, s.ring ? (within(s.ring, at.x, -at.z) ? 0 : gap(s.ring, at.x, -at.z)) : Math.hypot(s.x - at.x, -s.y - at.z)), ty = Math.tan((cam.getEffectiveFOV() * Math.PI) / 360), tx = ty * cam.aspect; if (dist > (s.kind === 'thing' ? 130 : 420)) return null;
     // The body in the camera's own frame; what lies behind the lens is cut away.
@@ -61,8 +62,8 @@ export class PhotoEye {
   }
   /** How much a ray is dimmed by the crowns it passes: thick in summer, twigs in winter. */
   private leaves(p: THREE.Vector3, d: THREE.Vector3, far: number): number {
-    const t = this.trees; if (!t || far < 2) return 0; const { n, f } = t, bare = { spring: 0.3, summer: 0.5, autumn: 0.34, winter: 0.05 }[this.core.ctx.env.season], l2 = d.x * d.x + d.z * d.z; let thick = 0;
-    for (let j = 0; j < this.wood.length && thick < 3; j++) { const i = this.wood[j], x = f[i] - p.x, z = f[n + i] - p.z, r = f[4 * n + i], a = (x * d.x + z * d.z) / l2; if (a < 0.5 || a > far + r) continue; const ex = x - d.x * a, ez = z - d.z * a; if (ex * ex + ez * ez > r * r) continue; const h = f[3 * n + i], b = t.base[i] / 255, c = f[2 * n + i] + (h * (1 + b)) / 2 - p.y, q = Math.max(0.5, (h * (1 - b)) / 2); // the crown as an egg: scale it to a ball
+    const t = this.trees; if (!t || far < 2) return 0; const bare = { spring: 0.3, summer: 0.5, autumn: 0.34, winter: 0.05 }[this.core.ctx.env.season], l2 = d.x * d.x + d.z * d.z; let thick = 0;
+    for (let j = 0; j < this.wood.length && thick < 3; j++) { const i = this.wood[j], x = t.x[i] - p.x, z = t.z[i] - p.z, r = t.r[i], a = (x * d.x + z * d.z) / l2; if (a < 0.5 || a > far + r) continue; const ex = x - d.x * a, ez = z - d.z * a; if (ex * ex + ez * ez > r * r) continue; const h = t.h[i], b = t.base[i] / 255, c = this.core.ctx.world.groundHeight(t.x[i], t.z[i]) + (t.lift.get(i) ?? 0) + (h * (1 + b)) / 2 - p.y, q = Math.max(0.5, (h * (1 - b)) / 2); // the crown as an egg: scale it to a ball
       const dx = d.x / r, dy = d.y / q, dz = d.z / r, ox = -x / r, oy = -c / q, oz = -z / r, A = dx * dx + dy * dy + dz * dz, B = ox * dx + oy * dy + oz * dz, C = ox * ox + oy * oy + oz * oz - 1, D = B * B - A * C; if (D <= 0) continue; const s = Math.sqrt(D), t0 = Math.max(0, (-B - s) / A), t1 = Math.min(far, (-B + s) / A); if (t1 > t0) thick += (t1 - t0) * (t.green[i] ? 0.55 : bare); }
     return 1 - Math.exp(-thick);
   }

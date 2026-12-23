@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/assets/ui/logo-white.png">
+  <img src="public/assets/ui/logo-ink.png" width="390" alt="Emory University, Department of Environmental Sciences, Emory College of Arts and Sciences">
+</picture>
+
 # Emory 虚拟校园
 
 **[进入校园](https://alanhuang116.github.io/emory-virtual-campus/)** · [English](README.md)
@@ -13,7 +18,7 @@
 | ![雨](docs/images/rain.jpg) | ![雪](docs/images/snow.jpg) |
 | ![夜晚](docs/images/night.jpg) | ![空中看校园](docs/images/aerial.jpg) |
 
-> 这是一个独立项目，不是 Emory 大学的官方网站，也未获得学校的认可或授权。安排参观时，请以官方网页为准，游戏里都附有链接。
+> 由 Emory 大学环境科学系（Emory Environmental Sciences）发布。这里的校园是一个模型，不是学校的官方地图或参观指南。安排参观时，请以官方网页为准，游戏里都附有链接。
 
 ## 可以做什么
 
@@ -30,7 +35,9 @@
 | 按键 | |
 |---|---|
 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 和鼠标 | 走动、转视角 |
-| <kbd>Shift</kbd> | 加速 |
+| <kbd>Shift</kbd>（按住） | 跑步，两秒后冲刺 |
+| <kbd>W</kbd> <kbd>W</kbd>（快按两下） | 一直跑 |
+| <kbd>C</kbd> | 慢慢散步 |
 | <kbd>空格</kbd> | 跳跃 |
 | <kbd>E</kbd> | 使用、坐下、交谈、阅读、上车 |
 | <kbd>V</kbd> | 切换第一人称和身后视角 |
@@ -43,11 +50,16 @@
 | <kbd>H</kbd> | 帮助 |
 | <kbd>Esc</kbd> | 菜单 |
 
-## 对电脑的要求
+## 对设备的要求
 
-支持 WebGL 2 的新版浏览器（Chrome、Edge、Firefox、Safari）和一台普通笔记本。游戏会自动选择画质，并随时根据帧率调整，尽量不出现卡顿。第一次打开需要先下载约 27 MB，其余内容边走边加载。
+有浏览器就行。手机、平板、Chromebook、新旧笔记本、游戏电脑都可以：页面会先测一下设备的速度，再选出能稳定每秒 60 帧、又最接近真实的画质。不用安装，也不用注册。
 
-开发用的是一台高性能电脑，每帧的工作量按集成显卡笔记本的能力限制。如果在你的电脑上不流畅，欢迎提交 issue 并注明电脑型号。
+* **打开就能看到校园。** 第一眼看到的 Quad 草坪是提前渲染好的，可以马上环顾四周；实景校园在后台准备好之后，会在同一个位置接上。
+* **走起来保持流畅。** 走动时，页面会在出现卡顿之前先调整画面的大小。你也可以在设置里自己选画质。
+* **设备没有 3D 图形功能，或者实在太慢时**，会进入“图片版校园”：在提前渲染好的全景画面里，一处一处地走。
+* **第一次打开需要先下载** @MINI@ 到 @FULL@ MB（取决于画质），其余内容边走边加载。之后再打开就不用下载，断网也能进入。
+
+测试过的浏览器有 Chrome、Edge、Firefox 和 Safari，最旧到 Safari 15.4、Firefox 94、Chrome 98；也在模拟的 iPhone、iPad 以及模拟的低配手机和笔记本上测过，但还没有在很多真实设备上试过。如果在你的设备上不流畅，欢迎提交 issue 并注明型号。
 
 ## 有多真实？
 
@@ -74,10 +86,10 @@ GitHub Pages 每月约允许 100 GB 流量，大约相当于 2,000 次首次访�
 * 地图数据 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。由它生成的文件以同样的许可提供。
 * 地形、建筑高度和树木：美国地质调查局 3D 高程计划（公有领域）。
 * 航空照片：美国农业部 NAIP（公有领域）。
-* 人物：[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT），有修改。
+* 人物：[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT），有修改。走路和跑步的动作来自 24 位步行者和 31 位跑者的实测关节数据：Fukuchi、Fukuchi 与 Duarte，[步行](https://doi.org/10.6084/m9.figshare.5722711)、[跑步](https://doi.org/10.6084/m9.figshare.4543435)，CC BY 4.0。
 * 贴图、声音、音乐和字体：逐项列在 [docs/credits](docs/credits)，均为 CC0、公有领域、CC BY 或 SIL 开放字体许可。
 * Emory 的照片只用于测量和对照，游戏和本仓库都不包含这些照片。
 
-Emory University 的名称、建筑名称和标志归 Emory University 所有。这里没有使用校徽、校印和文字标志。
+Emory University 的名称、建筑名称和标志归 Emory University 所有。环境科学系的标志经该系同意后在此使用，不属于本仓库任何许可的范围。
 
 程序代码的许可还没有选定。在此之前保留所有权利：可以阅读和运行，复用前请先联系作者。

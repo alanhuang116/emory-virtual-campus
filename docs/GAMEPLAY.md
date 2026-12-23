@@ -30,7 +30,7 @@ All of it belongs to the interface (`src/ui`), fed by `UIHost.play: Play`. Setti
 | **Talk** | lower third: name, line, up to four answers with keys 1 to 4 (also mouse, pad, touch). The camera moves gently; walking away ends it. |
 | **Key hints of an activity** | bicycle: `Shift` faster, `Space` hop, `B` bell, `E` get off. Shown for the first ten seconds of a ride, then only with `H`. |
 
-Keys: `WASD`/arrows move, mouse looks, `Shift` sprint, `Space` jump, `C` walk slowly, `E` use, `V` first person, `M` map, `G` stop the route or the ride, `N` names,
+Keys: `WASD`/arrows walk (1.95 m/s), mouse looks, `Shift` run (4.2 m/s, after two seconds growing to 6.2), `W` twice quickly keep running, `C` stroll (1.3 m/s), `Space` jump, `E` use, `V` first person, `M` map, `G` stop the route or the ride, `N` names,
 `Z` round-map range, `Q` gestures, `B` bell, `T` time and weather, `P` photo, `H` help, `Esc` menu, `1` to `4` answers. Everything also with gamepad and touch.
 
 **Big map** (`M`): search, filters for places, food, bicycles, shuttle stops, art, step-free ways; for every place *Show me the way* and *Go there now*. Places the visitor has been to carry a small tick, nothing more.

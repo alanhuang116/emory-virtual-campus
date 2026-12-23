@@ -1,8 +1,11 @@
 // Measurements for dev/ride.html and for node: every line of the result is a number somebody can disagree with.
 import * as THREE from 'three';
-import { RADIUS } from '../src/player/motor.ts';
+import type { WorldQuery } from '../src/core/types.ts';
+import { Motor, RADIUS, SPEED, TICK } from '../src/player/motor.ts';
+import { Cycle, type Ride } from '../src/player/cycle.ts';
 import { Disc, Flight, pace, throwing, wing, type Throw } from '../src/player/disc.ts';
-import { BOXES, Lab, LANE, LEDGES, POSTS, RACK, labHeight, labWorld, type Line } from './ride-lab.ts';
+import { World } from '../src/world/query.ts';
+import { BOXES, Lab, LANE, LEDGES, phone, POSTS, RACK, labHeight, labWorld, type Line } from './ride-lab.ts';
 
 export type Results = Record<string, unknown>;
 const f = (v: number, n = 3): number => +v.toFixed(n), D = Math.PI / 180;
@@ -22,15 +25,16 @@ class Honest {
   get report(): Results { return { inWall: f(this.wall, 4), feetOver: f(this.float, 4), feetUnder: f(this.sink, 4), lensToSurface: f(this.cam, 3), closest: this.worst, framesBehindWall: this.seen, frames: this.frames }; }
 }
 
-/** The same keys at different frame rates must lead to the same place. */
-function rates(l: Lab): Results {
-  const out: Results = {}, course: [string, number, number, number, number, Line[]][] = [
+type Course = [string, number, number, number, number, Line[]];
+const RUNS: Course[] = [
     ['run, turn, sprint, stop', LANE.open + 20, 0, 0, 8, [{ at: 0, keys: W }, { at: 1.5, keys: `${W} ${R}` }, { at: 2.5, keys: `${W} ${SH}` }, { at: 4.5, keys: `${A} ${SH}` }, { at: 5.5, keys: S }, { at: 6.5, keys: '' }]],
     ['jumps', LANE.open + 20, -20, 0, 6, [{ at: 0, keys: W }, { at: 1, act: 'jump', keys: `${W} Space` }, { at: 2.5, keys: W, act: 'jump' }, { at: 4, keys: `${W} ${SH} Space`, act: 'jump' }]],
     ['stairs over', LANE.stairs, -3, 0, 7, [{ at: 0, keys: W }]], ['stairs sprint', LANE.stairs, -3, 0, 5, [{ at: 0, keys: `${W} ${SH}` }]],
     ['wall and corner', LANE.flat, -10, 0, 7, [{ at: 0, keys: `${W} ${SH}` }, { at: 2.5, keys: `${W} ${R}` }]], ['between trees', LANE.trees - 1.1, 0, 0, 8, [{ at: 0, keys: `${W}` }]], ['ledge 0.9', LANE.ledges + 10, -8, 0, 4, [{ at: 0, keys: W }, { at: 0.5, act: 'jump', keys: W }]],
-  ];
-  for (const [name, x, z, h, sec, script] of course) {
+];
+/** The same keys at different frame rates must lead to the same place. */
+function rates(l: Lab): Results {
+  const out: Results = {}; for (const [name, x, z, h, sec, script] of RUNS) {
     const ends: THREE.Vector3[] = [], rows: string[] = []; for (const fps of [20, 30, 60, 120, 144]) { l.start(x, z, h); l.play(sec, fps, script); ends.push(l.player.motor.pos.clone()); rows.push(`${fps}: ${l.player.motor.pos.toArray().map((v) => v.toFixed(3)).join(' ')}`); }
     out[name] = { spread: f(Math.max(...ends.map((e) => e.distanceTo(ends[2]))), 5), end: rows[2] };
   }
@@ -40,17 +44,26 @@ function rates(l: Lab): Results {
 function movement(l: Lab): Results {
   const out: Results = {}, m = l.player.motor, h = new Honest(l), see = (): void => h.look();
   // start and stop
-  const curve = (keys: string): Results => { l.start(LANE.open + 60, 40, 90); const v: number[] = []; let t90 = 0, x0 = 0, xs = 0, ts = 0; const run = keys.includes(SH) ? 6.2 : 3.6; l.play(5, 60, [{ at: 0, keys }, { at: 3, keys: '' }], ({ t }) => { const s = m.speed; v.push(s); if (!t90 && s > run * 0.9 * 0.97) t90 = t; if (Math.abs(t - 3) < 1e-6) x0 = m.pos.x; if (t > 3 && s === 0 && !ts) { ts = t - 3; xs = m.pos.x - x0; } }); return { top: f(Math.max(...v), 2), secondsTo90: f(t90, 2), stopSeconds: f(ts, 2), stopMetres: f(xs, 2) }; };
-  out.run = curve(W); out.sprint = curve(`${W} ${SH}`);
-  // turning about: seconds to run the other way, and the widest excursion
-  l.start(LANE.open + 60, 40, 0); let back = 0, over = 0; const z0 = { v: 0 }; l.play(4, 60, [{ at: 0, keys: `${W} ${SH}` }, { at: 2, keys: `${S} ${SH}` }], ({ t }) => { if (Math.abs(t - 2) < 1e-6) z0.v = m.pos.z; if (t > 2) { over = Math.max(over, z0.v - m.pos.z); if (!back && m.vel.z > 5) back = t - 2; } }); out.turnBack = { seconds: f(back, 2), overshoot: f(over, 2) };
-  // a circle at a sprint: the radius the feet need
-  l.start(LANE.open + 60, 60, 0); const yaw0 = l.player.yaw; let minR = 99, last = NaN; l.play(4, 60, [{ at: 0, keys: `${W} ${SH}` }], ({ t, dt }) => { if (t > 1.5) l.player.yaw = yaw0 + (t - 1.5) * 1.6; const a = Math.atan2(m.vel.x, -m.vel.z), r = m.speed / Math.max(1e-6, Math.abs(Math.atan2(Math.sin(a - last), Math.cos(a - last))) / dt); if (t > 2.5) minR = Math.min(minR, r); last = a; }); out.sprintTurn = { radius: f(minR, 2), speed: f(m.speed, 2) };
+  /** Keys for so many seconds, then nothing: seconds to half, nine tenths and nearly all of the speed, and to a stand (a twentieth of it left, wholly). */
+  const curve = (keys: string, top: number, sec: number): Results => {
+    l.start(LANE.open + 60, 40, 90); const at: number[] = [0, 0, 0], x0 = { x: 0, v: 0 }; let xs = 0, ts = 0, nearly = 0, stop = 0; l.play(sec + 2, 60, [{ at: 0, keys }, { at: sec, keys: '' }], ({ t }) => { const s = m.speed; [0.5, 0.9, 0.95].forEach((q, i) => { if (!at[i] && s >= top * q) at[i] = t; }); if (Math.abs(t - sec) < 1e-6) { x0.x = m.pos.x; x0.v = s; stop = m.stop; } if (t > sec && !nearly && s < 0.05 * x0.v) nearly = t - sec; if (t > sec && s === 0 && !ts) { ts = t - sec; xs = m.pos.x - x0.x; } });
+    return { top: f(x0.v, 2), seconds: { half: f(at[0], 2), to90: f(at[1], 2), to95: f(at[2], 2) }, stop: { seconds: f(nearly, 2), wholly: f(ts, 2), metres: f(xs, 2), said: f(stop, 2) } };
+  };
+  out.walk = curve(W, SPEED.walk, 2); out.run = curve(`${W} ${SH}`, SPEED.run, 1.9); out.sprint = curve(`${W} ${SH}`, SPEED.sprint, 5);
+  { let t0 = 0, t1 = 0, jog = 0; l.start(LANE.open + 60, 40, 90); l.play(8, 60, [{ at: 0, keys: `${W} ${SH}` }, { at: 1.9, keys: W }], ({ t }) => { if (t > 1.9 && !t0 && m.speed < 2.1) t0 = t - 1.9; if (t > 1.9 && m.speed > 2.3 && m.speed < 3.6) jog += 1 / 60; }); l.start(LANE.open + 60, 40, 90); l.play(8, 60, [{ at: 0, keys: `${W} ${SH}` }, { at: 5, keys: W }], ({ t }) => { if (t > 5 && !t1 && m.speed < 2.1) t1 = t - 5; }); out.backToAWalk = { fromRun: f(t0, 2), ofItAJog: f(jog, 2), fromSprint: f(t1, 2) }; }
+  // turning about: seconds until he goes the other way as fast, how far he still went, and how far the body turned away from its way while he was fast
+  for (const [name, keys, opp, top, sec] of [['walk', W, S, SPEED.walk, 1.5], ['run', `${W} ${SH}`, `${S} ${SH}`, SPEED.run, 1.9]] as const) { l.start(LANE.open + 60, 40, 0); let back = 0, over = 0, odd = 0; const z0 = { v: 0 }; l.play(sec + 3, 60, [{ at: 0, keys }, { at: sec, keys: opp }], ({ t }) => { if (Math.abs(t - sec) < 1e-6) z0.v = m.pos.z; if (t > sec) { over = Math.max(over, z0.v - m.pos.z); if (!back && m.vel.z > 0.9 * top) back = t - sec; if (m.speed > 1.3) odd = Math.max(odd, Math.abs(Math.atan2(Math.sin(m.yaw - Math.atan2(m.vel.x, -m.vel.z)), Math.cos(m.yaw - Math.atan2(m.vel.x, -m.vel.z))))); } }); out[`turnBack ${name}`] = { seconds: f(back, 2), overshoot: f(over, 2), bodyOffItsWay: f((odd * 180) / Math.PI, 0) }; }
+  // a corner, the wish a right angle to the way at once; and the tightest circle, the wish always a right angle ahead: radius, speed in it, how far the body looks into the curve or out of it
+  for (const [name, keys, sec] of [['walk', W, 1.5], ['run', `${W} ${SH}`, 1.9], ['sprint', `${W} ${SH}`, 5]] as const) {
+    l.start(LANE.open + 60, 40, 0); let t90 = 0, slow = 99; l.play(sec + 2, 60, [{ at: 0, keys }], ({ t }) => { if (t > sec) { l.player.yaw = Math.PI / 2; slow = Math.min(slow, m.speed); if (!t90 && m.vel.x > 0.98 * m.speed) t90 = t - sec; } });
+    l.start(LANE.open + 60, 40, 0); let way = 0, round = 0, v = 0, n = 0, inward = 0, last = NaN; l.play(sec + 1.5, 60, [{ at: 0, keys }], ({ t, dt }) => { const a = Math.atan2(m.vel.x, -m.vel.z), d = Math.atan2(Math.sin(a - last), Math.cos(a - last)); if (t > sec) l.player.yaw = a + Math.PI / 2; if (t > sec + 0.5) { way += m.speed * dt; round += Math.abs(d); v += m.speed; inward += Math.atan2(Math.sin(m.yaw - a), Math.cos(m.yaw - a)); n++; } last = a; });
+    out[`curve ${name}`] = { cornerSeconds: f(t90, 2), slowest: f(slow, 2), radius: f(way / round, 2), speed: f(v / n, 2), bodyLooksIn: f(((inward / n) * 180) / Math.PI, 0) };
+  }
   // slopes
   for (const [k, g] of [['s10', 0.1], ['s20', 0.2], ['s35', 0.35]] as const) { l.start(LANE[k], -6, 0); let up = 0; l.play(7, 60, [{ at: 0, keys: W }], ({ t }) => { if (t > 4 && t < 4.02) up = m.speed; see(); }); l.start(LANE[k], -49, 180); let down = 0; l.play(5, 60, [{ at: 0, keys: W }], ({ t }) => { if (t > 4 && t < 4.02) down = m.speed; see(); }); out[`slope ${g * 100} %`] = { up: f(up, 2), down: f(down, 2) }; }
   l.start(LANE.bank, -6, 0); l.play(5, 60, [{ at: 0, keys: `${W} ${SH}` }], see); out['bank 125 %'] = { z: f(m.pos.z, 2), y: f(m.pos.y, 2), refused: m.pos.y < 1 };
   // stairs: speed, evenness of the drawn body and of the lens
-  const flow = (heading: number, z: number, keys: string): Results => { l.start(LANE.stairs, z, heading); const y: number[] = [], c: number[] = [], b: number[] = []; let v = 0, n = 0; l.play(keys.includes(SH) ? 1.55 : 2.6, 60, [{ at: 0, keys }], ({ t }) => { see(); if (t > 0.9 && Math.abs(m.grade) > 0.35) { v += m.speed; n++; y.push(m.pos.y); c.push(l.ctx.camera.position.y); b.push(l.player.figure!.object3D.position.y); } }); const acc = (q: number[]): number => { let s = 0; for (let i = 2; i < q.length; i++) s += ((q[i] - 2 * q[i - 1] + q[i - 2]) * 3600) ** 2; return Math.sqrt(s / Math.max(1, q.length - 2)); }; return { speed: f(v / Math.max(1, n), 2), frames: n, rmsVertical: { feet: f(acc(y), 1), body: f(acc(b), 1), lens: f(acc(c), 1) }, end: f(m.pos.y, 2) }; };
+  const flow = (heading: number, z: number, keys: string): Results => { l.start(LANE.stairs, z, heading); const y: number[] = [], c: number[] = [], b: number[] = []; let v = 0, n = 0; l.play(keys.includes(SH) ? 3.4 : 6.5, 60, [{ at: 0, keys }], ({ t }) => { see(); if (t > 0.9 && Math.abs(m.grade) > 0.35) { v += m.speed; n++; y.push(m.pos.y); c.push(l.ctx.camera.position.y); b.push(l.player.figure!.object3D.position.y); } }); const acc = (q: number[]): number => { let s = 0; for (let i = 2; i < q.length; i++) s += ((q[i] - 2 * q[i - 1] + q[i - 2]) * 3600) ** 2; return Math.sqrt(s / Math.max(1, q.length - 2)); }; return { speed: f(v / Math.max(1, n), 2), frames: n, rmsVertical: { feet: f(acc(y), 1), body: f(acc(b), 1), lens: f(acc(c), 1) }, end: f(m.pos.y, 2) }; };
   out.stairsUp = flow(0, -4, W); out.stairsDown = flow(180, -13, W); out.stairsUpSprint = flow(0, -4, `${W} ${SH}`);
   // jump: tapped and held, late and early keys
   const jump = (keys: string): Results => { l.start(LANE.flat, -8, 0); let top = 0; l.play(1.5, 120, [{ at: 0.2, keys, act: 'jump' }, { at: 0.26, keys }], () => { top = Math.max(top, m.pos.y); }); const a = l.log.find((e) => e.what === 'jump')?.t ?? NaN, b = l.log.find((e) => e.what === 'land'); return { height: f(top, 2), air: f((b?.t ?? NaN) - a, 2), impact: b?.v }; };
@@ -60,7 +73,9 @@ function movement(l: Lab): Results {
   l.start(LANE.ledges + 5, -8.6, 0); l.play(3, 60, [{ at: 0, keys: W }], see); out.walkIntoLedgeHalfMetre = { blocked: m.pos.y < 0.05, z: f(m.pos.z, 2) }; l.start(LANE.ledges, -8.6, 0); let low = 0; l.play(3, 60, [{ at: 0, keys: W }], () => { see(); low = Math.max(low, m.pos.y); }); out.walkOver30cm = f(low, 2);
   l.start(LANE.kerb, -20, 0); l.play(2.5, 60, [{ at: 0, keys: W }], see); out.benchStopsHim = { y: f(m.pos.y, 2), z: f(m.pos.z, 2) }; l.start(LANE.kerb, -5, 0); let lift = 0; l.play(3, 60, [{ at: 0, keys: W }], () => { see(); lift = Math.max(lift, m.pos.y); }); out.kerb = { up: f(lift, 2), events: l.log.length };
   l.start(LANE.trees, -28, 0); l.play(3, 60, [{ at: 0, keys: W }, { at: 0.1, act: 'jump', keys: W }], see); out.thinWall = { beyond: m.pos.z < -30.4, z: f(m.pos.z, 2), log: l.log.map((e) => e.what).join(' ') };
-  l.start(LANE.ledges + 20, -12, 0); m.place(LANE.ledges + 20, 1.5, -12, 0); l.play(2, 60, [{ at: 0, keys: W }], see); out.dropOneAndAHalf = l.log.map((e) => `${e.what} ${e.v}`).join(', ');
+  // off a height he could climb again he simply runs; over a deeper edge only a jump takes him
+  const off = (i: number, script: Line[]): Results => { l.start(LANE.ledges + i * 5, -12, 0); m.place(LANE.ledges + i * 5, LEDGES[i], -11, 0); l.play(2.4, 60, script, see); return { y: f(m.pos.y, 2), toEdge: f(m.pos.z + 14, 2), log: l.log.map((e) => `${e.what} ${e.v}`).join(', ') }; };
+  out.runOff90cm = off(2, [{ at: 0, keys: W }]); out.runAtEdgeOf150cm = off(4, [{ at: 0, keys: W }]); out.jumpOff150cm = off(4, [{ at: 0, keys: W }, { at: 0.6, act: 'jump', keys: W }]);
   // every obstacle at a sprint, for the honesty of walls, feet and lens
   for (const [x, z, a] of [[LANE.flat, -8, 20], [LANE.hall, -2, 0], [LANE.hall, -34, 175], [LANE.trees, 0, 4], [LANE.kerb + 3, -4, -10], [LANE.stairs + 1, -26, 185]]) for (const keys of [`${W} ${SH}`, `${W} ${R}`, `${W} ${A} ${SH}`]) { l.start(x, z, a); l.play(5, 60, [{ at: 0, keys }], () => { l.player.yaw += 0.004; see(); }); }
   out.honest = h.report; return out;
@@ -85,6 +100,29 @@ function manners(l: Lab): Results {
   l.start(LANE.open + 20, 0, 0); const way = [[0, -8], [8, -8], [8, -20], [-4, -26]].map(([x, z]) => new THREE.Vector3(LANE.open + 20 + x, 0, z)); l.player.autopilot = way.slice(); let done = 0, off = 0; l.play(40, 60, [], ({ t }) => { if (!done && !l.player.autopilot) done = t; let b = 99; const pts = [new THREE.Vector3(LANE.open + 20, 0, 0), ...way]; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], e = pts[i + 1], k = Math.min(1, Math.max(0, ((m.pos.x - a.x) * (e.x - a.x) + (m.pos.z - a.z) * (e.z - a.z)) / ((e.x - a.x) ** 2 + (e.z - a.z) ** 2))); b = Math.min(b, Math.hypot(m.pos.x - a.x - (e.x - a.x) * k, m.pos.z - a.z - (e.z - a.z) * k)); } off = Math.max(off, b); }); out.autopilot = { seconds: f(done, 1), metresOffPath: f(off, 2), toEnd: f(Math.hypot(m.pos.x - way[3].x, m.pos.z - way[3].z), 2) }; return out;
 }
 
+/** Made-up platforms two metres high and a wall: he brakes in time, stays near the edge, goes on along it, and never runs over it. */
+export function edges(): Results {
+  const line = (a: number): ((x: number, z: number) => number) => (x, z) => -x * Math.cos(a) - z * Math.sin(a), l = line(Math.PI / 4), r = line(-Math.PI / 4), out: Results = {}, ground = (inside: (x: number, z: number) => number, slope: number): WorldQuery => { const h = (x: number, z: number): number => (inside(x, z) >= 0 ? 2 + slope * x : 0); return { groundHeight: h, floorHeight: h, groundNormal: (_x: number, _z: number, o: THREE.Vector3) => o.set(0, 1, 0), surfaceAt: () => 'grass', raycast: () => null, resolveCapsule: () => false } as unknown as WorldQuery; };
+  const shapes: [string, (x: number, z: number) => number, number][] = [['straight', line(0), 0], ['rising to it', line(0), 0.1], ['falling to it', line(0), -0.25], ['corner', (x, z) => Math.min(l(x, z), r(x, z)), 0], ['notch', (x, z) => Math.max(l(x, z), r(x, z)), 0], ['round', (x, z) => 6 - Math.hypot(x + 6, z), 0], ['pond', (x, z) => Math.hypot(x - 4, z) - 4, 0]];
+  for (const [name, inside, slope] of shapes) { const w = ground(inside, slope); let over = 0, runs = 0, near = 9; const hard: number[] = [], along: number[] = [];
+    for (const speed of [SPEED.walk, SPEED.run, SPEED.sprint]) for (const deg of [-80, -55, -25, 0, 25, 55, 80]) for (let j = 0; j < 5; j++) { const m = new Motor(w), dx = Math.cos(deg * D), dz = Math.sin(deg * D), x = Math.abs(deg) < 70 ? -4 * dx - j * 0.07 : -0.8 - j * 0.07, z = Math.abs(deg) < 70 ? -4 * dz : -1.5 * dz; if (inside(x, z) < 0.35) continue; m.place(x, w.groundHeight(x, z), z, Math.atan2(dx, -dz)); m.vel.set(dx * speed, 0, dz * speed); runs++; let vx = m.vel.x, vz = m.vel.z, top = 0;
+      for (let t = 0; t < 270; t++) { m.step({ x: dx, z: dz, speed, face: null, high: false }); if (!m.grounded) { over++; break; } if (t > 3) top = Math.max(top, Math.hypot(m.vel.x - vx, m.vel.z - vz) / TICK); vx = m.vel.x; vz = m.vel.z; near = Math.min(near, inside(m.pos.x, m.pos.z)); } hard.push(top); if (name === 'straight' && Math.abs(deg) === 55 && speed > 2) along.push(m.speed / speed); }
+    hard.sort((a, b) => a - b); out[name] = { runs, over, nearest: f(near, 2), brakes: { median: f(hard[hard.length >> 1], 0), worst: f(hard[hard.length - 1], 0) }, ...(along.length ? { shareOfSpeedAlongAt55: f(Math.min(...along), 2) } : {}) }; }
+  const wall = { ...ground(() => 1, 0), resolveCapsule: (p: THREE.Vector3, rad: number) => { if (p.x <= -rad) return false; p.x = -rad; return true; } } as unknown as WorldQuery;
+  out.alongAWall = [20, 40, 60, 80].map((deg) => { const m = new Motor(wall), dx = Math.cos(deg * D), dz = Math.sin(deg * D); m.place(-1, 2, 0, Math.atan2(dx, -dz)); for (let t = 0; t < 270; t++) m.step({ x: dx, z: dz, speed: SPEED.run, face: null, high: false }); return { deg, share: f(m.speed / (SPEED.run * dz), 2) }; }); return out;
+}
+
+/** Trunks and posts against the plain formula: from inside one, grazing, along one axis, across the borders of the grid. */
+export function posts(): Results {
+  let seed = 7; const rnd = (): number => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff, w = new World({ height: () => 0, normal: (_x: number, _z: number, o: THREE.Vector3) => o.set(0, 1, 0) } as never), P: number[] = [], o = new THREE.Vector3(), d = new THREE.Vector3(), out: Results = {};
+  for (let i = 0; i < 900; i++) P.push((rnd() - 0.5) * 160, (rnd() - 0.5) * 160, 0.05 + rnd() * 0.55, -1, 1 + rnd() * 6); P.push(8, 8, 0.4, -1, 5, 16, 4, 0.4, -1, 5, -8, -4, 0.3, -1, 5, 0, 0, 0.5, -1, 5); w.addPosts(P); w.build(); // the last four on borders and corners of cells
+  const plain = (max: number): number => { let best = Infinity; const a = d.x * d.x + d.z * d.z; if (a < 1e-8) return best; for (let i = 0; i < P.length; i += 5) { const x = o.x - P[i], z = o.z - P[i + 1], b = x * d.x + z * d.z, c = x * x + z * z - P[i + 2] ** 2, q = b * b - a * c; if (c <= 0 || b >= 0 || q < 0) continue; const t = (-b - Math.sqrt(q)) / a, y = o.y + d.y * t; if (t < Math.min(max, best) && y >= P[i + 3] && y <= P[i + 4]) best = t; } return best; };
+  const kind = (name: string, n: number, max: number, set: () => void): void => { let hits = 0, wrong = 0; for (let i = 0; i < n; i++) { set(); const h = w.raycast(o, d, max), b = plain(max); if (h) hits++; if (h ? !(Math.abs(h.distance - b) < 1e-9) || h.surface !== 'wood' || h.normal.dot(d) > 1e-9 : b !== Infinity) wrong++; } out[name] = { rays: n, hits, wrong }; }, some = (): void => { o.set((rnd() - 0.5) * 170, 1.5, (rnd() - 0.5) * 170); }, any = (): void => { d.set(rnd() - 0.5, 0, rnd() - 0.5).normalize(); };
+  kind('anywhere', 12000, 40, () => { some(); d.set(rnd() - 0.5, (rnd() - 0.5) * 0.6, rnd() - 0.5).normalize(); }); kind('along x', 4000, 40, () => { some(); d.set(rnd() < 0.5 ? 1 : -1, 0, 0); }); kind('along z', 4000, 40, () => { some(); d.set(0, 0, rnd() < 0.5 ? 1 : -1); });
+  kind('from inside a post', 4000, 30, () => { const k = Math.floor(rnd() * 904) * 5, a = rnd() * 6.283, r = P[k + 2] * rnd() * 0.999; o.set(P[k] + Math.sin(a) * r, 0.5, P[k + 1] + Math.cos(a) * r); any(); }); kind('grazing', 4000, 40, () => { const k = Math.floor(rnd() * 904) * 5, a = rnd() * 6.283, side = P[k + 2] * (1 + (rnd() - 0.5) * 1e-4), back = 0.8 + rnd() * 25; d.set(Math.sin(a), 0, Math.cos(a)); o.set(P[k] - d.x * back + d.z * side, 0.5, P[k + 1] - d.z * back - d.x * side); });
+  const corner = (): void => { o.set(Math.round((rnd() - 0.5) * 20) * 8, 0.5, Math.round((rnd() - 0.5) * 20) * 8); }; kind('from a corner of the grid', 2000, 50, () => { corner(); any(); }); kind('through its corners', 2000, 50, () => { corner(); d.set(Math.sign(rnd() - 0.5), 0, Math.sign(rnd() - 0.5)).normalize(); }); kind('along its borders', 2000, 50, () => { corner(); d.set(1, 0, 0); }); return out;
+}
+
 export async function player(): Promise<Results> { const l = await Lab.make(); void POSTS; return { rates: rates(l), movement: movement(l), camera: camera(l), manners: manners(l) }; }
 
 // ---- the bicycle ------------------------------------------------------------------------------------------------------------------------
@@ -102,15 +140,15 @@ class Wheels {
   get report(): Results { return { rimInside: f(this.rim, 3), bodyInside: f(this.body, 3), wheelsOver: f(this.float, 3), where: this.where, high: this.high, hurt: this.hurt, frames: this.frames }; }
 }
 
+const RIDES: Course[] = [
+  ['grass, slalom, brake', LANE.open + 20, 40, 0, 12, [{ at: 0, keys: W }, { at: 2, keys: `${W} ${R}` }, { at: 3, keys: `${W} ${A} ${SH}` }, { at: 5, keys: `${W} ${SH}` }, { at: 7, keys: `${R}` }, { at: 9, keys: S }, { at: 11, keys: '' }]],
+  ['kerb and hop', LANE.kerb + 3, 2, 0, 7, [{ at: 0, keys: W }, { at: 5.2, act: 'jump' }]], ['slope', LANE.s10, 0, 0, 9, [{ at: 0, keys: `${W} ${SH}` }, { at: 6, keys: '' }]],
+  ['wall at an angle', 0.6, -8, 32, 6, [{ at: 0, keys: W }]], ['trees', LANE.trees - 1.1, 6, 0, 8, [{ at: 0, keys: `${W} ${SH}` }]], ['stairs', LANE.stairs, 4, 0, 6, [{ at: 0, keys: `${W} ${SH}` }]],
+];
 export async function bike(): Promise<Results> {
   const l = await (await Lab.make()).withBike(), out: Results = {}, B = l.bike, c = () => B.cycle!, h = new Wheels(l), see = (): void => h.look(), O = LANE.open + 20;
   // the same keys at every frame rate
-  const course: [string, number, number, number, number, Line[]][] = [
-    ['grass, slalom, brake', O, 40, 0, 12, [{ at: 0, keys: W }, { at: 2, keys: `${W} ${R}` }, { at: 3, keys: `${W} ${A} ${SH}` }, { at: 5, keys: `${W} ${SH}` }, { at: 7, keys: `${R}` }, { at: 9, keys: S }, { at: 11, keys: '' }]],
-    ['kerb and hop', LANE.kerb + 3, 2, 0, 7, [{ at: 0, keys: W }, { at: 5.2, act: 'jump' }]], ['slope', LANE.s10, 0, 0, 9, [{ at: 0, keys: `${W} ${SH}` }, { at: 6, keys: '' }]],
-    ['wall at an angle', 0.6, -8, 32, 6, [{ at: 0, keys: W }]], ['trees', LANE.trees - 1.1, 6, 0, 8, [{ at: 0, keys: `${W} ${SH}` }]], ['stairs', LANE.stairs, 4, 0, 6, [{ at: 0, keys: `${W} ${SH}` }]],
-  ];
-  const rate: Results = {}; for (const [name, x, z, a, sec, script] of course) {
+  const rate: Results = {}; for (const [name, x, z, a, sec, script] of RIDES) {
     const ends: number[][] = [], spots: string[] = []; for (const fps of [20, 30, 60, 120, 144]) { l.mount(x, z, a); l.play(sec, fps, script, see); ends.push([c().rx, c().yR, c().rz, c().yaw]); spots.push([c().rx, c().yR, c().rz].map((v) => v.toFixed(3)).join(' ')); }
     rate[name] = { spread: f(Math.max(...ends.map((e) => Math.hypot(...e.map((v, i) => v - ends[2][i])))), 5), end: spots[2] };
   } out.rates = rate;
@@ -137,6 +175,15 @@ export async function bike(): Promise<Results> {
   l.mount(O, 40, 0); l.play(3, 60, [{ at: 0, keys: W }, { at: 1, act: 'bell' }]); l.player.teleport(LANE.flat, 0, 0); l.play(0.5, 60, []); out.teleportWhileRiding = { riding: B.riding, bells: l.folk.rang, mode: l.ctx.player.mode, x: f(l.ctx.player.position.x, 1) };
   l.start(LANE.flat - 9.5, 20.9, 90); l.play(4, 60, [{ at: 0, keys: W }]); out.walkIntoTheRack = { x: f(l.ctx.player.position.x + 7, 2) };
   return out;
+}
+
+/** One step in made-up ground, every height, up and down, at several speeds and angles; the step's height may change across the way. */
+export function kerbs(): Results {
+  const rows: string[] = []; for (const deck of [false, true]) for (const up of [true, false]) for (const v0 of [1, 2.5, 4, 7]) for (const deg of [0, 45, 70]) { let line = ''; for (let h = 0.04; h <= 0.62; h += 0.02) for (const vary of [0.05]) {
+    const y = (x: number, z: number): number => (up === x > 0 ? h + vary * z : 0), w = { groundHeight: (x: number, z: number) => (deck ? Math.min(0, y(x, z)) - 0.5 : y(x, z)), groundNormal: (_x: number, _z: number, o: THREE.Vector3) => o.set(0, 1, 0), floorHeight: y, surfaceAt: () => 'asphalt', raycast: (o: THREE.Vector3, d: THREE.Vector3, m: number) => { if (d.y > -0.5) return null; const g = y(o.x, o.z); return deck && g <= o.y && o.y - g <= m ? { distance: o.y - g, point: new THREE.Vector3(o.x, g, o.z), normal: new THREE.Vector3(0, 1, 0), surface: 'stone' } : null; }, resolveCapsule: () => false } as unknown as WorldQuery;
+    const c = new Cycle(w, { wind: new THREE.Vector3(), wetness: 0, snowCover: 0 } as never), a = (deg * Math.PI) / 180, dx = Math.cos(a), dz = Math.sin(a), far = v0 > 5 ? 14 : 7; c.place(-far * dx, -far * dz, Math.atan2(dx, -dz), y(-far * dx, -far * dz)); c.v = v0; const r: Ride = { steer: 0, pedal: 1, hard: v0 > 5, brake: 0, limit: v0 < 2 ? 1 : v0 < 3 ? 2.5 : 99, round: 0, shove: 0 }; let fell = 0, most = 0, pv = c.v; for (let t = 0; t < 90 * (v0 < 2 ? 12 : 7); t++) { c.step(r); fell = Math.max(fell, c.yR - c.yF); most = Math.max(most, pv - c.v); pv = c.v; if (c.rx > 1.5) break; } const fx = c.rx + Math.sin(c.yaw) * 1.02; line += c.rx > 0.05 ? (most * 90 > 150 ? '!' : 'o') : fx > 0.02 ? 'X' : '.'; }
+    rows.push(`${deck ? 'deck  ' : 'ground'} ${up ? 'up  ' : 'down'} ${v0} m/s ${String(deg).padStart(2)}°  ${line}`); }
+  return { heights: '4 … 62 cm in steps of 2; o over, . stops before it, X front wheel over and rear wheel not, ! over with a jerk', rows };
 }
 
 // ---- the disc -------------------------------------------------------------------------------------------------------------------
@@ -195,7 +242,7 @@ export async function frisbee(): Promise<Results> {
   const out: Results = {}, enter = (l: Lab): void => { for (let i = 0; i < 6 && !l.disc.joined; i++) { const m = l.disc.mates[0]; l.player.teleport(m.x - 1.5, m.z + 1.5, 45); l.play(0.4, 60, []); l.input.fire('use'); } l.player.teleport; }, make = async (wind = [0, 0]): Promise<Lab> => { const l = await (await Lab.make()).withDisc(); l.ctx.env.wind.set(wind[0], 0, wind[1]); const w = l.disc.lawn!; l.start(w.x - 11, w.z + 8, 55); return l; };
   { const l = await make(), w = new Watch(l), a = performance.now(); l.start(l.disc.lawn!.x - 40, l.disc.lawn!.z, 90); l.play(600, 60, [], ({ dt }) => w.look(dt)); out.lawn = { ...l.disc.lawn, freeOf: 20 }; out['alone, 10 min'] = { ...w.report, fastestRunner: f(Math.max(...l.puppets.map((p) => p.fastest)), 1), msPerFrame: f((performance.now() - a) / 36000, 4) }; }
   { const l = await make([5, -4]), w = new Watch(l); l.play(300, 60, [], ({ dt }) => w.look(dt)); out['alone, wind 6.4 m/s'] = w.report; }
-  for (const [name, early, how, o, wind, fps = 60] of [['30 fps', 0.5, 'aim', {}, [0, 0], 30], ['144 fps', 0.5, 'aim', {}, [0, 0], 144], ['E 0.9 s early, tap', 0.9, 'tap', {}, [0, 0]], ['E 0.5 s early, aimed', 0.5, 'aim', {}, [0, 0]], ['E 0.25 s early, bent', 0.25, 'bend', {}, [0, 0]], ['E just in time', 0.08, 'tap', {}, [0, 0]], ['E 1.3 s early', 1.3, 'tap', {}, [0, 0]], ['walks about', 0.5, 'aim', { walk: true }, [0, 0]], ['in wind', 0.4, 'aim', {}, [4, 3]]] as [string, number, 'tap' | 'aim' | 'bend', { walk?: boolean }, number[], number?][]) {
+  for (const [name, early, how, o, wind, fps = 60] of [['a cheap phone', 0.5, 'aim', {}, [0, 0], phone(5)], ['30 fps', 0.5, 'aim', {}, [0, 0], 30], ['144 fps', 0.5, 'aim', {}, [0, 0], 144], ['E 0.9 s early, tap', 0.9, 'tap', {}, [0, 0]], ['E 0.5 s early, aimed', 0.5, 'aim', {}, [0, 0]], ['E 0.25 s early, bent', 0.25, 'bend', {}, [0, 0]], ['E just in time', 0.08, 'tap', {}, [0, 0]], ['E 1.3 s early', 1.3, 'tap', {}, [0, 0]], ['walks about', 0.5, 'aim', { walk: true }, [0, 0]], ['in wind', 0.4, 'aim', {}, [4, 3]]] as [string, number, 'tap' | 'aim' | 'bend', { walk?: boolean }, number[], (number | (() => number))?][]) {
     const l = await make(wind), w = new Watch(l), n = { toMe: 0, mine: 0, gotMine: 0 }; let last = '' as unknown, mine = false; const own = l.disc as unknown as { by: unknown; to: unknown }; l.play(1, 60, []); enter(l);
     const bot = partner(l, w, early, how, o); let phase = ''; l.play(180, fps, [], (q) => { bot(q); const g = l.disc; if (g.phase === 'air' && phase !== 'air') { mine = own.by === 'me'; last = own.to; if (last === 'me') n.toMe++; if (mine) n.mine++; } if (g.phase === 'hold' && phase === 'air' && mine) n.gotMine++; phase = g.phase; });
     out[name] = { joined: l.disc.joined, thrownToHim: n.toMe, heCaught: w.mine, share: f(w.mine / Math.max(1, n.toMe), 2), heThrew: n.mine, caughtFromHim: n.gotMine, passesPerMinute: f(w.throws / 3, 1), bestRow: Math.max(0, ...w.rows), jumps: w.jumps, inTheGrass: w.report.inTheGrass };
@@ -215,4 +262,12 @@ export async function frisbee(): Promise<Results> {
   { const l = await make(); l.play(5, 60, []); l.ctx.env.rain = 0.8; l.play(12, 60, []); const a = [l.disc.mates.length, l.disc.markers().length]; l.ctx.env.rain = 0; l.start(l.disc.lawn!.x - 90, 0, 0); l.play(2, 60, []); out.rain = { peopleAndMarks: a, backWhenItStops: l.disc.mates.length }; }
   { const l = await make(), w = new Watch(l); l.play(1, 60, []); enter(l); let hits = 0, was = ''; l.play(120, 60, [], ({ dt }) => { w.look(dt); const p = l.ctx.player.position, see = has(l), at = see && see !== 'me' ? (see as { x: number; z: number }) : l.disc.disc.pos; l.player.yaw = Math.atan2(at.x - p.x, p.z - at.z); if (was === 'air' && l.disc.phase === 'loose' && Math.hypot(l.disc.disc.pos.x - p.x, l.disc.disc.pos.z - p.z) < 0.6) hits++; was = l.disc.phase; }); out['never presses a key'] = { throws: w.throws, hitHim: hits, inTheGrass: w.report.inTheGrass, jumps: w.jumps }; }
   return out;
+}
+
+/** On a cheap phone: uneven pictures and hitches. The same keys have to lead to the same place, the jump to the same height, and nobody may fall through anything or see through a wall. */
+export async function rough(): Promise<Results> {
+  const out: Results = {}, l = await (await Lab.make()).withBike(), m = l.player.motor, h = new Honest(l), w = new Wheels(l), c = () => l.bike.cycle!;
+  for (const [name, x, z, a, sec, script] of RUNS) { l.start(x, z, a); l.play(sec, 60, script); const end = m.pos.clone(); let far = 0; for (let seed = 1; seed <= 6; seed++) { l.start(x, z, a); l.play(sec, phone(seed), script, () => h.look()); far = Math.max(far, m.pos.distanceTo(end)); } out[name] = { apart: f(far, 5) }; }
+  const top = (fps: number | (() => number)): number => { l.start(LANE.flat, -8, 0); let y = 0; const step = m.step.bind(m); m.step = (q) => { step(q); y = Math.max(y, m.pos.y); }; l.play(1.5, fps, [{ at: 0.2, keys: 'Space', act: 'jump' }]); m.step = step; return y; }; out.jump = { at60: f(top(60), 4), uneven: [1, 2, 3, 4].map((s) => f(top(phone(s)), 4)) }; out.honest = h.report;
+  for (const [name, x, z, a, sec, script] of RIDES) { l.mount(x, z, a); l.play(sec, 60, script); const e = [c().rx, c().yR, c().rz, c().yaw]; let far = 0; for (let seed = 1; seed <= 6; seed++) { l.mount(x, z, a); l.play(sec, phone(seed), script, () => w.look()); far = Math.max(far, Math.hypot(c().rx - e[0], c().yR - e[1], c().rz - e[2], c().yaw - e[3])); } out[`ride: ${name}`] = { apart: f(far, 5) }; } out.wheels = w.report; return out;
 }

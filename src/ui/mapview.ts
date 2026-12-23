@@ -2,12 +2,13 @@ import type { Season } from '../core/types.ts';
 import { EXTENT, type Cartographer, type View } from './cartography.ts';
 import type { Place } from './content.ts';
 import { group } from './content.ts';
-import { clamp, h, lerp } from './dom.ts';
+import { brush, clamp, h, lerp } from './dom.ts';
 import type { Atlas, Building } from './geo.ts';
 import { inside } from './geo.ts';
 import { dist, getLang, pick } from './i18n.ts';
 import { ICON, type IconName } from './icons.ts';
-import { areaName } from './where.ts';
+import { rem } from './sizes.ts';
+import { areaName, short } from './where.ts';
 
 /** Something small that can be used or looked at. */
 export type MarkKind = 'bike' | 'shuttle' | 'frisbee' | 'art';
@@ -23,17 +24,17 @@ export class MapView {
   readonly el: HTMLElement; view: View = { x: 40, y: 60, scale: 1.1 }; season: Season = 'summer'; filter: ((p: Place) => boolean) | null = null; /** Places the visitor has been to: a small tick. */ been: ReadonlySet<string> = new Set(); marks: Mark[] = []; /** Ways without steps, and the steps, when they are asked for. */ network: { free: Path2D; steps: Path2D } | null = null;
   route: Float32Array | null = null; stops: { x: number; y: number; n: number }[] = []; player: { x: number; y: number; heading: number } | null = null; selected: Hit = { place: null, building: null }; hover: Hit = { place: null, building: null }; reduced = false;
   private base = h('canvas', { class: 'map-base' }); private top = h('canvas', { class: 'map-top' }); private store: HTMLCanvasElement | null = null; private stored: { v: View; season: Season; w: number; h: number } | null = null;
-  private w = 1; private hgt = 1; private dpr = 1; /** Size of the lettering: 1 when a rem is 16 pixels. */ private u = 1; private raf = 0; private settle = 0; private fly: { from: View; to: View; t: number; d: number } | null = null; private vel = { x: 0, y: 0 }; private pins: { p?: Place; k?: Mark; x: number; y: number; r: number }[] = []; private ro: ResizeObserver; private icons = new Map<string, Path2D>();
+  private w = 1; private hgt = 1; /** Height of the source line at the lower edge. */ private foot = 34; /** Where the buttons end: lower edge, and how far they stand in from the right. */ private tools = { low: 0, wide: 0 }; private dpr = 1; /** Size of the lettering: 1 when a rem is 16 pixels. */ private u = 1; private raf = 0; private settle = 0; private fly: { from: View; to: View; t: number; d: number } | null = null; private vel = { x: 0, y: 0 }; private pins: { p?: Place; k?: Mark; x: number; y: number; r: number }[] = []; private ro: ResizeObserver; private icons = new Map<string, Path2D>();
 
   constructor(private atlas: Atlas, private carto: Cartographer, label: string, private on: { pick(hit: Hit): void; move?(): void }) {
     this.el = h('div', { class: 'map-view', tabindex: '0', role: 'application', 'aria-label': label }, this.base, this.top); this.input();
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(this.el);
   }
-  dispose(): void { this.ro.disconnect(); cancelAnimationFrame(this.raf); clearTimeout(this.settle); this.store = null; }
+  dispose(): void { this.ro.disconnect(); cancelAnimationFrame(this.raf); clearTimeout(this.settle); for (const c of [this.base, this.top, this.store]) if (c) c.width = c.height = 0; this.store = null; this.w = 0; } // the memory comes back now, not some time
   /** Pixels at the right edge that an open page covers: what is shown keeps to the rest. */
   private cover = 0; private again: (() => void) | null = null;
   setCover(px: number, keep: { x: number; y: number } | null = null): void { px = px > this.w * 0.8 ? 0 : px; if (px === this.cover) return; this.cover = px; if (this.again) this.again(); else if (keep) this.flyTo(keep.x, keep.y, this.view.scale); else this.redraw(); }
-  resize(): void { const w = this.el.clientWidth, hh = this.el.clientHeight; if (w < 2 || hh < 2) return; this.w = w; this.hgt = hh; this.dpr = Math.min(2, devicePixelRatio || 1); this.u = clamp((parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16, 0.94, 2.2); for (const c of [this.base, this.top]) { c.width = Math.round(w * this.dpr); c.height = Math.round(hh * this.dpr); } this.stored = null; this.redraw(); }
+  resize(): void { const w = this.el.clientWidth, hh = this.el.clientHeight; if (w < 2 || hh < 2) return; const stage = this.el.parentElement, r = rem(); if (stage) for (const v of [81, 48, 45, 40]) stage.classList.toggle(`s${v}`, w <= v * r); const src = stage?.querySelector<HTMLElement>('.map-data'); this.foot = src ? hh - src.offsetTop : 34; const tools = stage?.querySelector<HTMLElement>('.map-tools'); this.tools = tools ? { low: tools.offsetTop + tools.offsetHeight, wide: w - this.cover - tools.offsetLeft } : { low: 0, wide: 0 }; this.w = w; this.hgt = hh; this.dpr = Math.min(2, devicePixelRatio || 1); this.u = clamp(r / 16, 0.94, 2.2); for (const c of [this.base, this.top]) { c.width = Math.round(w * this.dpr); c.height = Math.round(hh * this.dpr); } this.stored = null; this.redraw(); }
   redraw(): void { if (!this.raf) this.raf = requestAnimationFrame((t) => this.frame(t)); }
   refresh(): void { this.stored = null; this.redraw(); }
 
@@ -110,17 +111,22 @@ export class MapView {
     }
     this.labels(c, s);
     this.stops.forEach((q) => { const x = this.sx(q.x), y = this.sy(q.y); c.beginPath(); c.arc(x, y, 12 * u, 0, 7); c.fillStyle = BLUE; c.fill(); c.strokeStyle = WHITE; c.lineWidth = 2 * u; c.stroke(); c.fillStyle = WHITE; c.font = `700 ${12 * u}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(q.n), x, y + 0.5); });
-    if (this.player) { const x = this.sx(this.player.x), y = this.sy(this.player.y); c.save(); c.translate(x, y); c.rotate((this.player.heading * Math.PI) / 180); c.shadowColor = 'rgba(12,35,64,.5)'; c.shadowBlur = 8; arrow(c, 14 * u); c.restore(); }
+    if (this.player) { const x = this.sx(this.player.x), y = this.sy(this.player.y); const m = this.arrow(), r = m.width / 2 / d; c.save(); c.translate(x, y); c.rotate((this.player.heading * Math.PI) / 180); c.drawImage(m, -r, -r, 2 * r, 2 * r); c.restore(); }
     // North and scale, drawn on the map like on paper.
-    const nice = [10, 20, 50, 100, 200, 500], ft = dist(300).includes('f') || dist(300).includes('英尺'); const opts = ft ? [50, 100, 200, 500, 1000, 2000].map((f) => f / 3.28084) : nice; const L = opts.filter((m) => m * s < 150 * u).pop() ?? opts[0], len = L * s, wide = this.w - this.cover, bx = wide - 28 * u - len, by = this.hgt - (wide < 620 * u ? 58 : 24) * u;
+    const nice = [10, 20, 50, 100, 200, 500], ft = dist(300).includes('f') || dist(300).includes('英尺'); const opts = ft ? [50, 100, 200, 500, 1000, 2000].map((f) => f / 3.28084) : nice; const L = opts.filter((m) => m * s < 150 * u).pop() ?? opts[0], len = L * s, at = this.corner(), bx = at.x - len, by = at.y;
     c.strokeStyle = WHITE; c.lineWidth = 5; c.beginPath(); c.moveTo(bx, by - 5); c.lineTo(bx, by); c.lineTo(bx + len, by); c.lineTo(bx + len, by - 5); c.stroke(); c.strokeStyle = DEEP; c.lineWidth = 1.5; c.stroke(); this.halo(c, ft ? `${Math.round(L * 3.28084)} ${getLang() === 'zh' ? '英尺' : 'ft'}` : `${L} ${getLang() === 'zh' ? '米' : 'm'}`, bx + len / 2, by - 11 * u, `600 ${12 * u}px ${FONT}`, DEEP, 'center');
   }
+  /** The visitor with his shadow, painted once for this size. */
+  private me: HTMLCanvasElement | null = null; private meAt = 0;
+  private arrow(): HTMLCanvasElement { const d = this.dpr, k = this.u * d; if (this.me && this.meAt === k) return this.me; const n = 2 * Math.ceil(24 * k), [e, g] = brush(n); this.meAt = k; g.setTransform(d, 0, 0, d, n / 2, n / 2); g.shadowColor = 'rgba(12,35,64,.5)'; g.shadowBlur = 8; arrow(g, 14 * this.u); return (this.me = e); }
+  /** The right end of the scale: above the source line where both have no room beside each other, and left of the buttons where these reach down to it. */
+  private corner(): { x: number; y: number } { const u = this.u, W = this.w - this.cover, y = this.hgt - (W < 620 * u ? this.foot + 12 * u : 24 * u); return { x: W - (y - 22 * u < this.tools.low ? this.tools.wide + 14 * u : 28 * u), y }; }
   private halo(c: CanvasRenderingContext2D, text: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'left'): void { c.font = font; c.textAlign = align; c.textBaseline = 'middle'; c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 3.8 * this.u; c.strokeText(text, x, y); c.fillStyle = color; c.fillText(text, x, y); }
   private glyph(n: string): Path2D { let p = this.icons.get(n); if (!p) this.icons.set(n, (p = new Path2D(ICON[(n in ICON ? n : 'other') as IconName]))); return p; }
 
   private labels(c: CanvasRenderingContext2D, s: number): void {
-    const boxes: [number, number, number, number][] = [], free = (x0: number, y0: number, x1: number, y1: number) => { for (const b of boxes) if (x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) return false; return true; }; const take = (x0: number, y0: number, x1: number, y1: number) => { boxes.push([x0, y0, x1, y1]); };
-    const u = this.u, rem = 16 * u; const W = this.w - this.cover; take(W - 4.4 * rem, 0, W, 10 * rem); take(W - 12 * rem, this.hgt - (W < 620 * u ? 5.4 : 3.4) * rem, W, this.hgt); if (this.cover) take(W, 0, this.w, this.hgt); take(0, this.hgt - 2.2 * rem, 25 * rem, this.hgt); // tools, scale and source line
+    const boxes: [number, number, number, number][] = [], free = (x0: number, y0: number, x1: number, y1: number, among = boxes) => { for (const b of among) if (x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) return false; return true; }; const take = (x0: number, y0: number, x1: number, y1: number) => { boxes.push([x0, y0, x1, y1]); };
+    const u = this.u, rem = 16 * u; const W = this.w - this.cover, end = this.corner(); take(end.x - 10.2 * rem, end.y - 1.5 * rem, W, this.hgt); if (this.cover) take(W, 0, this.w, this.hgt); for (const e of (this.el.parentElement?.children ?? []) as Iterable<HTMLElement>) if (e !== this.el && e.offsetWidth) take(e.offsetLeft - 3, e.offsetTop - 3, e.offsetLeft + e.offsetWidth + 3, e.offsetTop + e.offsetHeight + 3); const fixed = [...boxes]; // the scale, and what lies on the map: tools, layers, source line
     this.pins = []; for (const q of this.stops) { const x = this.sx(q.x), y = this.sy(q.y); take(x - 14 * u, y - 14 * u, x + 14 * u, y + 14 * u); } if (this.player) { const x = this.sx(this.player.x), y = this.sy(this.player.y); take(x - 12, y - 12, x + 12, y + 12); }
     const sel = this.selected.place, hov = this.hover.place, list = this.atlas.placesByRank().filter((p) => p === sel || !this.filter || this.filter(p)); if (sel) { list.splice(list.indexOf(sel), 1); list.unshift(sel); }
     const later: Label[] = [];
@@ -131,9 +137,9 @@ export class MapView {
       const on = strong || free(x - r, y - r, x + r, y + r); if (!on) { if (s > 0.7 && free(x - 4, y - 4, x + 4, y + 4)) { c.beginPath(); c.arc(x, y, 3.8 * u, 0, 7); c.fillStyle = BLUE; c.fill(); c.strokeStyle = WHITE; c.lineWidth = 1.6; c.stroke(); this.pins.push({ p, x, y, r: 5 }); take(x - 4, y - 4, x + 4, y + 4); } continue; }
       take(x - r - 1, y - r - 1, x + r + 1, y + r + 1); this.pins.push({ p, x, y, r }); c.beginPath(); c.arc(x, y, r, 0, 7); const full = strong || p.weight > 2; c.fillStyle = full ? BLUE : WHITE; c.fill(); c.strokeStyle = strong ? YELLOW : full ? WHITE : BLUE; c.lineWidth = strong ? 3 : full ? 1.8 : 1.35; c.stroke();
       c.save(); const k = (r * 1.24) / 24; c.translate(x - 12 * k, y - 12 * k); c.scale(k, k); c.strokeStyle = full ? WHITE : BLUE; c.lineWidth = strong ? 1.9 : 1.8; c.stroke(this.glyph(group(p.category))); c.restore(); if (this.been.has(p.id)) { const bx = x + r * 0.8, by = y + r * 0.72, q = 5 * u; c.beginPath(); c.arc(bx, by, q, 0, 7); c.fillStyle = YELLOW; c.fill(); c.beginPath(); c.moveTo(bx - q * 0.45, by + q * 0.02); c.lineTo(bx - q * 0.1, by + q * 0.4); c.lineTo(bx + q * 0.5, by - q * 0.36); c.strokeStyle = DEEP; c.lineWidth = 1.5 * u; c.stroke(); }
-      const font = `${strong ? 700 : 600} ${(strong ? 14 : 12.5) * u}px ${FONT}`; c.font = font; const text = pick(p.name), w = c.measureText(text).width, hh = 9 * u; let put: [number, CanvasTextAlign] | null = null;
-      for (const [dx, al] of [[r + 5, 'left'], [-(r + 5), 'right']] as [number, CanvasTextAlign][]) { const l = al === 'left' ? x + dx : x + dx - w; if (l > 3 && l + w < W - 3 && free(l - 2, y - hh, l + w + 2, y + hh)) { put = [dx, al]; take(l - 2, y - hh, l + w + 2, y + hh); break; } }
-      if (!put && strong) { put = x + r + w + 8 < W ? [r + 5, 'left'] : [-(r + 5), 'right']; const l = put[1] === 'left' ? x + r : x - r - w - 7; take(l, y - hh, l + w + 7, y + hh); } if (put) later.push({ text, x: x + put[0], y: y + 0.5, font, color: DEEP, w, h: hh, dx: 0, align: put[1] });
+      const font = `${strong ? 700 : 600} ${(strong ? 14 : 12.5) * u}px ${FONT}`; c.font = font; let text = pick(p.name), w = c.measureText(text).width; if (w > 0.7 * W) w = c.measureText((text = pick(short(p)))).width; const hh = 9 * u, mid = clamp(x - w / 2, 6, Math.max(6, W - w - 6)), over = r + hh + 3; // beside its sign, the chosen one also above or below
+      const spots: [number, number][] = [[x + r + 5, y], [x - r - 5 - w, y], [mid, y - over], [mid, y + over]], inside = ([a, b]: [number, number]) => a > 3 && a + w < W - 3 && b - hh > 2 && b + hh < this.hgt - 2, put = spots.slice(0, strong ? 4 : 2).find((q) => inside(q) && free(q[0] - 2, q[1] - hh, q[0] + w + 2, q[1] + hh)) ?? (strong ? spots.find((q) => inside(q) && free(q[0] - 2, q[1] - hh, q[0] + w + 2, q[1] + hh, fixed)) ?? spots.find(inside) ?? spots[2] : null);
+      if (put) { take(put[0] - 2, put[1] - hh, put[0] + w + 2, put[1] + hh); later.push({ text, x: put[0], y: put[1] + 0.5, font, color: DEEP, w, h: hh, dx: 0, align: 'left' }); }
     }
     // Other named buildings once there is room for them, then the streets.
     if (s > 0.95) for (const b of this.atlas.named) { if (b.place) continue; const x = this.sx(b.cx), y = this.sy(b.cy); if (x < 0 || y < 0 || x > this.w || y > this.hgt) continue; const font = `500 ${11.5 * u}px ${FONT}`; c.font = font; for (const [i, line] of [wrap(b.name!, 22)].entries()) { const w = Math.max(...line.map((q) => c.measureText(q).width)), hh = 7 * u * line.length; void i; if (x - w / 2 < 4 || x + w / 2 > W - 4 || w > Math.max(90, (b.box[2] - b.box[0]) * s * 1.7) || !free(x - w / 2 - 3, y - hh, x + w / 2 + 3, y + hh)) continue; take(x - w / 2 - 3, y - hh, x + w / 2 + 3, y + hh); line.forEach((q, j) => later.push({ text: q, x, y: y + (j - (line.length - 1) / 2) * 13.5 * u, font, color: '#48566b', w, h: 8, dx: 0, align: 'center' })); } }

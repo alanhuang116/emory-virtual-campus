@@ -11,15 +11,15 @@ import { Squirrels } from './life/squirrels.ts';
 
 /** Birds around the visitor per tier, by kind. */
 const FLOCKS: Record<QualityTier, Census> = {
-  low: { robin: 3, cardinal: 1, jay: 1, crow: 2, pigeon: 3, hawk: 1, sparrow: 3 }, medium: { robin: 5, cardinal: 2, jay: 2, crow: 3, pigeon: 5, hawk: 1, sparrow: 5 }, high: { robin: 6, cardinal: 2, jay: 2, crow: 4, pigeon: 6, hawk: 1, sparrow: 6 }, ultra: { robin: 8, cardinal: 2, jay: 3, crow: 5, pigeon: 8, hawk: 1, sparrow: 8 },
+  mini: { robin: 2, cardinal: 0, jay: 0, crow: 1, pigeon: 0, hawk: 0, sparrow: 0 }, low: { robin: 3, cardinal: 1, jay: 1, crow: 2, pigeon: 3, hawk: 1, sparrow: 3 }, medium: { robin: 5, cardinal: 2, jay: 2, crow: 3, pigeon: 5, hawk: 1, sparrow: 5 }, high: { robin: 6, cardinal: 2, jay: 2, crow: 4, pigeon: 6, hawk: 1, sparrow: 6 }, ultra: { robin: 8, cardinal: 2, jay: 3, crow: 5, pigeon: 8, hawk: 1, sparrow: 8 },
 };
 /** Animals per tier: squirrels around the visitor in autumn, and how far they are drawn (metres at the normal field of view). */
 const TIER: Record<QualityTier, { squirrels: number; range: number; near: number; mid: number }> = {
-  low: { squirrels: 8, range: 55, near: 2.2, mid: 8 }, medium: { squirrels: 14, range: 72, near: 4.4, mid: 13 }, high: { squirrels: 17, range: 85, near: 6, mid: 17 }, ultra: { squirrels: 20, range: 100, near: 8, mid: 22 },
+  mini: { squirrels: 2, range: 30, near: 0, mid: 4 }, low: { squirrels: 8, range: 55, near: 2.2, mid: 8 }, medium: { squirrels: 14, range: 72, near: 4.4, mid: 13 }, high: { squirrels: 17, range: 85, near: 6, mid: 17 }, ultra: { squirrels: 20, range: 100, near: 8, mid: 22 },
 };
 
 /** Butterflies, bees, midges per swarm, fireflies, and moths per lamp per tier. */
-const AIR: Record<QualityTier, Air['limit']> = { low: { flies: 2, bees: 3, gnats: 24, sparks: 150, moths: 4 }, medium: { flies: 4, bees: 6, gnats: 40, sparks: 320, moths: 7 }, high: { flies: 5, bees: 8, gnats: 52, sparks: 420, moths: 9 }, ultra: { flies: 6, bees: 10, gnats: 70, sparks: 520, moths: 12 } };
+const AIR: Record<QualityTier, Air['limit']> = { mini: { flies: 0, bees: 0, gnats: 0, sparks: 60, moths: 0 }, low: { flies: 2, bees: 3, gnats: 24, sparks: 150, moths: 4 }, medium: { flies: 4, bees: 6, gnats: 40, sparks: 320, moths: 7 }, high: { flies: 5, bees: 8, gnats: 52, sparks: 420, moths: 9 }, ultra: { flies: 6, bees: 10, gnats: 70, sparks: 520, moths: 12 } };
 
 /** Seconds between the opening of the campus and the download of the animals (0.8 MB): the first picture does not need them. */
 const LATER = 2;

@@ -1,5 +1,6 @@
 import type { EnvironmentState, SurfaceType } from '../core/types.ts';
 import type { Bank } from './bank.ts';
+import { Chain, Pool, shoot, TAIL } from './chains.ts';
 import { clamp, ease } from './scene.ts';
 
 /** Which takes belong to which ground, how loud, and whether it gets wet or covered with snow like a pavement. */
@@ -10,9 +11,9 @@ const GROUND: Record<SurfaceType, { takes: string; gain: number; hard?: boolean;
 
 /** Footsteps: a different take every time, softer and duller when walking, with a wet or snowy layer when the ground is. */
 export class Steps {
-  private last = new Map<string, number>();
+  private last = new Map<string, number>(); private chains: Pool<Chain>;
   /** Fallen leaves underfoot, 0–1. */ litter = 0;
-  constructor(private ac: BaseAudioContext, private out: AudioNode, private bank: Bank, private env: EnvironmentState, private random: () => number) {}
+  constructor(private ac: BaseAudioContext, out: AudioNode, private bank: Bank, private env: EnvironmentState, private random: () => number) { this.chains = new Pool(ac, () => new Chain(ac, out, 0.1), 4); }
 
   step(surface: SurfaceType, speed: number, left: boolean): void {
     const g = GROUND[surface] ?? GROUND.concrete, e = this.env, snow = surface === 'water' ? 0 : ease(e.snowCover, 0.12, 0.5), force = clamp(0.36 + 0.13 * speed, 0.35, 1.15), side = left ? -0.09 : 0.09, bright = 2600 + 1900 * speed;
@@ -26,7 +27,7 @@ export class Steps {
   /** A sound at the feet of the player. */
   play(kind: string, gain: number, side: number, hz: number, pitch = 1): void {
     const l = this.bank.takes(kind); if (!l.length || gain < 0.01) return; const n = l.length; let i = Math.floor(this.random() * n); if (n > 1 && i === this.last.get(kind)) i = (i + 1 + Math.floor(this.random() * (n - 1))) % n; this.last.set(kind, i);
-    const shot = this.bank.shot(l[i])!, ac = this.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner(), r = pitch * (0.94 + this.random() * 0.12);
-    s.buffer = shot.buffer; s.playbackRate.value = r; f.type = 'lowpass'; f.Q.value = 0.1; f.frequency.value = Math.min(16000, hz); g.gain.value = gain * (0.84 + this.random() * 0.32); p.pan.value = side; s.connect(f).connect(g).connect(p).connect(this.out); s.start(0, shot.at, shot.length); s.onended = () => p.disconnect();
+    const shot = this.bank.shot(l[i])!, ac = this.ac, r = pitch * (0.94 + this.random() * 0.12);
+    shoot(ac, shot, r, this.chains.take(ac.currentTime + shot.length / r + TAIL).set(Math.min(16000, hz), gain * (0.84 + this.random() * 0.32), side).into);
   }
 }

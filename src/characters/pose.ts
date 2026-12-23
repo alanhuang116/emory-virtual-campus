@@ -1,6 +1,6 @@
 import { BONE_COUNT, type AnimSet, type Clip, type Gender } from './data.ts';
 
-/** CPU-side poses for the player: one relative quaternion per bone (model axes) plus the pelvis position. No allocations after construction. */
+/** A pose: one relative quaternion per bone (model axes) plus the pelvis position. No allocations after construction. */
 export class Pose {
   readonly q = new Float32Array(BONE_COUNT * 4); readonly root = new Float32Array(3);
   constructor() { for (let i = 0; i < BONE_COUNT; i++) this.q[i * 4 + 3] = 1; }
@@ -11,13 +11,19 @@ export class Pose {
 export function sample(a: AnimSet, c: Clip, t: number, out: Pose, seconds = false): Pose {
   const last = c.frames - 1; let f = seconds ? t * c.fps : t * last;
   if (c.kind === 'move' || c.kind === 'loop') f -= Math.floor(f / last) * last; else f = f < 0 ? 0 : f > last ? last : f;
-  let i = Math.floor(f); if (i >= last) i = last - 1; const k = f - i, C = a.channels, o0 = (c.start + i) * C, o1 = o0 + C, F = a.frames, q = out.q;
+  let i = Math.floor(f); if (i >= last) i = last - 1; return between(a, c.start + i, f - i, out);
+}
+/** The same by the number of the frame in the store of movements; whole numbers are frames as they are. */
+export function sampleAt(a: AnimSet, f: number, out: Pose): Pose { const i = Math.floor(f); return between(a, i, f - i, out); }
+/** `k` of the way from one frame to the next. */
+function between(a: AnimSet, i: number, k: number, out: Pose): Pose {
+  const C = a.channels, o0 = i * C, o1 = k > 0 ? o0 + C : o0, F = a.frames, q = out.q;
   for (let b = 0, j = 0; b < BONE_COUNT; b++, j += 4) {
     const ax = F[o0 + j], ay = F[o0 + j + 1], az = F[o0 + j + 2], aw = F[o0 + j + 3]; let bx = F[o1 + j], by = F[o1 + j + 1], bz = F[o1 + j + 2], bw = F[o1 + j + 3];
     if (ax * bx + ay * by + az * bz + aw * bw < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; }
     const x = ax + (bx - ax) * k, y = ay + (by - ay) * k, z = az + (bz - az) * k, w = aw + (bw - aw) * k, n = 1 / Math.sqrt(x * x + y * y + z * z + w * w); q[j] = x * n; q[j + 1] = y * n; q[j + 2] = z * n; q[j + 3] = w * n;
   }
-  const r0 = o0 + BONE_COUNT * 4, r1 = r0 + C, s = a.pScale; for (let d = 0; d < 3; d++) out.root[d] = (F[r0 + d] + (F[r1 + d] - F[r0 + d]) * k) * s;
+  const r0 = o0 + BONE_COUNT * 4, r1 = o1 + BONE_COUNT * 4, s = a.pScale; for (let d = 0; d < 3; d++) out.root[d] = (F[r0 + d] + (F[r1 + d] - F[r0 + d]) * k) * s;
   return out;
 }
 
@@ -33,6 +39,7 @@ export function blend(a: Pose, b: Pose, w: number, mask?: Float32Array): Pose {
 
 /** Turn a bone by a small rotation given in model axes: pitch about X (forward = positive), yaw about Y (left = positive), roll about Z. */
 export function turn(p: Pose, bone: number, pitch: number, yaw: number, roll = 0): void {
+  if (pitch === 0 && yaw === 0 && roll === 0) return;
   const cx = Math.cos(pitch / 2), sx = Math.sin(pitch / 2), cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cz = Math.cos(roll / 2), sz = Math.sin(roll / 2);
   // yaw · pitch · roll
   const ax = cy * sx * cz + sy * cx * sz, ay = sy * cx * cz - cy * sx * sz, az = cy * cx * sz - sy * sx * cz, aw = cy * cx * cz + sy * sx * sz; mulLeft(p.q, bone * 4, ax, ay, az, aw);
@@ -54,15 +61,6 @@ export class Skeleton {
       D[o] = aw * x + ax * w + ay * z - az * y; D[o + 1] = aw * y - ax * z + ay * w + az * x; D[o + 2] = aw * z + ax * y - ay * x + az * w; D[o + 3] = aw * w - ax * x - ay * y - az * z;
       const j = u * 3, dx = J[i] - J[j], dy = J[i + 1] - J[j + 1], dz = J[i + 2] - J[j + 2], tx = 2 * (ay * dz - az * dy), ty = 2 * (az * dx - ax * dz), tz = 2 * (ax * dy - ay * dx);
       P[i] = P[j] + dx + aw * tx + ay * tz - az * ty; P[i + 1] = P[j + 1] + dy + aw * ty + az * tx - ax * tz; P[i + 2] = P[j + 2] + dz + aw * tz + ax * ty - ay * tx;
-    }
-  }
-  /** Skinning matrices into a pose row: first rows of all bones, then second rows, then third rows. */
-  write(r: Float32Array, offset = 0): void {
-    const { D, P, J } = this, N = BONE_COUNT * 4; let o = offset;
-    for (let b = 0; b < BONE_COUNT; b++, o += 4) {
-      const x = D[b * 4], y = D[b * 4 + 1], z = D[b * 4 + 2], w = D[b * 4 + 3], jx = J[b * 3], jy = J[b * 3 + 1], jz = J[b * 3 + 2];
-      const a = 1 - 2 * (y * y + z * z), c = 2 * (x * y - z * w), d = 2 * (x * z + y * w), e = 2 * (x * y + z * w), f = 1 - 2 * (x * x + z * z), g = 2 * (y * z - x * w), h = 2 * (x * z - y * w), i = 2 * (y * z + x * w), k = 1 - 2 * (x * x + y * y);
-      const p = o + N, q = p + N; r[o] = a; r[o + 1] = c; r[o + 2] = d; r[o + 3] = P[b * 3] - a * jx - c * jy - d * jz; r[p] = e; r[p + 1] = f; r[p + 2] = g; r[p + 3] = P[b * 3 + 1] - e * jx - f * jy - g * jz; r[q] = h; r[q + 1] = i; r[q + 2] = k; r[q + 3] = P[b * 3 + 2] - h * jx - i * jy - k * jz;
     }
   }
 }

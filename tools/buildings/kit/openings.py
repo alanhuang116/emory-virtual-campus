@@ -69,10 +69,10 @@ def _tilt(k): """A tiny fixed lean per pane: real glazing is never perfectly fla
 
 
 @method(Part)
-def panes(self, xs, zs, y, glass, lod=FINE, tilt=True):
-    """One glass quad per pane between the cut positions xs and zs."""
+def panes(self, xs, zs, y, glass, lod=FINE, tilt=True, under=True):
+    """One glass quad per pane between the cut positions xs and zs. under: high above the ground the outer panes run 3 cm under the frame."""
     xs, zs = np.array(xs, float), np.array(zs, float); V, N, I = [], [], []
-    if self.flat: xs[[0, -1]] += (-.03, .03); zs[[0, -1]] += (-.03, .03)  # runs under the frame, whose inner edges are left out
+    if self.flat and under: xs[[0, -1]] += (-.03, .03); zs[[0, -1]] += (-.03, .03)  # runs under the frame, whose inner edges are left out
     for i in range(len(xs) - 1):
         for j in range(len(zs) - 1):
             b = len(V); V += [(xs[i], y, zs[j]), (xs[i + 1], y, zs[j]), (xs[i + 1], y, zs[j + 1]), (xs[i], y, zs[j + 1])]; N += [_tilt(i * 7.3 + j * 3.1 + xs[0] * 5.7 + zs[0] * 1.3) if tilt else (0, -1, 0)] * 4; I += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
@@ -117,8 +117,9 @@ class Fixed(Light):
         m = self.m or c.muntin; s = self.stile; yb = y + (.012 if p.flat else .03)
         if s: p.frame(x0, x1, z0, z1, s, y, yb, c.mat, lod=FINE)
         a, b, d, e = x0 + s, x1 - s, z0 + s, z1 - s; X, Z = _cuts(a, b, self.cols), _cuts(d, e, self.rows)
-        for x in X[1:-1]: p.mbar(x, d, x, e, m, y + .008, yb, c.mat)
-        for z in Z[1:-1]: p.mbar(a, z, b, z, m, y + .009, yb, c.mat)
+        o = .001 if p.flat else .008  # a flat bar lies a full centimetre in front of the glass
+        for x in X[1:-1]: p.mbar(x, d, x, e, m, y + o, yb, c.mat)
+        for z in Z[1:-1]: p.mbar(a, z, b, z, m, y + o + .001, yb, c.mat)
         p.panes(X, Z, yb, c.glass)
 
 
@@ -159,6 +160,7 @@ class Louver(Light):
     def fine(self, p, x0, x1, z0, z1, y, c):
         n = max(2, int(round((z1 - z0) / self.pitch))); s = (z1 - z0) / n
         for k in range(n): z = z0 + k * s; p.quad((x0, y, z), (x1, y, z), (x1, y + self.blade, z + s), (x0, y + self.blade, z + s), self.lmat, lod=FINE); p.quad((x0, y + self.blade, z), (x1, y + self.blade, z), (x1, y, z), (x0, y, z), self.lmat, lod=FINE)
+        yb = y + self.blade + .01; p.quad((x0 - .02, yb, z0 - .02), (x1 + .02, yb, z0 - .02), (x1 + .02, yb, z1 + .02), (x0 - .02, yb, z1 + .02), "shadow_void", lod=FINE)      # the dark duct behind the blades: nobody looks past their ends into the hollow house
     def coarse(self, p, x0, x1, z0, z1, y, c): p.quad((x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1), self.lmat, lod=(1,))
     def arched(self, p, reg, y, c):
         """Blades cut to the shape of an arched head."""
@@ -288,7 +290,9 @@ class Opening:
     def span(self, z0, z1):
         """How wide the hole is between two heights above its sill, as (left, right), or None where a moulding may run on over it."""
         if z1 <= z0 or z1 <= 0 or z0 >= self.h: return None
-        o = self.outline(0); q = np.roll(o, -1, 0); t = np.linspace(0, 1, 9)[:, None, None]; P = (o + (q - o) * t).reshape(-1, 2); P = P[(P[:, 1] >= z0 - 1e-6) & (P[:, 1] <= z1 + 1e-6)]; return (float(P[:, 0].min()), float(P[:, 0].max())) if len(P) else None
+        o = self.outline(0); d = np.roll(o, -1, 0) - o; f = np.abs(d[:, 1]) < 1e-9; s = np.where(f, 1.0, d[:, 1]); lo, hi = z0 - 1e-6, z1 + 1e-6; a, c = (lo - o[:, 1]) / s, (hi - o[:, 1]) / s; t0, t1 = np.maximum(0, np.minimum(a, c)), np.minimum(1, np.maximum(a, c)); t0, t1 = np.where(f, 0, t0), np.where(f, np.where((o[:, 1] >= lo) & (o[:, 1] <= hi), 1, -1), t1); k = t0 <= t1
+        if not k.any(): return None
+        X = np.r_[(o[:, 0] + d[:, 0] * t0)[k], (o[:, 0] + d[:, 0] * t1)[k]]; return float(X.min()), float(X.max())
     @property
     def foot_edge(self): """Does the eased edge run along the bottom too?"""; return self.sill is None and not self.passage
     def arris(self, mat, flat):
@@ -377,7 +381,9 @@ class Opening:
             if self.hood: h = {"h": .18, "out": .18, "ext": .18, "mat": mat, "lift": .15, **self.hood}; z = self.h + h["lift"]; p.box(-a - h["ext"], a + h["ext"], -h["out"], 0, z, z + h["h"] * (1 if h.get("kind", "flat") == "flat" else 1.6), h["mat"], skip="BLR", lod=(1,))
         if self.shutters:
             w = self.shutters.get("w", a)
-            for s in (-1, 1): q(*sorted((s * (a + .03), s * (a + .03 + w))), 0, self.h, self.shutters.get("mat", "paint_black"))
+            if l == 2: q(-a - .03 - w, a + .03 + w, 0, self.h, self.shutters.get("mat", "paint_black"), -.07)  # one plate behind the glass
+            else:
+                for s in (-1, 1): q(*sorted((s * (a + .03), s * (a + .03 + w))), 0, self.h, self.shutters.get("mat", "paint_black"))
         self._paint_fill(p, l, y)
 
     def _paint_one(self, p, mat, q, a, y):
@@ -498,7 +504,7 @@ class Window(Opening):
         return min(area * .5 / (2 * (w + h)), .16 * min(w, h))
 
     def fill(self, p, mat):
-        d, f, m = self.depth, self.frame, self.mullion; y = d - self.frame_out; yb = d + .02; xs, zs = self._cells(); a = self.w / 2
+        d, f, m = self.depth, self.frame, self.mullion; y = d - self.frame_out; yb = d + (.02 if f else 0); xs, zs = self._cells(); a = self.w / 2      # without a frame the light itself closes the reveal
         for l in MID:
             o = self.outline(l)
             if self.flat_head:
@@ -601,10 +607,10 @@ class Curtain(Opening):
         a = self.w / 2; X, Z = _cuts(-a, a, self.cols), _cuts(0, self.h, self.rows); d = self.depth
         for j in range(len(Z) - 1):
             sp = j in self.spandrel; g = self.smat if sp else self.glass; nd = [i for i in range(len(X) - 1) if not (j == 0 and i in self.doors)]
-            if len(nd) == len(X) - 1: p.panes(X, Z[j:j + 2], d, g, lod=FINE)
+            if len(nd) == len(X) - 1: p.panes(X, Z[j:j + 2], d, g, lod=FINE, under=False)
             else:
                 for i in range(len(X) - 1):
-                    if i in nd: p.panes(X[i:i + 2], Z[j:j + 2], d, g, lod=FINE)
+                    if i in nd: p.panes(X[i:i + 2], Z[j:j + 2], d, g, lod=FINE, under=False)
                     else: self.doors[i].fine(p, X[i] + self.cap[0] / 2, X[i + 1] - self.cap[0] / 2, Z[j], Z[j + 1] - self.hcap[0] / 2, d, self); p.mark("door", (X[i] + X[i + 1]) / 2, 0, Z[j])
             for l, y in ((1, d), (2, 0)): p.quad((-a, y, Z[j]), (a, y, Z[j]), (a, y, Z[j + 1]), (-a, y, Z[j + 1]), g, lod=(l,))
         w, o = self.cap; wh, oh = self.hcap; r = range(0 if self.edge else 1, len(X) - (0 if self.edge else 1)); s = range(0 if self.edge else 1, len(Z) - (0 if self.edge else 1))

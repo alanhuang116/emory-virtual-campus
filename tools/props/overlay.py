@@ -3,6 +3,7 @@ Campus metres; walks outlined in cyan, streets in orange, buildings in magenta. 
 import json, os, pickle, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2, rasterio
+from campus import published
 from rasterio.windows import from_bounds
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 COL = dict(lamp=(60, 255, 60), lamp_glass=(60, 255, 60), lamp_tall=(60, 255, 160), cobra=(0, 230, 255), cobra2=(0, 230, 255), bin=(40, 40, 255), hoop=(255, 120, 255), boa=(255, 120, 255), bike=(255, 0, 255), phone=(255, 60, 60), upole=(30, 90, 160), pylon=(0, 0, 0), sigpole=(0, 140, 255), sighead=(0, 0, 255), hydrant=(0, 255, 255),
@@ -16,7 +17,7 @@ def crop(cx, cy, hx, hy, s, gamma=1.2):
 
 
 def draw(cx, cy, hx, hy, s, bare=False, only=None, items=None):
-    im = crop(cx, cy, hx, hy, s); P = lambda x, y: (int(round((x - cx + hx) * s)), int(round((cy + hy - y) * s))); f = pickle.load(open(os.path.join(ROOT, ".cache", "ground", "final.pkl"), "rb"))
+    im = crop(cx, cy, hx, hy, s); P = lambda x, y: (int(round((x - cx + hx) * s)), int(round((cy + hy - y) * s))); f = published()
     for g, c in ((f["patch"]["concrete"], (255, 255, 0)), (f["patch"]["brick"], (255, 255, 0)), (f["patch"]["asphalt"], (0, 160, 255)), (f["buildings"], (255, 0, 255))):
         for p in g.geoms:
             a, b, c1, d = p.bounds

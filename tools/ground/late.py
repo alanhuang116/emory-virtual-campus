@@ -1,0 +1,110 @@
+"""Last corrections on the finished layout, place by place: nothing else moves.  Runs after final.py and before the heights; changes final.pkl and the map of surfaces.
+
+  LATE_FROM=final_x.pkl    starts from an older layout in .cache/ground instead of final.pkl"""
+import gzip, json, os, pickle
+import numpy as np, cv2, shapely
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+from gcommon import *
+import edits, surface, wishes
+PAVED = ("concrete", "brick", "stone")
+# South Kilgo Circle before the triangular portal of the Carlos Museum: one clean line of the kerb (photograph Michael_C_Carlos_Museum: straight, parallel to the front near the portal; west of it where the survey has it)
+KERB = [(2.5, -62.75), (5, -61.25), (7.5, -60.0), (10, -58.98), (12.5, -58.17), (15, -57.5), (18, -56.95), (20.3, -56.5), (22.2, -55.95), (24.09, -55.1), (25.9, -54.0), (27.62, -52.93), (28.79, -52.27)]
+side = lambda l, d: Polygon(np.r_[np.array(l), shapely.get_coordinates(shapely.offset_curve(LineString(l), d))[::-1]]).buffer(0)  # strip of |d| metres on the left (d > 0) or right of a line
+EDITS = [
+    ("asphalt", side(KERB, -1.6), "Carlos Museum, the drive up to its kerb"), (None, side(KERB, 1.5), "Carlos Museum, verge behind the kerb"),
+    ("concrete", Polygon([(25.41, -50.77), (22.66, -52.77), (24.62, -54.75), (27.12, -53.22)]), "Carlos Museum, straight walk from the portal to the kerb"),
+    ("brick", Polygon([(25.04, -54.28), (26.75, -53.24), (26.28, -52.47), (24.57, -53.51)]), "Carlos Museum, red tactile plate at the end of the walk"),
+    (None, Polygon([(27.6, -60.2), (24.6, -61.2), (20, -62.7), (15.2, -65.2), (10.5, -67.9), (10.5, -71), (28, -67)]), "bank beside the abutment of Mizell Drive: no paving falls into the ravine"),
+    ("brick", Polygon([(93.12, 240.32), (91.82, 239.37), (93.36, 237.27), (94.66, 238.23)]), "Alabama Hall, brick passage beside the corner of the house"),
+    ("brick", Polygon([(83.6, 127.4), (88.3, 124.8), (91.0, 124.2), (86.9, 131.0), (83.8, 137.2), (84.7, 141.0), (79.0, 141.0), (77.6, 139.8), (77.9, 135.5), (80.6, 131.0)]), "brick before the promenade of Cox Hall, up to the street"),
+    ("concrete", LineString([(-226.0, -196.7), (-223.4, -199.5)]).buffer(.3, cap_style="flat"), "Oxford Road Building, sliver of brick in the walk"),
+    ("brick", box(-236.35, -14.85, -234.45, -13.7), "Atwood, gap in the brick beside the lower steps"),
+    ("concrete", Point(-20.5, 275.5).buffer(1.6), "McDonough Plaza, stray patch of brick in the walk"),
+    ("concrete", Polygon([(-68.84, -2.38), (-67.91, -3.66), (-67.54, -4.13), (-68.30, -4.31), (-69.0, -3.3)]).buffer(.02, join_style="mitre"), "Convocation Hall, walk from the foot of the ramp"),
+]
+
+
+# Tips of old outlines of buildings that stand where the finished model has nothing: they would be drawn as a hollow with a rim of bark
+TIPS = [(Polygon([(370.3, 109.6), (370.3, 112.2), (374.6, 112.2), (374.6, 110.3), (372.7, 110.2), (372.6, 109.6)]), "Hospital Tower, tip of the outline under its overhang")]
+
+
+def ghosts(floors, res=.125):
+    """Parts of the floors cut out of the ground at which no finished model has a floor any more (an older export had one): nothing at all would be drawn there."""
+    n = int(SIZE / res); m, at = np.zeros((n, n), np.uint8), np.zeros((n, n), np.uint8)
+    for p in shapely.get_parts(floors): cv2.fillPoly(m, [np.rint((np.asarray(q.coords)[:, :2] - [X0, Y0]) / res * 16 - 8).astype(np.int32) for q in (p.exterior, *p.interiors)], 1, cv2.LINE_8, 4)
+    for v in pickle.load(open(os.path.join(WORK, "footprints.pkl"), "rb")).values():
+        if len(v["at"]): c = np.floor((v["at"][:, :2] - [X0, Y0]) / res).astype(int); c = c[((c >= 0) & (c < n)).all(1)]; at[c[:, 1], c[:, 0]] = 1
+    g = m & (cv2.dilate(at, np.ones((7, 7), np.uint8)) == 0); out = []  # samples lie 25 cm apart
+    for c in cv2.findContours(g, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]: q = c[:, 0] * res + [X0 + res / 2, Y0 + res / 2]; out.append((Polygon(q) if len(q) > 3 else shapely.MultiPoint(q)).buffer(.3, join_style="mitre").simplify(.06))
+    return unary_union(out).intersection(floors) if out else Polygon()
+
+
+def main():
+    f = os.path.join(WORK, "final.pkl"); start = os.environ.get("LATE_FROM"); F = pickle.load(open(os.path.join(WORK, start) if start else f, "rb")); P = F["patch"]; road = F["road"]; B = F["buildings"]; done = []; clean = lambda g: shapely.multipolygons(parts(g, 1e-4)) if not g.is_empty else g
+
+    def put(m, g, what="", keep=False, quiet=False):  # keep: the edge of the street stays as it is (a filled sliver beside it must not notch it, kerbs would break there)
+        nonlocal road
+        if keep and m != "asphalt": g = clean(g.difference(road))
+        for k in P:
+            if k != m and not P[k].is_empty and P[k].intersects(g): P[k] = clean(P[k].difference(g))
+        if m: P[m] = clean(P[m].union(g))
+        if not keep or m == "asphalt": road = clean(road.union(g) if m == "asphalt" else road.difference(g))
+        if not quiet: done.append((m, g))  # quiet: the map of surfaces keeps what it has
+        if what: print(f"  {m or 'none':9s}{g.area:7.1f} m2  {what}")
+    gate = [("asphalt", Polygon(q["poly"]).buffer(0), q["what"]) for q in wishes.terrain()["paving"] if q["file"] == "gate_terrain.json" and q.get("mat") == "asphalt"]
+    gate += [("brick", Polygon(q["poly"]).buffer(0), q["what"]) for q in wishes.terrain()["paving"] if q["file"] == "few_terrain.json" and q.get("mat") == "brick"]
+    for m, g, what in [*EDITS, *gate]: put(m, g.difference(B) if m != "asphalt" else g, what)
+    g = Polygon([(368.3, 114.0), (369.0, 117.3), (373, 118.9), (380, 120.8), (386.5, 122.2), (396.8, 123.0), (397, 119.5), (388.9, 119.2), (380.9, 110.6), (381, 110.1), (370.9, 110.0), (368.3, 111.5)]).difference(unary_union([road, B])).buffer(0); put("concrete", g, "Clifton Tower, paving under the overhang and the skyway")
+    # ---- slivers: beds under .6 m2 or narrower than 25 cm, gaps of lawn in the paving narrower than 35 cm, stripes of one paving in another become what lies round them
+    n = {}; todo = {m: [] for m in (*PAVED, "asphalt", None)}; [shapely.prepare(P[m]) for m in (*PAVED, "asphalt")]
+    def round_(p, k=None):  # what lies round a sliver: the surface under most points of a line 5 cm outside it
+        l = p.buffer(.05).exterior; q = shapely.get_coordinates(shapely.line_interpolate_point(l, np.linspace(0, 1, int(np.clip(l.length / .1, 12, 60)), endpoint=False), normalized=True)); s = {m: float(shapely.contains_xy(P[m], q[:, 0], q[:, 1]).mean()) for m in (*PAVED, "asphalt") if m != k}; m = max(s, key=s.get); return m, s[m]
+    rings = shapely.STRtree(F["rings"]) if F["rings"] else None; count = lambda k: n.__setitem__(k, n.get(k, 0) + 1)
+    for p in shapely.get_parts(P["bed"]):
+        if not (p.area < .6 or p.buffer(-.125).is_empty) or (rings is not None and len(rings.query(p, predicate="intersects"))): continue
+        m, s = round_(p)
+        if s > .5: todo[m].append(p.buffer(.01)); count("bed")
+        elif p.area < .25 or p.buffer(-.1).is_empty: todo[None].append(p); count("bed gone")
+    U = unary_union([P[m] for m in (*PAVED, "asphalt")]); tb = shapely.STRtree(shapely.get_parts(unary_union([B, P["bed"]])))
+    for p in [Polygon(r) for g in shapely.get_parts(U) for r in g.interiors]:
+        if not (p.area < .8 or p.buffer(-.175).is_empty): continue
+        near = [tb.geometries[i] for i in tb.query(p)]; g = p.difference(unary_union(near)) if near else p
+        if g.is_empty or g.area < .5 * p.area: continue
+        m, s = round_(p)
+        if m != "asphalt" and s > .3: todo[m].append(p.buffer(.01)); count("gap")
+    small = [p for p in shapely.get_parts(F["floors"]) if p.area < .6 or p.buffer(-.125).is_empty]  # specks of a model's floor beside its steps: the ground goes on under them
+    for p in small: m, s = round_(p); todo[m if s > .3 else None].append(p.buffer(.01)); count("floor")
+    if small: F["floors"] = clean(F["floors"].difference(unary_union(small).buffer(.002)))
+    for k in PAVED:
+        for p in shapely.get_parts(P[k]):
+            if p.area < 6 and p.buffer(-.11).is_empty:
+                m, s = round_(p, k)
+                if s > .5 and m != "asphalt": todo[m].append(p.buffer(.01)); count(k)
+    for m, q in todo.items():
+        if q: put(m, unary_union(q), keep=True)
+    at = Point(-206.3, -146.0).buffer(1.8); U = unary_union([P[m].intersection(at.buffer(2)) for m in PAVED]); g = U.buffer(.35).buffer(-.35).intersection(at).difference(unary_union([U, P["bed"], B, road])); put("concrete", clean(g).buffer(.005), "Oxford Road Building, wedge of lawn between terrace and walk")
+    print("  slivers", n)
+    # ---- pits of the finished models as they are now (new stairs may stand in new pits); tips of old outlines
+    o = clean(wishes.openings()); print("  open pits: new", round(o.difference(F["open"]).area, 1), "gone", round(F["open"].difference(o).area, 1), "m2", [[round(v) for v in p.bounds] for p in parts(o.difference(F["open"]), .3)][:12], [[round(v) for v in p.bounds] for p in parts(F["open"].difference(o), .3)][:12]); F["open"] = o
+    for g, what in TIPS: g = g.intersection(F["buildings"]); F["buildings"] = clean(F["buildings"].difference(g)); put("concrete", g.buffer(.2).difference(F["buildings"]), what)
+    # ---- an older layout still has floors at White Hall that its last export no longer has: they belong to the lawn again
+    a, b = (os.path.join(WORK, x) for x in ("footprints_b6.pkl", "footprints.pkl"))
+    if start and os.path.exists(a):
+        A, C = pickle.load(open(a, "rb")), pickle.load(open(b, "rb")); old, new = (unary_union(list(q["white-hall"]["floors"])) for q in (A, C)); d = clean(old.difference(new.buffer(.01))).buffer(.02)
+        print("  White Hall, no floor any more", round(d.area, 1), "m2", [round(v, 1) for v in d.bounds] if not d.is_empty else ""); F["floors"] = clean(F["floors"].difference(d)); F["open"] = clean(F["open"].difference(d)) if not F["open"].is_empty else F["open"]
+    g = unary_union([q for v in pickle.load(open(os.path.join(WORK, "footprints.pkl"), "rb")).values() for q in v.get("cover", ())]).buffer(.04, join_style="mitre").intersection(P["bed"]).difference(unary_union(edits.PLANTED)); put("concrete", clean(g), "beds under the floors of buildings", keep=True, quiet=True)  # their cushion of mulch would come through
+    put("bed", clean(unary_union(edits.PLANTED).difference(road)), "planters inside the outline of a house", keep=True); F["floors"] = clean(unary_union([F["floors"].difference(unary_union(edits.PLANTED)), *edits.RINGS]))
+    g = clean(ghosts(F["floors"])); F["floors"] = clean(clean(F["floors"].difference(g)).buffer(-.03, join_style="mitre").buffer(.03, join_style="mitre")); print("  floors that no model has any more:", round(g.area, 1), "m2 in", len(shapely.get_parts(g)), "places")
+    F["road"] = clean(shapely.set_precision(road, 1 / 256)); F["patch"] = {k: clean(shapely.set_precision(g, 1 / 256)) for k, g in P.items()}; pickle.dump(F, open(f + ".tmp", "wb")); os.replace(f + ".tmp", f)
+    # ---- the map of surfaces for feet, plants and props
+    at = os.path.join(STAGE, "world", "surface.bin.gz"); S = np.frombuffer(gzip.decompress(open(at if os.path.exists(at) else os.path.join(ROOT, "public", "assets", "world", "surface.bin.gz"), "rb").read()), np.uint8).reshape(2880, 2880).copy(); C = surface.CODE; name = dict(asphalt="street or parking asphalt", concrete="concrete walk", brick="brick paving", stone="stone paving", bed="planted bed, mulch")
+    for m, g in done:
+        k = fill_poly([g], .5) > 0
+        if m is None and g.area > 20: S[k] = C["woodland floor, leaf litter"] if g.bounds[1] < -60 and g.bounds[0] > 10 else C["lawn"]
+        elif m is None: S[k & (S != C["lawn"])] = C["lawn"]
+        else: S[k] = C[name[m]]
+    surface.write(S); print("  corrected", len(done), "places; road", round(F["road"].area), {k: round(g.area) for k, g in F["patch"].items()})
+
+
+if __name__ == "__main__": main()

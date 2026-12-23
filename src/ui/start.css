@@ -1,0 +1,16 @@
+/* How far the living campus is (start.ts): beside the button of the start page, and at the lower edge of the picture one looks about in until it has come. */
+.em-ui .way { display: grid; gap: .5rem; max-height: 9rem; overflow: hidden; font-size: 1rem; line-height: 1.4; font-variant-numeric: lining-nums tabular-nums; transition: opacity .5s, visibility .5s, max-height .8s .2s var(--ease); }
+.em-ui .way-line { position: relative; height: .2rem; overflow: hidden; background: rgb(255 255 255 / .34); }
+.em-ui .way-line i { position: absolute; inset: 0; background: var(--yellow); transform: scaleX(0); transform-origin: 0 50%; transition: transform .4s linear; }
+.em-ui .way.last .way-line::after { content: ''; position: absolute; inset: 0; background: var(--ramp-sheen) 0 0 / 100% 100% no-repeat; animation: way-sheen 1.7s linear infinite; }
+@keyframes way-sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.em-ui.reduced .way.last .way-line::after { display: none; }
+.em-ui .way.gone { max-height: 0; opacity: 0; visibility: hidden; } .em-ui .way.over .way-line { display: none; }
+.em-ui .st-way { min-width: min(22rem, 100%); }
+.em-ui .st-way.over { max-width: 36rem; padding: .7rem 1.1rem .75rem .9rem; line-height: 1.5; background: rgb(var(--night) / .84); border-left: .28rem solid var(--yellow); text-shadow: none; }
+.em-ui .coming { position: absolute; z-index: 5; left: 50%; bottom: calc(1.6rem + env(safe-area-inset-bottom)); width: max-content; max-width: min(34rem, calc(100% - 2.4rem)); padding: .7rem 1.2rem .85rem; color: #fff; background: rgb(var(--night) / .72); text-align: center; text-wrap: balance; transform: translateX(-50%); opacity: 0; visibility: hidden; }
+.em-ui[data-screen=look] .coming { opacity: 1; visibility: visible; }
+.em-ui .coming.back { grid-template-columns: 1fr auto; column-gap: 1.6rem; align-items: baseline; text-align: left; } .em-ui .coming.back .way-line { grid-area: 2 / 1 / 3 / 3; }
+.em-ui .coming .home { min-height: 0; color: #fff; text-decoration-color: rgb(255 255 255 / .5); pointer-events: auto; } .em-ui.is-touch .coming .home { min-height: 44px; margin-block: -.6rem; } .em-ui .coming.over .home { justify-self: center; }
+/* A small phone held upright: the way in and the people matter more than the second sentence. */
+.em-ui.w42.h40 .st-tag { display: none; } .em-ui.w42.h40 .st-body { gap: 1.2rem; }

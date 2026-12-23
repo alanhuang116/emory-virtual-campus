@@ -12,7 +12,7 @@ from kit.openings import Light, Opening
 
 h = lambda z: z - 280.0
 C, S = np.cos(np.radians(8.85)), np.sin(np.radians(8.85)); st = lambda U, V: (U * C - V * S, U * S + V * C)
-WH, CR, TAN, MV, MP = "stucco_white", "stucco_ivory", "stucco_taupe", "marble_veined", "marble_plain"
+WH, CR, TAN, MV, KB = "stucco_bright", "stucco_ivory", "stucco_taupe", "marble_ashlar", "cast_stone"
 SOF, FRM, BRK, FAS, PIPE, PW, GR, DK, AL, IRON, ZN = "metal_taupe_light", "metal_taupe", "bronze_dark", "metal_taupe_light", "metal_khaki", "paint_white", "paint_grey", "sign_dark", "aluminium", "paint_black", "paint_grey"
 XA, XB, YF, YB = -21.85, 25.3, -12.26, -2.7                                               # campus wing
 MA, ME = -17.65, -7.23                                                                    # its marble field
@@ -24,12 +24,19 @@ AX, AZ, AR, AI = 1.765, h(279.22), 2.24, 2.165                                  
 
 # ---------------------------------------------------------------------------------------------- small things
 class Quarry:
-    """Pieces of veined marble: q(w, h, x, z) gives a function that maps points of a face to one cut of the stone (cells of 1.75 x 0.9733 m); the veins are drawn finer and flatter than the shader has them."""
-    K = np.array((1.12, 1.9))
+    """Pieces of pale marble: q(w, h, x, z) gives a function that maps points of a face to one stone of the coursed marble (cells of 1.2 x 0.438 m, every other row), so that its own joints never show."""
+    K, C = np.array((1.0, 1.0)), np.array((1.2, .438))
     def __init__(self, seed=2010): self.r = np.random.default_rng(seed)
     def __call__(self, w, h, x=0.0, z=0.0):
-        k = self.K * min(1, .95 / (self.K[1] * h), 1.7 / (self.K[0] * w)); a = np.array((w, h)) * k; o = np.array((self.r.integers(12) * 1.75, self.r.integers(6) * 2 * .9733)) + np.maximum(np.array((1.75, .9733)) - a, 0) * self.r.random(2); return lambda e: (np.asarray(e, float) - (x, z)) * k + o
+        k = self.K * min(1, .97 * self.C[1] / (self.K[1] * h), .985 * self.C[0] / (self.K[0] * w)); a = np.array((w, h)) * k; o = np.array((self.r.integers(14) * self.C[0], self.r.integers(16) * 2 * self.C[1])) + (self.C - a) * (.1 + .8 * self.r.random(2)); return lambda e: (np.asarray(e, float) - (x, z)) * k + o
     def tone(self, mid=128, spread=9): return int(np.clip(mid + self.r.normal() * spread, 4, 250))
+
+
+def porch(b, f, u0, u1, d, z0, z1, out=.25):
+    """Floor and side walls of a porch in the collision mesh: the kit gives a recess a back wall only, and without these a visitor falls or slips past it into the hollow house."""
+    P = lambda u, o, z: (*f.point(u, o), z)
+    b.collide_quad(P(u0, out, z0), P(u1, out, z0), P(u1, -d - .05, z0), P(u0, -d - .05, z0)); lo = z0 - .25
+    b.collide_quad(P(u0, .02, lo), P(u0, -d - .05, lo), P(u0, -d - .05, z1), P(u0, .02, z1)); b.collide_quad(P(u1, -d - .05, lo), P(u1, .02, lo), P(u1, .02, z1), P(u1, -d - .05, z1))
 
 
 def groove(f, z=None, u=None, a=None, c=None, w=.013, mat="stucco_grey", tint=40, y=-.004):
@@ -45,7 +52,7 @@ def groove(f, z=None, u=None, a=None, c=None, w=.013, mat="stucco_grey", tint=40
             lo = max(lo, q1)
 
 
-def ashlar(p, q, u0, u1, courses, joint, holes=(), y=-.012, gap=.006, tone=(36, 11), back=GR):
+def ashlar(p, q, u0, u1, courses, joint, holes=(), y=-.012, gap=.008, tone=(104, 15), back="sign_dark"):
     """Veined marble in thin blocks on a plane: courses = [z0, z1, ...] from below, joint(k) = positions of the upright joints of course k. Every block is its own piece of stone."""
     from shapely.geometry import MultiPolygon, Polygon, box
     H = [box(*a) for a in holes]; g = box(u0, courses[0], u1, courses[-1])
@@ -132,21 +139,21 @@ def lining(b, f, u, q):
     with f.on(u) as p:
         L = [(s, F2 + a, F2 + c) for s in (-1, 1) for a, c in zip(np.linspace(0, zs - F2, 10), np.linspace(0, zs - F2, 10)[1:])]
         for k, (s, a, c) in enumerate(L):                                                                # the legs
-            t = q.tone(52, 12); split = (0, d) if k % 2 else (0, .34, d); a, c = a + .003, c - .003
+            t = q.tone(100, 13); split = (0, d) if k % 2 else (0, .34, d); a, c = a + .003, c - .003
             uv = q(AR - AI, c - a, 0, a); x = sorted((s * AI, s * AR)); p.quad((x[0], -.006, a), (x[1], -.006, a), (x[1], -.006, c), (x[0], -.006, c), MV, uv=uv([(0, a), (.075, a), (.075, c), (0, c)]), tint=t + 16, lod=FINE)
             for y0, y1 in zip(split, split[1:]):
                 uv = q(y1 - y0, c - a, y0, a); y0 -= .006 * (y0 == 0); y1 -= .003; e = [(s * AI, y0, a), (s * AI, y1, a), (s * AI, y1, c), (s * AI, y0, c)]; p.quad(*(e if s < 0 else [e[1], e[0], e[3], e[2]]), MV, uv=uv([r[1:] for r in (e if s < 0 else [e[1], e[0], e[3], e[2]])]), tint=t, lod=FINE)
         n = 17; A = np.linspace(0, np.pi, n + 1)
         for k, (a0, a1) in enumerate(zip(A, A[1:])):                                                     # the arch
-            t = q.tone(52, 12); v = np.linspace(a0 + .003 / AI, a1 - .003 / AI, 4); ln = (v - v[0]) * AI; split = (0, d) if k % 2 else (0, .34, d); P = lambda r, y: np.c_[np.cos(v) * r, np.full(4, y), zs + np.sin(v) * r]
+            t = q.tone(100, 13); v = np.linspace(a0 + .003 / AI, a1 - .003 / AI, 4); ln = (v - v[0]) * AI; split = (0, d) if k % 2 else (0, .34, d); P = lambda r, y: np.c_[np.cos(v) * r, np.full(4, y), zs + np.sin(v) * r]
             uv = q(.075, ln[-1], 0, 0); p.grid(np.stack([P(AR, -.006), P(AI, -.006)], 1), MV, uv=uv(np.stack([np.c_[np.zeros(4), ln], np.c_[np.full(4, .075), ln]], 1)), tint=t + 16, lod=FINE)
             for y0, y1 in zip(split, split[1:]): uv = q(y1 - y0, ln[-1], y0, 0); p.grid(np.stack([P(AI, y0 - .006 * (y0 == 0)), P(AI, y1 - .003)], 1), MV, uv=uv(np.stack([np.c_[np.full(4, y0), ln], np.c_[np.full(4, y1), ln]], 1)), tint=t, lod=FINE)
 
 
 def campus_front(b, q):
     """Plaza side: stucco with a field of marble, the arch with the doors, clerestory under the eaves."""
-    w = b.walls([(XA, YB), (XA, YF), (MA, YF), (ME, YF), (XB, YF), (XB, YB)], closed=False, z1=h(282.15), z0=[h(267.8), h(267.8), h(272.8), h(272.8), h(267.0)], mat=WH, name="campus"); left, field, right = w[1], w[2], w[3]; f = lambda u: (left, u - XA) if u < MA else (field, u - MA) if u < ME else (right, u - ME)
-    field.zone(-20, h(280.17), MV, 60); low = dict(h=.24, ext=.14, out=.015, mat=TAN); two = two_lights(1.56, h(276.25), h(278.88), h(278.05), lintel=low)
+    w = b.walls([(XA, YB), (XA, YF), (MA, YF), (ME, YF), (XB, YF), (XB, YB)], closed=False, z1=h(282.15), z0=[h(267.8), h(267.8), h(272.8), h(267.0), h(267.0)], mat=WH, name="campus"); left, field, right = w[1], w[2], w[3]; f = lambda u: (left, u - XA) if u < MA else (field, u - MA) if u < ME else (right, u - ME)
+    field.zone(-20, h(280.17), MV, 100); low = dict(h=.24, ext=.14, out=.015, mat=TAN); two = two_lights(1.56, h(276.25), h(278.88), h(278.05), lintel=low)
     hi = lambda s: Window(.77, 1.20, Fixed(1, 1, 0), frame=.065, mat=PW, depth=.12, sill=dict(h=.12, out=.025, ext=.075, mat=TAN) if s else None, use="lobby")
     A, B = hi(False), hi(True)
     for u in (-19.12, -15.30, -12.30, -9.30): g, s = f(u); g.put(A, s, h(280.53))
@@ -156,9 +163,9 @@ def campus_front(b, q):
     big = two_lights(2.0, h(276.24), h(279.90), h(278.84), lintel=dict(h=.23, ext=.13, out=.015, mat=TAN))
     right.row(big, h(276.24), [u - ME for u in (12.92, 15.98, 19.07)], rooms=3, use="library")
     leaf = lambda s: Leaf("gg", (.63,), handle="long", hand=s, stile=.10, kick=.24, hardware=False); jamb = dict(depth=.14, sill=False, use="lobby")
-    fr = two_lights(1.98, h(275.70), h(278.90), h(278.10), **jamb); fl, fd = (two_lights(1.98, h(275.70), h(278.90), h(278.10), extra=lambda p, x=x: p.mark("door", x, 0, 0, w=.9, button=False, reader=False, glass=True, h=2.2), **jamb) for x in (-.47, .47))
+    fr = two_lights(1.98, h(275.62), h(278.90), h(278.10), **jamb); fl, fd = (two_lights(1.98, h(275.62), h(278.90), h(278.10), extra=lambda p, x=x: p.mark("door", x, 0, 0, w=.9, button=False, reader=False, glass=True, h=2.2), **jamb) for x in (-.47, .47))
     fl.lights[(0, 0)] = leaf("right"); fd.lights[(1, 0)] = leaf("left")
-    for u, o in ((-15.36, fl), (-12.35, fr), (-9.38, fd)): field.put(o, u - MA, h(275.70))
+    for u, o in ((-15.36, fl), (-12.35, fr), (-9.38, fd)): field.put(o, u - MA, h(275.62))
     z = [275.62, 275.70, 276.09, 276.30, 276.70, 276.80, 277.11, 277.31, 277.72, 277.92, 278.02, 278.35, 278.54, 278.95, 279.04, 279.25, 279.55, 279.76, 280.08, 280.17]; holes = [(u - .99 - .075, h(275.6), u + .99 + .075, h(278.975)) for u in (-15.36, -12.35, -9.38)]
     with field.on() as p: ashlar(p, q, .07, field.L - .07, [h(a) for a in z], lambda k: [(-7.59 if k % 2 else -7.89) - i * .6095 - MA for i in range(18)], [(a - MA, c, e - MA, g) for a, c, e, g in holes])
     with field.on() as p:                                                                              # narrow stones along the edges of the field and round the glass doors
@@ -173,12 +180,13 @@ def campus_front(b, q):
     for u in np.r_[np.arange(-21.2, -17.7, .9), np.arange(-6.64, -.6, .9), np.arange(4.66, 25.2, .9)]: g, s = f(u); groove(g, u=s, a=h(275.4), c=h(276.10), w=.007, mat=TAN, tint=30, y=-.0345)
     campus_end(w[0], True); campus_end(w[4], False)
     # the arch
-    r = right.recess(Void(2 * AR, AZ + AR - F2, shape="round", depth=.66, reveal=MV, segs=(40, 14, 8)), AX - ME, F2, mat=WH); r.put(ArchDoors(), r.L / 2, F2); lining(b, right, AX - ME, q)
+    r = right.recess(Void(2 * AR, AZ + AR - F2, shape="round", depth=.66, reveal=MV, segs=(40, 14, 8)), AX - ME, F2, mat=WH); r.put(ArchDoors(), r.L / 2, F2); lining(b, right, AX - ME, q); porch(b, right, AX - AR - ME, AX + AR - ME, .66, F2, F2 + 5.9)
     for s in (-1, 1): cylinder_lamp(right, AX + s * 2.76 - ME, h(277.77))
     with right.on(-.99 - ME, h(276.8)) as p: p.disc(0, 0, 0, .062, .03, AL, 14)
     with right.on(4.43 - ME, h(276.8)) as p: p.disc(0, 0, 0, .062, .03, AL, 14); p.box(.16, .29, -.03, 0, -.065, .065, DK, skip="B", lod=FINE)
     b.quad(*[(AX + x, YF + y, F2 + .016) for x, y in ((-1.8, -1.3), (1.8, -1.3), (1.8, .55), (-1.8, .55))], "paint_charcoal", tint=70, lod=FINE)                                # door mat
     b.poly([(AX + x, YF + y, F2 + .010) for x, y in ((-AI, -.02), (AI, -.02), (AI, .80), (-AI, .80))], "limestone_plain", tint=96)
+    b.box(AX - AR - .02, AX + AR + .02, YF - .035, YF + .05, F2 - .25, F2 + .009, "limestone_plain", tint=104, skip="DB", lod=MID, bevel=0)                                             # sill: the plaza may lie a little lower
     groove(right, z=h(280.38))
     groove(right, z=h(278.87)); groove(left, z=h(278.87))
     for u, a in ((-6.87, 276.11), (-.99, 276.11), (4.50, 276.11), (11.19, 276.11), (11.89, 280.13), (21.0, 276.11)): groove(right, u=u - ME, a=h(a), c=h(280.38 if u == 11.89 else 281.73))
@@ -217,7 +225,7 @@ def under_eaves(f, u0, u1, *, edge, z, step, first, bw, slope, panel, frieze, gr
 
 
 def campus_eaves(b, w):
-    r = b.roof([(-22.95, -13.35), (26.6, -13.35), (26.6, -1.95), (-22.95, -1.95)], z=2.495, pitch=26.4, name="campus wing")
+    r = b.roof([(-22.95, -13.35), (26.6, -13.35), (26.6, -1.95), (-22.95, -1.95)], z=2.495, pitch=26.4, name="campus wing", tiles=dict(skip=(2,)))       # nobody sees the eave between the two wings
     ring = [(XA, YF), (XB, YF), (XB, YB), (XA, YB)]
     r.eaves(ring, drop=.315, slope=False, mat=SOF, fascia=Profile(-.15, -.355).to(-.15, -.395).to(-.11, -.395).to(.03, -.10).to(.03, -.05).to(-.04, -.05), fascia_mat=FAS)
     k = dict(z=h(282.14), step=1.2192, bw=.17, slope=.16, panel=(.79, .52, .14), frieze=.21, groove_z=h(281.76), edge=.98)
@@ -280,20 +288,21 @@ class Bay(Opening):
 def portal(b, f, q):
     """Bookstore entrance: a frame of grey marble, a porch one metre deep, a double and a single glass door, lamps, canopy with the sign."""
     X = lambda U: P0 - U; w, d = 6.52, 1.02; um = X(4.61); z0, z1 = h(264.56), h(268.15)
-    r = f.recess(Void(w, z1 - z0, depth=d, reveal=MV), um, z0, mat=MV); off = r.L / 2 - um; f.zone(-20, h(268.80), MV, 80)
-    L2 = lambda s: Leaf("gg", (.62,), handle="long", hand=s, stile=.115, kick=.26, hardware=False)
+    r = f.recess(Void(w, z1 - z0, depth=d, reveal=MV), um, z0, mat=MV); off = r.L / 2 - um; f.zone(-20, h(268.80), MV, 100)
+    L2 = lambda s: Leaf("gg", (.62,), handle="long", hand=s, stile=.115, kick=.307, hardware=False)
     for a, c, n in ((3.44, 5.71, 2), (6.34, 7.51, 1)):
         k = Window(c - a, h(268.06) - z0, Fixed(1, 1, 0), div_x=[(5.71 + 3.44) / 2 - 4.62] if n == 2 else [], div_z=[h(267.13) - z0], frame=.055, mullion=.075, mat=PW, depth=.05, use="lobby", glass="glass_window",
-                   extra=lambda p, n=n, w=c - a: p.mark("door", 0, 0, 0, w=round(w - .1, 2), button=n == 1, reader=False, glass=True, h=2.5))
-        k.foot = False; k.lights = {(0, 0): L2("right" if n == 2 else "left"), **({(1, 0): L2("left")} if n == 2 else {})}; r.put(k, X((a + c) / 2) + off, z0)
-    courses = [h(264.60) + k * .42 for k in range(10)] + [h(268.80)]; pat = lambda k: (.37 if k % 2 else .95) + np.arange(12) * 1.22; T = dict(tone=(92, 12))
+                   extra=lambda p, n=n, w=c - a: (p.mark("door", 0, 0, 0, w=round(w - .1, 2), button=n == 1, reader=False, glass=True, h=2.5), p.box(-w / 2 + .03, w / 2 - .03, .01, .14, 0, .014, "aluminium", tint=110, skip="BD", lod=FINE)))
+        k.foot = False; xs, zs = k._cells(); k._cells = lambda c=(xs, [(.008, zs[0][1]), *zs[1:]]): c      # the leaves stand on the threshold, not on a frame bar
+        k.lights = {(0, 0): L2("right" if n == 2 else "left"), **({(1, 0): L2("left")} if n == 2 else {})}; r.put(k, X((a + c) / 2) + off, z0)
+    courses = [h(264.60) + k * .42 for k in range(10)] + [h(268.80)]; pat = lambda k: (.37 if k % 2 else .95) + np.arange(12) * 1.22; T = dict(tone=(100, 13))
     with f.on() as p: ashlar(p, q, 0, f.L, courses, pat, [(X(7.87) , z0 - 1, X(1.35), z1)], **T)
     with r.on() as p: ashlar(p, q, .12, r.L - .12, [c for c in courses if c < z1 - .1] + [z1], pat, [(X(5.71) + off, z0 - 1, X(3.44) + off, h(268.06)), (X(7.51) + off, z0 - 1, X(6.34) + off, h(268.06))], **T)
     with f.on(X(7.87)) as p:                                                                      # the two sides of the porch, seen from inside
         with p.at(0, 0, 0, rot=90) as s: ashlar(s, q, .01, d, [c for c in courses if c < z1 - .1] + [z1], lambda k: [], **T)
     with f.on(X(1.35)) as p:
         with p.at(0, d, 0, rot=-90) as s: ashlar(s, q, 0, d - .01, [c for c in courses if c < z1 - .1] + [z1], lambda k: [], **T)
-    b.poly([(*f.point(X(7.87), .02), z0 + .005), (*f.point(X(1.35), .02), z0 + .005), (*f.point(X(1.35), -d - .1), z0 + .005), (*f.point(X(7.87), -d - .1), z0 + .005)], "paver_brick"); b.collide_quad(*[(*f.point(X(U), o), z0) for U, o in ((7.87, .3), (1.35, .3), (1.35, -d), (7.87, -d))])
+    b.poly([(*f.point(X(7.87), .02), z0 + .005), (*f.point(X(1.35), .02), z0 + .005), (*f.point(X(1.35), -d - .1), z0 + .005), (*f.point(X(7.87), -d - .1), z0 + .005)], "paver_brick"); porch(b, f, X(7.87), X(1.35), d, z0, z1 + .1, out=.3)
     with f.on(X(4.6), z0 + .012) as p: p.quad((-1.5, .1, 0), (1.5, .1, 0), (1.5, d - .06, 0), (-1.5, d - .06, 0), "paint_charcoal", tint=70, lod=FINE)
     for U in (8.66, .56): cylinder_lamp(f, X(U), h(266.70))
     with f.on(X(8.62), h(265.9)) as p: p.box(-.045, .045, -.03, 0, -.06, .06, DK, skip="B", lod=FINE); p.disc(.18, 0, 0, .055, .03, AL, 12)
@@ -325,24 +334,55 @@ def canopy(b, f, X):
 
 
 class Storeys(Curtain):
-    """Curtain wall in front of two storeys: from row k on the rooms behind it stand on the upper floor, `up` metres higher."""
-    def __init__(self, *a, k=3, up=0.0, **kw): super().__init__(*a, **kw); self.k, self.up = k, up
+    """Curtain wall in front of two storeys: from row k on the rooms behind it stand on the upper floor, `up` metres higher. clear: near by one looks through the panes at what inside() has built;
+    from afar they are ordinary glass with the olive floor edge between z0 and z1."""
+    def __init__(self, *a, k=3, up=0.0, clear=None, **kw): super().__init__(*a, **kw); self.k, self.up, self.clear = k, up, clear
     def fill(self, p, mat):
         a = self.w / 2; X, Z = [[lo] + [lo + (hi - lo) * f for f in v] + [hi] if hasattr(v, "__len__") else list(np.linspace(lo, hi, v + 1)) for lo, hi, v in ((-a, a, self.cols), (0, self.h, self.rows))]; d = self.depth; w, o = self.cap; wh, oh = self.hcap
+        if self.clear: [p.quad((u, d, 0), (v, d, 0), (v, d, self.h), (u, d, self.h), "glass_clear", tint=120, lod=FINE) for u, v in zip(X[:-1], X[1:])]; c0, c1 = self.clear; p.quad((-a, d, c0), (a, d, c0), (a, d, c1), (-a, d, c1), LIME, tint=165, lod=(1,))
         for j0, j1, f in ((0, self.k, 0), (self.k, len(Z) - 1, self.up)):
             with p.at(floor=f):
-                p.panes(X, Z[j0:j1 + 1], d, self.glass, lod=FINE); [p.quad((-a, y, Z[j0]), (a, y, Z[j0]), (a, y, Z[j1]), (-a, y, Z[j1]), self.glass, lod=(l,)) for l, y in ((1, d), (2, 0))]
+                if not self.clear: p.panes(X, Z[j0:j1 + 1], d, self.glass, lod=FINE)
+                for l, y in ((1, d), (2, 0)): u, v = (Z[j0], self.clear[0]) if self.clear and l == 1 and j0 == 0 else (self.clear[1], Z[j1]) if self.clear and l == 1 else (Z[j0], Z[j1]); p.quad((-a, y, u), (a, y, u), (a, y, v), (-a, y, v), self.glass, lod=(l,))
         for x in X: x = np.clip(x, -a + w / 2, a - w / 2); p.box(x - w / 2, x + w / 2, d - o, d, 0, self.h, self.mat, skip="BTD" if o <= d else "B", lod=FINE); p.quad((x - w / 2, d - .01, 0), (x + w / 2, d - .01, 0), (x + w / 2, d - .01, self.h), (x - w / 2, d - .01, self.h), self.mat, lod=(1,))
         for z in Z: z = np.clip(z, wh / 2, self.h - wh / 2); p.box(-a, a, d - oh * .98, d, z - wh / 2, z + wh / 2, self.mat, skip="BLR", lod=FINE); p.quad((-a, d - .012, z - wh / 2), (a, d - .012, z - wh / 2), (a, d - .012, z + wh / 2), (-a, d - .012, z + wh / 2), self.mat, lod=(1,))
+
+
+LIME = "spandrel_olive"
+
+
+def inside(b, f, g, fins, zk):
+    """What one sees through the clear glass of the prow (photograph 1_Emory_OxfordRoad-Ext, its camera solved): the glass stands round the corner of the building, and behind it a strip as high as two storeys is open. At the wall line
+    the edge of the middle floor runs across, painted olive, between a dark room below and the shelves above; an olive pier at the corner, olive end walls, a pale fin behind every mullion, lamps on long cords. Floor and ceiling are guesses."""
+    lo, hi, z0, z1 = h(268.05), h(269.75), F0, h(273.28); W, P0_, P1_ = 25.30, -20.5, -21.56; olive = lambda p, x0, x1, u, v, t=235: p.quad((x0, 0, u), (x1, 0, u), (x1, 0, v), (x0, 0, v), LIME, tint=t, lod=FINE)
+    def wall(at, turn, L, pier, seed):                                                              # rooms and floor edge from x = 0 to L, the pier at one end
+        with b.at(*at, 0, rot=turn) as p:
+            a, c = pier; n = max(1, round(L / 3.6)); X = np.linspace(0, L, n + 1)
+            for u, v, use, fl in ((z0, lo, "lobby", F0), (hi, z1, "library", F1)):
+                for i in range(n):
+                    with p.at(room=(seed + 7 * i) % 251, use=use, floor=fl) as q: q.panes([X[i], X[i + 1]], [u, v], .02, "glass_curtain", under=False)
+            olive(p, 0, L, lo, hi); olive(p, a, c, z0, z1, 240)
+    wall(st(-13.26, W), 188.85, -P0_ - 13.26, (-P0_ - 13.26, -P1_ - 13.26), 11); wall(st(P1_, W - .85), -81.15, W - .85 - 21.96, (-.85, 0), 29)
+    for a, turn, L in ((st(-13.40, 26.2), -81.15, 1.1), (st(P1_, 22.10), 188.85, .95)):             # end walls
+        with b.at(*a, 0, rot=turn) as p: olive(p, 0, L, z0, z1, 220)
+    ring = [st(-13.26, 26.26), st(-23.23, 27.71), st(-22.54, 21.96), st(P1_, 21.96), st(P1_, W), st(-13.26, W)]
+    up = [(*q, z0 + .01) for q in ring]; area = sum(a[0] * c[1] - a[1] * c[0] for a, c in zip(up, up[1:] + up[:1])); up = up if area > 0 else up[::-1]; b.poly(up, "wood_ipe", tint=90, lod=FINE); b.poly([(x, y, z1) for x, y, _ in up[::-1]], "paint_white", tint=104, lod=FINE)
+    for w, xs in ((f, fins[0]), (g, fins[1])):
+        with w.on(0, 0) as p:
+            for x in xs: x = min(max(x, .08), w.L - .08); p.box(x - .035, x + .035, .07, .33, zk, z1, "spandrel_mint", tint=170, skip="FBTD", lod=FINE)
+    t = np.array((-.9896, .1439)); n = np.array((-.1439, -.9896)); lamp = [np.array((-13.26, 26.26)) + t * u + n * d for u, d in ((.55, .9), (1.46, .9), (2.71, .9), (3.23, .9), (3.70, .9), (4.41, 1.0), (4.68, 1.0), (5.21, 1.2), (5.73, .8), (6.36, 1.4), (7.01, .7), (7.62, 1.2), (7.94, 1.0), (8.73, 1.2), (9.02, 2.0))] + [np.array((-22.2, 23.52))]
+    for (U, V), z in zip(lamp, (267.36, 267.59, 267.13, 267.95, 267.27, 267.17, 267.48, 267.78, 267.61, 267.16, 267.32, 267.91, 267.45, 266.93, 267.19, 267.83)):
+        with b.at(*st(U, V), h(z)) as p:
+            p.revolve(Profile(0, -.052).to(.037, -.036).to(.05, 0).to(.036, .034).to(.014, .056), "lamp_glow", n=(6, 0, 0), caps=False, tol=(0, 0, 0)); p.pipe([(0, 0, .045), (0, 0, .16)], .016, PW, n=(4, 0, 0), caps=False, lod=FINE); p.pipe([(0, 0, .16), (0, 0, z1 - h(z))], .005, DK, n=(3, 0, 0), caps=False, lod=FINE)
 
 
 def glass_corner(b):
     """Two-storey glass prow of the coffee shop with a crown of zinc in two steps."""
     K = [st(-13.26, 25.22), st(-13.26, 26.26), st(-23.23, 27.71), st(-22.54, 21.96), st(-21.48, 21.96)]; zk, zh, zz = h(264.83), h(273.30), h(273.95)
     w = b.walls(K, closed=False, z0=h(263.7), z1=zz, mat=ZN, name="glass corner", tint=240); w.zone(-20, zk, "cast_stone", 150); H = zh - zk; R = [(h(z) - zk) / H for z in (267.04, 268.67, 269.61, 272.35)]
-    k = dict(cap=(.065, .10), hcap=(.07, .085), mat=PW, glass="glass_curtain", use="lobby", depth=.045, k=3, up=F1 - F0); f, g = w[1], w[2]; n = .03
-    f.put(Storeys(f.L - 2 * n, H, cols=[(f.L - n - x) / (f.L - 2 * n) - n / (f.L - 2 * n) for x in (9.94, 9.39, 7.91, 7.30, 5.78, 4.27, 2.76, 2.16, .74)], rows=R, **k), f.L / 2, zk, floor=F0)
-    c = [(x - n) / (g.L - 2 * n) for x in (.73, 2.16, 2.67, 4.08, 5.11)]; g.put(Storeys(g.L - 2 * n, H, cols=c, rows=R, **k), g.L / 2, zk, floor=F0)
+    k = dict(cap=(.065, .10), hcap=(.07, .085), mat=PW, glass="glass_curtain", use="lobby", depth=.045, k=3, up=F1 - F0); f, g = w[1], w[2]; n = .03; see = dict(clear=(h(268.05) - zk, h(269.70) - zk))
+    f.put(Storeys(f.L - 2 * n, H, cols=[(f.L - n - x) / (f.L - 2 * n) - n / (f.L - 2 * n) for x in (9.94, 9.39, 7.91, 7.30, 5.78, 4.27, 2.76, 2.16, .74)], rows=R, **k, **see), f.L / 2, zk, floor=F0)
+    c = [(x - n) / (g.L - 2 * n) for x in (.73, 2.16, 2.67, 4.08, 5.11)]; g.put(Storeys(g.L - 2 * n, H, cols=c, rows=R, **k, **see), g.L / 2, zk, floor=F0); inside(b, f, g, ([0, *(f.L - n - x for x in (9.94, 9.39, 7.91, 7.30, 5.78, 4.27, 2.76, 2.16, .74)), f.L], [0, .73, 2.16, 2.67, 4.08, 5.11, g.L]), zk)
     for e in (w[0], w[3]): e.put(Storeys(e.L - 2 * n, H, cols=1, rows=R, **k), e.L / 2, zk, floor=F0)
     w.band(h(264.3), Profile(0, 0).to(.05, 0).to(.05, .50).to(.04, .515).to(0, .53), "cast_stone", tint=150)
     with g.on((4.08 + 5.11) / 2, zk) as p:                                                       # glass door to the terrace
@@ -359,7 +399,7 @@ def glass_corner(b):
             for i in range(m + 1): groove(s, u=min(max(s.L * i / m, .012), s.L - .012), a=z0 + .01, c=z1 - .01, w=.012, mat=DK, tint=128) if 0 < i < m else None
         for s in sides:
             with s.on() as p: p.box(-.0, s.L, -.012, 0, z1 - .02, z1 + .004, ZN, skip="B", tint=255, lod=FINE, bevel=0); p.box(0, s.L, -.014, 0, z0 - .004, z0 + .018, ZN, skip="B", tint=120, lod=FINE, bevel=0)
-    b.poly([(*q, zz) for q in K], ZN, tint=230); b.shadow(*prism_mesh(np.array(K + [st(-13.4, 25.0)])[[0, 1, 2, 3, 4]], h(264.0), zz))
+    b.poly([(*q, zz) for q in K], ZN, tint=230); b.shadow(*prism_mesh(np.array(K + [st(-13.4, 25.0)])[[0, 1, 2, 3, 4]], h(273.0), zz))      # the sun shines in
 
 
 def street(b, q):
@@ -387,7 +427,7 @@ def street(b, q):
     s.band(h(278.785), Profile(0, 0).to(.018, 0).to(.018, .075).to(0, .085), CR, tint=84, lod=FINE)
     for U in (-11.98, -1.05, 10.2, 21.2): g, u = run(U); pipe_down(g, u, h(279.60), h(264.55), out=1.62, mat="hvac", tint=100, bend=(.42, .62))
     pipe_down(far, far.L - .20, h(279.60), h(264.55), out=1.62, mat="hvac", tint=100, bend=(.42, .62)); pipe_down(se, 7.33, h(279.60), h(264.60), out=1.62, mat="hvac", tint=100, bend=(.42, .62)); pipe_down(far, .22, h(279.60), h(264.40), out=1.62, mat="hvac", tint=100, bend=(.42, .62))
-    s.band(h(264.02), base, TAN, sides=[se], tint=160, gaps=[(se, 0, 25.22 - 21.90)]); glass_corner(b); return s
+    s.band(h(264.02), HIGH, TAN, sides=[se], tint=160, gaps=[(se, 0, 25.22 - 21.90)]); glass_corner(b); return s
 
 
 def street_eaves(b, r, s):
@@ -446,6 +486,9 @@ def fence(b, path, *, h=1.05, closed=False, **k):
 def unit2(v): v = np.asarray(v, float)[:2]; return v / max(np.hypot(*v), 1e-9)
 
 
+HIGH = Profile(0, 0).to(.035, 0).to(.035, 1.45).to(.03, 1.458).to(0, 1.464)                  # plinth of the walls round the coffee terrace, 0.78 m above it: as high as the tables in front of it
+
+
 def tower(b):
     """Stair tower: open loggia at the head of the curved stair, two windows, a slot of glass and a glass lantern."""
     P = [st(-21.48, 17.74), st(-24.73, 17.74), st(-24.73, 13.60), st(-21.48, 13.60)]; cut, fl, X = h(273.40), h(267.95), lambda *q: (*st(*q[:2]), q[2])
@@ -466,7 +509,7 @@ def tower(b):
     for s in (f, g, r): groove(s, z=h(273.375), tint=52); groove(s, z=h(267.92), tint=52)
     for s in up: groove(s, z=h(278.74), tint=52); groove(s, z=h(275.56), tint=52)
     groove(F, u=1.62, a=h(278.74), c=h(282.0), w=.009, tint=70)
-    base = Profile(0, 0).to(.035, 0).to(.035, 1.0).to(.03, 1.008).to(0, 1.014); lo.band(h(264.02), base, TAN, sides=[0], tint=160)
+    lo.band(h(264.02), HIGH, TAN, sides=[0], tint=160)
     # lantern
     Q = [st(-21.68, 17.54), st(-24.53, 17.54), st(-24.53, 13.85), st(-21.68, 13.85)]; w = b.walls(Q, z0=h(282.1), z1=h(284.14), mat=PW, name="lantern", shadow=False, collide=False)
     mid = lambda k: Fixed(1, [k], 0, muntin=.07); front = lambda s: Window(2.81, 2.0, Fixed(1, 1, 0), div_x=[s * -.685, s * .765], lights={(1, 0): mid(.74)}, frame=.05, mullion=.11, mat=PW, glass="glass_curtain", depth=.06, use="lobby")
@@ -476,8 +519,8 @@ def tower(b):
     for U, V in ((-22.0, 17.3), (-24.1, 17.3), (-24.1, 14.1)): b.pipe([X(U, V, h(284.4)), X(U, V, h(284.95))], .008, AL, n=(4, 0, 0), lod=FINE)
 
 
-OUTER = [(-24.76, 13.84, 269.27), (-25.91, 14.35, 269.13), (-27.08, 14.78, 268.96), (-28.23, 15.26, 268.78), (-29.34, 15.84, 268.55), (-30.36, 16.55, 268.30), (-31.29, 17.39, 268.00), (-32.06, 18.37, 267.65), (-32.62, 19.49, 267.24), (-32.96, 20.69, 266.91), (-33.11, 21.93, 266.64),
-         (-33.08, 23.18, 266.43), (-32.92, 24.42, 266.23), (-32.66, 25.64, 266.06), (-32.28, 26.83, 265.91), (-31.77, 27.97, 265.73), (-31.22, 29.09, 265.60), (-30.89, 30.29, 265.45), (-30.93, 31.54, 265.40), (-31.36, 32.55, 265.40), (-32.45, 33.25, 265.40)]   # inner top edge of the wall outside the stair: U, V, elevation
+OUTER = [(-24.76, 13.84, 269.27), (-25.91, 14.35, 269.13), (-27.08, 14.78, 268.96), (-28.23, 15.26, 268.78), (-29.34, 15.84, 268.55), (-30.36, 16.55, 268.30), (-31.29, 17.39, 268.00), (-32.06, 18.37, 267.65), (-32.62, 19.49, 267.24), (-32.96, 20.69, 266.90), (-33.11, 21.93, 266.57),
+         (-33.08, 23.18, 266.24), (-32.92, 24.42, 265.94), (-32.66, 25.64, 265.76), (-32.28, 26.83, 265.60), (-31.77, 27.97, 265.42), (-31.22, 29.09, 265.27), (-31.15, 29.81, 265.09), (-31.25, 30.14, 265.06), (-31.40, 30.56, 265.05), (-31.61, 30.97, 265.05), (-31.79, 31.36, 265.05), (-32.01, 31.78, 265.05)]   # inner top edge of the wall outside the stair: U, V, elevation; it runs out a third of a metre above the pavement
 RAIL = [(-24.71, 16.54), (-25.51, 16.52), (-26.31, 16.59), (-27.09, 16.75), (-27.85, 17.02), (-28.55, 17.40), (-29.19, 17.88), (-29.75, 18.44), (-30.22, 19.09), (-30.57, 19.81), (-30.82, 20.57), (-30.96, 21.36), (-31.01, 22.16), (-30.99, 22.96), (-30.89, 23.75), (-30.73, 24.53), (-30.42, 25.30)]
 
 
@@ -495,12 +538,12 @@ def ribbon(b, A, z0, z1, mat, lod=ALL, tint=None, uv=None):
 def stair(b, q):
     """Curved stair from the coffee terrace up to the loggia: 25 risers between a white wall with a marble coping and a black railing."""
     N, rise, fl, s0 = 25, .129, h(267.95), 1.20; O, LO = curve([(*st(u, v), h(z)) for u, v, z in OUTER]); R, LR = curve([st(u, v) for u, v in RAIL]); s1 = 11.99; g = (s1 - s0) / (N - 1); down = lambda s: fl - np.clip((s - s0) / g + 1e-9, 0, N) * rise   # nosing line
-    T = lambda s: unit2(R(s, 1)); right = lambda s: np.array((T(s)[1], -T(s)[0])); D = O(np.linspace(0, LO, 1500)); W = lambda s: D[np.argmin(np.abs((D[:900, :2] - R(s)) @ T(s)) + 50 * ((D[:900, :2] - R(s)) @ right(s) > 0))][:2]
+    T = lambda s: unit2(R(s, 1)); right = lambda s: np.array((T(s)[1], -T(s)[0])); D = O(np.linspace(0, LO, 1500)); at = lambda s: np.argmin(np.abs((D[:1060, :2] - R(s)) @ T(s)) + 50 * ((D[:1060, :2] - R(s)) @ right(s) > 0)); W = lambda s: D[at(s)][:2]
     left = lambda t: np.array((-O(t, 1)[1], O(t, 1)[0])) / np.hypot(*O(t, 1)[:2]); tread, KW = "stucco_tan", dict(bevel=0)
     S = [0.0] + [s0 + k * g for k in range(N)]; I = [R(s) + right(s) * .09 for s in S]; E = [R(s) + right(s) * .115 for s in S]; out = lambda s: W(s) - right(s) * .10; Ou = [out(s) for s in S]; Z = [fl - rise * k for k in range(N + 1)]                       # Z[k]: level above riser k
     up3 = lambda p, z: (p[0], p[1], z)
     for k in range(N):
-        a, c = E[k], E[k + 1]; oa, oc = Ou[k], Ou[k + 1]; z = Z[k]; tn = 40 + (k * 37) % 19; b.quad(up3(a, z), up3(c, z), up3(oc, z), up3(oa, z), tread, tint=tn, lod=FINE)
+        a, c = E[k], E[k + 1]; oa, oc = Ou[k], Ou[k + 1]; z = Z[k]; tn = 40 + (k * 37) % 19; bk = T(S[k]) * (.034 if k else 0.); b.quad(up3(a - bk, z), up3(c, z), up3(oc, z), up3(oa - bk, z), tread, tint=tn, lod=FINE)      # each tread reaches below the nosing above it, up to the riser
         e = [up3(p, zz) for p, zz in ((c, z - .05), (oc, z - .05), (oc, z), (c, z))]; b.quad(*e, tread, tint=tn - 16, lod=FINE); back = -np.array((*T(S[k + 1]), 0)) * .028; b.quad(*[np.array(up3(p, zz)) + back for p, zz in ((I[k + 1], z - rise), (oc, z - rise), (oc, z - .045), (I[k + 1], z - .045))], tread, tint=6, lod=FINE)
         b.quad(up3(a, z - .05), up3(c, z - .05), up3(c, z), up3(a, z), tread, tint=tn - 10, lod=FINE)                                                                            # end of the slab over the stringer
     fine = np.linspace(0, s1 + .05, 27); low = lambda s: np.maximum(down(s) - (.33 if s < s0 - .3 else .45), FT)
@@ -513,15 +556,15 @@ def stair(b, q):
             top = np.array([down(s) for s in X]) - .03; ribbon(b, i, FT, top, WH, lod=lv); o = np.array([out(s) for s in X]); b.grid(np.stack([np.c_[i, top], np.c_[o, top]], 1), tread, tint=40, lod=lv)
     for a, c in zip([0, s0, s0 + 6 * g, s0 + 12 * g, s0 + 18 * g], [s0, s0 + 6 * g, s0 + 12 * g, s0 + 18 * g, s1 + g]):
         za, zc = float(down(a)), max(float(down(c)), h(264.70)); b.collide_quad(up3(R(a) + right(a) * .09, za), up3(R(min(c, LR)) + right(min(c, LR)) * .09, zc), up3(out(min(c, LR)), zc), up3(out(a), za))
-        A, B = R(a), R(min(c, LR)); b.collide([up3(A, za - .1), up3(B, zc - .1), up3(B, zc + 1.05), up3(A, za + 1.05)], [[0, 1, 2], [0, 2, 3], [2, 1, 0], [3, 2, 0]])
+        A, B = R(a), R(min(c, LR)); b.collide([up3(A, FT - .1), up3(B, FT - .1), up3(B, zc + 1.05), up3(A, za + 1.05)], [[0, 1, 2], [0, 2, 3], [2, 1, 0], [3, 2, 0]])
     b.collide([up3(R(LR), h(264.4)), up3(R(s1), h(264.4)), up3(R(s1), h(265.75)), up3(R(LR), h(265.75))], [[0, 1, 2], [0, 2, 3], [2, 1, 0], [3, 2, 0]])
     # the wall outside, its marble coping and the rounded end by the pavement
     m = LO - 4.6
     for lv, n in (((0,), 46), ((1,), 11), ((2,), 4)):
         t = np.linspace(0, LO, n); t[np.argmin(np.abs(t - m))] = m; k = int(np.argmin(np.abs(t - m))); A = np.array([O(x)[:2] + left(x) * .04 for x in t]); B = np.array([O(x)[:2] + left(x) * .39 for x in t]); z = O(t)[:, 2] - .10; lo = np.where(np.arange(n) < k, FT, FT)
-        ribbon(b, A[:k + 1], lo[:k + 1], z[:k + 1], WH, lod=lv); ribbon(b, A[k:], lo[k:], z[k:], MV, lod=lv, tint=122); ribbon(b, B[:k + 1][::-1], lo[:k + 1][::-1], z[:k + 1][::-1], WH, lod=lv); ribbon(b, B[k:][::-1], lo[k:][::-1], z[k:][::-1], MV, lod=lv, tint=122)
-        b.quad((*A[-1], lo[-1]), (*B[-1], lo[-1]), (*B[-1], z[-1]), (*A[-1], z[-1]), MV, tint=122, lod=lv)
-    t = np.linspace(0, LO, 47); b.sweep(O(t), Profile(-.43, -.10).to(0, -.10).to(0, 0).to(-.43, 0).to(-.43, -.10), "marble_plain", tint=66, tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, .05, .5), bevel=0, lod=MID)
+        ribbon(b, A[:k + 1], lo[:k + 1], z[:k + 1], WH, lod=lv); ribbon(b, A[k:], lo[k:], z[k:], "marble_cloud", lod=lv, tint=150); ribbon(b, B[:k + 1][::-1], lo[:k + 1][::-1], z[:k + 1][::-1], WH, lod=lv); ribbon(b, B[k:][::-1], lo[k:][::-1], z[k:][::-1], "marble_cloud", lod=lv, tint=150)
+        b.quad((*A[-1], lo[-1]), (*B[-1], lo[-1]), (*B[-1], z[-1]), (*A[-1], z[-1]), "marble_cloud", tint=150, lod=lv)
+    t = np.linspace(0, LO, 47); b.sweep(O(t), Profile(-.43, -.10).to(0, -.10).to(0, 0).to(-.43, 0).to(-.43, -.10), "marble_cloud", tint=150, tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, .05, .5), bevel=0, lod=MID)
     with b.at(lod=FINE) as p:                                                                                                                                                     # joints of the coping and of the marble at the end
         for x in np.arange(1.2, LO - .3, 1.55): a, c = O(x), O(x) + np.r_[left(x) * .43, 0]; d = np.r_[unit2(O(x, 1)), 0] * .005; p.quad(a - d + (0, 0, .002), a + d + (0, 0, .002), c + d + (0, 0, .002), c - d + (0, 0, .002), GR, tint=60)
     for a, c in zip(np.linspace(0, LO, 13), np.linspace(0, LO, 13)[1:]):
@@ -533,7 +576,7 @@ def stair(b, q):
         a, z = W(s), float(down(s)) + .92; t = T(s)
         with b.at(*a, z, rot=float(np.degrees(np.arctan2(-t[1], -t[0])))) as p: p.pipe([(0, -.075, -.015), (0, -.06, -.07), (0, .05, -.07)], .008, IRON, n=(4, 0, 0), caps=False, lod=FINE); p.disc(0, .0, -.07, .032, .008, IRON, 8)
     posts = [.03] + list(np.linspace(s0 + .02, s1 - .1, 9)) + [LR]; railing(b, lambda s: (*R(s), float(down(s)) if s < s1 else h(264.70)), posts, grab=1, ht=1.03)
-    ring = [tuple(R(s) + right(s) * .0) for s in np.linspace(0, s1, 12)]; ring += [tuple(O(t)[:2] + left(t) * .2) for t in np.linspace(LO * .60, 0, 10)]; b.pit(ring, h(264.1), open=False)
+    e = s1 - .03; ring = [tuple(R(s)) for s in np.linspace(0, e, 14)] + [tuple(O(t)[:2] + left(t) * .2) for t in np.linspace(np.linspace(0, LO, 1500)[at(e)], 0, 16)]; b.pit(ring, h(264.1), open=False)    # it ends behind the lowest riser, the terrace runs up to it
 
 
 def strip_mesh(A, B, z0, z1):
@@ -546,11 +589,14 @@ def strip_mesh(A, B, z0, z1):
 
 def forecourt(b, q):
     """Seat wall of cream stone in front of the coffee terrace, low wall of white stone along the pavement beyond the stair."""
-    a, c = st(-22.0, 29.82), st(-28.53, 29.82); P = np.array([a, c]); top, foot = h(265.25), h(264.2)
-    w = b.walls([st(-22.0, 30.0), st(-28.53, 30.0), st(-28.53, 29.62), st(-22.0, 29.62)], z0=foot, z1=top - .12, mat="cast_stone", name="seat wall", tint=150)
-    ring = np.array([st(-22.0, 30.0), st(-28.53, 30.0), st(-28.53, 29.62), st(-22.0, 29.62)]); b.sweep(ring, Profile(0, -.12).to(.035, -.115).to(.04, -.09).to(.04, -.02).to(.03, 0), "cast_stone", z=top, closed=True, tint=162, lod=MID); o = offset_ring(ring, .03); b.poly(np.c_[o, np.full(4, top)], "cast_stone", tint=166)
+    a, c = st(-22.0, 29.82), st(-28.34, 29.82); P = np.array([a, c]); top, foot = h(265.25), h(264.2)
+    w = b.walls([st(-22.0, 30.0), st(-28.34, 30.0), st(-28.34, 29.62), st(-22.0, 29.62)], z0=foot, z1=top - .12, mat="cast_stone", name="seat wall", tint=150)
+    ring = np.array([st(-22.0, 30.0), st(-28.34, 30.0), st(-28.34, 29.62), st(-22.0, 29.62)]); b.sweep(ring, Profile(0, -.12).to(.035, -.115).to(.04, -.09).to(.04, -.02).to(.03, 0), "cast_stone", z=top, closed=True, tint=162, lod=MID); o = offset_ring(ring, .03); b.poly(np.c_[o, np.full(4, top)], "cast_stone", tint=166)
     for s in (w[0], w[2]): [groove(s, u=u, a=h(264.4), c=top - .12, w=.009, tint=60) for u in np.arange(1.63, 6.4, 1.63)]
-    near(b).garden_wall([st(-32.9, 33.05), st(-36.5, 33.05), st(-41.0, 33.05)], [h(265.20), h(265.17), h(265.14)], "marble_ashlar", thick=.36, base=h(264.0), coping=.12, coping_mat="marble_plain")
+    # planted bed between the terrace and the white wall of the stair, from the corner of the tower to the foot of the railing: pale kerb, flush but for a few centimetres (photo 1_Emory_OxfordRoad-Ext)
+    a = np.radians(124.85); L = lambda P: (np.array(P) - (-222, -152)) @ np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    b.sweep(L([(-217.80, -182.24), (-217.88, -183.60), (-217.94, -185.00), (-217.95, -186.90), (-217.90, -188.60), (-217.99, -189.25), (-218.15, -189.80), (-218.38, -190.45), (-218.66, -191.12)]), Profile(-.08, -.4).to(-.08, .05).to(-.07, .06).to(.07, .06).to(.08, .05).to(.08, -.4), "cast_stone", z=h(264.72), tint=170, bevel=0, lod=MID)
+    near(b).garden_wall([st(-32.9, 33.05), st(-36.5, 33.05), st(-41.0, 33.05)], [h(265.20), h(265.17), h(265.14)], "marble_ashlar_calm", thick=.36, base=h(264.0), coping=.12, coping_mat="marble_cloud")
 
 
 # ---------------------------------------------------------------------------------------------- the sides that face the deck
@@ -610,6 +656,7 @@ def roofs(b):
         b.sweep(path, Profile(-.30, -.45).to(-.30, .02).to(-.33, .02).to(-.33, .11).to(.03, .11).to(.03, 0).to(0, 0), "paint_charcoal", z=h(281.05), tint=110, bevel=0, lod=MID)
     # rear side of the street wing: white wall, at its south-east end a hip that comes down behind the tower
     q = b.walls([st(-6.0, 17.1), (31.0, 22.03), (44.1, 21.9)], closed=False, z0=zr - .1, z1=h(282.88), mat=WH, name="street rear", shadow=False)
+    b.quad((44.1, 21.97, h(279.7)), (31.0, 22.08, h(279.7)), (31.0, 22.08, h(282.88)), (44.1, 21.97, h(282.88)), WH, lod=MID); b.quad((44.1, 21.58, h(279.4)), (44.1, 21.99, h(279.4)), (44.1, 21.99, h(282.93)), (44.1, 21.58, h(282.93)), CR, tint=80, lod=MID)      # its street side above the hip of the tiled roof, and the gap to the block beside it
     T = "roof_tile"; b.poly([X(-6, 12.4, 281.43), X(-6, 17.1, 282.95), X(-13.35, 17.1, 282.95), X(-18.05, 12.4, 281.43)], T); b.poly([X(-18.05, 12.4, 281.43), X(-13.35, 17.1, 282.95), X(-19.1, 17.1, 281.05), X(-19.1, 12.4, 281.05)], T)
     w = b.walls([st(-19.1, 13.6), st(-19.1, 12.4), st(-6, 12.4), st(-6, 17.1)], closed=False, z0=zr - .1, z1=[h(280.95), h(281.33), h(281.33)], mat=WH, name="hip walls", shadow=False); w[2].gable((0, h(281.33)), (w[2].L, h(282.88)))
     b.poly([X(-19.1, 13.6, 279.9), X(-19.1, 17.1, 279.9), X(-21.48, 17.1, 279.9), X(-21.48, 13.6, 279.9)], "roof_membrane")
@@ -636,13 +683,13 @@ def roofs(b):
 def deck(b):
     """Edges of the visitors' parking deck under the plaza: open bays and the car entrance on the south-east side, a plain wall on the north-west side.
     The plaza itself is drawn ground; the model brings its edge, 1.05 m wide, and below that the first metre of the deck, dark behind."""
-    x, z0, fl, zt, CO = -20.75, h(269.0), h(271.20), h(274.10), "concrete_stained"; w = b.walls([(x, -12.27), (x, -48.75), (-30.05, -48.75), (-30.05, -43.5)], closed=False, z1=[h(275.53), h(275.2), h(271.6)], z0=[z0, h(270.4), h(270.4)], mat=CO, name="deck", tint=100); f, s, r = w; r.gable((0, h(272.5))); u = lambda v: -12.27 - v
+    x, z0, fl, zt, CO = -20.75, h(269.0), h(271.20), h(274.10), "concrete_stained"; f, = b.walls([(x, -12.27), (x, -48.75)], closed=False, z1=[h(275.53)], z0=[z0], mat=CO, name="deck", tint=100); s, r = b.walls([(-27.36, -48.75), (-30.05, -48.75), (-30.05, -43.5)], closed=False, z1=[h(275.2), h(271.6)], z0=[h(270.4), h(270.4)], mat=CO, name="yard wall", tint=100); r.gable((0, h(272.5))); u = lambda v: -12.27 - v
     bays = [(-12.75, -20.75), (-21.35, -29.35), (-29.95, -33.40), (-43.60, -48.20)]; gate = (-34.0, -43.0); y0, y1, L = .40, .98, f.L
     for a, c in bays: f.put(Void(a - c, zt - fl - .35, passage=False, depth=y0), u((a + c) / 2), fl + .35)
     f.put(Void(9.0, zt - fl, passage=False, depth=y0), u(-38.5), fl)
     with f.on() as p:
         lay = lambda *e, mat, tint=128, lod=ALL: p.quad(*e, mat, tint=tint, lod=lod); lay((.1, 0, fl), (L - .1, 0, fl), (L - .1, y1, fl), (.1, y1, fl), mat=CO, tint=30, lod=MID); lay((.1, y1, zt + .05), (L - .1, y1, zt + .05), (L - .1, y0 - .02, zt + .05), (.1, y0 - .02, zt + .05), mat="concrete_smooth", tint=6, lod=MID)
-        lay((.1, y1, fl), (L - .1, y1, fl), (L - .1, y1, zt + .05), (.1, y1, zt + .05), mat="shadow_void")
+        lay((.1, y1, fl), (L - .1, y1, fl), (L - .1, y1, zt + .05), (.1, y1, zt + .05), mat="shadow_void"); [lay(*[(.1, 0, fl), (.1, y1, fl), (.1, y1, zt + .05), (.1, 0, zt + .05)][::1], mat="shadow_void"), lay(*[(L - .1, 0, fl), (L - .1, y1, fl), (L - .1, y1, zt + .05), (L - .1, 0, zt + .05)][::-1], mat="shadow_void")]      # its ends
         for v in (-16.7, -25.3, -31.7, -45.8): c = u(v); p.box(c - .5, c + .5, y1 - .1, y1, h(273.42), h(273.52), "lamp_amber", skip="BLR", lod=FINE, bevel=0); p.mark("light", c, .55, h(273.4), d=(0, -1, -1), light="wall")
         for a, c in bays:                                                                                # welded mesh with climbers
             A, B = u(a), u(c); n = int((B - A) / .4)
@@ -658,11 +705,17 @@ def deck(b):
         p.box(c - 4.2, c + 4.2, -.10, 0, fl + 2.24, fl + 2.38, "bronze_ochre", tint=250, lod=MID, bevel=0); [p.pipe([(c + k, -.05, fl + 2.38), (c + k, -.05, zt + .1)], .008, AL, n=(4, 0, 0), lod=FINE) for k in (-3.8, -.4, .4, 3.8)]
         p.letters("OXFORD ROAD PARKING DECK", .30, PW, x=c, z=h(274.55), y=-.012, raised=.01, width=6.4)
         for v in (-17.85, -21.68, -25.42, -29.26): p.pipe([(u(v), -.05, h(274.62)), (u(v), -.05, h(274.98))], .03, PW, n=(6, 0, 0), lod=FINE)
-    zz = h(275.60); e = x + 1.05; b.poly([(x + .3, -12.3, zz), (x + .3, -48.75, zz), (e, -48.75, zz), (e, -12.3, zz)], "step_concrete", tint=110); b.quad((e, -48.75, zz - .5), (e, -12.3, zz - .5), (e, -12.3, zz), (e, -48.75, zz), "step_concrete", tint=100, lod=MID); b.collide_quad((x, -12.3, zz), (x, -48.75, zz), (e + .3, -48.75, zz), (e + .3, -12.3, zz))
+    zz = h(275.60); e = x + 1.05; b.poly([(x + .3, -12.3, zz), (x + .3, -48.75, zz), (e, -48.75, zz), (e, -12.3, zz)], "step_concrete", tint=110); b.quad((x + .3, -48.75, zz - .5), (e, -48.75, zz - .5), (e, -48.75, zz), (x + .3, -48.75, zz), "step_concrete", tint=100, lod=MID); b.quad((e, -48.75, zz - .5), (e, -12.3, zz - .5), (e, -12.3, zz), (e, -48.75, zz), "step_concrete", tint=100, lod=MID); b.collide_quad((x, -12.3, zz), (x, -48.75, zz), (e + .3, -48.75, zz), (e + .3, -12.3, zz))
+    # yard wall: back, top and end of the part that comes down the bank, end of the high part
+    X, Y0, Y1, lo, z0, z1 = -30.05, -48.75, -43.5, h(270.4), h(272.5), h(271.6); W = X - .2; k = dict(tint=100, lod=MID)
+    b.quad((W, Y1, lo), (W, Y0, lo), (W, Y0, z0), (W, Y1, z1), CO, **k); b.quad((W, Y0, z0), (X, Y0, z0), (X, Y1, z1), (W, Y1, z1), CO, **k); b.quad((X, Y1, lo), (W, Y1, lo), (W, Y1, z1), (X, Y1, z1), CO, **k); b.quad((X, Y0, h(272.3)), (X, Y0 - .36, h(272.3)), (X, Y0 - .36, h(275.21)), (X, Y0, h(275.21)), CO, **k)
     b.pit([(x - .05, -48.80), (e - .02, -48.80), (e - .02, -12.30), (x - .05, -12.30)], h(269.4), open=False)
     wn = b.walls([(25.5, -37.2), (25.5, -12.27)], closed=False, z1=h(275.53), mat="concrete_smooth", name="deck wall", tint=150)[0]; [groove(wn, u=k, a=h(268.5), c=h(275.5), w=.02, mat="concrete_smooth", tint=10) for k in np.arange(3.1, 24.5, 3.1)]
-    cp = Profile(-.38, 0).to(.05, 0).to(.05, .11).to(-.38, .12).to(-.38, 0); b.sweep([(x, -12.3), (x, -48.75), (-30.05, -48.75)], cp, "cast_stone", z=h(275.53), tint=120, bevel=0, lod=MID); b.sweep([(25.5, -34.0), (25.5, -12.3)], Profile(-.44, 0).to(.05, 0).to(.05, .11).to(-.15, .118).to(-.15, .148).to(-.44, .152).to(-.44, 0), "cast_stone", z=h(275.53), tint=176, bevel=0, lod=MID); b.sweep([(25.5, -37.25), (25.5, -34.0)], Profile(-.36, 0).to(.05, 0).to(.05, .11).to(-.36, .12).to(-.36, 0), "cast_stone", z=h(275.53), tint=186, bevel=0, lod=MID)
-    plaza_rail(b, (-20.25, -12.4, zz), (-20.25, -48.45, zz)); plaza_rail(b, (-20.25, -48.45, zz), (-29.8, -48.45, h(275.3))); plaza_rail(b, (24.98, -34.1, zz), (24.98, -12.4, zz), 1.06)
+    lo, hi = h(273.6), h(275.54); Y = np.r_[-37.2, np.linspace(-34.0, -12.27, 8)]                         # the side of this wall toward the lawn of the plaza, which lies up to .7 m below the coping
+    for i, (p0, p1) in enumerate(zip(Y, Y[1:])): u = 25.08 if i else 25.16; b.quad((u, p1, lo), (u, p0, lo), (u, p0, hi), (u, p1, hi), "concrete_smooth", tint=150, lod=MID)
+    b.quad((25.16, -37.2, lo), (25.5, -37.2, lo), (25.5, -37.2, hi), (25.16, -37.2, hi), "concrete_smooth", tint=150, lod=FINE)
+    b.collide_quad((25.55, -12.265, h(267.0)), (25.25, -12.265, h(267.0)), (25.25, -12.265, h(275.7)), (25.55, -12.265, h(275.7))); b.collide_quad((25.06, -34.0, h(275.68)), (25.55, -34.0, h(275.68)), (25.55, -12.26, h(275.68)), (25.06, -12.26, h(275.68))); cp = Profile(-.38, 0).to(.05, 0).to(.05, .11).to(-.38, .12).to(-.38, 0); b.sweep([(x, -12.3), (x, -48.75)], cp, "cast_stone", z=h(275.53), tint=120, bevel=0, lod=MID); b.sweep([(-27.36, -48.75), (-30.05, -48.75)], cp, "cast_stone", z=h(275.2), tint=120, bevel=0, lod=MID); b.sweep([(25.5, -34.0), (25.5, -12.3)], Profile(-.44, 0).to(.05, 0).to(.05, .11).to(-.15, .118).to(-.15, .148).to(-.44, .152).to(-.44, 0), "cast_stone", z=h(275.53), tint=176, bevel=0, lod=MID); b.sweep([(25.5, -37.25), (25.5, -34.0)], Profile(-.36, 0).to(.05, 0).to(.05, .11).to(-.36, .12).to(-.36, 0), "cast_stone", z=h(275.53), tint=186, bevel=0, lod=MID)
+    plaza_rail(b, (-20.25, -12.4, zz), (-20.25, -48.45, zz)); plaza_rail(b, (-27.45, -48.45, h(275.38)), (-29.8, -48.45, h(275.3))); plaza_rail(b, (24.98, -34.1, zz), (24.98, -12.4, zz), 1.06)
     # light shaft of the deck in the south corner of the plaza
     ring = [(20, -49), (24, -49), (24, -45), (20, -45)]; b.pit(ring, h(264.66)); zs = h(275.75)
     for i in range(4): a, c = ring[i], ring[(i + 1) % 4]; b.quad((*c, h(264.2)), (*a, h(264.2)), (*a, zs), (*c, zs), "concrete_smooth", tint=70)
@@ -682,6 +735,35 @@ def climbers(p, x0, x1, z0, y, n, seed=1, top=2.4):
                     r = g.uniform(.045, .095) * (1.25 - .5 * (z - z0) / t); b_ = a + sg * g.uniform(.8, 1.7); c = np.array((x + np.sin(b_) * r * 1.25, z + np.cos(b_) * r * 1.25)); e = np.array((np.sin(b_), np.cos(b_))) * r; q = np.array((e[1], -e[0])) * .8; o = g.uniform(.02, .06)
                     P = [(*(c - e), y - .01), (*(c + q), y - o), (*(c + e), y - o * .6), (*(c - q), y - o * .8)]; P = [(k[0], k[2], k[1]) for k in P]; P = P if (P[1][0] - P[0][0]) * (P[2][2] - P[0][2]) - (P[2][0] - P[0][0]) * (P[1][2] - P[0][2]) > 0 else P[::-1]; p.quad(*P, "leaf_green", tint=int(g.integers(120, 255)), lod=FINE)
             x, z = xx, zz
+
+
+BRICK = np.array([(-51, 275.26), (-49, 275.27), (-43, 275.32), (-38, 275.35), (-33, 275.40), (-28, 275.46), (-24, 275.51), (-18, 275.55), (-15, 275.59), (-12, 275.60)])   # height of the brick plaza over y (lidar)
+RIGHT = [(7.12, -12.42), (7.14, -14.82), (7.18, -17.21), (7.31, -19.61), (7.58, -22.00), (8.06, -24.34), (8.78, -26.62), (9.76, -28.81), (10.98, -30.86), (12.42, -32.75), (14.08, -34.43), (15.94, -35.90), (17.94, -37.20), (20.01, -38.41), (22.11, -39.60), (24.16, -40.84), (26.12, -42.18), (27.99, -43.64), (29.78, -45.21), (31.52, -46.87)]
+LEFT = [(-2.15, -18.60), (-1.47, -20.82), (-1.03, -23.09), (-.76, -25.40), (-.61, -27.73), (-.51, -30.08), (-.51, -32.41), (-.66, -34.73), (-1.04, -37.00), (-1.71, -39.20), (-2.68, -41.32), (-3.91, -43.32), (-5.37, -45.17), (-7.01, -46.83), (-8.82, -48.28), (-10.78, -49.51), (-12.89, -50.51)][::-1]
+ISLAND = [(3.62, -48.12), (5.90, -46.85), (8.01, -45.78), (10.17, -44.81), (12.38, -43.99), (14.63, -43.39), (16.94, -43.07), (19.28, -43.07), (21.60, -43.41), (23.84, -44.08), (25.95, -45.10), (27.91, -46.40), (29.74, -47.86)][::-1]
+BAND = [(-1.03, -22.70), (-0.09, -24.44), (0.91, -26.63), (1.93, -28.81), (3.13, -30.90), (4.53, -32.86), (6.10, -34.68), (7.85, -36.33), (9.74, -37.83), (11.74, -39.16), (13.84, -40.36), (15.98, -41.48), (18.07, -42.70)]
+
+
+def plaza(b):
+    """Pale kerbs of the visitors' plaza, blocks of about 0.40 x 0.34 m, lawn on the left of each line (aerial of 2025 and lidar intensity, +-0.1 m; block size and height from photo tour_7684), and the flush band of the same stone in the brick."""
+    brick = lambda y: h(np.interp(y, BRICK[:, 0], BRICK[:, 1])); g = np.random.default_rng(84); w = .17; e = .012; up = lambda p, z: (*p, z)
+    for line, rise in ((RIGHT, .155), (LEFT, .155), (ISLAND, .10), ([(3.62, -48.30), (3.62, -51.0)][::-1], .10)):
+        P, L = curve(line) if len(line) > 2 else (lambda s, d=0, a=np.array(line[0], float), t=unit2(np.subtract(line[1], line[0])): np.squeeze(t if d else a + np.asarray(s)[..., None] * t), float(np.hypot(*np.subtract(line[1], line[0]))))
+        nl = lambda s: np.array((-P(s, 1)[1], P(s, 1)[0])) / np.hypot(*P(s, 1)); at = lambda s, o, dz=0.0: up(P(s) + nl(s) * o, float(brick(P(s)[1])) + rise + dz); m = max(2, round(L / .40)); S = np.linspace(0, L, m + 1) + np.r_[0, g.normal(0, .02, m - 1), 0]
+        for a, c in zip(S, S[1:]):
+            a, c, t = a + .003, c - .003, int(np.clip(158 + g.normal() * 13, 120, 200)); q = lambda *v, dt=0: b.quad(*v, KB, tint=t + dt, lod=FINE)
+            q(at(a, e - w), at(c, e - w), at(c, w), at(a, w)); q(at(a, -w, -e), at(c, -w, -e), at(c, e - w), at(a, e - w), dt=10); q(at(a, -w, -.42), at(c, -w, -.42), at(c, -w, -e), at(a, -w, -e), dt=-6); q(at(c, w, -.30), at(a, w, -.30), at(a, w), at(c, w), dt=-6)
+        for s, k in ((0, 1), (L, -1)): b.quad(*[at(s, k * w, -.42), at(s, -k * w, -.42), at(s, -k * w, -e), at(s, k * w, -e)][::1 if k < 0 else -1], KB, tint=150, lod=FINE)
+        for lv, step, d, mt in ((FINE, 1.0, .007, "sign_dark"), ((1,), 3.2, 0, KB)):                       # what shows in the joints; the whole kerb further away
+            S = np.linspace(0, L, max(2, round(L / step)) + 1); b.grid([[at(s, -w + d, -d), at(s, w - d, -d)] for s in S], mt, tint=60 if d else 158, lod=lv); b.grid([[at(s, -w + d, -.42), at(s, -w + d, -d)] for s in S], mt, tint=60 if d else 150, lod=lv)
+        S = np.linspace(0, L, max(1, round(L / 4)) + 1); [b.collide_quad(at(a, -w), at(c, -w), at(c, w), at(a, w)) for a, c in zip(S, S[1:])]
+        for a, c in zip(np.linspace(0, L, max(1, round(L / 2)) + 1), np.linspace(0, L, max(1, round(L / 2)) + 1)[1:]): b.paving.append(np.round(b.campus(np.array([at(a, -w)[:2], at(c, -w)[:2], at(c, w)[:2], at(a, w)[:2]])), 2).tolist())
+    P, L = curve(BAND); nl = lambda s: np.array((-P(s, 1)[1], P(s, 1)[0])) / np.hypot(*P(s, 1)); at = lambda s, o, z: up(P(s) + nl(s) * o, float(brick(P(s)[1])) + z)
+    for lv, step in ((FINE, .9), ((1,), 3.6)):
+        S = np.linspace(0, L, round(L / step) + 1); b.grid([[at(s, -.15, .012), at(s, .15, .012)] for s in S], KB, tint=166, lod=lv)
+        if lv == FINE: [b.grid([[at(s, k * .15, -.10 if k < 0 else .012), at(s, k * .15, .012 if k < 0 else -.10)] for s in S], KB, tint=140, lod=lv) for k in (-1, 1)]
+    for x, y in ((7.45, -14.9), (7.55, -16.6)):                                                                        # two short square path lights in the bed behind the right-hand kerb (photo tour_7684)
+        with b.at(x, y, brick(y) + .08) as p: p.box(-.06, .06, -.06, .06, -.12, .43, "paint_black", skip="DT", lod=FINE); p.box(-.063, .063, -.063, .063, .43, .54, "aluminium", skip="D", lod=FINE); p.quad((-.045, -.066, .435), (.058, -.066, .435), (.058, -.066, .53), (-.045, -.066, .53), "bronze_ochre", lod=FINE); p.mark("light", 0, -.2, .48, light="wall")
 
 
 def walk_rail(b):
@@ -716,7 +798,7 @@ def shadows(b):
     P([(XA, YF), (XB, YF), (XB, YB), (XA, YB)], 267, 282.1); P([(44.1, 21.6), NWC, BEND, SC, st(-21.48, 17.1), (31.0, 22.03)], 263.5, 279.6)
     P([(-21.45, YB), (XB, YB), (XB, -1.45), (44.1, -1.45), (44.1, 21.7), (31.0, 22.03), st(-21.48, 17.1), st(-21.48, 13.6), (-21.45, 10.42)], 264, 281.05); P([(34.0, 18.4), (44.1, 18.4), (44.1, 21.7), (34.0, 21.7)], 280.9, 282.95)
     P(TW[::-1] if sum(a[0] * c[1] - a[1] * c[0] for a, c in zip(TW, TW[1:] + TW[:1])) < 0 else TW, 263.6, 284.3); P([(-20.75, -48.75), (-19.7, -48.75), (-19.7, -12.3), (-20.75, -12.3)], 269.2, 275.6); P([(-7.5, -9.67), (-6.27, -9.67), (-6.27, -6.14), (-7.5, -6.14)], 283.0, 286.36)
-    P([st(9.3, 25.22), st(-.15, 25.22), st(-.15, 28.45), st(9.3, 28.45)][::-1], 268.9, 269.55); P([(-30.05, -48.75), (-20.75, -48.75), (-20.75, -48.45), (-30.05, -48.45)], 270.5, 275.2)
+    P([st(9.3, 25.22), st(-.15, 25.22), st(-.15, 28.45), st(9.3, 28.45)][::-1], 268.9, 269.55); P([(-30.05, -48.75), (-27.36, -48.75), (-27.36, -48.45), (-30.05, -48.45)], 270.5, 275.2)
 
 
 NOTES = ("Seven photographs show the campus front, the street front, the glass corner, the tower and the curved stair; the north-west side, the service court with its two docks and doors, and the north-west end of the campus wing (taken as a mirror image of the other end) are known from the air only.",
@@ -732,10 +814,12 @@ def build():
     b = Building("oxford-road-building", "Oxford Road Building", osm=["way/167837142"], origin=(-222, -152), angle=124.85, floors=(F0, F1, F2)); q = Quarry()
     c = campus_front(b, q); campus_eaves(b, c)
     for u, s in ((-20.6, 0), (-1.35, -1), (4.82, 0), (24.1, 0)): f = c[1] if u < MA else c[3]; pipe_down(f, u - (XA if u < MA else ME), h(282.12), h(275.55), shoe=s)
-    r = b.roof(RS, z=-.34, pitch=18.3, gables=[0, 1], to=2.9, deck="roof_membrane", name="street wing"); s = street(b, q); street_eaves(b, r, s)
-    tower(b); stair(b, q); forecourt(b, q); middle(b); block(b); dock(b, s[0]); roofs(b); deck(b); walk_rail(b); far_stage(b); shadows(b)
+    r = b.roof(RS, z=-.34, pitch=18.3, gables=[0, 1], to=2.9, deck="roof_membrane", name="street wing", tiles=dict(seg=2)); s = street(b, q); street_eaves(b, r, s)
+    tower(b); stair(b, q); forecourt(b, q); middle(b); block(b); dock(b, s[0]); roofs(b); deck(b); plaza(b); walk_rail(b); far_stage(b); shadows(b)
     for t in NOTES: b.note(t)
     b.foot_ok(8, "white stucco runs down to the ground at the south-east end, the tower and the stair (photo 1_Emory_OxfordRoad-Ext); tan base on the street and campus fronts only")
+    for x in (-26.0, -22.0, -18.0): b.foot_ok(4, "glass corner of the coffee shop: a shopfront, glazed down to the pavement (photos tour_7697, news13_ox)", x=x, y=23.82, r=2.5)
+    for x in (-11.71, -5.70): b.foot_ok(4, "the tall shop windows right of the entrance begin just above the walk (photo tour_7697)", x=x, y=24.0, r=2)
     b.foot_ok(7, "loading dock: the doors stand 1.15 m above the court", x=44, y=25.5, r=5); return b
 
 
