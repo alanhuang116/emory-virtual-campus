@@ -59,7 +59,7 @@ export class Engine {
   constructor(host: HTMLElement, tier: QualityTier | 'auto' = 'auto') {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true, alpha: false }); const gl = this.renderer.getContext();
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking a program for its log makes the page wait for the graphics card
-    share(this.renderer);
+    share(this.renderer); this.guard();
     const dbg = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     this.auto = tier === 'auto'; const cut = this.auto && touch() ? noted(OPEN, this.gpu, 864e5, 'sessionStorage') : null, less = cut && DOWN[cut.tier]; if (less) rememberTier(this.gpu, less, true, less); note('campus.auto', null);
     const q = quality(tier === 'auto' ? firstTier(this.gpu) : tier);
@@ -69,11 +69,20 @@ export class Engine {
     const player: PlayerState = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), heading: 0, mode: 'walk', grounded: true, avatar: '' };
     this.ctx = { renderer: this.renderer, scene: this.scene, camera: this.camera, quality: q, env: defaultEnv(), world: null as unknown as WorldQuery, player, assets: this.assets, events: this.events, time: { now: 0, dt: 0, frame: 0 } };
     this.gov.reset(q.maxScale); this.resize(); addEventListener('resize', () => this.resize()); if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.resize()).observe(host); /* WebKit tells of a turned phone before the new size is there; this comes after the layout and before the picture */ document.addEventListener('visibilitychange', () => { this.last = 0; this.open(!document.hidden); });
-    this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.gone) return; this.stop(); this.open(false); document.dispatchEvent(new CustomEvent('em:gpu-lost', { detail: (): boolean => this.lighten() })); }); this.open(!document.hidden);
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.tell(); }); this.open(!document.hidden);
     addEventListener('pagehide', (e) => { if (e.persisted) this.open(false); else this.leave(); }); addEventListener('pageshow', (e) => { if (e.persisted) this.open(true); }); // a page that is only put aside may come back and goes on then
   }
   /** See OPEN. (While a page is being left the browser may no longer know how one points at things: so it goes without that question.) */
   private open(on: boolean): void { note(OPEN, on && this.auto && !this.gone && touch() ? { gpu: this.gpu, tier: this.tier, at: Date.now() } : null, 'sessionStorage'); }
+  private told = false;
+  private tell(): void { if (this.gone || this.told || !this.ctx /* still being made: then the browser's word is soon enough */) return; this.told = true; this.stop(); this.open(false); document.dispatchEvent(new CustomEvent('em:gpu-lost', { detail: (): boolean => this.lighten() })); }
+  /**
+   * Has the browser taken the graphics system from the page? Its own word (`webglcontextlost`) comes later, and until then whatever is made is null in Safari, which three.js cannot take. So whoever is at work asks this, the page hears of it at once
+   * (`em:gpu-lost`), and nothing is drawn or made any more.
+   */
+  taken(): boolean { if (!this.renderer.getContext().isContextLost()) return false; this.tell(); return true; }
+  /** Many make something now and then while the campus stands (walls, lawns, trees that come nearer). Without a graphics system all of it comes to nothing here. */
+  private guard(): void { const r = this.renderer as unknown as Record<string, (...a: unknown[]) => unknown>; for (const k of ['render', 'compile', 'setRenderTarget', 'initTexture', 'copyTextureToTexture']) { const was = r[k].bind(r); r[k] = (a, b, c, d, e, f) => (this.taken() ? new Set() /* of materials that are ready soon */ : was(a, b, c, d, e, f)); } }
   /** The graphics system has been taken from the page: it is to begin one quality lighter. False: there is none, or the visitor has chosen this one himself. */
   private lighten(): boolean { const n = DOWN[this.tier]; if (!this.auto || !n) return false; rememberTier(this.gpu, n, true, n); return true; }
   add<T extends GameSystem>(s: T): T { this.systems.push(s); return s; }
@@ -101,7 +110,7 @@ export class Engine {
   /** To another quality. The last picture stays until the first new one is ready; the page goes on listening. The last wish counts. `seen`: false while something else stands in front of the campus. */
   async change(t: QualityTier, seen = true): Promise<void> {
     if (this.changing) { this.changing = t; return; } const run = this.running, away = seen ? this.still() : null; this.changing = t; this.events.emit('quality:busy', { on: true });
-    try { if (this.prepare) this.stop(); for (let now: QualityTier | null = null; now !== this.changing; ) { now = this.changing; this.apply(now); await this.prepare?.(); } } finally { this.changing = null; if (run) this.start(); this.probe.forget(); this.gov.reset(this.gov.scale, this.ctx.quality.maxScale); this.events.emit('quality:busy', { on: false }); away?.(); }
+    try { if (this.prepare) this.stop(); for (let now: QualityTier | null = null; now !== this.changing; ) { now = this.changing; this.apply(now); await this.prepare?.(); } } catch (e) { if (!this.taken()) throw e; } finally { this.changing = null; if (run) this.start(); this.probe.forget(); this.gov.reset(this.gov.scale, this.ctx.quality.maxScale); this.events.emit('quality:busy', { on: false }); away?.(); }
   }
   private apply(t: QualityTier): void {
     Object.assign(this.ctx.quality, quality(t)); const q = this.ctx.quality; this.open(!document.hidden); this.shadows.setQuality(q); this.post.setQuality(q); this.gov.reset(q.maxScale); this.resize();
@@ -149,7 +158,7 @@ export class Engine {
     const r = ratio(this.ctx.quality, this.cssW, this.cssH); this.post.scale = this.frozenScale ?? this.gov.scale;
     const w = Math.max(16, Math.round(this.cssW * r)), h = Math.max(16, Math.round(this.cssH * r)); const c = this.renderer.domElement; if (w !== c.width || h !== c.height) this.renderer.setSize(w, h, false); this.post.setSize(w, h); this.camera.aspect = this.cssW / this.cssH; this.camera.updateProjectionMatrix();
   }
-  start(): void { if (!this.running) { this.running = true; this.last = 0; this.renderer.setAnimationLoop((t) => { try { this.frame(t); } catch (e) { this.fault(this, 'frame', e); } }); } }
+  start(): void { if (!this.running && !this.told) { this.running = true; this.last = 0; this.renderer.setAnimationLoop((t) => { try { this.frame(t); } catch (e) { this.fault(this, 'frame', e); } }); } }
   stop(): void { this.running = false; this.renderer.setAnimationLoop(null); }
   private gone = false;
   /** He leaves for good. Firefox would keep what lies on the graphics card, and with every reload another gigabyte, until it breaks down: so the page gives it back at once. */
@@ -160,6 +169,7 @@ export class Engine {
 
   private frame(t: number): void {
     if (this.paused) { this.last = 0; return; } // an opaque page covers the view: leave the machine alone
+    if (this.taken()) return;
     if (this.capped && this.last && t - this.last < SHORTEST && (this.tier !== 'ultra' || !this.ctx.quality.msaa)) return;
     const raw = this.last ? Math.max(0, t - this.last) / 1000 : 1 / 60; this.last = t; const dt = Math.min(raw, 1 / 12), c = this.ctx; c.time.now = t / 1000; c.time.dt = dt; c.time.frame++; G.uEmTime.value = (G.uEmTime.value + dt) % 3600; if (raw < 0.5) this.fpsEma += (1 / Math.max(raw, 1e-3) - this.fpsEma) * 0.06;
     this.probe.begin();
@@ -178,7 +188,7 @@ export class Engine {
    * first target, and in the middle of a walk the picture would stand still for that.
    */
   rehearse(things: THREE.Object3D[]): void {
-    const { scene, renderer, post } = this, root = scene as unknown as { children: THREE.Object3D[] }, { children } = root, maps = renderer.shadowMap, { render } = maps, lights: THREE.Object3D[] = [], was = things.map((o) => [o.visible, o.frustumCulled]); scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lights.push(o); });
+    if (this.taken()) return; const { scene, renderer, post } = this, root = scene as unknown as { children: THREE.Object3D[] }, { children } = root, maps = renderer.shadowMap, { render } = maps, lights: THREE.Object3D[] = [], was = things.map((o) => [o.visible, o.frustumCulled]); scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lights.push(o); });
     try { root.children = [...lights, ...things]; scene.matrixWorldAutoUpdate = false; maps.render = () => {}; rehearsal.on = true; for (const o of things) { o.visible = true; o.frustumCulled = false; } post.render(1 / 60); }
     finally { rehearsal.on = false; maps.render = render; scene.matrixWorldAutoUpdate = true; root.children = children; things.forEach((o, i) => { [o.visible, o.frustumCulled] = was[i]; }); post.reset(); }
   }

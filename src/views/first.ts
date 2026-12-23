@@ -30,11 +30,13 @@ export let served: Promise<void> = Promise.resolve();
 
 /** Firefox makes the programs of the living campus one after the other, and whatever else wants to draw with the graphics system stands still meanwhile, up to ten seconds at a time. The browser's own means (Box in paint.ts) go on turning. */
 const FIREFOX = /Firefox\//.test(navigator.userAgent);
+/** The graphics system has just been taken from the page, and he gets the pictures: they come by the browser's own means. In Safari a page that asks for it again may stand still for long. */
+const taken = ((): boolean => { try { return sessionStorage.getItem('campus.why') === 'lost'; } catch { return false; } })();
 /** The usual beginning: a view of the start in which one can look about. `bare`: without its pictures, because he goes on somewhere else at once. */
 export function open(bare = false): View | null {
   try {
     const s = loadSettings(), shape = q.get('view'), busy = FIREFOX && shape !== 'pictures' && (s.quality !== 'pictures' || q.has('quality')), still = s.motion === 'reduced' || (s.motion === 'auto' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const v = (view = new View(document.body, { x: start.x, y: start.y, z: start.z, yaw: (start.yaw * Math.PI) / 180, pitch: START.pitch, fov: s.fov }, { calm: still, fov: s.fov, sensitivity: s.sensitivity, invertY: s.invertY }, (shape === 'flat' || busy) && sharp())); v.stand(start); v.bare = bare;
+    const v = (view = new View(document.body, { x: start.x, y: start.y, z: start.z, yaw: (start.yaw * Math.PI) / 180, pitch: START.pitch, fov: s.fov }, { calm: still, fov: s.fov, sensitivity: s.sensitivity, invertY: s.invertY }, (shape === 'flat' || busy || taken) && sharp())); v.stand(start); v.bare = bare;
     void v.shown.then(() => { veil.remove('soon'); v.el.classList.add('on'); mark('picture'); }); if (bare) { v.el.classList.add('on'); return view; } const small = v.sheet(start, url(START.sheet)).catch((e: unknown) => console.warn('picture', e));
     const fine = small.then(() => v.bring(start, url, large() ? START.wide : START.fine)).then(() => mark('picture complete'), (e: unknown) => { if ((e as Error).name !== 'AbortError') console.warn('picture', e); /* else he has gone on to the next one */ }); served = Promise.race([v.ahead, fine, new Promise<void>((f) => setTimeout(f, 6000))]);
   } catch (e) { console.warn('picture', e); view = null; } return view;
