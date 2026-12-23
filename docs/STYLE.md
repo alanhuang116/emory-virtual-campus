@@ -37,6 +37,6 @@ gold never appears with blue unless Emory Yellow is there too; secondary colours
 
 ## Limits
 
-* No Emory shield, seal, wordmark, athletics marks or their likeness, and no lettering that imitates the wordmark: they are registered trademarks and need Emory's permission.
-  The place for a logo is prepared (`public/assets/ui/logo.svg`, not shipped; the header leaves room when the file exists), so that Emory can add it in one step.
-* The site says plainly that it is an independent project until Emory adopts it.
+* One mark is used: the logo of the Department of Environmental Sciences, as the department supplied it in December 2026 (`public/assets/ui/logo-white.png` on dark grounds, `logo-ink.png` on light ones; `src/ui/brand.ts`). Never redraw, recolour, cut or stretch it, keep room around it, and never put it on a building, a sign or a person.
+* No other Emory shield, seal, wordmark, athletics marks or their likeness, and no lettering that imitates the wordmark: they are registered trademarks and need Emory's permission.
+* The site names its publisher in plain words: Emory Environmental Sciences, as the department agreed in December 2026. It does not claim to speak for the whole university.

@@ -13,7 +13,7 @@ export type PageId = 'map' | 'visit' | 'settings' | 'help' | 'credits';
 export interface App {
   readonly host: UIHost; readonly ctx: GameContext | null; readonly content: Content;
   readonly atlas: Atlas | null; readonly carto: Cartographer | null; readonly graph: WalkGraph | null; readonly guide: Guide;
-  readonly settings: Settings; readonly reduced: boolean; readonly touch: boolean;
+  readonly settings: Settings; readonly reduced: boolean; readonly touch: boolean; /** The campus in pictures, not the living one (src/views/pictures.ts); `living`: there would be one as well. */ readonly pictures: boolean; readonly living: boolean; /** Nothing to be heard: the pictures over a slow line. */ readonly silent: boolean;
   /** True once the visitor has walked; before that there is no "here". */
   readonly started: boolean;
   /** Places the visitor has been to, for a small tick on the map. */

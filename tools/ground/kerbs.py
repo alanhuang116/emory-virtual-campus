@@ -44,9 +44,19 @@ def at_decks(p, under):
     return np.array(out), np.array(off)
 
 
+def teeth(p, h, least=4.0):
+    """Between two lowered places less than `least` metres apart the kerb stays down: what would rise there is a tooth of a few centimetres with a ramp on both sides."""
+    z = np.flatnonzero(h <= 0); m = len(p); n = 0
+    if not 1 < len(z) < m: return h, 0
+    h = h.copy(); S = np.r_[0, np.cumsum(np.hypot(*(np.roll(p, -1, 0) - p).T))]
+    for a, b in zip(z, np.r_[z[1:], z[0] + m]):
+        if b - a > 1 and (S[b] if b < m else S[m] + S[b - m]) - S[a] < least: h[np.arange(a + 1, b) % m] = 0; n += 1
+    return h, n
+
+
 def main():
     t0 = time.time(); F = pickle.load(open(os.path.join(WORK, "final.pkl"), "rb")); W = pickle.load(open(os.path.join(WORK, "ways_smooth.pkl"), "rb")); H = np.load(os.path.join(WORK, "heights.npz")); zR, zO = H["zR"].astype(float), H["zO"].astype(float)
-    road = F["road"].simplify(.03); pub = shapely.prepare; pubr = shapely.union_all([ribbon(r["line"], r["wid"] + 2.0) for r in W if r["road"] and not r["hidden"] and r["tags"]["highway"] in PUBLIC]); shapely.prepare(pubr); home = F["home"].buffer(4); shapely.prepare(home); flush = edits.SCHOOL_TRACK.buffer(1); shapely.prepare(flush); under = F["under"].buffer(.08); shapely.prepare(under)
+    road = F["road"].simplify(.03); pub = shapely.prepare; pubr = shapely.union_all([ribbon(r["line"], r["wid"] + 2.0) for r in W if r["road"] and not r["hidden"] and r["tags"]["highway"] in PUBLIC]); shapely.prepare(pubr); home = F["home"].buffer(4); shapely.prepare(home); flush = shapely.union_all([edits.SCHOOL_TRACK.buffer(1), *[g.buffer(.3) for g in edits.CALM]]); shapely.prepare(flush); under = F["under"].buffer(.08); shapely.prepare(under); lip = shapely.union_all([g.boundary.buffer(.4) for g in edits.APRONS]); shapely.prepare(lip)
     cross = [(LineString(r["line"]), max(r["width"], 1.8)) for r in W if r["tags"].get("footway") == "crossing" and not r["hidden"] and len(r["line"]) > 1]; walk = [(LineString(r["line"]), r["width"]) for r in W if not r["road"] and r["tags"].get("footway") != "crossing" and r["tags"]["highway"] != "steps" and not r["hidden"] and len(r["line"]) > 1]; drive = [(LineString(r["line"]), r["width"]) for r in W if r["road"] and r.get("mat") == "light" and not r["hidden"] and len(r["line"]) > 1]
     out = []; stat = []
     for q in getattr(road, "geoms", [road]):
@@ -57,7 +67,7 @@ def main():
             if shapely.is_ccw(shapely.linearrings(np.r_[p, p[:1]])) != (ri == 0): p = p[::-1]  # street always to the left
             p, off = at_decks(p, under); n = len(p)
             d = np.linalg.norm(np.roll(p, -1, 0) - p, axis=1); step = bilinear(zO, p[:, 0], p[:, 1], 1.0) - bilinear(zR, p[:, 0], p[:, 1], 1.0); w = np.minimum(d, np.roll(d, 1)); sm = ndi.gaussian_filter1d(np.clip(step, -.05, .3) * w, 7, mode="wrap") / np.maximum(ndi.gaussian_filter1d(w, 7, mode="wrap"), 1e-6)
-            P = shapely.points(p); isp = shapely.contains(pubr, P); ho = shapely.contains(home, P); want = np.where(isp, np.clip(np.maximum(sm, .13), .13, .16), np.where(sm > .055, np.clip(sm + .03, .10, .15), 0.)); want[(ho & ~isp) | shapely.contains(flush, P)] = 0
+            P = shapely.points(p); isp = shapely.contains(pubr, P); ho = shapely.contains(home, P); want = np.where(isp, np.clip(np.maximum(sm, .13), .13, .16), np.where(sm > .055, np.clip(sm + .03, .10, .15), 0.)); want[(ho & ~isp) | shapely.contains(flush, P)] = 0; want[shapely.contains(lip, P)] = .06  # an apron that long vehicles roll over
             on = ndi.uniform_filter1d((want > 0).astype(float), 9, mode="wrap") > .5; want = np.where(on, np.where(want > 0, want, .12), 0.)
             s = np.r_[0, np.cumsum(d)]; L = s[-1]; ringl = shapely.linearrings(np.r_[p, p[:1]]); low = np.ones(n)
             for G, pad in ((cross, .25), (walk, .15), (drive, .5)):
@@ -69,7 +79,7 @@ def main():
                     else: pts = [k for k in getattr(x, "geoms", [x]) if k.geom_type == "Point"]
                     for k in pts:
                         a = shapely.line_locate_point(shapely.linestrings(np.r_[p, p[:1]]), k); e = np.abs((s[:-1] - a + L / 2) % L - L / 2); low = np.minimum(low, np.clip((e - wd / 2 - pad) / 1.3, 0, 1))
-            h = np.where(off, 0, want * low); on &= ~off; h = np.where(h < .012, 0, h); keep = thin(p, h, on); out.append(dict(xy=p[keep], h=h[keep], on=on[keep], ext=ri == 0)); stat.append((L, (d * (h > .05)).sum(), (d * (low < .5)).sum()))
+            h = np.where(off, 0, want * low); on &= ~off; h = teeth(p, np.where(h < .012, 0, h))[0]; keep = thin(p, h, on); out.append(dict(xy=p[keep], h=h[keep], on=on[keep], ext=ri == 0)); stat.append((L, (d * (h > .05)).sum(), (d * (low < .5)).sum()))
     S = np.array(stat); pickle.dump(out, open(os.path.join(WORK, "kerbs.pkl"), "wb")); print("rings", len(out), "edge km", round(S[:, 0].sum() / 1e3, 1), "kerbed km", round(S[:, 1].sum() / 1e3, 1), "lowered km", round(S[:, 2].sum() / 1e3, 2), "stations", sum(len(o["h"]) for o in out), round(time.time() - t0, 1), "s")
 
 

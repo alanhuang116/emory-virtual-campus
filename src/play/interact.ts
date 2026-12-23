@@ -23,7 +23,7 @@ export class InteractSystem implements GameSystem {
   readonly name = 'interact'; private ctx!: GameContext; private wait = 0;
   private seats: Seat[] = []; private seatCells = new Map<number, Seat[]>(); private cells = new Map<number, Usable[]>(); private home = new Map<Usable, number>(); private movers: Usable[] = [];
   private now: Found | null = null; private since = 0; private item: Interactable | null = null; private itemFor: Found | null = null;
-  npcNear: (pos: THREE.Vector3, radius: number) => { id: number; distance: number; x: number; z: number } | null = () => null; seatTaken: (s: Seat) => boolean = () => false; seated: () => boolean = () => false; heading: () => number = () => 0;
+  npcNear: (pos: THREE.Vector3, radius: number) => { id: number; distance: number; x: number; z: number } | null = () => null; /** Somebody who sits: beside a free place on the same bench he counts no more than the place. */ sits: (id: number) => boolean = () => false; seatTaken: (s: Seat) => boolean = () => false; seated: () => boolean = () => false; heading: () => number = () => 0;
   /** What to do with the things that do not bring their own `use`. */
   onSit: (s: Seat) => void = () => undefined; onStand: () => void = () => undefined; onTalk: (id: number) => void = () => undefined;
   /** Nothing is offered while this says so: in a conversation. */
@@ -54,9 +54,9 @@ export class InteractSystem implements GameSystem {
   /** Lower is better: near, in front of the eyes, important. Whoever is walking has to head straight for a thing: to pass a bench or a person at arm's length is no reason to be
    *  asked about them. Standing still, anything in front will do. What is offered already is let go a little later than it was taken up, so the prompt never flickers. */
   private weigh(x: number, z: number, reach: number, weight: number, own: boolean): number {
-    const dx = x - this.px, dz = z - this.pz, d = Math.hypot(dx, dz); this.d = d; if (d > (own ? reach * 1.12 : reach)) return Infinity; const face = d > 0.3 ? (dx * this.fx + dz * this.fz) / d : 1; if (face < (own ? this.keep : this.need) && d > 0.6) return Infinity; return d / reach + (1 - face) * 0.35 - weight - (own ? 0.16 : 0);
+    const dx = x - this.px, dz = z - this.pz, d = Math.hypot(dx, dz); this.d = d; this.side = Math.abs(dx * this.fz - dz * this.fx); if (d > (own ? reach * 1.12 : reach)) return Infinity; const face = d > 0.3 ? (dx * this.fx + dz * this.fz) / d : 1; if (face < (own ? this.keep : this.need) && d > 0.6) return Infinity; return d / reach + (1 - face) * 0.35 - weight - (own ? 0.16 : 0);
   }
-  private d = 0; /** Cosine between the view and a thing to be offered it and to go on being offered it, and seconds it has to stay the best one: all by the visitor's own speed. */ private need = 0.2; private keep = -0.25; private stay = 0.1; private next: Seat | Usable | number | null = null; private nextT = 0;
+  private d = 0; /** How far beside the line of sight it is, m. */ private side = 0; /** Cosine between the view and a thing to be offered it and to go on being offered it, and seconds it has to stay the best one: all by the visitor's own speed. */ private need = 0.2; private keep = -0.25; private stay = 0.1; private next: Seat | Usable | number | null = null; private nextT = 0;
   private take(kind: 1 | 2 | 3, s: number, own: boolean, id: number, seat: Seat | null, use: Usable | null): void { if (own) this.kept = true; if (s < this.bs) { this.bs = s; this.bk = kind; this.bd = this.d; this.bId = id; this.bSeat = seat; this.bUse = use; } }
   private tryUse(u: Usable, y: number): void {
     if (Math.abs(u.y - y) > 1.8) return; const own = this.now?.kind === 'use' && this.now.usable === u, s = this.weigh(u.x, u.z, u.reach, u.weight ?? 0, own); if (s < Infinity && (own || s < this.bs) && u.label()) this.take(3, s, own, 0, null, u);
@@ -68,11 +68,11 @@ export class InteractSystem implements GameSystem {
     if (this.only) { const o = this.only; if (!(t?.kind === 'use' && t.usable === o)) this.now = { kind: 'use', usable: o, distance: 0 }; return; } if (this.ctx.player.mode === 'ride') { this.now = null; return; }
     if (this.seated()) { if (t?.kind !== 'stand') this.now = STAND; return; }
     const yaw = this.heading(), v = Math.hypot(this.ctx.player.velocity.x, this.ctx.player.velocity.z); this.need = v < 0.5 ? 0.2 : 0.85; this.keep = v < 0.5 ? -0.25 : 0.65; this.stay = v < 0.5 ? 0.1 : v < 2.2 ? 0.3 : 0.5; this.px = p.x; this.pz = p.z; this.fx = Math.sin(yaw); this.fz = -Math.cos(yaw); this.bs = Infinity; this.bk = 0; this.kept = false;
-    const n = this.npcNear(p, NPC_REACH); if (n) { const own = t?.kind === 'npc' && t.id === n.id, s = this.weigh(n.x, n.z, NPC_REACH, 0.25, own); if (s < Infinity) this.take(1, s, own, n.id, null, null); }
+    const n = this.npcNear(p, NPC_REACH); if (n) { const own = t?.kind === 'npc' && t.id === n.id, sits = this.sits(n.id), s = this.weigh(n.x, n.z, NPC_REACH, sits ? 0 : 0.25, own) + (sits ? this.d * (1 / SEAT_REACH - 1 / NPC_REACH) + this.side * 0.5 : 0); /* somebody on a bench is measured like the free place beside him: it counts what one looks at */ if (s < Infinity) this.take(1, s, own, n.id, null, null); }
     const cx = Math.floor(p.x / CELL) + 2048, cz = Math.floor(p.z / CELL) + 2048;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       const k = (cx + i) * 4096 + cz + j, l = this.cells.get(k); if (l) for (let q = 0; q < l.length; q++) this.tryUse(l[q], p.y);
-      const seats = this.seatCells.get(k); if (seats) for (let q = 0; q < seats.length; q++) { const s = seats[q]; if (Math.abs(s.y - p.y) > 1.4) continue; const own = t?.kind === 'seat' && t.seat === s, v = this.weigh(s.x, s.z, SEAT_REACH, 0, own); if (v < this.bs && !this.seatTaken(s)) this.take(2, v, own, 0, s, null); }
+      const seats = this.seatCells.get(k); if (seats) for (let q = 0; q < seats.length; q++) { const s = seats[q]; if (Math.abs(s.y - p.y) > 1.4) continue; const own = t?.kind === 'seat' && t.seat === s, v = this.weigh(s.x, s.z, SEAT_REACH, 0, own) + this.side * 0.5; if (v < this.bs && !this.seatTaken(s)) this.take(2, v, own, 0, s, null); }
     }
     for (let q = 0; q < this.movers.length; q++) this.tryUse(this.movers[q], p.y);
     this.settle(t);

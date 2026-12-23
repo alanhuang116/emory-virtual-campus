@@ -144,6 +144,11 @@ def touching(ring, others):
     return out
 
 
+def ridge(p):
+    """Highest point of a piece."""
+    r = p["ring"]; X, Y = np.meshgrid(*[np.linspace(a, c, 33) for a, c in zip(r.min(0), r.max(0))]); Q = np.c_[X.ravel(), Y.ravel()]; Q = Q[shapely.contains_xy(Polygon(r).buffer(.01), Q[:, 0], Q[:, 1])]; return float(np.nanmax(height(p, Q)))
+
+
 def joint(a, b):
     """Do two pitched pieces rise towards the edge between them?"""
     ga = [a["ring"][[i, (i + 1) % len(a["ring"])]] for i in a["gables"]]; gb = [b["ring"][[i, (i + 1) % len(b["ring"])]] for i in b["gables"]]
@@ -268,9 +273,14 @@ def given(pieces, q, z):
     return out
 
 
-def masses(bid, heading=None, ring=None, most=None, snap=True, fronts=(), pieces=None):
-    F = np.array(ring if ring is not None else survey.footprint(bid), float); o, a = frame(F, heading); S = survey.Survey(o, a, reach=float(np.ptp(F, 0).max()) + 20); g = float(survey.ground_height(F[:, 0], F[:, 1]).min()); P, src = points(F, g); r = square(S.local(F))
+def masses(bid, heading=None, ring=None, most=None, snap=True, fronts=(), pieces=None, shift=None, tallest=None):
+    """shift: campus metres by which the outline of the map has to be moved to lie under the roof of the lidar. tallest: what stands higher than this above the ground is the crown of a tree, as long as
+    a third of the plan has points below it."""
+    F = np.array(ring if ring is not None else survey.footprint(bid), float) + (shift or (0, 0)); o, a = frame(F, heading); S = survey.Survey(o, a, reach=float(np.ptp(F, 0).max()) + 20); g = float(survey.ground_height(F[:, 0], F[:, 1]).min()); P, src = points(F, g); r = square(S.local(F))
     if src is None: return dict(origin=o, angle=a, parts=[], err=None, source=None, ring=r)
+    if tallest:
+        k = P[:, 2] < float(np.median(survey.ground_height(F[:, 0], F[:, 1]))) + tallest
+        if (~k).any() and len(np.unique(np.floor(P[k, :2]), axis=0)) > .33 * Polygon(F).area: P = P[k]
     k = planar(P); P = P[k] if k.sum() > .4 * len(P) else P; q = S.local(P[:, :2]); z = P[:, 2]; bumps = []
     if snap:
         s = S.snap_outline(r, z=(g + 2.0, 200)); k = Polygon(s)
@@ -283,6 +293,7 @@ def masses(bid, heading=None, ring=None, most=None, snap=True, fronts=(), pieces
     q0, z0 = q, z; k = shapely.contains_xy(Polygon(r), q[:, 0], q[:, 1]); q, z = q[k], z[k]
     if len(z) > 9000: i = np.random.default_rng(1).permutation(len(z))[:9000]; q, z = q[i], z[i]
     A = Polygon(r).area; L = given(pieces, q0, z0) if pieces else tree(r, q, z, most or (6 if A < 900 else 10 if A < 3000 else 14)); e = np.concatenate([np.abs(z[k] - height(p, q[k])) for p in L if (k := shapely.contains_xy(Polygon(p["ring"]).buffer(-.2), q[:, 0], q[:, 1])).any()] or [np.zeros(1)])
+    for p in L: k = shapely.contains_xy(Polygon(p["ring"]), q0[:, 0], q0[:, 1]); p["cover"] = len(np.unique(np.floor(q0[k]), axis=0)) / max(p["n"], 1)
     for p in L: p["inner"] = touching(p["ring"], [o["ring"] for o in L if o is not p])
     return dict(origin=o, angle=a, parts=L, err=(float(np.median(e)), float(np.percentile(e, 80))), source=src, ring=r, whole=whole, bumps=bumps)
 
@@ -313,7 +324,7 @@ def picture(bid, m, size=430):
 def _job(i):
     try:
         from table import table
-        i, h = (i.split("@") + [None])[:2]; q = table().get(i, {}); h = h or next((d["side"] for d in q.get("doors", []) if d.get("kind") == "main" and "side" in d), None); m = masses(i, float(h) if h else None, fronts=[q["portico"]] if q.get("portico") and not q.get("pieces") else (), pieces=q.get("pieces"))
+        i, h = (i.split("@") + [None])[:2]; q = table().get(i, {}); h = h or next((d["side"] for d in q.get("doors", []) if d.get("kind") == "main" and "side" in d), None); m = masses(i, float(h) if h else None, fronts=[q["portico"]] if q.get("portico") and not q.get("pieces") else (), pieces=q.get("pieces"), shift=q.get("shift"))
         if m.get("bumps"): print(i, "portico", m["bumps"])
         return i, m, picture(i, m) if m["parts"] else None
     except Exception as e: import traceback; traceback.print_exc(); return i, None, None

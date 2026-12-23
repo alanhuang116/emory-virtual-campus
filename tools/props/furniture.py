@@ -68,6 +68,16 @@ def lamp(q): return _lamp(q, True)
 def lamp_glass(q): return _lamp(q, False)
 @prop("lamp_tall", (9, 30, 75, 330), post=(.14, 5.2), shade=1, near=2, lamp=(0, 4.72, 0, "walk"))
 def lamp_tall(q): return _lamp(q, True, .6)
+@prop("lamp_court", (9, 30, 75, 330), post=(.13, 4.4), shade=1, near=2, lamp=(0, 4.08, 0, "walk"))
+def lamp_court(q):
+    """Court of the chemistry building: a slender post, two rings of glass and a flat round hat 0.75 m across."""
+    k, g = I["black"], I["globe"]
+    if q >= 2: n = (6, 4)[q - 2]; return join([thin(lathe([(.058, 0), (.050, 3.86)], (4, 3)[q - 2], k, cap=False), .05), lathe([(.10, 3.86), (.10, 4.27)], n, g, cap=False), lathe([(.10, 4.27), (.375, 4.30), (0, 4.375)], n, k, cap=False)])
+    m = [L([(.135, 0), (.135, .028), (.128, .036), (.080, .045), (.074, .10), (.058, .125), (.058, .16)], q, 16, k, cap=False), L([(.057, .16), (.050, 3.80), (.050, 3.835), (.108, 3.862), (.116, 3.872), (.116, 3.90)], q, 14, k, cap=False)]
+    m += [L([(.104, 3.90), (.106, 4.035)], q, 16, g, cap=False), L([(.108, 4.035), (.114, 4.04), (.114, 4.075), (.092, 4.08)], q, 16, k, cap=False), L([(.090, 4.08), (.096, 4.262)], q, 16, g, cap=False)]
+    m += [L([(.098, 4.262), (.130, 4.276), (.366, 4.300), (.375, 4.306), (.374, 4.316), (.120, 4.352), (.110, 4.374), (0, 4.38)], q, 26, k, cap=False)]
+    if q == 0: m += [around(rod((.112, 3.90, 0), (.112, 4.27, 0), .0045, 5, k, cap=False), 4, a0=45), around(lathe([(.012, .036), (.012, .050), (0, .052)], 6, k, cap=False), 4, .108, 45)]
+    return join(m)
 
 
 @prop("banner", (12, 40, 90, 220))
@@ -106,7 +116,7 @@ def _field(q, H, rows, cols):
         y = H - .35 - r * 1.05; m.append(B(cols * .72 + .1, .1, .1, q, k, (0, y, 0), 0))
         for c in range(cols):
             x = (c - (cols - 1) / 2) * .74; p = [(.0, -.30), (.14, -.28), (.2, -.12), (.24, .10), (.25, .16), (.27, .16)]; n = (14, 8, 6, 5)[q]
-            d = lathe([(a, b) for a, b in (p if q < 2 else [(.08, -.28), (.26, .16)])], n, z, cap=False).rx(-62); e = lathe([(.0, .13), (.24, .12)] if q == 2 else [(.0, .13), (.25, .15)], n, I["roadlens"], cap=False).rx(-62); m += [d.move(x, y - .16, -.28), e.move(x, y - .16, -.28)]
+            d = lathe([(a, b) for a, b in (p if q < 2 else [(.08, -.28), (.26, .16)])], n, z, cap=False).rx(-62); e = lathe([(.0, .13), (.24, .12)] if q == 2 else [(.0, .13), (.25, .15)], n, I["aluminium"], cap=False).rx(-62); m += [d.move(x, y - .16, -.28), e.move(x, y - .16, -.28)]
     return join(m)
 
 
@@ -190,6 +200,29 @@ def bench_low(q, W=1.5, mat=None):
     k = mat or I["teak"]; n = (6, 4, 1, 1)[q]; m = [slat((-W / 2, .44, z), (W / 2, .44, z), .36 / n - (.01 if n > 1 else 0), .022, q, k) for z in (np.arange(n) - (n - 1) / 2) * .36 / n]
     for s in (-1, 1): m += [B(.06, .43, .06, q, k, (s * (W / 2 - .1), 0, z)) for z in (-.14, .14)] + ([B(.05, .06, .3, q, k, (s * (W / 2 - .1), .33, 0))] if q < 2 else [])
     if q < 2: m.append(slat((-W / 2 + .1, .2, 0), (W / 2 - .1, .2, 0), .05, .05, q, k))
+    return join(m)
+
+
+@prop("bench_arm", (8, 24, 65, 140), box=(1.25, .46, .46), near=2, shade=1., seat="bench", seats=[(-.32, .45, 0, 0), (.32, .45, 0, 0)])
+def bench_arm(q):
+    """Black steel bench without a back; its legs run up into round arms at both ends."""
+    k = I["black"]; n = (11, 6, 1, 1)[q]; m = [slat((-.56, .44, z), (.56, .44, z), .40 / n - (.012 if n > 1 else 0), .012, q, k) for z in (np.arange(n) - (n - 1) / 2) * .40 / n]
+    for s in (-1, 1): p = [(s * .585, 0, -.25), (s * .585, .62, -.22), (s * .585, .62, .22), (s * .585, 0, .25)]; m += [T(fillet(p, .09, (5, 3, 2, 1)[q]), .02, q, k, 7), T([(s * .585, .425, -.228), (s * .585, .425, .228)], .017, q, k, 5, cap=False)]
+    if q < 2: m += [T([(-.585, .41, z), (.585, .41, z)], .013, q, k, 5, cap=False) for z in (-.17, .17)]
+    return join(m)
+
+
+@prop("umpire", (10, 30, 80, 180), box=(.72, 2.2, 1.0), near=2, shade=1.)
+def umpire(q):
+    """High chair of the umpire beside a tennis net, with a drum of drinking water on its shelf."""
+    a, w, k = I["aluminium"], I["white"], I["black"]; r = .02; m = []
+    for s in (-1, 1):
+        m += [T([(s * .30, 0, -.50), (s * .235, 1.50, -.17)], r, q, a, 7, cap=False), T([(s * .31, .06, .46), (s * .235, 1.50, .22), (s * .235, 2.18, .30)], r, q, a, 7, cap=False), T(fillet([(s * .27, 1.50, -.20), (s * .27, 1.80, -.23), (s * .27, 1.80, .24)], .08, (4, 2, 1, 1)[q]), .017, q, k, 6)]
+        if q < 2: m.append(L([(.055, -.018), (.06, 0), (.055, .018)], q, 12, k).rz(90).move(s * .335, .06, .46))
+    for i, y in enumerate((.28, .56, .84, 1.12)): t = y / 1.5; m.append(B(2 * (.30 - .065 * t), .022, .075, q, a, (0, y, -.50 + .33 * t), 0))
+    m += [B(.50, .035, .42, q, w, (0, 1.50, .02), .008), B(.46, .16, .022, q, w, (0, 1.98, .275), .006), B(.46, .16, .022, q, w, (0, 1.72, .245), .006), B(.44, .025, .26, q, a, (0, 1.02, -.36), .004), B(.36, .022, .34, q, w, (.42, 1.80, -.02), .006)]
+    if q < 3: m.append(L([(.14, 0), (.145, .02), (.145, .30), (.13, .32), (.135, .34), (.125, .355), (0, .36)], q, 18, w, cap=False).move(.42, 1.822, -.02))
+    if q < 2: m.append(T([(.42, 1.86, -.165), (.42, 1.86, -.20)], .012, q, k, 6))
     return join(m)
 
 
@@ -280,11 +313,16 @@ def directory(q):
     return join(m)
 
 
-@prop("sign_building", (10, 30, 80, 200), box=(1.62, 1.2, .1), near=2)
+@prop("sign_building", (10, 30, 80, 200), box=(1.40, 1.36, .1), near=2)
 def sign_building(q):
-    k = I["black"]; m = []; W, y, h = 1.50, .56, .47
-    for s in (-1, 1): m.append(B(.06, 1.14, .06, q, k, (s * (W / 2 + .03), 0, 0), .006, foot=True)); m.append(L([(.034, 1.14), (.034, 1.15), (.026, 1.17), (0, 1.18)], q, 8, k, cap=False).move(s * (W / 2 + .03), 0, 0) if q < 2 else None)
-    m += [box(W, h + .06, .05, .005 if q == 0 else 0, I["navy"], (0, y - .03, 0))] + [panel(W - .04, h, I["signnavy"], (0, y, -.0262), (0, 0, 1, 1)).ry(180 * s).ex(INST) for s in (0, 1)]; return join(m)
+    """Campus sign: the name on a blue panel with a fine white border, the address on a second one below, black posts and a flat arch over them (the crest in the arch is left out)."""
+    k = I["black"]; n = I["navy"]; m = []; W = 1.21; a = .80; h = .43; b = .26; y = a - .025 - b             # the name stands above a, the address below it
+    for s in (-1, 1): m.append(B(.085, 1.35, .085, q, k, (s * (W / 2 + .045), 0, 0), .006, foot=True))
+    m += [box(W, h + b + .025, .035, 0, k, (0, y, 0)), box(W, h, .05, .004 if q == 0 else 0, n, (0, a, 0)), box(W, b, .05, .004 if q == 0 else 0, n, (0, y, 0))] if q < 3 else [box(W, h + b, .05, 0, n, (0, y, 0))]
+    if q < 3: m += [B(W, .028, .028, q, k, (0, 1.315, 0), .003), T([(-W / 2, 1.265, 0), (-W / 4, 1.292, 0), (0, 1.302, 0), (W / 4, 1.292, 0), (W / 2, 1.265, 0)] if q < 2 else [(-W / 2, 1.265, 0), (0, 1.30, 0), (W / 2, 1.265, 0)], .008, q, k, 6, cap=False)]
+    f = [box(w_, h_, .0012, 0, I["white"], (x, y_, -.0255)) for w_, h_, x, y_ in ((W - .07, .009, 0, a + .035), (W - .07, .009, 0, a + h - .044), (.009, h - .07, -(W / 2 - .035), a + .035), (.009, h - .07, W / 2 - .035, a + .035))] if q < 2 else []
+    e = (panel(W - .10, (W - .10) * .2148, I["signnavy"], (0, a + (h - (W - .10) * .2148) / 2, -.0258), (0, .3125, 1, 1)) + panel(W - .10, (W - .10) * .0977, I["signnavy"], (0, y + (b - (W - .10) * .0977) / 2, -.0258), (0, 0, 1, .3125))).ex(INST)
+    return join(m + [t.ry(180 * s) for s in (0, 1) for t in [*f, e]])
 
 
 @prop("sign_beige", (10, 30, 80, 200), box=(1., 1.45, .22), near=2, shade=1.1)
@@ -377,20 +415,14 @@ def gate(q):
 def ticket(q): return join([box(.32, 1.25, .28, .02 if q == 0 else 0, I["navy"], (0, .05, 0)), box(.40, .05, .36, 0, I["concrete"], foot=True), panel(.24, .16, I["signwhite"], (0, 1.02, -.1412), R["ticket"]), box(.20, .10, .01, 0, I["gloss"], (0, .86, -.142)), L([(.02, 0), (.02, .012), (0, .013)], min(q, 2), 8, I["steel"]).rx(-90).move(.05, .78, -.141)])
 
 
-@prop("planter", (8, 24, 70, 160), post=(.47, .8), near=2, shade=1.25)
-def planter(q):
-    s = I["caststone"]; m = [L([(.30, 0), (.32, .02), (.33, .05), (.36, .20), (.41, .45), (.425, .58), (.42, .62), (.45, .635), (.475, .66), (.478, .70), (.465, .73), (.44, .74), (.415, .735), (.405, .70), (.40, .66)], q, 24, s, cap=False), lathe([(.405, .665), (0, .67)], (12, 8, 6, 4)[q], I["soil"], cap=False)]; r = np.random.default_rng(5); k = (1, 1.6, 2.5, 3.6)[q]
-    top = lambda d: .985 - .95 * d * d; f = grid(lambda u, v: ((1 - v) * .43 * np.cos(-u * 2 * np.pi), top((1 - v) * .43) - .07 + .02 * np.sin(u * 44 + v * 9), (1 - v) * .43 * np.sin(-u * 2 * np.pi)), (12, 8, 5, 4)[q], (3, 2, 1, 1)[q], I["leaf"], uv=(2.6, .5)); P, M_, X = [], [], []
-    for i in range((230, 80, 26, 8)[q]):
-        a, d = r.random() * 6.283, .47 * r.random() ** .55; c = np.array([d * np.cos(a), top(d) - .05 + r.random() * .07, d * np.sin(a)]); fl = r.random() < .42; n = np.array([np.cos(a) * d * 2.2 + r.normal() * .4, 1., np.sin(a) * d * 2.2 + r.normal() * .4]); n /= np.linalg.norm(n); t = np.cross(n, [np.cos(a * 7), .1, np.sin(a * 7)]); t /= np.linalg.norm(t); b = np.cross(n, t); sz = (.026 if fl else .040) * k * r.uniform(.8, 1.25)
-        P.append([c - t * sz, c - b * sz * .62, c + t * sz, c + b * sz * .62] if not fl else [c - t * sz - b * sz, c + t * sz - b * sz, c + t * sz + b * sz, c - t * sz + b * sz]); M_.append(I["petal"] if fl else I["leaf"]); X.append(int(26 + 60 * r.random()))
-    g = Mesh(P, [[(0, 0), (.1, 0), (.1, .1), (0, .1)]] * len(P), M_, 0, 5.); g.X = np.repeat(np.array(X)[:, None], 4, 1).astype(np.int32); g = shade(g); dn = g.N[..., 1] < 0; g.N[dn] *= -1; h = g.flipped(); h.N = g.N[:, [1, 0, 3, 2]]; return join([shade(join(m + [f])), g, h])
-
-
 @prop("table_round", (8, 24, 65, 140), post=(.42, .74), near=2, shade=.9)
 def table_round(q): k = I["perfgrey"]; m = [L([(.455, .715), (.46, .725), (.455, .737), (.44, .74), (0, .74)], q, 24, k, cap=False), lathe([(0, .722), (.45, .715)], (24, 12, 6, 4)[q], k, cap=False), L([(.028, .02), (.028, .72)], q, 10, I["zinc"], cap=False)]; m += [T([(0, .10, 0), (0, .06, .15), (0, .012, .30)], .016, q, I["zinc"], 6).ry(45 + 90 * i) for i in range(4)] if q < 3 else []; return join(m)
 @prop("table_square", (8, 24, 65, 140), box=(.76, .74, .76), near=2, shade=.95)
 def table_square(q): k = I["black"]; return join([box(.76, .03, .76, .006 if q == 0 else 0, k, (0, .715, 0)), L([(.035, .02), (.035, .715)], q, 10, k, cap=False), box(.56, .025, .56, .008 if q == 0 else 0, k)])
+
+
+@prop("table_pale", (8, 24, 65, 140), box=(.76, .74, .76), near=2, shade=.95)
+def table_pale(q): return table_square(q).mat(I["tintpaint"])
 
 
 CHAIR = dict(post=(.27, .8), near=1, shade=.62, seat="chair", seats=[(0, .45, 0, 0)])
@@ -494,13 +526,31 @@ def hoopball(q):
     n = len(r); g = Mesh([[r[i], r[(i + 1) % n], r2[(i + 1) % n], r2[i]] for i in range(n)], [[(i * .1, .42), (i * .1 + .1, .42), (i * .1 + .1, 0), (i * .1, 0)] for i in range(n)], I["net"], 0, 60.); return join(m + [g, g.flipped()])
 
 
-def _wiref(q, W, H, post, top=True, barbed=False):
-    z = I["zinc"] if post is None else post; m = [quad((0, .03, 0), (W, .03, 0), (W, H, 0), (0, H, 0), I["chainlink" if post is None else "chainblack"], ((0, 0), (W, 0), (W, H), (0, H)))]; m.append(m[0].flipped()); p = L([(.03, 0), (.03, H + .03), (.036, H + .035), (.02, H + .06), (0, H + .065)], q, 8, z, cap=False); m.append(thin(p, .03) if q > 1 else p)
+def _net(x0, x1, y0, y1, mat): return quad((x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0), mat, ((x0, y0), (x1, y0), (x1, y1), (x0, y1)))    # uv in metres; the shader draws mesh and cloth in one layer
+def _wiref(q, W, H, post, top=True, barbed=False, screen=None):
+    """Chain-link panel from post to post; screen = from which to which height dark cloth hangs behind the mesh."""
+    z = I["zinc"] if post is None else post; n = I["chainlink" if post is None else "chainblack"]; m = [_net(0, W, .03, H, n)] if screen is None else [_net(0, W, .03, screen[0], n), _net(0, W, *screen, I["windscreen"]), _net(0, W, screen[1], H, n)]; m += [e.flipped() for e in m]; p = L([(.03, 0), (.03, H + .03), (.036, H + .035), (.02, H + .06), (0, H + .065)], q, 8, z, cap=False); m.append(thin(p, .03) if q > 1 else p)
     if top: t = T([(0, H, 0), (W, H, 0)], .021, q, z, 6, cap=False); m.append(thin(t, .02) if q > 1 else t)
     if barbed: m += [T([(0, H + .06, 0), (0, H + .36, -.26)], .012, q, z, 5)] + [thin(T([(0, H + .12 + i * .1, -.05 - i * .09), (W, H + .12 + i * .1, -.05 - i * .09)], .004, 2, z, 3, cap=False), .004) for i in range(3)] if q < 3 else []
     return join(m)
 @prop("fence_tennis", (12, 40, 110, 260), near=1)
-def fence_tennis(q): return _wiref(q, 3.05, 3.05, I["black"])
+def fence_tennis(q): return join([_wiref(q, 3.05, 3.05, I["black"], screen=(.13, 2.38))] + ([T([(0, 1.5, .012), (3.05, 1.5, .012)], .017, q, I["black"], 6, cap=False)] if q < 2 else []))
+def _tgate(q):
+    """Bay of the tennis fence where one goes in: a fixed half, then a gate that stands open to -Z."""
+    k = I["black"]; c, n = I["windscreen"], I["chainblack"]; m = []; leaf = []
+    for a, b, y, o in ((0, 1.13, (.03, .13, 2.38, 3.05), m), (1.2, 2.26, (.09, .14, 2.02, 2.06), leaf), (1.13, 2.33, (2.14, 2.18, 2.84, 3.05), m)): o += [_net(a, b, y[0], y[1], n), _net(a, b, y[1], y[2], c), _net(a, b, y[2], y[3], n)]
+    m += [e.flipped() for e in m]; leaf += [e.flipped() for e in leaf]; bar = lambda p, r, w: (lambda t: thin(t, r) if q > 1 else t)(T(p, r, q, k, 6, cap=False)); m += [bar([(x, 0, 0), (x, 3.06, 0)], .03, 1) for x in (0, 1.13)] + [bar([(0, 3.05, 0), (2.33, 3.05, 0)], .021, 1), bar([(1.13, 2.14, 0), (2.33, 2.14, 0)], .021, 1)]
+    if q < 3: leaf += [bar([(1.2, y, 0), (2.26, y, 0)], .019, 1) for y in (.09, 1.05, 2.06)] + [bar([(x, .09, 0), (x, 2.06, 0)], .019, 1) for x in (1.2, 2.26)]; m += [bar([(0, 1.5, .012), (1.13, 1.5, .012)], .017, 1)]
+    if q < 2: leaf += [box(.05, .10, .07, 0, k, (1.24, 1.0, -.01))]
+    return join(m + [join(leaf).move(-2.28, 0, 0).ry(-68).move(2.28, 0, 0)])
+@prop("fence_tgate", (12, 40, 110, 260), near=1)
+def fence_tgate(q): return _tgate(q)
+@prop("fence_tgateb", (12, 40, 110, 260), near=1)
+def fence_tgateb(q): m = _tgate(q); m.P = m.P * [-1, 1, 1] + [2.33, 0, 0]; m.N = None; return m.flipped()
+@prop("fence_screen", (12, 40, 110, 200), near=1)
+def fence_screen(q):
+    """Low barrier round the tennis courts, hung with dark cloth."""
+    return _wiref(q, 3.05, 1.22, I["black"], screen=(.05, 1.17))
 @prop("fence_sub", (12, 40, 110, 260), near=1)
 def fence_sub(q): return _wiref(q, 3.05, 2.4, None, True, True)
 @prop("fence_low", (12, 40, 110, 200), near=1)

@@ -1,6 +1,7 @@
 """Shaded relief for the 2D map, from the 2018 USGS lidar: true roof shapes on buildings, gentle terrain on the ground.
 
-Writes public/assets/ui/relief.webp, grey, 0.5 m per pixel over the core box (row 0 = north). The map multiplies its colours by it;
+Writes public/assets/ui/relief.webp, grey, 0.5 m per pixel over the core box (row 0 = north), and the same at half the size (big map on small devices)
+and at 640 pixels (round map): unpacked in the browser they take 33, 8 and 1.6 MB. The map multiplies its colours by them;
 level ground is LEVEL, so slopes that face the light can come out brighter than flat land.
 Light comes from the north-west, as on most printed maps.  Run:  .cache/tools/venv/Scripts/python.exe -I -X utf8 tools/ui/relief.py
 """
@@ -40,4 +41,5 @@ for i, sl in enumerate(find_objects(ids)):
 # Fade to white at the border of the measured box.
 yy, xx = np.mgrid[0:N, 0:N]; edge = np.minimum.reduce([yy, xx, N - 1 - yy, N - 1 - xx]) * R; f = np.clip(edge / 70, 0, 1); f = f * f * (3 - 2 * f); out = np.where(mask, out, LEVEL + (out - LEVEL) * f)
 im = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)); p = f'{ROOT}/public/assets/ui/relief.webp'; im.save(p, quality=52, method=6); print(im.size, os.path.getsize(p) // 1024, 'KB')
+for name, n, q in (('half', 1440, 56), ('small', 640, 62)): p = f'{ROOT}/public/assets/ui/relief-{name}.webp'; im.resize((n, n), Image.BOX if n * 2 == N else Image.LANCZOS).save(p, quality=q, method=6); print(name, n, os.path.getsize(p) // 1024, 'KB')
 im.crop((900, 1500, 1800, 2200)).resize((1350, 1050)).save(f'{ROOT}/.cache/shots/ui_relief.png')

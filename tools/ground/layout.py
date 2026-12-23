@@ -20,7 +20,6 @@ CORE_BOX = box(*CORE)
 def opened(p, r): return p.buffer(-r, join_style="mitre").buffer(r, quad_segs=3)
 
 
-def parts(g, amin=0.0): return [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and q.area > amin]
 
 
 def evidence_sum(polys, field):
@@ -49,6 +48,27 @@ def extras(seg, rib, ev, reach, r, amin, vmin, lam):
     room = shapely.union(seg, rib.buffer(.01)); g = unary_union([p.buffer(reach + .15, join_style="mitre") for p in keep]).intersection(room); return unary_union([clean(q, lam) for q in parts(g, 1)])
 
 
+def verges(foot, A, C, B, ev, least=.28, reach=3.8):
+    """The strip between a sidewalk and the kerb is paved or planted.  Every 5 m of it are weighed together with their neighbours, so that the laser decides under tree crowns too: a planted strip is several times brighter or darker than concrete.
+    Returns the paved ones, and where the paving goes on beyond the far edge of the walk."""
+    gap = closing(A.union(C), 1.9).difference(A.union(C)).difference(B); shapely.prepare(gap); shapely.prepare(A); Q, K, far = [], [], []
+    for w, r in enumerate(foot):
+        q = np.asarray(r["line"], float); L = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))] if len(q) > 2 else [0]
+        if L[-1] < 5 or r["tags"].get("highway") == "steps": continue
+        n = max(1, int(round(L[-1] / 5))); s = np.linspace(0, L[-1], n + 1); p = np.c_[np.interp(s, L, q[:, 0]), np.interp(s, L, q[:, 1])]; t = np.gradient(p, axis=0); t /= np.maximum(np.hypot(*t.T), 1e-9)[:, None]; m = np.c_[-t[:, 1], t[:, 0]]; h = (np.interp(s, L, r["wid"]) / 2)[:, None]
+        for sg in (1, -1):
+            a, b = p + m * sg * (h - .1), p + m * sg * (h + reach)
+            for i in range(n):
+                z = Polygon([a[i], a[i + 1], b[i + 1], b[i]])
+                if not z.is_valid or not z.intersects(gap): continue
+                z = z.intersection(gap)
+                if z.area > 1.2 and z.distance(A) < .35: Q.append(z); K.append((w, sg, i)); far.append([Polygon([p[j] - m[j] * sg * (h[j] + e) for j in (i, i + 1)] + [p[j] - m[j] * sg * (h[j] + e + .6) for j in (i + 1, i)]) for e in (-.05, .55, 1.15)])
+    f = lambda P: evidence_sum(P, ev) / np.maximum(evidence_sum(P, np.ones_like(ev)), 1); v = f(Q); at = {k: i for i, k in enumerate(K)}
+    even = lambda x: np.array([np.mean([x[at[t]] for t in ((k[0], k[1], k[2] - 1), k, k, (k[0], k[1], k[2] + 1)) if t in at]) for k in K])
+    ok = even(v) > least; wide = np.stack([even(f([q[e] for q in far])) > .4 for e in range(3)], 1); wide = np.logical_and.accumulate(wide, axis=1) & ok[:, None]; out = [q for q, k in zip(Q, ok) if k] + [q[e] for q, k in zip(far, wide) for e in range(3) if k[e]]
+    print("strips between walk and kerb", round(sum(q.area for q in Q)), "m2, paved", round(sum(q.area for q, k in zip(Q, ok) if k)), "wider on the far side", round(sum(q[e].area for q, k in zip(far, wide) for e in range(3) if k[e]))); return unary_union([q.buffer(.05, join_style="mitre") for q in out]).difference(B) if out else Polygon()
+
+
 def main():
     t0 = time.time(); d = osm.load(); W = pickle.load(open(os.path.join(WORK, "ways_smooth.pkl"), "rb")); S = np.load(os.path.join(WORK, "seg.npy")).astype(np.float32) / 255; O = osm_layers(d); lid, pho = rasters(True); ev = lid + pho; B = footprints(); near = B.buffer(1.6)
     vis = [r for r in W if not r["hidden"]]; street = [r for r in vis if r["road"] and r.get("mat") != "light"]; drive_light = [r for r in vis if r["road"] and r.get("mat") == "light"]; foot = [r for r in vis if not r["road"] and r["tags"].get("footway") != "crossing"]
@@ -61,7 +81,7 @@ def main():
     # ---- light paving
     fC = np.maximum(S[..., 1], 0) - np.maximum(S[..., 2], S[..., 0]); segC = unary_union(contours(fC, .3, 0, 5, 4)).simplify(.06).buffer(0); ribC = unary_union([ribbon(r["line"], r["wid"], .1) for r in foot + drive_light]).buffer(0)
     exC = extras(segC.difference(B), ribC, ev[1] - np.maximum(ev[2], ev[0]), .4, .8, 7, .12, 2.2); small = [p for p in parts(exC) if p.area < 25 and p.intersection(near).area > .6 * p.area]; exC = exC.difference(unary_union(small)) if small else exC
-    C = closing(unary_union([ribC, exC]), .9); C = unary_union([clean(p, .9) for p in parts(opened(C, .35), 3)]).buffer(0).difference(B.buffer(-.3)); print("light paving", round(C.area), "ribbons", round(ribC.area), round(time.time() - t0, 1), "s")
+    C = closing(unary_union([ribC, exC]), .9); C = C.union(verges(foot, A, C, B, np.clip(lid[1] - lid[2], -8, 8) + pho[1] - pho[2])); C = C.union(closing(A.union(C), .5).difference(A)); C = unary_union([clean(p, .9) for p in parts(opened(C, .35), 3)]).buffer(0).difference(B.buffer(-.3)); C = C.union(opened(closing(A.union(C), .35).difference(A).difference(C), .02)); print("light paving", round(C.area), "ribbons", round(ribC.area), round(time.time() - t0, 1), "s")
     # ---- islands inside streets: only where the lidar itself saw kerbed ground, parked cars also look light in the photo
     isl = opened(ribA.buffer(-.4).difference(unary_union([clean(p, 2.0) for p in parts(segA)]).buffer(0)), .6); isl = parts(isl, 4); e = evidence_sum(isl, np.maximum(lid[1], lid[2]) - lid[0]); s = evidence_sum(isl, lid[2] - np.maximum(lid[0], lid[1])); ar = np.array([p.area for p in isl])
     soft_isl = [p for p, v, w in zip(isl, s, ar) if v > 2 + .4 * w]; light_isl = [p for p, v, u, w in zip(isl, e, s, ar) if v > 2 + .7 * w and not u > 2 + .4 * w]; print("street islands: green", len(soft_isl), "paved", len(light_isl))

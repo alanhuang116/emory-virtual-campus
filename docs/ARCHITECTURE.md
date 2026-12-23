@@ -69,7 +69,7 @@ sky SH ambient × baked sky visibility, ground bounce, lamp light, wetness, snow
   and Uint8 `base[N]` (crown base height / tree height × 255, measured). Crown radii are leaf-on radii of October 2025; positions, heights and crown bases come from the 2018 lidar.
   Aerial photos lean: in the 2025 photo everything above the ground is displaced east by 0.27 m per metre of height (`tools/geo/canopy.py`).
 * `world/surface.bin.gz`: Uint8 surface class, 0.5 m cells over the core box, row 0 = north. Class list in `world.json`, names as `SurfaceType`.
-* `world/nav.json`: walkway graph. `nodes: [x, z][]`, `edges: [a, b, width, kind][]`, `kinds: string[]`. Heights come from the terrain.
+* `world/nav.json`: walkway graph. `nodes: [x, z][]`, `edges: [a, b, width, kind][]`, `kinds: string[]`. Heights come from the terrain; ways on bridges and decks carry theirs as a fifth entry, from `a` to `b` at equal distances.
 * `world/map.json`: outlines for the 2D map: `buildings`, `areas`, `paths`, in campus metres (x east, y north).
 * `world/names.json`: names for "where am I": `streets: [{n, w, p}]` (polylines, width in metres) and `areas: [{n, zh?, k, r, p}]` (rings, smallest first), campus metres.
 * `data/geo/buildings.json`: footprints with lidar heights: `id, name, kind, footprint, holes, ground{min,mean,max}, roof{p10,p50,p90,max,pitched}, tags`.
@@ -118,7 +118,7 @@ Merge, instance, use texture arrays; allocate nothing per frame; no work on the 
 * Sources, downloads and work files stay in `.cache/` (git-ignored). Scripts that build assets live in `tools/<module>/` and must be re-runnable.
 * Licences: only public domain, CC0, MIT/BSD/Apache, ODbL (OSM) or CC-BY material may ship. Record each item in `docs/credits/<module>.md`
   (name, author, URL, licence). Photos found on the web are for looking at, never for shipping or tracing textures from.
-* No Emory logos, shield or seal. Names of buildings in plain text are fine.
+* No Emory logos, shield or seal in the scenery. The interface carries the logo of the department that presents the campus, nothing else (docs/STYLE.md). Names of buildings in plain text are fine.
 
 ## Checking your own work
 
@@ -135,4 +135,4 @@ Merge, instance, use texture arrays; allocate nothing per frame; no work on the 
 * No personal data anywhere: no names or e-mail of the project owner in code, commits, requests or user agents (use `campus-research-script/1.0`).
 * Do not commit or push; main does that. Do not run `npm install` in the project root; ask main, or install tools under `.cache/tools/<module>` with `npm --prefix`.
 * Textures: `node tools/ktx.mjs` makes KTX2 (single or array); GPU memory matters more than download on integrated graphics.
-* Files people read (README, info panels) are plain and factual. This is not an official Emory product unless Emory says so.
+* Files people read (README, info panels) are plain and factual. The publisher is Emory Environmental Sciences; nothing here claims to speak for the whole university.

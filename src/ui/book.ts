@@ -21,7 +21,7 @@ export function markLang(root: ParentNode): void { for (const b of root.querySel
 export class Book {
   readonly el: HTMLElement; current: PageId | null = null; private page: Page | null = null; private body = h('div', { class: 'bk-body' }); private tabs = h('nav', { class: 'bk-tabs' }); private free: () => void = () => undefined;
   constructor(private app: App, private setLanguage: (l: Lang) => void) {
-    this.tabs.append(...TABS.map(([id, key, ic]) => h('button', { type: 'button', 'data-id': id, onclick: () => app.openPage(id) }, icon(ic), tx('span', key))));
+    this.tabs.append(...TABS.map(([id, key, ic]) => h('button', { type: 'button', 'data-id': id, 'data-ta': key, 'aria-label': t(key), onclick: () => app.openPage(id) }, icon(ic), tx('span', key))));
     this.el = h('section', { class: 'book', role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }, h('header', { class: 'bk-bar bar' }, brand(), this.tabs, h('div', { class: 'bk-end' }, langSwitch(setLanguage), h('button', { type: 'button', class: 'btn quiet bk-close', 'data-ta': 'close', 'aria-label': t('close'), onclick: () => app.close() }, tx('span', 'close'), h('kbd', null, 'Esc'), icon('close')))), this.body); this.el.addEventListener('keydown', (e) => { if (e.target === this.el) this.page?.key?.(e); });
   }
   open(id: PageId, arg?: string): void {

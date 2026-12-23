@@ -16,7 +16,7 @@ import edits
 WALKED = [(-177, -933, "plaza with a round lawn"), (-528, -944, "forecourt on a deck"), (377, -218, "court"), (-409, -889, "curved terraces and walk"), (412, -168, "parking circle"), (222, -88, "court between buildings"), (254, -102, "forecourt on a deck"),
     (97, 80, "end of a drive"), (-50, -801, "lawn on a wall"), (692, -466, "drive"), (385, -288, "ground under trees"), (324, -329, "planted strip on a wall"), (-400, -395, "drive to a parking deck"), (147, 246, "apron of a parking deck"),
     (164, -556, "bank"), (131, -627, "strip between walls"), (135, -613, "landing of the raised walk"), (52, -648, "raised walk along a parking deck"), (-81, -242, "terrace"), (18, -181, "brick landing"), (-152, 100, "ground"), (30, 54, "drive"), (523, 172, "drive"), (83, -357, "planted strip"),
-    (68, -283, "walk on a wall"), (120, -213, "landing"), (15, -365, "walk"), (100, -877, "parking apron"), (213, -570, "ground"), (568, -31, "drive"), (141, -155, "drive"), (-242, -836, "drive"), (-18, -144, "terrace on the roof of the energy plant"), (-44, -125, "court between Tarbutton Hall and Modern Languages")]
+    (68, -283, "walk on a wall"), (120, -213, "landing"), (15, -365, "walk"), (100, -877, "parking apron"), (213, -570, "ground"), (568, -31, "drive"), (141, -155, "drive"), (-242, -836, "drive")]
 
 BRIDGED = [Polygon([(-402.3, 893), (-402.3, 878), (-372, 866), (-368, 884)])]  # decks that hang above other ground: the footbridge east of the curved terraces, way 887077469
 

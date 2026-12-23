@@ -54,10 +54,29 @@ def clean(maps, jobs):
                 for r in j.get('keep', []):   # green cords stay, the purple drawing behind them goes
                     kx0, ky0, kx1, ky1 = px_rect(r); cord[max(0, ky0 - y0):max(0, ky1 - y0), max(0, kx0 - x0):max(0, kx1 - x0)] = 1
                 cord &= (((L[..., 1] < -3) & (L[..., 2] > 0)) | ((L[..., 0] > 55) & (c < 8))).astype(np.uint8); cord = cv2.dilate(cv2.morphologyEx(cord, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), np.ones((3, 3), np.uint8))
-                m = cv2.dilate(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)), np.ones((9, 9), np.uint8)); m[cord > 0] = 0; lit = (L[..., 0] > 1.5).astype(np.float32); v = (1 - m) * lit; num = den = 0
+                m = cv2.dilate(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)), np.ones((9, 9), np.uint8)); m[cord > 0] = 0; lit = (L[..., 0] > 1.5).astype(np.float32); v = (1 - m) * (1 - cv2.dilate(cord, np.ones((15, 15), np.uint8))) * lit; num = den = 0
                 for sg in (9, 30, 90): g_ = cv2.GaussianBlur(v, (0, 0), sg)[..., None]; num = num + cv2.GaussianBlur(L * v[..., None], (0, 0), sg) * 0.03 ** (sg / 30); den = den + g_ * 0.03 ** (sg / 30)
                 bg = num / np.maximum(den, 1e-9); hf = np.clip(L - cv2.GaussianBlur(L, (0, 0), 3), -2.5, 2.5); hf[m > 0] = 0; hf = np.where((m > 0)[..., None], np.roll(hf, (37, 61), (0, 1)), hf); a = cv2.GaussianBlur((m > 0).astype(np.float32), (0, 0), 1.6)[..., None]; L = (L * (1 - a) + (bg + hf) * a).astype(np.float32)
                 im[y0:y1, x0:x1] = np.clip(cv2.cvtColor(L, cv2.COLOR_LAB2RGB) * 255 + 0.5, 0, 255).astype(np.uint8)
+            continue
+        if 'shift' in j:   # cloth of the right lightness but the wrong blue: move its colour in Lab
+            im = maps[j['map'] + '_color']
+            for q in j['shift']: x0, y0, x1, y1 = px_rect(q); L = lab(im[y0:y1, x0:x1]); k = np.clip((-L[..., 2] - 1) / 4, 0, 1) * np.clip(L[..., 0] / 30, 0, 1); L[..., 1] += j['ab'][0] * k; L[..., 2] += j['ab'][1] * k; im[y0:y1, x0:x1] = np.clip(cv2.cvtColor(L, cv2.COLOR_LAB2RGB) * 255 + 0.5, 0, 255).astype(np.uint8)
+            continue
+        if 'inside' in j:   # the inner side of a collar, painted black: cloth in the shade
+            im = maps[j['map'] + '_color']; x0, y0, x1, y1 = px_rect(j['inside']); k = cv2.GaussianBlur(cv2.dilate((lab(im[y0:y1, x0:x1])[..., 0] < 14).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32), (0, 0), 1.5)[..., None]; c = np.array([int(j['to'][i:i + 2], 16) for i in (1, 3, 5)])
+            im[y0:y1, x0:x1] = np.clip(im[y0:y1, x0:x1] * (1 - k) + c * k + 0.5, 0, 255).astype(np.uint8); continue
+        if 'wash' in j:   # smears on a face: skin that is darker or greener than the clean skin round it gets its colour; pores, wrinkles and stubble stay
+            im = maps[j['map'] + '_color']
+            for q in j['wash'] * 2:
+                x0, y0, x1, y1 = px_rect(q); L = lab(im[y0:y1, x0:x1]).astype(np.float32); s_ = cv2.GaussianBlur(cv2.erode(np.clip((cv2.GaussianBlur(L[..., 0], (0, 0), 4) - j.get('dark', 27)) / 7, 0, 1).astype(np.float32), np.ones((13, 13), np.uint8)), (0, 0), 4); m_ = np.median(L[s_ > 0.9], 0); bl = lambda a, w, g: cv2.GaussianBlur(a * w[..., None], (0, 0), g) / (cv2.GaussianBlur(w, (0, 0), g)[..., None] + 1e-4)
+                w = s_ * np.clip((L[..., 0] - m_[0] + 3) / 4, 0.002, 1) * np.clip((L[..., 1] - m_[1] + 1) / 3, 0.002, 1); T = bl(L, w, 40); low = bl(L, s_, 3.5); k = s_ * np.clip(((T[..., 0] - low[..., 0]) + 1.6 * np.maximum(T[..., 1] - low[..., 1], 0) - 1.5) / 4, 0, 1)
+                h_, w_ = k.shape; yy, xx = np.mgrid[:h_, :w_]; k = k * np.clip(np.minimum(np.minimum(xx, w_ - 1 - xx), np.minimum(yy, h_ - 1 - yy)) / 16, 0, 1); L = (L + (T - low) * k[..., None]).astype(np.float32); im[y0:y1, x0:x1] = np.clip(cv2.cvtColor(L, cv2.COLOR_LAB2RGB) * 255 + 0.5, 0, 255).astype(np.uint8)
+            continue
+        if 'unshade' in j:   # the shadow of the hair this body was made for, painted into its shirt: as light, and of the same colour, as the cloth in the second rectangle
+            im = maps[j['map'] + '_color']; x0, y0, x1, y1 = px_rect(j['unshade']); u0, v0, u1, v1 = px_rect(j['like']); like = np.median(srgb2lin(im[v0:v1, u0:u1] / 255.).reshape(-1, 3), 0); q = srgb2lin(im[y0:y1, x0:x1] / 255.)
+            low = srgb2lin(cv2.GaussianBlur(cv2.medianBlur(im[y0:y1, x0:x1], 25).astype(np.float32), (0, 0), 1.5) / 255.); g = np.clip(like / np.maximum(low, 1e-3), 1, 6); g = 1 + (g - 1) * np.clip((g.max(-1, keepdims=True) - 1.05) / 0.15, 0, 1)   # the median keeps the edge of the shadow where it is; cloth that is nearly right stays as it is
+            im[y0:y1, x0:x1] = np.clip(lin2srgb(np.clip(q * g, 0, 1)) * 255 + 0.5, 0, 255).astype(np.uint8)
             continue
         x0, y0, x1, y1 = px_rect(j['rect']); w, h = x1 - x0, y1 - y0
         for k in j.get('maps', ('color', 'normal', 'specular')):
@@ -91,7 +110,7 @@ def head_skin(color, over):
     """Skin likelihood on a head map. All heads share the same face layout, so fixed seed areas work."""
     S = 1024; im = lab(cv2.resize(color, (S, S), interpolation=cv2.INTER_AREA)); im = cv2.GaussianBlur(im, (0, 0), 1.2)
     def seed(rs): return np.concatenate([im[int(r[1] * S):int(r[3] * S), int(r[0] * S):int(r[2] * S)].reshape(-1, 3) for r in rs])
-    sk = seed([[0.41, 0.32, 0.59, 0.37], [0.36, 0.5, 0.64, 0.57], [0.45, 0.22, 0.55, 0.25]]); hr = seed([[0.05, 0.10, 0.24, 0.24], [0.76, 0.10, 0.95, 0.24]])
+    sk = seed([[0.41, 0.32, 0.59, 0.37], [0.36, 0.5, 0.64, 0.57], [0.45, 0.22, 0.55, 0.25]]); hr = seed([[0.05, 0.10, 0.24, 0.24], [0.76, 0.10, 0.95, 0.24]]); sk = sk[np.abs(sk[:, 0] - np.median(seed([[0.41, 0.32, 0.59, 0.37]])[:, 0])) < 16]   # a beard or the edge of a cap is not the skin
     hr = hr[hr[:, 0] > 2]
     d = lambda s: np.sqrt((((im - np.median(s, 0)) / (np.std(s, 0) * 1.0 + np.array([7, 3, 3]))) ** 2).sum(-1))
     p = 1 / (1 + np.exp(np.clip((d(sk) - d(hr)) * 1.4, -30, 30)))
@@ -99,6 +118,27 @@ def head_skin(color, over):
     face = np.clip(1 - np.hypot((xx - 0.5) / 0.13, (yy - 0.35) / 0.10), 0, 1); p = np.maximum(p, np.minimum(1, face * 4))   # lids, brows and lips belong to the face
     if over == 'all': p[:] = 1
     return cv2.resize(cv2.GaussianBlur(p.astype(np.float32), (0, 0), 1.5), (2048, 2048), interpolation=cv2.INTER_LINEAR)
+
+
+def tidy(sk, uv, lab_, color, S=1024):
+    """One look at colours takes light strands for skin and brows, necklaces or shadows for hair. Pieces of hair are hair altogether; on the piece with the face
+    only what is large stays: the face with ears and neck, a bald crown, the two halves of the hair."""
+    sk = cv2.resize(sk, (S, S), interpolation=cv2.INTER_AREA); n = np.bincount(lab_); face = int(np.argmax(n)); on = raster(uv[lab_ == face] * S, size=S).astype(bool); a = on.sum(); yy, xx = np.mgrid[0:S, 0:S] / S
+    L = lab(cv2.resize(color, (S, S), interpolation=cv2.INTER_AREA))[..., 0]; sk = np.maximum(sk, on * np.clip((yy - 0.52) / 0.05, 0, 1) * (np.abs(xx - 0.5) < 0.36) * np.clip((L - 9) / 8, 0, 1)).astype(np.float32)   # the throat, also of somebody whose hair is as light as the skin
+    s = (sk > 0.5) & on
+    k, L, st, _ = cv2.connectedComponentsWithStats(s.astype(np.uint8), connectivity=4); big = int(np.argmax(st[1:, 4])) + 1
+    for i in range(1, k):   # skin among the hair
+        if i != big and st[i, 4] < 0.012 * a: s[L == i] = False
+    k, L, st, _ = cv2.connectedComponentsWithStats((~s & on).astype(np.uint8), connectivity=4)
+    for i in range(1, k):   # hair on the skin
+        if st[i, 4] < 0.012 * a: s[L == i] = True
+    was = (sk > 0.5) & on; w = cv2.GaussianBlur(s.astype(np.float32), (0, 0), 1.5); d = cv2.GaussianBlur(cv2.dilate(((s != was) & on).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32), (0, 0), 2.0)
+    edge = np.minimum(cv2.distanceTransform((s | ~on).astype(np.uint8), cv2.DIST_L2, 5), 99) + np.minimum(cv2.distanceTransform((~s).astype(np.uint8), cv2.DIST_L2, 5), 99); d = np.maximum(d, np.clip((edge - 8) / 12, 0, 1)); out = np.where(on, sk * (1 - d) + w * d, 0)   # soft along the hairline, sure of itself away from it
+    for i in range(len(n)):
+        if i == face: continue
+        q = raster(uv[lab_ == i] * S, size=S).astype(bool) & ~on
+        if q.any(): out[cv2.dilate(q.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & ~on] = 1.0 if (sk[q] > 0.5).mean() > 0.9 else 0.0
+    return cv2.resize(out.astype(np.float32), (2048, 2048), interpolation=cv2.INTER_LINEAR)
 
 
 def garment_mask(L, region, ref, tolL, tolC):
@@ -207,6 +247,24 @@ def bare_rim(maps, head, hsk, rim, reach=0.03):
     hsk[bad] = 1; print(f'   collar on the neck painted over: {n} texels')
 
 
+def hairline(maps, ht, hsk, on, tight=False):
+    """Along the edge of the hair skin shines through the strands. A dye keeps light and dark, and would make a bright band of that: there the hair is as dark as it is further in.
+    tight: over a wider band, and not brighter than on the rest of the head either. For parted hair that still showed a pale line; it costs others the strands at their temples."""
+    lin = srgb2lin(maps['head_color'] / 255.); Y = (lin @ [0.2126, 0.7152, 0.0722]).astype(np.float32); core = cv2.erode(((ht > 0.9) & on).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
+    if core.sum() < 2000: return
+    d = cv2.distanceTransform(((hsk < 0.5) | ~on).astype(np.uint8), cv2.DIST_L2, 5); far = (core > 0) & (d > 60); mean = float(np.median(Y[far])) if far.sum() > 2000 else float((Y * core).sum() / core.sum())
+    loc = (cv2.GaussianBlur(Y * core, (0, 0), 24) + 1e-4 * mean) / (cv2.GaussianBlur(core, (0, 0), 24) + 1e-4); most = np.minimum(loc * 1.3, mean * 1.7) if tight else loc * 1.3; w = np.clip((ht - 0.3) / 0.35, 0, 1) * np.clip(1.7 - d / 36 if tight else 1.4 - d / 26, 0, 1)
+    g = 1 + (np.minimum(1, most / np.maximum(Y, 1e-4)) - 1) * w; maps['head_color'] = np.clip(lin2srgb(lin * g[..., None]) * 255 + 0.5, 0, 255).astype(np.uint8)
+
+
+def pale(maps, ht, hsk, on):
+    """Grey over hair that was black: its highlights would come out white, and single strands that stay undyed would draw a dark line round it."""
+    lin = srgb2lin(maps['head_color'] / 255.).astype(np.float32); Y = lin @ np.array([0.2126, 0.7152, 0.0722], np.float32); w = np.clip((ht - 0.3) / 0.35, 0, 1); hair = (w > 0.99) & on; mean = float(Y[hair].mean())
+    skin = ((hsk > 0.95) & on & (Y > 0.7 * float(np.median(Y[(hsk > 0.95) & on])))).astype(np.float32); near = cv2.GaussianBlur(lin * skin[..., None], (0, 0), 20) / (cv2.GaussianBlur(skin, (0, 0), 20)[..., None] + 1e-4); have = np.clip(cv2.GaussianBlur(skin, (0, 0), 20) * 12, 0, 1); ys = near @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    k = np.clip((ys * 0.9 - Y) / (0.25 * ys + 1e-4), 0, 1) * (1 - w) * have * np.clip(2 - cv2.distanceTransform((~hair).astype(np.uint8), cv2.DIST_L2, 5) / 14, 0, 1); lin = lin * (1 - k[..., None]) + near * k[..., None]
+    lin *= (1 + ((np.maximum(Y, 0.05 * mean) / mean) ** -0.45 - 1) * w)[..., None]; maps['head_color'] = np.clip(lin2srgb(np.clip(lin, 0, 1)) * 255 + 0.5, 0, 255).astype(np.uint8)
+
+
 def match_seam(maps, body, head, bsk, hsk, rim, c):
     """Somebody else's head: let the skin under the collar run into the colour of the neck, direction by direction, fading out over the chest."""
     S = 2048; bp = raster_attr(body['uv'], body['P'][body['tv']], S); hp = raster_attr(head['uv'], head['P'][head['tv']], S); out = []
@@ -307,6 +365,41 @@ def seam(v, loop, inv, tv, rim, way, skin, body, bsk, reach=0.02, sink=0.003):
         for q, z, u in ((B, a['pos'][B], 0), (A, a['pos'][A], 0), (A, x, 1), (B, a['pos'][B], 0), (A, x, 1), (B, y, 1)): ids.append(q); pos.append(z); und.append(u)
     if not ids: return neck, None
     o = {k: x[ids] for k, x in a.items()}; o['pos'] = np.array(pos); o['under'] = np.array(und, float); return neck, o
+
+
+def nape(garment, body, head, sag=0.010, off=0.003):
+    """A shirt made for long hair is cut out square at the back. Fill the cut with the shirt's own cloth up to a round neckline. garment: the body's arrays, corner by corner.
+    Returns the piece in the same form, and its outline seen from behind."""
+    from scipy.spatial import cKDTree
+    loop, _ = loop_of(body['tv'], body['P']); L = body['P'][loop]; c = L.mean(0); m0 = int(np.argmin(L[:, 2] + 3 * np.abs(L[:, 0]))); n0 = len(L); low = L[m0][1]
+    def climb(d):   # up along the cut to where the neck begins
+        q = []; i = (m0 + d) % n0
+        while L[i][1] > (q[-1][1] if q else low) - 0.001: q.append(L[i]); i = (i + d) % n0
+        return np.array(q)
+    side = sorted([climb(1), climb(-1)], key=lambda q: q[0][0]); lo_, hi_ = side; assert len(lo_) == len(hi_) == 4 and np.abs(lo_ - hi_ * [-1, 1, 1]).max() < 0.004, 'a neckline of another shape'
+    W_ = lambda y: (np.interp(y, lo_[:, 1], lo_[:, 0]), np.interp(y, hi_[:, 1], hi_[:, 0])); f = np.linspace(0, 1, 9)[1:-1]; x = lo_[3][0] + (hi_[3][0] - lo_[3][0]) * f; top = np.stack([x, lo_[3][1] - sag * 4 * f * (1 - f)], 1); row = lambda y, e: np.array([(q, y - e * 4 * g * (1 - g)) for g in np.linspace(0, 1, 9)[1:-1] for q in [np.interp(g, [0, 1], np.array(W_(y)) + [0.010, -0.010])]])
+    y1 = lo_[1][1]; rows = [np.array([lo_[0][:2], L[m0][:2], hi_[0][:2]]), row(low + (y1 - low) * 0.34, 0), row(low + (y1 - low) * 0.68, 0.001), np.concatenate([lo_[1:2, :2], row(y1, 0.003), hi_[1:2, :2]]), np.concatenate([lo_[2:4, :2], top, hi_[:1:-1, :2]])]
+    at_ = np.cumsum([0] + [len(q) for q in rows]); Q = np.concatenate(rows); T = []
+    for k in range(4):   # from one row to the next, whichever goes on first
+        i, j, A_, B_ = 0, 0, rows[k], rows[k + 1]
+        while i < len(A_) - 1 or j < len(B_) - 1:
+            go = i < len(A_) - 1 and (j == len(B_) - 1 or np.linalg.norm(A_[i + 1] - B_[j]) < np.linalg.norm(A_[i] - B_[j + 1]))
+            T.append((at_[k] + i, at_[k + 1] + j, at_[k] + i + 1) if go else (at_[k] + i, at_[k + 1] + j, at_[k + 1] + j + 1)); i, j = (i + 1, j) if go else (i, j + 1)
+    for e0, e1, e2, e3 in ((at_[0], at_[1], at_[2], at_[3]), (at_[1] - 1, at_[2] - 1, at_[3] - 1, at_[4] - 1)): T += [(e0, e1, e3), (e1, e2, e3)]   # the two sides below the shoulder
+    T = np.array(T); e1, e2 = Q[T[:, 1]] - Q[T[:, 0]], Q[T[:, 2]] - Q[T[:, 0]]; T = np.where((e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0] > 0)[:, None], T[:, ::-1], T)   # they look backwards
+    ring = np.concatenate([lo_[:, :2], top, hi_[::-1, :2], L[m0:m0 + 1, :2]]); poly = ring.astype(np.float32).reshape(-1, 1, 2); mid = L[m0:m0 + 1]
+    def over(X, q):   # the outermost of the triangles X (n, 3, 3) that look backwards, at (x, y): which one, and where in it
+        d = (X[:, 1, 0] - X[:, 0, 0]) * (X[:, 2, 1] - X[:, 0, 1]) - (X[:, 2, 0] - X[:, 0, 0]) * (X[:, 1, 1] - X[:, 0, 1]); ok = d < -1e-9; d = np.where(ok, d, 1); u = ((q[0] - X[:, 0, 0]) * (X[:, 2, 1] - X[:, 0, 1]) - (X[:, 2, 0] - X[:, 0, 0]) * (q[1] - X[:, 0, 1])) / d; v = ((X[:, 1, 0] - X[:, 0, 0]) * (q[1] - X[:, 0, 1]) - (q[0] - X[:, 0, 0]) * (X[:, 1, 1] - X[:, 0, 1])) / d
+        out = np.maximum(np.maximum(-u, -v), u + v - 1); z = X[:, 0, 2] * (1 - u - v) + X[:, 1, 2] * u + X[:, 2, 2] * v; k = np.where(ok & (X[:, :, 2].mean(1) < c[2]), out, 9); near = k <= max(k.min(), 0) + 1e-6; i = int(np.argmin(np.where(near, z, 9))); return i, np.array([1 - u[i] - v[i], u[i], v[i]])
+    main = head['lab'] == np.bincount(head['lab']).argmax(); skin = head['P'][head['tv'][main]]; cloth = garment['pos'].reshape(-1, 3, 3); tree = cKDTree(garment['pos']); rim = np.concatenate([side[0], side[1], mid]); n = len(Q); o = {k: np.zeros((n,) + np.shape(v)[1:], np.asarray(v).dtype) for k, v in garment.items()}
+    for i, q in enumerate(Q):
+        d, j = cKDTree(rim).query(np.append(q, skin[over(skin, q)[0]].mean(0)[2])); k = np.nonzero(np.linalg.norm(rim[:, :2] - q, axis=1) < 1e-6)[0]
+        if len(k): o['pos'][i] = rim[k[0]]; w = tree.query_ball_point(rim[k[0]], 2e-5); o['nrm'][i] = garment['nrm'][w].mean(0); o['W'][i] = garment['W'][w].mean(0)
+        else:
+            t, w = over(skin, q); g = min(1, d / 0.012); o['pos'][i] = [q[0], q[1], skin[t][:, 2] @ w - off * g]; w = 1 / (np.linalg.norm(rim[:, :2] - q, axis=1) ** 2 + 1e-9); w /= w.sum(); o['W'][i] = w @ np.array([garment['W'][tree.query_ball_point(x_, 2e-5)].mean(0) for x_ in rim])
+        t, w = over(cloth, (q[0], 2 * low - q[1] - 0.003)); w = np.clip(w, 0, 1); o['uv'][i] = w / w.sum() @ garment['uv'][3 * t:3 * t + 3]
+    N = np.zeros((n, 3)); fn = np.cross(o['pos'][T[:, 1]] - o['pos'][T[:, 0]], o['pos'][T[:, 2]] - o['pos'][T[:, 0]]); [np.add.at(N, T[:, k], fn) for k in range(3)]; N /= np.linalg.norm(N, axis=1)[:, None] + 1e-12; free = np.linalg.norm(o['nrm'], axis=1) < 1e-6; o['nrm'][free] = N[free]; o['nrm'] /= np.linalg.norm(o['nrm'], axis=1)[:, None]
+    o['slot'][:] = SLOT['top']; o['kind'][:] = KIND['cloth']; return {k: v[T.reshape(-1)] for k, v in o.items()}, poly
 
 
 def refine(vt, tri, grp, budget):
@@ -415,6 +508,11 @@ def build(p, debug=True):
     if 'shape' in p:   # another face from the same scan: width, height, depth of the head and width of the jaw
         q = p['shape']; e_ = 0.5 * (eyeL + eyeR) + np.array([0, 0, -0.08]); y = HP[:, 1] - e_[1]; st = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); f = st(-0.17, -0.105, y); jw = st(-0.02, -0.095, y)
         HP[:, 0] *= 1 + f * ((q.get('w', 1) - 1) + (q.get('jaw', 1) - 1) * jw); HP[:, 1] += y * (q.get('h', 1) - 1) * f; HP[:, 2] += (HP[:, 2] - e_[2]) * (q.get('d', 1) - 1) * f
+    if 'drape' in p:   # a ponytail that lies on the hood instead of going through it
+        a_, b_, dz = p['drape']; t_ = Hm['tri_v'][part(Hm, 'head')]; l_ = islands(np.stack([Hm['uv'][part(Hm, 'head')][..., 0], Hm['uv'][part(Hm, 'head')][..., 1]], -1), t_)
+        for i in range(l_.max() + 1):
+            v = np.unique(t_[l_ == i])
+            if HP[v, 2].mean() < -0.08 and HP[v, 1].min() < b_: t = np.clip((a_ - HP[v, 1]) / (a_ - b_), 0, 1); HP[v, 2] += dz * t * t * (3 - 2 * t)
     rim = None
     if not same: HP, rim, rim_c, rim_n = fit_neck(HP, Hm['tri_v'][part(Hm, 'head')], Hm['tri_v'][part(Hm, 'head')], Bm['pos'], Bm['tri_v'][part(Bm, 'body')])
     blink = morph('AK_09_EyeBlinkLeft') + morph('AK_10_EyeBlinkRight'); acts = np.concatenate([sum(w * morph(n) for n, w in d.items()) for _, d in FACE], 1)
@@ -438,7 +536,7 @@ def build(p, debug=True):
                 else: slot, kind, wt = 'top', 'cloth', 1.0
             elif q['role'] == 'head':
                 if by('Eye') > 0.9 and k.sum() < 200: slot, kind, wt = 'none', 'eye', 0.95
-                elif y.max() < 1.66 and (by('MJaw', 'MTongue', 'MouthCorner', 'Mouth') > 0.4 or (k.sum() in (140, 80, 58, 47, 36, 8) and q['P'][tv][..., 0].__abs__().max() < 0.045)): slot, kind, wt = 'none', 'mouth', 0.32
+                elif y.max() < 1.66 and q['P'][tv][..., 2].min() > -0.03 and (by('MJaw', 'MTongue', 'MouthCorner', 'Mouth') > 0.4 or (k.sum() in (140, 80, 58, 47, 36, 8) and q['P'][tv][..., 0].__abs__().max() < 0.045)): slot, kind, wt = 'none', 'mouth', 0.32   # behind the lips, not a strand at the back of the head
                 elif k.sum() > 1200: slot, kind, wt = 'hair', 'hair', 0.60   # face and scalp; the skin mask tells them apart
                 else: slot, kind, wt = 'hair', 'hair', 0.42
             else: slot, kind, wt = 'hair', ('lash' if y.max() < (1.74 if g == 'm' else 1.66) and k.sum() < 60 and np.abs(q['P'][tv][..., 0]).max() < 0.065 and q['P'][tv][..., 2].min() > (0.09 if g == 'm' else 0.02) else 'card'), 1.0
@@ -456,6 +554,7 @@ def build(p, debug=True):
         d = np.sqrt((((sub - m2) / [30, 13, 13]) ** 2).sum(-1)); bsk[y0:y1, x0:x1] = np.maximum(bsk[y0:y1, x0:x1], np.clip((1.5 - d) * 2, 0, 1))
     bsk = cv2.morphologyEx(bsk, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)); bsk[hands] = 1; bsk = cv2.GaussianBlur(bsk, (0, 0), 1.0)
     hsk = head_skin(maps['head_color'], p.get('headSkin'))
+    if p.get('headSkin') != 'all': hsk = tidy(hsk, head['uv'], head['lab'], maps['head_color'])
     if rim is not None: bare_rim(maps, head, hsk, rim)
     if 'face' in p:   # shift the face's skin in Lab (dL, da, db) and multiply its colourfulness
         L = lab(maps['head_color']); dL, da, db, sat = p['face']; o = L.copy(); o[..., 0] += dL; o[..., 1] = o[..., 1] * sat + da; o[..., 2] = o[..., 2] * sat + db; o = cv2.cvtColor(o, cv2.COLOR_LAB2RGB) * 255; m_ = hsk[..., None]
@@ -493,8 +592,11 @@ def build(p, debug=True):
         bt = np.maximum(bt, mk); lin = srgb2lin(maps['body_color'][mk > 0.6] / 255.); mean = lin.mean(0); lum = float(mean @ [0.2126, 0.7152, 0.0722]); tints[slot] = {'mean': mean.tolist(), 'lum': lum}
         # very dark cloth has almost no tonal steps left after compression: store it brighter and let the default tint bring it back down
         if lum < 0.05 and slot != 'shoes': tints[slot]['stored'] = 0.11; bt = np.where(mk > 0.02, np.clip((bt - 0.3) / 0.35, 0, 1), bt)
-    ht = np.clip(1 - hsk * 1.35, 0, 1)
+    ht = np.clip(1 - hsk * 1.35, 0, 1) * (p.get('headgear') is None)   # a cap or a beanie keeps its own colour
     k = raster(head['uv'][(head['kind'] == KIND['mouth']) | (head['kind'] == KIND['eye'])] * S); ht[cv2.dilate(k, np.ones((9, 9), np.uint8)) > 0] = 0; hsk[k > 0] = 0
+    if ht.any() and not p.get('scarf'):
+        on_ = raster(head['uv'] * S).astype(bool); hairline(maps, ht, hsk, on_, p.get('hairline') == 'tight'); dyes = [h for h in [(p.get('base') or {}).get('hair')] + [o.get('hair') for o in p.get('outfits', [])] if h]
+        if dyes and max(float(srgb2lin(np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255.) @ [0.2126, 0.7152, 0.0722]) for h in dyes) > 5 * float((srgb2lin(maps['head_color'][(ht > 0.8) & on_] / 255.) @ [0.2126, 0.7152, 0.0722]).mean()): pale(maps, ht, hsk, on_)
     hl = srgb2lin(maps['head_color'][(ht > 0.8) & raster(head['uv'] * S).astype(bool)] / 255.)
     if len(hl) > 2000:
         m_ = hl.mean(0); hlum = float(m_ @ [0.2126, 0.7152, 0.0722]); tints['hair'] = {'mean': m_.tolist(), 'lum': hlum}; hk = np.clip((ht - 0.3) / 0.35, 0, 1)
@@ -516,7 +618,7 @@ def build(p, debug=True):
         s = spec.max(-1) / 255.; cloth = np.clip(0.93 - 0.75 * s, 0.5, 0.95); sk = np.clip(0.60 - 0.55 * s, 0.32, 0.62); sh = np.clip(0.72 - 1.3 * s, 0.28, 0.8)
         return cloth * (1 - skin) * (1 - shoe) + sk * skin + sh * shoe * (1 - skin)
     shoe = cv2.dilate(raster(body['uv'][body['kind'] == KIND['shoe']] * S), np.ones((9, 9), np.uint8)).astype(np.float32)
-    rb = rough(maps['body_specular'], bsk, shoe, 1); hr = np.clip(0.62 - 0.6 * maps['head_specular'].max(-1) / 255., 0.35, 0.7); rh = rough(maps['head_specular'], hsk, np.zeros_like(shoe), 1) * hsk + hr * (1 - hsk)
+    rb = rough(maps['body_specular'], bsk, shoe, 1); hr = np.clip(0.62 - 0.6 * maps['head_specular'].max(-1) / 255., 0.35, 0.7); rh = rough(maps['head_specular'], hsk, np.zeros_like(shoe), 1) * hsk + (np.maximum(rough(maps['head_specular'], 0 * hsk, np.zeros_like(shoe), 1), 0.84) if p.get('headgear') else hr) * (1 - hsk)   # caps are cloth, hair is smoother
     mouth = raster(head['uv'][head['kind'] == KIND['mouth']] * S); rh[mouth > 0] = 0.38; eye = cv2.dilate(raster(head['uv'][head['kind'] == KIND['eye']] * S), np.ones((9, 9), np.uint8)); rh[eye > 0] = 0.08
 
     # --- one atlas -------------------------------------------------------------------------------------------------------------------------
@@ -600,6 +702,9 @@ def build(p, debug=True):
             d, i = cKDTree(rim).query(V[-1]['pos']); t = np.clip(1 - d / 0.05, 0, 1)[:, None]; t = np.where(d[:, None] < 0.002, 1, t * t * (3 - 2 * t)) * (wl[i].sum(1)[:, None] > 0.5); V[-1]['W'] = V[-1]['W'] * (1 - t) + wl[i] * t
             V[-1], t_ = seam(V[-1], *loop_of(tv.reshape(-1, 3), q['P']), tv, rim, way, bald, body, bsk)
             if t_ is not None: V.append(t_)
+            if p.get('nape'):
+                piece, poly = nape(V[0], body, head); V.append(piece); x = V[1]['pos'].reshape(-1, 3, 3); hid = np.array([q[0, 2] < piece['pos'][:, 2].max() + 0.02 and all(cv2.pointPolygonTest(poly, (float(w[0]), float(w[1])), True) > -0.0015 for w in q) for q in x]) & (V[1]['kind'].reshape(-1, 3)[:, 0] == KIND['hair'])
+                V[1] = {k: v[np.repeat(~hid, 3)] for k, v in V[1].items()}; print(f'   nape: {len(piece["pos"]) // 3} triangles of cloth, {int(hid.sum())} of the neck below it are gone')
             necks = sum(len(x['pos']) for x in V[1:])
     if plastic is not None:
         hd = parts[1]['lab'] == np.bincount(parts[1]['lab']).argmax(); hv, hu = parts[1]['tv'][hd].ravel(), np.clip(parts[1]['auv'][hd].reshape(-1, 2) * A, 0, A - 1).astype(int); hn_ = np.zeros((len(HP), 2)); np.add.at(hn_, hv, np.stack([dat[hu[:, 1], hu[:, 0], 2], np.ones(len(hv))], 1)); hi_ = np.unique(hv); gp, gn_, gt = glasses(p['glasses'], eyeL, eyeR, HP[hi_], hn_[hi_, 0] / hn_[hi_, 1]); gt = gt.reshape(-1); W_ = np.zeros((len(gt), len(BONES))); W_[:, BI['Head']] = 1

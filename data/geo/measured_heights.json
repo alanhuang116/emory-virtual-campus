@@ -36,10 +36,10 @@
  },
  "way/41556695": {
   "name": "Fishburne Parking Deck",
-  "eaves": 12.9,
-  "top": 16.0,
+  "eaves": 9.8,
+  "top": 12.95,
   "roof": "open top deck with one very large dark grey solar canopy over most of it",
-  "source": "aerial_ne"
+  "source": "lidar of 2018 and a photograph (three storeys above the ground); the aerial read three metres too high here"
  },
  "way/1498123479": {
   "name": "cooling towers of the Quadrangle Energy Plant",

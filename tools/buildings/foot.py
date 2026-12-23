@@ -8,7 +8,7 @@
 Each finding names the rule, the place in the frame of the building (the x and y of your script; stand-ins: campus metres) and what is wrong.
 4  a window in the ground, or less than 0.6 m above grass or planting         11  threshold, landing, steps: jumps, slopes, no way down
 7  a wall that does not reach 0.3 m into the ground                            12  no paved way from the door to a footpath, or something in front of it
-8  (note) no plinth, or a plinth whose top edge slopes                         14  a pier or wall in front of a door
+8  (note) no plinth, or a plinth whose top edge slopes                         14  a pier or wall in front of a door, or over it
 A photograph wins over a rule: say why in the script with  b.foot_ok(rule, "reason", x=.., y=.., r=..)  and the finding moves to the end of the list.
 
 From Python: foot.check("candler-library") returns the findings, foot.Model.load() the geometry, foot.world() terrain, paving, trees and benches."""
@@ -63,6 +63,7 @@ class Model:
         self.o = np.array(meta.get("origin", (0, 0)), float); a = np.radians(meta.get("angle", 0) if windows is None else 0); self.R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
         if windows is not None: self.o = np.zeros(2)
         self.doors = [(np.array([d["x"], -d["z"], d["y"]]), np.array([np.sin(np.radians(d["heading"])), np.cos(np.radians(d["heading"])), 0.0]), float(d.get("w", 2.0)), d) for d in meta.get("doors", [])]
+        self.exits = [(np.array([d["x"], -d["z"], d["y"]]), np.array([np.sin(np.radians(d["heading"])), np.cos(np.radians(d["heading"])), 0.0]), float(d.get("w", 1.0)), d) for d in meta.get("exits", [])]
 
     @staticmethod
     def load(name):
@@ -169,7 +170,7 @@ def windows(m):
     W = world(); out = []; own = m.windows is None
     L = glass(m) if own else [dict(P=np.linspace(w["a"], w["b"], 5), n=w["n"], top=float(w["a"][2] + w["h"]), w=float(np.linalg.norm(w["b"] - w["a"])), low=float(w["a"][2]), style=w["style"]) for w in m.windows]
     for w in L:
-        P, n = w["P"], w["n"]; c = P.mean(0); door = any(abs((c - p)[:2] @ np.array([-e[1], e[0]])) < q / 2 + 1.1 and -1.4 < (c - p)[:2] @ e[:2] < 1.0 and w["low"] < p[2] + 2.7 and w["top"] > p[2] for p, e, q, _ in m.doors)
+        P, n = w["P"], w["n"]; c = P.mean(0); door = any(abs((c - p)[:2] @ np.array([-e[1], e[0]])) < q / 2 + 1.1 and -1.4 < (c - p)[:2] @ e[:2] < 1.0 and w["low"] < p[2] + 2.7 and w["top"] > p[2] for p, e, q, _ in m.doors + m.exits)
         if door or w.get("style") == "door": continue
         Q = P + n * (.55 if own else .3); G = W.ground(Q[:, 0], Q[:, 1]); F, mine = m.floor(Q, np.minimum(P[:, 2] + .35, w["top"])) if own else (G, np.zeros(len(G), bool)); gap = P[:, 2] - F; pav = mine | W.paved(Q[:, 0], Q[:, 1]); i = int(np.argmin(gap)); g = float(gap[i])
         if (F > w["top"] - .05).all(): continue  # below the ground as a whole: nobody sees it
@@ -277,6 +278,8 @@ def doors(m):
         if abs(s) <= .3 and len(deep) and deep[0] <= 1.2: out.append(Finding(rule=11, text=f"landing is level for only {deep[0] - .25:.1f} m ({dv[D == deep[0]][0] * 100:.0f} cm at {deep[0]:.1f} m)", size=float(min(dv.max(), 1)), **loc))
         O = np.array([p + e * .30 + t * b + [0, 0, z] for b in L * .8 for z in (.9, 1.5)]); h, k = m.rays(O, e, 1.3, "solid")
         if (h < 1.29).any(): i = int(np.argmin(h)); out.append(Finding(rule=14, text=f"{MATS[int(m.mat[k[i]])]['name']} stands {h[i] + .3:.1f} m in front of the door", size=1.3 - float(h[i]), **loc))
+        h, k = m.rays(O, -e, .6, "all"); hid = (k >= 0) & np.isin(m.kind[k], (1, 3)) & ((m.N[k] * e).sum(1) > .5) & ~np.array([MATS[int(q)]["name"].startswith("metal") for q in m.mat[k]])  # what one sees first when one stands before the door
+        if hid.sum() > 3: i = int(np.flatnonzero(hid)[0]); out.append(Finding(rule=14, text=f"a wall ({MATS[int(m.mat[k[i]])]['name']}) covers the door", size=2, **loc))
         c = p + e * 1.1; q = W.trees[np.abs(W.trees[:, :2] - c[:2]).max(1) < 3]; dist = np.linalg.norm(q[:, :2] - c[:2], axis=1) - q[:, 2] if len(q) else np.zeros(0)
         if len(dist) and dist.min() < .7: out.append(Finding(rule=12, text="a tree stands in front of the door", size=1, **loc))
         dist = np.linalg.norm(W.pxy - c[:2], axis=1); i = int(np.argmin(dist))
@@ -287,7 +290,7 @@ def doors(m):
             z = r["jump"]
             if abs(z) >= .21: out.append(Finding(rule=11, text=f"the easiest way out has a jump of {abs(z):.2f} m {'down' if z < 0 else 'up'}, {r['at']:.1f} m from the door", size=min(.5 + abs(z) * 2, 2), **loc))
             if r["lawn"] > .8: out.append(Finding(rule=12, text=f"{r['lawn']:.1f} m of {GROUND[int(W.cls(*(p + e * .8)[:2]))]} on the way from the door to the next paving", size=min(r["lawn"] / 4, 1.5), **loc))
-    if not m.doors: c = m.V.mean((0, 1)); out.append(Finding(rule=12, text="the building has no door", x=float(c[0]), y=float(c[1]), z=float(c[2]), side=0.0, size=2, n=1))
+    if not m.doors and not (m.exits and np.prod(np.ptp(m.V.reshape(-1, 3)[:, :2], axis=0)) < 200): c = m.V.mean((0, 1)); out.append(Finding(rule=12, text="the building has no door", x=float(c[0]), y=float(c[1]), z=float(c[2]), side=0.0, size=2, n=1))
     return out
 
 

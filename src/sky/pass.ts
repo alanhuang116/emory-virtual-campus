@@ -27,7 +27,7 @@ export async function compileAhead(renderer: THREE.WebGLRenderer, materials: THR
 }
 
 export class Passes {
-  private mesh = new THREE.Mesh(TRI); private cam = new THREE.Camera();
+  private mesh = new THREE.Mesh(TRI); private cam = new THREE.Camera(); private color = new THREE.Color(); private grey = new THREE.Color();
   constructor(readonly renderer: THREE.WebGLRenderer) { this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; }
 
   /** `rect` limits drawing to a sub-rectangle in texels; the shader sees the same gl_FragCoord as in a full draw. */
@@ -42,6 +42,22 @@ export class Passes {
     if (target) { target.viewport.set(0, 0, target.width, target.height); target.scissorTest = false; }
     r.setRenderTarget(prev, pf, pm); r.autoClear = auto;
   }
+  /** Fills a target with one brightness. */
+  clear(target: THREE.WebGLRenderTarget, grey: number, alpha: number): void {
+    const r = this.renderer, was = r.getRenderTarget(), face = r.getActiveCubeFace(), mip = r.getActiveMipmapLevel(), a = r.getClearAlpha(); r.getClearColor(this.color); r.setRenderTarget(target); r.setClearColor(this.grey.setRGB(grey, grey, grey), alpha); r.clear(true, false, false); r.setClearColor(this.color, a); r.setRenderTarget(was, face, mip);
+  }
+  /** One step of a chain: fills the corner w x h of a target (null: the screen) and leaves that target set. What was in it is forgotten first, so that phones do not fetch it from memory, unless the pass is `added` to it. */
+  next(mat: THREE.Material, target: THREE.WebGLRenderTarget | null, w = 1, h = 1, added = false): void {
+    const r = this.renderer, auto = r.autoClear; r.autoClear = false; this.mesh.material = mat; if (target) { target.scissorTest = false; target.viewport.set(0, 0, Math.ceil(w), Math.ceil(h)); }
+    r.setRenderTarget(target); if (target && !added) { const gl = r.getContext() as WebGL2RenderingContext; gl.invalidateFramebuffer(gl.FRAMEBUFFER, COLOR); } r.render(this.mesh, this.cam); r.autoClear = auto;
+  }
+}
+const COLOR = [0x8ce0]; // COLOR_ATTACHMENT0
+
+/** Takes the colour away from a target of which only the depth is wanted. three.js always adds one: memory, and on a phone also the way to it and back with every drawing. */
+export function depthOnly(r: THREE.WebGLRenderer, t: THREE.WebGLRenderTarget): THREE.WebGLRenderTarget {
+  const gl = r.getContext() as WebGL2RenderingContext, was = r.getRenderTarget(), face = r.getActiveCubeFace(), mip = r.getActiveMipmapLevel(); r.setRenderTarget(t); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+  gl.deleteTexture((r.properties.get(t.texture) as { __webglTexture: WebGLTexture }).__webglTexture); r.setRenderTarget(was, face, mip); return t;
 }
 
 export function colorTarget(w: number, h: number, o: THREE.RenderTargetOptions = {}): THREE.WebGLRenderTarget {

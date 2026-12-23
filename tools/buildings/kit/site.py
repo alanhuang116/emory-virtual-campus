@@ -117,24 +117,25 @@ def garden_wall(self, path, top, mat="granite_ashlar", *, thick=.4, base=None, c
 
 # ---------------------------------------------------------------------------------------------- railings
 @method(Part)
-def handrail(self, path, *, h=.9, r=.022, mat="bronze_dark", kind="pipe", post=1.4, posts=None, rails=1, end=.0, spacing=.12, closed=False, glass="glass_curtain", collide=False, z=0.0):
+def handrail(self, path, *, h=.9, r=.022, mat="bronze_dark", kind="pipe", post=1.4, posts=None, rails=1, end=.0, spacing=.12, closed=False, glass="glass_curtain", collide=False, z=0.0, n=(8, 6, 5), flange=True):
     """Railing along a foot line (points x, y, z). kind: 'pipe' (round top rail on posts, `rails` rails), 'pickets' (flat rail and thin uprights),
     'glass' (panes under the rail) or 'bars' (horizontal rails). posts: distances along the path, else about every `post` metres and at every corner.
-    end: the top rail runs on level by this much past the last posts, then turns down (as at the foot of stairs)."""
+    end: the top rail runs on level by this much past the last posts, then turns down (as at the foot of stairs). n: sides of the top rail, the lower rails and
+    the posts; flange: a flat ring round the foot of every post."""
     q = np.asarray(path, float); q = np.c_[q, np.full(len(q), z)] if q.shape[1] == 2 else q; up = np.array([0, 0, h]); m = len(q) if closed else len(q) - 1; top = q + up; line = top
     if end and not closed:
         e0, e1 = unit((q[0] - q[1]) * [1, 1, 0]), unit((q[-1] - q[-2]) * [1, 1, 0]); line = np.vstack([[top[0] + e0 * end - [0, 0, .18]], [top[0] + e0 * end], top, [top[-1] + e1 * end], [top[-1] + e1 * end - [0, 0, .18]]])
-    if kind in ("pipe", "glass"): self.pipe(line, r, mat, n=(8, 4, 0), closed=closed)
+    if kind in ("pipe", "glass"): self.pipe(line, r, mat, n=(n[0], 4, 0), closed=closed)
     else: self.bar(line, .045, .03, mat, closed=closed)
     if kind == "bars": rails = max(rails, 5)
     for k in range(1, rails):
         zz = np.array([0, 0, h * (1 - k / rails)])
-        if kind == "pipe": self.pipe(q + zz, r * .8, mat, n=(6, 3, 0), closed=closed)
+        if kind == "pipe": self.pipe(q + zz, r * .8, mat, n=(n[1], 3, 0), closed=closed)
         else: self.bar(q + zz, .012, .03, mat, closed=closed)
     at = []
     for i in range(m):
         a, c = q[i], q[(i + 1) % len(q)]; L = np.linalg.norm(c - a); k = max(1, int(round(L / post))); at += [(a + (c - a) * t, a, c) for t in np.linspace(0, 1, k + 1)]
-        if kind == "pickets": rot = float(np.degrees(np.arctan2(c[1] - a[1], c[0] - a[0]))); self.bar(np.stack([a, c]) + [0, 0, .09], .04, .02, mat); n = max(1, int(np.hypot(*(c - a)[:2]) / spacing)); self._pickets(a + (c - a) * ((np.arange(n) + .5) / n)[:, None], .007, .09, h, rot, mat)
+        if kind == "pickets": rot = float(np.degrees(np.arctan2(c[1] - a[1], c[0] - a[0]))); self.bar(np.stack([a, c]) + [0, 0, .09], .04, .02, mat); np_ = max(1, int(np.hypot(*(c - a)[:2]) / spacing)); self._pickets(a + (c - a) * ((np.arange(np_) + .5) / np_)[:, None], .007, .09, h, rot, mat)
         if kind == "glass": d = unit(c - a) * .06; g = [a + d + [0, 0, .08], c - d + [0, 0, .08], c - d + [0, 0, h - .07], a + d + [0, 0, h - .07]]; self.poly(g, glass, lod=MID); self.poly(g[::-1], glass, lod=MID)
         if collide: self._fence_collide(a, c, h)
     if posts is not None: S = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; at = [(np.array([np.interp(t, S, q[:, k]) for k in range(3)]), q[0], q[-1]) for t in posts]
@@ -144,8 +145,8 @@ def handrail(self, path, *, h=.9, r=.022, mat="bronze_dark", kind="pipe", post=1
         if key in done: continue
         done.add(key)
         if kind in ("pipe", "glass"):
-            self.pipe([p0 - [0, 0, .05], p0 + up], r * .9, mat, n=(6, 3, 0), caps=False)
-            with self.at(*p0, lod=FINE) as p: p.revolve(Profile(r * 2.4, -.01).to(r * 2.2, .012).to(r * .9, .016), mat, n=(6,), caps=False)  # collar where it is set in the stone
+            self.pipe([p0 - [0, 0, .05], p0 + up], r * .9, mat, n=(n[2], 3, 0), caps=False)
+            if flange: w = np.linspace(0, 2 * np.pi, 7)[:-1]; self.poly(p0 + np.c_[np.cos(w) * r * 2.3, np.sin(w) * r * 2.3, np.full(6, .012)], mat, lod=FINE)  # collar where it is set in the stone
         else:
             with self.at(*p0, rot=float(np.degrees(np.arctan2(c[1] - a[1], c[0] - a[0]))), lod=MID) as p: p.box(-.02, .02, -.02, .02, -.05, h, mat, skip="DT")
 

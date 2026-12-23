@@ -19,6 +19,15 @@ def record(key, value):
     f = os.path.join(STAGE, "record.json"); d = json.load(open(f, encoding="utf8")) if os.path.exists(f) else {}; d[key] = value; json.dump(d, open(f, "w", encoding="utf8"))
 
 
+def parts(g, amin=0.0):
+    """The polygons of any geometry, also those inside nested collections (set_precision returns such: a flat search lost 12,000 m2 of concrete round Lowergate on 22 December)."""
+    out = []
+    for q in getattr(g, "geoms", [g]):
+        if q.geom_type == "Polygon": out += [q] if q.area > amin else []
+        elif hasattr(q, "geoms"): out += parts(q, amin)
+    return out
+
+
 def buildings(): return json.load(open(os.path.join(ROOT, "data", "geo", "buildings.json"), encoding="utf8"))
 
 

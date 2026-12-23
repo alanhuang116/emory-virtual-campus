@@ -105,9 +105,9 @@ void main() {
 }`;
 
 export const SKY_VIEW_SIZE = 128;
-/** GLSL: clear-sky radiance toward d (unit), as linear sRGB, twilight gain included. */
+/** GLSL: clear-sky radiance toward d (unit), as linear sRGB, twilight gain included. Needs `uSunVec` (vec3, toward the sun) from DOME_NUMBERS. */
 export const SKY_LOOKUP = /* glsl */ `
-uniform sampler2D tSkyView; uniform vec3 uSunVec;
+uniform sampler2D tSkyView;
 float hgPhase( float c, float g ) { return ( 1.0 - g * g ) / ( 12.566371 * pow( 1.0 + g * g - 2.0 * g * c, 1.5 ) ); }
 vec3 skyView( vec3 d ) {
 	float el = asin( clamp( d.y, 0.0, 1.0 ) ), c = dot( normalize( d.xz + vec2( 1e-6, 0.0 ) ), normalize( uSunVec.xz + vec2( 1e-6, 0.0 ) ) ), m = clamp( dot( d, uSunVec ), - 1.0, 1.0 );

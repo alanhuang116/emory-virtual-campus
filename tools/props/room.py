@@ -6,8 +6,8 @@ import gzip, json, os, pickle, struct
 import numpy as np, shapely
 from campus import ROOT, vec
 BAKED = os.path.join(ROOT, ".cache", "props", "baked"); PUB = os.path.join(ROOT, "public", "assets")
-FLAT = {"stall", "footing", "mulchring", "mulchbed", "manhole", "handhole", "grate", "leafpile", "paper_loose", "dash_blue", "plaque"}                # one walks over these
-LINE = {"rail", "chain", "cpost", "fence_tennis", "fence_sub", "fence_low", "fence_picket", "tennisnet", "goal", "gate", "pier", "art_route"}          # belong where they are
+FLAT = {"stall", "flowers", "tallgrass", "footing", "mulchring", "mulchbed", "manhole", "handhole", "grate", "leafpile", "paper_loose", "dash_blue", "plaque"}                # one walks over these
+LINE = {"rail", "chain", "cpost", "fence_tennis", "fence_sub", "fence_low", "fence_screen", "fence_tgate", "fence_tgateb", "fence_picket", "tennisnet", "goal", "gate", "pier", "art_route"}          # belong where they are
 flat = lambda t: t in FLAT or t.startswith(("chalk_", "inlay_", "spray_"))
 CARS = {"csuv", "sedan", "lsuv", "ev", "hatch", "pickup", "minivan", "van", "cart", "bus"}
 

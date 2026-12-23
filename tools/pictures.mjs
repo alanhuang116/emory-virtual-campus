@@ -35,8 +35,8 @@ if (want.includes('share')) {
   const card = await (await browser.newContext({ viewport: { width: 1200, height: 630 } })).newPage(); await card.setContent(`<style>@font-face{font-family:C;src:url(${font('crimson')});font-weight:200 500}@font-face{font-family:O;src:url(${font('opensans')});font-weight:400 700}
     *{margin:0;box-sizing:border-box}body{width:1200px;height:630px;background:#002F6C url(data:image/png;base64,${raw[SHARE].toString('base64')}) 350px 0/auto 100% no-repeat;position:relative;overflow:hidden}
     .p{position:absolute;left:0;top:0;bottom:0;width:470px;background:#002F6C;border-right:8px solid #F2A900;padding:0 50px;display:flex;flex-direction:column;justify-content:center;color:#fff}
-    h1{font:400 76px/1 C;letter-spacing:-.01em}p{font:400 25px/1.45 O;margin-top:28px;color:#DDE6F2}small{position:absolute;left:50px;bottom:38px;font:400 17px/1.4 O;color:#A9BCD6}</style>
-    <div class="p"><h1>Emory Virtual Campus</h1><p>Walk the Atlanta campus in your browser, at any hour, in any season and weather.</p><small>An independent project</small></div>`);
+    h1{font:400 76px/1 C;letter-spacing:-.01em}p{font:400 25px/1.45 O;margin-top:28px;color:#DDE6F2}img{position:absolute;left:50px;bottom:44px;width:350px}h1{margin-top:-60px}</style>
+    <div class="p"><h1>Emory Virtual Campus</h1><p>Walk the Atlanta campus in your browser, at any hour, in any season and weather.</p><img src="data:image/png;base64,${readFileSync(resolve(root, 'public/assets/ui/logo-white.png')).toString('base64')}"></div>`);
   await card.evaluate(() => document.fonts.ready); await card.waitForTimeout(300); const b = await card.screenshot({ type: 'jpeg', quality: 86, path: resolve(root, 'public/share.jpg') }); console.log('public/share.jpg', Math.round(b.length / 1000), 'kB');
 }
 await browser.close(); await server.close(); process.exit(0);

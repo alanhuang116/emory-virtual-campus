@@ -45,15 +45,19 @@ export class Habitat {
   sees(x: number, y: number, z: number, r: number): boolean { this.sphere.center.set(x, y, z); this.sphere.radius = r; return this.frustum.intersectsSphere(this.sphere); }
   height(x: number, z: number): number { return this.ctx.world.groundHeight(x, z); }
   soft(x: number, z: number): boolean { return !!SOFT[this.ctx.world.surfaceAt(x, z)]; }
+  /** Open soft ground: beds are full of shrubs, and nobody would see a bird in there. */
+  turf(x: number, z: number): boolean { const s = this.ctx.world.surfaceAt(x, z); return s === 'grass' || s === 'dirt'; }
   paved(x: number, z: number): boolean { return !!PAVED[this.ctx.world.surfaceAt(x, z)]; }
   /** One question to the collision tree is free: false when the purse of this frame is empty, then ask again in the next. What can wait leaves `spare` questions to those in the air. */
   may(spare = 0): boolean { if (this.purse <= spare) return false; this.purse--; this.asked++; return true; }
   /** Height of the highest surface to stand on below `from`. Costs one. */
   floor(x: number, z: number, from: number): number { return this.ctx.world.floorHeight(x, z, from); }
-  /** Metres to a wall, trunk or bench between two points on the ground (at the height of a small animal), Infinity when the way is free. Costs one. */
-  blocked(x0: number, z0: number, x1: number, z1: number, up = 0.16): number {
-    const y0 = this.height(x0, z0) + up, y1 = this.height(x1, z1) + up, l = len3(x1 - x0, y1 - y0, z1 - z0); if (l < 0.05) return Infinity; this.o.set(x0, y0, z0); this.d.set((x1 - x0) / l, (y1 - y0) / l, (z1 - z0) / l); const h = this.ctx.world.raycast(this.o, this.d, l); return h ? h.distance : Infinity;
+  /** Metres to a wall, trunk or bench between two points on the ground (at the height of a small animal), Infinity when the way is free. Costs one, over a hump or a hollow two. */
+  blocked(x0: number, z0: number, x1: number, z1: number, up = 0.1): number {
+    const y0 = this.height(x0, z0) + up, y1 = this.height(x1, z1) + up, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, ym = this.height(xm, zm) + up; if (Math.abs(ym - (y0 + y1) / 2) < 0.08 || !this.may()) return this.line(x0, y0, z0, x1, y1, z1);
+    const a = this.line(x0, y0, z0, xm, ym, zm); return a < Infinity ? a : len3(xm - x0, ym - y0, zm - z0) + this.line(xm, ym, zm, x1, y1, z1);
   }
+  private line(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): number { const l = len3(x1 - x0, y1 - y0, z1 - z0); if (l < 0.05) return Infinity; this.o.set(x0, y0, z0); this.d.set((x1 - x0) / l, (y1 - y0) / l, (z1 - z0) / l); const h = this.ctx.world.raycast(this.o, this.d, l); return h ? h.distance : Infinity; }
   /** Metres along the ground to the first step too high for a small animal (a retaining wall, the edge of a stairwell), Infinity when there is none. Free of charge. */
   cliff(x0: number, z0: number, x1: number, z1: number): number { const l = len2(x1 - x0, z1 - z0), n = Math.ceil(l / 0.2); let y = this.height(x0, z0); for (let i = 1; i <= n; i++) { const k = i / n, h = this.height(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k); if (h - y > 0.26 || y - h > 0.26) return k * l; y = h; } return Infinity; }
   /** Does a line through the air run into the ground, a bank or a retaining wall? The rays know nothing of the terrain. Free of charge. */

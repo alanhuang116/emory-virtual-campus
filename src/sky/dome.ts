@@ -1,20 +1,41 @@
 import * as THREE from 'three';
+import { EM_LENS, EM_SHARED } from '../render/globals.ts';
 import { SKY_LOOKUP } from './atmosphere.ts';
 import { CLOUD_LOOKUP } from './clouds.ts';
 import type { Uniforms } from './pass.ts';
 
+type Value = THREE.Vector3 | THREE.Vector4 | THREE.Color | number;
+/** All numbers that describe the sky, with what they mean. They change a little in every frame and go to the shaders in one piece: each on its own would be a call that costs more than drawing the sky. */
+const NUMBERS: [name: string, parts: string, start: () => Value][] = [
+  ['uSunVec', 'xyz', () => new THREE.Vector3(0, 1, 0)],          // toward the sun
+  ['uCloudShift', 'xyzw', () => new THREE.Vector4()], ['uCloudMix', 'x', () => 0],
+  ['uCloudSun', 'xyz', () => new THREE.Color()], ['uCloudSky', 'xyz', () => new THREE.Color()], ['uCloudGnd', 'xyz', () => new THREE.Color()], ['uCirrusSun', 'xyz', () => new THREE.Color()], ['uCirrusSky', 'xyz', () => new THREE.Color()],
+  ['uAirTau', 'xyz', () => new THREE.Vector3()], ['uNightZenith', 'xyz', () => new THREE.Color(0, 0, 0)], ['uNightHorizon', 'xyz', () => new THREE.Color(0, 0, 0)], ['uFogC', 'xyz', () => new THREE.Color()], ['uFogS', 'xyz', () => new THREE.Color()],
+  ['uCirrus', 'xyzw', () => new THREE.Vector4()],                // amount, offset xz, lit phase
+  ['uDiscSun', 'xyzw', () => new THREE.Vector4()],               // rgb radiance of the sun's disc, a = 1 when drawn
+  ['uDiscLow', 'xyz', () => new THREE.Vector3(1, 1, 1)],         // colour multiplier at the lower limb
+  ['uGlow', 'xyz', () => new THREE.Vector3()],                   // direction (xz) and strength of the city glow
+  ['uFogSky', 'xyzw', () => new THREE.Vector4()],                // x: fog optical depth straight up; w: how high the camera is above the ground
+  ['uFlash', 'xyzw', () => new THREE.Vector4(0, 1, 0, 0)],       // lightning: direction, strength
+  ['uMoon', 'xyzw', () => new THREE.Vector4(0, -1, 0, 0)],       // direction; w = 1 when above the horizon
+  ['uMoonDisc', 'xyz', () => new THREE.Color(0.2, 0.192, 0.175)], ['uMoonGlow', 'xyz', () => new THREE.Color(0, 0, 0)], // radiance of the sunlit moon; moonlight for the haze around it
+  ['uDeck', 'xyzw', () => new THREE.Vector4()],                  // radiance of haze that lies below a closed cloud deck, share of the sky so covered
+];
+export const DOME_NUMBERS = `uniform vec4 uD[ ${NUMBERS.length} ];\n` + NUMBERS.map(([n, parts], i) => `#define ${n} uD[ ${i} ]${parts === 'xyzw' ? '' : '.' + parts}\n`).join('');
+/** The numbers by name, as the sky system sets them, and the same as the shaders get them. */
+export class DomeNumbers {
+  readonly by: Uniforms = Object.fromEntries(NUMBERS.map(([n, , start]) => [n, { value: start() }]));
+  readonly uD = { value: new Float32Array(NUMBERS.length * 4) }; private list: THREE.IUniform[] = []; constructor() { this.refresh(); }
+  /** After somebody has put a value of his own into `by`. */
+  refresh(): void { this.list = NUMBERS.map(([n]) => this.by[n]); }
+  pack(): void {
+    const d = this.uD.value; for (let i = 0, o = 0; i < this.list.length; i++, o += 4) { const v = this.list[i].value as Value; if (typeof v === 'number') d[o] = v; else if ((v as THREE.Color).isColor) { d[o] = (v as THREE.Color).r; d[o + 1] = (v as THREE.Color).g; d[o + 2] = (v as THREE.Color).b; } else { const p = v as THREE.Vector4; d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z; d[o + 3] = p.w ?? 0; } }
+  }
+}
+
 /** Everything beyond the campus: sky, sun, moon, high cirrus, clouds, fog. One GLSL function shared by the visible dome and the light probe. */
-export const DOME_GLSL = /* glsl */ `${SKY_LOOKUP}${CLOUD_LOOKUP}
-uniform sampler2D tCirrus; uniform vec3 uCloudSun, uCloudSky, uCloudGnd, uCirrusSun, uCirrusSky, uAirTau, uNightZenith, uNightHorizon, uFogC, uFogS;
-uniform vec4 uCirrus;      // amount, offset xz, lit phase
-uniform vec4 uDiscSun;     // rgb radiance of the sun's disc, a = 1 when drawn
-uniform vec3 uDiscLow;     // colour multiplier at the lower limb
-uniform vec3 uGlow;        // direction (xz) and strength of the city glow
-uniform vec4 uFogSky;      // fog optical depth straight up, sharpness, unused
-uniform vec4 uFlash;       // lightning: direction, strength
-uniform vec4 uMoon;        // direction; w = 1 when above the horizon
-uniform vec3 uMoonDisc, uMoonGlow; // radiance of the sunlit moon; moonlight for the haze around it
-uniform vec4 uDeck;        // radiance of haze that lies below a closed cloud deck, share of the sky so covered
+export const DOME_GLSL = /* glsl */ `${DOME_NUMBERS}${SKY_LOOKUP}${CLOUD_LOOKUP}
+uniform sampler2D tCirrus;
 float airMass( float y ) { return 1.0 / ( max( y, 0.0 ) + 0.025 * exp( - 11.0 * max( y, 0.0 ) ) ); }
 #ifdef DOME_SCREEN
 	#define CIRRUS_TEX( u, a, b ) textureGrad( tCirrus, u, a, b )
@@ -59,25 +80,24 @@ vec3 dome( vec3 d, float disc, float fog ) {
 }
 `;
 
-export function domeUniforms(shared: Uniforms): Uniforms {
-  return {
-    ...shared, tCirrus: { value: null }, uCloudSun: { value: new THREE.Color() }, uCloudSky: { value: new THREE.Color() }, uCloudGnd: { value: new THREE.Color() },
-    uCirrusSun: { value: new THREE.Color() }, uCirrusSky: { value: new THREE.Color() }, uAirTau: { value: new THREE.Vector3() }, uNightZenith: { value: new THREE.Color(0, 0, 0) }, uNightHorizon: { value: new THREE.Color(0, 0, 0) },
-    uFogC: { value: new THREE.Color() }, uFogS: { value: new THREE.Color() }, uCirrus: { value: new THREE.Vector4() }, uDiscSun: { value: new THREE.Vector4() }, uDiscLow: { value: new THREE.Vector3(1, 1, 1) },
-    uGlow: { value: new THREE.Vector3(0, 0, 0) }, uFogSky: { value: new THREE.Vector4() }, uFlash: { value: new THREE.Vector4(0, 1, 0, 0) }, uDeck: { value: new THREE.Vector4() }, uMoon: { value: new THREE.Vector4(0, -1, 0, 0) }, uMoonDisc: { value: new THREE.Color(0.2, 0.192, 0.175) }, uMoonGlow: { value: new THREE.Color(0, 0, 0) },
-  };
-}
-
-/** Full-screen triangle on the far plane, drawn after all opaque geometry so that only visible sky is shaded. */
-export function createDome(uniforms: Uniforms): THREE.Mesh {
-  const view = { uProjInv: { value: new THREE.Matrix4() }, uCamMat: { value: new THREE.Matrix4() } };
+/**
+ * Full-screen triangle on the far plane, drawn after all opaque geometry so that only visible sky is shaded. Who looks down and still sees it looks through a slit between slabs, kerbs or steps:
+ * there it shows the dark earth of a joint. Far away (vSoil: its light, and how fast the haze thickens) and seen from high above it stays the haze beyond the rim of the world.
+ */
+export function createDome(uniforms: Uniforms, ground: (x: number, z: number) => number): THREE.Mesh {
   const mat = new THREE.RawShaderMaterial({
-    name: 'sky-dome', glslVersion: THREE.GLSL3, uniforms: { ...uniforms, ...view }, depthTest: true, depthWrite: false, fog: false,
-    vertexShader: 'in vec3 position; uniform mat4 uProjInv, uCamMat; out vec3 vDir; void main() { gl_Position = vec4( position.xy, 1.0, 1.0 ); vec4 v = uProjInv * vec4( position.xy, 1.0, 1.0 ); vDir = mat3( uCamMat ) * ( v.xyz / v.w ); }',
-    fragmentShader: `#define DOME_SCREEN\nprecision highp float; precision highp sampler2D; in vec3 vDir; out vec4 outColor;\n${DOME_GLSL}\nvoid main() { outColor = vec4( dome( normalize( vDir ), 1.0, 1.0 ), 1.0 ); }`,
+    name: 'sky-dome', glslVersion: THREE.GLSL3, uniforms, depthTest: true, depthWrite: false, fog: false,
+    vertexShader: `precision highp float; precision highp int; precision highp sampler2D; in vec3 position; out vec3 vDir; flat out vec4 vSoil;\n${EM_SHARED}${EM_LENS}void main() { vSoil = vec4( uEmGroundSky * vec3( 0.014, 0.0102, 0.0068 ), uEmHaze.x ); gl_Position = vec4( position.xy, 1.0, 1.0 ); vDir = vec3( ( position.x + projectionMatrix[ 2 ].x ) / projectionMatrix[ 0 ].x, ( position.y + projectionMatrix[ 2 ].y ) / projectionMatrix[ 1 ].y, - 1.0 ) * mat3( viewMatrix ); }`,
+    fragmentShader: `#define DOME_SCREEN\nprecision highp float; precision highp sampler2D; in vec3 vDir; flat in vec4 vSoil; out vec4 outColor;\n${DOME_GLSL}
+void main() {
+	vec3 d = normalize( vDir ), L = dome( d, 1.0, 1.0 ); float down = max( - d.y, 0.02 ), far = uFogSky.w / down, w = smoothstep( 0.05, 0.09, down ) * ( 1.0 - smoothstep( 150.0, 400.0, far ) );
+	if ( w > 0.0 ) { float s = max( dot( d, uSunVec ), 0.0 ); s *= s; s *= s; L = mix( L, mix( uFogC + uFogS * ( s * 0.35 + s * s * s * 0.65 ), vSoil.rgb, exp( vSoil.a * far ) ), w ); }
+	outColor = vec4( L, 1.0 );
+}`,
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const m = new THREE.Mesh(g, mat); m.name = 'sky-dome'; m.frustumCulled = false; m.renderOrder = 1000; m.matrixAutoUpdate = false;
-  m.onBeforeRender = (_r, _s, cam) => { view.uProjInv.value.copy(cam.projectionMatrixInverse); view.uCamMat.value.copy(cam.matrixWorld); mat.uniformsNeedUpdate = true; };
+  const d = uniforms.uD.value as Float32Array, high = NUMBERS.findIndex(([n]) => n === 'uFogSky') * 4 + 3;
+  m.onBeforeRender = (_r, _s, camera) => { const e = camera.matrixWorld.elements; d[high] = Math.max(1, e[13] - ground(e[12], e[14])); mat.uniformsNeedUpdate = true; };
   return m;
 }

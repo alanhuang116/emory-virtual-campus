@@ -1,4 +1,5 @@
 import type { Bank } from './bank.ts';
+import { Pool, put, shoot } from './chains.ts';
 import type { Place } from './place.ts';
 import { ease, span } from './scene.ts';
 
@@ -31,13 +32,16 @@ const S: Species[] = [
 ];
 
 interface Singer { s: Species; x: number; y: number; z: number; next: number; left: number; pitch: number; last: string }
+interface Perch { air: BiquadFilterNode; g: GainNode; pan: PannerNode }
 interface Voice { pan: PannerNode; x: number; y: number; z: number; until: number }
 export interface Ear { x: number; y: number; z: number; /** Unit vectors in the world. */ fx: number; fy: number; fz: number; rx: number; ry: number; rz: number }
 
 /** A few birds at a time, each in a real tree, each keeping to its song for a while. */
 export class Birds {
-  private singers: Singer[] = []; private voices: Voice[] = []; private wait = 1.5; /** Head-related panning costs a little more and tells above from below. */ hrtf = true;
-  constructor(private ac: BaseAudioContext, private out: AudioNode, private bank: Bank, private place: Place, private random: () => number) {}
+  private singers: Singer[] = []; private voices: Voice[] = []; private wait = 1.5; private chains: Pool<Perch>; /** Head-related panning costs a little more and tells above from below. */ hrtf = true;
+  constructor(private ac: BaseAudioContext, out: AudioNode, private bank: Bank, private place: Place, private random: () => number) {
+    this.chains = new Pool(ac, () => { const air = ac.createBiquadFilter(), g = ac.createGain(), pan = ac.createPanner(); air.type = 'lowpass'; air.Q.value = 0.2; pan.distanceModel = 'linear'; pan.rolloffFactor = 0; air.connect(g).connect(pan).connect(out); return { air, g, pan }; });
+  }
   /** For tests: who sings now. */
   get singing(): string[] { return this.singers.map((s) => s.s.takes); }
   clear(): void { this.singers.length = 0; }
@@ -65,14 +69,14 @@ export class Birds {
 
   private sing(b: Singer, d: number, ear: Ear, now: number): number {
     const takes = this.bank.takes(b.s.takes); if (!takes.length) return 5; let k = takes[Math.floor(this.random() * takes.length)]; if (k === b.last && takes.length > 1 && this.random() < 0.6) k = takes[(takes.indexOf(k) + 1) % takes.length]; b.last = k;
-    const shot = this.bank.shot(k); if (!shot) return 5; const ac = this.ac, src = ac.createBufferSource(), air = ac.createBiquadFilter(), g = ac.createGain(), pan = ac.createPanner(), rate = b.pitch * (0.995 + this.random() * 0.01), len = shot.length / rate;
-    src.buffer = shot.buffer; src.playbackRate.value = rate; air.type = 'lowpass'; air.Q.value = 0.2; air.frequency.value = Math.min(15000, 15500 * Math.exp(-d / 95) + 1800); g.gain.value = Math.min(1.15, (15 / Math.max(d, 7)) ** 0.95) * b.s.level * (0.82 + this.random() * 0.3) * 1.05;
-    pan.panningModel = this.hrtf ? 'HRTF' : 'equalpower'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0; src.connect(air).connect(g).connect(pan).connect(this.out); const v = { pan, x: b.x, y: b.y, z: b.z, until: now + len + 0.1 }; this.aim(v, ear, now, 0); src.start(now + 0.02, shot.at, shot.length); src.onended = () => pan.disconnect(); this.voices.push(v); return len;
+    const shot = this.bank.shot(k); if (!shot) return 5; const rate = b.pitch * (0.995 + this.random() * 0.01), len = shot.length / rate, until = now + len + 0.1, { air, g, pan } = this.chains.take(until), model = this.hrtf ? 'HRTF' : 'equalpower';
+    air.frequency.value = Math.min(15000, 15500 * Math.exp(-d / 95) + 1800); g.gain.value = Math.min(1.15, (15 / Math.max(d, 7)) ** 0.95) * b.s.level * (0.82 + this.random() * 0.3) * 1.05;
+    if (pan.panningModel !== model) pan.panningModel = model; const v = { pan, x: b.x, y: b.y, z: b.z, until }; this.aim(v, ear, now, 0); shoot(this.ac, shot, rate, air, now + 0.02); this.voices.push(v); return len;
   }
 
   /** The listener stays at the origin looking along −z; the bird's direction is turned into that frame. */
   private aim(v: Voice, e: Ear, now: number, tc: number): void {
     const x = v.x - e.x, y = v.y - e.y, z = v.z - e.z, d = Math.hypot(x, y, z) || 1, r = (x * e.rx + y * e.ry + z * e.rz) / d, f = (x * e.fx + y * e.fy + z * e.fz) / d, u = Math.sqrt(Math.max(0, 1 - r * r - f * f)) * (y >= 0 ? 1 : -1), p = v.pan;
-    if (tc) { p.positionX.setTargetAtTime(r * 2, now, tc); p.positionY.setTargetAtTime(u * 2, now, tc); p.positionZ.setTargetAtTime(-f * 2, now, tc); } else { p.positionX.value = r * 2; p.positionY.value = u * 2; p.positionZ.value = -f * 2; }
+    if (tc) { p.positionX.setTargetAtTime(r * 2, now, tc); p.positionY.setTargetAtTime(u * 2, now, tc); p.positionZ.setTargetAtTime(-f * 2, now, tc); } else { put(p.positionX, r * 2, now); put(p.positionY, u * 2, now); put(p.positionZ, -f * 2, now); }
   }
 }

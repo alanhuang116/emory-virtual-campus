@@ -122,18 +122,18 @@ def hosebib(q):
     if q < 2: m += [L([(.034, 0), (.034, .004), (0, .005)], q, 12, b, cap=False).rx(-90).move(0, .56, 0), T([(.030 * np.cos(a), .612, -.075 + .030 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 13)[:-1]], .0052, q, I["redpaint"], 6, closed=True), T([(-.028, .612, -.075), (.028, .612, -.075)], .004, q, I["redpaint"], 5), T([(0, .58, -.075), (0, .616, -.075)], .005, q, b, 6)]
     m += [B(.16, .10, .006, q, k, (cx, cy + .12, -.004), .002)] + ([join([slat((cx - .10 * np.cos(a), cy + .155 + .055 * np.sin(a), -.09), (cx - .10 * np.cos(a + .52), cy + .155 + .055 * np.sin(a + .52), -.09), .17, .004, q, k, (0, 1, 0), .001) for a in np.linspace(0, np.pi, 7)[:-1]])] if q < 2 else [])
     if q == 0:
-        n = 24; loops = 7; p = [(0, .495, -.150), (.005, .44, -.158), (.06, .30, -.15), (.15, .36, -.10)]; a = np.linspace(np.pi * 1.08, np.pi * (1.08 - 2 * loops), n * loops + 1)
+        n = 15; loops = 7; p = [(0, .495, -.150), (.005, .44, -.158), (.06, .30, -.15), (.15, .36, -.10)]; a = np.linspace(np.pi * 1.08, np.pi * (1.08 - 2 * loops), n * loops + 1)
         for i, t in enumerate(a): l = i / n; w = .5 - .5 * np.cos(2 * np.pi * l / loops * 2.5); p.append((cx + (.185 + .012 * np.sin(l * 2.3)) * np.cos(t), cy - .03 + (.245 + .018 * np.sin(l * 1.7 + 1)) * np.sin(t) - .02 * (np.sin(t) < 0), -.035 - .125 * w - .012 * np.sin(l * 5)))
-        p += [(cx - .22, .50, -.17), (cx - .20, .20, -.20), (cx - .12, .03, -.24), (cx + .05, .013, -.30), (cx + .22, .013, -.27)]; m += [T(spline(p[:4], 4), rh, 0, h, 6), T(np.array(p[3:-5]), rh, 0, h, 6), T(spline(p[-6:], 5), rh, 0, h, 6), T([p[-1], (cx + .29, .015, -.25)], .013, 0, b, 7)]
+        p += [(cx - .22, .50, -.17), (cx - .20, .20, -.20), (cx - .12, .03, -.24), (cx + .05, .013, -.30), (cx + .22, .013, -.27)]; m += [T(spline(p[:4], 4), rh, 0, h, 5), T(np.array(p[3:-5]), rh, 0, h, 5), T(spline(p[-6:], 5), rh, 0, h, 5), T([p[-1], (cx + .29, .015, -.25)], .013, 0, b, 7)]
     else: n = 12 if q == 1 else 7; m.append(tube([(cx + .19 * np.cos(t), cy - .035 + .25 * np.sin(t), -.10) for t in np.linspace(0, 2 * np.pi, n + 1)[:-1]], .045, 5 if q == 1 else 3, h, closed=True)); m.append(T(spline([(0, .495, -.150), (.06, .30, -.15), (.17, .50, -.12)], 3), rh, q, h, 5)); m.append(T([(cx - .22, .55, -.15), (cx - .12, .03, -.22), (cx + .2, .013, -.27)], rh, q, h, 5) if q == 1 else None)
     return join(m)
 
 
 @prop("grate", (6, 18, 45))
 def grate(q):
-    """Cast grating of a drain in the brick paving."""
-    k = I["castiron"]; w, d = .92, .42; m = [box(w, .012, .035, .002 if q == 0 else 0, k, (0, -.004, s * (d - .035) / 2), foot=True) for s in (-1, 1)] + [box(.035, .012, d - .07, .002 if q == 0 else 0, k, (s * (w - .035) / 2, -.004, 0), foot=True) for s in (-1, 1)]; m.append(quad((-w / 2 + .03, .0022, d / 2 - .03), (w / 2 - .03, .0022, d / 2 - .03), (w / 2 - .03, .0022, -d / 2 + .03), (-w / 2 + .03, .0022, -d / 2 + .03), I["under" if q < 2 else "castiron"]))
-    if q < 2: n = 21 if q == 0 else 11; m += [box(.020 if q == 0 else .038, .009, d - .07, 0, k, ((i - (n - 1) / 2) * (w - .07) / n, -.002, 0), foot=True) for i in range(n)] + [box(w - .07, .009, .020, 0, k, (0, -.0015, 0), foot=True)]
+    """Rusty grating of a drain in the brick paving: broad bars with narrow slots, a rib in the middle."""
+    k = I["rustbar"]; w, d = .92, .42; m = [box(w, .012, .035, .002 if q == 0 else 0, k, (0, -.004, s * (d - .035) / 2), foot=True) for s in (-1, 1)] + [box(.035, .012, d - .07, .002 if q == 0 else 0, k, (s * (w - .035) / 2, -.004, 0), foot=True) for s in (-1, 1)]; m.append(quad((-w / 2 + .03, .0022, d / 2 - .03), (w / 2 - .03, .0022, d / 2 - .03), (w / 2 - .03, .0022, -d / 2 + .03), (-w / 2 + .03, .0022, -d / 2 + .03), I["under" if q < 2 else "rustbar"]))
+    if q < 2: n = 21 if q == 0 else 11; m += [box(.029 if q == 0 else .056, .009, d - .07, 0, k, ((i - (n - 1) / 2) * (w - .07) / n, -.002, 0), foot=True) for i in range(n)] + [box(w - .07, .009, .045, 0, k, (0, -.0015, 0), foot=True)]
     return join(m)
 
 
@@ -294,16 +294,16 @@ def pedestal(q):
 
 
 def _bush(q, plants, seed):
-    """Planting of a pot: leaves and blossoms of several kinds, each (angle, width, reach, foot height, top height, how far it hangs over, blossom material, blossoms, leaves)."""
+    """Planting of a pot: leaves and blossoms of several kinds, each (angle, width, reach, foot height, top height, how far it hangs over, blossom material, blossoms, leaves, optionally how high the blossoms stand over the leaves: 1 = 2 to 5 cm)."""
     g = np.random.default_rng(seed); P, M_, X = [], [], []; k = (1., 1.7, 2.7, 4.2)[q]; share = (1., .30, .11, .035)[q]; heads = []
     def put(c, n, s, mat, x, long=1., roll=None):
         n = n / np.linalg.norm(n); t = np.cross(n, [np.cos(c[0] * 91 + c[2] * 57), .13, np.sin(c[0] * 91 + c[2] * 57)]) if roll is None else np.cross(n, roll); t = t / max(np.linalg.norm(t), 1e-6); b = np.cross(n, t); return [c - t * s * long, c - b * s, c + t * s * long, c + b * s], mat, x
     out = []; fl = []
-    for a0, wide, reach, y0, y1, hang, mat, nf, nl in plants:
+    for a0, wide, reach, y0, y1, hang, mat, nf, nl, *lift in plants:
         for i in range(max(3, int(nl * share))):
             a, d = np.radians(a0 + g.uniform(-wide, wide)), reach * g.random() ** .6; over = max(0., d - .46); y = y0 + (y1 - y0) * (1 - (d / reach) ** 2) * g.uniform(.55, 1.02) - hang * over * g.uniform(.4, 1.8); c = np.array([d * np.cos(a), y, d * np.sin(a)]); n = np.array([np.cos(a) * (.3 + d * 1.6) + g.normal() * .40, 1. - over * 2, np.sin(a) * (.3 + d * 1.6) + g.normal() * .40]); out.append(put(c, n, .0175 * k * g.uniform(.8, 1.3), I["leaf"], int(20 + 60 * g.random()), 1.9))
         for i in range(max(2, int(nf * share * (1.6 if q else 1)))):
-            a, d = np.radians(a0 + g.uniform(-wide, wide) * .92), reach * (.18 + .86 * g.random() ** .55); over = max(0., d - .46); y = y0 + (y1 - y0) * (1 - (d / reach) ** 2) + .035 * g.random() + .02 - hang * over * g.uniform(.5, 2.); c = np.array([d * np.cos(a), y, d * np.sin(a)]); n = np.array([np.cos(a) * (.35 + d * 1.5) + g.normal() * .25, .9 - over * 1.5, np.sin(a) * (.35 + d * 1.5) + g.normal() * .25]); n /= np.linalg.norm(n); s = .0235 * k * g.uniform(.85, 1.2); x = int(30 + 60 * g.random())
+            a, d = np.radians(a0 + g.uniform(-wide, wide) * .92), reach * (.18 + .86 * g.random() ** .55); over = max(0., d - .46); y = y0 + (y1 - y0) * (1 - (d / reach) ** 2) + (.035 * g.random() + .02) * (lift or [1.])[0] - hang * over * g.uniform(.5, 2.); c = np.array([d * np.cos(a), y, d * np.sin(a)]); n = np.array([np.cos(a) * (.35 + d * 1.5) + g.normal() * .25, .9 - over * 1.5, np.sin(a) * (.35 + d * 1.5) + g.normal() * .25]); n /= np.linalg.norm(n); s = .0235 * k * g.uniform(.85, 1.2); x = int(30 + 60 * g.random())
             if q == 0:
                 t = np.cross(n, [.3, .2, .9]); t /= np.linalg.norm(t); b = np.cross(n, t)
                 for w in (0., np.pi / 4): u, v = t * np.cos(w) + b * np.sin(w), b * np.cos(w) - t * np.sin(w); fl.append(([c - u * s, c - v * s * .92, c + u * s, c + v * s * .92], I[mat], x))
@@ -322,6 +322,15 @@ def _fountain(q, n, r, h, at, seed, lean=(0., 0.)):
     m = shade(join(m)); m.N = np.tile([0., .92, 0.], (len(m), 4, 1)) + .39 * m.N; m.N /= np.linalg.norm(m.N, axis=2, keepdims=True); h = m.flipped(); h.N = m.N[:, [1, 0, 3, 2]]; return join([m, h])
 
 
+@prop("planter", (8, 24, 70, 160), post=(.47, .8), near=2, shade=1.25)
+def planter(q):
+    """Flower pot of cast stone with white summer flowers."""
+    pr = [(.30, 0), (.32, .02), (.33, .05), (.36, .20), (.41, .45), (.425, .58), (.42, .62), (.45, .635), (.475, .66), (.478, .70), (.465, .73), (.44, .74), (.415, .735), (.405, .70), (.40, .66)]; pr = pr if q == 0 else [pr[i] for i in ((0, 2, 4, 6, 7, 9, 11, 13) if q == 1 else (0, 4, 6, 9, 11, 13) if q == 2 else (0, 5, 9, 12))]
+    m = shade(join([lathe(pr, (26, 16, 10, 6)[q], I["caststone"], cap=False), lathe([(.405, .665), (0, .67)], (12, 8, 6, 4)[q], I["soil"], cap=False)]))
+    green = shade(grid(lambda u, v: ((1 - v) * .45 * np.cos(-u * 2 * np.pi), .71 + .20 * (1 - (1 - v) ** 2) + .02 * np.sin(u * 44 + v * 9), (1 - v) * .45 * np.sin(-u * 2 * np.pi)), (12, 8, 6, 4)[q], (3, 2, 1, 1)[q], I["leaf"], uv=(2.6, .5)))
+    return join([m, green, _bush(q, [(a, 70, .49, .72, .925, .8, "petal", 26, 130, .35) for a in (20, 140, 260)], 9)])
+
+
 @prop("pot_stone", (8, 24, 70, 160), post=(.50, .95), near=2, shade=1.3)
 def pot_stone(q):
     """Large flower pot of cast stone with summer flowers and fountain grass."""
@@ -331,8 +340,14 @@ def pot_stone(q):
     elif q == 3: pr = [pr[i] for i in (0, 10, 20, 24)]
     m = shade(join([lathe(pr, (28, 16, 10, 6)[q], s, cap=False), lathe([(.462, .855), (0, .87)], (14, 8, 6, 4)[q], I["soil"], cap=False)]))
     green = shade(grid(lambda u, v: ((1 - v) * .53 * np.cos(-u * 2 * np.pi), .885 + .26 * (1 - (1 - v) ** 2) + .02 * np.sin(u * 37 + v * 9), (1 - v) * .53 * np.sin(-u * 2 * np.pi)), (14, 9, 6, 4)[q], (3, 2, 1, 1)[q], I["leaf"], uv=(2.6, .5)))
-    b = _bush(q, [(340, 60, .62, .91, 1.42, .35, "petalorange", 46, 290), (278, 46, .60, .91, 1.30, .45, "petalyellow", 34, 210), (218, 46, .64, .90, 1.22, 1.35, "petalpink", 52, 250), (62, 66, .63, .91, 1.27, .7, "petalyellow", 16, 380)], 4)
+    b = _bush(q, [(340, 60, .62, .91, 1.42, .35, "petalorange", 46, 240), (278, 46, .60, .91, 1.30, .45, "petalyellow", 34, 170), (218, 46, .64, .90, 1.22, 1.35, "petalpink", 52, 200), (62, 66, .63, .91, 1.27, .7, "petalyellow", 16, 300)], 4)
     return join([m, green, b, _fountain(q, 105, .52, .60, (-.17, .95, .08), 5, (-.35, .1))])
+
+
+@prop("tallgrass", (6, 18, 50, 130), near=1)
+def tallgrass(q):
+    """Clump of fountain grass as it grows at the pillars of the main gate: green blades, tan plumes."""
+    return join([_fountain(q, 62, .60, .66, (0, 0, 0), 5).mat(I["leaf"]), _fountain(q, 40, .62, .84, (0, 0, 0), 6)])
 
 
 # ---------------------------------------------------------------- marks on the paving. x to the right of the reader, y away from the reader, who looks along the heading

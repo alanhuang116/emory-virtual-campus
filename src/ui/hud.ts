@@ -1,119 +1,139 @@
 import type { GameContext, WeatherId } from '../core/types.ts';
 import type { Play } from '../play/contracts.ts';
 import { landmarks, named, nextTurn, planRoute, type RoutePlan, type Way } from '../play/directions.ts';
+import { PAD_KEYS } from '../player/input.ts';
+import { Compass } from './compass.ts';
 import type { Content, Place } from './content.ts';
-import { clamp, h, turn, tx } from './dom.ts';
+import { clamp, Flag, h, Said, turn, tx } from './dom.ts';
 import type { Atlas } from './geo.ts';
 import { GoalSign } from './goal.ts';
 import type { Guide } from './guide.ts';
 import type { Interactable, Text, UiSound } from './host.ts';
 import { dist, duration, heading, pick, t, WALK_SPEED, type Key } from './i18n.ts';
 import { icon, setIcon, type IconName } from './icons.ts';
+import { cap } from './keycaps.ts';
 import { Lens } from './lens.ts';
 import type { MiniMap } from './minimap.ts';
 import { Names } from './names.ts';
+import { press, type Eyes } from './press.ts';
+import { rem } from './sizes.ts';
 import { GestureBar, TalkBox } from './talk.ts';
+import type { TouchPad } from './touch.ts';
 import { short, type Where } from './where.ts';
 
-/** Half of the compass strip in degrees, and how far away a place may be to appear on it (metres). */
-const HALF = 58, NEAR = 260;
-/** A nearby place on the compass: `x` degrees from the line of sight, `at` pixels along the band. */
-interface Pip { el: HTMLElement; p: Place | null; x: number; on: boolean; at: number }
-const put = (el: HTMLElement, s: string) => { if (el.textContent !== s) el.textContent = s; };
-const flag = (el: Element, c: string, on: boolean) => { if (el.classList.contains(c) !== on) el.classList.toggle(c, on); };
 /** What the first line of help explains; each goes out when it has been done once. */
 type Hint = 'move' | 'look' | 'sprint' | 'jump' | 'map' | 'help';
+/** On a controller: the sticks by their letters, and the cross for what has no button. */
+const PAD: Readonly<Record<string, string>> = { ...PAD_KEYS, 'key.mouse': 'R', 'key.space': 'A', G: '▼', P: '▲', T: '▶', H: '☰' };
+const USE: Partial<Record<Interactable['kind'], IconName>> = { read: 'book', sit: 'sit', talk: 'talk' };
 
 /** A place one has come to; without an id there is no page about it. */
 export interface Arrival { id: string; name: Text; summary?: Text | null }
-export interface HudOptions { ctx: GameContext; atlas: Atlas; content: Content; mini: MiniMap; guide: Guide; where: Where | null; touch: boolean; play(): Play | undefined; sound(s: UiSound): void; open(id: string): void; reduced(): boolean; /** The line of keys has done its work. */ taught(): void }
+export interface HudOptions {
+  ctx: GameContext; atlas: Atlas; content: Content; mini: MiniMap; guide: Guide; where: Where | null; play(): Play | undefined; sound(s: UiSound): void; open(id: string): void; reduced(): boolean; /** The line of keys has done its work. */ taught(): void;
+  /** How much of the picture a conversation covers. */ frame(above: number, below: number): void; /** What is played with. */ device(): 'mouse' | 'pad' | 'touch' | undefined;
+  /** What a finger asks for: the thing in reach (held to aim), off the bicycle or out of the game, no more guidance, the big map. */ hands: { eyes: Eyes; use(): void; hold(on: boolean): void; leave(): void; end(): void; map(): void };
+}
 
-/** Everything on the screen while walking. Per frame it only writes a handful of transforms; text changes at most ten times a second. */
+/**
+ * Everything on the screen while walking. What moves is drawn into two small canvases (round map, compass); the page itself is only written when a word, or whether something
+ * shows, has really changed: a frame in which one style is written costs a phone 2 ms more, whatever the style.
+ * With thumbs the same things stand in two columns, `news` under the top edge and `hands` at the right thumb, so that nothing can ever lie on something else.
+ */
 export class Hud {
-  readonly el: HTMLElement; readonly lens = new Lens(); readonly talk: TalkBox; readonly gestures: GestureBar; readonly names: Names; help: 'full' | 'quiet' | 'off' = 'full'; /** The place the visitor is at. */ near: Place | null = null;
-  private ctx: GameContext; private atlas: Atlas; private mini: MiniMap; private guide: Guide; private touch: boolean; private rem = 16; private sign: GoalSign; private marks; private streets; private plan: RoutePlan | null = null; private planned = -1;
-  private compass: HTMLElement; private strip = h('canvas', { class: 'cmp-strip' }); private band = h('div', { class: 'cmp-band' }, this.strip); private name = h('div', { class: 'cmp-name' }); private pips: Pip[] = []; private goal = h('i', { class: 'cmp-goal' }); private win: HTMLElement; private k = 4; private winW = 480; private lastX = NaN;
-  private title = h('h2', { class: 'arr-name' }); private arrKey = h('kbd', null, 'E'); private second = h('p', { class: 'arr-alt', lang: 'en' }); private line = h('p', { class: 'arr-line' }); private arrive: HTMLElement; private arriveT = 0; private here: Arrival | null = null;
-  private prompt: HTMLElement; private promptKey = h('kbd', null, 'E'); private promptText = h('span'); private promptOn = ''; private sub: HTMLElement; private subWho = h('b'); private subText = h('span'); private subT = 0; private aside = -1;
-  private lead: HTMLElement; private leadIcon = icon('flag'); private leadName = h('b'); private leadInfo = h('span'); private leadTurn = false; /** Kept outside the HUD, so that notices also show in photo mode. */ readonly toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
-  private hints = h('p', { class: 'hintline' }); private hint = new Map<Hint, HTMLElement>(); private hintT = 0; private turned = 0; private keys = h('div', { class: 'keys' }); private keysT = 0; private act = ''; private busy = false; private actValue = h('b'); private click = tx('p', 'hud.click', { class: 'clickhint' }); private free = 0; private slow = 0; private slower = 0; private still = 0; private calm = 99; private lastHeading = 0; private dark = false;
+  readonly el: HTMLElement; readonly lens = new Lens(); readonly talk: TalkBox; readonly gestures: GestureBar; readonly names: Names; help: 'full' | 'quiet' | 'off' = 'full'; /** The place the visitor is at. */ near: Place | null = null; /** Words that belong to the campus: under the top edge with thumbs, elsewhere without. */ readonly news = h('div', { class: 'news' });
+  private ctx: GameContext; private mini: MiniMap; private guide: Guide; private touch = false; private rem = 16; /** The same for the names over the buildings. */ private em = 16; private w = 1; private hgt = 1; /** Little height, much width; and so little that nothing can hang in the view. */ private flat = false; private tiny = false; readonly sign: GoalSign; private marks; private streets; private plan: RoutePlan | null = null; private planned = -1; private compass: Compass; private top: HTMLElement; private locator: HTMLElement; private low: HTMLElement; private hands = h('div', { class: 'hands' }); private pad: TouchPad | null = null;
+  private title = h('h2', { class: 'arr-name' }); private second = h('p', { class: 'arr-alt', lang: 'en' }); private line = h('p', { class: 'arr-line' }); private arrive: HTMLElement; private arriveT = 0; private here: Arrival | null = null; private said = new Map<HTMLElement, Said>();
+  private prompt: HTMLElement; private promptIcon = icon('hand'); private promptText = h('span'); private promptOn = ''; private sub: HTMLElement; private subWho = h('b'); private subText = h('span'); private subT = 0; private aside = -1;
+  private lead: HTMLElement; private leadIcon = icon('flag'); private leadName = h('b'); private leadInfo = h('span'); private leadT = 0; /** Kept outside the HUD, so that notices also show in photo mode. */ readonly toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
+  private hints = h('p', { class: 'hintline' }); private hint = new Map<Hint, HTMLElement>(); private hintT = 0; private turned = 0; private keys = h('div', { class: 'keys' }); private keysT = 0; private act = ''; private busy = false; private actValue = h('b'); private leaveText = h('span'); private leave: HTMLElement; private click = tx('p', 'hud.click', { class: 'clickhint' }); private free = 0; private slow = 0; private slower = 0; private still = 0; private calm = 99; private lastHeading = 0; private at = { x: 1e9, y: 1e9 };
+  private f: Record<'arrive' | 'page' | 'sub' | 'prompt' | 'lead' | 'corner' | 'hints' | 'click' | 'keys' | 'brief' | 'compass' | 'mini' | 'talking' | 'naming' | 'dark' | 'padded' | 'riding' | 'aboard' | 'arrKey' | 'asked' | 'waving' | 'carded' | 'offers' | 'said' | 'arriving' | 'led' | 'keyed', Flag>;
 
   constructor(private o: HudOptions) {
-    this.ctx = o.ctx; this.atlas = o.atlas; this.mini = o.mini; this.guide = o.guide; this.touch = o.touch; const ctx = o.ctx, atlas = o.atlas; this.marks = landmarks(o.content.places, atlas.buildings, atlas.areas); this.streets = named(atlas.paths);
-    for (let i = 0; i < 9; i++) { const el = h('i', { class: 'cmp-pip' }); this.pips.push({ el, p: null, x: 0, on: false, at: NaN }); this.band.append(el); } this.goal.hidden = true;
-    this.win = h('div', { class: 'cmp-win' }, h('div', { class: 'cmp-in' }, this.band), this.goal); this.compass = h('div', { class: 'compass', 'aria-hidden': 'true' }, this.win, h('div', { class: 'cmp-mark' }), this.name);
-    this.arrive = h('div', { class: 'arrive', 'aria-live': 'polite' }, h('div', { class: 'arr-head' }, this.title, this.arrKey), this.second, this.line); this.prompt = h('div', { class: 'prompt' }, this.promptKey, this.promptText); this.sub = h('div', { class: 'subtitle', 'aria-live': 'polite' }, h('p', null, this.subWho, this.subText));
-    this.lead = h('div', { class: 'lead' }, h('i', { class: 'ld-sign' }, this.leadIcon), h('div', { class: 'ld-text' }, this.leadName, this.leadInfo), h('span', { class: 'ld-end' }, this.touch ? icon('close') : h('kbd', null, 'G'), tx('span', 'guide.stop')));
-    this.sign = new GoalSign(ctx, o.guide, this.lens, o.play); this.names = new Names(ctx, atlas, this.marks, this.lens, o.touch, { open: o.open }); this.talk = new TalkBox(o.play, { sound: o.sound, touch: o.touch }); this.gestures = new GestureBar(o.play, { sound: o.sound, touch: o.touch });
-    this.el = h('div', { class: 'hud' }, this.names.el, this.sign.el, h('div', { class: 'hud-top' }, this.compass, this.lead), h('div', { class: 'locator' }, this.arrive, this.mini.el), h('div', { class: 'hud-low' }, this.sub, this.gestures.el, this.prompt, this.click, this.hints), this.keys, this.talk.el); this.language();
-    ctx.events.on('player:jump', () => this.done('jump'));
+    this.ctx = o.ctx; this.mini = o.mini; this.guide = o.guide; const { ctx, atlas, hands } = o; this.marks = landmarks(o.content.places, atlas.buildings, atlas.areas); this.streets = named(atlas.paths); this.compass = new Compass(atlas); const arrKey = this.key('E');
+    this.arrive = h('div', { class: 'arrive', 'aria-live': 'polite' }, h('div', { class: 'arr-head' }, this.title, arrKey, icon('next', 'ico arr-more')), this.second, this.line); this.prompt = h('button', { type: 'button', class: 'prompt', tabindex: '-1', 'data-hand': 'use' }, this.key('E'), this.promptIcon, this.promptText); this.sub = h('div', { class: 'subtitle', 'aria-live': 'polite' }, h('p', null, this.subWho, this.subText)); this.leave = h('button', { type: 'button', class: 'leave', tabindex: '-1', 'data-hand': 'off' }, icon('close'), this.leaveText);
+    const end = h('button', { type: 'button', class: 'ld-end', tabindex: '-1', 'data-hand': 'end', 'data-ta': 'guide.menu', 'aria-label': t('guide.menu') }, this.key('G'), tx('span', 'guide.stop'), icon('close')); this.lead = h('div', { class: 'lead' }, h('i', { class: 'ld-sign' }, this.leadIcon), h('div', { class: 'ld-text' }, this.leadName, this.leadInfo), end);
+    this.sign = new GoalSign(ctx, o.guide, this.lens, o.play); this.names = new Names(ctx, atlas, this.marks, this.lens, { open: o.open, eyes: hands.eyes }); this.talk = new TalkBox(o.play, { sound: o.sound, frame: o.frame, give: (e, x, y) => this.pad?.take(e, x, y) }); this.gestures = new GestureBar(o.play, { sound: o.sound, eyes: hands.eyes });
+    this.top = h('div', { class: 'hud-top' }, this.compass.el, this.lead); this.locator = h('div', { class: 'locator' }, this.arrive, this.mini.el); this.low = h('div', { class: 'hud-low' }, this.sub, this.gestures.el, this.prompt, this.click, this.hints); this.el = h('div', { class: 'hud' }, this.names.el, this.sign.el, this.top, this.locator, this.low, this.keys, this.talk.el);
+    press(this.prompt, { down: () => hands.hold(true), up: () => hands.hold(false), tap: () => hands.use() }, hands.eyes); press(this.leave, { tap: () => hands.leave() }, hands.eyes); press(end, { tap: () => hands.end() }, hands.eyes); press(this.arrive, { tap: () => { const a = this.arriving; if (a) o.open(a.id); } }, hands.eyes); press(this.mini.el.firstElementChild as HTMLElement, { tap: () => hands.map() }, hands.eyes);
+    const f = (el: Element, name = 'on') => new Flag(el, name), m = this.mini.el, el = this.el; this.f = { arrive: f(this.arrive), page: f(this.arrive, 'page'), sub: f(this.sub), prompt: f(this.prompt), lead: f(this.lead), corner: f(this.lead, 'turn'), hints: f(this.hints), click: f(this.click), keys: f(this.keys), brief: f(this.keys, 'brief'), compass: f(this.compass.el, 'off'), mini: f(m, 'off'), talking: f(el, 'talking'), naming: f(el, 'naming'), dark: f(el, 'dark'), padded: f(el, 'is-pad'), riding: f(el, 'riding'), aboard: f(el, 'aboard'), arrKey: f(arrKey, 'gone'), asked: f(el, 'asking'), waving: f(el, 'waving'), carded: f(el, 'carded'), offers: f(el, 'offers'), said: f(el, 'said'), arriving: f(el, 'arriving'), led: f(el, 'led'), keyed: f(el, 'keyed') };
+    this.names.onShow = () => this.keepFree(); new ResizeObserver(() => { this.sign.under = this.top.getBoundingClientRect().bottom; this.sign.half = this.flat ? 1e4 : this.lead.offsetWidth / 2; if (this.names.shown) this.keepFree(); }).observe(this.top); this.language(); ctx.events.on('player:jump', () => this.done('jump'));
   }
-  language(): void {
-    this.promptOn = ''; this.act = ''; this.keysT = 0; flag(this.keys, 'on', false); this.drawStrip(); this.arriveT = 0; flag(this.arrive, 'on', false); this.lastX = NaN; for (const p of this.pips) { p.p = null; p.at = NaN; p.el.style.visibility = 'hidden'; } this.mini.language(); this.slow = this.slower = 0; this.planned = -1; this.aside = -1; this.talk.language(); this.names.language();
-  }
-  resize(): void { this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; this.mini.resize(); this.drawStrip(); for (const p of this.pips) p.at = NaN; this.sign.leftLow = this.mini.el.getBoundingClientRect().top - 3 * this.rem; }
-  private drawStrip(): void {
-    this.winW = this.win.clientWidth || 480; const H = this.win.clientHeight || 34, k = (this.k = this.winW / (2 * HALF)), d = Math.min(2, devicePixelRatio || 1), from = -HALF - 4, span = 360 + 2 * HALF + 8, c = this.strip; c.width = Math.round(span * k * d); c.height = Math.round(H * d); c.style.width = `${span * k}px`; c.style.height = `${H}px`;
-    const g = c.getContext('2d')!; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, span * k, H); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const zh = document.documentElement.lang.startsWith('zh'), names: Key[] = ['dir.n', 'dir.ne', 'dir.e', 'dir.se', 'dir.s', 'dir.sw', 'dir.w', 'dir.nw'];
-    for (let a = Math.ceil(from / 5) * 5; a <= from + span; a += 5) { const x = (a - from) * k, n = ((a % 360) + 360) % 360; if (n % 45 === 0) { const main = n % 90 === 0; g.font = zh ? `${main ? 600 : 400} ${H * (main ? 0.4 : 0.33)}px "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif` : main ? `500 ${H * 0.58}px "Crimson Pro", Georgia, serif` : `600 ${H * 0.3}px "Open Sans", sans-serif`; g.fillText(t(names[n / 45]), x, H * (zh ? (main ? 0.52 : 0.49) : main ? 0.56 : 0.5)); } else { const l = n % 15 === 0; g.globalAlpha = l ? 0.95 : 0.6; g.fillRect(x - 0.6, H * (l ? 0.22 : 0.29), 1.2, H * (l ? 0.31 : 0.17)); g.globalAlpha = 1; } } this.lastX = NaN;
+  /** A key as it is called on what the visitor plays with. */
+  private key(k: string): HTMLElement { return h('kbd', { 'data-k': k }, this.called(k)); }
+  private called(k: string): string { return (this.f?.padded.on ? PAD[k] : undefined) ?? (k.startsWith('key.') ? t(k as Key) : cap(k)); }
+  /** The visitor has taken up a controller, or it turned out what is printed on his keyboard. */
+  relabel(): void { for (const e of this.el.querySelectorAll<HTMLElement>('[data-k]')) e.textContent = this.called(e.dataset.k!); }
+  private put(el: HTMLElement, s: string): void { let q = this.said.get(el); if (!q) this.said.set(el, (q = new Said(el))); q.set(s); }
+  language(): void { this.promptOn = ''; this.act = ''; this.keysT = this.leadT = 0; this.panel(false); this.arriveT = 0; this.f.arrive.set(false); this.f.arriving.set(false); this.compass.language(); this.mini.language(); this.slow = this.slower = 0; this.at.x = 1e9; this.planned = -1; this.aside = -1; this.talk.language(); this.names.language(); }
+  resize(): void { this.rem = rem(); this.em = parseFloat(getComputedStyle(this.names.el).fontSize) || this.rem; this.w = this.el.clientWidth || innerWidth; this.hgt = this.el.clientHeight || innerHeight; this.mini.resize(); this.compass.resize(); this.flat = this.hgt <= 34.6 * this.rem && this.w > this.hgt; this.tiny = (this.flat && this.hgt < 22 * this.rem) || this.w < 24 * this.rem; this.sign.stem = this.flat ? 1 : 2.5; if (!this.touch) this.sign.leftLow = this.mini.el.getBoundingClientRect().top - 3 * this.rem; if (this.names.shown) this.keepFree(); }
+  /** Behind the start page, too faint to be seen, everything stands there already as it will at the first step. The graphics system then prepares its programs for it, half a second of work on a weak device, while the campus is still loading. */
+  rehearse(): void { const once = (): void => { this.slow = this.slower = 0; this.update(0, performance.now() / 1000, null, null, true, null); }; once(); requestAnimationFrame(() => requestAnimationFrame(once)); /* the round map is drawn in one way while it moves and in another when it has come to rest */ }
+  /** Where no name may stand: the round map, the line under it, which grows with what it says, and the next corner of the way. */
+  private keepFree(): void { this.names.taken = [...this.mini.el.children, ...(this.f.lead.on && !this.touch ? [this.lead] : [])].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ left: r.left - 8, top: r.top, right: r.right + 8, bottom: r.bottom + 5 })); }
+  /** The visitor has changed hands. Everything stays what it is and only stands somewhere else. */
+  setTouch(on: boolean, pad: TouchPad | null, card: HTMLElement): void {
+    this.touch = on; this.pad = on ? pad : null; this.names.touch = on; const { el, news, hands } = this, m = this.mini.el, r = m.firstElementChild!; if (on) { news.append(this.lead, card, this.arrive, this.sub); hands.append(this.gestures.el, this.keys, this.prompt); if (pad) { hands.append(pad.row); el.append(...pad.circles, pad.bar); } el.append(news, hands, this.talk.el); m.removeAttribute('aria-hidden'); r.setAttribute('role', 'button'); r.setAttribute('aria-label', t('hud.map')); (r as HTMLElement).dataset.ta = 'hud.map'; }
+    else { this.top.append(this.lead); this.locator.prepend(this.arrive); this.low.prepend(this.sub, this.gestures.el, this.prompt); el.append(this.keys, this.talk.el); if (pad) for (const e of [pad.bar, ...pad.circles]) e.remove(); news.remove(); hands.remove(); m.setAttribute('aria-hidden', 'true'); r.removeAttribute('role'); r.removeAttribute('aria-label'); } this.act = ''; this.promptOn = ''; this.leadT = 0;
   }
 
   // ---- what is said ----
   /** The place whose name is on the screen now; E opens its page. */
   get arriving(): Arrival | null { return this.arriveT > 0 && this.here?.id ? this.here : null; }
-  arriveElement(): HTMLElement { return this.arrive; }
   /** The name of a place one has come to: six seconds, above the round map. */
-  setArrival(p: Arrival | null): void { if (!p) { this.arriveT = Math.min(this.arriveT, 0.4); return; } if (this.help === 'off') return; const zh = document.documentElement.lang.startsWith('zh'); put(this.title, heading(p.name)); put(this.second, zh && p.name.en !== p.name.zh ? p.name.en : ''); put(this.line, pick(p.summary)); flag(this.arrive, 'page', !!p.id); this.arriveT = 6; this.here = p; }
-  say(who: string, line: string, seconds = clamp(1.6 + line.length * (/[一-鿿]/.test(line) ? 0.17 : 0.062), 2.6, 12)): void { put(this.subWho, who); put(this.subText, line); this.subT = seconds; }
-  toast(text: string, ic: IconName = 'check', ms = 3800): void { const el = h('div', { class: 'toast' }, icon(ic), h('span', null, text)); this.toasts.append(el); while (this.toasts.childElementCount > 3) this.toasts.firstElementChild!.remove(); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, ms); }
+  setArrival(p: Arrival | null): void { if (!p) { this.arriveT = Math.min(this.arriveT, 0.4); return; } if (this.help === 'off') return; const zh = document.documentElement.lang.startsWith('zh'); this.put(this.title, heading(p.name)); this.put(this.second, zh && p.name.en !== p.name.zh ? p.name.en : ''); this.put(this.line, pick(p.summary)); this.f.page.set(!!p.id); this.arriveT = 6; this.here = p; }
+  say(who: string, line: string, seconds = clamp(1.6 + line.length * (/[一-鿿]/.test(line) ? 0.17 : 0.062), 2.6, 12)): void { this.put(this.subWho, who); this.put(this.subText, line); this.subT = seconds; }
+  /** For `ms`, or with 0 until what comes back is called; `quiet` for what the visitor has not asked for. */
+  toast(text: string, ic: IconName = 'check', ms = 3800, quiet = false): () => void { const el = h('div', { class: quiet ? 'toast quiet' : 'toast' }, icon(ic, ic === 'wait' ? 'ico turn' : 'ico'), h('span', null, text)), off = () => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }; this.toasts.append(el); while (this.toasts.childElementCount > 3) this.toasts.firstElementChild!.remove(); if (ms) setTimeout(off, ms); return off; }
   /** On the very first visit, and whenever somebody has asked for help: the keys one needs, each until it has been used, half a minute at most. */
-  teach(): void { if (this.touch) return; const one = (id: Hint, k: string, l: Key) => { const el = h('span', null, h('kbd', null, k), tx('span', l)); this.hint.set(id, el); return el; }; this.hints.replaceChildren(one('move', 'W A S D', 'hint.walk'), one('look', t('key.mouse'), 'hint.look'), one('sprint', 'Shift', 'hint.run'), one('jump', t('key.space'), 'hint.jump'), one('map', 'M', 'hint.map'), one('help', 'H', 'hint.help')); this.hintT = 30; this.turned = 0; flag(this.hints, 'on', true); }
+  teach(pictures = false): void {
+    if (this.touch) return; const one = (id: Hint, k: string, l: Key) => { const el = h('span', null, this.key(k), tx('span', l)); this.hint.set(id, el); return el; };
+    this.hint.clear(); this.hints.replaceChildren(...(pictures ? [one('move', 'W', 'hint.walk'), one('look', 'key.mouse', 'pic.hintLook'), one('sprint', 'Shift', 'hint.run')] : [one('move', 'W A S D', 'hint.walk'), one('look', 'key.mouse', 'hint.look'), one('sprint', 'Shift', 'hint.run'), one('jump', 'key.space', 'hint.jump')]), one('map', 'M', 'hint.map'), ...(this.f.padded.on ? [] : [one('help', 'H', 'hint.help')])); this.hintT = 30; this.turned = 0; this.f.hints.set(true);
+  }
   done(id: Hint): void { const el = this.hint.get(id); if (!el || this.hintT <= 0) return; this.hint.delete(id); el.classList.add('used'); if (!this.hint.size) this.hintT = Math.min(this.hintT, 1.2); }
   /** One line for the one thing in reach. `isNamed`: the name is already on the screen, so the prompt does not repeat it. */
-  private setPrompt(it: Interactable | null, read: Place | null, isNamed: boolean): void { const about = () => (isNamed ? t('map.read') : t('hud.read', { name: read ? pick(short(read)) : '' })); let s = ''; if (it) s = it.label ? pick(it.label) : it.kind === 'read' ? about() : t(`hud.${it.kind}` as Key); else if (read) s = about(); if (s === this.promptOn) return; this.promptOn = s; if (s) put(this.promptText, s); flag(this.prompt, 'on', !!s); }
+  private setPrompt(it: Interactable | null, read: Place | null, isNamed: boolean): void {
+    const about = () => (isNamed ? t('map.read') : t('hud.read', { name: read ? heading(short(read)) : '' })); let s = ''; if (it) s = it.label ? pick(it.label) : it.kind === 'read' ? about() : t(`hud.${it.kind}` as Key); else if (read) s = about(); if (s === this.promptOn) return; this.promptOn = s;
+    if (s) { this.put(this.promptText, s); setIcon(this.promptIcon, it ? USE[it.kind] ?? 'hand' : 'book'); } this.f.prompt.set(!!s); this.f.offers.set(!!s);
+  }
+  /** Something has been asked for: look at everything again in the next frame. */
+  soon(): void { this.slow = 0; }
   get prompted(): boolean { return this.promptOn !== ''; }
-  promptElement(): HTMLElement { return this.prompt; }
-  /** The plate that names the goal; on a touch screen it ends the guidance. */
-  leadElement(): HTMLElement { return this.lead; }
-  setTouch(): void { this.promptKey.replaceChildren(icon('hand')); this.lead.setAttribute('role', 'button'); this.lead.setAttribute('aria-label', t('key.guide')); }
   /** The mouse moves but the view does not turn: the browser has not given us the pointer. */
   loose(px: number): void { if (!this.touch) this.free += px; }
 
   /** `front` the building the visitor stands before, whose page can be opened; `card` the place an open walk card is about. */
   update(dt: number, now: number, it: Interactable | null, front: Place | null, locked: boolean, card: string | null): void {
-    const { ctx, lens, guide } = this, p = ctx.player, x = p.position.x, y = -p.position.z, play = this.o.play(), view = play?.talk() ?? null, talking = !!view && !view.aside; lens.aim(ctx.camera, innerWidth, innerHeight); const cam = lens.heading;
-    const c360 = ((cam % 360) + 360) % 360, sx = this.winW / 2 - (c360 + HALF + 4) * this.k; if (!(Math.abs(sx - this.lastX) <= 0.05)) { this.lastX = sx; this.band.style.transform = `translate3d(${sx.toFixed(1)}px,0,0)`; }
-    for (const q of this.pips) { if (!q.p) continue; const [mx, my] = this.atlas.middle(q.p), a = turn((Math.atan2(mx - x, my - y) * 180) / Math.PI - cam), at = (c360 + a + HALF + 4) * this.k; q.x = a; q.on = Math.abs(a) < HALF; if (q.on && !(Math.abs(at - q.at) < 0.4)) { q.at = at; q.el.style.transform = `translate(${at.toFixed(1)}px,0)`; } }
-    const g = guide.target; if (g) { const o = this.aim(), a = clamp(turn((Math.atan2(o.x - x, -o.z - y) * 180) / Math.PI - cam), -HALF + 3, HALF - 3); this.goal.style.transform = `translate3d(${(a * this.k).toFixed(1)}px,0,0)`; } if (this.goal.hidden === !!g) this.goal.hidden = !g;
-    if (this.help !== 'off') this.mini.update(x, y, cam, p.heading, now, dt); const names = this.names.shown; this.sign.update(dt, this.rem, talking || names || this.help === 'off'); this.names.update(dt, this.rem, talking, this.o.reduced()); this.gestures.update(dt);
+    const { ctx, lens, guide, f, touch } = this, p = ctx.player, x = p.position.x, y = -p.position.z, play = this.o.play(), view = play?.talk() ?? null, talking = !!view && !view.aside, off = this.help === 'off', g = guide.target; lens.aim(ctx.camera, this.w, this.hgt); const cam = lens.heading;
+    if (!off) { this.mini.update(x, y, cam, p.heading, now, dt); if (this.compass.shown) { let to: number | null = null; if (g) { const o = this.aim(); to = (Math.atan2(o.x - x, -o.z - y) * 180) / Math.PI; } this.compass.update(x, y, cam, to); } }
+    const names = this.names.shown; const mute = talking || names || off, small = touch || this.tiny; this.sign.update(dt, this.rem, small || mute, small && !mute); this.names.update(dt, this.em, talking, this.o.reduced()); this.gestures.update(dt); this.talk.update(dt, this.o.reduced()); this.pad?.update();
     const v = Math.hypot(p.velocity.x, p.velocity.z), moved = Math.abs(turn(cam - this.lastHeading)); this.still = v > 0.25 ? 0 : this.still + dt; this.calm = moved > 14 || v > 0.25 ? 0 : this.calm + dt; if (moved > 14) { this.lastHeading = cam; if (++this.turned > 2) this.done('look'); }
-    if (this.arriveT > 0 || this.arrive.classList.contains('on')) { this.arriveT -= dt; flag(this.arrive, 'on', this.arriveT > 0 && !talking); } if (this.subT > 0) this.subT -= dt; flag(this.sub, 'on', this.subT > 0 && !talking);
-    if (this.hintT > 0) { this.hintT -= dt; if (v > 0.6) this.done('move'); if (p.mode === 'sprint') this.done('sprint'); if (this.hintT <= 0) { flag(this.hints, 'on', false); this.hint.clear(); this.o.taught(); } } if (locked) this.free = 0; this.free = Math.max(0, this.free - dt * 40);
-    this.slow -= dt; if (this.slow > 0) return; this.slow = 0.11;
+    if (this.arriveT > 0) this.arriveT -= dt; const here = this.arriveT > 0 && !talking; f.arrive.set(here); f.arriving.set(here); if (this.subT > 0) this.subT -= dt; const said = this.subT > 0 && !talking; f.sub.set(said); f.said.set(said);
+    if (this.hintT > 0) { this.hintT -= dt; if (v > 0.6) this.done('move'); if (v > 3 && p.grounded) this.done('sprint'); if (this.hintT <= 0) { f.hints.set(false); this.hint.clear(); this.o.taught(); } } if (locked) this.free = 0; else if (this.free > 0) this.free = Math.max(0, this.free - dt * 40);
+    this.slow -= dt; if (this.slow > 0) return; this.slow = 0.11; this.leadT -= 0.11; const pad = this.o.device() === 'pad'; if (pad !== f.padded.on) { f.padded.set(pad); this.relabel(); }
     this.talk.show(talking ? view : null); if (view?.aside && view.id !== this.aside) { this.aside = view.id; this.say(pick(view.who), pick(view.line), 30); } else if (!view?.aside && this.aside >= 0) { this.aside = -1; this.subT = Math.min(this.subT, 0.25); }
-    const seat = p.mode === 'sit' || p.mode === 'lawn', rest = this.help === 'quiet' && !g; flag(this.compass, 'off', this.help === 'off' || (rest && (seat || this.calm > 5))); flag(this.mini.el, 'off', this.help === 'off' || (rest && (seat || this.still > 9))); flag(this.click, 'on', !locked && this.free > 90 && !talking); flag(this.el, 'talking', talking); flag(this.el, 'naming', names);
-    const told = this.riding(play), quiet = talking || told || this.gestures.open || (names && !!this.names.focus), own = this.arriving; flag(this.hints, 'on', this.hintT > 0 && !this.busy); this.setPrompt(quiet ? null : it, !quiet && !names && !own && this.still > 0.9 ? front : null, it?.kind === 'read' ? it.placeId === own?.id || it.placeId === card : front?.id === card); flag(this.arrKey, 'gone', this.touch || !!it); this.places(x, y); this.ahead(!!g && this.help !== 'off');
-    this.slower -= 0.11; if (this.slower <= 0) { this.slower = 0.26; const e = ctx.env; this.mini.line(this.o.where?.at(x, y, this.near) ?? '', e.hour, sky(e.weather, e.night > 0.5)); const dark = e.night > (this.dark ? 0.35 : 0.5); if (dark !== this.dark) flag(this.el, 'dark', (this.dark = dark)); }
+    const seat = p.mode === 'sit' || p.mode === 'lawn', rest = this.help === 'quiet' && !g; f.compass.set(off || (rest && (seat || this.calm > 5))); f.mini.set(off || (rest && (seat || this.still > 9))); f.click.set(!locked && this.free > 90 && !talking); f.talking.set(talking); f.naming.set(names); f.asked.set(this.names.asked); f.waving.set(this.gestures.open); f.carded.set(card !== null);
+    const told = this.riding(play), quiet = talking || told || this.gestures.open || (names && !!this.names.focus), own = this.arriving; f.hints.set(this.hintT > 0 && !this.busy); this.setPrompt(quiet ? null : it, !quiet && !names && !own && this.still > 0.9 ? front : null, it?.kind === 'read' ? it.placeId === own?.id || it.placeId === card : front?.id === card); f.arrKey.set(!!it); if (!off) this.compass.look(x, y, cam, names || (own?.id ?? null)); this.ahead(!!g && !off);
+    this.slower -= 0.11; if (this.slower > 0) return; this.slower = 0.26; const e = ctx.env, dark = e.night > (f.dark.on ? 0.35 : 0.5); if (Math.abs(x - this.at.x) + Math.abs(y - this.at.y) > 1) { this.at.x = x; this.at.y = y; this.place = this.o.where?.at(x, y, this.near) ?? ''; } if (this.mini.line(this.place, e.hour, sky(e.weather, e.night > 0.5)) && names) this.keepFree(); f.dark.set(dark);
   }
-  /** The next corner when it comes near, the goal the rest of the time. */
+  private place = '';
+  /** The next corner when it comes near, the goal the rest of the time. Metres are counted once a second. */
   private ahead(on: boolean): void {
-    const g = this.guide.target; flag(this.lead, 'on', on); if (!g || !on) return; if (this.planned !== this.guide.version) { this.planned = this.guide.version; this.plan = this.guide.points.length >= 4 ? planRoute(this.guide.points, this.marks, { goal: g, streets: this.streets }) : null; }
-    const n = this.plan && nextTurn(this.plan, this.guide.at), corner = !!n && n.way !== 'arrive' && n.in < 60; if (corner !== this.leadTurn) { this.leadTurn = corner; flag(this.lead, 'turn', corner); }
-    if (corner) { setIcon(this.leadIcon, n.way as Exclude<Way, 'arrive'>); put(this.leadName, pick(n.text)); put(this.leadInfo, n.in < 6 ? t('guide.now') : t('guide.in', { dist: dist(n.in) })); } else { setIcon(this.leadIcon, 'flag'); put(this.leadName, pick(g.name)); const m = this.guide.remaining, ride = this.ctx.player.mode === 'ride'; put(this.leadInfo, `${dist(m)}, ${duration(m / (ride ? 4 : WALK_SPEED))}`); }
+    const g = this.guide.target; this.f.lead.set(on); this.f.led.set(on); if (!g || !on) return; if (this.planned !== this.guide.version) { this.planned = this.guide.version; this.leadT = 0; this.plan = this.guide.points.length >= 4 ? planRoute(this.guide.points, this.marks, { goal: g, streets: this.streets }) : null; }
+    const n = this.plan && nextTurn(this.plan, this.guide.at), corner = !!n && n.way !== 'arrive' && n.in < 60; if (corner !== this.f.corner.on) { this.f.corner.set(corner); this.leadT = 0; } if (this.leadT > 0) return; this.leadT = 0.9;
+    if (corner) { setIcon(this.leadIcon, n.way as Exclude<Way, 'arrive'>); this.put(this.leadName, pick(n.text)); this.put(this.leadInfo, n.in < 6 ? t('guide.now') : t('guide.in', { dist: dist(n.in) })); } else { setIcon(this.leadIcon, 'flag'); this.put(this.leadName, pick(g.name)); const m = this.guide.remaining, ride = this.ctx.player.mode === 'ride'; this.put(this.leadInfo, `${dist(m)}, ${duration(m / (ride ? 4 : WALK_SPEED))}`); }
   }
-  /** What the bicycle, the disc or the shuttle can do: for ten seconds, afterwards on the help page. True while key E needs no prompt of its own: the panel shows it, or the visitor is on the move. */
+  /** What the bicycle, the disc or the shuttle can do: for ten seconds, afterwards on the help page; with thumbs only the way out of it. True while key E needs no prompt of its own: the panel shows it, or the visitor is on the move. */
   private riding(play: Play | undefined): boolean {
-    const a = play?.activity() ?? null, id = a ? `${a.id}${a.hints.map((q) => q.key).join()}` : ''; if (id !== this.act) { const same = id && this.act && id.startsWith(a!.id) && this.act.startsWith(a!.id); this.act = id; if (!same) this.keysT = 10; this.keys.replaceChildren(...(a ? [this.actValue, ...(this.touch ? [] : a.hints.map((q) => h('span', null, h('kbd', null, q.key), pick(q.text))))] : [])); }
-    if (a) { put(this.actValue, pick(a.value)); this.actValue.hidden = !a.value; } if (this.keysT > 0) this.keysT -= 0.11; flag(this.keys, 'on', !!a && this.help !== 'off' && ((this.keysT > 0 && !this.touch) || !!a.value)); flag(this.keys, 'brief', this.keysT <= 0); this.busy = !!a; if (!a) return false; return this.touch ? a.id === 'bike' : a.hints.some((q) => q.key === 'E') && (this.keysT > 0 || this.still < 0.8);
+    const a = play?.activity() ?? null, id = a ? `${a.id}${a.hints.map((q) => q.key).join()}` : '', out = a?.hints.find((q) => q.key === 'G') ?? (a?.id === 'bike' ? a.hints.find((q) => q.key === 'E') : undefined), { f, touch } = this;
+    if (id !== this.act) { const same = id && this.act && id.startsWith(a!.id) && this.act.startsWith(a!.id); this.act = id; if (!same) this.keysT = 10; this.keys.replaceChildren(...(a ? [this.actValue, ...(touch ? (out ? [this.leave] : []) : a.hints.map((q) => h('span', null, this.key(q.key), pick(q.text))))] : [])); if (out) this.put(this.leaveText, pick(out.text)); f.riding.set(a?.id === 'bike'); f.aboard.set(a?.id === 'shuttle' && !out); }
+    if (a) { this.put(this.actValue, pick(a.value)); if (this.actValue.hidden === !!a.value) this.actValue.hidden = !a.value; } if (this.keysT > 0) this.keysT -= 0.11; this.panel(!!a && (touch ? !!(out || a.value) : this.help !== 'off' && (this.keysT > 0 || !!a.value))); f.brief.set(this.keysT <= 0); this.busy = !!a; if (!a) return false; return touch ? a.id === 'bike' : a.hints.some((q) => q.key === 'E') && (this.keysT > 0 || this.still < 0.8);
   }
+  /** The keys of what one rides or plays, in the corner. */
+  private panel(on: boolean): void { this.f.keys.set(on); this.f.keyed.set(on); }
   private spot = { x: 0, z: 0 };
   /** The compass flag points along the route, not through walls. */
   private aim(): { x: number; z: number } { this.guide.sample(Math.min(this.guide.length, this.guide.at + 22), this.spot); return this.spot; }
-  private places(x: number, y: number): void {
-    const best: { p: Place; s: number; d: number }[] = []; for (const q of this.atlas.ranked) { const [mx, my] = this.atlas.middle(q), d = Math.hypot(mx - x, my - y); if (d < NEAR) best.push({ p: q, d, s: d - q.weight * 40 }); } best.sort((a, b) => a.s - b.s); const keep = best.slice(0, this.pips.length);
-    for (const q of this.pips) if (q.p && !keep.some((b) => b.p === q.p)) { q.p = null; q.on = false; q.at = NaN; q.el.style.visibility = 'hidden'; } for (const b of keep) if (!this.pips.some((q) => q.p === b.p)) { const f = this.pips.find((q) => !q.p); if (f) { f.p = b.p; f.el.style.visibility = 'visible'; } }
-    let c: Pip | null = null; for (const q of this.pips) if (q.p && q.on && Math.abs(q.x) < 8 && (!c || Math.abs(q.x) < Math.abs(c.x))) c = q; if (c && c.p?.id === this.here?.id && this.arriveT > 0) c = null; const d = c && keep.find((b) => b.p === c!.p); put(this.name, c?.p && d ? `${pick(short(c.p))}  ${dist(this.atlas.distance(c.p, x, y) + 1)}` : ''); flag(this.name, 'on', !!c && !this.names.shown); for (const q of this.pips) flag(q.el, 'hot', q === c);
-  }
 }
 /** The sign of the weather; at night a clear sky is a moon. */
 export function sky(w: WeatherId, night: boolean): IconName { return night && w === 'clear' ? 'night' : w; }

@@ -14,7 +14,7 @@ ORD = os.path.join(ROOT, "tools", "buildings", "ordinary"); FACTS = os.path.join
 #: what is usual: heights of the ground floor and of the storeys above, windows, overhang of a pitched roof, parapet of a flat one, plinth above the floor
 SASH = dict(kind="sash", w=1.0, h=1.65, sill=.75, step=3.0, panes="6/6", depth=.09)
 KIND = dict(
-    house=dict(floor=(3.1, 2.9), window=SASH, overhang=.45, parapet=.35, plinth=-.04, services="house"),
+    house=dict(floor=(3.1, 2.9), window=SASH, overhang=.45, parapet=.14, plinth=-.04, services="house"),
     residence=dict(floor=(3.3, 3.1), window=dict(SASH, w=1.1, h=1.65, sill=.8, step=3.3, panes="1/1", depth=.11), overhang=.6, parapet=.7, plinth=.12),
     office=dict(floor=(4.0, 3.8), window=dict(kind="fixed", w=1.6, h=1.95, sill=.9, step=3.4, panes="2x2", depth=.13), overhang=.8, parapet=.9, plinth=.18),
     classroom=dict(floor=(4.2, 3.9), window=dict(kind="fixed", w=1.8, h=2.1, sill=.9, step=3.6, panes="2x2", depth=.14), overhang=.9, parapet=.9, plinth=.18),
@@ -33,7 +33,7 @@ TAKEN = set("""way/41109061 way/41109063 way/167837145 way/41169867 way/41380318
 way/167837151 way/294784067 way/1498123479 way/41109069 relation/1629348 way/41109065 relation/7249634 way/51302619 way/41169860 way/287210916 way/287210917 way/51290398 way/51305052 way/51303656 relation/1629347 way/51300212 way/51294626
 way/51304281 way/65956875 way/41169863 way/61494982 relation/1583249 relation/1629346 way/293658372 way/286360476 way/51310984 way/51301581 way/216261215 way/167837141 way/167837152 way/51313299 way/761840928 way/41109062 way/42614607
 way/41169862 way/43318133 way/40860286 way/51313252 way/112921497 way/167837142 way/65948344 way/167777685 lidar/5574 lidar/5691 lidar/5510 way/40543943 way/40543944 way/293658371 way/1081976392 way/41169861 way/41169866
-way/1118927410 way/167782415 way/190480051 way/167773028 way/1268449466 way/51301588""".split())
+way/1118927410 way/167782415 way/190480051 way/167773028 way/1268449466 way/51301588 way/51278051 way/51294612 way/51298368 way/51314173 way/51314329""".split())
 
 
 def rnd(*k): """A fixed random number 0..1 for these words."""; return zlib.crc32("/".join(map(str, k)).encode()) / 2 ** 32
@@ -53,6 +53,9 @@ def table():
             if os.path.basename(f) == "own.json": q = {**q, **{k: {**old[k], **q[k]} for k in ("portico", "roof", "window", "plinth") if isinstance(q.get(k), dict) and isinstance(old.get(k), dict)}}
             T[q["id"]] = {**old, **q}
     for k, q in T.items():
+        if "#" in k and k not in survey.buildings():  # a part of a building with an outline of its own (key "ring"), the rest is modelled by hand
+            from shapely.geometry import Polygon
+            survey.buildings()[k] = dict(survey.buildings()[k.split("#")[0]], id=k, name=None, footprint=q["ring"], holes=[], area=Polygon(q["ring"]).area)
         if q.get("like") in T: T[k] = {**{a: b for a, b in T[q["like"]].items() if a in ("wall", "window", "plinth", "roof", "floor")}, **q}
     return T
 
@@ -117,7 +120,7 @@ def spec(bid):
 
 
 def slug(bid, name):
-    a = re.sub(r"[^a-z0-9]+", "-", (name or "").lower().encode("ascii", "ignore").decode()).strip("-"); n = bid.split("/")[-1]; return f"g-{a[:40].strip('-')}-{n}" if a else f"g-{n}"
+    a = re.sub(r"[^a-z0-9]+", "-", (name or "").lower().encode("ascii", "ignore").decode()).strip("-"); n = bid.split("/")[-1].replace("#", "-"); return f"g-{a[:40].strip('-')}-{n}" if a else f"g-{n}"
 
 
 # ---------------------------------------------------------------------------------------------- which ones, and in which order

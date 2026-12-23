@@ -17,7 +17,7 @@ export function write(key: string, value: unknown): void {
 }
 
 export interface Settings {
-  lang: Lang; quality: QualityTier | 'auto'; fov: number; sensitivity: number; invertY: boolean;
+  lang: Lang; /** `pictures`: not the living campus but its pictures (src/views/pictures.ts). */ quality: QualityTier | 'auto' | 'pictures'; fov: number; sensitivity: number; invertY: boolean;
   volume: Record<AudioBus | 'music', number>; /** The quick switch in the menu; the slider keeps its place. */ music: boolean; motion: 'auto' | 'reduced' | 'full'; text: number; /** auto: feet for English readers in the United States, metres for everybody else. */ units: 'auto' | 'm' | 'ft'; /** On-screen help. */ hud: 'full' | 'quiet' | 'off'; names: 'hold' | 'always';
   avatar: string | null; stepFree: boolean;
 }

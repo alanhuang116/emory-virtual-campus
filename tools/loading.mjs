@@ -14,7 +14,7 @@ console.log(`ready after ${ready} ms at ${mbit} Mbit/s, ${(sum / 1e6).toFixed(1)
 for (const g of got.sort((a, b) => b[3] - a[3]).slice(0, Number(process.argv[3] ?? 40))) console.log(`${(g[3] / 1e6).toFixed(2).padStart(6)} MB  asked ${String(g[1]).padStart(6)}  done ${String(g[2]).padStart(6)}  ${g[0]}`);
 const m = await page.evaluate(() => [performance.getEntriesByType('mark').filter((e) => e.name.startsWith('campus')).map((e) => [e.name.slice(8), Math.round(e.startTime)]), window.__game.engine.renderer.info.programs.length]); console.log('stages:', m[0].map((e) => e.join(' ')).join(' | '), '| programs', m[1]);
 if (write) {
-  const first = {}; for (const q of ['low', 'medium', 'high', 'ultra']) { const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage(); await p.goto(`${base}/index.html?test&quality=${q}`, { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ready, null, { timeout: 100000 }); first[q] = Math.round((await p.evaluate(() => window.__ui.asked)) / 1e5) * 1e5; await p.close(); }
+  const first = {}; for (const q of ['mini', 'low', 'medium', 'high', 'ultra']) { const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage(); await p.goto(`${base}/index.html?test&quality=${q}`, { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ready, null, { timeout: 100000 }); first[q] = Math.round((await p.evaluate(() => window.__ui.asked)) / 1e5) * 1e5; await p.close(); }
   writeFileSync('src/ui/first.json', JSON.stringify(first) + '\n'); console.log('src/ui/first.json', first);
 }
 await browser.close(); await new Promise((r) => server.httpServer.close(r)); process.exit(0);

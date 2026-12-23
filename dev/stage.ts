@@ -10,6 +10,7 @@ import { QUALITY } from '../src/core/quality.ts';
 import type { QualitySettings, QualityTier } from '../src/core/types.ts';
 import { G } from '../src/render/globals.ts';
 import { PostChain } from '../src/render/post.ts';
+import { share } from '../src/render/share.ts';
 import { SunShadows } from '../src/render/sunShadows.ts';
 
 export const params = new URLSearchParams(location.search);
@@ -29,6 +30,7 @@ export interface Stage {
 export function createStage(opts: { ground?: boolean; target?: [number, number, number]; dist?: number; az?: number; el?: number; fov?: number; hour?: number } = {}): Stage {
   const quality = { ...QUALITY[(params.get('quality') as QualityTier) || 'high'] };
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
+  share(renderer);
   renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); document.body.style.margin = '0'; document.body.style.overflow = 'hidden'; document.body.append(renderer.domElement);
   const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(opts.fov ?? 50, innerWidth / innerHeight, 0.1, 4000);
   const shadows = new SunShadows(scene, renderer, quality); const post = new PostChain(renderer, scene, camera, quality); post.setSize(innerWidth, innerHeight);

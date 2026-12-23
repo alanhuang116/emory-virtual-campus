@@ -358,7 +358,7 @@ def court(b):
 
 
 def build():
-    b = Building("dobbs", "Dobbs Hall", osm=["relation/1629347"], origin=(-26, 233.5), angle=108.36, floors=(-4.08, -1.15, 1.78, 4.71)); b.services = None
+    b = Building("dobbs", "Dobbs Hall", osm=["relation/1629347"], origin=(-26, 233.5), angle=108.36, floors=(-4.08, -1.15, 1.78, 4.71)); b.services = None; b.thrift = "far"
     for s in (-1, 1): old_wing(b, s)
     lounge(b); west_wing(b); court(b)
     b.foot_ok(4, "basement windows just above the lawn: dobbs_979h (1962) and dobbs_723h (about 1935)", x=14.0, y=20.2, r=3.5); b.foot_ok(4, "basement windows just above the lawn: dobbs_979h", x=18.9, y=6.6, r=5.5)

@@ -1,7 +1,7 @@
 # Texts about the campus
 
-This is an independent, unofficial project in the style of a student project. Emory University has not made, commissioned,
-checked or endorsed it. Names of people, buildings, places and events are used only to describe the campus.
+The virtual campus is presented by Emory Environmental Sciences. The texts were written for it; no other office of Emory University
+has checked them. Names of people, buildings, places and events are used only to describe the campus.
 
 ## What we wrote ourselves
 

@@ -74,7 +74,7 @@ export const FACADE_END = /* glsl */ `
 	if ( bWin > 0.0 ) {
 		vec3 gV = normalize( emWorldPos - cameraPosition ); float gF = gF0 + ( 1.0 - gF0 ) * pow( 1.0 - clamp( - dot( gV, emN ), 0.0, 1.0 ), 4.3 );
 		vec3 gE = directLight.color * max( dot( emGeoN, uEmSunDir ), 0.0 ) + irradiance;
-		reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, radiance * gF, bWin ); totalEmissiveRadiance += bInside( gV, emGeoN, gE ) * ( ( 1.0 - gF ) * bWin );
+		reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, radiance * gF, bWin ); reflectedLight.directSpecular *= mix( 1.0, bBeam(), bWin ); totalEmissiveRadiance += bInside( gV, emGeoN, gE ) * ( ( 1.0 - gF ) * bWin );
 	}
-	if ( bVoid > 0.0 ) { reflectedLight.indirectSpecular *= 1.0 - bVoid; totalEmissiveRadiance += bVoid * ( irradiance * 0.012 + vec3( 0.05, 0.053, 0.05 ) * uEmNight ); }
+	if ( bVoid > 0.0 ) { reflectedLight.indirectSpecular *= 1.0 - bVoid; totalEmissiveRadiance += bVoid * ( irradiance * 0.012 + vec3( 0.0125, 0.0133, 0.0125 ) * uEmNight ); }
 `;

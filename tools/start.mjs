@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+// Where the time goes between opening the page and walking: how long the page itself is busy, with what, and what its workers and the graphics process do meanwhile.
+//   npx vite build --outDir .cache/dist_n --minify false          (function names stay readable)
+//   node tools/start.mjs --dist .cache/dist_n [--quality mini] [--size 390x844] [--touch] [--top 45] [--from 0] [--to 99] [--tree NAME]
+// On this machine the work of the page is about four times as fast as on a middling phone, eight times as fast as on a cheap one: the busy time counts, not the clock.
+// --tree NAME    what a function calls, with times        --from/--to S   only what happened between these seconds
+import { preview } from 'vite'; import { chromium } from 'playwright-core'; import { resolve } from 'node:path';
+import { goFirst } from './first.mjs';
+const arg = {}, argv = process.argv.slice(2); for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) { const n = argv[i + 1]; arg[argv[i].slice(2)] = n === undefined || n.startsWith('--') ? true : (i++, n); }
+const root = process.cwd(), quality = arg.quality ?? 'mini', [w, h] = String(arg.size ?? '390x844').split('x').map(Number), top = Number(arg.top ?? 45);
+const server = await preview({ root, configFile: resolve(root, 'vite.config.ts'), logLevel: 'error', build: { outDir: resolve(root, arg.dist ?? 'dist') }, preview: { port: 20000 + Math.floor(Math.random() * 30000) } }), base = server.resolvedUrls.local[0].replace(/\/$/, '');
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), page = await (await browser.newContext({ viewport: { width: w, height: h }, hasTouch: !!arg.touch, isMobile: !!arg.touch })).newPage(); page.on('pageerror', (e) => console.log('pageerror', e.message.slice(0, 300)));
+await page.goto(`${base}/icon.svg`); await goFirst(); const cdp = await page.context().newCDPSession(page), bc = await browser.newBrowserCDPSession(), ev = []; bc.on('Tracing.dataCollected', (e) => ev.push(...e.value));
+await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); await bc.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'gpu', 'toplevel', 'blink.user_timing'] } });
+const t0 = Date.now(); await page.goto(`${base}/index.html?test&quality=${quality}`, { waitUntil: 'commit' }); const ready = await page.waitForFunction(() => window.__ready, null, { timeout: 170000, polling: 20 }).then((x) => x.jsonValue()), took = Date.now() - t0;
+const { profile: p } = await cdp.send('Profiler.stop'), done = new Promise((ok) => bc.once('Tracing.tracingComplete', ok)); await bc.send('Tracing.end'); await done;
+const info = await page.evaluate(() => ({ marks: performance.getEntriesByType('mark').map((m) => [m.name, m.startTime]), fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime, res: performance.getEntriesByType('resource').map((r) => [r.name.replace(/^.*?\/(assets\/)?/, '').replace(location.origin, ''), r.startTime, r.responseEnd, r.encodedBodySize]), tier: window.__game?.campus.engine.tier, now: performance.now() }));
+await browser.close(); server.httpServer.close();
+
+// ---- the page itself
+const by = new Map(p.nodes.map((n) => [n.id, n])), up = new Map(); for (const n of p.nodes) for (const c of n.children ?? []) up.set(c, n.id); const from = Number(arg.from ?? 0) * 1e6, to = Number(arg.to ?? 999) * 1e6;
+const file = (u) => u.replace(/^.*\//, '').replace(/-[\w-]{8}\.js.*/, '').replace(/\?.*/, '') || 'browser', name = (n) => `${n.callFrame.functionName || '(anonymous)'}  ${file(n.callFrame.url)}:${n.callFrame.lineNumber + 1}`;
+const own = new Map(), all = new Map(), files = new Map(); let t = 0, busy = 0; const per = new Map(); const kids = new Map();
+p.samples.forEach((id, i) => {
+  t += p.timeDeltas[i]; const d = (p.timeDeltas[i + 1] ?? 0) / 1000; if (t < from || t > to) return; const n = by.get(id), k = name(n); if (/^\((idle|program)\)/.test(k)) return; busy += d; const sec = Math.floor(t / 1e6); per.set(sec, (per.get(sec) ?? 0) + d);
+  own.set(k, (own.get(k) ?? 0) + d); let owner = ''; const seen = new Set(); let below = null; for (let q = id; q; q = up.get(q)) { const m = by.get(q), f = name(m); if (!owner && !/three|browser|native/.test(file(m.callFrame.url)) && m.callFrame.url) owner = file(m.callFrame.url); if (!seen.has(f)) { seen.add(f); all.set(f, (all.get(f) ?? 0) + d); if (arg.tree && f.startsWith(arg.tree) && below) { const c = kids; c.set(below, (c.get(below) ?? 0) + d); } } below = f; }
+  files.set(owner || (/garbage/.test(k) ? 'garbage collector' : 'browser'), (files.get(owner || (/garbage/.test(k) ? 'garbage collector' : 'browser')) ?? 0) + d);
+});
+const show = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${v.toFixed(0).padStart(7)}  ${k}`).join('\n');
+console.log(`${quality} (${info.tier}): ready ${ready} after ${(took / 1000).toFixed(1)} s, first picture after ${((info.fcp ?? 0) / 1000).toFixed(2)} s; the page was busy for ${(busy / 1000).toFixed(2)} s`);
+console.log(`busy in each second (ms): ${[...per].sort((a, b) => a[0] - b[0]).map(([s, v]) => `${s}:${v.toFixed(0)}`).join('  ')}`);
+if (info.marks.length) console.log(`marks: ${info.marks.map(([n, v]) => `${n} ${(v / 1000).toFixed(2)}`).join(', ')}`);
+console.log(`\nby part of the program, ms\n${show(files, 24)}\n\nown time, ms\n${show(own, top)}\n\nwith everything below, ms\n${show(all, top * 1.6)}`); if (arg.tree) console.log(`\nwhat ${arg.tree} calls\n${show(kids, 30)}`);
+
+// ---- workers and the graphics process
+const names = new Map(); for (const e of ev) if (e.name === 'thread_name' || e.name === 'process_name') names.set(`${e.pid}/${e.name === 'process_name' ? 'p' : e.tid}`, e.args.name); const th = new Map(); for (const e of ev) if (e.ph === 'X' && e.dur > 100) { const k = `${e.pid}/${e.tid}`; if (!th.has(k)) th.set(k, []); th.get(k).push(e); }
+console.log('\nother threads busy (ms; longest tasks)'); for (const [k, l] of th) { const what = `${names.get(k.split('/')[0] + '/p') ?? '?'} / ${names.get(k) ?? '?'}`; if (/VSync|Browser \/|Compositor/.test(what)) continue; l.sort((a, b) => a.ts - b.ts || b.dur - a.dur); let end = 0, sum = 0; const tops = l.filter((e) => { if (e.ts < end) return false; end = e.ts + e.dur; sum += e.dur; return true; }); if (sum > 60000) console.log(`${(sum / 1000).toFixed(0).padStart(7)}  ${what}  ${tops.map((e) => e.dur / 1000).sort((a, b) => b - a).slice(0, 6).map((v) => v.toFixed(0)).join(' ')}`); }
+// what made the graphics process (and with it every picture) wait
+{ const zero = ev.find((e) => e.name === 'campus: picture' || e.name === 'navigationStart' || e.name === 'campus: ground'), m = info.marks.find(([n]) => n === zero?.name), t00 = zero ? zero.ts - (m ? m[1] * 1000 : 0) : 0; for (const [k, l] of th) { if (names.get(k) !== 'CrGpuMain') continue; let end = 0; const tops = l.filter((e) => { if (e.ts < end) return false; end = e.ts + e.dur; return true; }).filter((e) => e.dur > 25000); console.log('\ngraphics process, tasks over 25 ms: second, ms, what'); for (const t of tops.slice(0, 50)) { const inside = l.filter((e) => e !== t && e.ts >= t.ts && e.ts + e.dur <= t.ts + t.dur + 1 && e.dur > t.dur * 0.2).sort((a, b) => b.dur - a.dur), seen = new Set(['ThreadControllerImpl::RunTask', 'Scheduler::RunTask', 'GpuChannel::ExecuteDeferredRequest', 'GPUTask', 'CommandBuffer::Flush', 'CommandBufferStub::OnAsyncFlush', 'CommandBufferService:PutChanged']); console.log(`  ${((t.ts - t00) / 1e6).toFixed(2)}  ${(t.dur / 1000).toFixed(0)}  ${inside.filter((e) => !seen.has(e.name) && seen.add(e.name)).slice(0, 6).map((e) => `${e.name} ${(e.dur / 1000).toFixed(0)}`).join(', ')}`.slice(0, 200)); } } }
+const kb = info.res.reduce((s, r) => s + (r[3] || 0), 0) / 1e6; console.log(`\n${info.res.length} files, ${kb.toFixed(1)} MB before ready`); process.exit(0);

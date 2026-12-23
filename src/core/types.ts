@@ -1,12 +1,12 @@
 import type * as THREE from 'three';
 
-export type QualityTier = 'low' | 'medium' | 'high' | 'ultra';
+export type QualityTier = 'mini' | 'low' | 'medium' | 'high' | 'ultra';
 
-/** Everything a system may scale with hardware. `medium` is the reference tier: an ordinary laptop with integrated graphics. */
+/** Everything a system may scale with hardware. `medium` is an ordinary laptop with integrated graphics, `low` an old one or a good phone, `mini` everything weaker that has WebGL 2 (docs/ANY_DEVICE.md). */
 export interface QualitySettings {
   tier: QualityTier;
-  /** Internal resolution as a fraction of CSS pixels × dpr; the engine moves between min and max to hold targetFps. */
-  minScale: number; maxScale: number; maxDpr: number; targetFps: number;
+  /** The picture has as many pixels as the screen, up to `maxDpr` a point and `pixels` in all; what the engine draws itself is a share of that, between min and max, along both sides. With the share it holds sixty pictures a second, and only where the picture would lose its crispness it allows itself longer frames, down to `targetFps` at the smallest. */
+  minScale: number; maxScale: number; maxDpr: number; pixels: number; targetFps: number;
   msaa: 0 | 2 | 4;
   shadows: { cascades: 1 | 2 | 3 | 4; mapSize: number; taps: 1 | 5 | 9; };
   ao: 'off' | 'half' | 'full';
@@ -80,7 +80,7 @@ export interface GameEvents {
   'poi:near': { id: string | null };
   'poi:open': { id: string };
   'npc:talk': { id: number; line: string } ;
-  'quality:changed': QualitySettings;
+  'quality:changed': QualitySettings; /** The picture stands still for a moment while another quality is made ready. */ 'quality:busy': { on: boolean };
   'ui:mode': { mode: 'menu' | 'play' | 'map' | 'panel' | 'photo' };
   'lang:changed': { lang: 'en' | 'zh' };
 }
@@ -96,8 +96,9 @@ export interface AssetLoader {
   json<T>(path: string): Promise<T>;
   /** Fetches bytes; `.gz` files are inflated in the browser. */
   bytes(path: string): Promise<ArrayBuffer>;
-  gltf(path: string): Promise<import('three/addons/loaders/GLTFLoader.js').GLTF>;
   texture(path: string, opts?: { srgb?: boolean; repeat?: boolean; flipY?: boolean }): Promise<THREE.Texture>;
+  /** The same picture with its data in memory: itself, or loaded once more when the data has been let go (core/slim.ts). */
+  whole<T extends THREE.Texture>(t: T): Promise<T>;
 }
 
 export interface GameContext {
@@ -118,4 +119,9 @@ export interface GameSystem {
    * with `renderer.compile(passScene, passCamera)` while the pass's own render target is set. Do not wait and do not draw; they are all made side by side.
    */
   compile?(): void;
+  /**
+   * Called a little later, when all programs are ready: draw once whatever the passes of this module draw only later (after some steps, after a jump), as small as possible. Many graphics systems finish a program only when it meets
+   * its first vertices and its first target, and the picture would stand still for 50 to 150 ms. What is in `ctx.scene` is looked after by the engine (Engine.rehearse); `node tools/firsts.mjs` lists what is still missing.
+   */
+  rehearse?(): void;
 }

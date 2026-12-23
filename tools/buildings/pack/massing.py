@@ -164,9 +164,16 @@ def side(M, a, b, top, L, tops=None, rise=0.):
     d = (b - a) / ln; o = np.array([d[1], -d[0]]); body = L.get('body'); past = lambda p, s: 0. if body is None or shapely.contains_xy(body, *(p + d * s * .3 - o * .25)) or shapely.contains_xy(body, *(p + d * s * .3 + o * .25)) else .05; ends = (past(a, -1), past(b, 1))
     if G is None or G.n == 1: wall(M, a, b, top + rise, L, tops, ends); return 1
     m = max(1, int(ln / .8)); t = (np.arange(m) + .5) / m * ln; p = a + d * t[:, None]; k = G.at(p + o * .9); h = np.minimum(G.height(p + o * .9), G.height(p + o * 1.7)); s = np.where((k < 0) | (k == L.get('k')) | (h < gr_.height(*(p + o * .9).T) + 1.9), -1, np.where(h > top - .5, -2, k))
-    if tops: v, c = np.unique(s, return_counts=True); s[:] = v[c.argmax()]                # gables stay whole
     for i in range(1, m - 1):
         if s[i] != s[i - 1] and s[i] != s[i + 1]: s[i] = s[i - 1]
+    # each surface got an outline of its own, simplified by itself, and the smallest none at all: where nothing really reaches this edge there is a gap, and without a wall one looks (and walks) into the hollow house
+    shut = s != -1; fine = p[:, None] + d * (np.array([-.32, 0, .32]) * ln / m)[:, None] + o * .12; cover = np.zeros((m, 3), bool)
+    for q, z, k_ in L.get('near', ()):
+        c = shapely.contains_xy(q, *np.moveaxis(fine, -1, 0)) & shut[:, None]; cover |= c; c = c.all(1)
+        if z is not None and z < top - .5: s[c] = k_; h[c] = z                              # a flat roof a little lower: the wall begins there
+        elif z is not None: s[c] = -2
+    s[shut & ~cover.all(1)] = -1
+    if tops: v, c = np.unique(s, return_counts=True); s[:] = -1 if (s == -1).any() else v[c.argmax()]                # gables stay whole
     i = 0; seen = 0
     while i < m:
         e = i
@@ -524,7 +531,7 @@ def make(job):
         if q.get('scrap') and main_['flat']: q['cover'] = main_['cover']
     deck = next((q['cover'] for q in sorted(S, key=lambda q: -q['poly'].area) if q['flat']), (ID['roof_membrane'], 118)); n0 = None
     for q in S:
-        l = {**L, **storeys(L, base, q['z']), 'k': q['k'] if q['k'] or len(S) > 1 else None, 'flat': q['cover'] if q['flat'] else q['top'] or deck, 'pitched': tilt}; n0 = l['n'] if q is main_ else n0
+        l = {**L, **storeys(L, base, q['z']), 'k': q['k'] if q['k'] or len(S) > 1 else None, 'near': [(p['poly'].buffer(.03), p['z'] if p['flat'] else None, p['k']) for p in sorted(S, key=lambda p: p['z']) if p is not q], 'flat': q['cover'] if q['flat'] else q['top'] or deck, 'pitched': tilt}; n0 = l['n'] if q is main_ else n0
         if q['plant']: l.update(style=None, wall=ID['metal_panel_light'], tint=104)
         if roof_only: l.update(style=None)
         rise = 0 if not close or q['plant'] or a < 90 or roof_only or L['style'] in (HOUSE, SHED) else 1.05 if L['style'] == DECK else .9 if a > 350 else .5
@@ -561,7 +568,9 @@ def main():
     else:
         gr_.drawn()
         with Pool(min(12, os.cpu_count() or 4)) as p: R = p.map(safe, jobs, 24)
-    bad = [r for r in R if isinstance(r, str)]; R = [r for r in R if r and not isinstance(r, str)]; print(len(R), 'buildings,', len(bad), 'failed', bad[:6]); vs = np.cumsum([0] + [len(r[1]) for r in R]).astype(np.uint32); is_ = np.cumsum([0] + [len(r[6]) for r in R]).astype(np.uint32)
+    bad = [r for r in R if isinstance(r, str)]; R = [r for r in R if r and not isinstance(r, str)]; print(len(R), 'buildings,', len(bad), 'failed', bad[:6]);
+    if len(bad) > max(2, len(jobs) // 50): raise SystemExit('massing.py: too many buildings failed, nothing written')
+    vs = np.cumsum([0] + [len(r[1]) for r in R]).astype(np.uint32); is_ = np.cumsum([0] + [len(r[6]) for r in R]).astype(np.uint32)
     cat = lambda k, d: np.concatenate([r[k] for r in R]).astype(d); out = f'{ROOT}/.cache/work/bpack/massing.npz' if not only else f'{ROOT}/.cache/work/bpack/massing_some.npz'; os.makedirs(os.path.dirname(out), exist_ok=True); tmp = out[:-4] + f'.{os.getpid()}.tmp.npz'
     none = finish(Mesh())[:6] if 0 else tuple(np.zeros((0, k), t) for k, t in ((3, 'f4'), (3, 'f4'), (2, 'f4'), (4, 'u1'), (4, 'u1'), (3, 'u4'))); Q = [r[8] or none for r in R]; more = {k: np.concatenate([q[i] for q in Q]).astype(t) for i, (k, t) in enumerate((('dpos', '<f4'), ('dnrm', '<f4'), ('duv', '<f4'), ('dem', 'u1'), ('dfac', 'u1'), ('didx', '<u4')))}; more.update(dv=np.cumsum([0] + [len(q[0]) for q in Q]).astype(np.uint32), di=np.cumsum([0] + [len(q[5]) for q in Q]).astype(np.uint32))
     np.savez(tmp, **more, pos=cat(1, '<f4'), nrm=cat(2, '<f4'), uv=cat(3, '<f4'), em=cat(4, 'u1'), fac=cat(5, 'u1'), idx=cat(6, '<u4'), v=vs, i=is_, meta=np.array(json.dumps([r[0] for r in R]))); os.replace(tmp, out)

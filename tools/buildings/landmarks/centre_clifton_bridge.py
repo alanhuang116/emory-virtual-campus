@@ -43,12 +43,19 @@ def build():
     for l in ALL:
         for o0, o1, mat, tint, dz, up in ([*edge0, *lanes, *edge1] if l < 2 else bands):
             t = WALKS[l] if up else ST[l]; k = [i for i in range(len(t) - 1) if l < 2 and t[i] in cut[::2]]; runs = [q for a, c in zip([0] + [i + 1 for i in k], k + [len(t) - 1]) for q in ([(a, c, 0)] if c > a else [])] + [(i, i + 1, 1) for i in k]
-            for a, c, joint in runs: b.grid(sheet(t[a:c + 1], o0, o1, dz, up, max(1, int(round(o1 - o0))) if l == 0 else 1), "roof_metal_dark" if joint else mat, tint=60 if joint else tint, lod=(l,))
+            for a, c, joint in runs:
+                G = sheet(t[a:c + 1], o0, o1, dz, up, max(1, int(round(o1 - o0))) if l == 0 else 1); kw = {}
+                # the kit has no yellow paint: its yellow cloth, with the texture held still where the cloth has no fold
+                if mat == "cloth_gold" and not joint: kw = dict(uv=np.dstack([.052 + .05 * (G[..., 1] - o0), -.06 * G[..., 0]]), uv_done=True, seed=0)
+                b.grid(G, "roof_metal_dark" if joint else mat, tint=60 if joint else tint, lod=(l,), **kw)
         if l == 2: continue
         for o, (d0, u0), (d1, u1), left in ((E1, (0, 1), (.10, 1), 1), (EK, (0, 0), (0, 1), 1), (WK, (0, 0), (0, 1), 0), (W1, (0, 1), (.10, 1), 0)):   # faces of the kerbs
             t = WALKS[l] if o in (E1, W1) else ST[l]; b.grid(np.stack([sheet(t, o, o + 1e-3, d0, u0, 1)[:, 0], sheet(t, o, o + 1e-3, d1, u1, 1)[:, 0]], 1)[1:-1], KERB, flip=bool(left), tint=126, lod=(l,))
         for o, left in ((EK, 1), (WK, 0)):                       # the street side of the walks where they go on behind the north joint
             t = np.array([v for v in WALKS[l] if v > 30.3] if l == 0 else [T1 + .03, 31.2, 32.4]); e = sheet(t, o, o + 1e-3, 0, 1, 1)[:, 0]; e[-1, 2] = float(b.ground(e[-1, 0], e[-1, 1])) + .01; f = e.copy(); f[:, 2] = np.minimum(np.asarray(b.ground(e[:, 0], e[:, 1] + (.1 if left else -.1))) - .05, e[:, 2] - .02); b.grid(np.stack([f, e], 1), KERB, flip=bool(left), tint=126, lod=(l,))
+        for o, left in ((E0, 0), (W0, 1)):                       # the outer edges of the walks before the first and behind the last joint go down into the bank
+            for t in ([v for v in WALKS[l] if v < T0], [v for v in WALKS[l] if v > T1]):
+                e = sheet(t, o, o + 1e-3, .10, 1, 1)[:, 0]; gr = np.min([b.ground(e[:, 0] + u, e[:, 1] + w) for u in (-.15, 0, .15) for w in (-.15, 0, .15)], 0); f = np.c_[e[:, :2], np.minimum(e[:, 2] - .02, gr - .25)]; b.grid(np.stack([f, e], 1), CONC, flip=bool(left), tint=116, lod=(l,))
     for (o0, o1, mat, tint, dz, up) in bands:                  # floor to walk on
         if o1 - o0 < .5: continue
         t = np.array([-.9, -.2, 4, 9, 15, 21, 27, 30.2, 32.4 if up else 30.9]); a, c = (E0, EK) if o0 == E1 else (WK, W0) if o1 == W1 else (o0, o1); G = np.stack([P(t, a, -.012, up), P(t, c, -.012, up)], 1)
@@ -100,6 +107,7 @@ def build():
             a, e = sorted((f - .02 * k, tt - (.6 if k > 0 else 4.2) * k)); u = np.linspace(a, e, 7); sg = np.sign(out); oo = out + sg * .5
             zt = np.array([zc(v + K * out) + (UP(v + K * out) + .10) for v in u]); zt = zt if k < 0 else np.minimum(zt - .13, g(u, np.full(7, out)) - .03); gl = np.array([min(float(g(v, out + sg * q)) for q in (.1, .5, 1.1)) for v in u]); zz = np.minimum(gl, zt - .5) - .7
             ring = [*zip(u + K * out, zz), *zip(u[::-1] + K * out, zt[::-1])]; b.solid(prism_y(ring, o0 + .015, o1 - .015), "concrete_stained", crease=20)
+            if k < 0: q = u[[0, -1]] + K * out; b.collide([(q[0], out, zz.min()), (q[1], out, zz.min()), (q[1], out, zt[-1]), (q[0], out, zt[0])], [[0, 1, 2], [0, 2, 3]])          # behind it the abutment is hollow
 
     # ------------------------------------------------------------ railing: aluminium posts and two tubes on the outer kerb, 1.20 m above the road
     for o in (E0 + .15, W0 - .15):

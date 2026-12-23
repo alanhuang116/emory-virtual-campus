@@ -1,5 +1,5 @@
 """Baked light transport on a 4 m grid over the core box.
-visibility.bin.gz: 360 x 360 x 12 RGBA8 volume, layers follow the ground (height = 6*(11^(k/11)-1) m), cosine-weighted sky visibility V(n) = a + b.n.
+visibility.bin.gz: 360 x 360 x 12 RGBA8 volume, layers follow the ground (height = 6*(11^(k/11)-1) m), cosine-weighted sky visibility V(n) = a + b.n. visibility_half.bin.gz: the same on an 8 m grid, for phones.
 bounce.bin.gz: 360 x 360 RGBA8, rgb = sqrt(mean albedo of the surroundings), a = ground height used by the volume.
 Occluders: buildings as they are drawn (lidar roofs; where there are none the heights of massing.py; opaque), terrain (opaque), tree crowns (leafy: light thins out along the path)."""
 import gzip, json, math, os, sys, time
@@ -83,9 +83,9 @@ def main():
     wl2 = np.where(fpn, 0, wl); al = np.where(fpn, 0, al); num = np.stack([ndi.gaussian_filter(c, 1.6) for c in al]) + .15 * np.stack([ndi.gaussian_filter(c, 6) for c in al]); den = ndi.gaussian_filter(wl2, 1.6) + .15 * ndi.gaussian_filter(wl2, 6); alb = num / np.maximum(den, 1e-5)
     near = ndi.gaussian_filter(fpn.astype(np.float32), 1.5); wall = np.array([.46, .42, .36])[:, None, None]; alb = alb * (1 - .45 * near) + wall * .45 * near; alb = np.clip(alb, .02, .7)
     off, sc = float(np.floor(g4.min())), float(np.ceil(g4.max() - np.floor(g4.min()))); bt = np.dstack([np.rint(np.sqrt(alb[i]) * 255) for i in range(3)] + [np.rint((g4 - off) / sc * 255)]).astype(np.uint8)
-    for nm, v in (("visibility.bin.gz", coded(vol)), ("bounce.bin.gz", flat(bt))): z = gzip.compress(v.tobytes(), 9, mtime=0); open(os.path.join(OUT, nm), "wb").write(z); print(nm, v.shape, round(len(z) / 1e6, 2), "MB")
+    for nm, v in (("visibility.bin.gz", coded(vol)), ("visibility_half.bin.gz", coded(half(vol))), ("bounce.bin.gz", flat(bt))): z = gzip.compress(v.tobytes(), 9, mtime=0); open(os.path.join(OUT, nm), "wb").write(z); print(nm, v.shape, round(len(z) / 1e6, 2), "MB")
     p = os.path.join(OUT, "world.json"); j = json.load(open(p)); box = [CORE[0], -CORE[3], CORE[2], -CORE[1]]
-    j["visibility"] = dict(file="world/visibility.bin.gz", size=[N, N, NL], step=STEP, boxXZ=box, h0=H0, hMax=HM); j["bounce"] = dict(file="world/bounce.bin.gz", size=[N, N], boxXZ=box, groundOffset=off, groundScale=sc); json.dump(j, open(p, "w"), indent=1)
+    j["visibility"] = dict(file="world/visibility.bin.gz", size=[N, N, NL], step=STEP, boxXZ=box, h0=H0, hMax=HM, half=dict(file="world/visibility_half.bin.gz", size=[N // 2, N // 2, NL])); j["bounce"] = dict(file="world/bounce.bin.gz", size=[N, N], boxXZ=box, groundOffset=off, groundScale=sc); json.dump(j, open(p, "w"), indent=1)
     sh = lambda k: np.clip((a[k] + b[k, ..., 1]) * 255, 0, 255).astype(np.uint8); cv2.imwrite(os.path.join(ROOT, ".cache", "shots", "vis.jpg"), cv2.resize(np.hstack([sh(1), sh(5)]), None, fx=2.4, fy=2.4)); cv2.imwrite(os.path.join(ROOT, ".cache", "shots", "bounce.jpg"), cv2.resize(bt[..., [2, 1, 0]], None, fx=2.4, fy=2.4))
     q = a[1] + b[1, ..., 1]; print("open-sky share for flat ground, layer 1: pct", np.round(np.percentile(q, [1, 10, 25, 50, 75, 90, 99]), 2), round(time.time() - t0, 1), "s")
 
@@ -94,6 +94,9 @@ STEP = 8, 4                                                               # dire
 def coded(vol):
     """Channel after channel, every layer as the difference to the one below, in steps of STEP. Undone by volume() in src/render/bakedLight.ts."""
     s = np.array([STEP[0]] * 3 + [STEP[1]]); p = ((vol.astype(np.int32) + s // 2) // s).transpose(3, 0, 1, 2); d = p.copy(); d[:, 1:] -= p[:, :-1]; return d.astype(np.uint8)
+
+
+def half(vol): return np.rint(vol.reshape(NL, N // 2, 2, N // 2, 2, 4).astype(np.float32).mean((2, 4))).astype(np.int32)
 
 
 if __name__ == "__main__": main()

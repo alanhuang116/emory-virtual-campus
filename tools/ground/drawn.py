@@ -1,4 +1,4 @@
-"""The drawn ground read back from its published pieces (public/assets/ground/t, format: pack.py), for tools that fit something to the paving.
+"""The drawn ground as flat pieces (.cache/ground/flat: what is published, .cache/ground/stage/flat: what waits; format: pack.py), for tools that fit something to the paving.
 
   import drawn; xy, mat = drawn.triangles()    finest level: corners [n, 3, 2] in campus metres (x east, y north), material code [n] of src/world/terrain/material.ts, 0 under buildings
   drawn.stamp()                                changes when the pieces do (for a cache)
@@ -8,7 +8,7 @@ import numba, numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
 
 
-def files(root=None): return sorted(glob.glob(os.path.join(root or os.path.join(ROOT, "public", "assets"), "ground", "t", "*.bin.gz")))
+def files(root=None): return sorted(glob.glob(os.path.join(root or os.path.join(ROOT, ".cache", "ground"), "flat", "*.bin.gz")))
 
 
 def stamp(root=None):
@@ -27,7 +27,7 @@ def _corners(op, vx, o, c, nt, out):
 
 
 def triangles(root=None):
-    P, M = [], []; T = json.load(open(os.path.join(root or os.path.join(ROOT, "public", "assets"), "ground", "ground.json"), encoding="utf8")); size = T["size"][0]; m = T["piece"] // size
+    P, M = [], []; T = json.load(open(os.path.join(root or os.path.join(ROOT, ".cache", "ground"), "flat", "ground.json"), encoding="utf8")); size = T["size"][0]; m = T["piece"] // size
     for f in files(root):
         name = os.path.basename(f).split(".")[0]; py, px = int(name[0]), int(name[1]); b = gzip.decompress(open(f, "rb").read()); n = int.from_bytes(b[:4], "little"); S = json.loads(b[4:4 + n])["sections"]; b = np.frombuffer(b, np.uint8, offset=4 + n)
         sec = lambda k: sum(b[S[k]["at"] + i * S[k]["n"]:S[k]["at"] + (i + 1) * S[k]["n"]].astype(np.int64) << 8 * i for i in range(S[k]["w"])) if S[k]["n"] else np.zeros(0, np.int64)

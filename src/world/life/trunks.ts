@@ -1,12 +1,13 @@
 import type { AssetLoader, WorldQuery } from '../../core/types.ts';
-import type { WorldInfo } from '../terrainData.ts';
+import { unpackShapes, type Shape } from '../vegetation/shapes.ts';
+import { readWoods, WOODS } from '../vegetation/woods.ts';
 import { clamp, cos, len2, len3, sin, type Pause } from './num.ts';
 
 /**
  * Bark and boughs as the vegetation module draws them: the same files and the same formulas as WOOD_VERT in vegetation/shaders.ts,
  * so that claws meet bark and birds sit on branches that are there. Only trees of the core area are kept.
  */
-interface ModelInfo { id: string; kind: string; H: number; rc: number; b8: number; dbh: number; E: number; Y: number; wood0: number; tubes: number; ribbons: number }
+interface ModelInfo extends Shape { id: string; kind: string; H: number; rc: number; b8: number; dbh: number }
 interface Kind { m: ModelInfo; /** rows of 14: end a, end b, radius a, radius b, tangent a, tangent b; from the ground up */ trunk: Float64Array; segs: number; /** rows of 7: place, direction, radius of level boughs */ perch: Float32Array; perches: number }
 const TAU = Math.PI * 2, CELL = 16, RING = 3;
 const hash = (a: number, b: number, s: number): number => { let n = Math.imul(Math.round(a * 20), 374761393) + Math.imul(Math.round(b * 20), 668265263) + Math.imul(s, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16; return (n >>> 0) / 4294967296; };
@@ -18,17 +19,11 @@ export class Trunks {
   private kinds: Kind[] = []; private cells = new Map<number, number[]>();
 
   async load(assets: AssetLoader, world: Pick<WorldQuery, 'groundHeight'>, pause?: Pause): Promise<void> {
-    const w = await assets.json<WorldInfo>('world/world.json'), N = w.trees.count, V = 'vegetation/', [tb, pb, js, mb] = await Promise.all([assets.bytes(w.trees.file), assets.bytes(V + 'placement.bin.gz').catch(() => null), assets.json<{ models: ModelInfo[] }>(V + 'models.json').catch(() => null), assets.bytes(V + 'models.bin.gz').catch(() => null)]);
-    const f = new Float32Array(tb, 0, N * 5), fits = !!pb && !!js && !!mb && new Uint32Array(pb, 0, 1)[0] === N, core: number[] = [], X: number[] = [], Y: number[] = [], Z: number[] = [];
-    // trees that placement.bin.gz moves beside a walk (decimetres, core trees come first) or takes out (model 255), exactly as in vegetation.ts: turn and seed of a tree hang on its final place
-    const K = w.trees.core, gone = fits ? new Uint8Array(pb!, 8, N) : null, foot = fits && pb!.byteLength >= 8 + 3 * N + 2 * K ? new Int8Array(pb!, 8 + 3 * N, 2 * K) : null;
-    for (let i = 0; i < N; i++) {
-      if (!(i & 255)) await pause?.(); if (gone?.[i] === 255) continue; let x = f[i], z = f[N + i], y = f[2 * N + i]; if (foot && i < K && (foot[i] || foot[K + i])) { const g = world.groundHeight(x, z); x += foot[i] / 10; z += foot[K + i] / 10; y += world.groundHeight(x, z) - g; }
-      if (x > -620 && x < 820 && z > -960 && z < 480) { core.push(i); X.push(x); Y.push(y); Z.push(z); }
-    }
-    await pause?.(); const n = core.length, pick = (k: number): Float32Array => Float32Array.from(core, (i) => f[k * N + i]); this.x = Float64Array.from(X); this.y = Float64Array.from(Y); this.z = Float64Array.from(Z); this.h = pick(3); this.r = pick(4); this.girth = new Float32Array(n); this.bare = new Float32Array(n);
-    const byte = (k: number): Uint8Array => { const a = fits && pb!.byteLength >= 8 + (k + 1) * N ? new Uint8Array(pb!, 8 + k * N, N) : null; return Uint8Array.from(core, (i) => a?.[i] ?? 0); }; this.model = byte(0); this.base = byte(2);
-    if (fits) { const raw = new Uint32Array(mb!); for (const m of js!.models) { await pause?.(); this.kinds.push(this.digest(m, raw)); } }
+    const V = 'vegetation/', [wb, js, mb] = await Promise.all([assets.bytes(WOODS), assets.json<{ models: ModelInfo[] }>(V + 'models.json').catch(() => null), assets.bytes(V + 'shapes.bin.gz').catch(() => null)]), w = readWoods(wb), n = w.core; await pause?.();
+    this.x = Float64Array.from(w.x.subarray(0, n)); this.z = Float64Array.from(w.z.subarray(0, n)); this.y = new Float64Array(n); this.h = w.h.slice(0, n); this.r = w.r.slice(0, n); this.model = w.model.slice(0, n); this.base = w.base.slice(0, n); this.girth = new Float32Array(n); this.bare = new Float32Array(n);
+    // the trees of the campus come first; they stand on the ground, a few on decks above it
+    for (let i = 0; i < n; i++) { if (!(i & 255)) await pause?.(); this.y[i] = world.groundHeight(this.x[i], this.z[i]) + (w.lift.get(i) ?? 0); }
+    if (js && mb) { const job = unpackShapes(mb, js.models); let s = job.next(); while (!s.done) { await pause?.(); s = job.next(); } const raw = s.value; for (const m of js.models) { await pause?.(); this.kinds.push(this.digest(m, raw)); } }
     for (let i = 0; i < n; i++) {
       if (!(i & 127)) await pause?.();
       const k = this.kinds[this.model[i]]; if (k) { const s = this.scale(i, S); this.girth[i] = (k.m.dbh / 2) * Math.sqrt(s.sx * s.sy); this.bare[i] = k.m.id === 'crape' || !k.segs ? 0 : Math.min(9, s.yt * s.sy * 0.92, (k.trunk[(k.segs - 1) * 14 + 4] < s.yb ? s.yt : 99) * s.sy); } else { this.girth[i] = 0.012 * this.h[i]; this.bare[i] = Math.min(6, this.h[i] * 0.3); }

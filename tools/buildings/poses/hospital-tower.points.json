@@ -1,0 +1,585 @@
+{
+ "sigma": 0.08,
+ "vars": {
+  "zb": 25.9,
+  "yse": 17.6,
+  "yne": 17.7,
+  "zm": 20.6,
+  "zgs": 13.0,
+  "zf": 22.0,
+  "ycb": 10.0,
+  "zsf": 13.5,
+  "ygw": -1.1,
+  "ygs": -0.9,
+  "yst": 8.4,
+  "zst": 59.0,
+  "xs0": -18.9,
+  "xs1": -9.6,
+  "yhs": -1.2
+ },
+ "points": {
+  "W SW top": [
+   60.51,
+   9.72,
+   52.53
+  ],
+  "W S-end top": [
+   60.51,
+   "yse",
+   52.53
+  ],
+  "W SW bot": [
+   60.51,
+   9.72,
+   "zb"
+  ],
+  "W S-end bot": [
+   60.51,
+   "yse",
+   "zb"
+  ],
+  "W NW top": [
+   -61.84,
+   9.72,
+   52.53
+  ],
+  "W N-end top": [
+   -61.84,
+   "yne",
+   52.53
+  ],
+  "W NW bot": [
+   -61.84,
+   9.72,
+   "zb"
+  ],
+  "W N-end bot": [
+   -61.84,
+   "yne",
+   "zb"
+  ],
+  "W NW pod": [
+   -61.84,
+   9.72,
+   null
+  ],
+  "S box SW top": [
+   65.02,
+   18.9,
+   56.65
+  ],
+  "S box SE top": [
+   65.02,
+   32.05,
+   56.65
+  ],
+  "S box NW top": [
+   61.1,
+   18.9,
+   56.65
+  ],
+  "core SW top": [
+   61.0,
+   18.42,
+   57.58
+  ],
+  "core NW top": [
+   -61.25,
+   18.42,
+   57.58
+  ],
+  "dark S SE top": [
+   63.95,
+   38.0,
+   55.2
+  ],
+  "S gate SW top": [
+   60.9,
+   "ygs",
+   23.26
+  ],
+  "S gate E top": [
+   60.9,
+   17.9,
+   23.26
+  ],
+  "S mosaic SW": [
+   60.9,
+   "ygs",
+   null
+  ],
+  "S mosaic E": [
+   60.9,
+   null,
+   null
+  ],
+  "S granite SW": [
+   60.9,
+   "ygs",
+   null
+  ],
+  "S granite E": [
+   60.9,
+   null,
+   null
+  ],
+  "S marble foot E": [
+   60.9,
+   17.9,
+   null
+  ],
+  "S box foot SW": [
+   65.02,
+   18.9,
+   "zsf"
+  ],
+  "S box foot NW": [
+   61.1,
+   18.9,
+   "zsf"
+  ],
+  "S box l1": [
+   65.02,
+   18.9,
+   null
+  ],
+  "S box l2": [
+   65.02,
+   18.9,
+   null
+  ],
+  "S box l3": [
+   65.02,
+   18.9,
+   null
+  ],
+  "S box l4": [
+   65.02,
+   18.9,
+   null
+  ],
+  "S box l5": [
+   65.02,
+   18.9,
+   null
+  ],
+  "S box l6": [
+   65.02,
+   18.9,
+   null
+  ],
+  "S box l7": [
+   65.02,
+   18.9,
+   null
+  ],
+  "S box l8": [
+   65.02,
+   18.9,
+   null
+  ],
+  "low SE top": [
+   60.95,
+   89.95,
+   33.47
+  ],
+  "low SE band": [
+   60.95,
+   89.95,
+   null
+  ],
+  "low W top": [
+   60.95,
+   null,
+   33.47
+  ],
+  "low W band": [
+   60.95,
+   null,
+   null
+  ],
+  "hall N top": [
+   -25.3,
+   "yhs",
+   21.05
+  ],
+  "hall S top": [
+   57.86,
+   "yhs",
+   21.05
+  ],
+  "N box NW top": [
+   -65.2,
+   18.9,
+   56.65
+  ],
+  "N box NE top": [
+   -65.2,
+   31.95,
+   56.65
+  ],
+  "N box NW foot": [
+   -65.2,
+   18.9,
+   "zf"
+  ],
+  "N box NE foot": [
+   -65.2,
+   31.95,
+   "zf"
+  ],
+  "lift NW top": [
+   -63.95,
+   null,
+   55.2
+  ],
+  "lift NE top": [
+   -63.95,
+   37.75,
+   55.2
+  ],
+  "N gate NW top": [
+   -64.1,
+   "ygw",
+   23.25
+  ],
+  "N gate NE top": [
+   -64.1,
+   17.5,
+   23.25
+  ],
+  "N mosaic NW": [
+   -64.1,
+   "ygw",
+   null
+  ],
+  "N granite foot": [
+   -64.1,
+   "ygw",
+   null
+  ],
+  "cross NW top": [
+   -19.85,
+   "ycb",
+   62.3
+  ],
+  "cross SW top": [
+   -8.35,
+   "ycb",
+   62.3
+  ],
+  "W N-part S top": [
+   -22.2,
+   9.72,
+   52.53
+  ],
+  "stair NW top": [
+   "xs0",
+   "yst",
+   "zst"
+  ],
+  "stair SW top": [
+   "xs1",
+   "yst",
+   "zst"
+  ],
+  "W S-part N top": [
+   -10.25,
+   9.72,
+   52.53
+  ]
+ },
+ "photos": {
+  ".cache/ref/centre/euhtower/028.jpg": {
+   "mode": "level",
+   "obs": {
+    "W SW top": [
+     1990,
+     222
+    ],
+    "W S-end top": [
+     2121.3,
+     331.3
+    ],
+    "S box SW top": [
+     2278.7,
+     161.3
+    ],
+    "S box SE top": [
+     2450,
+     338
+    ],
+    "S box NW top": [
+     2162.7,
+     224
+    ],
+    "core SW top": [
+     2153.3,
+     185.3
+    ],
+    "dark S SE top": [
+     2500.7,
+     451.3
+    ],
+    "W SW bot": [
+     1990,
+     1081
+    ],
+    "W S-end bot": [
+     2121.6,
+     1126.1
+    ],
+    "S gate SW top": [
+     1766.5,
+     1129.7
+    ],
+    "S gate E top": [
+     2134.5,
+     1226.3
+    ],
+    "S mosaic SW": [
+     1766.5,
+     1246.9
+    ],
+    "S mosaic E": [
+     2064.2,
+     1308.5
+    ],
+    "S granite SW": [
+     1765.4,
+     1579.2
+    ],
+    "S granite E": [
+     1961.5,
+     1586.5
+    ],
+    "S marble foot E": [
+     2135.4,
+     1559.2
+    ],
+    "S box foot SW": [
+     2277.1,
+     1551.9
+    ],
+    "S box foot NW": [
+     2161,
+     1555.2
+    ],
+    "S box l1": [
+     2278,
+     326.7
+    ],
+    "S box l2": [
+     2278,
+     474.7
+    ],
+    "S box l3": [
+     2278,
+     617.3
+    ],
+    "S box l4": [
+     2277.6,
+     760
+    ],
+    "S box l5": [
+     2277.4,
+     909.4
+    ],
+    "S box l6": [
+     2277.2,
+     1069.4
+    ],
+    "S box l7": [
+     2277.1,
+     1235.2
+    ],
+    "S box l8": [
+     2277.1,
+     1402.9
+    ],
+    "low SE top": [
+     2810,
+     1221.6
+    ],
+    "low SE band": [
+     2811.3,
+     1244.2
+    ],
+    "low W top": [
+     2502.9,
+     1074.5
+    ],
+    "low W band": [
+     2502.9,
+     1113.2
+    ],
+    "W NW top": [
+     586.7,
+     1063.3
+    ],
+    "W NW pod": [
+     584.6,
+     1400
+    ],
+    "hall N top": [
+     605.8,
+     1444.2
+    ],
+    "hall S top": [
+     1672,
+     1235.6
+    ],
+    "cross SW top": [
+     927,
+     689
+    ],
+    "cross NW top": [
+     842,
+     752
+    ],
+    "stair SW top": [
+     875,
+     767
+    ],
+    "stair NW top": [
+     810.5,
+     812.5
+    ],
+    "W S-part N top": [
+     906,
+     871
+    ]
+   }
+  },
+  ".cache/ref/centre/euhtower/022.jpg": {
+   "mode": "level",
+   "obs": {
+    "W NW top": [
+     1250.8,
+     18.3
+    ],
+    "W N-end top": [
+     1044.2,
+     185
+    ],
+    "W NW bot": [
+     1250,
+     1051.7
+    ],
+    "W N-end bot": [
+     1045.8,
+     1120.8
+    ],
+    "N box NE top": [
+     639.2,
+     240
+    ],
+    "N box NW foot": [
+     905,
+     1271.5
+    ],
+    "N box NE foot": [
+     636,
+     1351
+    ],
+    "core NW top": [
+     1029.2,
+     51.7
+    ],
+    "lift NW top": [
+     625,
+     337.5
+    ],
+    "lift NE top": [
+     560.8,
+     400
+    ],
+    "N gate NW top": [
+     1595.2,
+     1032.5
+    ],
+    "N gate NE top": [
+     979.2,
+     1220.8
+    ],
+    "N mosaic NW": [
+     1594.2,
+     1187.5
+    ],
+    "N granite foot": [
+     1594,
+     1879
+    ],
+    "cross NW top": [
+     1814,
+     658.5
+    ],
+    "W N-part S top": [
+     1800.5,
+     823
+    ],
+    "stair NW top": [
+     1840,
+     716.5
+    ],
+    "stair SW top": [
+     1896,
+     817
+    ]
+   }
+  },
+  ".cache/ref/centre/euhtower/035.jpg": {
+   "mode": "level",
+   "obs": {
+    "W NW top": [
+     745,
+     440.8
+    ],
+    "W SW top": [
+     1773.3,
+     918.3
+    ],
+    "N box NW top": [
+     553.3,
+     372.5
+    ],
+    "N box NE top": [
+     390.8,
+     432.5
+    ],
+    "lift NW top": [
+     383.3,
+     476.7
+    ],
+    "lift NE top": [
+     336.7,
+     492.5
+    ],
+    "N gate NE top": [
+     595.8,
+     1091.7
+    ],
+    "W N-part S top": [
+     1262,
+     680
+    ],
+    "cross NW top": [
+     1286.5,
+     542
+    ],
+    "cross SW top": [
+     1380.5,
+     595
+    ],
+    "stair NW top": [
+     1299,
+     594.5
+    ],
+    "stair SW top": [
+     1374.5,
+     633
+    ]
+   }
+  }
+ }
+}

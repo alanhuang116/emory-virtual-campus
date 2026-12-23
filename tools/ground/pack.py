@@ -1,10 +1,10 @@
-"""Write the planar ground mesh for the browser in pieces of 256 x 256 m, so that the first picture only needs the few pieces round the start: public/assets/ground/t/<row><column>.bin.gz
-(row 0 = south) and ground.json (what all of them have in common).
+"""Write the planar ground mesh in pieces of 256 x 256 m: .cache/ground/stage/flat/<row><column>.bin.gz (row 0 = south) and ground.json (what all of them have in common).
+bake.mjs makes the tiles of the browser out of them; other tools read them through drawn.py.
 
 A file: u32 length of a JSON text, the text {"sections": {name: {at, n, w}}, "soil": [first column, first row, columns, rows], "hollow": [the same]}, then the sections; `at` counts from the end of the text.
 Little-endian sections, each value split into byte planes and stored as differences where that helps gzip.  Order: the 8 x 8 tiles of 32 m (row by row from the south-west corner of the
 piece), then its 4 x 4 tiles of 64 m.  Per tile: vertices x, y in 1/256 m from the tile's south-west corner, distance to the nearest
-soft edge in cm (255 = far), kerb upstand in mm; faces with material code, flags (1 = outside the kerb: takes the upstand, 2 = blends into soft ground, 4 = under a building: coarse),
+soft edge in cm (255 = far), kerb upstand in mm; faces with material code, flags (1 = outside the kerb: takes the upstand, 2 = blends into soft ground, 4 = under a building: coarse, 8 x kind of stone flags),
 paving frame (0 none, n > 0 walk chain n, n < 0 fixed direction -(n+1)/250 quarter turns; on beds 0 pine straw, -1 bark, -2 pine straw in the sunk strip along a wall) and triangle count; kerb faces (x0 y0 x1 y1, h0 h1 mm).
 Walk chains that the piece uses: ci number, cn points, cw width in 5 cm, cv wear (age 0-3 + 4 x how far the skin has gone 0-3), cx, cy.
 soil, hollow: this piece of the maps of soil.py with a border of one cell, differences along the rows.
@@ -97,10 +97,10 @@ def piece(T, chains, tone, soil, hollow, px, py):
 def main():
     from multiprocessing import Pool
     T = pickle.load(open(os.path.join(WORK, "tiles.pkl"), "rb")); G = pickle.load(open(os.path.join(WORK, "prep.pkl"), "rb")); f = os.path.join(WORK, "macro.npy"); tone = np.array(np.load(f, mmap_mode="r")[..., 3]) if os.path.exists(f) else None  # of the run before: walks hardly move
-    M = np.load(os.path.join(WORK, "soil.npz")); jobs = [({k: v for k, v in T.items() if k[1] // (8 if k[0] == 0 else 4) == px and k[2] // (8 if k[0] == 0 else 4) == py}, G["chains"], tone, M["soil"], M["hollow"], px, py) for py in range(NP) for px in range(NP)]; d = os.path.join(OUT, "t"); os.makedirs(d, exist_ok=True); sizes = [0] * (NP * NP); nt = np.zeros(2, int)
+    M = np.load(os.path.join(WORK, "soil.npz")); jobs = [({k: v for k, v in T.items() if k[1] // (8 if k[0] == 0 else 4) == px and k[2] // (8 if k[0] == 0 else 4) == py}, G["chains"], tone, M["soil"], M["hollow"], px, py) for py in range(NP) for px in range(NP)]; d = os.path.join(STAGE, "flat"); os.makedirs(d, exist_ok=True); sizes = [0] * (NP * NP); nt = np.zeros(2, int)
     with Pool(12) as p:
         for px, py, z, n in p.starmap(piece, jobs): open(os.path.join(d, f"{py}{px}.bin.gz"), "wb").write(z); sizes[py * NP + px] = len(z); nt += n
-    json.dump(dict(x0=X0, y0=Y0, tiles=[45, 23], size=[32, 64], piece=PIECE, pieces=NP, heights=json.load(open(os.path.join(WORK, "height_core.json")))), open(os.path.join(OUT, "ground.json"), "w"))
+    json.dump(dict(x0=X0, y0=Y0, tiles=[45, 23], size=[32, 64], piece=PIECE, pieces=NP, heights=json.load(open(os.path.join(WORK, "height_core.json")))), open(os.path.join(d, "ground.json"), "w"))
     print("pieces", sum(sizes) // 1000, "kB together, largest", max(sizes) // 1000, "kB, those round the start", [sizes[py * NP + px] // 1000 for py in (1, 2) for px in (1, 2)], "triangles", nt.tolist())
 
 

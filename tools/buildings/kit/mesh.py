@@ -53,14 +53,24 @@ def newell(P):
     Q = np.roll(P, -1, 0); return np.array([((P[:, 1] - Q[:, 1]) * (P[:, 2] + Q[:, 2])).sum(), ((P[:, 2] - Q[:, 2]) * (P[:, 0] + Q[:, 0])).sum(), ((P[:, 0] - Q[:, 0]) * (P[:, 1] + Q[:, 1])).sum()])
 
 
-def earcut2(rings):
-    """Triangulate a 2-D polygon given as [outer, hole, hole...]; returns index triples, counter-clockwise."""
+def earcut2(rings, h=None):
+    """Triangulate a 2-D polygon given as [outer, hole, hole...]; returns index triples, counter-clockwise. Points on a straight line are left out;
+    h (one height per point) keeps those whose height is not on the line as well."""
     import mapbox_earcut as me
     V = np.vstack([np.asarray(r, float) for r in rings]); ends = np.cumsum([len(r) for r in rings]).astype(np.uint32)
     if len(V) == 3: T = np.array([[0, 1, 2]])
     else: T = np.asarray(me.triangulate_float64(V, ends), np.int64).reshape(-1, 3)
     a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]; s = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
-    T = T[np.abs(s) > 1e-12]; s = s[np.abs(s) > 1e-12]; T[s < 0] = T[s < 0][:, ::-1]; return T
+    T = T[np.abs(s) > 1e-12]; s = s[np.abs(s) > 1e-12]; T[s < 0] = T[s < 0][:, ::-1]
+    if h is not None and len(T):
+        for k in np.setdiff1d(np.arange(len(V)), T):
+            I, J = T.ravel(), T[:, [1, 2, 0]].ravel(); d = V[J] - V[I]; q = V[k] - V[I]; L = (d * d).sum(1); t = (q * d).sum(1) / L; off = np.abs(q[:, 0] * d[:, 1] - q[:, 1] * d[:, 0]) / np.sqrt(L)
+            on = np.flatnonzero((t > 1e-6) & (t < 1 - 1e-6) & (off < 1e-5))
+            if not len(on) or np.abs(h[k] - (h[I[on]] * (1 - t[on]) + h[J[on]] * t[on])).max() < 5e-4: continue
+            new = []
+            for e in on: r, c = divmod(int(e), 3); a, b, o = T[r][c], T[r][(c + 1) % 3], T[r][(c + 2) % 3]; new += [(a, k, o), (k, b, o)]
+            T = np.vstack([np.delete(T, np.unique(on // 3), 0), new])
+    return T
 
 
 class Geo:
@@ -213,7 +223,7 @@ class Part:
         if len(V) == 4 and not len(holes) and _convex_quad(pts, n): I = _split(pts)
         else:
             k = int(np.argmax(np.abs(n))); ax = [(1, 2), (2, 0), (0, 1)][k]; R2 = [r[:, ax] for r in rings]
-            I = earcut2(R2); I = I if n[k] > 0 else I[:, ::-1]
+            I = earcut2(R2, V[:, k]); I = I if n[k] > 0 else I[:, ::-1]
         self.emit(V, I, np.broadcast_to(n, V.shape), self._plane_uv(V, n) if uv is None else uv, mat, tint, seed, lod)
 
     def quad(self, a, b, c, d, mat, uv=None, tint=None, seed=None, lod=ALL): self.poly([a, b, c, d], mat, uv=uv, tint=tint, seed=seed, lod=lod)
@@ -324,7 +334,7 @@ def box_mesh(x0, x1, y0, y1, z0, z1, bottom=True):
 
 def prism_mesh(ring, z0, z1):
     """Closed prism over a counter-clockwise plan polygon. z0, z1: numbers or one value per point."""
-    r = np.asarray(ring, float); n = len(r); T = earcut2([r]); P = np.vstack([np.c_[r, np.broadcast_to(z0, n)], np.c_[r, np.broadcast_to(z1, n)]]); i = np.arange(n); j = (i + 1) % n
+    r = np.asarray(ring, float); n = len(r); T = earcut2([r], np.broadcast_to(np.asarray(z1, float), n)); P = np.vstack([np.c_[r, np.broadcast_to(z0, n)], np.c_[r, np.broadcast_to(z1, n)]]); i = np.arange(n); j = (i + 1) % n
     return P, np.vstack([np.c_[i, j, j + n], np.c_[i, j + n, i + n], T[:, ::-1], T + n])
 
 

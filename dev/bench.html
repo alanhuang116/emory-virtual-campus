@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>bench</title><pre id="o"></pre><script type="module">
+import { speed } from '/src/core/bench.ts';
+const l = []; for (let i = 0; i < 4; i++) { l.push(await speed()); await new Promise((f) => setTimeout(f, 60)); } window.__bench = l; document.getElementById('o').textContent = JSON.stringify(l, null, 1); window.__ready = true;
+</script>

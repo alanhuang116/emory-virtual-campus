@@ -25,9 +25,9 @@
    "enc": "delta2",
    "cut": {
     "file": "ground/cuts.bin.gz",
-    "cells": 15653,
-    "verts": 129933,
-    "tris": 66027
+    "cells": 19180,
+    "verts": 159828,
+    "tris": 80902
    }
   },
   "outer": {
@@ -40,6 +40,13 @@
    "offset": -32.0,
    "scale": 0.0025,
    "enc": "delta2"
+  },
+  "small": {
+   "file": "ground/heights.bin.gz",
+   "steps": [
+    8,
+    24
+   ]
   }
  },
  "trees": {
@@ -65,7 +72,15 @@
    480
   ],
   "h0": 6.0,
-  "hMax": 60.0
+  "hMax": 60.0,
+  "half": {
+   "file": "world/visibility_half.bin.gz",
+   "size": [
+    180,
+    180,
+    12
+   ]
+  }
  },
  "bounce": {
   "file": "world/bounce.bin.gz",

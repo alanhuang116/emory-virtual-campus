@@ -6,7 +6,7 @@ import type { AnimSet } from './data.ts';
 import type { Limbs, V3 } from './limbs.ts';
 import { Moves } from './moves.ts';
 import { turn, type Pose } from './pose.ts';
-import { Mask, type Exact } from './posePass.ts';
+import { Mask, type Exact } from './poses.ts';
 import { drive } from './rider.ts';
 
 /** People with a part in the game. The crowd owns the bodies; a Part decides where one of them goes, looks and what they do with their hands. */
@@ -32,7 +32,7 @@ export class Way {
 }
 
 type Job =
-  | { kind: 'go'; way: Way; speed: number; yaw: number | null; stuck: number }
+  | { kind: 'go'; way: Way; speed: number; yaw: number | null; stuck: number; /** Metres that were left when they came closer last, and seconds since then. */ best: number; idle: number }
   | { kind: 'seat'; seat: Seat | null; phase: number; way: Way | null };
 
 /** A seat that moves: top of the seat, heading in degrees. */
@@ -57,6 +57,8 @@ export class Part implements Actor, Exact {
 
   // ---- the pose, when it has to be exact ----------------------------------------------------------------------------------------------------------
   private gestures(): Moves { return (this.moves ??= new Moves(this.host.anim, this.a.gender)); }
+  /** What the present gesture does to the face. */
+  get mien(): Moves | null { return this.moves; }
   /** True while a gesture is going on or something is in the hand: the crowd then solves this body on the CPU. */
   get exact(): boolean { return this.helm !== null || (this.moves !== null && !this.moves.idle); }
   get row(): number { return this.a.row; } get nod(): Float32Array { return this.gestures().head; }
@@ -71,10 +73,11 @@ export class Part implements Actor, Exact {
     const was = this.done; this.done = null; this.job = j; was?.(false); if (!this.alive) return Promise.resolve(false); if (j && j.kind !== 'seat' && (this.a.mode === 'sit' || this.a.mode === 'lawn')) this.rise(); return new Promise((ok) => { this.done = ok; });
   }
   private finish(ok: boolean): void { const f = this.done; this.done = null; this.job = null; f?.(ok); }
-  speak(seconds: number): void { this.spoken = this.a.talking = Math.max(0, seconds); this.away = 2; }
+  speak(seconds: number): void { this.spoken = this.a.talking = Math.max(0, seconds); this.away = 2; if (seconds > 0 && this.a.group) for (const m of this.a.group.members) if (m !== this.a) m.part ? m.part.hush() : (m.talking = 0); }   // one at a time
+  private hush(): void { this.spoken = Math.min(this.spoken, 0.15); this.a.talking = Math.min(this.a.talking, 0.15); }
   goTo(x: number, z: number, o: { speed?: number; heading?: number } = {}): Promise<boolean> {
     const a = this.a; this.rode = false; if (Math.hypot(x - a.x, z - a.z) < 0.3 && this.alive) { void this.give(null); if (o.heading !== undefined) this.yaw = yawOf(o.heading); return Promise.resolve(true); }
-    return this.give({ kind: 'go', way: new Way(this.host.route(a.x, a.z, x, z)), speed: o.speed ?? a.pace, yaw: o.heading === undefined ? null : yawOf(o.heading), stuck: 0 });
+    return this.give({ kind: 'go', way: new Way(this.host.route(a.x, a.z, x, z)), speed: o.speed ?? a.pace, yaw: o.heading === undefined ? null : yawOf(o.heading), stuck: 0, best: 1e9, idle: 0 });
   }
   face(to: 'player' | Spot3 | null): void { this.look = to; if (to === null) this.yaw = this.a.yaw; }
   sit(seat: { x: number; y: number; z: number; heading: number } | 'lawn' | null): void {
@@ -126,19 +129,19 @@ export class Part implements Actor, Exact {
       const t = this.look === 'player' ? this.playerHead() : this.look, yaw = t && Math.hypot(t.x - a.x, t.z - a.z) > 0.3 ? Math.atan2(t.x - a.x, t.z - a.z) : this.yaw; if (s.turnTo(a, yaw, dt, this.busy ? 1.15 : t ? 0.5 : 0.12)) return;
       const talk = a.b === c.talk || a.b === c.talk2; this.rest += dt; if (this.spoken > 0.5) { if (!talk && !this.busy) s.play(a, s.rnd() < 0.5 ? c.talk : c.talk2, 0.45, s.rnd() * 0.5); } else if (talk || a.b.kind === 'move') { s.play(a, this.look === 'player' ? (s.rnd() < 0.5 ? c.listen : c.listen2) : c.idle, 0.6); this.rest = 0; }
       else if (a.b.kind === 'once' && a.bt >= 0.999 && a.b !== c.listen && a.b !== c.listen2) s.play(a, c.idle, 0.6); else if (this.rest > 11 && !this.busy) { this.rest = s.rnd() * 4; const r = s.rnd(); s.play(a, this.look === 'player' ? (r < 0.5 ? c.listen : c.idle) : r < 0.3 ? c.look : r < 0.5 ? c.fidget : r < 0.7 ? c.wait : c.idle, 0.6); }
-    } else if (this.spoken > 0.5 && !this.busy) s.overlay(a, a.over === c.talk || a.over === c.talk2 ? a.over : s.rnd() < 0.5 ? c.talk : c.talk2, Mask.Arms); else if (!this.busy && (a.over === c.talk || a.over === c.talk2)) a.overOn = false;
+    } else if (this.spoken > 0.5 && !this.busy && !s.handsFull(a)) s.overlay(a, a.over === c.talk || a.over === c.talk2 ? a.over : s.rnd() < 0.5 ? c.talk : c.talk2, Mask.Arms); else if (!this.busy && (a.over === c.talk || a.over === c.talk2)) a.overOn = false;
   }
   /** Hands while walking and talking. */
   private chat(): void { const a = this.a, s = this.host.sim, c = s.clips[a.gender]; if (this.busy || a.over === c.umbrella) return; if (this.spoken > 0.5) { if (!a.overOn) s.overlay(a, s.rnd() < 0.5 ? c.talk : c.talk2, Mask.Arms); } else if (a.over === c.talk || a.over === c.talk2) a.overOn = false; }
   private along(w: Way, want: number, dt: number): number { const a = this.a, s = this.host.sim; a.mode = 'walk'; w.advance(a.x, a.z); w.point(w.s + 0.7 + a.speed * 0.55); const l = Math.hypot(w.x - a.x, w.z - a.z) || 1, nx = -(w.z - a.z) / l, nz = (w.x - a.x) / l; s.steer(a, w.x + nx * a.dodge, w.z + nz * a.dodge, want, dt); this.chat(); return w.total - w.s; }
   private go(j: Extract<Job, { kind: 'go' }>, dt: number): void {
-    const a = this.a, w = j.way, end = w.point(w.total), left = Math.max(w.total - w.s, Math.hypot(end.x - a.x, end.z - a.z)), arrive = Math.sqrt(2 * (j.speed > 2.2 ? 3.2 : 1.6) * Math.max(0, left - 0.1)); this.along(w, Math.min(j.speed, arrive + 0.12), dt); j.stuck = a.speed < 0.1 ? j.stuck + dt : 0;
-    if (left < 0.22 || (left < 0.7 && j.stuck > 0.5) || j.stuck > 9) { if (j.yaw !== null) this.yaw = j.yaw; else this.yaw = a.yaw; this.finish(left < 1.2); }
+    const a = this.a, w = j.way, end = w.point(w.total), left = Math.max(w.total - w.s, Math.hypot(end.x - a.x, end.z - a.z)), arrive = Math.sqrt(2 * (j.speed > 2.2 ? 3.2 : 1.6) * Math.max(0, left - 0.1)); this.along(w, Math.min(j.speed, arrive + 0.12), dt); j.stuck = a.speed < 0.1 ? j.stuck + dt : 0; if (left < j.best - 0.25) { j.best = left; j.idle = 0; } else j.idle += dt;
+    if (left < 0.22 || (left < 0.7 && j.stuck > 0.5) || j.stuck > 9 || j.idle > (left < 1.5 ? 3 : 20)) { /* the last: somebody stands on the very spot, or something new is in the way */ if (j.yaw !== null) this.yaw = j.yaw; else this.yaw = a.yaw; this.finish(left < 1.5); }
   }
   private takeSeat(j: Extract<Job, { kind: 'seat' }>, dt: number): void {
     const a = this.a, s = this.host.sim, c = s.clips[a.gender]; if (a.mode === 'sit' && !a.rising && j.phase < 3 && a.seat !== j.seat) { this.rise(); return; }
     if (j.phase === 0) { if (j.way) { const left = this.along(j.way, Math.min(a.pace, Math.sqrt(2.4 * Math.max(0, j.way.total - j.way.s)) + 0.12), dt); if (left > 0.12) return; j.way = null; } if (a.speed > 0) { s.steer(a, a.x + Math.sin(a.yaw), a.z + Math.cos(a.yaw), 0, dt); return; } a.mode = 'stand'; j.phase = 1; }
-    if (j.phase === 1) { if (j.seat && s.turnTo(a, yawOf(j.seat.heading), dt, 0.1)) return; if (a.mix < 1 && a.b.kind === 'move') return; j.phase = 2; if (!j.seat) { a.mode = 'lawn'; s.play(a, c.lawn, 1.1); j.phase = 4; } }
+    if (j.phase === 1) { if (j.seat && s.turnTo(a, yawOf(j.seat.heading), dt, 0.1)) return; if (a.mix < 1 && a.b.kind === 'move') return; j.phase = 2; if (!j.seat) { s.settle(a); a.mode = 'lawn'; s.play(a, c.lawn, 1.1); j.phase = 4; } }
     if (j.phase === 2 && j.seat) { const q = j.seat, d = c.sitdown.travel[0]; a.zb = d; a.x = q.x; a.z = q.z; a.y = a.floor = q.y - SEAT * a.scale; a.yaw = yawOf(q.heading); a.mode = 'sit'; s.takeSeat(a, q); a.mix = 1; a.queue = null; s.play(a, c.sitdown, 0.3, 0); j.phase = 3; }
     else if (j.phase === 3) { if (a.bt > 0.98 && a.b === c.sitdown) { s.play(a, s.rnd() < 0.5 ? c.sit : c.sit2, 0.6); j.phase = 4; } } else if (j.phase === 4) this.finish(true);
   }

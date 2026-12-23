@@ -128,7 +128,8 @@ def topology(lines, rings=(), bare=(), log=print):
         if sep.get((ax, line, pos), 0) > 1:
             P = [pos // Q * Q, *edge_pts[ax, line, pos // Q], (pos // Q + 1) * Q]; i = P.index(pos, 1); gap = abs(P[i + sg] - pos); w = pos + sg * min(6, gap * .4); return point((ax, line, pos, sg), *((line * Q, w) if ax == 0 else (w, line * Q)))
         i = point((ax, line, pos, 0), *((line * Q, pos) if ax == 0 else (pos, line * Q))); S.tied[i] = (ax, line, pos); return i
-    pits = [g for g, k in zip(ring_poly, bare) if k and not g.is_empty]; B = shapely.STRtree(pits); inside = lambda f: any(pits[j].contains(shapely.Point(*p)) for p in [(X0 + f[:, 0].mean() / Q, Y1 - f[:, 1].mean() / Q)] for j in B.query(shapely.Point(*p))) if pits else False
+    pits = [g for g, k in zip(ring_poly, bare) if k and not g.is_empty]; B = shapely.STRtree(pits)
+    def inside(f): p = shapely.point_on_surface(shapely.polygons(f.astype(float))); p = shapely.Point(X0 + p.x / Q, Y1 - p.y / Q); return any(pits[j].contains(p) for j in B.query(p))
     for (r, c), F in faces_of.items():
         ox, oy = c * Q, r * Q; V, where, T = [], {}, []
         for n, f in enumerate(F):

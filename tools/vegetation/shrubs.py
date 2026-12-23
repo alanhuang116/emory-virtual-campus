@@ -1,6 +1,6 @@
 """What grows in the beds of the campus: shrubs along the walls, clipped masses in the islands, borders of lily turf.
 
-  python -I -X utf8 tools/vegetation/shrubs.py [--view x0,y0,x1,y1 out.png]      -> public/assets/vegetation/shrubs.bin.gz
+  python -I -X utf8 tools/vegetation/shrubs.py [--view x0,y0,x1,y1 out.png] [--to file]      -> public/assets/vegetation/shrubs.bin.gz
 
 Beds come from the ground layout (.cache/ground/final.pkl), doors and low windows from the buildings, benches, signs and lamps from the street
 furniture (data/geo/props.json).  Where the lidar of 2018 saw low plants (returns 0.35 to 2.2 m above the ground) they stand there with the measured
@@ -11,7 +11,8 @@ doors, landings, basement windows, vents, benches or signs.  Run it again when t
 
 File: u32 shrubs n, clumps m, cells c of 8 m; per cell u16 row * 180 + column (from -620, -960), u16 shrubs, u16 clumps in it; per shrub u8 x[n], z[n]
 (1/32 m inside the cell), kind[n], height[n], radius[n] (cm), yaw[n] (1/256 turn); per clump u8 x[m], z[m], kind + 4 * size (1/40)[m].
-Shrub kinds: KINDS; clumps: 0 lily turf (Liriope muscari), 1 creeping lily turf (Liriope spicata).
+Shrub kinds: KINDS; clumps: 0 lily turf (Liriope muscari), 1 creeping lily turf (Liriope spicata), 2 bedding plants: 2 + 4 * (size 0 to 7) + 32 * part of the
+pattern (0 the middle of the bed, 1 yellow, 2 white, 3 a silver line, 4 pink petunias, 5 painted nettles); which plants these are in which season stands in src/world/vegetation/clumps.ts.
 """
 import glob, gzip, json, os, pickle, struct, sys, time, zlib
 import cv2, numpy as np, shapely
@@ -19,7 +20,7 @@ from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 from shapely.geometry import Point
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from maps import A, N, R, ROOT, X0, Y1, disc, far, ground, gz, houses, look, paint, px, world
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from maps import A, N, R, ROOT, X0, Y1, disc, far, ground, gz, houses, look, paint, px, world; from planted import EDITS, planted
 KINDS = ['boxwood', 'hedge', 'holly', 'laurel', 'laurel_hedge', 'azalea', 'dwarf']
 BOX, HEDGE, HOLLY, LAUREL, LAUREL_HEDGE, AZALEA, DWARF = range(7)
 t0 = time.time(); say = lambda *a: print(f'{time.time() - t0:5.1f} s', *a)
@@ -46,7 +47,7 @@ def lidar(x, y): i, j = np.clip(((Y1 - np.asarray(y)) * 2).astype(int), 0, 2879)
 keep = np.zeros((N, N), np.uint8)
 CLEAR = {'bench': 1.35, 'bench_new': 1.35, 'bench_low': 1.2, 'bench_stone': 1.3, 'bench_white': 1.3, 'bin': .6, 'hoop': .9, 'bike': .9, 'bike_step': .9, 'bike_trail': .9, 'sign_building': 1.2, 'sign_way': 1.0, 'directory': 1.2, 'kiosk': 1.3, 'utilbox': .9, 'transformer': 1.6, 'vent': 1.0,
          'hatch': .9, 'handhole': .5, 'manhole': .7, 'hydrant': .9, 'lamp': .45, 'lamp_glass': .45, 'lamp_tall': .5, 'chair': .9, 'chair_shell': .9, 'chair_teak': .9, 'table_round': 1.3, 'table_square': 1.3, 'table_teak': 1.4, 'table_picnic': 1.6, 'planter': .7, 'phone': .7, 'repair': 1.0, 'ev': .8, 'mailbox': .7, 'cpost': .3, 'chain': 0, 'footing': .4,
-         'banner': 0, 'stall': 0, 'leafpile': 0, 'mulchring': 0, 'mulchbed': 0, 'cup': 0, 'books': 0, 'bag': 0, 'umbrella': 0, 'lanesign': 0, 'sighead': 0, 'flag_us': 0, 'flag_blue': 0, 'flagpole': 1.0, 'bollard': .4, 'rail': .5, 'gate': 1.0, 'shelter': 2.4, 'statue_dooley': 1.6, 'statue_dream': 1.6, 'statue_woodruff': 1.8}
+         'banner': 0, 'stall': 0, 'chalk_day': 0, 'chalk_flower': 0, 'chalk_sun': 0, 'chalk_welcome': 0, 'spray_blue': 0, 'spray_orange': 0, 'spray_white': 0, 'bottle': 0, 'paper_loose': 0, 'leafpile': 0, 'mulchring': 0, 'mulchbed': 0, 'cup': 0, 'books': 0, 'bag': 0, 'umbrella': 0, 'lanesign': 0, 'sighead': 0, 'flag_us': 0, 'flag_blue': 0, 'flagpole': 1.0, 'bollard': .4, 'rail': .5, 'gate': 1.0, 'shelter': 2.4, 'statue_dooley': 1.6, 'statue_dream': 1.6, 'statue_woodruff': 1.8}
 for p in json.load(open(os.path.join(ROOT, 'data', 'geo', 'props.json'), encoding='utf8')):
     r = CLEAR.get(p['type'], .6)
     if r > 0 and abs(p['x'] - 100) < 720 and abs(p['y'] - 240) < 720: disc(keep, p['x'], p['y'], r)
@@ -55,9 +56,10 @@ for d in doors:
     a = np.radians(d['heading']); p, n = np.array([d['x'], -d['z']]), np.array([np.sin(a), np.cos(a)]); t = np.array([n[1], -n[0]]); w = d.get('w', 1.2) / 2 + .55; o = 5.0
     paint(keep, [shapely.Polygon([p - t * w - n * .3, p + t * w - n * .3, p + t * w + n * o, p - t * w + n * o])]); flank.append((p, n, t, d.get('w', 1.2) / 2))
 # trunks
-T = world['trees']; Nt, C = T['count'], T['core']; f = np.frombuffer(gz(os.path.join(A, *T['file'].split('/'))), np.float32, Nt * 5).reshape(5, Nt)[:, :C]; pl = gz(os.path.join(A, 'vegetation', 'placement.bin.gz')); model = np.frombuffer(pl, np.uint8, Nt, 8)[:C]; foot = np.frombuffer(pl, np.int8, 2 * C, 8 + 3 * Nt).reshape(2, C) / 10
-kit = json.load(open(os.path.join(A, 'vegetation', 'models.json')))['models']
-for j in np.flatnonzero(model < 255): m = kit[model[j]]; disc(keep, f[0, j] + foot[0, j], -(f[1, j] + foot[1, j]), max(.05, m['dbh'] / 2 * np.sqrt(f[4, j] / m['rc'] * f[3, j] / m['H']) * 1.2) + .18)
+T = planted(); C = T['C']; foot = {k: T[k][:C] for k in ('x', 'z', 'h', 'r', 'model')}
+for x, z, h_, r, m in zip(*foot.values()):
+    if m < 255: m = T['M'][int(m)]; disc(keep, x, -z, max(.05, m['dbh'] / 2 * np.sqrt(r / m['rc'] * h_ / m['H']) * 1.2) + .18)
+for x, y, r in EDITS.get('bare', []): disc(keep, x, y, r)
 
 
 def solid(path):
@@ -90,12 +92,17 @@ def openings(name, t, e, n, m, s):
         c0 = q[:, [0, 2]] * [1, -1]; o = np.array([nn[0], -nn[2]]); o /= max(np.hypot(*o), 1e-6); a, b = c0[np.argmin(c0 @ [o[1], -o[0]])], c0[np.argmax(c0 @ [o[1], -o[0]])]; u = np.array([o[1], -o[0]]) * .12
         zone = shapely.Polygon([a - u - o * 1.3, b + u - o * 1.3, b + u + o * 1.3, a - u + o * 1.3])  # winding is not reliable: both sides, the inner one is in the building
         if sill < .30: paint(keep, [zone])
-        else: x_, y_ = px(*np.asarray(zone.exterior.coords).T); i0, j0 = int(min(y_)), int(min(x_)); sub = lid[i0:int(max(y_)) + 2, j0:int(max(x_)) + 2]; mk = np.zeros_like(sub); cv2.fillPoly(mk, [np.round(np.c_[x_ - j0, y_ - i0]).astype(np.int32)], 1); sub[mk > 0] = np.minimum(sub[mk > 0], int(sill * 100 - 6))
+        else:
+            x_, y_ = px(*np.asarray(zone.exterior.coords).T); i0, j0 = max(0, int(min(y_))), max(0, int(min(x_))); sub = lid[i0:max(0, int(max(y_)) + 2), j0:max(0, int(max(x_)) + 2)]
+            if not sub.size: continue  # beyond the edge of the map
+            mk = np.zeros(sub.shape, sub.dtype); cv2.fillPoly(mk, [np.round(np.c_[x_ - j0, y_ - i0]).astype(np.int32)], 1); sub[mk > 0] = np.minimum(sub[mk > 0], int(sill * 100 - 6))
     # gratings, area steps and other flat things at the level of the ground, outside the walls
     k = (np.abs(n[:, 1]) > .8) & (np.abs(e).max(1) < .35) & ~np.isin(m, list(OPEN)); wells += stamp(rough, t[k], -.35, .35)
 
 
-bld = houses(D, openings); bed = paint(np.zeros((N, N), np.uint8), parts); bed[bld > 0] = 0; rim = far(bed | bld); wall = far(1 - bld); say('beds', round(float(bed.sum()) / R / R), 'm2, house', round(float(bld.sum()) / R / R), 'm2')
+# planters under a roof (the arcade of White Hall): the modeller drew them, neither the houses nor the ground layout know that something grows there
+tubs = [shapely.Polygon(q['poly']).buffer(0) for f_ in glob.glob(os.path.join(ROOT, '.cache', 'work', '**', '*_terrain.json'), recursive=True) for q in json.load(open(f_, encoding='utf8')).get('planting', []) if 'planters' in q['what'].lower()]
+bld = houses(D, openings); k = paint(np.zeros((N, N), np.uint8), tubs) > 0; bld[k] = 0; piers = np.zeros((N, N), np.uint8); stamp(piers, solid(os.path.join(A, 'buildings', 'colliders.bin.gz')), 1.2, .5); rough[k] = piers[k]; bed = paint(np.zeros((N, N), np.uint8), [*parts, *tubs]); bed[bld > 0] = 0; rim = far(bed | bld); wall = far(1 - bld); say('beds', round(float(bed.sum()) / R / R), 'm2, house', round(float(bld.sum()) / R / R), 'm2')
 say('flat things at the ground', wells)
 free = far(1 - np.maximum(keep, rough)); say('maps')
 camp = []; tree = shapely.STRtree(D['camp'])
@@ -130,12 +137,14 @@ def clump(x, y, kind, size):
 asked = np.zeros((N, N), np.uint8); turn = 0; orders = []; ORDER = [  # words in the note, what to plant: (how, kind, height, radius)
     ('hollies 4 m', [('line', HOLLY, 3.8, 1.45)]), ('two big evergreens', [('line', HOLLY, 3.4, 1.5)]), ('2.3 to 2.6 m', [('line', LAUREL, 2.45, 1.0)]), ('junipers before', [('back', HEDGE, 1.0, .80), ('front', DWARF, .46, .62)]), ('hedge', [('line', HEDGE, 1.0, .80)]),
     ('fern', [('fern', 0, 0, .44), ('loose', AZALEA, .85, .62, .22)]), ('azaleas', [('loose', AZALEA, .80, .62, .62)]), ('nandina', [('loose', LAUREL, 1.15, .62, .40), ('loose', AZALEA, .90, .62, .45)]), ('rose', [('loose', AZALEA, .85, .42, .60)]), ('shrubs and liriope', [('loose', DWARF, .80, .64, .40), ('turf', 0, 0, .36)]),
-    ('shrubs 0.6 to 1 m', [('mass', DWARF, .78, .62)]), ('low shrubs', [('mass', DWARF, .62, .58)]), ('evergreen shrubs', [('loose', LAUREL, 1.0, .62, .75)]), ('ground cover', [('turf', 1, 0, .29)]), ('liriope', [('turf', 0, 0, .33)]), ('flower bed', [('turf', 0, 0, .30)]), ('boxwood balls', [('loose', BOX, .92, .62, .34), ('turf', 0, 0, .40)]),
+    ('shrubs 0.6 to 1 m', [('mass', DWARF, .78, .62)]), ('row of low shrubs', [('line', DWARF, .70, .56)]), ('low shrubs', [('mass', DWARF, .62, .58)]), ('evergreen shrubs', [('loose', LAUREL, 1.0, .62, .75)]), ('ground cover', [('turf', 1, 0, .29)]), ('liriope', [('turf', 0, 0, .33)]), ('bare mulch', []), ('petunias', [('flowers', 2, 0, .275, 4)]), ('coloured leaves', [('flowers', 2, 0, .30, 5)]), ('flower bed', [('flowers', 2, 0, .275)]), ('boxwood balls', [('loose', BOX, .92, .62, .34), ('turf', 0, 0, .40)]),
     ('low plants', [('loose', DWARF, .55, .55, .50), ('turf', 1, 0, .33)]), ('planted island', [('loose', BOX, .75, .50, .30), ('turf', 0, 0, .33)]), ('bed', [('loose', DWARF, .80, .62, .40), ('turf', 0, 0, .38)])]
-for f_ in sorted(glob.glob(os.path.join(ROOT, '.cache', 'work', '**', '*_terrain.json'), recursive=True)):
+MORE = [  # wishes that came by message, not in a note
+    {'what': 'Glenn school, bed along the wall of the court: row of low shrubs', 'poly': [[74.1, -225.9], [75.6, -225.6], [77.8, -236.4], [76.3, -236.7]]}]
+for f_ in [None, *sorted(glob.glob(os.path.join(ROOT, '.cache', 'work', '**', '*_terrain.json'), recursive=True))]:
     last = None
-    for q in json.load(open(f_, encoding='utf8')).get('planting', []):
-        whole = q['what'].lower(); w = whole; w = w.split(': ', 1)[1] if ': ' in w and 'hedge' not in w.split(': ', 1)[0] and 'cover' not in w.split(': ', 1)[0] else w; what = last if last and ('the same' in w or 'right of the entrance' in w) else next(v for t_ in (w, whole, 'bed') for k, v in ORDER if k in t_); last = what; p = shapely.Polygon(q['poly']).buffer(0); orders.append((p, what)); paint(asked, [p.buffer(.3)])
+    for q in json.load(open(f_, encoding='utf8')).get('planting', []) if f_ else MORE:
+        whole = q['what'].lower(); w = whole; w = w.split(': ', 1)[1] if ': ' in w and 'hedge' not in w.split(': ', 1)[0] and 'cover' not in w.split(': ', 1)[0] else w; what = last if last and ('the same' in w or 'right of the entrance' in w) else next(v for t_ in (('coloured leaves',) if 'coloured leaves' in whole else (w, whole, 'bed')) for k, v in ORDER if k in t_); last = what; p = shapely.Polygon(q['poly']).buffer(0); orders.append((p, what)); paint(asked, [p.buffer(.3)])
 
 
 def grid(p, s, g):
@@ -144,12 +153,22 @@ def grid(p, s, g):
     X, Y = X + g.normal(0, s * .10, X.shape), Y + g.normal(0, s * .10, Y.shape); X, Y = (x0 + x1) / 2 + X * np.cos(a) - Y * np.sin(a), (y0 + y1) / 2 + X * np.sin(a) + Y * np.cos(a); k = shapely.contains_xy(p, X, Y); return X[k], Y[k]
 
 
+def pattern(p, X, Y):
+    """Parts of a flower bed as photographs of the main gate show them (several years): patches of yellow and white along the rim, one colour in the middle, a silver line where a broad bed is broadest."""
+    q = shapely.points(X, Y); e = p.exterior; d = shapely.distance(q, e); part = np.zeros(len(X), int); wide = d.max(initial=0); s = e.project(q) if len(X) else d; cut = np.cumsum(np.tile([1.7, 1.2, 1.3, 1.0], int(e.length // 5.2) + 1)); j = np.searchsorted(cut, s, side='right') % 4
+    rim_ = d < (min(.75, .55 * wide) if wide > .5 else 9); part[rim_] = np.array([1, 2, 1, 2])[j][rim_]
+    if wide > 1.0:
+        t_ = cKDTree(np.c_[X, Y]); top = np.array([d[k].max() for k in t_.query_ball_point(np.c_[X, Y], 1.0)]); part[(d > .85) & (d > .90 * top)] = 3
+    return part
+
+
 turn = 1
 for p, what in orders:
     g = rnd(*p.bounds); e = np.asarray(p.minimum_rotated_rectangle.exterior.coords); d1, d2 = e[1] - e[0], e[2] - e[1]; d1, d2 = (d1, d2) if np.hypot(*d1) > np.hypot(*d2) else (d2, d1); L_, W_ = np.hypot(*d1), np.hypot(*d2); t, n = d1 / L_, d2 / W_; mid = e[:4].mean(0)
     if look(wall, *(mid + n * W_ * .4)) < look(wall, *(mid - n * W_ * .4)): n = -n  # n points away from the house
     for how, kind, h_, r, *share in what:
         if how in ('turf', 'fern'): [clump(x, y, kind, g.uniform(.85, 1.25)) for x, y in zip(*grid(p, r, g))]
+        elif how == 'flowers': X, Y = grid(p, r, g); [clump(x, y, kind, int(g.integers(1, 7)) + 8 * int(c)) for x, y, c in zip(X, Y, np.full(len(X), share[0]) if share else pattern(p, X, Y))]
         elif how in ('mass', 'loose'):
             for x, y in zip(*grid(p, r * 1.36, g)):
                 if g.random() < (share[0] if share else 1): shrub(x, y, kind, h_ * g.uniform(.9, 1.1), r * g.uniform(.92, 1.08), gap=.62, edge=.62, room=.5)
@@ -239,9 +258,9 @@ u8 = lambda v: np.clip(np.round(v.astype(float)), 0, 255).astype('u1').tobytes()
 def tiles(P):
     """Order by cells of 8 m, and the place inside the cell in steps of 1/32 m."""
     a, b = (P[:, 0].astype(float) - X0) / 8, (Y1 - P[:, 1].astype(float)) / 8; i, j = np.floor(a), np.floor(b); key = (j * 180 + i).astype(int); o = np.lexsort((np.floor((a - i) * 4), np.floor((b - j) * 4), key)); return key[o], P[o], np.floor((a - i)[o] * 256), np.floor((b - j)[o] * 256)
-ks, S, sx, sz = tiles(S); kq, Q, qx, qz = tiles(Q); cell = np.unique(np.r_[ks, kq]); count = lambda k: np.bincount(np.searchsorted(cell, k), minlength=len(cell)); step = np.round(Q[:, 3] * 10) * 4
-out = struct.pack('<III', len(S), len(Q), len(cell)) + cell.astype('<u2').tobytes() + count(ks).astype('<u2').tobytes() + count(kq).astype('<u2').tobytes() + u8(sx) + u8(sz) + u8(S[:, 2]) + u8(S[:, 3] * 50 // 1 * 2) + u8(S[:, 4] * 50 // 1 * 2) + u8(np.where((S[:, 2] == HEDGE), np.round((S[:, 5].astype(float) % 1) * 256) % 256, (S[:, 5].astype(float) % 1) * 63.9 // 1 * 4)) + u8(qx) + u8(qz) + u8(Q[:, 2] + 4 * np.clip(step, 0, 63))
-fn = os.path.join(A, 'vegetation', 'shrubs.bin.gz')
+ks, S, sx, sz = tiles(S); kq, Q, qx, qz = tiles(Q); cell = np.unique(np.r_[ks, kq]); count = lambda k: np.bincount(np.searchsorted(cell, k), minlength=len(cell)); step = np.where(Q[:, 2] == 2, Q[:, 3], np.clip(np.round(Q[:, 3] * 10) * 4, 0, 63))
+out = struct.pack('<III', len(S), len(Q), len(cell)) + cell.astype('<u2').tobytes() + count(ks).astype('<u2').tobytes() + count(kq).astype('<u2').tobytes() + u8(sx) + u8(sz) + u8(S[:, 2]) + u8(S[:, 3] * 50 // 1 * 2) + u8(S[:, 4] * 50 // 1 * 2) + u8(np.where((S[:, 2] == HEDGE), np.round((S[:, 5].astype(float) % 1) * 256) % 256, (S[:, 5].astype(float) % 1) * 63.9 // 1 * 4)) + u8(qx) + u8(qz) + u8(Q[:, 2] + 4 * step)
+fn = sys.argv[sys.argv.index('--to') + 1] if '--to' in sys.argv else os.path.join(A, 'vegetation', 'shrubs.bin.gz')
 with open(fn + '.tmp', 'wb') as fh:
     with gzip.GzipFile(fileobj=fh, mode='wb', compresslevel=9, mtime=0) as g: g.write(out)
 os.replace(fn + '.tmp', fn); say(len(S), 'shrubs', dict(zip(KINDS, np.bincount(S[:, 2].astype(int), minlength=7))), len(Q), 'clumps', os.path.getsize(fn) // 1024, 'KB')

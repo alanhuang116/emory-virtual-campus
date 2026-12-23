@@ -80,7 +80,7 @@ export class ShuttleSystem implements GameSystem, Mount, Pastime {
   async init(ctx: GameContext): Promise<void> {
     this.ctx = ctx; const { props, interact, player, crowd } = this.deps, { world, assets, events } = ctx; if (!props?.shuttle) return; const { halts } = readRoutes(await assets.bytes('play/shuttle.bin'), world); this.halts = halts;
     const bus = this.bus = props.shuttle() as Vehicle, o = bus.object; this.cabin = bus.doors[0]?.parent ?? null; o.visible = false; ctx.scene.add(o); bus.seats.forEach((s, i) => { if (s.heading === 0 && (Math.abs(s.eye.x) > 0.9 || s.eye.x === 0)) this.windows.push(i); });
-    for (const h of halts) interact.add({ x: h.x, y: world.floorHeight(h.x, h.z, world.groundHeight(h.x, h.z) + 1), z: h.z, reach: 3.6, weight: 0.02, label: () => this.offer(), use: () => this.call(h) });
+    for (const h of halts) interact.add({ x: h.x, y: world.floorHeight(h.x, h.z, world.groundHeight(h.x, h.z) + 1), z: h.z, reach: 3.6, weight: 0.02, label: () => this.offer() ?? (performance.now() - this.called < 600 && this.want === h ? WAIT : null), use: () => this.call(h) }); // a hasty second press means the same thing, not the house behind the stop
     const pos = ctx.player.position; for (const k of ['x', 'y', 'z'] as const) Object.defineProperty(this.here, k, { get: () => pos[k] }); interact.add(this.here, true);
     this.marks = halts.map((h, i) => ({ id: `stop:${i}`, kind: 'shuttle', at: { x: h.x, y: world.groundHeight(h.x, h.z) + 3, z: h.z }, name: T(`Shuttle stop, ${h.name.en}`, `校车站·${h.name.zh}`) }));
     const { eyes, foot } = this, traffic = props.traffic; if (crowd?.around) eyes.around = (x, y, z, r, out) => crowd.around!(x, y, z, r, out); eyes.visitor = () => { if (this.aboard) return null; const p = ctx.player; foot.x = p.position.x; foot.z = p.position.z; foot.vx = p.velocity.x; foot.vz = p.velocity.z; return foot; };
@@ -99,7 +99,7 @@ export class ShuttleSystem implements GameSystem, Mount, Pastime {
   /** On the side of the doors, near the front one or at the sign, which stands some way off at Woodruff Circle. */
   private atDoor(h: Halt): boolean { const p = this.ctx.player.position, q = this.v.copy(p).applyMatrix4(this.inv); return q.x < -0.8 && (Math.hypot(q.x + WALL, q.z - FRONT) < 7 || Math.hypot(h.x - p.x, h.z - p.z) < 4.5); }
   private offer(): Text | null { return !this.aboard && !this.want && (this.phase === 'away' || this.phase === 'going') ? WAIT : null; }
-  private call(h: Halt): void { if (!this.offer()) return; this.want = h; if (this.phase === 'away' || !this.inSight()) this.summon(h); this.tell(); this.deps.interact.refresh(); }
+  private called = -1e9; private call(h: Halt): void { if (!this.offer()) return; this.want = h; this.called = performance.now(); if (this.phase === 'away' || !this.inSight()) this.summon(h); this.tell(); this.deps.interact.refresh(); }
   /** It comes from where nobody sees it appear, but not from the end of the world. */
   private summon(h: Halt): void {
     const { route } = h, p = this.ctx.camera.position, a = this.at; let best = h.s - 330, b = -1; for (let d = 140; d <= 330; d += 13) {

@@ -9,3 +9,6 @@ __pycache__/
 *.pyc
 *.nbc
 *.nbi
+
+# The film is handed over by hand, not kept here.
+/film/

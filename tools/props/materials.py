@@ -7,9 +7,9 @@ _M = [
     ("teak", "#a09587", .82, 0, "wood", 3.6, ""), ("teaknew", "#a9845c", .7, 0, "wood", 3.6, ""), ("concrete", "#b3aca0", .9, 0, "concrete", 1.5, "DUST"), ("caststone", "#c9c0ae", .85, 0, "concrete", 2, "DUST"),
     ("marble", "#dcd9d3", .5, 0, "marble", .8, "DUST"), ("granite", "#8f8b86", .92, 0, "rock", 1.4, "DUST"), ("granitedark", "#35373a", .22, 0, "marble", 1.2, ""), ("bronze", "#5a4633", .46, .55, "bronze", 1.2, ""),
     ("globe", "#dcd7ca", .28, 0, None, 1, "NIGHT", "#ffc98a", 5.5), ("roadlens", "#d8d6cd", .3, 0, None, 1, "NIGHT", "#ffd9a8", 14.), ("bluelight", "#2f63d6", .25, 0, None, 1, "NIGHT", "#2a6cff", 9.),
-    ("signnavy", "#16243f", .38, 0, None, 1, "ATLAS", "#f1efe8"), ("signblack", "#121314", .4, 0, None, 1, "ATLAS", "#f1efe8"), ("signbeige", "#c9bfa6", .5, 0, None, 1, "ATLAS", "#1c1c1c"), ("signwhite", "#e9e9e6", .4, 0, None, 1, "ATLAS", "#141414"),
+    ("signnavy", "#0f2f6b", .38, 0, None, 1, "ATLAS", "#f1efe8"), ("signblack", "#121314", .4, 0, None, 1, "ATLAS", "#f1efe8"), ("signbeige", "#c9bfa6", .5, 0, None, 1, "ATLAS", "#1c1c1c"), ("signwhite", "#e9e9e6", .4, 0, None, 1, "ATLAS", "#141414"),
     ("signgreen", "#0b5a3c", .4, 0, None, 1, "ATLAS", "#eef0ec"), ("signred", "#a3171d", .4, 0, None, 1, "ATLAS", "#f1f1ee"), ("signyellow", "#e3a712", .4, 0, None, 1, "ATLAS", "#141414"), ("signblue", "#1d4a92", .4, 0, None, 1, "ATLAS", "#f1f1ee"), ("signcream", "#e4dcc4", .5, 0, None, 1, "ATLAS", "#1c2740"),
-    ("bluepaint", "#1c3f94", .3, 0, "coat", 3, ""), ("navy", "#16243f", .4, 0, "coat", 3, ""), ("cream", "#ddd5bf", .5, 0, "coat", 3, "DUST"), ("copper", "#8a5a3c", .35, .8, "bronze", 2, ""), ("white", "#dfdfdb", .45, 0, "coat", 3, "DUST"),
+    ("bluepaint", "#1c3f94", .3, 0, "coat", 3, ""), ("navy", "#0f2f6b", .4, 0, "coat", 3, ""), ("cream", "#ddd5bf", .5, 0, "coat", 3, "DUST"), ("copper", "#8a5a3c", .35, .8, "bronze", 2, ""), ("white", "#dfdfdb", .45, 0, "coat", 3, "DUST"),
     ("tintpaint", "#ffffff", .45, 0, "coat", 3, "TINT DUST"), ("tintcloth", "#ffffff", .92, 0, "cloth", 4, "TINT CLOTH FLEX"), ("tintplastic", "#ffffff", .5, 0, "plastic", 4, "TINT"),
     ("rubber", "#1c1c1d", .88, 0, "plastic", 5, "DUST"), ("steel", "#b9bbbd", .3, .9, "coat", 4, ""), ("pole", "#6f5c4a", .9, 0, "timber", 1, ""), ("porcelain", "#6a6f73", .25, 0, None, 1, ""), ("yellow", "#d9a514", .5, 0, "coat", 3, "DUST"),
     ("soil", "#4a3626", .98, 0, "soil", 2, ""), ("leaf", "#4d6b2c", .8, 0, "cloth", 3, "FLEX"), ("petal", "#ffffff", .8, 0, None, 1, "TINT FLEX"), ("perfgrey", "#74787b", .5, .3, "perf", 5, ""), ("perfblack", "#1e2022", .5, 0, "perf", 5, ""),
@@ -38,9 +38,10 @@ _M = [
     ("signamber", "#dc9a30", .45, 0, None, 1, "ATLAS", "#f3f0e6"), ("signpaper", "#e6e5e0", .72, 0, None, 1, "ATLAS", "#1f2f57"), ("redpaint", "#9a1e1a", .48, 0, "coat", 3, "DUST"), ("brass", "#a8874a", .36, .85, "bronze", 3, ""), ("hose", "#2c5a3c", .5, 0, "plastic", 8, ""),
     # marks on paving: the fourth number is how much of the grain of the paving shows through (1 = chalk, 0 = inlaid stone), see FRAG_THIN
     ("chalkwhite", "#e8e6de", .95, 0, None, 1., "GLASS CHALK"), ("chalkpink", "#dd8fa3", .95, 0, None, 1., "GLASS CHALK"), ("chalkblue", "#8fb6dc", .95, 0, None, 1., "GLASS CHALK"), ("chalkyellow", "#e6d06c", .95, 0, None, 1., "GLASS CHALK"),
-    ("sprayblue", "#2b62b4", .7, 0, None, .5, "GLASS CHALK"), ("sprayorange", "#d9652c", .7, 0, None, .5, "GLASS CHALK"), ("spraywhite", "#dddcd6", .7, 0, None, .5, "GLASS CHALK"), ("wornblue", "#4f7ba6", .38, 0, None, .3, "GLASS CHALK"), ("inlay", "#37312d", .4, 0, None, 0., "GLASS CHALK"),
+    ("sprayblue", "#2b62b4", .7, 0, None, .5, "GLASS CHALK"), ("sprayorange", "#d9652c", .7, 0, None, .5, "GLASS CHALK"), ("spraywhite", "#dddcd6", .7, 0, None, .5, "GLASS CHALK"), ("wornblue", "#3f5266", .45, 0, None, .55, "GLASS CHALK"), ("inlay", "#37312d", .4, 0, None, 0., "GLASS CHALK"),
     # flower pots and terrace of the theology school
     ("petalorange", "#d8611c", .8, 0, None, 1, "FLEX"), ("petalyellow", "#e2b93a", .8, 0, None, 1, "FLEX"), ("petalpink", "#cc6485", .8, 0, None, 1, "FLEX"), ("petaleye", "#3a2314", .9, 0, None, 1, "FLEX"), ("grasstan", "#8a7455", .9, 0, None, 1, "FLEX"), ("wicker", "#4a2d20", .62, 0, "cloth", 2.2, ""), ("signorange", "#cb431c", .45, 0, None, 1, "ATLAS", "#f3efe4"),
+    ("windscreen", "#141517", 1., 0, None, 1, "GLASS MESH"), ("rustbar", "#402b26", .82, .1, "bronze", 3, "DUST"),
 ]
 NAMES = [m[0] for m in _M]; ID = {n: i for i, n in enumerate(NAMES)}
 ATLAS_IDS = {i for i, m in enumerate(_M) if {"ATLAS", "LINES"} & set(m[6].split())}

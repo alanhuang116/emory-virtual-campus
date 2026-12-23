@@ -1,0 +1,18 @@
+{
+ "x": -62.0188,
+ "y": 2.4659,
+ "z": 32.9971,
+ "yaw": 40,
+ "pitch": -0.06,
+ "on": "grass",
+ "sheet": "start.256.CnSk3evY.webp",
+ "fine": {
+  "avif": "start.1024.avif.uLJy2M3J.bin",
+  "webp": "start.1024.webp.oh0TQElL.bin"
+ },
+ "wide": {
+  "avif": "start.2048.avif.GGcyuX1t.bin",
+  "webp": "start.2048.webp.IJi5KlPy.bin"
+ },
+ "blur": "data:image/webp;base64,UklGRgQBAABXRUJQVlA4IPgAAACQBQCdASogACAAPt1cqE6opKOiMBgIARAbiWYAuwAM0QO/o3PbGZlmXRAoqaUphCJD9ecg6AD+0ce005I6Qkff/bwFYjU/pcpYcUcdu2Ln/9g9z1FIg9RdVzxlzNbxtqkArmKSQaP+TSeW1EnACP7OieSBPGruhHYKvIX4dCPBufB8EzbYlmMFCeQttozcn3dQoml5/rdta0sptmoMxNvpoPjo34HNreHEj/plhWjdGzfzQyB5901UIxp3MbAqJX47/kSnEl3jR+6de/fWSdn8qivabPOszByqsfcwOODQv3AEyeu8FeKaupEofV3WeOR6ghvD/gAAAA=="
+}

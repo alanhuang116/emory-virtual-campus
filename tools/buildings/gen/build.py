@@ -15,7 +15,7 @@ from kit.roofs import offset_ring
 from table import rnd
 
 WHITE = "paint_white"; BRICK = ("brick_red", "brick_brown", "brick_buff", "brick_white")
-HERO = {"way/43318134"}  # middle and far stage with all the depth of the near one, for the few that stand out on a plaza
+HERO = {"way/43318134"}  # middle stage with all the depth of the near one, for the few that stand out on a plaza
 CLEAR = .62  # metres from the ground outside to the lowest glass
 
 
@@ -41,15 +41,23 @@ class Shell:
 
 class Gen:
     def __init__(self, bid, quiet=True):
-        self.id, self.sp, self.quiet = bid, table.spec(bid), quiet; q = self.sp; T = table.table().get(bid, {}); po = q["portico"]; pieces = T.get("pieces"); m = M.masses(bid, q["heading"], fronts=[po] if po and not pieces else (), pieces=pieces); self.m = m
+        self.id, self.sp, self.quiet = bid, table.spec(bid), quiet; q = self.sp; T = table.table().get(bid, {}); po = q["portico"]; pieces = T.get("pieces"); m = M.masses(bid, q["heading"], fronts=[po] if po and not pieces else (), pieces=pieces, shift=T.get("shift"), tallest=T.get("tallest") or (10.5 if q["use"] == "house" and not pieces else None)); self.m = m
+        if q["use"] == "house" and not pieces: self.guess(m["parts"])
         z0 = q["z0"] if q["z0"] is not None else float(np.median(survey.ground_height(*survey.footprint(bid).T)))
         if not m["parts"] or q["use"] != "parking" and not pieces and max(p["z"] + .25 * np.tan(np.radians(p["pitch"])) * min(np.ptp(p["ring"], 0)) for p in m["parts"]) - z0 < 2.3: m["parts"] = self.unseen(m) or m["parts"]
         A = [p["n"] for p in m["parts"]]; self.main = max(m["parts"], key=lambda p: p["n"] * (1.5 if p["kind"] != "flat" or max(A) > 900 else 1)); self.storeys()
-        self.b = b = Building(q["slug"], q["name"] or f"Building {bid}", osm=[bid], origin=m["origin"], angle=m["angle"], datum=0.0, floors=self.floors); b.services = q["kind"].get("services", "campus"); b.thrift = False if bid in HERO else "one" if table.outer(bid) else True; self.S = b.survey; self.k = q["kind"]; self.pads = []; self.walks = []; self.done_doors = []
+        self.b = b = Building(q["slug"], q["name"] or f"Building {bid}", osm=[bid] if "#" not in bid else [], origin=m["origin"], angle=m["angle"], datum=0.0, floors=self.floors); b.services = q["kind"].get("services", "campus"); b.thrift = "far" if bid in HERO else "one" if table.outer(bid) else True; self.S = b.survey; self.k = q["kind"]; self.pads = []; self.walks = []; self.done_doors = []
         self.wmat = q["wall"][-1]["mat"]; self.trim = self.trims(); self.shells = []; self.near = self.neighbours()
 
     # ------------------------------------------------------------ numbers
     def rnd(self, *k): return rnd(self.id, *k)
+
+    def guess(self, parts):
+        """Pieces of a house that the lidar hardly saw (under trees): the roof of the best seen neighbour goes on, no box with a flat top."""
+        for p in parts:
+            if p["cover"] > .4 or len(parts) < 2: continue
+            c = [o for o in parts if o is not p and o["kind"] == "pitched" and o["cover"] > .45]
+            if c: o = max(c, key=lambda o: o["cover"] * min(o["n"], 3 * p["n"])); p.update(kind="pitched", z=o["z"], pitch=min(o["pitch"], 35.0), gables=(), deck=None)
 
     def unseen(self, m):
         """Not in the lidar of 2018: roofs from the facts (read off the photographs of 2024 and 2025)."""
@@ -95,9 +103,14 @@ class Gen:
                 t = np.linspace(.06, .94, 15)[:, None]; Q = r[k] + e[k] * t; hit = [(j, shapely.contains_xy(polys[j], *(Q + o[k] * .3).T).mean()) for j in range(len(parts)) if j != i]; hit = [(j, h) for j, h in hit if h > .1]
                 if not hit: continue
                 j = max(hit, key=lambda h: h[1])[0]; cov = sum(h for _, h in hit)
+                if p["kind"] == "pitched" and k in p["gables"]:  # the top edge of a lean-to: wall and roof end there
+                    up = M.reach(r, p["gables"], Q - o[k] * .02)
+                    if up is not None and up.min() > .93 * up.max() and up.max() > .9 * np.abs((r - r[k]) @ o[k]).max(): p["inner"].append(k); dw[k] = dr[k] = 0.0; continue
+                    if up is not None and parts[j]["kind"] == "flat" and Z[i] <= Z[j] + .25 and M.height(p, Q - o[k] * .02).max() > Z[j] + .4: p["inner"].append(k); dw[k] = dr[k] = 0.0; continue  # half a gable over a flat roof that lies higher than the eave
                 if cov < .8 or Z[i] > Z[j] + .25 and parts[j]["kind"] != "pitched": p["shared"].append((k, j)); continue
-                if Z[i] > Z[j] + .25: p["shared"].append((k, j)); continue
-                D = ovs[j] + .35; rise = 0.0  # into the neighbour, at least behind its wall
+                under = Z[i] > Z[j] + .25 and p["kind"] == "pitched" and k in p["gables"] and M.ridge(p) < M.ridge(parts[j]) + .3  # higher eaves but no higher ridge: it still runs into the neighbour's slope
+                if Z[i] > Z[j] + .25 and not under: p["shared"].append((k, j)); continue
+                D = max(ovs[j] + .35, (Z[i] - Z[j]) / max(np.tan(np.radians(parts[j]["pitch"])), .1) + .25 if under else 0); rise = 0.0  # into the neighbour, at least behind its wall
                 if p["kind"] == "pitched" and k in p["gables"]:  # the ridge runs on until the neighbour's slope is as high
                     s = np.arange(.1, 9, .15); mid = M.reach(r, p["gables"], Q); top = p["z"] + np.tan(np.radians(p["pitch"])) * (mid.max() if mid is not None else 0); c = Q[int(np.argmax(mid))] if mid is not None else Q[7]; X = c + o[k] * s[:, None]; ins = shapely.contains_xy(polys[j], *X.T); H = np.where(ins, M.height(parts[j], X), -1e9); ok = np.flatnonzero(H > top - .03); lim = s[ins].max() if ins.any() else 0; rise = float(s[ok[0]] + .15) if len(ok) else (min(D, lim) if not ins.any() or H.max() < p["z"] else float(s[int(np.argmax(H))]))
                 dw[k] = D; dr[k] = max(D, rise); p["inner"].append(k)
@@ -119,10 +132,14 @@ class Gen:
                 if k: s.white = k[0] + 1; s.wall = np.insert(r, s.white, [[c[0] - a, r[k[0]][1]], [c[0] + a, r[k[0]][1]]], 0)
         b = self.b
         for s in self.shells:
-            gmin = [float(b.ground_along(s.wall[i], s.wall[(i + 1) % len(s.wall)]).min()) - .5 for i in range(len(s.wall))]; soff = s.p["z"] - .13 if not s.flat else s.p["z"] + s.para; s.w = b.walls(s.wall, z1=soff, z0=gmin, mat=q["wall"][0]["mat"], tint=q["wall"][0]["tint"], name=s.name); wl = s.given.get("wall"); self.layers(s.w, wl)
+            gmin = [self.foot(s.wall[i], s.wall[(i + 1) % len(s.wall)]) - .5 for i in range(len(s.wall))]; soff = s.p["z"] - .13 if not s.flat else s.p["z"] + s.para; s.w = b.walls(s.wall, z1=soff, z0=gmin, mat=q["wall"][0]["mat"], tint=q["wall"][0]["tint"], name=s.name); wl = s.given.get("wall"); self.layers(s.w, wl)
             if s.white is not None: s.w[s.white].zone(-99.0, 999.0, po["wall"], 128)
             if s.given.get("gable"): s.w.zone(s.p["z"] - .13, 999.0, s.given["gable"], 128)
             for f in s.w: self.look(s, f)
+
+    def foot(self, a, e):
+        """Lowest ground along a wall and half a metre in front of it."""
+        d = (e - a) / max(np.hypot(*(e - a)), 1e-9); o = np.array([d[1], -d[0]]) * .5; return float(min(self.b.ground_along(a, e).min(), self.b.ground_along(a + o, e + o).min()))
 
     def shell(self, name): return next(s for s in self.shells if s.name == name)
 
@@ -281,10 +298,10 @@ class Gen:
         with f.on(u, z) as p:
             if n == 0:
                 p.extrude([(-w / 2, -dp), (w / 2, -dp), (w / 2, 0), (-w / 2, 0)], -.6, 0, mat, cap_mat=top, collide=True)
-                if h > .03: self.apron(f, u, w, z, dp)
             else:
                 ch = dict(w=.28, h=.06, mat=mat if mat in BRICK else "step_concrete", cap=.06) if n >= 3 else None; p.steps(w, n, h, .32, top if top != "paver_brick" else "brick_red", landing=dp, cheeks=ch, side_mat=mat, below=.7)
                 if n >= 3: [p.handrail([(s * (w / 2 - .06), -.25, 0), (s * (w / 2 - .06), -dp, 0), (s * (w / 2 - .06), -o, -(n - 1) * h)], end=.28, rails=1 if house else 2, post=1.6) for s in (-1, 1)]
+        if n == 0 and h > .03: self.apron(f, u, w, z, dp)
         self.pad(f, u - w / 2 - .3, u + w / 2 + .3, o + .05); self.reserve(f, u - w / 2 - .15, u + w / 2 + .15, -99, z + .05); rec.update(out=o + .15, wide=w, n=n); self.walks.append(dict(f=f, u=u, out=o + .1, w=min(w, 1.5 if house else 2.4 if main else 1.5), z=z - n * h, main=main, house=house))
         cov = d.get("cover") or ("porch" if house and main else "canopy" if main else "none"); hd = z + op.h + .28
         if n and main and not house and z - n * h < z - .1: self.ramp(rec, w, dp, n * h)
@@ -622,10 +639,10 @@ class Gen:
         for s in self.shells:
             p = s.p; g = s.given
             if s.flat:
-                fm = g.get("mat") or ((q["roof"] or {}).get("mat") if (q["roof"] or {}).get("kind") == "flat" else None) or "roof_membrane"; m, t = s.w[0]._mat_at(p["z"], 0); b.flat_roof(s.wall, p["z"], fm, parapet=s.para, thick=.25, wall_mat=m, tint=t if s.para else None, coping_mat=g.get("coping") or (WHITE if house else "aluminium" if self.rnd("cop") < .45 else self.trim["stone"])); self.units(s); continue
+                fm = g.get("mat") or ((q["roof"] or {}).get("mat") if (q["roof"] or {}).get("kind") == "flat" else None) or ("roof_gravel" if house else "roof_membrane"); m, t = s.w[0]._mat_at(p["z"], 0); b.flat_roof(s.wall, p["z"], fm, parapet=s.para, thick=.25, wall_mat=m, tint=t if s.para else None, coping_mat=g.get("coping") or (WHITE if house else "aluminium" if self.rnd("cop") < .45 else self.trim["stone"])); self.units(s); continue
             st = [stage(pitch=p["pitch"], to=p["deck"])] if p["deck"] else [stage(pitch=p["pitch"])]; z = p["z"]
             if g.get("ledge"): st = [stage(run=g["ledge"], rise=.07)] + st; z = z - .07
-            ring = s.ring; r = s.r = b.roof(ring, z=z, stages=st, gables=[k for k in p["gables"]], mat=rm, tint=rt, deck="roof_membrane" if p["deck"] else None, name=s.name); em = WHITE if house or self.rnd("soffit") < .5 else "wood_soffit" if rm == "roof_tile" else "paint_cream"; n = len(ring)
+            ring = s.ring; r = s.r = b.roof(ring, z=z, stages=st, gables=[k for k in p["gables"]], mat=rm, tint=rt, deck=(rm if p["gables"] and (house or s.poly.area < 400) else "roof_membrane") if p["deck"] else None, name=s.name); em = WHITE if house or self.rnd("soffit") < .5 else "wood_soffit" if rm == "roof_tile" else "paint_cream"; n = len(ring)
             outer = [k for k in range(n) if k not in p["gables"] and k not in p["inner"]]; gm = q["gutter"] if q["gutter"] in MATERIAL_NAMES else WHITE if house else "copper_brown" if rm == "roof_tile" else "aluminium"; gut = bool(outer) and not g.get("ledge")
             r.eaves(s.w, slope=False, mat=em, drop=.13, far_mat=gm if gut else None)
             if gut: r.gutter(P.gutter(.11, .11), gm, edges=outer)
@@ -662,7 +679,7 @@ class Gen:
 
     def units(self, s):
         """Machines on a flat roof where the lidar saw something."""
-        if s.poly.area < 60: return
+        if s.poly.area < 60 or self.sp["line"].get("units") is False: return
         inner = s.poly.buffer(-.9)
         if inner.is_empty: return
         z = s.p["z"]; H = lambda x, y: z if inner.contains(shapely.Point(x, y)) else np.nan; B = [u for u in self.S.bumps(H, min_h=.55, cell=.7, min_n=5) if .5 < u["w"] < 16 and .5 < u["d"] < 16 and self.machine(u, z)] if self.m["source"] and self.sp["use"] != "house" else []
@@ -676,7 +693,9 @@ class Gen:
                 with self.b.at(u["x"], u["y"], z) as p: p.exhaust_fan(min(w, d) * .4, h)
             else:
                 with self.b.at(u["x"], u["y"], z, rot=0 if w >= d else 90) as p: p.equipment(max(w, d), min(w, d), h)
-        if s.p is self.main and s.poly.area > 180 and self.sp["use"] != "house": c = inner.representative_point(); self.b.at(c.x + 1.5, c.y, z).__enter__().roof_hatch() if not B else None
+        if s.p is self.main and s.poly.area > 180 and self.sp["use"] != "house" and not B:
+            c = inner.representative_point()
+            with self.b.at(c.x + 1.5, c.y, z) as p: p.roof_hatch()
 
     def machine(self, u, z):
         """Is a cluster of lidar points on a roof a machine and not the crown of a tree above it? Machines have a flat top and mostly the class of the roof."""
@@ -744,7 +763,11 @@ class Gen:
             left = min(float(f.a @ f.dir) for f in F)
             for f in F:
                 a, c = [left + v - float(f.a @ f.dir) for v in (g["from"], g["to"])]; a, c = max(a, .3), min(c, f.L - .3); z0, z1 = max(g["z"][0], float(f.gr[self.over(f, a, c)].max()) + .05), min(g["z"][1], f.top - .2)
-                if c - a < 1.5 or z1 - z0 < 1.2 or not self.free(f, a, c, z0, z1) or not self.open(f, a, c, z0): continue
+                for o in f.ops:  # beside a door that lies in a niche
+                    e = o["op"].cell(0)
+                    if e is None or o["v"] + e[3] < z0 or o["v"] + e[2] > z1: continue
+                    m = o["u"]; lo, hi = m + min(e[0], -e[1]), m + max(e[1], -e[0]); a, c = (a, min(c, lo - .12)) if m > (a + c) / 2 else (max(a, hi + .12), c)
+                if c - a < 1.1 or z1 - z0 < 1.2 or not self.free(f, a, c, z0, z1) or not self.open(f, a, c, z0): continue
                 sx, sz = g.get("grid", [1.5, 2.0]); f.put(Curtain(c - a, z1 - z0, cols=max(1, round((c - a) / sx)), rows=max(1, round((z1 - z0) / sz)), mat=self.trim["frame"] if self.trim["frame"] != WHITE else "aluminium"), (a + c) / 2, z0); self.reserve(f, a, c, z0, z1)
 
     # ------------------------------------------------------------ the whole thing

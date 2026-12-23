@@ -20,7 +20,7 @@ def data(): return {w["id"]: w for w in pickle.load(open(os.path.join(ROOT, ".ca
 def _drawn():
     sys.path.insert(0, os.path.join(ROOT, "tools", "ground"))
     from cut import Ground
-    return Ground()
+    return Ground(stage=os.environ.get("BRIDGES_STAGE") == "1")
 
 
 def stand(b):
@@ -150,6 +150,7 @@ class Bridge:
             S = np.r_[np.linspace(-r0, a, n(-r0, a) + 1), mid(l)[1:-1], np.linspace(self.L - c, self.L + r1, n(-r1, c) + 1)] if l == 0 else np.unique(np.r_[-r0, 0, ramp, a, mid(l)[1:-1], self.L - c, self.L - ramp, self.L, self.L + r1])
             for i, (o0, o1, mat, tint, dz) in enumerate(bands):
                 P = height(S, o0, o1, dz if l < 2 else 0, max(1, int(round(o1 - o0))) if l == 0 else 1); self.b.grid(P, mat, tint=tint, lod=(l,))
+                if i in (0, len(bands) - 1): self.__dict__.setdefault('sides', {})[l, i > 0] = S, P[:, -1 if i else 0]                  # the two outer edges, for a skirt where they are free
                 if l < 2: self.b.grid(np.stack([P[0] - [0, 0, .08], P[0]], 0), mat, tint=tint, lod=(l,)); self.b.grid(np.stack([P[-1], P[-1] - [0, 0, .08]], 0), mat, tint=tint, lod=(l,))   # the edges of the paving at both ends
                 if l < 2 and i and bands[i - 1][4] is not dz and bands[i - 1][4] != dz:   # the face of the kerb
                     A, B = (height(S, o0, o0 + 1e-3, v, 1)[:, 0] for v in (bands[i - 1][4], dz)); d = B[:, 2] - A[:, 2]; k = np.flatnonzero(np.abs(d) > 1e-4); k = np.arange(max(k[0] - 1, 0), min(k[-1] + 2, len(S))); left = d[len(d) // 2] > 0; G = np.stack([A[k], B[k]] if left else [B[k], A[k]], 1); self.b.grid(G, "step_concrete", flip=not left, lod=(l,))

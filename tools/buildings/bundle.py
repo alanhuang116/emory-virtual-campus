@@ -14,6 +14,7 @@ SLUG.points.json (local frame of the building, metres; pixels of the original pi
  "photos": {"Asa_Griggs": {"mode": "level", "obs": {"eave L": [102, 406], "corner L": [154.5, 797]}}}
 }
 mode: "" normal photograph, "level" verticals are parallel (perspective corrected), "shift" cropped, "stretch" may follow level or shift ("level stretch"),
+"eye": [10.6, 0.15] beside "mode" says how high the camera stood (ground + 1.6 m) and how sure that is: worth a lot when a wall is seen straight on.
 "lens" also finds the barrel distortion of a compact camera or an old wide-angle lens (needs points near the edges of the picture).
 A photograph needs at least 4, better 6 or more points; at least 3 of them known or seen in other photographs too. Aim for pictures from different
 sides: depth comes from the difference between them. Repeats and symmetry are worth more than extra points."""
@@ -58,7 +59,7 @@ def run(slug, show=None, quiet=False):
         if o.get("off"): continue
         f = find(name); h, w = cv2.imread(f).shape[:2]; m = o.get("mode", ""); miss = [k for k in o["obs"] if k not in S.row]
         if miss: print("  not in points:", miss)
-        k = [k for k in o["obs"] if k in S.row]; ph.append(dict(f=f, w=w, h=h, m=m, keys=k, ix=np.array([S.row[q] for q in k]), q=np.array([o["obs"][q] for q in k], float), fov=o.get("fov"), cam=None))
+        k = [k for k in o["obs"] if k in S.row]; ph.append(dict(f=f, w=w, h=h, m=m, keys=k, ix=np.array([S.row[q] for q in k]), q=np.array([o["obs"][q] for q in k], float), fov=o.get("fov"), eye=o.get("eye"), cam=None))
     # first cameras from what is known, then points from the cameras, until everything has a start value
     for _ in range(6):
         X = S.at(V)
@@ -80,18 +81,18 @@ def run(slug, show=None, quiet=False):
         c = p["cam"]; m = p["m"]; p["v"] = np.array([c.x, c.y, c.h, c.head, c.pitch, c.roll, c.fov, c.cx, c.cy, c.asp, 0.0]); p["on"] = np.flatnonzero([1, 1, 1, 1, "level" not in m, "level" not in m, not p["fov"], "shift" in m or "level" in m, "shift" in m or "level" in m, "stretch" in m, "lens" in m]); p["at"] = at0; at0 += len(p["on"])
     full = lambda x: {**V, **dict(zip(names, x[:n0].tolist()))}
     def cam(p, x): q = p["v"].copy(); q[p["on"]] += x[p["at"]:p["at"] + len(p["on"])] * SC[p["on"]]; return Camera(*q[:7], p["w"], p["h"], *q[7:])
-    prior = lambda p, c: np.array([c.cx * 40, c.cy * (4 if "level" in p["m"] else 40), c.roll * .3, (c.asp - 1) * 20, c.k1 * 10])
+    prior = lambda p, c: np.array([c.cx * 40, c.cy * (4 if "level" in p["m"] else 40), c.roll * .3, (c.asp - 1) * 20, c.k1 * 10, (c.h - p["eye"][0]) / p["eye"][1] if p["eye"] else 0.0])
     def one(p, c, X): ok = np.isfinite(X[p["ix"]]).all(1); e = np.zeros((len(ok), 2)); e[ok] = np.nan_to_num(c.project(to_campus(fr, X[p["ix"]][ok]))[0], nan=1e4) - p["q"][ok]; return e / (p["w"] / 1500)
     def res(x): X = S.at(full(x)); return np.concatenate([np.r_[one(p, c, X).ravel(), prior(p, c)] for p in ph for c in [cam(p, x)]] + ([x[dix] / dsg] if drift else []))
     def jac(x):
-        X = S.at(full(x)); J = np.zeros((sum(2 * len(p["ix"]) + 5 for p in ph) + len(drift), len(x))); h = 1e-4; D = []
+        X = S.at(full(x)); J = np.zeros((sum(2 * len(p["ix"]) + 6 for p in ph) + len(drift), len(x))); h = 1e-4; D = []
         for i in range(n0): x2 = x.copy(); x2[i] += h; D.append((S.at(full(x2)) - X) / h)
         D = np.nan_to_num(np.array(D)); r = 0  # unknowns x points x 3
         for p in ph:
             c = cam(p, x); m = 2 * len(p["ix"]); e = one(p, c, X).ravel()
             G = np.stack([(one(p, c, X + np.eye(3)[k] * 1e-3).ravel() - e) / 1e-3 for k in range(3)], 1).reshape(-1, 2, 3); J[r:r + m, :n0] = np.einsum("qak,iqk->qai", G, D[:, p["ix"]]).reshape(m, n0)
-            for j in range(len(p["on"])): x2 = x.copy(); x2[p["at"] + j] += 1e-5; c2 = cam(p, x2); J[r:r + m, p["at"] + j] = (one(p, c2, X).ravel() - e) / 1e-5; J[r + m:r + m + 5, p["at"] + j] = (prior(p, c2) - prior(p, c)) / 1e-5
-            r += m + 5
+            for j in range(len(p["on"])): x2 = x.copy(); x2[p["at"] + j] += 1e-5; c2 = cam(p, x2); J[r:r + m, p["at"] + j] = (one(p, c2, X).ravel() - e) / 1e-5; J[r + m:r + m + 6, p["at"] + j] = (prior(p, c2) - prior(p, c)) / 1e-5
+            r += m + 6
         for k, i in enumerate(dix): J[r + k, i] = 1 / dsg[k]
         return J
     x = np.r_[[V[k] for k in names], np.zeros(at0 - n0)]; s = None

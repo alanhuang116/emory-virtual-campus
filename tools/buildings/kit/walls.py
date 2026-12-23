@@ -38,9 +38,9 @@ class Facade:
         self.uv0 = run.uv0; self.uvk = run.uvk; self.ops = []; self._zones = []; self.outline = None; self.lines = []; self.marks = []; self.skip = False; self.z0 = self.z1 = 0.0; self.ease = [None, None]  # ease: neighbours with which the start and end corner is rounded off
 
     # ------------------------------------------------------------ placing things
-    def on(self, u=0.0, z=0.0, y=0.0):
+    def on(self, u=0.0, z=0.0, y=0.0, lod=None):
         """`with f.on() as p:` work on the wall: x = u to the right, y into the wall, z = height above datum."""
-        o = self.a + self.dir * u - self.out * y; return self.b.at(o[0], o[1], z, rot=self.rot, uv=(self.u0 + u, z))
+        o = self.a + self.dir * u - self.out * y; return self.b.at(o[0], o[1], z, rot=self.rot, uv=(self.u0 + u, z), lod=lod)
 
     def point(self, u, out=0.0): """Plan position of u on this wall, `out` metres in front of it."""; return self.a + self.dir * u + self.out * out
     def u_of(self, x, y): """Position along this wall of a plan point."""; return float((np.array([x, y]) - self.a) @ self.dir)
@@ -81,7 +81,7 @@ class Facade:
         S = self.run.sides; n = len(S); P = []; p, q = S[(self.i - 1) % n], S[(self.i + 1) % n]
         P += [p.point(p.L - wrap[0]), p.point(p.L - wrap[0], out), self.corner(0, out)] if wrap[0] else [self.point(u0), self.point(u0, out)]
         P += [self.corner(1, out), q.point(wrap[1], out), q.point(wrap[1])] if wrap[1] else [self.point(u1, out), self.point(u1)]
-        w = Walls(self.b, P, z1, z0, mat or self.run.mat, closed=False, shadow=False, collide=out > .2 if collide is None else collide, lod=ALL if out > .2 else MID, name=name or f"{self.run.name}-pier{len(self.b._walls)}", tint=self.run.tint if tint is None else tint); w.front_side = w.sides[2 if wrap[0] else 1]
+        w = Walls(self.b, P, z1, z0, mat or self.run.mat, closed=False, shadow=False, collide=out > .2 if collide is None else collide, lod=ALL if out > .2 else MID, name=name or f"{self.run.name}-pier{len(self.b._walls)}", tint=self.run.tint if tint is None else tint, thrift=self.run.thrift); w.front_side = w.sides[2 if wrap[0] else 1]
         if top:
             back = ([self.e] if wrap[1] else []) + ([self.a] if wrap[0] else []); ring = np.array(P + back)
             for l in w.levels: self.b.poly(np.c_[ring, np.full(len(ring), z1)], mat or self.run.mat, lod=(l,))
@@ -90,8 +90,14 @@ class Facade:
     def recess(self, op, u, v, *, margin=.12, mat=None, name=None):
         """Cut a deep recess with `op` (a Void or any Opening without filling; its depth says how deep) and return the wall at its back as a new Facade,
         so that doors, windows and mouldings can be set there. The middle of the recess is at u = back.L / 2; heights stay heights above the datum."""
-        self.put(op, u, v); x0, x1, z0, z1 = op.bounds(); q = [self.point(u + x0 - margin, -op.depth), self.point(u + x1 + margin, -op.depth)]
-        return Walls(self.b, q, v + z1 + margin, v + z0 - margin, mat or self.run.mat, closed=False, name=name or f"{self.run.name}-recess{len(self.b._walls)}", shadow=False, tint=self.run.tint, collide=op.passage)[0]
+        self.put(op, u, v); self.ops[-1]["blind"] = op.depth <= .8; x0, x1, z0, z1 = op.bounds(); q = [self.point(u + x0 - margin, -op.depth), self.point(u + x1 + margin, -op.depth)]
+        w = Walls(self.b, q, v + z1 + margin, v + z0 - margin, mat or self.run.mat, closed=False, name=name or f"{self.run.name}-recess{len(self.b._walls)}", shadow=False, tint=self.run.tint, collide=op.passage, thrift=self.run.thrift)
+        if op.depth <= .8: w.sunk = op.depth + (self.run.sunk or 0.0)
+        if op.passage and op.depth >= .5 and self.run.collide:      # floor and cheeks of an open passage carry too
+            with self.on(u, v) as p:
+                D = op.depth; p.collide_quad((x0, 0, z0), (x1, 0, z0), (x1, D, z0), (x0, D, z0))
+                for x in (x0, x1): p.collide_quad((x, 0, z0), (x, D, z0), (x, D, z1), (x, 0, z1))
+        return w[0]
 
     def zone(self, z0, z1, mat, tint=None):
         """Another material between two heights (base course, frieze...). Later zones win."""
@@ -139,11 +145,15 @@ class Facade:
             A, B = q - g.dir * r, q + self.dir * r; N = np.array([[*g.out, 0], [*self.out, 0], [*self.out, 0], [*g.out, 0]])
             with self.b.at(uv=(self.uv0 + [self.u0, 0]) * self.uvk) as p: p.emit([(*A, a), (*B, a), (*B, c), (*A, c)], [[0, 1, 2], [0, 2, 3]], N, np.array([(-r * .7, a), (r * .7, a), (r * .7, c), (-r * .7, c)]) * self.uvk, mat, tint, lod=FINE)
 
+    def cheap(self, l):
+        """Is this wall a closed face with painted openings at level l? thrift=True: in the middle and far stage, "far": in the far one only."""
+        t = self.run.thrift or getattr(self.b, "thrift", False); return bool(l and t and (t != "far" or l == 2))
+
     def surface(self, l, only=None, soft=False):
         """Cells of the wall at level l: yields (points (u, z), triangles, material, tint). soft: leave room for eased corners and arrises."""
         ops = []
         for o in self.ops:
-            if only is not None and not only(o["op"]) or l and o["op"].paintable and getattr(self.b, "thrift", False): continue
+            if only is not None and not only(o["op"]) or self.cheap(l) and (o["op"].paintable or o.get("blind") and (l == 2 or self.b.thrift)): continue
             c = o["op"].cell(l)
             if c is not None:
                 e = o.get("arris", 0.0) if soft else 0.0; c = (c[0] - e, c[1] + e, c[2] - (e if o["op"].foot_edge else 0), c[3] + (e if o["op"].flat_head else 0))
@@ -181,7 +191,7 @@ class Facade:
     def build(self, l):
         b = self.b
         if self.skip: return
-        if l and getattr(b, "thrift", False): return self._thrifty(l)
+        if l == 2 and self.cheap(2) or l and getattr(b, "thrift", False) not in (False, None, "far"): return self._thrifty(l)
         _LABEL.append(f"wall surface '{self.run.name.split('-')[0]}'")
         if l == 0: self._arrises(); self._corner_strip() if self.ease[0] is not None else None
         with self.on() as p:
@@ -190,34 +200,37 @@ class Facade:
                 for P, T, mat, tint in self.surface(l): p.emit(np.c_[P[:, 0], np.full(len(P), self.run.thick), P[:, 1]], T[:, ::-1], np.broadcast_to([0, 1.0, 0], (len(P), 3)), P * [-1, 1], self.run.inner, tint, lod=(l,))
             for o in self.ops:
                 if WHERE is not None: _LABEL[-1] = f"{type(o['op']).__name__} {o['op'].w:g} x {o['op'].h:g} in '{self.run.name.split('-')[0]}'"
-                m, t = self._mat_at(o["v"] + .5 * o["op"].h, l); part = o["op"].part(m, t if t is not None else 128, flat=self._high(o), arris=o.get("arris", 0.0))
+                m, t = self._mat_at(o["v"] + .5 * o["op"].h, l); t = 128 if t is None else t; part = o["op"].painted(m, t, l) if l and self.run.thrift and (self.run.thrift != "far" or l == 2) and o["op"].paintable else o["op"].part(m, t, flat=self._high(o), arris=o.get("arris", 0.0))
                 p.put(part, o["u"], 0, o["v"], mirror=o["mirror"], room=o["room"], use=o["use"], floor=o["floor"], tint=o["tint"], lod=(l,), col=l == self.run.levels[0], marks=l == self.run.levels[0])
         _LABEL.pop()
 
 
     def _thrifty(self, l):
         """Middle and far stage of a thrifty building: closed walls (once, for both), windows and doors as flat pictures on them (for each its own; with thrift="one" the same)."""
-        b = self.b; one = b.thrift == "one"
+        b = self.b; one = b.thrift == "one"; back = self.run.sunk  # back: depth of the shallow recess this wall is the back of; it is left out, its openings move forward
         if one and l == 1: return
         with self.on() as p:
-            if l == 2:
+            if l == 2 and back is None:
                 for P, T, mat, tint in self.surface(2):
                     p.emit(np.c_[P[:, 0], np.zeros(len(P)), P[:, 1]], T, np.broadcast_to([0, -1.0, 0], (len(P), 3)), P, mat, tint, lod=(2,))
                     if self.run.thick and self.run.inner: p.emit(np.c_[P[:, 0], np.full(len(P), self.run.thick), P[:, 1]], T[:, ::-1], np.broadcast_to([0, 1.0, 0], (len(P), 3)), P * [-1, 1], self.run.inner, tint, lod=(2,))
             for o in self.ops:
-                m, t = self._mat_at(o["v"] + .5 * o["op"].h, l); t = 128 if t is None else t; kw = dict(mirror=o["mirror"], room=o["room"], use=o["use"], floor=o["floor"], tint=o["tint"], lod=(l,), col=False, marks=False)
+                if o.get("blind"): continue
+                m, t = self._mat_at(o["v"] + .5 * o["op"].h, l); t = 128 if t is None else t; y = -(back or 0.0); kw = dict(mirror=o["mirror"], room=o["room"], use=o["use"], floor=o["floor"], tint=o["tint"], lod=(l,), col=False, marks=False)
+                if l == 2 and not o["op"].lod2: continue
                 if o["op"].paintable:
-                    keep, b.geo[l] = b.geo[l], b.exact[l]
-                    try: p.put(o["op"].painted(m, t, 3 if one else l), o["u"], 0, o["v"], **kw)
+                    keep = b.geo[l]
+                    if b.thrift: b.geo[l] = b.exact[l]
+                    try: p.put(o["op"].painted(m, t, 3 if one else l), o["u"], y, o["v"], **kw)
                     finally: b.geo[l] = keep
-                elif l == 2: p.put(o["op"].part(m, t, flat=True), o["u"], 0, o["v"], **kw)
+                elif l == 2 and back is None: p.put(o["op"].part(m, t, flat=True), o["u"], 0, o["v"], **kw)
 
 
 class Walls:
     """A run of walls along a plan path, counter-clockwise round the building. Made by b.walls()."""
 
-    def __init__(self, b, path, z1, z0=None, mat="marble_white", *, closed=True, name=None, tint=None, thick=0.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL, uv0=(0, 0), uvk=(1, 1)):
-        self.uv0 = np.asarray(uv0, float); self.uvk = np.asarray(uvk, float); pts = np.asarray(path, float); pts = pts[:-1] if closed and np.linalg.norm(pts[0] - pts[-1]) < 1e-6 else pts
+    def __init__(self, b, path, z1, z0=None, mat="marble_white", *, closed=True, name=None, tint=None, thick=0.0, inner=None, shadow=True, collide=True, below=.45, lod=ALL, uv0=(0, 0), uvk=(1, 1), thrift=False):
+        self.thrift = thrift; self.sunk = None; self.uv0 = np.asarray(uv0, float); self.uvk = np.asarray(uvk, float); pts = np.asarray(path, float); pts = pts[:-1] if closed and np.linalg.norm(pts[0] - pts[-1]) < 1e-6 else pts
         if closed and (np.roll(pts[:, 1], -1) * pts[:, 0] - np.roll(pts[:, 0], -1) * pts[:, 1]).sum() < 0: raise ValueError(f"walls '{name}': go round the building counter-clockwise")
         self.b, self.pts, self.closed, self.mat, self.tint, self.thick, self.inner, self.shadow, self.collide, self.levels = b, pts, closed, mat, tint, thick, inner, shadow, collide, lod
         self.name = name or f"walls{len(b._walls)}"; self._zones = []; self.lines = []; self._bands = []; m = len(pts) if closed else len(pts) - 1; u = 0.0; self.sides = []

@@ -1,4 +1,5 @@
 // Plants on the empty stage.  ?show=row (every tree model beside a 1.8 m figure) | one&id=oak_open_l | shrubs | grove | avenue | photo (marble wall and lawn as in the summer photos of the Quadrangle)
+// ?show=grid&gap=110 (all of them so far apart that none shades another)
 //   &lod=0|1|2 forces a detail level   &season=spring|summer|autumn|winter  &hour= &weather= &wind=0..1   &from=0&n=8 part of the row
 import { createStage, num, params } from './stage.ts';
 import * as THREE from 'three';
@@ -20,6 +21,7 @@ let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return see
 const put = (id: string, x: number, z: number, o: Partial<Plant> = {}): Plant => ({ x, y: 0, z, model: kit.modelIndex(id), yaw: rnd() * 6.28, sx: 1, sy: 1, leaf: 1, crowd: 0, seed: rnd(), ...o });
 const trees = kit.models.filter((m) => m.kind === 'tree'), shrubs = kit.models.filter((m) => m.kind !== 'tree');
 if (show === 'row') { let x = 0; const list = trees.slice(num('from', 0), num('from', 0) + num('n', 8)), P: Plant[] = []; for (const m of list) { x += m.R + 0.8; P.push(put(m.id, x, 0)); figure(x + m.R * 0.6, 3); x += m.R + 0.8; } for (const p of P) p.x -= x / 2; S.scene.traverse((o) => { if ((o as THREE.Mesh).geometry instanceof THREE.CapsuleGeometry) o.position.x -= x / 2; }); v.field.add(P); }
+else if (show === 'grid') { const gap = num('gap', 110), P = trees.map((m, i) => put(m.id, ((i % 6) - 2.5) * gap, (Math.floor(i / 6) - 2.5) * gap)); v.field.add(P); }
 else if (show === 'one') { v.field.add([put(params.get('id') ?? 'oak_open_l', 0, 0, { yaw: num('yaw', 0), seed: num('seed', 0.37) })]); figure(2.5, 2); }
 else if (show === 'shrubs') { let x = -shrubs.length * 1.4; for (const m of shrubs) { v.field.add([put(m.id, x, 0, { yaw: 0 })]); x += 2.8; } figure(0, 1.6); }
 else if (show === 'grove') { const P: Plant[] = []; for (let i = 0; i < 420; i++) { const a = i * 2.39996, r = 5.2 * Math.sqrt(i + 0.8), big = trees.filter((m) => m.id.includes('forest')), m = rnd() < 0.24 ? 'understory' : big[Math.floor(rnd() * big.length)].id; P.push(put(m, Math.cos(a) * r + rnd() * 2, Math.sin(a) * r + rnd() * 2, { sx: 0.85 + rnd() * 0.3, sy: 0.85 + rnd() * 0.3, crowd: 0.9 })); } v.field.add(P); figure(2, 5); }

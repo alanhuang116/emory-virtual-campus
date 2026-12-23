@@ -1,12 +1,14 @@
 """Bake every prop model (furniture, vehicles, statues) into one library: public/assets/props/lib.bin.gz.
 
     python -I -X utf8 tools/props/build_lib.py [name ...]      names = rebuild only these, take the rest from the cache in .cache/props/baked
+With --dry the files go to .cache/props/dry (look at them with tools/shot.mjs --swap lib.bin.gz=.cache/props/dry/lib.bin.gz,lib_mid.bin.gz=…,lib_fine.bin.gz=…,places.bin.gz=…) and the list of things is props_dry.json.
 
 File: uint32 length of a JSON header, the header, then the vertex planes. All levels of all types are cut into pieces of 16 quads (64 corners);
 the runtime draws pieces as instances and reads the corners from a texture (see src/world/props/library.ts).
-lib.bin.gz holds the coarse levels of everything and what one sees where a visit begins; the other pieces are in lib_late.bin.gz (uint32 unique corners, uint32 corners, uint32 build number, planes)
-and are fetched when the visitor already walks.  Both files carry the same build number: somebody may come while a new version is being put in place."""
-import hashlib, inspect, json, os, pickle, struct, sys, time
+Three files, one after the other in the texture: lib.bin.gz holds the coarse levels of everything and what one sees where a visit begins; lib_mid.bin.gz the next finer models, fetched when the visitor
+already walks; lib_fine.bin.gz the closest ones, never fetched on small devices (both: uint32 unique corners, uint32 corners, uint32 build number, planes).
+All carry the same build number: somebody may come while a new version is being put in place."""
+import glob, hashlib, inspect, json, os, pickle, struct, sys, time, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import kit, materials as MT
@@ -88,10 +90,15 @@ def thin(V, M, q):
 
 
 def gz(raw):
-    """gzip, with the patient compressor when it is there (pip install --target .cache/tools/zopfli zopfli): 5 % smaller."""
-    import zlib; c = zlib.compressobj(9, zlib.DEFLATED, 31, 8, zlib.Z_FILTERED); b = c.compress(raw) + c.flush()
-    try: sys.path.insert(0, os.path.join(ROOT, ".cache", "tools", "zopfli")); import zopfli.gzip; z = zopfli.gzip.compress(raw, numiterations=5); return min(b, z, key=len)
+    """gzip, with the patient compressor when it is there (pip install --target .cache/tools/zopfli zopfli): 5 % smaller. It takes most of the time of a build, so what it made is kept."""
+    p = os.path.join(BAKED, "gz_" + hashlib.md5(raw).hexdigest())
+    if os.path.exists(p): return open(p, "rb").read()
+    c = zlib.compressobj(9, zlib.DEFLATED, 31, 8, zlib.Z_FILTERED); b = c.compress(raw) + c.flush()
+    try: sys.path.insert(0, os.path.join(ROOT, ".cache", "tools", "zopfli")); import zopfli.gzip
     except ImportError: return b
+    b = min(b, zopfli.gzip.compress(raw, numiterations=5), key=len); open(p, "wb").write(b)
+    for f in sorted(glob.glob(os.path.join(BAKED, "gz_*")), key=os.path.getmtime)[:-9]: os.remove(f)
+    return b
 
 
 def planes(V):
@@ -104,41 +111,45 @@ def planes(V):
 
 
 START = (-60., -30.)                                                                  # campus metres; where a visit begins
-def first(name, q, d, corners, at):
-    """Is this level needed before the walk can begin? Coarse levels are; a fine one if some thing of its kind stands so near the start that it shows."""
-    if q >= 2 or q == len(d) - 1 or q == 1 and corners < 700: return True
-    r = at.get(name, ()); lo = d[q - 1] if q else 0.; return any(lo - 14 < v < d[q] * 1.45 + 14 for v in r)
+def which(name, q, d, corners, quads, at):
+    """The file of a level. 0: needed before the walk can begin, as coarse levels are, and a fine one if some thing of its kind stands so near the start that it shows. 1: second finest levels, and finest ones that are small. 2: the rest."""
+    if q >= 2 or q == len(d) - 1 or q == 1 and corners < 700: return 0
+    r = at.get(name, ()); lo = d[q - 1] if q else 0.; return 0 if any(lo - 14 < v < d[q] * 1.45 + 14 for v in r) else 1 if q or quads <= 10 * PIECE else 2
 
 
-def main(only):
+def main(only, dry=False):
+    out = os.path.join(ROOT, ".cache", "props", "dry") if dry else OUT; os.makedirs(out, exist_ok=True)
     os.makedirs(BAKED, exist_ok=True); t0 = time.time(); import furniture; reg = dict(furniture.REG)
-    for mod in ("small", "daily", "cycle", "art", "statues", "vehicles", "shuttle"):
+    for mod in ("small", "daily", "village", "cycle", "art", "statues", "vehicles", "shuttle", "halls"):
         try: reg.update(__import__(mod).REG)
         except ImportError as e: print("without", mod, e)
-    kv = hashlib.md5((inspect.getsource(kit) + inspect.getsource(MT) + inspect.getsource(bake) + inspect.getsource(shade_quad) + inspect.getsource(shade_ring) + inspect.getsource(beam_quad) + inspect.getsource(contact) + open(os.path.join(ROOT, ".cache", "props", "atlas.json")).read()).encode()).hexdigest(); allq = [[], []]; types = []; pieces = 0; stat = []; f = os.path.join(ROOT, "data", "geo", "props.json"); at = {}
+    kv = hashlib.md5((inspect.getsource(kit) + inspect.getsource(MT) + inspect.getsource(bake) + inspect.getsource(shade_quad) + inspect.getsource(shade_ring) + inspect.getsource(beam_quad) + inspect.getsource(contact) + open(os.path.join(ROOT, ".cache", "props", "atlas.json")).read()).encode()).hexdigest(); allq = [[], [], []]; types = []; pieces = 0; stat = []; f = os.path.join(ROOT, *((".cache", "props", "props_dry.json") if dry else ("data", "geo", "props.json"))); at = {}
     for p in json.load(open(f, encoding="utf8")) if os.path.exists(f) else []: at.setdefault(p["type"], []).append(np.hypot(p["x"] - START[0], p["y"] - START[1]) / max(1., (p.get("scale") or [1, 1])[1]))
     for name, d in reg.items():
-        fsrc = d.get("version") or inspect.getsource(sys.modules[d["fn"].__module__]); key = hashlib.md5((kv + fsrc + repr({k: v for k, v in d.items() if k != "fn"})).encode()).hexdigest(); p = os.path.join(BAKED, name + ".pkl"); lv = None
+        fsrc = d.get("version") or inspect.getsource(sys.modules[d["fn"].__module__]); key = hashlib.md5((kv + fsrc + repr({k: v for k, v in d.items() if not callable(v)})).encode()).hexdigest(); p = os.path.join(BAKED, name + ".pkl"); lv = None
         if os.path.exists(p) and name not in only: k, lv = pickle.load(open(p, "rb")); lv = lv if k == key else None
         if lv is None: lv = bake(name, d); pickle.dump((key, lv), open(p, "wb"))
         lo, hi = np.full(3, 1e9), np.full(3, -1e9); lods = [[0] * 6 for _ in lv]; body = [[0] * 6 for _ in lv]
         for q, (V, M, a, b, part) in enumerate(lv):
-            g = group(M); V = thin(V, M, q).reshape(-1, 4, 4); lo, hi = np.minimum(lo, a), np.maximum(hi, b); part = np.zeros(len(M), bool) if part is None else part; now = first(name, q, d["lods"], len(np.unique(V.reshape(-1, 4), axis=0)), at)
-            for k in range(3): allq[0 if now else 1].append([[V[(g == k) & (part == w)] for w in (False, True)], lods[q], body[q], k])
+            g = group(M); V = thin(V, M, q).reshape(-1, 4, 4); lo, hi = np.minimum(lo, a), np.maximum(hi, b); part = np.zeros(len(M), bool) if part is None else part; now = which(name, q, d["lods"], len(np.unique(V.reshape(-1, 4), axis=0)), len(V), at)
+            for k in range(3): allq[now].append([[V[(g == k) & (part == w)] for w in (False, True)], lods[q], body[q], k])
         t = dict(n=name, lod=lods, d=list(d["lods"]), lo=[round(float(v), 3) for v in lo], hi=[round(float(v), 3) for v in hi]); t.update({"body": body} if "extra" in d else {}); t.update({k: d[k] for k in ("near", "proxy", "lamp", "seats", "seat", "eyes", "post", "box", "solid", "wheel", "axles", "slope", "car") if k in d}); types.append(t); stat.append((name, [int((group(M) != 9).sum()) for _, M, _, _, _ in lv]))
-    packs = [[], []]
-    for i in (0, 1):
+    packs = [[], [], []]; ends = []
+    for i in range(3):
         for quads, r, bd, k in allq[i]:
             start = pieces; nb = 0
             for w, s in enumerate(quads):                                               # body first, then the wheels, each filled up to whole pieces
                 n = -(-len(s) // PIECE); pad = n * PIECE - len(s); nb = nb if w else n
                 if n: packs[i].append(np.concatenate([s, np.repeat(s[-1:, -1:], 4, 1).repeat(pad, 0)]) if pad else s); pieces += n
             r[k * 2:k * 2 + 2] = [start, pieces - start]; bd[k * 2:k * 2 + 2] = [start, nb]
-        if i == 0: early = pieces
-    V, V2 = (np.concatenate(p).reshape(-1, 4) for p in packs); nu, blob = planes(V); nu2, blob2 = planes(V2); atlas = json.load(open(os.path.join(ROOT, ".cache", "props", "atlas.json"))); names = [k for k in atlas["rects"] if ":" not in k]
-    import zlib; build = zlib.crc32(blob2, zlib.crc32(blob)); head = json.dumps(dict(v=2, build=build, piece=PIECE, pieces=pieces, early=early, corners=len(V), unique=nu, mats=MT.table(), matNames=MT.NAMES, rects=[atlas["rects"][k] for k in names], rectNames=names, types=types), separators=(",", ":")).encode(); head += b" " * (-len(head) % 4)
-    b = gz(struct.pack("<I", len(head)) + head + blob); b2 = gz(struct.pack("<III", nu2, len(V2), build) + blob2); open(os.path.join(OUT, "lib.bin.gz"), "wb").write(b); open(os.path.join(OUT, "lib_late.bin.gz"), "wb").write(b2); json.dump(dict(types=[t["n"] for t in types], rects=names, meta={t["n"]: {k: v for k, v in t.items() if k != "lod"} for t in types}), open(os.path.join(ROOT, ".cache", "props", "types.json"), "w"))
-    print(len(types), "types", pieces, "pieces", (len(V) + len(V2)) // 4, "quads", nu, "+", nu2, "unique corners;", len(b) // 1000, "+", len(b2) // 1000, "kB gz (first + later);", round((len(V) + len(V2)) * 16 / 1e6, 2), "MB on the GPU;", round(time.time() - t0, 1), "s"); return stat
+        ends.append(pieces)
+    V = [np.concatenate(p).reshape(-1, 4) for p in packs]; B = [planes(v) for v in V]; atlas = json.load(open(os.path.join(ROOT, ".cache", "props", "atlas.json"))); names = [k for k in atlas["rects"] if ":" not in k]; build = 0
+    for _, blob in B[::-1]: build = zlib.crc32(blob, build)
+    head = json.dumps(dict(v=3, build=build, piece=PIECE, pieces=pieces, ends=ends, corners=len(V[0]), unique=B[0][0], mats=MT.table(), matNames=MT.NAMES, rects=[atlas["rects"][k] for k in names], rectNames=names, types=types), separators=(",", ":")).encode(); head += b" " * (-len(head) % 4)
+    F = [gz(struct.pack("<I", len(head)) + head + B[0][1])] + [gz(struct.pack("<III", B[i][0], len(V[i]), build) + B[i][1]) for i in (1, 2)]
+    for f, b in zip(("lib", "lib_mid", "lib_fine"), F): open(os.path.join(out, f + ".bin.gz"), "wb").write(b)
+    json.dump(dict(types=[t["n"] for t in types], rects=names, meta={t["n"]: {k: v for k, v in t.items() if k != "lod"} for t in types}), open(os.path.join(out if dry else os.path.join(ROOT, ".cache", "props"), "types.json"), "w"))
+    print(len(types), "types", pieces, "pieces, up to", ends, sum(map(len, V)) // 4, "quads", " + ".join(str(n) for n, _ in B), "unique corners;", " + ".join(str(len(b) // 1000) for b in F), "kB gz;", " / ".join(str(round(sum(map(len, V[:i + 1])) * 16 / 1e6, 2)) for i in range(3)), "MB on the GPU;", round(time.time() - t0, 1), "s"); return stat
 
 
-if __name__ == "__main__": main(set(sys.argv[1:]))
+if __name__ == "__main__": main({a for a in sys.argv[1:] if a[0] != "-"}, "--dry" in sys.argv)

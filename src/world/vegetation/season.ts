@@ -34,7 +34,7 @@ const LOOK: Record<string, Look> = {
 const FOOT: Record<string, [number, number, number]> = {
   white_oak: [1, 0.62, 0.75], willow_oak: [1.05, 0.55, 0.4], red_maple: [0.9, 0.55, 0.7], tulip: [0.8, 0.48, 0.42], sweetgum: [0.85, 0.48, 0.38], beech: [1.2, 0.62, 0.62], dogwood: [0.55, 0.5, 0.55], crape: [0.25, 0.12, 0.1], cherry: [0.75, 0.42, 0.5], magnolia: [0.85, 0.38, 0.5], holly: [0.65, 0.4, 0.6], pine: [0.45, 0.22, 0.12], cedar: [0.95, 0.32, 0.38],
 };
-const COLS = 13;
+const COLS = 14;
 
 /** Writes the species table for the current season weights. Returns the texture used by every plant shader. */
 export class SeasonTable {
@@ -52,7 +52,7 @@ export class SeasonTable {
       put(1, ...L.a, L.turn * Math.min(1, au + (hard ? 0 : wi * 1.2))); put(2, ...L.b, 0); put(3, ...L.c, L.drop * Math.min(1, au));
       const bloom = (L.spring ?? 0) * THREE.MathUtils.smoothstep(sp, 0.35, 0.95) + (L.summer ?? 0) * THREE.MathUtils.smoothstep(su, 0.4, 0.95); put(4, bloom, L.gloss, L.trans * (1 + 0.25 * fresh), s.name === 'crape' ? 0.42 : 0.85);
       const b = T(`b_${s.name}_0`), bare = BARE[s.name]; put(5, T(`${s.name}_0`), T2(s.name), b >= 0 ? b : T(`${s.name}_0`), b >= 0 ? T2(`b_${s.name}`) : T2(s.name));
-      const bt = bare ? T(bare[0]) : -1, bb = bare ? T(`${bare[1]}_0`) : -1, bb2 = bare ? T2(bare[1]) : -1, ft = T(`${s.name}_bloom_0`), fb = T(`b_${s.name}_bloom_0`); put(6, bt, bb, bb2, ft); put(7, fb >= 0 ? fb : ft, s.bark, bark.width, 0);
+      const bt = bare ? T(bare[0]) : -1, bb = bare ? T(`${bare[1]}_0`) : -1, bb2 = bare ? T2(bare[1]) : -1, ft = T(`${s.name}_bloom_0`), fb = T(`b_${s.name}_bloom_0`); put(6, bt, bt, bb, bb2); put(7, ft, ft, fb >= 0 ? fb : ft, fb >= 0 ? fb : ft); put(13, s.bark, bark.width, 0, 0);
       const f = L.flowers ?? [WHITE, 1, WHITE, 1, WHITE]; put(8, ...f[0], f[1]); put(9, ...f[2], f[3]); put(10, ...f[4], 1); put(11, ...bark.rgb, 0); const g = FOOT[s.name] ?? [0.5, 0.4, 0.4]; put(12, g[0], bark.relief, g[1], g[2]);
     });
     this.texture.needsUpdate = true; return true;

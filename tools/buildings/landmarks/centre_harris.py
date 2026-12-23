@@ -464,7 +464,14 @@ def fire_stair(b, s, zB, zD):
     for k in range(1, n): y = 7.7 + (ye - 7.7) * k / n; z = 8.75 + (ze - 8.75) * k / n; x0, x1 = sorted((s * (X + .14), s * (X + .98))); b.box(x0, x1, y - .14, y + .14, z - .03, z, IRON, lod=FINE)
     b.quad(*[P(*q) for q in ((7.7, .1, 8.6), (7.7, 1.0, 8.6), (ye, 1.0, ze - .1), (ye, .1, ze - .1))][::s], IRON, lod=(1,)); b.quad(*[P(*q) for q in ((7.7, .1, 8.6), (7.7, 1.0, 8.6), (ye, 1.0, ze - .1), (ye, .1, ze - .1))][::-s], IRON, lod=(1,))
     b.handrail([P(7.7, 1.0, 8.75), P(ye, 1.0, ze)], h=1.0, r=.02, mat=IRON, kind="pickets", spacing=.25, end=.25)
-    x0, x1 = sorted((s * (X + .05), s * (X + 1.05))); b.collide_quad((x1, 8.6, 8.0), (x0, 8.6, 8.0), (x0, ye + .3, ze - .4), (x1, ye + .3, ze - .4)); xo = s * (X + 1.05); b.collide_quad((xo, 7.7, ze - 1.5), (xo, ye + .2, ze - 1.5), (xo, ye + .2, ze + .5), (xo, 7.7, 8.8)); b.collide_quad((xo, ye + .2, ze - 1.5), (xo, 7.7, ze - 1.5), (xo, 7.7, 8.8), (xo, ye + .2, ze + .5))
+    # to walk on: decks and flights as floors, their railings as walls (a visitor may climb up to the top door and cannot fall off)
+    def floor(y0, y1, d0, za, d1, zb): q = [P(y0, d0, za), P(y1, d0, za), P(y1, d1, zb), P(y0, d1, zb)]; b.collide_quad(*(q if (q[1][1] - q[0][1]) * (q[3][0] - q[0][0]) < 0 else q[::-1]))
+    def guard(y0, d0, za, y1, d1, zb): b.collide_quad(P(y0, d0, za - .15), P(y1, d1, zb - .15), P(y1, d1, zb + 1.1), P(y0, d0, za + 1.1))
+    floor(5.7, 6.85, 0, 14.95, 1.0, 14.95); guard(6.85, 0, 14.95, 6.85, 1.0, 14.95); guard(5.7, 0, 14.95, 5.7, 1.0, 14.95)
+    for z0, zo, z1 in ((14.95, zB, 11.85), (11.85, zD, 8.75)):
+        yb = 6.9 if z1 > 9 else 7.75; floor(5.75, 6.85, 1.0, z0, 3.0, zo); floor(4.65, 6.85, 3.0, zo, 4.0, zo); floor(4.65, 5.75, 3.0, zo, 1.0, z1); floor(4.65, yb, 0, z1, 1.0, z1)
+        for g in ((6.85, 1.0, z0, 6.85, 3.0, zo), (5.77, 1.0, z0, 5.77, 3.0, zo), (6.85, 3.0, zo, 6.85, 4.0, zo), (6.85, 4.0, zo, 4.65, 4.0, zo), (4.65, 4.0, zo, 4.65, 3.0, zo), (4.65, 3.0, zo, 4.65, 1.0, z1), (5.73, 3.0, zo, 5.73, 1.0, z1), (4.65, 1.0, z1, 4.65, 0, z1), (yb, 0, z1, yb, 1.0, z1) if z1 > 9 else (5.75, 1.0, z1, yb, 1.0, z1)): guard(*g)
+    k = (8.75 - ze) / (ye - 7.7); q = [P(7.75, 0, 8.75), P(7.75, 1.0, 8.75), P(ye + .3, 1.0, ze - .3 * k), P(ye + .3, 0, ze - .3 * k)]; b.collide_quad(*(q if s > 0 else q[::-1])); guard(7.75, 1.0, 8.75, ye + .1, 1.0, ze)
     for y in (4.7, 6.8):
         for d in (3.05, 3.95): x = s * (X + d); g = float(b.ground(x, y)); b.bar([(x, y, g - .4), (x, y, zB)], .1, .1, IRON, lod=MID); b.collide_box(x - .08, x + .08, y - .08, y + .08, g - .4, g + 2.5)
 
@@ -507,7 +514,7 @@ def link_and_rear(b):
 
 def build():
     b = Building("harris", "Harris Hall", osm=["way/41169863"], origin=(284.187, 49.617), angle=90.75, floors=(-.9, 2.0, 5.1, 7.03, 8.1, 11.9, 12.2, 15.0, 15.3, 18.5))
-    b.services = None; b.bevel = 0; w = front_wing(b); b.bevel = 1; entrance(b, w[4]); b.bevel = 0; k, r = link_and_rear(b); ends(b, w); roofs(b, w, k, r)
+    b.services = None; b.thrift = "far"; b.bevel = 0; w = front_wing(b); b.bevel = 1; entrance(b, w[4]); b.bevel = 0; k, r = link_and_rear(b); ends(b, w); roofs(b, w, k, r)
     b.note("Harris Hall: skylights and eyebrow vents of the link and the flat units on the roof decks are placed from aerial photographs (1 m).")
     return b
 

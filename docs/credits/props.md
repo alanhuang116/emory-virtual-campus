@@ -4,14 +4,14 @@
 
 | File | What | Source | Licence |
 |---|---|---|---|
-| `public/assets/props/lib.bin.gz`, `lib_late.bin.gz` | all models: lamps, benches, bins, bicycle racks, signs, shelters, fences, poles, sports equipment, small things, cars, vans, shuttle bus with its cabin, delivery van, golf cart, bicycles, flying disc, works of art | our own models, written as code in `tools/props/` (Python). Dimensions from Emory's published design guidelines, from photographs that were only looked at, and from typical sizes of such things. Three human figures are based on the Rocketbox library, see below | part of this project |
+| `public/assets/props/lib.bin.gz`, `lib_mid.bin.gz`, `lib_fine.bin.gz` | all models: lamps, benches, bins, bicycle racks, signs, shelters, fences, poles, sports equipment, small things, cars, vans, shuttle bus with its cabin, delivery van, golf cart, bicycles, flying disc, works of art | our own models, written as code in `tools/props/` (Python). Dimensions from Emory's published design guidelines, from photographs that were only looked at, and from typical sizes of such things. Three human figures are based on the Rocketbox library, see below | part of this project |
 | `public/assets/props/detail.ktx2`, `detail_top.ktx2` | fine structure of wood, stone, concrete, metal, cloth and other surfaces | computed from noise by `tools/props/textures.py`, no photographs | part of this project |
 | `public/assets/props/signs.ktx2`, `signs_top.ktx2` | faces of building signs, street signs, traffic signs, boards and maps | drawn by `tools/props/atlas.py`; set in the fonts named below. Building and street names are plain text. Traffic signs follow the Manual on Uniform Traffic Control Devices, U.S. Federal Highway Administration, https://mutcd.fhwa.dot.gov (a work of the U.S. government) | part of this project; the traffic sign designs are in the public domain |
 | `public/assets/props/cars.ktx2`, `cars_top.ktx2` | gaps, lamps and windows of the vehicles | drawn by `tools/props/carmaps.py`. The vehicles are typical shapes without a maker, no real model is copied | part of this project |
 | `public/assets/props/places.bin.gz`, `data/geo/props.json` | where each thing stands, overhead wires and traffic lanes | roads, bicycle parking, benches, bus stops, emergency phones, boards, works of art and other points: © OpenStreetMap contributors, https://www.openstreetmap.org/copyright. Corrected and completed by eye from two public domain sources: aerial photo, National Agriculture Imagery Program (NAIP), October 2025, U.S. Department of Agriculture; lidar survey "GA Statewide B3 2018", U.S. Geological Survey, 3D Elevation Program. Every entry in `props.json` names its source; "inferred" means placed by a rule | Open Database License 1.0 |
 | `public/assets/props/lamps.json` | positions of the lamps for the light at night | computed from the file above | Open Database License 1.0 |
 
-The files with `_late` and `_top` hold the closest models and the full size of the same pictures; they are loaded while the visitor already walks.
+The files with `_mid`, `_fine` and `_top` hold the closer models and the full size of the same pictures. They are loaded while the visitor already walks, and only as far as the device has a use for them.
 
 No logos, shields or seals and no trade marks of car or bicycle makers are shown.
 

@@ -1,27 +1,64 @@
-"""Wooden footbridge from Tull Plaza to the walk north-east of the Modern Languages Building, way 171973379. x from the edge of the plaza to the south-east, y to the left.
+"""Concrete footbridge from Tull Plaza to the brick place north-east of the Modern Languages Building, way 171973379. x along its left wall to the south-east, y across it to the right wall.
 
-MEASURED in the lidar of 2018: both ends, width (1.9 m), height of the deck (-4.36 to -3.92), rails 1.0 to 1.09 m high, the wall of the plaza (4 m) and the bank below. The line of the map lies 2.2 m
-too far north-east. SEEN on the aerial: a pale grey strip of weathered boards. GUESSED: trestles, beams and the pickets of the rail (no photograph).
-EXTRA: the plaza of the lidar (-4.36) begins at the first point of the line, but the roof of the Quadrangle Energy Plant that serves as the plaza in the game begins 2.6 m farther on; the deck is
-drawn longer by this much until the plaza is modelled where it really lies. Set EXTRA to 0 then."""
+MEASURED in the lidar of 2018: left wall (within 0.1 m), height of the deck (-4.36 to -3.90), tops of the walls 1.03 above it, edge of the plaza.
+SEEN on the photograph film_mc_modernlang_exterior_07 (camera solved by the agent of the energy plant, who found it): concrete walls with a line below the top and a joint above the floor, stains, plain
+end faces, grey paving, brick outside, three black iron bollards, a chain from the end of the left wall to a post; from it also the place of the right wall (within 0.5 m).
+GUESSED: everything below the floor (slab between the two walls, which carry it; abutment)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _footbridges import *
+from _bridges import *
 
-EXTRA = 2.75
-LINE, S_, Z_, W = [(-23.473 - .6017 * EXTRA, 126.538 + .7987 * EXTRA), (-14.504, 114.633)], [0, EXTRA, EXTRA + 15] if EXTRA else [0, 15], [-4.38, -4.355, -3.915] if EXTRA else [-4.355, -3.915], .95
+A0, A1 = np.array([-24.02, 125.94]), np.array([-14.91, 113.35])                       # middle of the left wall
+Y0, Y1, XR = 5.127, 6.328, 13.244                                                       # inner face of the right wall at x = 0 and at its end
+T, TOP, SLAB = .30, 1.03, .38                                                           # walls: thickness, height above the floor; depth of the slab
+WALL, FLOOR, BRICK, IRON = "concrete_stained", "walk_concrete", "paver_brick", "paint_black"
+z_ = lambda x: np.interp(x, [0, 1, 3, 15.6, 17, 18, 19.5, 21, 22.5], [-4.365, -4.325, -4.255, -3.90, -3.90, -3.95, -4.03, -4.12, -4.17])
+yr = lambda x: Y0 + (Y1 - Y0) * np.asarray(x, float) / XR
 
 
 def build():
-    w = Walk("ravine-footbridge", "Footbridge at Tull Plaza", LINE, S_, Z_); b = w.b; L = w.L
-    w.deck(W, 0, L, tint=150); S = w.st(0, L, 5); zb = -.32
-    for o in (-W + .03, W - .03): w.beam(o, .05, zb, -.03, S, lod=ALL, skip=(0,), tint=146)
-    for o in (-.32, .32): w.beam(o, .07, zb, -.04, S, lod=FINE, skip=(0,), caps=False, tint=130)
-    for s in (.30, 3.9, 7.7, 11.3): w.bent_(s + EXTRA, W, zb)            # the first one stands close to the wall of the plaza
-    w.sill(L - .15, W, zb, -1)
-    for o in (-W - .045, W + .045): w.rail(o, .24 if EXTRA else .08, L - .08)
-    w.shade(W, 0, L, .32, rails=(-W - .045, W + .045))
-    return w.done("Footbridge at Tull Plaza: position, width, heights and the height of the rails are measured; trestles, beams and pickets are the common way to build such a bridge, no photograph was found")
+    d = A1 - A0; L = float(np.hypot(*d)); b = Building("ravine-footbridge", "Footbridge at Tull Plaza", osm=(), origin=A0, angle=float(np.degrees(np.arctan2(d[1], d[0])))); b.services = None; stand(b)
+    yl = T / 2; end = lambda y: L + (XR - L) * (np.asarray(y, float) - yl) / (Y1 - yl)        # the deck ends on the line between the ends of both walls
+    P = lambda x, y, z: np.stack(np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float), np.asarray(z, float)), -1)
+
+    # ------------------------------------------------------------ floor: rows of points across the bridge, then the brick place in front of it
+    def deck(n, m, dz=0.0, a=0.0, c=1.0): t = np.linspace(a, c, n + 1)[:, None]; v = np.linspace(0, 1, m + 1)[None]; x1 = end(yl + (Y1 - yl) * v); x = t * x1; y = yl + (yr(x) - yl) * v; return P(x, y, z_(x) + dz)
+    for l, n in ((0, 8), (1, 3), (2, 1)): b.grid(deck(n, 1), FLOOR, lod=(l,), tint=124); b.grid(deck(n, 1, -SLAB), "concrete_smooth", flip=True, lod=(l,), tint=92)
+    def place(n, m):
+        v = np.linspace(0, 1, m + 1)[None]; t = np.linspace(0, 1, n + 1)[:, None]; y = yl + (Y1 + T - yl) * v; x0, x1 = end(np.minimum(y, Y1)), 22.2 - 1.2 * v; x = x0 + (x1 - x0) * t; g = b.high(x, y); z = np.maximum(z_(x), g + .014); z[0] = z_(x[0]); z[-1] = np.asarray(b.ground(x[-1], y[-1])) - .03; return P(x, y, z)
+    for l, n, m in ((0, 9, 8), (1, 4, 3), (2, 2, 1)): b.grid(place(n, m), BRICK, lod=(l,), tint=122)
+    G = place(9, 8); e = G[:, -1]                                                       # its free edge: a low concrete wall down into the bank
+    for l, k in ((0, slice(None)), (1, [0, 4, 7, 9]), (2, [0, 7, 9])): q = e[k]; f = q.copy(); f[:, 2] = np.minimum(np.asarray(b.ground(q[:, 0], q[:, 1] + .3)) - .4, q[:, 2] - .05); b.grid(np.stack([f, q], 1), "concrete_smooth", flip=True, lod=(l,), tint=104)
+    for Q in (deck(4, 1), place(5, 3)):
+        for i in range(len(Q) - 1):
+            for j in range(Q.shape[1] - 1): b.collide([Q[i, j], Q[i + 1, j], Q[i + 1, j + 1], Q[i, j + 1]], [[0, 1, 2], [0, 2, 3]])
+
+    # ------------------------------------------------------------ the two walls that carry it. ring: (outward, height above the floor), from the slab up the outer side, over the top and down the inner side
+    lo = -SLAB - .06; rail = [(T, lo), (T, TOP - .115), (T - .014, TOP - .11), (T - .014, TOP - .095), (T, TOP - .09), (T, TOP), (0, TOP), (0, TOP - .09), (.014, TOP - .095), (.014, TOP - .11), (0, TOP - .115), (0, .05), (.02, .04), (.02, -.02)]
+    for side, (p, q) in enumerate(((np.array([0, yl]), np.array([L, yl])), (np.array([0, Y0]), np.array([XR, Y1])))):
+        s = 1 if side else -1; t = (q - p) / np.hypot(*(q - p)); n = np.array([-t[1], t[0]]) * s
+        for l in ALL:
+            r = np.array(rail if l == 0 else [(T, lo), (T, TOP), (0, TOP), (0, -.02)]); X = np.linspace(0, 1, (7, 3, 2)[l])[:, None] * (q - p) + p; W = np.stack([np.c_[X + n * a, z_(X[:, 0]) + h] for a, h in r], 1)
+            k = [i for i, q_ in enumerate(r) if q_[1] == TOP]                                 # stains run down from the top edge: v = 0 there
+            for u0, u1, m, v in ((0, k[0], WALL, r[:, 1] - TOP), (k[0], k[1], "concrete_smooth", r[:, 0]), (k[1], len(r) - 1, WALL, r[:, 1] - TOP)): j = slice(u0, u1 + 1); s_ = np.hypot(*(X - X[0]).T); b.grid(W[:, j], m, uv=np.dstack(np.broadcast_arrays(s_[:, None] + side * 31, v[j][None])), flip=side > 0, sharp_v=range(1, u1 - u0), lod=(l,), tint=118)
+            for k, E in ((0, W[0]), (1, W[-1])): E = np.vstack([E, [*(p, q)[k], z_((p, q)[k][0]) + lo]]); b.poly(E if (k == 0) == (side == 0) else E[::-1], "concrete_smooth", lod=(l,), tint=122)
+            low = np.stack([np.c_[X + n * a, z_(X[:, 0]) + lo] for a in (0, T)], 1); b.grid(low, "concrete_smooth", flip=side > 0, lod=(l,), tint=92)
+        for z0, z1, put in ((-.3, TOP, b.collide), (lo, TOP, b.shadow)):
+            c = np.array([p, q, q + n * T, p + n * T]); c = c if side == 0 else c; c = c if np.cross(c[1] - c[0], c[2] - c[1]) > 0 else c[::-1]; h = z_(c[:, 0]); put(*prism(c, h + z0, h + z1))
+    b.shadow(*prism(np.array([(0, yl), (L, yl), (XR, Y1), (0, Y0)]), z_(np.array([0, L, XR, 0])) - SLAB, z_(np.array([0, L, XR, 0]))))
+
+    # ------------------------------------------------------------ abutment in the bank
+    a, c = np.array([L - 1.25, -yl]), np.array([XR - 1.25, Y1 + T]); X = a + np.linspace(0, 1, 7)[:, None] * (c - a); g = np.min([b.ground(X[:, 0] - k, X[:, 1]) for k in (0, .5, 1.)], 0) - .6
+    b.grid(np.stack([np.c_[X, g], np.c_[X, z_(X[:, 0]) - SLAB + .02]], 1), "concrete_smooth", flip=True, tint=100, lod=MID)
+
+    # ------------------------------------------------------------ iron: bollards, post and chain
+    post = Part(); pr = Profile(.18, -.1).to(.18, .10).to(.15, .13).to(.15, .19).curve(-.045, .10, False, 3).to(.115, .29).to(.115, .33).to(.075, .36).to(.066, .80).to(.085, .81).to(.085, .85).to(.066, .86).to(.06, .93).curve(-.06, .07, True, 3); post.revolve(pr, IRON, n=(10, 6, 0), caps=False)
+    for x, y in ((15.15, 1.45), (15.0, 2.80), (14.85, 4.15)): b.put(post, x, y, float(z_(x))); b.collide_box(x - .13, x + .13, y - .13, y + .13, float(z_(x)) - .1, float(z_(x)) + 1)
+    p, q = np.array([L + .02, 0, z_(L) + .78]), np.array([L + 1.35, .05, 0]); q[2] = float(b.ground(q[0], q[1])) + .74; t = np.linspace(0, 1, 9)[:, None]; C = p + t * (q - p); C[:, 2] -= .30 * (1 - (2 * t[:, 0] - 1) ** 2); b.pipe(C, .014, IRON, n=(5, 0, 0), caps=False, lod=FINE)
+    k = Part(); k.revolve(Profile(.03, -.2).to(.026, .74).to(.042, .75).curve(-.042, .07, True, 3), IRON, n=(8, 5, 0), caps=False); b.put(k, q[0], q[1], q[2] - .74)
+    b.foot_ok(7, "a bridge: its floor hangs over the ravine"); b.foot_ok(12, "a bridge: walls end over the ravine")
+    b.note("Footbridge at Tull Plaza: left wall, floor and height of the walls from the lidar, right wall and all looks from one photograph; slab and abutment are guessed"); return b
 
 
+from kit.mesh import prism_mesh as prism
 if __name__ == "__main__": build().save(budget=(8000, 1600, 400), check="--check" in sys.argv)

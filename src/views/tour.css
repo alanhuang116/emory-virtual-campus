@@ -1,0 +1,11 @@
+/* The ways on, laid on the ground of the picture (tour.ts places them). */
+.vw .vw-net { opacity: 0; transition: opacity .18s; pointer-events: none; overflow: hidden; }
+.vw.in .vw-net.on { opacity: 1; transition-duration: .35s; }
+.vw-go { position: absolute; left: 0; top: 0; width: 96px; height: 96px; margin: 0; padding: 0; border: 0; background: none; transform-origin: 0 0; will-change: transform; visibility: hidden; outline: none; }
+.vw-go svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.vw-go path { fill: rgb(255 255 255 / .9); stroke: rgb(12 35 64 / .82); stroke-width: 5; stroke-linejoin: round; paint-order: stroke; transition: fill .12s; }
+.vw-go.way path, .vw-go.hot path { fill: #f2a900; } .vw-go.hot path { stroke: #0c2340; stroke-width: 8; } .vw-go:focus-visible path { fill: #f2a900; stroke: #0c2340; stroke-width: 8; } /* by itself: a browser that does not know the last one drops the whole line */
+.vw-go.wait path { animation: vw-wait 1s ease-in-out infinite alternate; } @keyframes vw-wait { from { fill: #f2a900; } to { fill: rgb(255 255 255 / .55); } }
+.vw .vw-tip { position: absolute; inset: auto; left: 0; top: 0; width: max-content; height: auto; max-width: min(20rem, 70vw); padding: .3em .7em .36em; color: #fff; background: rgb(12 35 64 / .84); font: 600 calc(.95rem * var(--em-text, 1))/1.35 "Open Sans", "Open Sans CN", system-ui, sans-serif; text-align: center; text-wrap: balance; opacity: 0; transition: opacity .12s; }
+.vw .vw-tip.on { opacity: 1; }
+.vw.ways { cursor: pointer; } .vw.ways.held { cursor: grabbing; }

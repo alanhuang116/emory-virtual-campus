@@ -16,11 +16,19 @@
  *   aUv   u + 64 m from the middle of the room; v + 32 m above its floor; z = width of the room in 1/8 m | aux << 8; w = height of the window head | ceiling << 8, 1/16 m
  *   aEm   material, use (uses.ts) | openness << 4, seed of the room, number of the window
  *   aux   position inside the pane, 2 + 2 bits (thirds) | number of the pane << 4
+ * From some distance a window is a single pane and its bars are drawn by the shader (SASH below; measured by tools/buildings/pack/sash.mjs). Then
+ *   material = SASH.first + 28 · (window 0, curtain wall 1) + 4 · colour + width of the bars & 3;  aux >> 4 = lights across, as a place in SASH.lights | 8 if there is a frame;
+ *   ceiling << 8 = lights up | 8 for the wider half of SASH.widths, and above that the height of the ceiling in whole metres.
  */
 export const STEP = 512, CELL = 128, U0 = 16384, V0 = 32, HSTEP = 128, G0 = 64;
 export const ORIGIN: readonly [number, number, number] = [-1792, -128, -2304];
 export const STREAMS = [['aPos', 4, 2], ['aUv', 4, 2], ['aNrm', 2, 2], ['aEm', 4, 1]] as const;
 
+/** Window bars drawn by the shader. Colours: a material that has it, linear albedo. */
+export const SASH = {
+  first: 200, glass: [37, 38], frame: 0.05, lights: [1, 2, 3, 4, 5, 6, 8, 12], widths: [0.016, 0.024, 0.036, 0.055, 0.085, 0.13, 0.22, 0.42],
+  colours: [['paint_white', [0.48, 0.475, 0.455]], ['paint_cream', [0.47, 0.425, 0.35]], ['aluminium', [0.4, 0.41, 0.42]], ['paint_grey', [0.19, 0.2, 0.21]], ['metal_khaki', [0.21, 0.185, 0.15]], ['bronze_dark', [0.06, 0.05, 0.041]], ['spandrel_teal', [0.1, 0.19, 0.22]]] as [string, [number, number, number]][],
+};
 export interface Encoded { n: number; aPos: Uint16Array; aUv: Uint16Array; aNrm: Int16Array; aEm: Uint8Array }
 export interface Raw {
   n: number; pos: ArrayLike<number>; nrm: ArrayLike<number>; uv: ArrayLike<number>; em: ArrayLike<number>;
@@ -81,10 +89,28 @@ export function encode(r: Raw): Encoded {
   return o;
 }
 
+/** Whole numbers go in as whole numbers (gpuType IntType): read as fractions, Direct3D makes every program a second time at its first draw. fUv, fEm: the same as fractions. */
 export const DECODE = /* glsl */ `
 #undef USE_BATCHING
-attribute vec4 aPos; attribute vec4 aUv; attribute vec2 aNrm; attribute vec4 aEm;
-vec3 bPosition() { return aPos.xyz * ${(1 / STEP).toFixed(12)} + vec3( mod( aPos.w, 32.0 ), floor( aPos.w / 1024.0 ), mod( floor( aPos.w / 32.0 ), 32.0 ) ) * ${CELL}.0 + vec3( ${ORIGIN.map((v) => v.toFixed(1)).join(', ')} ); }
+attribute uvec4 aPos; attribute uvec4 aUv; attribute vec2 aNrm; attribute uvec4 aEm;
+#define fUv vec4( aUv )
+#define fEm vec4( aEm )
+vec3 bPosition() { return vec3( aPos.xyz ) * ${(1 / STEP).toFixed(12)} + vec3( aPos.w & 31u, aPos.w >> 10, ( aPos.w >> 5 ) & 31u ) * ${CELL}.0 + vec3( ${ORIGIN.map((v) => v.toFixed(1)).join(', ')} ); }
 vec3 bNormal() { vec3 n = vec3( aNrm.x, 1.0 - abs( aNrm.x ) - abs( aNrm.y ), aNrm.y ); if ( n.y < 0.0 ) n.xz = ( 1.0 - abs( n.zx ) ) * vec2( n.x < 0.0 ? -1.0 : 1.0, n.z < 0.0 ? -1.0 : 1.0 ); return normalize( n ); }
 vec3 bAxis( vec3 n ) { return abs( n.y ) > 0.985 ? vec3( 1.0, 0.0, 0.0 ) : normalize( vec3( n.z, 0.0, - n.x ) ); }
+`;
+/** Vertex stage: how the bars of a window run. False: this pane has none to draw. */
+export const SASH_READ = /* glsl */ `
+bool bSash( float id, float number, float ceiling, out float kind, out vec4 grid, out vec3 colour ) {
+	kind = id; grid = vec4( 1.0, 1.0, 0.0, 0.0 ); colour = vec3( 0.0 ); if ( id < ${SASH.first - 0.5} ) return false; const float N[ 8 ] = float[ 8 ]( ${SASH.lights.map((v) => v.toFixed(1)).join(', ')} ), W[ 8 ] = float[ 8 ]( ${SASH.widths.join(', ')} ); const vec3 C[ ${SASH.colours.length} ] = vec3[ ${SASH.colours.length} ]( ${SASH.colours.map(([, c]) => `vec3( ${c.join(', ')} )`).join(', ')} );
+	int q = int( id + 0.5 ) - ${SASH.first}, a = int( number + 0.5 ), b = int( ceiling + 0.5 ) & 15, c = q % ${SASH.colours.length * 4}; kind = ${SASH.glass[0]}.0 + float( q / ${SASH.colours.length * 4} ); colour = C[ c / 4 ]; grid = vec4( N[ a & 7 ], N[ b & 7 ], W[ ( c & 3 ) + ( b > 7 ? 4 : 0 ) ], a > 7 ? ${SASH.frame} : 0.0 ); return true;
+}
+`;
+/** Pixel stage: share of the pixel covered by bars and frame. at = place in the pane 0…1, fw = its change per pixel, size of the pixel in metres. */
+export const SASH_DRAW = /* glsl */ `
+float bBars( vec2 at, vec2 fw, vec2 px, vec4 grid ) {
+	vec2 size = px / fw, x = at * grid.xy, i = floor( x + 0.5 ), cell = size / grid.xy, m = abs( x - i ) * cell, inner = step( 0.5, i ) * step( i, grid.xy - 0.5 ), e = min( at, 1.0 - at ) * size;
+	vec2 c = clamp( ( grid.z * 0.5 - m ) / px + 0.5, 0.0, 1.0 ) * min( vec2( 1.0 ), grid.z / px ) * inner, mean = grid.z / cell * ( 1.0 - 1.0 / grid.xy ); c = mix( c, mean, smoothstep( 0.4, 1.0, px / cell ) ); vec2 f = clamp( ( grid.w - e ) / px + 0.5, 0.0, 1.0 ) * step( 0.001, grid.w );
+	return 1.0 - ( 1.0 - max( c.x, f.x ) ) * ( 1.0 - max( c.y, f.y ) );
+}
 `;

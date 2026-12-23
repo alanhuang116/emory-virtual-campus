@@ -1,0 +1,37 @@
+// Keeps what the campus has loaded, so that the next visit starts at once and works without a connection.
+// Files whose address carries a hash never change: they come from the store. The page itself comes from the network, and from the store when there is none.
+// src/core/offline.ts tells this worker what the running version consists of; everything else is thrown away then.
+const BOX = 'campus', HERE = new URL('./', self.location).href;
+const fixed = (u) => /^\?[\w-]{8}$/.test(u.search) || /[-.][\w-]{8}\.(js|css|woff2|wasm|json|webp|avif|png|jpg|bin)$/.test(u.pathname);
+const good = (r) => r.ok && r.status === 200 && r.type === 'basic';
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+
+async function kept(request) {
+  const box = await caches.open(BOX), hit = await box.match(request.url, { ignoreVary: true }); if (hit) return hit;
+  const r = await fetch(request); if (good(r)) box.put(request.url, r.clone()).catch(() => {}); return r; // no room left: then not
+}
+async function page(request) {
+  const box = await caches.open(BOX), stored = box.match(HERE), late = new Promise((f) => setTimeout(f, 5000, null));
+  const net = fetch(request).then((r) => { if (good(r)) box.put(HERE, r.clone()).catch(() => {}); return r; });
+  try { const r = await Promise.race([net, stored.then((s) => (s ? late : new Promise(() => {})))]); if (r) return r; } catch (e) { const s = await stored; if (s) return s; throw e; }
+  return (await stored) ?? net;
+}
+async function other(request) {
+  const box = await caches.open(BOX); try { const r = await fetch(request); if (good(r)) box.put(request.url, r.clone()).catch(() => {}); return r; } catch (e) { const s = await box.match(request.url, { ignoreVary: true }); if (s) return s; throw e; }
+}
+self.addEventListener('fetch', (e) => {
+  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || !u.href.startsWith(HERE) || r.headers.has('range')) return; // music is played in pieces, straight from the network
+  e.respondWith(r.mode === 'navigate' ? page(r) : fixed(u) ? kept(r) : other(r));
+});
+
+/** { have: addresses this version may ask for, now: those it has loaded already }: tidy up, then take over from the browser's own store what is still missing here, one file after the other. */
+self.addEventListener('message', (e) => {
+  const { have, now } = e.data ?? {}; if (!Array.isArray(have) || !Array.isArray(now)) return;
+  e.waitUntil((async () => {
+    const box = await caches.open(BOX), mine = new Set([HERE, ...have]); for (const q of await box.keys()) if (!mine.has(q.url)) await box.delete(q);
+    for (const url of now) try { if (mine.has(url) && !(await box.match(url, { ignoreVary: true }))) { const r = await fetch(url, { cache: 'force-cache' }); if (good(r)) await box.put(url, r); } } catch { /* another time */ }
+    if (!(await box.match(HERE))) try { const r = await fetch(HERE); if (good(r)) await box.put(HERE, r); } catch { /* another time */ }
+  })());
+});

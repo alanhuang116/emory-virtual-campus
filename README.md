@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/assets/ui/logo-white.png">
+  <img src="public/assets/ui/logo-ink.png" width="390" alt="Emory University, Department of Environmental Sciences, Emory College of Arts and Sciences">
+</picture>
+
 # Emory Virtual Campus
 
 **[Open the campus](https://alanhuang116.github.io/emory-virtual-campus/)** · [中文说明](README.zh-CN.md)
@@ -13,7 +18,7 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 | ![Rain](docs/images/rain.jpg) | ![Snow](docs/images/snow.jpg) |
 | ![Night](docs/images/night.jpg) | ![The campus from the air](docs/images/aerial.jpg) |
 
-> This is an independent project. It is not an official site of Emory University and is not endorsed by it. For anything you plan, use the official pages, which the game links to.
+> Presented by Emory Environmental Sciences. The campus here is a model, not an official map or guide of Emory University. For anything you plan, use the official pages, which the game links to.
 
 ## What you can do
 
@@ -30,7 +35,9 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 | Key | |
 |---|---|
 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> and mouse | walk and look |
-| <kbd>Shift</kbd> | run faster |
+| <kbd>Shift</kbd> (hold) | run, and after two seconds sprint |
+| <kbd>W</kbd> <kbd>W</kbd> (twice, quickly) | keep running |
+| <kbd>C</kbd> | stroll |
 | <kbd>Space</kbd> | jump |
 | <kbd>E</kbd> | use, sit, talk, read, get on |
 | <kbd>V</kbd> | through your own eyes, or from behind |
@@ -45,9 +52,14 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 
 ## What it needs
 
-A current browser with WebGL 2 (Chrome, Edge, Firefox, Safari) and an ordinary laptop. The game picks a quality level, watches the frame rate and lowers its own picture before it stutters. The first visit downloads about 27 MB before you can start; the rest follows while you walk.
+A browser. A phone, a tablet, a Chromebook, an old or a new laptop, a gaming computer: the page times the device and chooses the most lifelike picture with which it can still draw 60 frames a second. Nothing to install, no account.
 
-It was built on a fast computer with the work per frame limited to what a laptop with integrated graphics should manage. If it runs badly on yours, please open an issue and name the computer.
+* **You see the campus at once.** The first view of the Quadrangle was computed in advance; look around in it while the living campus is built behind it and takes over at the same spot.
+* **It stays smooth.** While you walk, the page adjusts the size of the picture before anything stutters. You can also choose a quality yourself in the settings.
+* **Where 3D graphics are missing or hopelessly slow**, you get the campus in pictures: you step from place to place through views computed in advance.
+* **The first visit downloads** 16 to 36 MB before you can start, depending on the quality; the rest follows while you walk. After that the campus opens without downloading anything, even without a connection.
+
+It is tested in Chrome, Edge, Firefox and Safari, back to Safari 15.4, Firefox 94 and Chrome 98, on simulated iPhones and iPads, and with imitations of weak phones and laptops. It has not been tried on many real devices yet. If it runs badly on yours, please open an issue and name the device.
 
 ## How real is it?
 
@@ -83,10 +95,10 @@ GitHub Pages allows about 100 GB of traffic a month, roughly 2,000 first visits.
 * Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The files derived from it (`public/assets/world/map.json`, `names.json`, `nav.json`, outlines of buildings and paths) are available under the same licence.
 * Ground, building heights and trees: U.S. Geological Survey, 3D Elevation Program (public domain).
 * Aerial photographs: U.S. Department of Agriculture, National Agriculture Imagery Program (public domain).
-* People: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), changed.
+* People: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), changed. They walk and run by joint movements measured on 24 walkers and 31 runners: Fukuchi, Fukuchi and Duarte, [walking](https://doi.org/10.6084/m9.figshare.5722711), [running](https://doi.org/10.6084/m9.figshare.4543435), CC BY 4.0.
 * Textures, sounds, music and fonts: listed one by one in [docs/credits](docs/credits), all CC0, public domain, CC BY or SIL Open Font License.
 * Photographs of Emory were used to measure and compare. None of them is contained in the game or in this repository.
 
-The names Emory University, its buildings and marks belong to Emory University. The shield, seal and wordmark are not used here.
+The names Emory University, its buildings and marks belong to Emory University. The logo of the Department of Environmental Sciences stands here with the permission of the department; it is not covered by any licence of this repository.
 
 The owner has not chosen a licence for the program code yet. Until then all rights are reserved: you may read it and run it, but ask before you reuse it.

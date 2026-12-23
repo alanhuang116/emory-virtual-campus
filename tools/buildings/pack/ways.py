@@ -35,7 +35,7 @@ def net():
             L.append(LineString(P)); K.append((road, under and not above, above, PASS.get(i) or (1.5 if not road else 2.3 if k == 'service' or t.get('oneway') == 'yes' else 4.4), i))
     with open(f'{gr_.ROOT}/data/geo/buildings.json', encoding='utf8') as h: R = [(b['id'], Polygon(b['footprint'], b['holes']).buffer(0)) for b in json.load(h) if roof(b)]
     with open(f'{gr_.ROOT}/public/assets/world/nav.json', encoding='utf8') as h: w = json.load(h); P = np.array([q[:2] for q in w['nodes']]) * [1, -1]
-    C = shapely.line_merge(shapely.unary_union([LineString(P[[a, b_]]) for a, b_, _, k in w['edges'] if w['kinds'][k] == 'road'])); N.update(L=L, K=K, T=shapely.STRtree(L), roofs=R, cars=shapely.STRtree(list(getattr(C, 'geoms', [C])))); return N
+    C = shapely.line_merge(shapely.unary_union([LineString(P[[a, b_]]) for a, b_, _, k, *_h in w['edges'] if w['kinds'][k] == 'road'])); N.update(L=L, K=K, T=shapely.STRtree(L), roofs=R, cars=shapely.STRtree(list(getattr(C, 'geoms', [C])))); return N
 
 
 def roof(b): return b['kind'] in ('roof', 'carport') or b['tags'].get('building:part') == 'roof' or b['id'] in OPEN

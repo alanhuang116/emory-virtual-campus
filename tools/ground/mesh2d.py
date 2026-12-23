@@ -13,6 +13,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gcommon import *
+import edits
 GRID = 1 / 256; BAND = .25; GUTTER = .45; KTOP = .15; FALL = 1.0; PERIOD = 13.0048  # 64 pavers of 203.2 mm
 TILE = 32; BLOCK = 320; MARGIN = 6.0  # blocks hold whole 64 m tiles
 # material codes of the renderer (src/world/terrain/materials.ts keeps the same order)
@@ -20,13 +21,17 @@ RM = ["base", "concrete", "brickRun", "brickHerr", "street", "lot", "bed", "grav
 R_ = {n: i for i, n in enumerate(RM)}
 
 
-def parts(g, amin=0.0): return [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and q.area > amin]
-
-
 def less(a, b):
     """a without b; outlines that touch each other within rounding are first drawn on a fine grid."""
     try: return a.difference(b)
     except shapely.errors.GEOSException: return shapely.difference(a.buffer(0), b.buffer(0), grid_size=GRID / 4)
+
+
+def snapped(g, amin=.02):
+    """On the grid of the mesh, small pieces left out."""
+    h = unary_union(parts(shapely.set_precision(g, GRID), amin))
+    if abs(h.area - g.area) > 1 + 2e-3 * g.length: print(f"  the grid took {g.area - h.area:.1f} m2 of {g.area:.0f}", flush=True)
+    return h
 
 
 def frame_at(line, L, p):
@@ -49,14 +54,17 @@ def prep():
     c = [np.stack([np.asarray(q.coords)[:-1, :2], np.asarray(q.coords)[1:, :2]], 1) for m in ("concrete", "brick") for g in parts(P[m]) for q in [g.exterior, *g.interiors]]; c = np.concatenate(c); d = c[:, 1] - c[:, 0]; l = np.linalg.norm(d, axis=1); m = c.mean(1); k = lab[np.clip(((Y1 - m[:, 1]) * 2).astype(int), 0, 2879), np.clip(((m[:, 0] - X0) * 2).astype(int), 0, 2879)]; z = l ** 1.5 * np.exp(4j * np.arctan2(d[:, 1], d[:, 0])); ang = np.angle(np.bincount(k, z.real, n + 1) + 1j * np.bincount(k, z.imag, n + 1)) / 4
     pub = [ribbon(r["line"], r["wid"] + 1) for r in W if r["road"] and not r["hidden"] and r["tags"]["highway"] in ("secondary", "tertiary", "residential", "unclassified")]; f = os.path.join(WORK, "stairs.pkl"); stairs = pickle.load(open(f, "rb"))["footprints"] if os.path.exists(f) else []
     import osm; zone = unary_union([p for i, t, p in osm.polygons(osm.load(), lambda t: t.get("amenity") in ("university", "hospital")) if p.intersects(box(*CORE))]).intersection(box(*CORE)).buffer(30)
-    pickle.dump(dict(patch={m: parts(g) for m, g in P.items() if not g.is_empty}, R=[q for r in R for q in parts(r)], seg=np.concatenate(seg), hs=np.concatenate(hs), on=np.concatenate(on), chains=[(l, w, np.r_[0, np.cumsum(np.linalg.norm(np.diff(l, axis=0), axis=1))]) for l, w, _ in ch], rib=rib, pub=pub, build=parts(F["buildings"].buffer(-.12, join_style="mitre")), house=parts(F["buildings"]), floors=parts(F["floors"]), open=parts(F["open"]), bark=parts(F["bark"]), strip=parts(F["strip"]), stairs=stairs, rings=F["rings"], zone=zone, plaza=lab.astype(np.int32), ang=ang), open(os.path.join(WORK, "prep.pkl"), "wb")); print("prep", len(ch), "chains", n, "plazas", round(time.time() - t0, 1), "s")
+    def main_way(g): c = np.concatenate([np.stack([np.asarray(q.coords)[:-1, :2], np.asarray(q.coords)[1:, :2]], 1) for h in parts(g) for q in [h.exterior]]); d = c[:, 1] - c[:, 0]; return float(np.angle((np.linalg.norm(d, axis=1) ** 1.5 * np.exp(4j * np.arctan2(d[:, 1], d[:, 0]))).sum()) / 4)
+    flags = [(k, main_way(g), g) for k, g in F.get("flags", [])]
+    pickle.dump(dict(flags=flags, patch={m: parts(g) for m, g in P.items() if not g.is_empty}, R=[q for r in R for q in parts(r)], seg=np.concatenate(seg), hs=np.concatenate(hs), on=np.concatenate(on), chains=[(l, w, np.r_[0, np.cumsum(np.linalg.norm(np.diff(l, axis=0), axis=1))]) for l, w, _ in ch], rib=rib, pub=pub, build=parts(F["buildings"].buffer(-.12, join_style="mitre")), house=parts(F["buildings"]), floors=parts(F["floors"]), open=parts(F["open"]), bark=parts(F["bark"]), strip=parts(F["strip"]), stairs=stairs, rings=F["rings"], zone=zone, plaza=lab.astype(np.int32), ang=ang), open(os.path.join(WORK, "prep.pkl"), "wb")); print("prep", len(ch), "chains", n, "plazas", round(time.time() - t0, 1), "s")
 
 
 def lines_of(gs, n=24):
     o = []
     for g in gs:
         if g is None or g.is_empty: continue
-        for l in shapely.get_parts(shapely.boundary(g) if "Polygon" in g.geom_type else g):
+        q = shapely.get_parts(shapely.get_parts(g) if g.geom_type == "GeometryCollection" else g)  # a difference may come as a collection: its polygons count too (whole tiles of lawn became paving on 22 December)
+        for l in shapely.get_parts(np.where(np.isin(shapely.get_type_id(q), (3, 6)), shapely.boundary(q), q)):
             if l.geom_type != "LineString": continue
             c = shapely.get_coordinates(l)
             for i in range(0, len(c) - 1, n): o.append(LineString(c[i:i + n + 1]))
@@ -78,7 +86,7 @@ def block(arg):
         a = np.array(gs, object)
         if not len(a): return Polygon()
         a = a[shapely.intersects(a, Bm)]; return unary_union(parts(unary_union(shapely.intersection(a, Bm)))) if len(a) else Polygon()
-    snap = lambda g, a=.02: unary_union(parts(shapely.set_precision(g, GRID), a)); R = snap(cut(G_["R"])); P = {m: cut(g) for m, g in G_["patch"].items()}; E = Polygon()
+    snap = snapped; R = snap(cut(G_["R"])); P = {m: cut(g) for m, g in G_["patch"].items()}; E = Polygon()
     # ---- patches outside the streets reach the street edge exactly; paved crossings inside them stay their own patch
     hardR = {m: snap(unary_union(parts(P.get(m, E).intersection(R).buffer(-.4, join_style="mitre").buffer(.4, join_style="mitre"), 3)).intersection(R)) for m in ("concrete", "brick")}; out = {}; taken = R
     for m in ("water", "track", "court", "kerb", "brick", "concrete", "stone", "gravel", "clay", "sand", "bed"):
@@ -102,7 +110,7 @@ def block(arg):
         else: plaza.append(p)
     plaza += parts(pads, 1); frames = [(i, unary_union(v)) for i, v in own.items() if v]; lab, ang = G_["plaza"], G_["ang"]
     def pang(p): c = p.representative_point(); return float(ang[lab[int(np.clip((Y1 - c.y) * 2, 0, 2879)), int(np.clip((c.x - X0) * 2, 0, 2879))]])
-    frames += [(-1 - j, p) for j, p in enumerate(plaza)]; pa = [pang(p) for p in plaza]; cross = []
+    pa = [pang(p) for p in plaza]; flags = [(k, a, q) for k, a, g in G_["flags"] if g.intersects(Bm) for q in parts(g.intersection(out.get("stone", E)), .02)]; plaza += [q for _, _, q in flags]; pa += [a for _, a, _ in flags]; frames += [(-1 - j, p) for j, p in enumerate(plaza)]; cross = []
     for i in near:
         l, w, _ = ch[i]; d = np.diff(l, axis=0); a = np.unwrap(np.arctan2(d[:, 1], d[:, 0])); last = a[0]
         for k in range(1, len(a)):
@@ -111,10 +119,10 @@ def block(arg):
     ra = np.array(G_["rings"], object); ra = ra[shapely.intersects(ra, Bm)] if len(ra) else ra; ra = np.array([shapely.set_precision(p, GRID) for p in ra], object); spokes = [LineString([c[a], c[a + 6]]) for p in ra for c in [shapely.get_coordinates(p)] for a in (0, 3)]; zone = G_["zone"]
     house = cut(G_["house"]); U = unary_union([*[g for m, g in out.items() if m != "water"], R, house]).buffer(.01, join_style="mitre").buffer(-.01, join_style="mitre"); edge = U.boundary.difference(D.buffer(.05)); nearE = edge.buffer(BAND + .01, quad_segs=2); inner = U.buffer(-BAND, join_style="mitre"); band = less(nearE.intersection(U), inner)
     soil = out.get("bed", E); firm = unary_union([*[g for m, g in out.items() if m not in ("water", "bed")], R]); lip = soil.boundary.difference(unary_union([house.buffer(.06), edge.buffer(.02)])); nearB = lip.buffer(BAND + .01, quad_segs=2); bandB = nearB.intersection(firm)  # beds against paving and kerbs: an edge for both sides
-    rims = [shapely.boundary(soil.buffer(-BAND, join_style="mitre")).intersection(unary_union([nearB, nearE])), shapely.boundary(firm.buffer(-BAND, join_style="mitre")).intersection(nearB)]; etree = STRtree(lines_of([edge, soil.boundary, *ra], 1)); drop = unary_union([cut(G_["floors"]), cut(G_["open"]), Bm.difference(box(*CORE))]); inside = cut(G_["build"]).difference(drop); stairs = cut(G_["stairs"])  # floors of building models replace the ground; under the rest of a building it goes on as plain paving
+    rims = [shapely.boundary(soil.buffer(-BAND, join_style="mitre")).intersection(unary_union([nearB, nearE])), shapely.boundary(firm.buffer(-BAND, join_style="mitre")).intersection(nearB)]; etree = STRtree(lines_of([edge, soil.boundary, *ra], 1)); drop = unary_union([cut(G_["floors"]), cut(G_["open"]), Bm.difference(box(*CORE))]); inside = cut(G_["build"]); front = house.difference(inside).intersection(unary_union([*[g for m, g in out.items() if m not in ("water", "bed")], R]).buffer(.13, join_style="mitre")); inside = unary_union(parts(shapely.set_precision(unary_union([inside, *parts(front, .004)]), GRID).difference(unary_union([drop, cut(edits.PLANTED)])))); stairs = cut(G_["stairs"])  # floors of building models replace the ground; under the rest of a building it goes on as plain paving
     mats = [(R_["pond"], "water"), (R_["track"], "track"), (R_["court"], "court"), (R_["kerb"], "kerb"), (R_["brickRun"], "brick"), (R_["concrete"], "concrete"), (R_["stone"], "stone"), (R_["gravel"], "gravel"), (R_["clay"], "clay"), (R_["sand"], "sand"), (R_["bed"], "bed")]
-    LM = Layer([street, lot, hardR["concrete"], hardR["brick"], *[out.get(n, E) for _, n in mats], unary_union(list(ra)) if len(ra) else E]); code = np.array([R_["street"], R_["lot"], R_["paver"], R_["brickHerr"], *[c for c, _ in mats], R_["bed"], 0]); LK = Layer([T, G]); LB = Layer([band]); LBB = Layer([bandB]); LS = Layer([cut(G_["strip"])]); LD = Layer([D]); LX = Layer([drop, stairs]); LI = Layer([inside]); LH = Layer([house]); LA = Layer([cut(G_["bark"])]); LF = Layer([g for _, g in frames]); fid = [i for i, _ in frames]
-    L0 = lines_of([*out.values(), R, G, T, D, *hardR.values(), street, shapely.boundary(inner).intersection(nearE), *rims, drop, inside, stairs, *[g for _, g in frames], *cross, *ra, *spokes]); Ls = lines_of([*[shapely.simplify(g, .05) for g in [*out.values(), *hardR.values()]], R, G, T, D, street, drop, inside, stairs]); L1 = lines_of([*[shapely.simplify(g, .07) for g in [*out.values(), *hardR.values()]], R, T, drop, inside, stairs]); tiles = {}
+    LM = Layer([street, lot, hardR["concrete"], hardR["brick"], *[out.get(n, E) for _, n in mats], unary_union(list(ra)) if len(ra) else E]); code = np.array([R_["street"], R_["lot"], R_["concrete"], R_["brickHerr"], *[c for c, _ in mats], R_["bed"], 0]); LK = Layer([T, G]); LB = Layer([band]); LBB = Layer([bandB]); LS = Layer([cut(G_["strip"])]); LD = Layer([D]); LX = Layer([drop, stairs]); LI = Layer([inside]); LH = Layer([house]); LA = Layer([cut(G_["bark"])]); LF = Layer([g for _, g in frames]); LV = Layer([q for _, _, q in flags]); vid = np.array([k for k, _, _ in flags] + [0]); fid = [i for i, _ in frames]
+    L0 = lines_of([*out.values(), R, G, T, D, *hardR.values(), street, shapely.boundary(inner).intersection(nearE), *rims, drop, inside, stairs, *[g for _, g in frames], *cross, *ra, *spokes]); Ls = lines_of([*[shapely.simplify(g, .05) for g in [*out.values(), *hardR.values()]], R, G, T, D, street, drop, inside, stairs]); L1 = lines_of([*[shapely.simplify(g, .07) for g in [*out.values(), *hardR.values(), *[g for g in ra if g.area > 1.8]]], R, T, drop, inside, stairs]); tiles = {}
     for lod, LL, size in ((0, L0, TILE), (1, L1, TILE * 2)):
         A = np.array(LL, object); tree = STRtree(A); As = np.array(Ls, object); trees = STRtree(As)
         for ix in range(int(x0 - X0) // size, -(-int(x0 - X0 + BLOCK) // size)):
@@ -125,8 +133,8 @@ def block(arg):
                 full = lod == 0 and zone.intersects(tb); src, st = (A, tree) if full or lod else (As, trees); q = st.query(tb); c = shapely.clip_by_rect(src[q], tx, ty, tx + size, ty + size); c = c[~shapely.is_empty(c)]; net = shapely.union_all(np.r_[c, [tb.exterior]] if len(c) else np.array([tb.exterior]), grid_size=GRID); f = shapely.get_parts(shapely.polygonize(shapely.get_parts(net))); f = f[shapely.area(f) > 4e-4]; r = shapely.point_on_surface(f)
                 bad = LX.at(r) >= 0; f, r = f[~bad], r[~bad]
                 if not len(f): tiles[lod, ix, iy] = []; continue
-                mat = code[LM.at(r)]; k = LK.at(r); inn = LI.at(r) >= 0; mat = np.where((mat == 0) & (LH.at(r) >= 0), R_["bed"], np.where(k >= 0, R_["kerb"], mat)); mat[inn] = R_["concrete"]; k[inn] = -1; bd = ((LB.at(r) >= 0) | ((LBB.at(r) >= 0) & (mat != R_["bed"]))) & ~inn; low = LS.at(r) >= 0; dn = (LD.at(r) >= 0) & ~inn; fr = LF.at(r); fr[inn] = -1; dark = LA.at(r) >= 0; faces = []
-                tri = shapely.constrained_delaunay_triangles(f); tp, ti = shapely.get_parts(tri, return_index=True); tc = shapely.get_coordinates(tp).reshape(-1, 4, 2)[:, :3]; key = np.rint((tc.reshape(-1, 2) - [tx, ty]) * 256).astype(np.int64); key = np.clip(key, 0, size * 256); v, inv = np.unique(key[:, 0] * 65536 + key[:, 1], return_inverse=True); xy = np.c_[v >> 16, v & 65535]; idx = inv.reshape(-1, 3); s = xy[idx]; cr = (s[:, 1, 0] - s[:, 0, 0]) * (s[:, 2, 1] - s[:, 0, 1]) - (s[:, 1, 1] - s[:, 0, 1]) * (s[:, 2, 0] - s[:, 0, 0]); idx[cr < 0] = idx[cr < 0][:, ::-1]; ok = cr != 0; idx, ti = idx[ok], ti[ok]; w = xy / 256 + [tx, ty]; o = shapely.points(w); e = np.full(len(w), 255, np.uint8); dl = np.zeros(len(w), np.uint8); fall = FALL if lod == 0 else KTOP * 1.01
+                mat = code[LM.at(r)]; k = LK.at(r); inn = LI.at(r) >= 0; mat = np.where((mat == 0) & (LH.at(r) >= 0), R_["bed"], np.where(k >= 0, R_["kerb"], mat)); mat[inn] = R_["concrete"]; k[inn] = -1; bd = ((LB.at(r) >= 0) | ((LBB.at(r) >= 0) & (mat != R_["bed"]))) & ~inn; low = LS.at(r) >= 0; dn = (LD.at(r) >= 0) & ~inn; fr = LF.at(r); fr[inn] = -1; dark = LA.at(r) >= 0; slab = vid[LV.at(r)]; faces = []
+                tri = shapely.constrained_delaunay_triangles(f); tp, ti = shapely.get_parts(tri, return_index=True); tc = shapely.get_coordinates(tp).reshape(-1, 4, 2)[:, :3]; key = np.rint((tc.reshape(-1, 2) - [tx, ty]) * 256).astype(np.int64); key = np.clip(key, 0, size * 256); v, inv = np.unique(key[:, 0] * 65536 + key[:, 1], return_inverse=True); xy = np.c_[v >> 16, v & 65535]; idx = inv.reshape(-1, 3); s = xy[idx]; cr = (s[:, 1, 0] - s[:, 0, 0]) * (s[:, 2, 1] - s[:, 0, 1]) - (s[:, 1, 1] - s[:, 0, 1]) * (s[:, 2, 0] - s[:, 0, 0]); idx[cr < 0] = idx[cr < 0][:, ::-1]; ok = cr != 0; idx, ti = idx[ok], ti[ok]; w = xy / 256 + [tx, ty]; q = xy[idx] / 256; ar = np.abs(cr[ok]) / 131072; wide = np.bincount(ti, ar * (2 * ar > .2 * np.hypot(*(q - q[:, [1, 2, 0]]).transpose(2, 0, 1)).sum(1)), len(f)); bd &= ~((wide > .5) & (wide > .3 * np.bincount(ti, ar, len(f))) & (k < 0)); o = shapely.points(w); e = np.full(len(w), 255, np.uint8); dl = np.zeros(len(w), np.uint8); fall = FALL if lod == 0 else KTOP * 1.01
                 if len(etree.geometries):  # gardens and woods outside the campus only need the edges of their beds, so that the mulch lies down to the ground there
                     o1 = np.arange(len(w)) if full else np.unique(idx[mat[ti] == R_["bed"]]); j, ds = etree.query_nearest(o[o1], max_distance=2.6, all_matches=False, return_distance=True); e[o1[j[0]]] = np.rint(np.clip(ds * 100, 0, 255))
                 if up.any(): j, ds = ktree.query_nearest(o, max_distance=fall + .01, all_matches=False, return_distance=True); sg, hh = seg[up][j[1]], hs[up][j[1]]; dv = sg[:, 1] - sg[:, 0]; tt = np.clip(((w[j[0]] - sg[:, 0]) * dv).sum(1) / np.maximum((dv * dv).sum(1), 1e-9), 0, 1); dl[j[0]] = np.rint((hh[:, 0] * (1 - tt) + hh[:, 1] * tt) * np.clip(1 - np.maximum(ds - .004, 0) / fall, 0, 1) * 1000)
@@ -137,7 +145,7 @@ def block(arg):
                         i = fid[fr[n]]; g = i + 1 if i >= 0 else -1 - int(round((pa[-1 - i] % (np.pi / 2)) / (np.pi / 2) * 250))
                         if m == R_["brickRun"] and i < 0: m = R_["brickHerr"]
                     if m == R_["bed"]: g = -1 if dark[n] else -2 if low[n] else 0  # shredded bark; pine straw in the strip along a wall, a little lower than the lawn; pine straw
-                    faces.append((m, g, t.astype(np.uint16), 1 if (dn[n] or k[n] == 0) else 0, 1 if bd[n] else 0, 1 if inn[n] else 0))
+                    faces.append((m, g, t.astype(np.uint16), 1 if (dn[n] or k[n] == 0) else 0, 1 if bd[n] else 0, (1 if inn[n] else 0) + (2 * int(slab[n]) if m == R_["stone"] else 0)))
                 # kerb faces: vertical strips along the street edge inside this tile
                 kk = up & (seg.max(1) > [tx, ty]).all(1) & (seg.min(1) < [tx + size, ty + size]).all(1); ks = []
                 for s, h in zip(seg[kk], hs[kk]):

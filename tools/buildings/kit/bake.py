@@ -63,8 +63,13 @@ def ambient(P, N, E, I, ground=None, rays=64, density=9.0, most=60):
     R = Rays(np.r_[tri, ground], np.r_[w, np.full(len(ground), GROUND_WEIGHT)]) if ground is not None and len(ground) else Rays(tri, w)
     k = np.clip(np.ceil(ar * density), 1, most).astype(int); t = np.repeat(np.arange(len(I)), k); j = np.arange(len(t)) - np.repeat(np.cumsum(k) - k, k)
     u = (j * .7548776662466927 + np.modf(t * .618034)[0] + .5) % 1; v = (j * .5698402909980532 + np.modf(t * .414214)[0] + .5) % 1; f = u + v > 1; u[f], v[f] = 1 - u[f], 1 - v[f]; one = k[t] == 1; u[one] = v[one] = 1 / 3
-    B = np.c_[1 - u - v, u, v]; Q = (tri[t] * B[..., None]).sum(1) + fn[t] * .008; a = R.ao(Q, fn[t], rays); ws = np.maximum(ar[t] / k[t], 1e-9); n = len(P)
-    T, H = R.cast(Q, fn[t], 1.5); gn = np.r_[fn, np.tile([[0, 0, 1.0]], (len(R.V0) - len(fn), 1))]; ws = np.where((H >= 0) & ((fn[t] * gn[H]).sum(1) > 0), ws * 1e-4, ws)  # a back face straight ahead: buried under a quoin or a shutter, nobody sees it
+    gn = np.r_[fn, np.tile([[0, 0, 1.0]], (len(R.V0) - len(fn), 1))]; n = len(P); B = np.c_[1 - u - v, u, v]; ws = np.maximum(ar[t] / k[t], 1e-9)
+    def buried(t, B): Q = (tri[t] * B[..., None]).sum(1) + fn[t] * .008; H = R.cast(Q, fn[t], 1.5)[1]; return Q, (H >= 0) & ((fn[t] * gn[H]).sum(1) > 0)  # a back face straight ahead: under a quoin or a shutter, nobody sees it
+    Q, hid = buried(t, B); lost = np.flatnonzero((np.bincount(t, ~hid, len(I)) == 0) & (ar > 2e-4))
+    if len(lost):  # all its points are covered: perhaps an edge still shows
+        C = np.array([(.92, .04, .04), (.04, .92, .04), (.04, .04, .92), (.48, .48, .04), (.04, .48, .48), (.48, .04, .48), (.72, .24, .04), (.24, .72, .04), (.04, .72, .24), (.04, .24, .72), (.24, .04, .72), (.72, .04, .24)]); t2 = np.repeat(lost, len(C)); B2 = np.tile(C, (len(lost), 1)); Q2, h2 = buried(t2, B2); s = ~h2
+        t, B, Q, hid, ws = np.r_[t, t2[s]], np.r_[B, B2[s]], np.r_[Q, Q2[s]], np.r_[hid, h2[s]], np.r_[ws, np.maximum(ar[t2[s]] / len(C), 1e-9)]
+    a = R.ao(Q, fn[t], rays); ws = np.where(hid, ws * 1e-4, ws)
     J = I[t]; rows = np.repeat(np.arange(len(t)), 3)
     A = coo_matrix(((B * np.sqrt(ws)[:, None]).ravel(), (rows, J.ravel())), (len(t), n)).tocsr(); rhs = A.T @ (a * np.sqrt(ws)); mass = np.bincount(J.ravel(), (B * ws[:, None]).ravel(), n) + 1e-12; mean = np.bincount(J.ravel(), (B * (ws * a)[:, None]).ravel(), n) / mass
     g = np.isin(E[I[:, 0], 0], sorted(GLASS)); mu = np.where(g, 4.0, .04) * np.maximum(ar, 1e-9); i0 = I[:, [0, 1, 2]].ravel(); i1 = I[:, [1, 2, 0]].ravel(); m = np.repeat(mu, 3)  # one even value on each pane, almost free on walls

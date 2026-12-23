@@ -832,5 +832,371 @@
   "name": "marble_banded",
   "kind": "wall",
   "note": "as marble_veined (same blocks, same cuts), but straight narrow dark streaks 5 to 8 cm apart"
+ },
+ {
+  "id": 139,
+  "name": "garden_rubble",
+  "kind": "wall",
+  "note": "light coursed rubble of whitish and cream stone, garden walls of the School of Medicine; true size, v = height"
+ },
+ {
+  "id": 140,
+  "name": "limestone_buff",
+  "kind": "wall",
+  "note": "weathered buff-grey limestone, no joints drawn: door frame, quoins and bands of Rich Memorial"
+ },
+ {
+  "id": 141,
+  "name": "stucco_streaked",
+  "kind": "wall",
+  "note": "white stucco with soft upright runs of rain, plaster grain (Rich Memorial, Glenn Memorial); v = height"
+ },
+ {
+  "id": 142,
+  "name": "marble_etowah",
+  "kind": "wall",
+  "note": "polished pink Georgia marble with dark grey-green streaks at 25 to 55 degrees, every fourth slab mostly grey; no joints drawn, cells of 1.90 x 0.98 m, not shifted, each with its own cut and tone (Carlos Museum)"
+ },
+ {
+  "id": 143,
+  "name": "marble_coursed",
+  "kind": "wall",
+  "note": "nearly plain white marble in cells of 1.2 x 0.438 m, half bond, v = 0 on a bed joint, thin dark joints (Alumni Memorial University Center)"
+ },
+ {
+  "id": 144,
+  "name": "marble_cloud",
+  "kind": "wall",
+  "note": "blue-grey marble with soft clouds and fine veins, no joints drawn, cells as marble_veined (corner strips, portal and water table of the Alumni Memorial University Center)"
+ },
+ {
+  "id": 145,
+  "name": "limestone_long",
+  "kind": "wall",
+  "note": "buff limestone in courses of 0.62 m, pieces 1.21 m long, half bond, v = 0 on a bed joint (Student Center)"
+ },
+ {
+  "id": 146,
+  "name": "granite_mahogany",
+  "kind": "ground",
+  "note": "flamed dark red-brown granite with black and pink speckles, no joints drawn (Lawley Fountain)"
+ },
+ {
+  "id": 147,
+  "name": "paver_rose",
+  "kind": "ground",
+  "note": "pinkish grey-beige concrete pavers 0.60 x 0.60 m in straight rows, dark 7 mm joints, u and v = 0 on a joint (Tull Plaza)"
+ },
+ {
+  "id": 148,
+  "name": "water_pool",
+  "kind": "water",
+  "note": "level water of a fountain, u and v in metres; tint = how restless: 0 calm, 128 ripples, from 190 on foam. A model with water has no windows (file of its own)"
+ },
+ {
+  "id": 149,
+  "name": "water_fall",
+  "kind": "water",
+  "note": "falling or spouting white water, u across, v upward in metres; it runs down, has holes and is seen from both sides; tint = how closed: 0 single threads, 255 a white sheet"
+ },
+ {
+  "id": 150,
+  "name": "wood_silver",
+  "kind": "wood",
+  "note": "grey-white weathered timber of a pergola, plain, grain along v (Carlos Museum)"
+ },
+ {
+  "id": 151,
+  "name": "flags_mauve",
+  "kind": "ground",
+  "note": "small random flags of 0.2 to 0.5 m in a dull purple grey, hardly any change of colour, thin joints lighter than the stone (Tull Plaza)"
+ },
+ {
+  "id": 152,
+  "name": "concrete_mossy",
+  "kind": "wall",
+  "note": "old dark retaining wall outdoors: cloudy greenish concrete with darker runs, no form joints (Tull Plaza)"
+ },
+ {
+  "id": 153,
+  "name": "paver_granite",
+  "kind": "ground",
+  "note": "flamed blue-grey granite flags 0.315 x 0.315 m in straight rows, light beige 6 mm joints, u and v = 0 on a joint (court of the Lawley Fountain)"
+ },
+ {
+  "id": 154,
+  "name": "gneiss_swirl",
+  "kind": "trim",
+  "note": "split pale grey gneiss with contorted dark bands 1 to 2 cm apart, no joints drawn; cells as marble_veined (1.75 x 0.9733 m), each with its own cut (coping of the Lawley Fountain)"
+ },
+ {
+  "id": 155,
+  "name": "granite_wet",
+  "kind": "wall",
+  "note": "dark granite that is always wet, cloudy, no joints drawn (behind the cascade of the Lawley Fountain)"
+ },
+ {
+  "id": 156,
+  "name": "marble_tull",
+  "kind": "wall",
+  "note": "pink-brown Georgia marble with bold dark veins, polished, no joints drawn; cells as marble_etowah (1.90 x 0.98 m, not shifted), each with its own cut, every fourth one mostly dark (porch of the Anthropology Building)"
+ },
+ {
+  "id": 157,
+  "name": "cast_stone_tan",
+  "kind": "trim",
+  "note": "smooth tan cast stone, no joints drawn (entrance frames of 1951: Anthropology, Modern Languages)"
+ },
+ {
+  "id": 158,
+  "name": "paint_hospital",
+  "kind": "metal",
+  "note": "saturated blue of the hospital: posts and rails of the bridges over Clifton Road"
+ },
+ {
+  "id": 159,
+  "name": "marble_vein",
+  "kind": "wall",
+  "note": "colours of marble_banded without any joints, turning or offset: st = (u, -v) / 1.35 m, veins along u; the model cuts every block itself through its UVs (Boisfeuillet Jones Center)"
+ },
+ {
+  "id": 160,
+  "name": "spandrel_olive",
+  "kind": "wall",
+  "note": "opaque enamelled panels, olive, satin, no joints (glass bays of the School of Medicine)"
+ },
+ {
+  "id": 161,
+  "name": "limestone_dressed",
+  "kind": "wall",
+  "note": "warm dressed limestone, slabs of 1.22 x 0.61 m in half bond, joints 8 mm (Psychology and Interdisciplinary Sciences)"
+ },
+ {
+  "id": 162,
+  "name": "marble_rose",
+  "kind": "wall",
+  "note": "calm pale pink marble in long courses, faint veins (courses of the Psychology building)"
+ },
+ {
+  "id": 163,
+  "name": "paver_weave",
+  "kind": "floor",
+  "note": "brown brick pavers of 10 x 20 cm in basket weave: two lying, two standing (passage of Rich Memorial)"
+ },
+ {
+  "id": 164,
+  "name": "roof_slate_mixed",
+  "kind": "roof",
+  "note": "old slate in greys, browns and purples, every slate its own tone (Rich Memorial, Glenn Memorial)"
+ },
+ {
+  "id": 165,
+  "name": "stucco_weathered",
+  "kind": "wall",
+  "note": "white stucco with soft grey runs below ledges, weaker than stucco_streaked (Glenn Memorial)"
+ },
+ {
+  "id": 166,
+  "name": "marble_ashlar_calm",
+  "kind": "wall",
+  "note": "marble_ashlar with half the contrast and neutral in colour: coursed blocks of 1.20 x 0.44 m (upper floors of the Administration Building)"
+ },
+ {
+  "id": 167,
+  "name": "roof_tile_wine",
+  "kind": "roof",
+  "note": "wine red barrel tiles, nearly of one colour (Carlos Hall)"
+ },
+ {
+  "id": 168,
+  "name": "brick_whitewash",
+  "kind": "wall",
+  "note": "brick painted white, joints clearly darker (Emory Village)"
+ },
+ {
+  "id": 169,
+  "name": "brick_oxblood",
+  "kind": "wall",
+  "note": "brick painted dark red (Emory Village)"
+ },
+ {
+  "id": 170,
+  "name": "glass_teal",
+  "kind": "glass",
+  "note": "blue-green tinted glass (Emory Village)"
+ },
+ {
+  "id": 171,
+  "name": "metal_panel_gloss",
+  "kind": "metal",
+  "note": "smooth grey aluminium panels with metallic paint, they mirror the sky at a slant (Psychology and Interdisciplinary Sciences)"
+ },
+ {
+  "id": 172,
+  "name": "flags_trio",
+  "kind": "floor",
+  "note": "sawn sandstone flags in straight courses of 0.30, 0.45 and 0.60 m, blue-grey, whitish and tan mixed (arcade and court of the Psychology building)"
+ },
+ {
+  "id": 173,
+  "name": "step_granite_dark",
+  "kind": "floor",
+  "note": "blue-grey granite of middle brightness, thermal finish, a joint every 1.5 m (great stair of the Student Center)"
+ },
+ {
+  "id": 174,
+  "name": "siding_zinc",
+  "kind": "wall",
+  "note": "long zinc boards of 2.4 x 0.45 m in half bond, dark lap line under every board (Raoul, Holmes, Eagle)"
+ },
+ {
+  "id": 175,
+  "name": "glass_clear",
+  "kind": "clear",
+  "note": "see-through glass without a room behind it: canopies, rails, sides of footbridges, bus shelters; one sheet per pane, seen from both sides (docs/buildings/KIT.md)"
+ },
+ {
+  "id": 176,
+  "name": "metal_pewter",
+  "kind": "trim",
+  "note": "satin painted metal without joints, light warm grey (core, piers and fins of the hospital tower)"
+ },
+ {
+  "id": 177,
+  "name": "glass_blue",
+  "kind": "glass",
+  "note": "low-e curtain wall glass: a stronger, bluish mirror; rooms and blinds dimmed behind it (hospital tower, Winship, Clinic B, School of Medicine)"
+ },
+ {
+  "id": 178,
+  "name": "cast_stone_rose",
+  "kind": "trim",
+  "note": "cast stone, light rose-grey, no joints (trim and bands of Modern Languages)"
+ },
+ {
+  "id": 179,
+  "name": "concrete_lit",
+  "kind": "wall",
+  "note": "concrete_smooth inside an open house with lamps under its ceilings (parking decks, open stairs): ceilings, floors, columns, back walls, also the dark core seen from afar. By day the same as concrete_smooth, after dusk as bright as under lamps, at every level of detail and on every device"
+ },
+ {
+  "id": 180,
+  "name": "lamp_cool",
+  "kind": "trim",
+  "note": "like lamp_glow, neutral white (tubes and LED lamps of decks, laboratories, service doors)"
+ },
+ {
+  "id": 181,
+  "name": "marble_block",
+  "kind": "trim",
+  "note": "white Georgia marble in single blocks: steps, cheek blocks, base mouldings, copings; soft grey diagonal veins, no joints"
+ },
+ {
+  "id": 182,
+  "name": "granite_umber",
+  "kind": "wall",
+  "note": "honed dark umber granite, quiet fine grain, an upright joint every 1.2192 m, no level joint (foot of the walls of PAIS)"
+ },
+ {
+  "id": 183,
+  "name": "stucco_smooth",
+  "kind": "wall",
+  "note": "warm white stucco, even: colour of stucco_white without its clouds (Gambrell Hall)"
+ },
+ {
+  "id": 184,
+  "name": "paver_brick_maroon",
+  "kind": "floor",
+  "note": "dark maroon paving brick, running bond, pale mortar (stairs and terrace of Gambrell Hall, court of the Rich building)"
+ },
+ {
+  "id": 185,
+  "name": "paver_cobble_brown",
+  "kind": "floor",
+  "note": "tumbled concrete setts of paver_cobble, mix of brown-grey, tan and near-black stones"
+ },
+ {
+  "id": 186,
+  "name": "paver_cobble_tan",
+  "kind": "floor",
+  "note": "the same tumbled setts in tan"
+ },
+ {
+  "id": 187,
+  "name": "copper_dark",
+  "kind": "metal",
+  "note": "old copper gone brown: downpipes and gutters, no joints (Convocation Hall)"
+ },
+ {
+  "id": 188,
+  "name": "copper_slate",
+  "kind": "metal",
+  "note": "brown-grey copper in flat sheets 2.45 x .311 m, flat-locked, short joints staggered at random, courses from v = 0 (north halls: Holmes, Raoul, Eagle)"
+ },
+ {
+  "id": 189,
+  "name": "paint_ivory",
+  "kind": "trim",
+  "note": "smooth painted board, colour of stucco_ivory without clouds: ceilings of arcades and canopies (PAIS)"
+ },
+ {
+  "id": 190,
+  "name": "glass_petrol",
+  "kind": "glass",
+  "note": "curtain wall with a strong petrol green coating (stair tower and street hall of the hospital)"
+ },
+ {
+  "id": 191,
+  "name": "marble_peach",
+  "kind": "trim",
+  "note": "tan-orange marble in long calm pieces, texture of marble_blush (friezes and window frames of Convocation Hall)"
+ },
+ {
+  "id": 192,
+  "name": "concrete_beige",
+  "kind": "wall",
+  "note": "cast concrete of 1974, warm light grey-beige, faint upright boards, no joints (Atwood Chemistry Center)"
+ },
+ {
+  "id": 193,
+  "name": "concrete_laths",
+  "kind": "wall",
+  "note": "concrete cast against narrow strips, 4.6 cm apart, that run along u (Cannon Chapel)"
+ },
+ {
+  "id": 194,
+  "name": "concrete_strips",
+  "kind": "wall",
+  "note": "concrete cast against narrow strips, 4.6 cm apart, that run along v (Cannon Chapel, leaning walls)"
+ },
+ {
+  "id": 195,
+  "name": "wood_mahogany",
+  "kind": "trim",
+  "note": "dark red door wood, fine upright grain, satin (flush doors of Cannon Chapel)"
+ },
+ {
+  "id": 196,
+  "name": "marble_mosaic",
+  "kind": "wall",
+  "note": "smooth square tiles .381 x .1905 m of white, grey, pink and dark marble in the pattern of 9 x 27 tiles of layout.json (3.43 x 5.14 m); u = 0 left edge of column 0, v = 0 lower edge of the lowest row, both in metres, seed 0 = pattern not shifted (Hospital Tower)"
+ },
+ {
+  "id": 197,
+  "name": "marble_fleck",
+  "kind": "wall",
+  "note": "light grey-white polished marble with thin dark streaks 10 to 40 cm long, nearly level, rising to the right, no joints; u and v in metres like marble_vein (Haygood-Hopkins Gate)"
+ },
+ {
+  "id": 198,
+  "name": "marble_panel_calm",
+  "kind": "wall",
+  "note": "white marble panels like marble_panel, whiter and with half the contrast of the veins (Carlos Museum)"
+ },
+ {
+  "id": 199,
+  "name": "stucco_sand",
+  "kind": "wall",
+  "note": "clean sand-coloured plaster, yellower than limestone (Schwartz Center)"
  }
 ]

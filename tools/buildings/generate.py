@@ -32,12 +32,13 @@ def one(a):
 
 
 def stale():
-    """Generated files whose building has been modelled by hand since: they are removed, so that nothing stands twice."""
+    """Generated files that nobody needs any more: the building has been modelled by hand since, or its name in the tables (and with it the name of the file) has changed."""
     import table
     n = 0
     for f in glob.glob(os.path.join(table.INDEX, "g-*.json")):
-        q = json.load(open(f, encoding="utf8"))
-        if any(i in table.modelled() or i in table.TAKEN or i in table.briefed() or (table.table().get(i) or {}).get("skip") for i in q.get("osm", [])): [os.remove(p) for p in (f, os.path.join(os.path.dirname(table.INDEX), q["slug"] + ".npz")) if os.path.exists(p)]; n += 1
+        q = json.load(open(f, encoding="utf8")); ids = q.get("osm", [])
+        renamed = len(ids) == 1 and ids[0] in table.table() and q["slug"] != (now := table.spec(ids[0])["slug"]) and os.path.exists(os.path.join(table.INDEX, now + ".json"))
+        if renamed or any(i in table.modelled() or i in table.TAKEN or i in table.briefed() or (table.table().get(i) or {}).get("skip") for i in ids): [os.remove(p) for p in (f, os.path.join(os.path.dirname(table.INDEX), q["slug"] + ".npz")) if os.path.exists(p)]; n += 1
     return n
 
 
@@ -56,7 +57,7 @@ def main(argv):
     for r in R:
         if "error" in r: bad += 1; print(f"FAILED {r['id']}: {r['error']}\n{r['trace']}"); continue
         print(f"{r['slug'][:44]:44s} {r['use']:9s} {r['tris'][0]:6d} {r['tris'][1]:5d} {r['tris'][2]:4d}  {r['doors']} doors  {r['s']:4.1f} s" + (f"  ground floor: {len(r['foot'])}" if "foot" in r else "")); [print("    !", w[:200]) for w in r["warn"]]; [print("    ", w[:170]) for w in r.get("foot", [])[:14]]
-    if not os.environ.get("EMORY_ROOT") and stale(): print("files of buildings that are modelled by hand or left out by now have been removed")
+    if not os.environ.get("EMORY_ROOT") and stale(): print("files of buildings that are modelled by hand, left out or renamed by now have been removed")
     print(f"{len(R) - bad} built, {bad} failed, {sum(r['tris'][0] for r in R if 'tris' in r)} triangles near, {time.time() - t:.0f} s"); return bad
 
 

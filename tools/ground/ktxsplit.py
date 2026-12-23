@@ -1,11 +1,12 @@
-"""A KTX2 texture (ETC1S) in two valid files, so that the page can start with half the resolution: name_s.ktx2 holds everything but the largest level, name.ktx2 only the largest level.
-The browser puts the two together again (src/world/terrain/material.ts), nothing is downloaded twice.    python tools/ground/ktxsplit.py file.ktx2 …
+"""A KTX2 texture (ETC1S) in parts, so that the page can start with a small one: name_s.ktx2 holds everything but the largest level, name.ktx2 only the largest level.
+Small devices start with name_q.ktx2, everything but the two largest levels, and add name_h.ktx2, the second largest alone.
+The browser puts the parts together again (src/world/terrain/material.ts).    python tools/ground/ktxsplit.py file.ktx2 …
 Layout: https://registry.khronos.org/KTX/specs/2.0/ktxspec.v2.html"""
 import struct, sys
 
 
-def split(path):
-    b = open(path, "rb").read(); vk, size, w, h, depth, layers, faces, levels, scheme = struct.unpack("<9I", b[12:48]); assert b[:7] == b"\xabKTX 20" and scheme == 1 and levels > 1, path
+def split(path, stem=None):
+    b = open(path, "rb").read(); vk, size, w, h, depth, layers, faces, levels, scheme = struct.unpack("<9I", b[12:48]); assert b[:7] == b"\xabKTX 20" and scheme == 1 and levels > 1, path; stem = stem or path[:-5]
     dfd, dfdn, kvd, kvdn = struct.unpack("<4I", b[48:64]); sgd, sgdn = struct.unpack("<2Q", b[64:80]); L = [struct.unpack("<3Q", b[80 + 24 * i:104 + 24 * i]) for i in range(levels)]; per = max(layers, 1) * faces; G = b[sgd:sgd + sgdn]
 
     def write(name, a, z):  # levels a … z-1; the global data keeps its code books and only the image descriptions of these levels
@@ -15,7 +16,8 @@ def split(path):
         for i, p in enumerate(reversed(pos)): out[80 + 24 * i:104 + 24 * i] = struct.pack("<3Q", *p)
         open(name, "wb").write(out); return len(out) // 1000
 
-    return write(path[:-5] + "_s.ktx2", 1, levels), write(path, 0, 1)
+    if stem.endswith("_s"): return write(stem[:-2] + "_q.ktx2", 1, levels), write(stem[:-2] + "_h.ktx2", 0, 1)  # from the half file alone
+    return write(stem + "_q.ktx2", 2, levels), write(stem + "_h.ktx2", 1, 2), write(stem + "_s.ktx2", 1, levels), write(path if stem == path[:-5] else stem + ".ktx2", 0, 1)
 
 
 if __name__ == "__main__":

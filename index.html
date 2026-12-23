@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Emory Virtual Campus</title>
-  <meta name="description" content="Walk the Emory University campus in Atlanta from your browser: real terrain, real buildings, real trees, any hour and any weather. An independent project, not an official Emory site.">
+  <meta name="description" content="Walk the Emory University campus in Atlanta from your browser: real terrain, real buildings, real trees, any hour and any weather. Presented by Emory Environmental Sciences.">
   <meta name="theme-color" content="#002F6C">
   <link rel="canonical" href="https://alanhuang116.github.io/emory-virtual-campus/">
   <meta property="og:type" content="website">
@@ -16,16 +16,28 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./site.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/touch-180.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Emory Campus">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preload" href="/assets/ui/fonts/crimson.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/ui/fonts/opensans.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #0C2340; }
-    #app { position: fixed; inset: 0; }
+    #app { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
+    /* The campus in pictures (src/views): what stands there until the living campus has come. */
+    .vw { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; overflow: hidden; opacity: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+    .vw.on { opacity: 1; } .vw.held { cursor: grabbing; } .vw > * { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
   </style>
 </head>
 <body>
   <div id="app"></div>
   <noscript><p style="color: #fff; font: 16px/1.5 system-ui, sans-serif; max-width: 34em; margin: 20vh auto; padding: 0 1em">This campus is a 3D game that runs in the browser, so it needs JavaScript. 这个校园是在浏览器里运行的 3D 场景，需要开启 JavaScript。</p></noscript>
-  <script type="module" src="/src/main.ts"></script>
+  <script>
+    // The first file broke off on the way, or belongs to a version that has been replaced since: the page starts again, at most five times, and waits longer each time (src/views/first.ts sets the count back).
+    addEventListener('error', function (e) { var k = 'campus.first', n; if (!e.target || e.target.tagName !== 'SCRIPT') return; try { n = +sessionStorage.getItem(k) || 0; sessionStorage.setItem(k, n + 1); } catch (x) { return; } if (n < 5) setTimeout(function () { location.reload(); }, 700 * Math.pow(2, n)); }, true);
+  </script>
+  <script type="module" src="/src/views/first.ts"></script>
 </body>
 </html>
