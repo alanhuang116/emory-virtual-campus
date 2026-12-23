@@ -24,7 +24,7 @@ def one(a):
         from build import Gen
         from kit.building import register
         g = Gen(bid); b = g.build(); b.save(quiet=True, budget=BUDGET(b, g)); s = b.stats; r = dict(id=bid, slug=b.slug, name=b.name, use=g.sp["use"], tris=s["tris"], s=round(time.time() - t, 1), warn=s["warnings"], doors=len(g.done_doors))
-        if not os.environ.get("EMORY_ROOT"): register(b.slug, generated=True)
+        if not os.environ.get("EMORY_ROOT"): register(b.slug, generated=True); import covers; covers.lay(b.slug, os.path.join(HERE, "../../.cache/buildings"))
         if check: import foot; F, _ = foot.check(("_dev-" if os.environ.get("EMORY_ROOT") else "") + b.slug); r["foot"] = [f"rule {f.rule}: x {f['u']:.1f} y {f['v']:.1f} z {f.z:.2f} {f.text}" for f in F if not f.note and not f.get("ok")]
         return r
     except Exception as e:

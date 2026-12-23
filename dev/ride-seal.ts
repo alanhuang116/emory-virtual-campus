@@ -218,9 +218,12 @@ export function sealHouse(T: Tools, h: House): Sealed {
   out.ms = performance.now() - t0; return out;
 }
 
+/** Set by hand: holes that the body only finds in a jump. Student Center: between the top of the wall by the road and the edge of the terrace, a fall of five metres into the hollow below. */
+const HAND: Plate[] = [[58.72, -282.4, 58.96, -280.4, 7.7, 9.3, 'student-center']];
+
 /** The plates of all houses: what two neighbours put up at the same hole becomes one. */
 export function merge(l: readonly Sealed[]): Plate[] {
-  const all = l.flatMap((h) => h.plates).sort((a, b) => Math.hypot(b[2] - b[0], b[3] - b[1]) - Math.hypot(a[2] - a[0], a[3] - a[1])), plates: Plate[] = [];
+  const all = [...l.flatMap((h) => h.plates), ...HAND.filter((p) => l.some((h) => h.slug === p[6]))].sort((a, b) => Math.hypot(b[2] - b[0], b[3] - b[1]) - Math.hypot(a[2] - a[0], a[3] - a[1])), plates: Plate[] = [];
   for (const p of all) if (!plates.some((q) => q[6] !== p[6] && q[4] < p[4] + 0.4 && q[5] > p[5] - 0.4 && off(q, p[0], p[1]) < 0.3 && off(q, p[2], p[3]) < 0.3)) plates.push(p); return plates.sort((a, b) => (a[6] < b[6] ? -1 : a[6] > b[6] ? 1 : a[0] - b[0]));
 }
 /** The body tries every way of a house again with all plates up, at a walk and at a run. Where does it still get in? */

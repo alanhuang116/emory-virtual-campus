@@ -3,6 +3,7 @@ import type { GameContext, QualitySettings } from '../../core/types.ts';
 import { EM_PARS, G } from '../../render/globals.ts';
 import { LAWN_ALBEDO, LAWN_GLSL, lawnBlades, lawnPress } from '../lawn.ts';
 import type { Corners } from '../query.ts';
+import { CLOSE_FRAG, CLOSE_PASS, DEW_FRAG, KIND, ROWS } from './close.ts';
 import { corners, Hold, startPass } from './pool.ts';
 import { GUARD, litUniforms, LENS_PARS } from './shaders.ts';
 import { groundOf, HARD, LAWN, lawnTile, Squares } from './squares.ts';
@@ -260,7 +261,11 @@ uvec3 pcg( uvec3 v ) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += 
 const BLADE_VERT = /* glsl */ `
 #define EM_CORE
 #include <common>
-uniform highp sampler2D tMapA; uniform sampler2D tMapB, tMapC, tMapD, tMapE; uniform vec4 uWin, uEye, uTurf; uniform vec3 uFoot, uGain; in ivec4 aCell; in vec4 aCorner, aForm; out vec4 vCol; // number in the batch, height along the blade, side, width | leaf and flower: across and along, number of the corner, 1 for a single triangle
+uniform highp sampler2D tMapA; uniform sampler2D tMapB, tMapC, tMapD, tMapE; uniform vec4 uWin, uEye, uTurf; uniform vec3 uFoot, uGain; in ivec4 aCell; in vec4 aCorner, aForm; out vec4 vCol;
+#ifdef CLOSE
+uniform vec4 uClose; ${CLOSE_PASS('out')}
+#endif
+// number in the batch, height along the blade, side, width | leaf and flower: across and along, number of the corner, 1 for a single triangle
 ${LENS_PARS} ${LAWN_GLSL} ${SWAY_GLSL}
 vec4 grNoise( vec2 p, float metres ) { return vec4( 0.5 ); }
 ${GROUND_SUN} ${HASH}
@@ -272,6 +277,9 @@ void main() {
 	bool crack = aCell.z == ${CRACK}, fringe = aCell.z == ${FRINGE}, plain = aCell.z < ${CRACK}; int j = aCell.w * ${BATCH} + int( aCorner.x ), l = plain ? aCell.z : 0, c = j & ( ( 1 << ( 2 * l ) ) - 1 ), i = j >> ( 2 * l ), tuft = plain ? i % ${TUFTS} : crack ? i >> 3 : i >> 2, nth = plain ? i / ${TUFTS} : crack ? i & 7 : i & 3; ivec2 cell = aCell.xy * ( 1 << l ) + ivec2( c & ( ( 1 << l ) - 1 ), c >> l ); uint salt = plain ? 0u : uint( aCell.z ) * 10000u;
 	uvec3 h1 = pcg( uvec3( cell.x + 65536, cell.y + 65536, uint( i ) + salt ) ), h2 = pcg( h1 + 77u ), h3 = pcg( uvec3( cell.x + 65536, cell.y + 65536, uint( 5000 + tuft ) + salt ) ); vec3 r = LOW( h1 ), q = HIGH( h1 ), k = LOW( h2 ), u = LOW( h3 ), w = HIGH( h3 );
 	float phi = r.x * 6.2831853, small = 0.0; vec2 way = vec2( cos( phi ), sin( phi ) ), home = ( vec2( cell ) + u.xy ) * ( plain ? ${S0} : 1.0 ), at, m = ( home - uWin.xy ) * uWin.z, mi, rim = vec2( 0.0 ); vec4 mc, ma; bool rosette = false, loose = false; vCol = vec4( 0.0 );
+#ifdef CLOSE
+	vUv = vHow = vAlb = vec4( 0.0 ); vN = vS = vP = vSun = vSky = vec3( 0.0 ); vAir = 1.0; int row = int( aForm.z + 0.5 ) >> 1;
+#endif
 	if ( crack ) { // a tuft in a joint of the paving, at the foot of a kerb, a wall or a post: the map knows the nearest line, the tuft stands exactly on it
 		float n = float( textureSize( tMapD, 0 ).x ); vec2 f = fract( m ) * n; ivec2 t = min( ivec2( f ), int( n ) - 1 ); vec4 line = texelFetch( tMapD, t, 0 ); vec2 g = vec2( cos( line.x * PI ), sin( line.x * PI ) ); mc = texelFetch( tMapC, t, 0 ); ma = texelFetch( tMapA, t, 0 ); bool foot = mc.x > 0.72;
 		if ( ma.w < 0.002 || ma.z > 0.0 || nth > 2 + int( w.y * 6.0 ) || fract( ( u.x + u.y * 3.0 ) * 417.0 ) > ( foot ? 0.24 : line.z ) ) GONE
@@ -298,8 +306,11 @@ void main() {
 	float foot = 0.0; if ( ! crack ) { mc = textureLod( tMapC, mi, 0.0 ); if ( mi != m ) { foot = textureLod( tMapC, m, 0.0 ).x; mc.x = max( mc.x, foot ); } } else mc = vec4( small * ( 0.55 + 0.9 * w.y ) / ( uTurf.w * 2.5 ), 0.0, 0.0, 0.0 );
 	vec4 mb = textureLod( tMapB, mi, 0.0 ), md = crack ? vec4( 0.5, 0.5, 0.0, 0.0 ) : textureLod( tMapD, mi, 0.0 ); vec2 bump = ( md.xy - 0.5 ) * 0.38; if ( fringe ) mc.y = 0.0;
 	float bloom = clamp( uEmSeason.x * 1.3 + uEmSeason.y * 0.7, 0.0, 1.0 ), snow = uEmWeather.z, border = 1.0 - smoothstep( 0.03, 0.16, ma.z ), stand = uTurf.w * mc.x * 2.5, edge = max( 0.0, mc.x * 2.5 - 1.5 );
-	bool clover = ! rosette && k.x < mc.y * 0.92, head = clover && i % 23 == 5 && k.y < bloom, gold = rosette && nth == 6 && u.z < 0.42 * bloom, coarse = ! clover && ! rosette && w.x < 0.05 + 0.22 * md.z;
+	bool clover = ! rosette && k.x < mc.y * 0.64, head = clover && i % 23 == 5 && k.y < bloom * 0.075 * smoothstep( 0.25, 0.85, mc.y ), gold = rosette && nth == 6 && u.z < 0.42 * bloom, coarse = ! clover && ! rosette && w.x < 0.05 + 0.22 * md.z;
 	float H = stand * ( 0.60 + 0.62 * r.z ) * ( 0.78 + 0.46 * u.z ) * ( 1.0 + border * ( 0.15 + 0.8 * q.x * q.x ) ) * ( coarse ? 1.35 : 1.0 ) * ( rosette ? 1.35 : 1.0 ); if ( fringe ) H *= mix( 0.85, 1.75, w.x * w.x ) * 1.25; H = min( H, stand * 2.8 ) * ( 0.35 + 0.65 * s ) * ( 1.0 - 0.30 * snow );
+	#ifdef CLOSE
+		if ( ! rosette && ! clover ) H *= 1.0 + 0.55 * ( 1.0 - smoothstep( uClose.x * 0.5, uClose.x, d ) ) * step( 0.90, fract( q.z * 311.0 + r.x * 70.0 ) );
+	#endif
 	// ---- posture: tufts open outward, neighbours lean the same way, the mower leaves every second band lying the other way
 	float sport = md.w, band = sin( dot( p.xz, vec2( - 0.581, - 0.814 ) ) * 2.1 ); band /= sqrt( 0.10 + band * band ); vec2 lie = ( loose ? way : way * 0.75 + ( w.xy - 0.5 ) * 1.3 ) + ( md.xy - 0.5 ) * 3.2 + vec2( 0.814, - 0.581 ) * band * 0.22; lie /= max( length( lie ), 1e-3 );
 	float lean = ( 0.24 + 1.15 * q.x * q.x + 0.20 * border ) * mix( 1.0, 0.6, sport ); if ( rosette ) { lean = 1.9; lie = vec2( cos( float( nth ) * 1.05 + phi * 0.12 ), sin( float( nth ) * 1.05 + phi * 0.12 ) ); }
@@ -308,16 +319,63 @@ void main() {
 	vec3 V = ( uEye.xyz - p ) / d, side = normalize( vec3( V.z, 0.0, - V.x ) + 1e-4 );
 	// ---- the point of the blade that this vertex is
 	float v = aCorner.y, e = aCorner.z, wide = aCorner.w, disc = aForm.x, along = aForm.y;
+#ifdef CLOSE
+	float near1 = 1.0 - smoothstep( uClose.x * 0.72, uClose.x, d ), seed = fract( q.z * 31.0 + r.x * 7.0 + r.z * 3.0 );
+	#ifdef DEW
+		vec3 h4 = LOW( pcg( h2 + uvec3( 19u + uint( aForm.z + 0.5 ) ) ) ); bool tipDrop = aForm.z < 0.5; float drop = tipDrop ? mix( 0.00055, 0.00135, h4.x * h4.x ) : mix( 0.00022, 0.00070, h4.x * h4.x * h4.x ); if ( ! rosette && tipDrop ) v = 0.985; else if ( ! tipDrop ) { v = 0.25 + 0.72 * h4.y; e = h4.z < 0.5 ? - 0.96 : 0.96; } if ( h4.z * 0.999 > uClose.y * ( tipDrop ? 0.80 : 0.55 ) || s < 0.4 ) GONE
+	#else
+		float w4 = v < 0.3333 ? mix( 0.80, 1.0, v * 3.0 ) : v < 0.6667 ? mix( 1.0, 0.88, v * 3.0 - 1.0 ) : mix( 0.88, 0.30, v * 3.0 - 2.0 ), w8 = mix( 0.72, 1.0, smoothstep( 0.0, 0.42, v ) ) * ( fract( seed * 23.0 ) < 0.66 ? 1.0 - 0.14 * v : pow( max( 1.0 - max( v - 0.40, 0.0 ) / 0.60, 0.0 ), 0.72 ) ); wide = mix( w4, w8, near1 );
+	#endif
+#endif
 	float bend = min( length( push ), 1.9 ), flop = 1.0 / ( 1.0 + 0.28 * bend * bend ), thin = uEye.w * d; // a pixel here
-	float hw = ${HALF} * mix( 0.72, 1.35, r.y ) * ( coarse ? 1.7 : 1.0 ) * mix( 1.0, 0.7, sport ); if ( rosette ) { hw = 0.0085; wide = v < 0.1 ? 0.3 : v < 0.9 ? 1.0 : 0.25; } hw = max( hw, thin * mix( 0.46, 0.60, aForm.w ) * ( plain ? lawnWide( d ) : 1.0 ) ) * mix( 0.55, 1.0, s );
+	float hw = ${HALF} * mix( 0.72, 1.35, r.y ) * ( coarse ? 1.7 : 1.0 ) * mix( 1.0, 0.7, sport ); if ( rosette ) { hw = 0.0085; wide = v < 0.1 ? 0.3 : v < 0.9 ? 1.0 : 0.25;
+#ifdef CLOSE
+	wide = mix( wide, 0.22 + 0.78 * smoothstep( 0.05, 0.62, v ), near1 );
+#endif
+	}
+	#ifdef CLOSE
+		if ( ! rosette ) hw *= mix( 1.0, 0.60 + 0.46 * fract( seed * 83.0 ), near1 );
+	#endif
+		hw = max( hw, thin * mix( 0.46, 0.60, aForm.w ) * ( plain ? lawnWide( d ) : 1.0 ) ) * mix( 0.55, 1.0, s );
 	vec3 T = normalize( vec3( push.x * 2.0 * v, 1.0 - 0.45 * bend * v, push.y * 2.0 * v ) + vec3( 0.0, 0.02, 0.0 ) ), across = normalize( vec3( - lie.y + ( w.z - 0.5 ) * 0.9, 0.0, lie.x + ( u.z - 0.5 ) * 0.9 ) ); if ( dot( across, side ) < 0.0 ) side = - side;
-	vec3 S = normalize( mix( across, side, rosette ? 0.0 : 0.22 + 0.68 * smoothstep( 1.5, 6.0, d ) ) ), P = p + ( vec3( push.x, 0.0, push.y ) * v * v * 0.72 + vec3( 0.0, v * ( 1.0 - 0.22 * bend * v ), 0.0 ) ) * H * flop + S * ( e * hw * wide ), n = normalize( cross( S, T ) ); float y = P.y - p.y;
+	vec3 S = normalize( mix( across, side, rosette ? 0.0 : 0.22 + 0.68 * smoothstep( 1.5, 6.0, d ) ) );
+#ifdef CLOSE
+	{ float tw = ( fract( seed * 57.0 ) - 0.5 ) * 2.1 * v * near1 * ( rosette ? 0.4 : 1.0 ), ct = cos( tw ); S = normalize( S * ct + cross( T, S ) * sin( tw ) ); }
+#endif
+	vec3 P = p + ( vec3( push.x, 0.0, push.y ) * v * v * 0.72 + vec3( 0.0, v * ( 1.0 - 0.22 * bend * v ), 0.0 ) ) * H * flop + S * ( e * hw * wide ), n = normalize( cross( S, T ) ); float y = P.y - p.y;
+	#ifdef CLOSE
+	float kind = rosette && ! gold ? ${KIND.weed}.0 : ${KIND.blade}.0, part = 1.0; vec2 pic = vec2( e, v );
+	if ( head || gold || clover ) {
+		float size = head ? 0.0090 * mix( 0.80, 1.10, fract( seed * 19.0 ) ) : gold ? 0.0172 : 0.0118 * ( 0.72 + 0.62 * r.y ); size = max( size, thin * 0.62 ) * s; vec3 up = vec3( 0.0, 1.0, 0.0 ), C = p + vec3( push.x * 0.4, 0.0, push.y * 0.4 ) * H + up * ( head ? stand * 1.05 + 0.02 * r.z : gold ? stand * 0.8 + 0.05 * r.z : stand * ( 0.45 + 0.5 * r.z ) );
+		vec3 lay = head ? V : normalize( up + vec3( k.y - 0.5, 0.0, k.z - 0.5 ) * ( clover ? 0.9 : 0.5 ) + ( gold ? V * 0.55 : vec3( 0.0 ) ) ), a1 = normalize( cross( lay, head ? vec3( 0.0, 1.0, 0.0 ) : vec3( way.x, 0.0, way.y ) ) + 1e-5 ), b1 = cross( lay, a1 );
+		#ifdef DEW
+			vec2 g = ( h4.xy - 0.5 ) * 1.1; P = C + ( a1 * g.x + b1 * g.y ) * size * 1.2 + lay * ( head ? size * 0.9 : drop * 0.5 ); if ( head && ! tipDrop ) GONE
+		#else
+			if ( row < 3 ) { float g = float( row ) * 0.5; vec3 K = C - ( head ? up * size * 0.55 : gold ? lay * 0.002 : vec3( 0.0 ) ); side = normalize( vec3( V.z, 0.0, - V.x ) + 1e-4 ); P = mix( p, K, g ) - vec3( push.x, 0.0, push.y ) * H * 0.16 * g * ( 1.0 - g ) * 4.0 + side * e * max( head || gold ? 0.00085 : 0.00050, thin * 0.35 ); n = normalize( V - up * dot( V, up ) ); S = side; pic = vec2( e, g ); part = 0.0; kind = ${KIND.stalk}.0; y = P.y - p.y; }
+			else { pic = vec2( e, float( row - 3 ) * 0.5 - 1.0 ); kind = head ? ${KIND.head}.0 : gold ? ${KIND.gold}.0 : ${KIND.clover}.0; float r2 = dot( pic, pic ); P = C + ( a1 * pic.x + b1 * pic.y ) * size * ( head ? 1.03 : gold ? 1.0 : 1.22 ) - ( head ? vec3( 0.0 ) : up * size * r2 * ( gold ? 0.08 : 0.16 ) ); n = lay; S = a1; y = C.y - p.y; }
+		#endif
+		v = 0.85;
+	}
+	#else
 	if ( head || gold || clover ) { // a leaf lying on its stalk, or a flower that faces the eye
 		if ( clover && ! head ) { if ( along > 0.9 ) disc = 0.70; else if ( along > 0.3 ) { disc = 0.36; along = 0.12; } else if ( along < - 0.9 ) { disc = 0.22; along = - 0.5; } else if ( along < - 0.3 && along > - 0.5 ) { disc = 1.08; along = - 0.42; } } // three leaflets
 		float size = head ? 0.0088 : gold ? 0.0165 : 0.0100 * ( 0.75 + 0.6 * r.y ); size = max( size, thin * 0.62 ) * s; vec3 up = vec3( 0.0, 1.0, 0.0 ), C = p + vec3( push.x * 0.4, 0.0, push.y * 0.4 ) * H + up * ( head ? stand * 1.05 + 0.02 * r.z : gold ? stand * 0.8 + 0.05 * r.z : stand * ( 0.45 + 0.5 * r.z ) );
 		vec3 lay = normalize( up + vec3( k.y - 0.5, 0.0, k.z - 0.5 ) * ( clover && ! head ? 0.9 : 0.4 ) + ( head ? V * 2.5 : gold ? V * 0.7 : vec3( 0.0 ) ) ), a1 = normalize( cross( lay, vec3( way.x, 0.0, way.y ) ) ), b1 = cross( lay, a1 ); float frill = head || gold ? 0.82 + 0.36 * fract( sin( aForm.z * 7.1 + phi * 5.0 ) * 43.7 ) : 1.0; P = C + ( a1 * along + b1 * e * disc ) * size * frill; n = lay; T = a1; v = 0.85; y = C.y - p.y;
 	}
-	if ( dot( n, V ) < 0.0 ) n = - n; float amp = 0.013 * min( H / ${HEIGHT}, 2.0 ) * v * v; P += emSway( p, uEmTime ) * amp; gl_Position = projectionMatrix * ( viewMatrix * vec4( P, 1.0 ) );
+	#endif
+	#ifdef CLOSE
+	float face = 1.0;
+	#ifdef DEW
+		vec3 E1 = normalize( vec3( V.z, 0.0, - V.x ) + 1e-4 ), E2 = normalize( cross( V, E1 ) ); float R = max( drop, thin * 0.55 ); P += tipDrop ? vec3( 0.0, - 0.35 * drop, 0.0 ) : ( dot( n, V ) < 0.0 ? - n : n ) * drop * 0.6; P += ( E1 * aForm.x - E2 * aForm.y ) * R; pic = aForm.xy; S = E1;
+	#endif
+#endif
+	if ( dot( n, V ) < 0.0 ) {
+		n = - n;
+#ifdef CLOSE
+		face = - 1.0;
+#endif
+	}
+	float amp = 0.013 * min( H / ${HEIGHT}, 2.0 ) * v * v; P += emSway( p, uEmTime ) * amp; gl_Position = projectionMatrix * ( viewMatrix * vec4( P, 1.0 ) );
 
 	// ---- colour: every blade a little different, pale at the foot, some with a dry tip, some dead
 	vec3 lawn = ${LAWN_ALBEDO} * mb.rgb * mb.rgb * 4.0, tint = mix( vec3( 1.20, 1.10, 0.86 ), vec3( 0.76, 0.90, 1.06 ), q.y * 0.45 + u.y * 0.55 ) * ( 0.66 + 0.68 * k.z ) * ( 0.70 + 0.60 * w.y ), alb = lawn * tint; float dead = step( fract( q.z * 7.0 + w.x ), mb.a + 0.02 );
@@ -333,51 +391,80 @@ void main() {
 	vec3 Hh = HALFWAY( L, V ); float shine = pow( max( dot( n, Hh ), 0.0 ), mix( 22.0, 60.0, wet ) ) * ( 0.05 + 0.95 * pow( GRAZING( dot( V, Hh ) ), 5.0 ) ) * mix( 1.0, 3.2, wet ) * smoothstep( 0.25, 0.8, v ); near += E * through * shine * 0.9 + sky * RECIPROCAL_PI * open * ( 0.018 + 0.10 * pow( GRAZING( dot( n, V ) ), 5.0 ) ) * ( 1.0 + 1.5 * wet ) * v; }
 	float gain = 1.0 + uLawnBlades.y * ( 1.0 - lawnCover( d ) ), streak = 0.58 + mix( 0.80, 1.26, aForm.w ) * v; vec3 all = mix( lawn * fresh, vec3( 0.80, 0.83, 0.88 ), white ) * mix( vec3( 1.0 ), own, 0.85 * ( 1.0 - white ) );
 	vec3 far = ( all * lawnView( - V ) * RECIPROCAL_PI * ( E * max( dot( up3, L ), 0.0 ) + sky * ma.w ) * gain + ( sky * ma.w * 0.040 + E * max( L.y, 0.0 ) * 0.012 ) * RECIPROCAL_PI ) * mix( 1.0, streak, 0.9 ) * uGain.y;
+	#ifdef CLOSE
+		vec3 haze = emAtmosphere( vec3( 0.0 ), P ), clear = emAtmosphere( vec3( 1.0 ), P ) - haze; vCol = vec4( haze, 1.0 + amp ); vAir = dot( clear, vec3( 0.3333 ) ); vUv = vec4( pic, kind, seed ); vHow = vec4( deep, open, face, part ); vN = n; vS = S; vP = P - cameraPosition; vSun = E; vSky = sky; vAlb = vec4( alb, y );
+		#ifdef DEW
+			vHow.x = through * min( 1.0, drop * drop / ( R * R ) ); vAlb.rgb = lawn; vSky = sky * open;
+		#endif
+	#else
 	vCol = vec4( SANE( emAtmosphere( mix( near, far, far1 ), P ) ), 1.0 + amp );
+	#endif
 }`;
-const BLADE_FRAG = 'in vec4 vCol; void main() { gl_FragColor = vCol; }';
+const BLADE_FRAG = 'in vec4 vCol; void main() { gl_FragColor = vec4( clamp( vCol.rgb, vec3( 0.0 ), vec3( 8.0 ) ), vCol.a ); }'; // limits: see STRIP_FRAG in litter.ts
 
 /** Corner c of a blade with so many rows of them: height along the blade, side, width | the same corner of a leaf or flower, across and along. */
 const point = (rows: number, c: number): number[] => {
+  if (rows === ROWS) { const r = c >> 1, t = r / (ROWS - 1); return [t, (c & 1) * 2 - 1, 1, 1, t * 2 - 1]; }
   const v = c >> 1, e = (c & 1) * 2 - 1; if (rows > 3) return [v / 3, e, [0.80, 1.0, 0.88, 0.30][v], v === 0 || v === 3 ? 0.45 : 1, (v / 3) * 2 - 1]; const top = c === rows * 2 - 2; if (rows === 3) return top ? [1, 0, 0.95, 1, 1] : [v * 0.55, e, v ? 0.95 : 0.9, v ? 1 : 0.62, v ? 0.2 : -0.85]; return top ? [1, 0, 1.15, 1, 1.1] : [0, e, 1.15, 1, -0.7];
 };
-/** One of the three meshes: blades of four rows of points right in front of the eye, of three rows near by, single triangles farther away. */
+/** Three small squares a blade, one drop each: number of the drop, place in the square. */
+const DROPS = 3;
+/** One of the meshes: blades of four rows of points right in front of the eye, of three rows near by, single triangles farther away. */
 class BladeMesh {
   readonly mesh: THREE.Mesh; readonly geometry = new THREE.InstancedBufferGeometry(); readonly data: Int16Array; private attr: THREE.InstancedBufferAttribute; readonly tris: number; n = 0;
-  constructor(rows: number, readonly capacity: number, m: THREE.Material) {
+  constructor(rows: number, readonly capacity: number, m: THREE.Material, drops = false) {
+    if (drops) { // two triangles for each of three drops
+      const k = DROPS * 4, ix = new Uint16Array(BATCH * DROPS * 6); for (let i = 0; i < BATCH * DROPS; i++) ix.set([0, 1, 2, 2, 1, 3].map((q) => q + i * 4), i * 6); this.tris = DROPS * 2; this.data = new Int16Array(capacity * 4); this.attr = this.cells(); this.geometry.setIndex(new THREE.BufferAttribute(ix, 1));
+      corners(this.geometry, 'aCorner', 4, BATCH * k, (i) => [Math.floor(i / k), 0.5, 0, 1]); corners(this.geometry, 'aForm', 4, BATCH * k, (i) => [(i & 1) * 2 - 1, i & 2 ? 1 : -1, Math.floor((i % k) / 4), 0]); this.mesh = this.show('turf-dew', m, -3.6); return;
+    }
     const one: number[] = []; for (let r = 0; r < rows - 1; r++) { const o = r * 2; one.push(o, o + 1, o + 2); if (rows > 3 || r < rows - 2) one.push(o + 2, o + 1, o + 3); } const v = rows > 3 ? rows * 2 : rows * 2 - 1, k = one.length, ix = new Uint16Array(BATCH * k); for (let i = 0; i < BATCH; i++) ix.set(one.map((q) => q + i * v), i * k); this.tris = k / 3;
-    this.data = new Int16Array(capacity * 4); this.attr = new THREE.InstancedBufferAttribute(this.data, 4); this.attr.gpuType = THREE.IntType; this.attr.setUsage(THREE.DynamicDrawUsage); this.geometry.setIndex(new THREE.BufferAttribute(ix, 1)); this.geometry.setAttribute('aCell', this.attr); this.geometry.instanceCount = 0; this.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    this.data = new Int16Array(capacity * 4); this.attr = this.cells(); this.geometry.setIndex(new THREE.BufferAttribute(ix, 1));
     corners(this.geometry, 'aCorner', 4, BATCH * v, (i) => [Math.floor(i / v), ...point(rows, i % v).slice(0, 3)]); corners(this.geometry, 'aForm', 4, BATCH * v, (i) => [...point(rows, i % v).slice(3), i % v, rows > 2 ? 0 : 1]);
-    this.mesh = new THREE.Mesh(this.geometry, m); this.mesh.name = `turf-${rows}`; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false; this.mesh.renderOrder = -4 - rows * 0.1; this.mesh.matrixAutoUpdate = false; this.mesh.raycast = () => {};
+    this.mesh = this.show(`turf-${rows}`, m, -4 - rows * 0.1);
   }
+  private cells(): THREE.InstancedBufferAttribute { const a = new THREE.InstancedBufferAttribute(this.data, 4), g = this.geometry; a.gpuType = THREE.IntType; a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aCell', a); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); return a; }
+  private show(name: string, m: THREE.Material, order: number): THREE.Mesh { const o = new THREE.Mesh(this.geometry, m); o.name = name; o.frustumCulled = false; o.receiveShadow = true; o.castShadow = false; o.renderOrder = order; o.matrixAutoUpdate = false; o.raycast = () => {}; return o; }
   put(x: number, z: number, l: number, b: number): void { if (this.n >= this.capacity) return; const o = this.n++ * 4, d = this.data; d[o] = x; d[o + 1] = z; d[o + 2] = l; d[o + 3] = b; }
   flush(): void { this.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; if (!this.n) return; this.attr.clearUpdateRanges(); this.attr.addUpdateRange(0, this.n * 4); this.attr.needsUpdate = true; }
 }
 
+/** Dew: on clear, calm mornings until the sun stands high, and through the night before; after rain the drops stay until all is dry. */
+function dewNow(ctx: GameContext): number {
+  const e = ctx.env, high = e.sunElevation, dark = e.hour < 12 ? 1 : Math.min(1, Math.max(0, (e.hour - 21) / 3)), sun = 1 - Math.min(1, Math.max(0, (high - 0.24) / 0.26)), sky = e.fog > 0.2 ? 1 : 1 - 0.7 * e.cloudCover, calm = 1 - Math.min(1, Math.hypot(e.wind.x, e.wind.z) / 9);
+  return Math.min(1, Math.max(dark * sun * sky * calm * (e.snowCover > 0.1 ? 0 : 1), e.wetness * 0.8 * (e.snowCover > 0.1 ? 0 : 1)));
+}
+
+/** Height of the eye above the ground, metres: below the first the richest blades reach as far as they can, above the second there are none. */
+const DOWN = [0.65, 1.25];
+
 export class Turf {
   readonly map: GroundWindow; private meshes: BladeMesh[]; private uEye = { value: new THREE.Vector4() }; private uTurf = { value: new THREE.Vector4() }; private uFoot = { value: new THREE.Vector3() }; readonly uGain = { value: new THREE.Vector3(2.6, 1, CRACKS) };
-  private held = new Hold(0.18, 0.028); /** what grows and lies in the squares near by, null = grass may be everywhere */ private near: Squares | null; private frame = 0; private R = 0; private full = 0; /** 1: blades with one row of corners less, for small pictures */ private plain = 0; /** up to where a blade is a strip of four and of three rows of points; smallest square of the lists as a share of its distance; from where on the blades get fewer more quickly */ private rows = [1.7, 4.6]; private fine = 0.3; private steep = 9; private e = new THREE.Vector3(); /** height of the ground below the camera */ floor = 0; readonly stats = { blades: 0, tris: 0, cells: 0 }; enabled = true;
+  private held = new Hold(0.18, 0.028); /** what grows and lies in the squares near by, null = grass may be everywhere */ private near: Squares | null; private frame = 0; private R = 0; private full = 0; /** 1: blades with one row of corners less, for small pictures */ private plain = 0; /** up to where a blade is a strip of four and of three rows of points; smallest square of the lists as a share of its distance; from where on the blades get fewer more quickly */ private rows = [1.7, 4.6]; private fine = 0.3; private steep = 9; private e = new THREE.Vector3(); /** the richest blades and the drops on them, for `high` and `ultra` */ private close: BladeMesh | null = null; private drops: BladeMesh | null = null; private uClose = { value: new THREE.Vector4() }; /** how far the richest blades reach when the eye is close to the ground; from the height of somebody standing the plain ones look fuller, and there are none of the others */ private closest = 0; private made: ((close: boolean) => BladeMesh) | null = null; /** how much dew lies, 0 … 1; a number here overrules the weather */ dew: number | null = null; private wetNow = 0; /** height of the ground below the camera */ floor = 0; readonly stats = { blades: 0, tris: 0, cells: 0 }; enabled = true;
   constructor(private ctx: GameContext) {
-    this.map = new GroundWindow(ctx); const [a, b, c, d, f] = this.map.maps, u = litUniforms({ tMapA: a, tMapB: b, tMapC: c, tMapD: d, tMapE: f, uWin: this.map.uWin, uEye: this.uEye, uTurf: this.uTurf, uFoot: this.uFoot, uGain: this.uGain, ...lawnBlades }), blade = new THREE.ShaderMaterial({ name: 'turf', vertexShader: BLADE_VERT, fragmentShader: BLADE_FRAG, uniforms: u, lights: true, side: THREE.DoubleSide }); this.meshes = [new BladeMesh(4, 5000, blade), new BladeMesh(3, 14000, blade), new BladeMesh(2, 40000, blade)]; for (const m of this.meshes) ctx.scene.add(m.mesh); this.setQuality(ctx.quality);
+    this.map = new GroundWindow(ctx); const [a, b, c, d, f] = this.map.maps, u = litUniforms({ tMapA: a, tMapB: b, tMapC: c, tMapD: d, tMapE: f, uWin: this.map.uWin, uEye: this.uEye, uTurf: this.uTurf, uFoot: this.uFoot, uGain: this.uGain, ...lawnBlades }), blade = new THREE.ShaderMaterial({ name: 'turf', vertexShader: BLADE_VERT, fragmentShader: BLADE_FRAG, uniforms: u, lights: true, side: THREE.DoubleSide }); this.meshes = [new BladeMesh(4, 5000, blade), new BladeMesh(3, 14000, blade), new BladeMesh(2, 40000, blade)]; for (const m of this.meshes) ctx.scene.add(m.mesh);
+    this.made = (close) => { const m = new THREE.ShaderMaterial({ name: close ? 'turf-close' : 'turf-dew', vertexShader: BLADE_VERT, fragmentShader: close ? CLOSE_FRAG : DEW_FRAG, uniforms: { ...u, uClose: this.uClose }, lights: true, side: THREE.DoubleSide, defines: close ? { CLOSE: 1 } : { CLOSE: 1, DEW: 1 } }), b = new BladeMesh(ROWS, 5200, m, !close); ctx.scene.add(b.mesh); return b; }; this.setQuality(ctx.quality);
     const g = groundOf(ctx.world); this.near = g && new Squares((i, j) => lawnTile(g, i, j));
   }
   setQuality(q: QualitySettings): void {
+    const near = (this.closest = q.tier === 'ultra' ? 2.6 : q.tier === 'high' ? 1.7 : 0); this.uClose.value.x = 0; if (near && this.made) { this.close ??= this.made(true); this.drops ??= this.made(false); } else for (const m of [this.close, this.drops]) if (m) { m.n = 0; m.flush(); }
     const low = q.tier === 'low' && !q.grass.density; this.plain = +low; this.uGain.value.z = low ? CRACKS_LOW : CRACKS; this.R = low ? 8 : q.grass.density > 0 ? q.grass.radius * (q.tier === 'medium' ? 1.18 : 1) : 0; const rich = q.tier === 'high' || q.tier === 'ultra'; this.rows = rich ? [1.7, 4.6] : [1.5, 3]; this.fine = rich ? 0.3 : 0.2; this.steep = q.tier === 'ultra' ? 14 : rich ? 9 : 5; this.full = Math.min(1, (FULL * (low ? 0.4 : Math.pow(q.grass.density, 0.7)) * S0 * S0) / RANKS); this.held.drop(); if (this.R) this.map.resize(REACH[q.tier]); else { this.hide(); this.map.release(); }
   }
   /** The ground has new textures. */
   refresh(): void { this.map.refresh(); }
   compile(): void { this.map.compile(); }
   rehearse(): void { this.map.rehearse(); }
-  private hide(): void { for (const m of this.meshes) { m.n = 0; m.flush(); } lawnBlades.uLawnBlades.value.x = 0; this.held.drop(); }
+  private get lists(): BladeMesh[] { return this.close && this.drops ? [...this.meshes, this.close, this.drops] : this.meshes; }
+  private hide(): void { for (const m of this.lists) { m.n = 0; m.flush(); } lawnBlades.uLawnBlades.value.x = 0; this.held.drop(); }
 
   update(camera: THREE.PerspectiveCamera, foot: THREE.Vector3): void {
     this.frame++; if (!this.R || !this.enabled) { if (this.meshes[2].n) this.hide(); return; } camera.updateMatrixWorld(); const e = this.e.setFromMatrixPosition(camera.matrixWorld), pix = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, this.ctx.renderer.domElement.height); this.floor = this.ctx.world.groundHeight(e.x, e.z); const up = e.y - this.floor;
     if (up > this.R || this.frame < 2) { this.hide(); return; } this.map.update(e.x, e.z, this.R + 1.5); this.uEye.value.set(e.x, e.y, e.z, pix); this.uTurf.value.set(this.R, this.full, NEAR, HEIGHT); this.uFoot.value.copy(foot);
     const n0 = (this.full * RANKS) / (S0 * S0); lawnBlades.uLawnBlades.value.set(this.R, 0.6, Math.max(0.1, up), this.steep); lawnBlades.uLawnStand.value.set(n0 * HEIGHT * HALF * 1.6, n0 * HEIGHT * 0.6 * pix * 0.7);
-    if (!this.held.stale(camera)) return;
-    for (const m of this.meshes) m.n = 0; const s = S0 * 2 ** (LEVELS - 1), R = this.R + this.held.room; let cells = 0; for (let j = Math.floor((e.z - R) / s), j1 = Math.floor((e.z + R) / s); j <= j1; j++) for (let i = Math.floor((e.x - R) / s), i1 = Math.floor((e.x + R) / s); i <= i1; i++) cells += this.visit(LEVELS - 1, i, j); this.seams(); const t = this.stats; t.cells = cells; t.blades = t.tris = 0; for (const m of this.meshes) { m.flush(); t.blades += m.n * BATCH; t.tris += m.n * BATCH * m.tris; }
+    const wet = this.closest && up < DOWN[1] ? this.dew ?? dewNow(this.ctx) : 0; if (wet > 0.02 !== this.wetNow > 0.02) this.held.drop(); this.uClose.value.y = this.wetNow = wet;
+    if (!this.held.stale(camera)) return; const low = Math.min(1, Math.max(0, (DOWN[1] - up) / (DOWN[1] - DOWN[0]))); this.uClose.value.x = this.closest * low * low * (3 - 2 * low);
+    const lists = this.lists; for (const m of lists) m.n = 0; const s = S0 * 2 ** (LEVELS - 1), R = this.R + this.held.room; let cells = 0; for (let j = Math.floor((e.z - R) / s), j1 = Math.floor((e.z + R) / s); j <= j1; j++) for (let i = Math.floor((e.x - R) / s), i1 = Math.floor((e.x + R) / s); i <= i1; i++) cells += this.visit(LEVELS - 1, i, j); this.seams(); const t = this.stats; t.cells = cells; t.blades = t.tris = 0; for (const m of lists) { m.flush(); if (m !== this.drops) t.blades += m.n * BATCH; t.tris += m.n * BATCH * m.tris; }
   }
-  private blade(d: number): BladeMesh { return this.meshes[Math.min(2, (d < this.rows[0] ? 0 : d < this.rows[1] ? 1 : 2) + this.plain)]; }
+  private blade(d: number): BladeMesh { return this.close && d < this.uClose.value.x ? this.close : this.meshes[Math.min(2, (d < this.rows[0] ? 0 : d < this.rows[1] ? 1 : 2) + this.plain)]; }
   /** Share of the blades that are drawn at a distance, see lawnShare in lawn.ts. */
   private share(d: number): number { const t = Math.min(1, Math.max(0, (d / this.R - 0.45) / 0.55)); return Math.min(1, (NEAR / d) ** 1.4) * Math.min(1, (this.steep / d) ** 0.6) * (1 - 0.85 * t * t * (3 - 2 * t)); }
   /** Squares near by with joints in the paving or the rim of a lawn. */
@@ -385,7 +472,7 @@ export class Turf {
     const { near, held, e } = this, R = this.R * this.uGain.value.z + held.room; if (!near) return; const h = Math.max(0, e.y - this.floor - 0.06);
     for (let j = Math.max(-960, Math.floor(e.z - R)), j1 = Math.min(479, Math.floor(e.z + R)); j <= j1; j++) for (let i = Math.max(-620, Math.floor(e.x - R)), i1 = Math.min(819, Math.floor(e.x + R)); i <= i1; i++) {
       const c = i + 620, r = j + 960, what = near.at(c >> 5, r >> 5)[HARD + ((r & 31) << 5) + (c & 31)]; if (!what) continue; const dx = Math.max(i - e.x, 0, e.x - i - 1), dz = Math.max(j - e.z, 0, e.z - j - 1), d = Math.max(0, Math.sqrt(dx * dx + dz * dz + h * h) - held.room); if (d > R || held.side(i + 0.5, d > 6 ? this.ctx.world.groundHeight(i + 0.5, j + 0.5) : this.floor, j + 0.5, 0.95 + held.room + (d + 1) * held.turn) < 0) continue;
-      const m = this.blade(d); if (what & 1) m.put(i, j, CRACK, 0); if (what & 2) for (let b = Math.min(FRINGES, Math.ceil(1.3 * FRINGES * Math.min(1, (1.35 * NEAR) / Math.max(d, 0.1)))); b-- > 0; ) m.put(i, j, FRINGE, b);
+      const m = this.blade(d), wet = m === this.close && this.wetNow > 0.02 ? this.drops : null; if (what & 1) m.put(i, j, CRACK, 0); if (what & 2) for (let b = Math.min(FRINGES, Math.ceil(1.3 * FRINGES * Math.min(1, (1.35 * NEAR) / Math.max(d, 0.1)))); b-- > 0; ) { m.put(i, j, FRINGE, b); wet?.put(i, j, FRINGE, b); }
     }
   }
   private visit(l: number, i: number, j: number): number {
@@ -393,7 +480,7 @@ export class Turf {
     if (this.near && l > 0) { const n = 2880 >> l, c = i + (1240 >> l), r = j + (1920 >> l), k = 6 - l, m = (1 << k) - 1; if (c < 0 || r < 0 || c >= n || r >= n || !this.near.at(c >> k, r >> k)[LAWN[l] + ((r & m) << k) + (c & m)]) return 0; }
     const mx = x + s / 2, mz = z + s / 2; if (held.side(mx, l > 1 || Math.abs(mx - e.x) + Math.abs(mz - e.z) > 6 ? this.ctx.world.groundHeight(mx, mz) + 0.03 : this.floor, mz, s * 0.84 + 0.15 + held.room + (d + s) * held.turn) < 0) return 0;
     if (l > 0 && s > this.fine * d) return this.visit(l - 1, i * 2, j * 2) + this.visit(l - 1, i * 2 + 1, j * 2) + this.visit(l - 1, i * 2, j * 2 + 1) + this.visit(l - 1, i * 2 + 1, j * 2 + 1);
-    const lim = this.full * this.share(Math.max(d, 0.1)), ranks = Math.min(RANKS, Math.ceil(lim * RANKS)), n = Math.ceil((ranks * 4 ** l) / BATCH), m = this.blade(d); for (let b = 0; b < n; b++) m.put(i, j, l, b); return 1;
+    const lim = this.full * this.share(Math.max(d, 0.1)), ranks = Math.min(RANKS, Math.ceil(lim * RANKS)), n = Math.ceil((ranks * 4 ** l) / BATCH), m = this.blade(d), wet = m === this.close && this.wetNow > 0.02 ? this.drops : null; for (let b = 0; b < n; b++) { m.put(i, j, l, b); wet?.put(i, j, l, b); } return 1;
   }
-  dispose(): void { this.hide(); for (const m of this.meshes) { this.ctx.scene.remove(m.mesh); m.geometry.dispose(); (m.mesh.material as THREE.Material).dispose(); } this.map.dispose(); }
+  dispose(): void { this.hide(); for (const m of this.lists) { this.ctx.scene.remove(m.mesh); m.geometry.dispose(); (m.mesh.material as THREE.Material).dispose(); } this.map.dispose(); }
 }

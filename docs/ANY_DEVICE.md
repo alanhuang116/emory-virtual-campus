@@ -146,6 +146,8 @@ A page that only goes into the browser's store for "back" (`persisted`) keeps ev
 | `node tools/perf.mjs`, `node tools/loading.mjs` | whole frames, loading |
 | `node tools/gaps.mjs --dist DIR` | walks along every path and looks for slits and holes: pixels below the horizon in which nothing was drawn; `--show 24 --to DIR` takes pictures of the largest |
 
+No test makes a sound: somebody may sit beside the machine. Chrome is mute anyway when it runs without a window; for Firefox and WebKit `tools/hush.mjs` does it (`SILENT`, `hush`), and every new tool has to use it.
+
 Nothing here replaces a real phone. Graphics cards of phones draw in tiles, share their memory with the processor and grow hot; the limits above leave room for that.
 
 ## What was really tried, 22 December 2026

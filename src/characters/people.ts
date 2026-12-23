@@ -170,7 +170,7 @@ function fragment(src: string, xy: string, hair: boolean, style: Style): string 
 	{ float ao = clamp( vPp.z, 0.02, 1.0 ); bool inside = ppKind == 3.0, eye = ppKind == 2.0; vec3 aoc = mix( vec3( ao ), pow( vec3( ao ), vec3( 0.74, 0.9, 0.97 ) ), ppSkin );   // the mouth and the eyes lie deep
 	  reflectedLight.indirectDiffuse *= aoc * ( inside ? vec3( 1.05, 0.74, 0.64 ) : eye ? vec3( 0.80, 0.74, 0.70 ) : vec3( 1.0 ) );
 	  reflectedLight.indirectSpecular *= saturate( ao * 1.15 - 0.1 ) * mix( 1.0, saturate( ao * 1.6 - 0.45 ), ppSkin * 0.5 ) * ( ppHair > 0.5 ? 0.42 * min( ppStrand, 1.8 ) : 1.0 );
-	  reflectedLight.directDiffuse *= inside ? vec3( ao * 0.8 ) : eye ? ( 0.35 + 0.65 * ao ) * vec3( 0.86, 0.80, 0.76 ) : vec3( 1.0 ); reflectedLight.directSpecular *= inside ? ao * 0.7 : 1.0; }`);
+	  reflectedLight.directDiffuse *= inside ? vec3( ao * 0.8 ) : eye ? ( 0.35 + 0.65 * ao ) * vec3( 0.86, 0.80, 0.76 ) : vec3( 1.0 ); reflectedLight.directSpecular *= ( inside ? ao * 0.7 : 1.0 );${hair || style.merged ? '\n\t  if ( ppKind > 6.5 ) { reflectedLight.indirectSpecular *= 0.06; reflectedLight.directSpecular *= 0.1; reflectedLight.directDiffuse *= 0.35; reflectedLight.indirectDiffuse *= 0.5; }' : ''} }`);   // the last one: lashes are single hairs, a card of them must not shine like paper against the light
   return s;
 }
 

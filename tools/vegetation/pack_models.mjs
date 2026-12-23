@@ -8,21 +8,38 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { transform } from 'esbuild';
 
 const root = process.env.HOME_ROOT || resolve(dirname(fileURLToPath(import.meta.url)), '../..'), code = resolve(dirname(fileURLToPath(import.meta.url)), '../../src/world/vegetation/shapes.ts'), V = resolve(root, 'public/assets/vegetation');
-const { STEP, R0, RQ, WOOD, CARD, TRUNK, ON, unoct, frame, unpackShapes } = await import('data:text/javascript;base64,' + Buffer.from((await transform(readFileSync(code, 'utf8'), { loader: 'ts', format: 'esm' })).code).toString('base64'));
+const { STEP, R0, RQ, WOOD, CARD, TRUNK, ON, LUCK, unoct, frame, unpackShapes } = await import('data:text/javascript;base64,' + Buffer.from((await transform(readFileSync(code, 'utf8'), { loader: 'ts', format: 'esm' })).code).toString('base64'));
 const js = JSON.parse(readFileSync(resolve(V, 'models.json'), 'utf8')), raw = gunzipSync(readFileSync(resolve(V, 'models.bin.gz'))), A = new Uint32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), M = js.models;
 const zag = (v) => { const q = Math.round(v / STEP); return Math.min(65535, q >= 0 ? q * 2 : -q * 2 - 1); }, unzag = (q) => ((q >>> 1) ^ -(q & 1)) * STEP, two = (v) => [v & 255, v >> 8], rq = (r) => Math.min(255, Math.max(0, Math.round(Math.log2(Math.max(r, 1e-4) / R0) * RQ))), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** Fewer steps for bytes that nobody can tell apart: they pack better. */
 const fine = (v, bits) => { const n = (1 << bits) - 1; return Math.round((Math.round((v / 255) * n) / n) * 255); };
+/**
+ * Luck of the branches of a tree. From afar a piece of wood thinner than a pixel is only drawn if its luck is below thickness / pixel (shaders.ts), so that the amount of wood stays right. Every branch has one luck for its whole length, and never less than
+ * would let it stay without the piece that carries it: otherwise the thinned crown is full of loose sticks. The carrier is the piece whose line passes closest to the beginning of the branch.
+ */
+function lucks(list, starts, salt) {
+  const m = list.map((s) => Math.max(s.ra, s.rb)), h = new Float64Array(list.length), of = new Int32Array(list.length).fill(-1), dice = (i) => { let x = Math.imul(i ^ salt, 0x9e3779b1); x = Math.imul(x ^ (x >>> 15), 0x85ebca6b); x ^= x >>> 13; return (Math.imul(x, 0xc2b2ae35) >>> 8) / 16777216; };
+  const away = (p, s) => { const d = s.b.map((v, k) => v - s.a[k]), e = p.map((v, k) => v - s.a[k]), t = Math.min(1, Math.max(0, dot(d, e) / (dot(d, d) || 1))); return Math.hypot(...e.map((v, k) => v - d[k] * t)); };
+  const order = [...list.keys()].sort((a, b) => m[b] - m[a] || a - b), done = [];
+  for (const i of order) {
+    if (starts[i] !== i) { h[i] = h[starts[i]]; done.push(i); continue; } // goes on in the line of another one
+    let best = 1e9, j = -1; for (const k of done) if (starts[k] !== i) { const a = away(list[i].a, list[k]) - 0.3 * m[k]; if (a < best) { best = a; j = k; } }
+    of[i] = best < 0.6 ? j : -1; h[i] = Math.ceil(Math.max(dice(i), of[i] < 0 ? 0 : h[j] * Math.min(1, m[i] / m[j]), 1e-3) * LUCK - 1e-9) / LUCK; done.push(i);
+  }
+  return h;
+}
 const wood = [], cards = [], shoots = [], free = [], loose = [], use = [];
 for (const m of M) {
   const X = (v) => (v / 65535 - 0.5) * 2 * m.E, Y = (v) => (v / 65535) * m.Y - 1, list = [], n = (m.tubes + m.ribbons) * 16; let thick = 0;
   for (let i = 0; i < n; i++) { const o = (m.wood0 + i) * 8; if (!A[o + 3]) continue; if (i < m.tubes * 16) thick++; list.push({ a: [X(A[o] & 65535), Y(A[o] >>> 16), X(A[o + 1] & 65535)], b: [X(A[o + 1] >>> 16), Y(A[o + 2] & 65535), X(A[o + 2] >>> 16)], pa: `${A[o] & 65535},${A[o] >>> 16},${A[o + 1] & 65535}`, pb: `${A[o + 1] >>> 16},${A[o + 2] & 65535},${A[o + 2] >>> 16}`, ra: ((A[o + 3] & 65535) / 65535) * 2, rb: ((A[o + 3] >>> 16) / 65535) * 2, w4: A[o + 4], w5: A[o + 5], w6: A[o + 6], w7: A[o + 7] }); }
   if (list.length > 65535) throw new Error('too many segments'); const at = new Map(); list.forEach((s, i) => { const l = at.get(s.pb); if (l) l.push(i); else at.set(s.pb, [i]); });
-  const end = []; // ends as they will come back, so that errors do not add up along a branch
+  const end = [], first = []; // ends as they will come back, so that errors do not add up along a branch
+  list.forEach((s, i) => { const l = (at.get(s.pa) ?? []).filter((j) => j < i), on = l.find((j) => list[j].w7 === s.w7 && list[j].w5 >>> 16 === (s.w5 & 65535) && Math.abs(list[j].rb - s.ra) < 1e-6 && !list[j].next); if (on !== undefined) list[on].next = true; first.push(on === undefined ? i : first[on]); });
+  const luck = m.kind === 'tree' ? lucks(list, first, 0x5bd1e995) : null;
   list.forEach((s, i) => {
     const l = (at.get(s.pa) ?? []).filter((j) => j < i), on = l.find((j) => list[j].w7 === s.w7 && list[j].w5 >>> 16 === (s.w5 & 65535) && Math.abs(list[j].rb - s.ra) < 1e-6 && !list[j].taken), j = on ?? l[0] ?? -1; if (on !== undefined) list[on].taken = true;
     let from; if (j >= 0) from = end[j]; else { const q = s.a.map(zag); from = q.map(unzag); free.push([...q.flatMap(two), fine(s.w6 & 255, 5)]); }
-    const d = s.b.map((v, k) => zag(v - from[k])); end.push(from.map((v, k) => v + unzag(d[k]))); wood.push([...two(j >= 0 ? i - j : 0), ((s.w6 >>> 24) & 1 ? TRUNK : 0) | (on !== undefined ? ON : 0), ...d.flatMap(two), rq(s.rb), fine((s.w6 >>> 8) & 255, 5)]); if (on === undefined) shoots.push([rq(s.ra), (s.w6 >>> 16) & 255]);
+    const d = s.b.map((v, k) => zag(v - from[k])); end.push(from.map((v, k) => v + unzag(d[k]))); wood.push([...two(j >= 0 ? i - j : 0), ((s.w6 >>> 24) & 1 ? TRUNK : 0) | (on !== undefined ? ON : luck ? Math.round(luck[i] * LUCK) << 2 : 0), ...d.flatMap(two), rq(s.rb), fine((s.w6 >>> 8) & 255, 5)]); if (on === undefined) shoots.push([rq(s.ra), (s.w6 >>> 16) & 255]);
   });
   const c1 = cards.length; for (let i = 0; i < m.cards; i++) {
     const o = (m.card0 + i) * 8, size8 = (A[o + 1] >>> 16) & 255, size = (size8 / 255) * 4, d8 = fineOct(A[o + 2] & 65535, 6), d = unoct(d8), p = [X(A[o] & 65535), Y(A[o] >>> 16), X(A[o + 1] & 65535)], d0 = unoct(A[o + 2]), tip = p.map((v, k) => v + d0[k] * size * 0.06); let ref = -1, best = 0.012; end.forEach((e, k) => { const t = Math.hypot(e[0] - tip[0], e[1] - tip[1], e[2] - tip[2]); if (t < best) { best = t; ref = k; } }); if (m.kind !== 'tree') ref = -1;

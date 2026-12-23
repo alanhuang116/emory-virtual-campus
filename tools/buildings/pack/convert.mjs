@@ -67,6 +67,17 @@ export function tangents(F, tris, pos, nrm, uv, aux) {
   for (let i = 0; i < n; i++) { const l = Math.hypot(t[i * 3], t[i * 3 + 1], t[i * 3 + 2]); if (l > 1e-12) aux[i] = F.packTangent([nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]], [t[i * 3] / l, t[i * 3 + 1] / l, t[i * 3 + 2] / l], m[i] < 0); }
 }
 
+/** Which triangles look up and belong to a floor: together, joined at their edges, they are a surface more than 0.9 m wide on average. A long thin triangle of a terrace is not a sill, however near it lies to the wall. */
+function floors(tris, pos, f) {
+  const n = tris.length / 3, up = [], root = new Int32Array(n).fill(-1), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }, ids = new Map(), id = (v) => { const k = `${Math.round(pos[v * 3] * 250)},${Math.round(pos[v * 3 + 1] * 250)},${Math.round(pos[v * 3 + 2] * 250)}`; let i = ids.get(k); if (i === undefined) ids.set(k, (i = ids.size)); return i; }, edges = new Map(), out = new Uint8Array(n);
+  for (let t = 0; t < n; t++) if (f[t * 3 + 1] > 0.9) { up.push(t); root[t] = t; }
+  for (const t of up) { const v = [0, 1, 2].map((k) => id(tris[t * 3 + k])); for (let k = 0; k < 3; k++) { const a = Math.min(v[k], v[(k + 1) % 3]), b = Math.max(v[k], v[(k + 1) % 3]), p = tris[t * 3 + k] * 3, q = tris[t * 3 + (k + 1) % 3] * 3; if (a === b) continue; const e = a * 4194304 + b, o = edges.get(e); if (o) { o.n++; root[find(t)] = find(o.t); } else edges.set(e, { t, n: 1, l: Math.hypot(pos[p] - pos[q], pos[p + 1] - pos[q + 1], pos[p + 2] - pos[q + 2]) }); } }
+  const area = new Map(), rim = new Map(); for (const e of edges.values()) if (e.n === 1) { const r = find(e.t); rim.set(r, (rim.get(r) ?? 0) + e.l); }
+  for (const t of up) { const [p, q, r] = [0, 1, 2].map((k) => tris[t * 3 + k] * 3), g = find(t); area.set(g, (area.get(g) ?? 0) + Math.abs((pos[q] - pos[p]) * (pos[r + 2] - pos[p + 2]) - (pos[q + 2] - pos[p + 2]) * (pos[r] - pos[p])) / 2); }
+  for (const t of up) { const g = find(t); if (2 * area.get(g) > 0.9 * (rim.get(g) ?? 1e-9)) out[t] = 1; }
+  return out;
+}
+
 /**
  * Sills, reveals and mouldings belong to a wall; when that wall faces away from the sun they cannot be lit either, which a shadow map with texels of
  * several centimetres does not know. For every triangle: 0 = free, else where the wall's normal lies as seen from the face: 1 | 2 = ± direction of u,
@@ -99,12 +110,12 @@ function parentWalls(F, tris, pos, nrm, aux) {
   const small = (t, w) => { for (let k = 0; k < 3; k++) { const v = tris[t * 3 + k] * 3, s = pos[v] * w.x + pos[v + 2] * w.z - w.d; if (s < -1.6 || s > 1.2) return false; } return true; };
   /** Height of a triangle over its longest side. */
   const wide = (t) => { const [p, q, r] = [0, 1, 2].map((k) => tris[t * 3 + k] * 3), len = (a, b) => Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1], pos[a + 2] - pos[b + 2]), a = len(p, q), b = len(q, r), d = len(r, p), h = (a + b + d) / 2; return (2 * Math.sqrt(Math.max(0, h * (h - a) * (h - b) * (h - d)))) / Math.max(a, b, d, 1e-9); };
-  const pick = new Array(n).fill(null);
+  const pick = new Array(n).fill(null), floor = floors(tris, pos, f);
   for (let t = 0; t < n; t++) {
     const x = c[t * 3], y = c[t * 3 + 1], z = c[t * 3 + 2], nx = f[t * 3], ny = f[t * 3 + 1], nz = f[t * 3 + 2]; let best = null, near = 1e9;
     // a face that lies in a big wall is that wall, even where the plane of another one comes closer
     for (const w of big) { if (y > w.y1 + 0.1 || y < w.y0 - 0.3) continue; const s = x * w.x + z * w.z - w.d; if (s < -0.8 || s > 0.6) continue; const u = z * w.x - x * w.z; if (u < w.u0 || u > w.u1) continue; if (Math.abs(s) < 0.15 && nx * w.x + nz * w.z > 0.94) { best = null; break; } if (!small(t, w)) continue; if (y <= w.y1 - 0.6 && Math.abs(s) < near && there(w, u, y)) { near = Math.abs(s); best = w; } }
-    if (!best || nx * best.x + nz * best.z > 0.94 || wide(t) > 0.9 || (nx * best.x + nz * best.z < -0.3 && (of[t]?.area ?? 0) > 2.5)) continue;   // a terrace, a landing, the back of a parapet: the sun finds them without this wall
+    if (!best || floor[t] || nx * best.x + nz * best.z > 0.94 || wide(t) > 0.9 || (nx * best.x + nz * best.z < -0.3 && (of[t]?.area ?? 0) > 2.5)) continue;   // a terrace, a landing, the back of a parapet: the sun finds them without this wall
     pick[t] = best;
   }
   const whole = new Set(big), votes = new Map(), size = (t) => { const [p, q, r] = [0, 1, 2].map((k) => tris[t * 3 + k] * 3), e = [0, 1, 2].map((k) => pos[q + k] - pos[p + k]), g = [0, 1, 2].map((k) => pos[r + k] - pos[p + k]); return Math.hypot(e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]); };

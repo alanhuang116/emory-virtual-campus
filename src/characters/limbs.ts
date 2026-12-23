@@ -89,9 +89,12 @@ export class Limbs {
 
   /** Put the palm somewhere: `at` its origin, `fingers` where the fingers point, `out` where the palm looks (made square to the fingers). Returns what the arm lacks to get there, in metres. */
   place(p: Pose, side: Side, at: V3, fingers: V3, out: V3, w = 1, pole: V3 | null = null, pull = 1): number {
-    if (w <= 0) return -1; const h = this.palm[side], l = this.arm[side], y = Y, z = Z, x = X, q = Q; for (let k = 0; k < 3; k++) y[k] = fingers[k]; norm(y); const c = dot(out, y); for (let k = 0; k < 3; k++) z[k] = out[k] - y[k] * c; if (norm(z) < 1e-4) { z[0] = 0; z[1] = -1; z[2] = 0; } cross(y, z, x);
-    basis(x, y, z, q); const r = h.q, d = R; Q2[0] = -r[0]; Q2[1] = -r[1]; Q2[2] = -r[2]; Q2[3] = r[3]; mul(q, 0, Q2, 0, d, 0); const J = this.sk.J, o = l.c * 3; for (let k = 0; k < 3; k++) W[k] = h.origin[k] - J[o + k]; rotate(d, 0, W, W);
-    const gap = this.reach(p, side, at[0] - W[0], at[1] - W[1], at[2] - W[2], w, pole, pull); this.orient(p, l.c, d, w); this.sk.solve(p, l.c, l.last); return gap;
+    if (w <= 0) return -1; const l = this.arm[side]; this.wrist(side, at, fingers, out, W); const gap = this.reach(p, side, W[0], W[1], W[2], w, pole, pull); this.orient(p, l.c, R, w); this.sk.solve(p, l.c, l.last); return gap;
+  }
+  /** Where the wrist is when the palm is in that place → `to`. */
+  wrist(side: Side, at: V3, fingers: V3, out: V3, to: V3): void {
+    const h = this.palm[side], l = this.arm[side], y = Y, z = Z, x = X, q = Q; for (let k = 0; k < 3; k++) y[k] = fingers[k]; norm(y); const c = dot(out, y); for (let k = 0; k < 3; k++) z[k] = out[k] - y[k] * c; if (norm(z) < 1e-4) { z[0] = 0; z[1] = -1; z[2] = 0; } cross(y, z, x);
+    basis(x, y, z, q); const r = h.q, d = R; Q2[0] = -r[0]; Q2[1] = -r[1]; Q2[2] = -r[2]; Q2[3] = r[3]; mul(q, 0, Q2, 0, d, 0); const J = this.sk.J, o = l.c * 3; for (let k = 0; k < 3; k++) V[k] = h.origin[k] - J[o + k]; rotate(d, 0, V, V); for (let k = 0; k < 3; k++) to[k] = at[k] - V[k];
   }
   /** Where the palm is now, and its axes. */
   palmAt(side: Side, at: V3, y?: V3, z?: V3): void { const h = this.palm[side], c = this.arm[side].c, { D, P, J } = this.sk; for (let k = 0; k < 3; k++) W[k] = h.origin[k] - J[c * 3 + k]; rotate(D, c * 4, W, W); for (let k = 0; k < 3; k++) at[k] = P[c * 3 + k] + W[k]; if (y) rotate(D, c * 4, h.y, y); if (z) rotate(D, c * 4, h.z, z); }
@@ -101,7 +104,7 @@ export class Limbs {
     one(b.index[0], index * 1.25, h.bend); one(b.index[1], index * 1.45, h.bend); one(b.mid[0], others * 1.3, h.bend); one(b.mid[1], others * 1.5, h.bend); for (let k = 0; k < 3; k++) W[k] = h.bend[k] * 0.75 + h.y[k] * (side === 'left' ? -0.65 : 0.65); norm(W); one(b.thumb[0], thumb * 0.7, W); one(b.thumb[1], thumb * 0.8, W);
   }
 }
-const SOLE = new Float32Array(4), KNEE = new Float32Array([1, 0, 0]), X = new Float32Array(3), Y = new Float32Array(3), Z = new Float32Array(3), Q = new Float32Array(4), Q2 = new Float32Array(4), R = new Float32Array(4), W = new Float32Array(3);
+const SOLE = new Float32Array(4), KNEE = new Float32Array([1, 0, 0]), X = new Float32Array(3), Y = new Float32Array(3), Z = new Float32Array(3), Q = new Float32Array(4), Q2 = new Float32Array(4), R = new Float32Array(4), W = new Float32Array(3), V = new Float32Array(3);
 /** out ← q · v · q⁻¹ */
 export function rotate(q: ArrayLike<number>, i: number, v: V3, out: V3): V3 {
   const x = q[i], y = q[i + 1], z = q[i + 2], w = q[i + 3], a = v[0], b = v[1], c = v[2], tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a); out[0] = a + w * tx + y * tz - z * ty; out[1] = b + w * ty + z * tx - x * tz; out[2] = c + w * tz + x * ty - y * tx; return out;

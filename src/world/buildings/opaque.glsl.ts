@@ -163,7 +163,7 @@ void bSurface( inout vec3 col, inout float rough, inout float metal, inout vec3 
 	// joints lie a few millimetres back, so the sun reaches only the part of their floor that the edges leave free
 	vec2 cov = clamp( ( W * 0.5 - e ) / w + 0.5, 0.0, 1.0 ) * thin, shade = min( abs( s3.xy ) / max( s3.z, 0.06 ) * ratio, 1.0 ) * cov; bSun *= 1.0 - max( shade.x, shade.y ); float j = max( cov.x, cov.y ); bAO *= 1.0 - min( ratio, 0.4 ) * j; rough += 0.3 * j;
 	${look === 'near' ? '' : 'c = mix( c, vec3( 0.27, 0.255, 0.20 ), lichen ); '}${look === 'special' ? 'tilt += side * cov; joint = max( joint, j + rest );' : 'joint = max( joint, j );'} c = mix( c * tone, J.rgb, joint * J.a );
-	c *= 1.0 + vBEm.y * vec3( 0.22, 0.20, 0.16 ); rough += ( m.b - 0.5 ) * ( C.z > 0.0 ? 0.1 : 0.4 ) * min( D.w * 10.0, 1.0 );
+	c *= 1.0 + clamp( vBEm.y, - 3.0, 7.0 ) * vec3( 0.22, 0.20, 0.16 ); rough += ( m.b - 0.5 ) * ( C.z > 0.0 ? 0.1 : 0.4 ) * min( D.w * 10.0, 1.0 );
 	// grain, small stains, patches that are smoother or rougher than the rest
 	c *= 1.0 + ( fd.b * 0.24 + fd.r * 0.10 + fd.a * 0.18 ) * mix( 0.2, 1.0, soft ); rough += ( fd.b * 0.45 + fd.a * 0.30 ) * mix( 0.55, 1.0, soft ); tilt += vec2( fd.a + fd.b, fd.a - fd.b ) * mix( 0.018, 0.11, soft );
 	// age: soft clouds, rain runs on walls, dirt in corners

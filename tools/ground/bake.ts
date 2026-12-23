@@ -23,7 +23,19 @@ export const setOf = (k: number, c = k & 31): 0 | 1 | 2 => (c === 0 || c === 6 |
 const zz = (v: number): number => ((v << 1) ^ (v >> 31)) >>> 0;
 
 interface FaceOut { mat: number; ang: number; seed: number; flag: number; kind: number; tri: number[] }
-export interface Tile { x: Int32Array; y: Int32Array; h: Float64Array; e: Uint8Array; nrm: Int8Array; s: Int32Array; t: Int32Array; faces: FaceOut[]; stats: { before: number; after: number } }
+export interface Tile { x: Int32Array; y: Int32Array; h: Float64Array; e: Uint8Array; nrm: Int8Array; s: Int32Array; t: Int32Array; faces: FaceOut[]; stats: { before: number; after: number; holes: number } }
+
+/** The triangle (number + 1, 0 = none) over every point of a grid of SIDE x SIDE points in a tile; upright faces do not count. */
+const SIDE = 640;
+function cover(t: ArrayLike<number>, pos: Float32Array, flat: (i: number) => boolean, size: number): Int32Array {
+  const g = new Int32Array(SIDE * SIDE), s = SIDE / size;
+  for (let i = 0; i < t.length; i += 3) {
+    if (!flat(t[i])) continue; const a = t[i] * 3, b = t[i + 1] * 3, c = t[i + 2] * 3, ax = pos[a] * s - 0.5, ay = pos[a + 2] * s - 0.5, bx = pos[b] * s - 0.5, by = pos[b + 2] * s - 0.5, cx = pos[c] * s - 0.5, cy = pos[c + 2] * s - 0.5, d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(d) < 1e-7) continue;
+    const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 1e-3)), x1 = Math.min(SIDE - 1, Math.floor(Math.max(ax, bx, cx) + 1e-3)), y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 1e-3)), y1 = Math.min(SIDE - 1, Math.floor(Math.max(ay, by, cy) + 1e-3));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const p = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / d, q = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / d; if (p > -1e-3 && q > -1e-3 && p + q < 1.001) g[y * SIDE + x] = i / 3 + 1; }
+  }
+  return g;
+}
 
 /** One tile: welded, simplified. x east, y north in 1/256 m. */
 export function make(mesher: Mesher, lod: 0 | 1, ix: number, iy: number): Tile | null {
@@ -42,8 +54,14 @@ export function make(mesher: Mesher, lod: 0 | 1, ix: number, iy: number): Tile |
     if (m.mat[i * 4 + 3] & UNDER && !up) { att.set([m.nrm[i * 4] / 508, m.nrm[i * 4 + 2] / 508, 0, 0, 0, 0, 0, 0], j * 8); continue; } // ground inside a building: plain and in the shade, its shape alone counts
     att.set([m.nrm[i * 4] / 127, m.nrm[i * 4 + 2] / 127, Math.min(m.mix[i * 4] / 100, 1.2), m.mix[i * 4 + 1] / 255, m.mix[i * 4 + 2] / 255, m.mix[i * 4 + 3] / 255, up ? 0 : m.uv[i * 2], up ? 0 : m.uv[i * 2 + 1]], j * 8);
   }
-  const { eps } = L, before = idx.length / 3, soft = eps / L.soil; let out: ArrayLike<number> = idx;
-  if (idx.length > 3) [out] = MS.simplifyWithAttributes(new Uint32Array(idx), pos, 3, att, 8, [eps / L.tilt, eps / L.tilt, eps / L.edge, soft, soft, soft, eps / L.run, eps / L.run], null, 0, eps, ['ErrorAbsolute', 'Prune']);
+  const { eps } = L, before = idx.length / 3, soft = eps / L.soil, simpler = (lock: Uint8Array | null): ArrayLike<number> => MS.simplifyWithAttributes(new Uint32Array(idx), pos, 3, att, 8, [eps / L.tilt, eps / L.tilt, eps / L.edge, soft, soft, soft, eps / L.run, eps / L.run], lock, 0, eps, ['ErrorAbsolute', 'Prune'])[0]; let out: ArrayLike<number> = idx, holes = 0;
+  if (idx.length > 3) { // now and then the simplifier eats the corner beside a step or a narrow strip, up to 0.7 m2, and one would look through the ground: the triangles that were there are held, and it is done again
+    out = simpler(null); const lock = new Uint8Array(n), flat = (i: number): boolean => m.face[from[i]] < UPRIGHT, full = cover(idx, pos, flat, L.size);
+    for (let turn = 0; turn < 8; turn++) {
+      const now = cover(out, pos, flat, L.size); let k = 0; for (let y = 0; y + 1 < SIDE; y++) for (let x = 0; x + 1 < SIDE; x++) { const a = y * SIDE + x, b = a + SIDE; if (now[a] || now[a + 1] || now[b] || now[b + 1] || !full[a] || !full[a + 1] || !full[b] || !full[b + 1]) continue; k++; for (const q of [a, a + 1, b, b + 1]) for (let c = 0; c < 3; c++) lock[idx[(full[q] - 1) * 3 + c]] = 1; }
+      if (!k) break; if (!turn) holes = k * (L.size / SIDE) ** 2; out = simpler(lock);
+    }
+  }
   // ---- by face, in the order of the programs
   const faces = new Map<number, FaceOut>(); for (let t = 0; t < out.length; t += 3) {
     const i = from[out[t]], f = m.face[i], c = m.mat; let q = faces.get(f); if (!q) { const flag = c[i * 4 + 3]; q = { mat: c[i * 4], ang: f ? c[i * 4 + 1] : 0, seed: f ? c[i * 4 + 2] : 0, flag, kind: flag & 4 ? 2 : flag & 8 ? 1 : 0, tri: [] }; faces.set(f, q); } q.tri.push(out[t], out[t + 1], out[t + 2]);
@@ -52,7 +70,7 @@ export function make(mesher: Mesher, lod: 0 | 1, ix: number, iy: number): Tile |
   for (let j = 0; j < n; j++) { const i = from[j]; e[j] = m.mix[i * 4]; for (let k = 0; k < 3; k++) nrm[j * 3 + k] = m.nrm[i * 4 + k]; s[j] = Math.round(m.uv[i * 2] * 256); t[j] = Math.round(m.uv[i * 2 + 1] * 256); }
   // the coordinates of a face start near 0; the patterns repeat after PER
   for (const f of list) if (f.kind) { const own = new Set(f.tri); let lo = 1e9; for (const j of own) lo = Math.min(lo, s[j]); lo = Math.round(Math.floor(lo / 256 / PER) * PER * 256); for (const j of own) s[j] -= lo; }
-  return { x: Int32Array.from(X), y: Int32Array.from(Y), h: Float64Array.from(H), e, nrm, s, t, faces: list, stats: { before, after: out.length / 3 } };
+  return { x: Int32Array.from(X), y: Int32Array.from(Y), h: Float64Array.from(H), e, nrm, s, t, faces: list, stats: { before, after: out.length / 3, holes } };
 }
 
 /** Triangles in an order in which most share an edge with the one before: [op, corners] (the shared edge comes first). */
@@ -150,14 +168,14 @@ function sink(T: Tile, c: Context, u0: number, v1: number): void {
 function inside(p: [number, number][], x: number, y: number): boolean { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; }
 
 export interface Context { over?: Rims; levels?: Level[]; rims?: Rims; marks?: Marks; streets?: Streets; mesher: Mesher; ground: GroundData; soil: Soil; side: number; /** Height and slope of the ground as the browser works them out (grid and cut cells). */ height: (u: number, v: number) => number; normal: (u: number, v: number) => [number, number, number] }
-export interface Stats { before: number; after: number; verts: number; under: number; /** Curtain vertices. */ hem: number; /** Vertices of marks. */ marks: number }
+export interface Stats { before: number; after: number; /** Holes of the simplified mesh that were mended, m2. */ holes: number; verts: number; under: number; /** Curtain vertices. */ hem: number; /** Vertices of marks. */ marks: number }
 
 /** The tiles of a piece, ready to be written. */
 export function piece(c: Context, lod: 0 | 1, px: number, py: number): { data: Buffer; stats: Stats } {
   const L = LEVELS[lod], m = PIECE / L.size, S: Record<string, number[]> = {}, names = ['tile', 'mat', 'ang', 'seed', 'flag', 'kind', 'nv', 'nt', 'op', 'vx', 'x', 'y', 's', 't', 'e', 'dh', 'nk', 'nx', 'ny', 'nz', 'sk', 'sn', 'sv', 'soil', 'hollow']; for (const k of names) S[k] = [];
-  const side = Math.ceil(1440 / L.size), stats: Stats = { before: 0, after: 0, verts: 0, under: 0, hem: 0, marks: 0 };
+  const side = Math.ceil(1440 / L.size), stats: Stats = { before: 0, after: 0, holes: 0, verts: 0, under: 0, hem: 0, marks: 0 };
   for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
-    const ix = px * m + i, iy = py * m + j, T = ix < side && iy < side ? make(c.mesher, lod, ix, iy) : null; if (!T) { S.tile.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); continue; } stats.before += T.stats.before; stats.after += T.stats.after; sink(T, c, ix * L.size, 1440 - iy * L.size); c.streets?.guide(T, L.size, ix, iy); const plain = T.x.length; c.marks?.lay(T, lod, ix, iy, c.normal); stats.marks += T.x.length - plain;
+    const ix = px * m + i, iy = py * m + j, T = ix < side && iy < side ? make(c.mesher, lod, ix, iy) : null; if (!T) { S.tile.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); continue; } stats.before += T.stats.before; stats.after += T.stats.after; stats.holes += T.stats.holes; sink(T, c, ix * L.size, 1440 - iy * L.size); c.streets?.guide(T, L.size, ix, iy); const plain = T.x.length; c.marks?.lay(T, lod, ix, iy, c.normal); stats.marks += T.x.length - plain;
     const u0 = ix * L.size, v1 = 1440 - iy * L.size, U = (a: number): number => u0 + T.x[a] / 256, V = (a: number): number => v1 - T.y[a] / 256, edge = (p: number, q: number): boolean => p === q && (p === 0 || p === 1440);
     const beyond: Beyond = { ground: (x, y) => c.height(u0 + x / 256, v1 - y / 256), floor: (x, y) => c.rims?.at(u0 + x / 256, v1 - y / 256) ?? NaN, core: (a, b) => edge(U(a), U(b)) || edge(V(a), V(b)) }, open = openEdges(T), shut = risers(T, open, beyond);
     const order = new Int32Array(T.x.length).fill(-1), seq: number[] = [], pred: number[] = [], codes = S.vx.length, given0 = S.nx.length, uv0 = S.s.length; let nt = 0;

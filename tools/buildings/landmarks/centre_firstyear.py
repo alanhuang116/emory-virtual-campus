@@ -372,9 +372,9 @@ def eagle_terraces(b):
     w = dict(mat=GR, coping=.10, coping_mat="granite", over=.03); SM = "step_stone"
     with b.at(lod=MID) as p: p.garden_wall([(15.49, 28.75), (20.25, 28.75)], 9.98, thick=.45, base=7.0, **w); p.garden_wall([(15.49, 42.75), (20.25, 42.75)], 7.95, thick=.45, base=4.9, **w)
     for y, z, z0 in ((28.98, 9.98, 7.0), (42.98, 7.95, 4.9)): b.quad((20.4, y, z0), (15.49, y, z0), (15.49, y, z), (20.4, y, z), GR, lod=FAR)
-    with b.at(21.80, 28.45, 9.87, rot=180) as p: p.steps(2.65, 15, .15, .385, SM, cheeks=None, landing=1.15)
+    with b.at(21.80, 28.45, 9.92, rot=180) as p: p.steps(2.65, 15, .152, .385, SM, cheeks=None, landing=1.15)      # measured 9.87; the planting bed drawn under this landing reaches 9.903, the walk at the foot lies on 7.64
     with b.at(21.80, 41.50, 7.55, rot=180) as p: p.steps(2.65, 7, .15, .36, SM, cheeks=None, landing=1.08)
-    for y, z in ((28.45, 9.87), (41.50, 7.55)): b.quad((20.475, y, z - .7), (23.125, y, z - .7), (23.125, y, z - .002), (20.475, y, z - .002), SM, lod=MID)
+    for y, z in ((28.45, 9.92), (41.50, 7.55)): b.quad((20.475, y, z - .7), (23.125, y, z - .7), (23.125, y, z - .002), (20.475, y, z - .002), SM, lod=MID)
     with b.at(21.80, 46.30, 6.50, rot=180) as p: p.steps(2.65, 7, .153, .42, SM, cheeks=None)
     b.pit(ring(20.40, 29.55, 23.20, 34.90), 7.05); b.pit(ring(20.40, 42.50, 23.20, 48.70), 4.98)
     r = ring(20.48, 44.74, 23.12, 46.30); b.poly([(x, y, 6.50) for x, y in r], CON); b.collide_quad(*[(x, y, 6.50) for x, y in r])
@@ -382,7 +382,7 @@ def eagle_terraces(b):
         with b.at(lod=MID) as p:
             p.garden_wall([(x, 28.52), (x, 29.7), (x, 35.0), (x, 35.45)], [10.25, 10.25, 8.05, 8.05], thick=.45, base=6.9, **w); p.garden_wall([(x, 42.52), (x, 43.3), (x, 44.75), (x, 46.3), (x, 48.85), (x, 49.2)], [7.95, 7.70, 6.95, 6.95, 5.90, 5.90] if x < 22 else [7.95, 7.80, 7.45, 7.40, 7.15, 7.15], thick=.45, base=4.8, **w)   # the lawn on the outer side is higher: that wall holds it
     with b.at(0, 0, 0, lod=MID) as p:
-        for q in ([(20.62, 29.7, 9.87), (20.62, 35.0, 7.62)], [(20.62, 42.68, 7.55), (20.62, 44.74, 6.5), (20.62, 46.3, 6.5), (20.62, 48.82, 5.43)]): p.handrail(q, h=.92, r=.021, mat="paint_black", post=2.6, end=.28)
+        for q in ([(20.62, 29.7, 9.92), (20.62, 35.0, 7.64)], [(20.62, 42.68, 7.55), (20.62, 44.74, 6.5), (20.62, 46.3, 6.5), (20.62, 48.82, 5.43)]): p.handrail(q, h=.92, r=.021, mat="paint_black", post=2.6, end=.28)
     b.note("Eagle, terraces and two flights on the east side: levels and lines from the lidar points, material and railings guessed")
 
 

@@ -8,15 +8,16 @@ Mip levels are made here because alpha-tested foliage thins out with ordinary mi
 that the share of texels above the 0.5 threshold stays what it was at full size.
 
   python -I -X utf8 tools/vegetation/pack_tiles.py [--out folder]     then: node tools/vegetation/build.mjs (the table of the tiles)
+  ... --fine     makes the level above these alone, twice as many texels along a side: leaf_fine.ktx2 and leafn_fine.ktx2 for `high` and `ultra`
 """
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import cv2, numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-SRC, OUT, WORK = (os.path.join(ROOT, *p.split('/')) for p in ('.cache/vegetation/tiles', 'public/assets/vegetation', '.cache/vegetation/pack'))
+FINE = '--fine' in sys.argv; SRC, OUT, WORK = (os.path.join(ROOT, *p.split('/')) for p in ('.cache/vegetation/tiles', 'public/assets/vegetation', '.cache/vegetation/pack' + '_fine' * FINE))
 SPR = os.path.join(ROOT, '.cache', 'vegetation', 'sprites')
-N, LEVELS = 512, 7
+N, LEVELS = (1024, 2) if FINE else (512, 7)
 
 TWIGS = ['white_oak_0', 'white_oak_1', 'willow_oak_0', 'red_maple_0', 'red_maple_1', 'tulip_0', 'sweetgum_0', 'beech_0', 'magnolia_0', 'magnolia_1', 'dogwood_0', 'crape_0', 'cherry_0', 'holly_0', 'cedar_0',
          'pine_0', 'pine_1', 'dogwood_bloom_0', 'crape_bloom_0', 'cherry_bloom_0', 'magnolia_bloom_0', 'bare_oak_0', 'bare_fine_0', 'bare_small_0', 'bare_crape_0', 'box_0', 'box_1', 'azalea_0', 'azalea_bloom_0', 'laurel_0', 'laurel_1', 'dwarf_0', 'ivy_0']
@@ -33,12 +34,22 @@ def resize(a, n):
     return a if a.shape[0] == n else cv2.resize(a, (n, n), interpolation=cv2.INTER_AREA)
 
 
+def vivid(alb, nrm, a, ident, k=2.0, kn=1.6):
+    """Veins, folds and spots: more contrast of colour and relief inside every leaf, whose means stay as they are. Without it a leaf seen from an arm's length looks cut out of paper.
+    Leaves are told apart by the number that the bake gave them; texels on the border of two leaves have one of their own and are left alone."""
+    leaf = (ident[..., 0] > 0.2) & (a > 0.9)
+    if leaf.sum() < 5000: return alb, nrm
+    _, inv = np.unique(np.round(ident[..., 1][leaf] * 1024).astype(int), return_inverse=True); cnt = np.bincount(inv); big = (cnt > 250)[inv]; mean = lambda v: np.stack([np.bincount(inv, v[:, c]) / cnt for c in range(3)], 1)[inv]
+    v = alb[leaf]; w = np.array([0.2126, 0.7152, 0.0722], np.float32); m = mean(v); q = np.clip((v @ w) / np.maximum(m @ w, 1e-4), 0.2, 5.0) ** (k - 1); q = np.clip(q, 0.40, 2.0); q /= (np.bincount(inv, (v @ w) * q) / np.maximum(np.bincount(inv, v @ w), 1e-6))[inv]
+    alb = alb.copy(); alb[leaf] = np.where(big[:, None], v * q[:, None], v).astype(np.float32); u = nrm[leaf]; g = mean(u); u = np.where(big[:, None], g + (u - g) * kn, u); u /= np.linalg.norm(u, axis=1, keepdims=True) + 1e-6; nrm = nrm.copy(); nrm[leaf] = u.astype(np.float32); return alb, nrm
+
+
 def tile(name):
-    z = np.load(os.path.join(SRC, name + '.npz')); a = z['a'].astype(np.float32); occ = z['occ'].astype(np.float32); alb = z['alb'].astype(np.float32); ident = z['id'].astype(np.float32)
+    z = np.load(os.path.join(SRC, name + '.npz')); a = z['a'].astype(np.float32); occ = z['occ'].astype(np.float32); alb = z['alb'].astype(np.float32); ident = z['id'].astype(np.float32); nrm = z['n'].astype(np.float32); nrm[nrm[..., 2] < 0] *= -1  # leaves seen from below face the viewer all the same
+    if not is_fine(name) and 'bloom' not in name: alb, nrm = vivid(alb, nrm, a, ident)  # petals and leaves share their numbers
     # light and shade between the leaves, baked with a sun over the outer end of the twig. Photographs of crowns have this grain at every
     # distance: a few bright leaves, most of the others dark. Close up the shadow maps draw part of it, so there it is weaker.
     m = a > 0.5; pat = 0.26 * occ + z['sun'].astype(np.float32); pat *= 0.8 / max(float(pat[m].mean()), 1e-3); soft = alb * 0.8; alb = alb * pat[..., None]
-    nrm = z['n'].astype(np.float32); nrm[nrm[..., 2] < 0] *= -1  # leaves seen from below face the viewer all the same
     nrm /= np.linalg.norm(nrm, axis=2, keepdims=True) + 1e-6
     leaf = ident[..., 0] > 0.2; m = leaf & (a > 0.5); lum = alb @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     return dict(name=name, alb=alb, soft=soft, a=a, n=nrm, size=float(z['size']), cover=float((a > 0.5).mean()), lum=float(lum[m].mean()) if m.any() else float(lum[a > 0.5].mean()), rgb=[float(v) for v in (alb[m].mean(0) if m.any() else alb[a > 0.5].mean(0))])
@@ -102,7 +113,7 @@ def single(name):
     im = im.astype(np.float32) / 255; nf = os.path.join(SPR, f + '_n.png'); n = cv2.imread(nf, cv2.IMREAD_UNCHANGED) if os.path.exists(nf) else None
     a = im[..., 3]; rgb = lin(im[..., 2::-1]).astype(np.float32); nn = (n[..., 2::-1].astype(np.float32) / 127.5 - 1) if n is not None else np.dstack([np.zeros_like(a)] * 2 + [np.ones_like(a)]).astype(np.float32)
     pad = 24; q = 512 - 2 * pad; c = lambda x: cv2.copyMakeBorder(cv2.resize(x, (q, q), interpolation=cv2.INTER_AREA), pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=0)
-    A = c(a); m = A > 0.5; C = c(rgb * a[..., None]) / np.maximum(A, 1e-3)[..., None]
+    A = c(a); m = A > 0.5; C = (c(rgb * a[..., None]) / np.maximum(A, 1e-3)[..., None]).astype(np.float32); C, _ = vivid(C, np.dstack([A * 0] * 2 + [A * 0 + 1]).astype(np.float32), A, np.dstack([A, A * 0]), 2.4 if f.startswith('Leaf') else 1.15)  # drawn leaves carry their veins already
     return dict(name='s_' + name, alb=C.astype(np.float32), a=A, n=c(nn), size=0.0, cover=float(m.mean()), lum=float((C[m] @ np.array([0.2126, 0.7152, 0.0722])).mean()), rgb=[float(v) for v in C[m].mean(0)])
 
 
@@ -142,9 +153,9 @@ def main():
             if l:
                 Q /= np.linalg.norm(Q, axis=2, keepdims=True) + 1e-6; e = np.clip(Q * 0.5 + 0.5, 0, 1); cv2.imwrite(os.path.join(WORK, f'n_{L:03d}_{l - 1}.png'), np.round(np.dstack([e[..., 0], e[..., 0], e[..., 0], e[..., 1]]) * 255).astype(np.uint8))
     with ThreadPoolExecutor(12) as ex: list(ex.map(work, jobs))
-    json.dump(dict(layers=len(layers), tiles=info), open(os.path.join(ROOT, '.cache', 'vegetation', 'tiles.json'), 'w'), indent=1)
+    if not FINE: json.dump(dict(layers=len(layers), tiles=info), open(os.path.join(ROOT, '.cache', 'vegetation', 'tiles.json') if '--out' not in sys.argv else os.path.join(OUT, 'tiles.json'), 'w'), indent=1)
 
-    subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'encode.py'), 'leaf', 'leafn', '--out', OUT], check=True)
+    subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'encode.py'), 'leaf', 'leafn', *['--fine'] * FINE, '--out', OUT], check=True)
 
 
 def make_singles():

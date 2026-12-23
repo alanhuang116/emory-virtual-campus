@@ -229,7 +229,7 @@ def lit_cloth(b, G, lod):
 
 def circle(b):
     """Drive and walk under the sails, the wall toward the garden, columns and the ring of white sails."""
-    lane = lambda y: 10.34 + .0145 * (y - C[1]); walk = lambda y: lane(y) + .13; rk = 18.7; A = np.linspace(262, 90, 24); kerb = [arc(rk, a) for a in A] + [(96.0, C[1] + rk)]; back = [cur(R0 + .1, a) for a in np.linspace(130.3, 256.5, 17)]
+    lane = lambda y: 10.355 + .0145 * (y - C[1]); walk = lambda y: lane(y) + .115; rk = 18.7; A = np.linspace(262, 90, 24); kerb = [arc(rk, a) for a in A] + [(96.0, C[1] + rk)]; back = [cur(R0 + .1, a) for a in np.linspace(130.3, 256.5, 17)]
     sheet(b, [*kerb, (96.0, 13.0), (91.0, 9.0), (84.0, 7.7)], lane, "asphalt"); sheet(b, [*kerb, (96.0, 48.9), (73.8, 48.9), (73.8, 48.5), (64.1, 48.5), (64.1, 44.04), *back, (73.5, 5.9), (75.6, 5.9), (75.6, 4.4), (80.0, 4.4), (80.0, 7.85)], walk, "walk_concrete")
     skirt(b, [(80.0, 7.83), (84.0, 7.7), (91.0, 9.0), (96.0, 13.0), (96.0, C[1] + rk)], lane, "asphalt", down=.6); skirt(b, [(75.6, 4.4), (80.0, 4.4), (80.0, 7.85), (76.03, 7.95)], walk, "concrete_smooth", out=.01)      # the second one: kerb round the corner piece of the walk
     for p, q in zip(kerb[:-1], kerb[1:]): b.quad((*p, lane(p[1]) - .02), (*q, lane(q[1]) - .02), (*q, walk(q[1])), (*p, walk(p[1])), "concrete_smooth", lod=MID)

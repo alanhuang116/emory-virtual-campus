@@ -6,12 +6,13 @@ Output .cache/ground/pieces/ground-<column>_<row>.npz; publish.py moves them to 
 the game with three levels of detail and their collision.  .cache/ground/pieces/ground_pieces.json: the OSM ways of the stairs that have their own rails (for tools/props/place.py).
 What a wall looks like (granite, white or raw concrete, rubble) follows the walls that the photographs show near by: LOOKS.  Heights, lines and lengths are measured, facing, copings and railings are not."""
 import argparse, glob, json, os, pickle, sys, time
+from itertools import pairwise
 import numpy as np, shapely
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); from gcommon import *
 sys.path.insert(0, os.path.join(ROOT, "tools", "buildings"))
-import cut, drawn, stairs as st, wishes
+import cut, drawn, edits, stairs as st, wishes
 from kit import ALL, COARSE, FAR, FINE, MID, Building, Profile, building
 from kit.mesh import earcut2, prism_mesh
 def patient(a, b, own=os.replace):
@@ -30,6 +31,8 @@ NOTE = "Stairs and retaining walls of the campus ground: lines, heights and numb
 GRANITE = dict(face="granite_ashlar", cap="cast_stone", cap_h=.08, over=.04, joints=0, weep=2.4, steps="step_stone"); RUBBLE = dict(face="rubble_stone", cap="rubble_stone", cap_h=.07, over=.02, joints=0, weep=0, steps="step_stone")
 WHITE = dict(face="concrete_white", cap="concrete_white", cap_h=.06, over=.035, joints=5.5, weep=2.75, steps="step_concrete"); RAW = dict(face="concrete_stained", cap="concrete_smooth", cap_h=.06, over=.03, joints=6.0, weep=3.0, steps="step_concrete")
 LOOKS = [  # first region that holds a place; campus metres
+    (shapely.box(-286, -138, -255, -112), RAW),             # service court of the Oxford Road Building: edge of the dock (concrete is a guess, the lidar gives only its line and height)
+    (shapely.box(114.5, -114.5, 123.5, -107.5), WHITE),     # sunken yard of the Rich Building, white like the house
     (shapely.box(100, 172, 160, 232), RAW),                 # loading yard behind Cox Hall
     (shapely.box(40, 130, 145, 215), WHITE),                # Cox Hall
     (shapely.box(-215, -125, 152, 192), GRANITE),           # Quad, ravine, Dickey Drive
@@ -259,22 +262,23 @@ def wall_runs(G):
     W = pickle.load(open(os.path.join(WORK, "barriers.pkl"), "rb")); F = pickle.load(open(os.path.join(WORK, "final.pkl"), "rb")); lo_, hi_ = modelled(); D = lambda g: ndi.distance_transform_edt(~(fill_poly(g if isinstance(g, list) else [g], .5) > 0)) * .5; at = lambda R, p, n=2: R[np.clip(((Y1 - p[:, 1]) * n).astype(int), 0, R.shape[0] - 1), np.clip(((p[:, 0] - X0) * n).astype(int), 0, R.shape[1] - 1)]
     walkway = D([F["patch"][m] for m in ("concrete", "brick", "stone")]); street = D([F["road"], F["patch"]["asphalt"]]); house = D(F["buildings"]); core = fill_poly([F["buildings"]], .25) > 0; out_of = ndi.distance_transform_edt(~core) * .25; home = F["home"]; shapely.prepare(home); out = []; gone = dict(natural=0., model=0., house=0., low=0.)
     for k, o in enumerate(W):
-        if o["src"] not in ("found", "hand"): continue
+        if o["src"] not in ("found", "hand") and o.get("what") not in edits.DRAWN: continue
         L = np.r_[0, np.cumsum(np.hypot(*np.diff(o["xy"], axis=0).T))]; s = np.arange(0, L[-1] + 1e-6, .5) if L[-1] > 1 else np.zeros(0)
         if len(s) < 3: continue
         q = np.c_[np.interp(s, L, o["xy"][:, 0]), np.interp(s, L, o["xy"][:, 1])]; m = sides(q); m = m / np.linalg.norm(m, axis=1)[:, None]; hi, lo = G.height(*(q + m * .32).T), G.height(*(q - m * .32).T); J = hi - lo; ok = J > .3; gone["low"] += .5 * (~ok).sum(); z = (hi + lo) / 2; c = np.clip(((Y1 - q[:, 1]) * 4).astype(int), 0, 5759), np.clip(((q[:, 0] - X0) * 4).astype(int), 0, 5759); has = (lo_[c] < z) & (hi_[c] > z); gone["model"] += .5 * (ok & has).sum(); ok &= ~has; near = at(out_of, q, 4) < .5; gone["house"] += .5 * (ok & near).sum(); ok &= ~near
-        a, b = at(walkway, q + m * .5), at(street, q); far = np.minimum(np.minimum(at(walkway, q), b), at(house, q)) > 7
-        for i, j in runs(ok, 3, 3):
+        a, b = at(walkway, q + m * .5), at(street, q); far = np.minimum(np.minimum(at(walkway, q), b), at(house, q)) > 7; par = np.zeros(len(q))
+        for g, v in edits.PARAPETS: par[shapely.contains_xy(g, q[:, 0], q[:, 1])] = v
+        for i, j in [(c, min(e + 1, j)) for i, j in runs(ok, 3, 3) for c, e in pairwise([i, *[k for k in range(i + 1, j) if par[k] != par[k - 1]], j])]:  # a parapet is a piece of its own
             if s[j - 1] - s[i] < 1.4 or J[i:j].max() < .4: gone["low"] += .5 * (j - i); continue
             if o["src"] == "found" and far[i:j].mean() > .8: gone["natural"] += .5 * (j - i); continue
-            r = slice(i, j); c = q[r].mean(0); private = home.contains(shapely.Point(c)); out.append(plan(dict(q=q[r], hi=ndi.median_filter(hi[r], 5, mode="nearest"), lo=ndi.median_filter(lo[r], 5, mode="nearest"), rail=(J[r] > .72) & (np.minimum(a, b)[r] < 2.6) & (not private), look=look(*c, home, float(np.percentile(J[r], 80))), what=o.get("what", ""), id=k)))
+            r = slice(i, j); c = q[r].mean(0); private = home.contains(shapely.Point(c)); out.append(plan(dict(q=q[r], hi=ndi.median_filter(hi[r], 5, mode="nearest"), lo=ndi.median_filter(lo[r], 5, mode="nearest"), rail=(J[r] > .72) & (np.minimum(a, b)[r] < 2.6) & (not private) & (par[i] == 0), up=float(par[i]), look=look(*c, home, float(np.percentile(J[r], 80))), what=o.get("what", ""), id=k)))
     print("walls", len(out), "stretches", round(sum(.5 * (len(w["q"]) - 1) for w in out)), "m; left out, metres:", {k: round(v) for k, v in gone.items()}); return out
 
 
 def plan(w):
     """Corners, top and railing of a whole wall: straight pieces, a top with few bends that bridges short dips of the ground above, a railing that does not stop for a metre or two."""
     q, hi, lo, L = w["q"], w["hi"], w["lo"], w["look"]; n = len(q); s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; J = float(np.median(hi - lo)); seat = J < .62 and L is not RUBBLE; m = min(n // 2 * 2 - 1, 23); up = np.minimum(ndi.grey_closing(np.pad(hi, m, mode="edge"), m)[m:-m], hi + .7) if m > 2 else hi
-    a = np.maximum(up + .05, lo + .40) if seat else up + .06; T = stretch(s, a, a + (.16 if seat else .32)); k = np.zeros(n, bool); k[thin_line(q, .09)] = True; k[np.searchsorted(s, T[:, 0]).clip(0, n - 1)] = True; rail = np.zeros(n, bool)
+    a = np.maximum(up + .05, lo + .40) if seat else up + .06 + w["up"]; T = stretch(s, a, a + (.16 if seat else .32)); k = np.zeros(n, bool); k[thin_line(q, .09)] = True; k[np.searchsorted(s, T[:, 0]).clip(0, n - 1)] = True; rail = np.zeros(n, bool)
     for i, j in runs(w["rail"], 9, 4):
         i, j = 0 if i < 6 else i, n if n - j < 6 else j
         if s[j - 1] - s[i] > 3.4: rail[i:j] = True

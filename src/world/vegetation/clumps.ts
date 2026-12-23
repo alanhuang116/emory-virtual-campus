@@ -23,26 +23,30 @@ const REACH: Record<QualitySettings['tier'], Reach> = { mini: { leaves: 12, near
 const LEAF_VERT = /* glsl */ `
 #define EM_CORE
 #include <common>
-uniform vec4 uEye, uSpan; uniform vec3 uFoot; in uvec4 aInst; in vec4 aCorner; in vec2 aForm; out vec4 vCol; out vec2 vBud; // number in the batch, place along the leaf, side, width | pixels that it must be wide, 1 where flowers show single buds
+uniform vec4 uEye, uSpan; uniform vec3 uFoot; in uvec4 aInst; in vec4 aCorner; in vec2 aForm; out vec4 vCol; out vec2 vBud; flat out vec4 vOne, vFar; flat out vec3 vLoc, vSunT, vSkyT; // number in the batch, place along the leaf, side, width | pixels that it must be wide, 1 where flowers show single buds
 ${LENS_PARS} ${SWAY_GLSL}
 ${GROUND_SUN} ${HASH}
 void main() {
 	vec3 base = uintBitsToFloat( aInst.xyz ); uint f = aInst.w, place = aInst.x ^ ( aInst.z >> 3 ); float rank = float( f & 255u ) / 255.0, size = float( ( f >> 8 ) & 63u ) / 40.0; bool slim = ( ( f >> 14 ) & 1u ) != 0u, bed = ( ( f >> 20 ) & 1u ) != 0u, spike = false; int i = int( ( f >> 15 ) & 31u ) * ${BATCH} + int( aCorner.x );
-	uvec3 h1 = pcg( uvec3( place, i, 977 ) ), h2 = pcg( h1 + 77u ), hc = pcg( uvec3( place, 4242, 7 ) ); vec3 r = LOW( h1 ), q = HIGH( h1 ), k = LOW( h2 ), u = HIGH( h2 ), c = LOW( hc ), g = HIGH( hc ); vCol = vec4( 0.0 ); vBud = vec2( 0.0 );
+	uvec3 h1 = pcg( uvec3( place, i, 977 ) ), h2 = pcg( h1 + 77u ), hc = pcg( uvec3( place, 4242, 7 ) ); vec3 r = LOW( h1 ), q = HIGH( h1 ), k = LOW( h2 ), u = HIGH( h2 ), c = LOW( hc ), g = HIGH( hc ), cup = vec3( 0.0 ); vCol = vOne = vFar = vec4( 0.0 ); vLoc = vSunT = vSkyT = vec3( 0.0 ); vBud = vec2( 0.0 );
 	float d = distance( base + vec3( 0.0, 0.15, 0.0 ), uEye.xyz ), n = clamp( uSpan.x * pow( uSpan.y / d, 1.1 ), ${MIN}.0, uSpan.x ), keep = min( 1.0, pow( uSpan.z / d, 1.3 ) );
 	float s = clamp( ( n - float( i ) ) / ( 0.25 * n ), 0.0, 1.0 ) * clamp( ( keep * 1.25 - rank ) / 0.25, 0.0, 1.0 ) * ( 1.0 - smoothstep( uSpan.w * 0.8, uSpan.w, d ) ); if ( n <= ${MIN}.01 ) s = clamp( ( keep * 1.25 - rank ) / 0.25, 0.0, 1.0 ) * ( 1.0 - smoothstep( uSpan.w * 0.8, uSpan.w, d ) );
 	if ( s <= 0.02 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
-	vec3 P, S, T, V, alb; float v = aCorner.y, e = aCorner.z, wide = aCorner.w, snow = uEmWeather.z, thin = uEye.w * d, y, high, amp;
+	vec3 P, S, T, V, alb, own = vec3( 0.0 ); float v = aCorner.y, e = aCorner.z, wide = aCorner.w, snow = uEmWeather.z, thin = uEye.w * d, y, high, amp;
 	if ( bed ) {
 	// ---- flower beds: a dome of leaves and heads, each on its own place of an even pattern
 	uint part = ( f >> 11 ) & 7u; bool warm = uEmSeason.y + uEmSeason.z > 0.5, nettle = part == 5u && warm, silver = part == 3u && ! warm || nettle, pink = part == 4u && warm, red = ( part == 0u || part > 2u ) && ! pink; size = 0.80 + 0.06 * float( ( f >> 8 ) & 7u );
 	vec2 off = base.xz - uFoot.xz; float press = ( 1.0 - smoothstep( 0.15, 0.40, length( off ) ) ) * step( abs( base.y - uFoot.y ), 0.4 ), grow = sqrt( 72.0 / ( n * keep ) ), turn = 6.2831853 * ( float( i ) * 0.8191725 + c.x ), o2 = fract( float( i ) * 0.6710436 + c.y ), ro = sqrt( o2 );
 	vec2 way = vec2( cos( turn ), sin( turn ) ); float dome = ( 1.0 - 0.60 * o2 ) * ( 0.92 + 0.16 * r.x ), R = ( warm && red ? 0.225 : 0.205 ) * size; high = size * ( nettle ? 0.42 : silver ? 0.20 : ! warm ? 0.15 : red ? 0.47 : pink ? 0.24 : 0.29 ) * ( 1.0 - 0.6 * press ); amp = 0.004;
 	vec3 at = vec3( way.x * ro * R, high * dome, way.y * ro * R ), N0 = normalize( vec3( way.x * ro, 1.25, way.y * ro ) + 0.6 * ( q - 0.5 ) ); vBud = vec2( 0.0 );
-	if ( uEmSeason.x > 0.5 && part == 0u && i % 12 == 5 ) { // a tulip: stem and cup in one strip, from afar only the cup
-		spike = true; float tall = size * ( 0.36 + 0.10 * r.y ), wideC = min( grow, 1.8 ), cupH = 0.072 * wideC, h; vec2 m = aForm.y > 0.5 ? v < 0.1 ? vec2( 0.0, 0.15 ) : v < 0.4 ? vec2( 0.02, 0.17 ) : v < 0.7 ? vec2( 0.22, 0.85 ) : v < 0.9 ? vec2( 0.66, 1.0 ) : vec2( 1.0, 0.0 ) : aForm.x < 0.5 ? v < 0.1 ? vec2( 0.02, 0.45 ) : v < 0.8 ? vec2( 0.55, 1.0 ) : vec2( 1.0, 0.0 ) : v < 0.5 ? vec2( 1.0, 1.1 ) : vec2( - 0.2, 0.0 );
+	if ( uEmSeason.x > 0.5 && part == 0u && i % 12 == 5 && i < 96 ) { // a tulip: stem and cup in one strip, from afar only the cup
+		s = min( 1.0, s * 1.8 ); spike = true; float tall = size * ( 0.36 + 0.10 * r.y ), wideC = min( grow, 1.8 ), cupH = 0.072 * wideC, h; vec2 m = aForm.y > 0.5 ? v < 0.1 ? vec2( 0.0, 0.15 ) : v < 0.4 ? vec2( 0.02, 0.17 ) : v < 0.7 ? vec2( 0.22, 0.85 ) : v < 0.9 ? vec2( 0.66, 1.0 ) : vec2( 1.0, 0.0 ) : aForm.x < 0.5 ? v < 0.1 ? vec2( 0.02, 0.45 ) : v < 0.8 ? vec2( 0.55, 1.0 ) : vec2( 1.0, 0.0 ) : v < 0.5 ? vec2( 1.0, 1.1 ) : vec2( - 0.2, 0.0 );
 		bool cut = aForm.x > 0.55 && 0.022 > thin * 1.5; if ( cut ) m = v < 0.5 ? vec2( 1.0, 1.4 / wideC ) : vec2( 1.0 - tall / cupH, 0.0 ); h = v < 0.1 && aForm.y > 0.5 ? 0.0 : tall - cupH * ( 1.0 - m.x ); S = normalize( vec3( uEye.z - base.z, 0.0, base.x - uEye.x ) + 1e-4 ); T = vec3( 0.0, 1.0, 0.0 ); P = base + vec3( at.x, h * s, at.z ) + S * ( e * m.y * max( 0.022 * wideC, thin * 0.7 ) * s );
 		alb = aForm.y > 0.5 && v < 0.4 ? vec3( 0.075, 0.130, 0.035 ) : mix( vec3( 0.56, 0.018, 0.012 ), vec3( 0.62, 0.050, 0.014 ), k.y ) * ( 0.62 + 0.55 * ( aForm.x > 0.55 ? 0.7 : m.x ) ); if ( cut ) vBud = vec2( 16.0 + e, v < 0.5 ? 0.0 : 1.0 );
+			if ( aForm.y > 0.5 ) { // near by the strip is a frame, wide where the leaves are, and the flower is worked out for every pixel in it
+				float R0 = 0.0225 * wideC, low = tall - cupH, x = v < 0.4 ? 0.054 : v < 0.9 ? 1.12 * R0 : 0.0; h = v < 0.1 ? 0.0 : v < 0.4 ? low * 0.74 : v < 0.7 ? low - 0.006 : low + ( v < 0.9 ? 0.72 : 1.45 ) * cupH; P = base + vec3( at.x, h * s, at.z ) + S * ( e * x * s ); vBud = vec2( 16.0 + e * x / 0.03, ( h - low ) / cupH ); vOne = vec4( k.x, R0 / 0.03, low / cupH, cupH ); cup = base + vec3( at.x, tall * s, at.z );
+			}
+		own = ( r - 0.5 ) * 2.4; amp = 0.028 * min( h * h / ( tall * tall ), 1.3 );
 	} else if ( ! silver && fract( float( i ) * 0.5497005 + c.z ) < ( warm ? 0.54 : 0.46 ) ) { // a flower head: a polygon with the corners that the strip has, nine, five or three
 		spike = true; vec2 m = aForm.y > 0.5 ? v < 0.1 ? vec2( 0.342, - 0.940 ) : v < 0.4 ? vec2( 0.866, - 0.5 ) : v < 0.7 ? vec2( 0.985, 0.174 ) : v < 0.9 ? vec2( 0.643, 0.766 ) : vec2( 0.0, 1.0 ) : aForm.x < 0.5 ? v < 0.1 ? vec2( 0.588, - 0.809 ) : v < 0.8 ? vec2( 0.951, 0.309 ) : vec2( 0.0, 1.0 ) : v < 0.5 ? vec2( 1.30, - 0.75 ) : vec2( 0.0, 1.5 ); float many = grow < 1.25 ? 1.0 : grow < 1.85 ? 2.0 : 3.0, cell = many < 1.5 ? 1.0 : many < 2.5 ? 0.634 : 0.464;
 		float a = 6.2831853 * r.z, rh = max( ( warm ? red || pink ? 0.0255 : 0.0215 : 0.0265 ) * ( 0.8 + 0.4 * k.x ) * grow, thin * 0.7 ) * s; bool cut = aForm.x > 0.55 && rh * cell > thin * 1.5; if ( cut ) m = v < 0.5 ? vec2( 1.732, - 1.0 ) : vec2( 0.0, 2.0 ); m.x *= e; S = normalize( cross( N0, vec3( cos( a ), 0.0, sin( a ) ) ) ); T = cross( N0, S ); P = base + at + N0 * ( 0.010 + 0.018 * r.y + 0.25 * rh * min( dot( m, m ), 1.0 ) ) + ( S * m.x + T * m.y ) * rh;
@@ -74,7 +78,7 @@ void main() {
 	if ( spike ) alb = mix( vec3( 0.072, 0.070, 0.052 ), mix( vec3( 0.29, 0.22, 0.42 ), vec3( 0.20, 0.13, 0.33 ), v * v ) * ( 0.8 + 0.4 * g.z ), smoothstep( 0.48, 0.64, v ) );
 	vBud = vec2( e, spike ? v * aForm.y : 0.0 );
 	}
-	P += emSway( base, uEmTime ) * amp; gl_Position = projectionMatrix * ( viewMatrix * vec4( P, 1.0 ) );
+	P += emSway( base + own, uEmTime ) * amp; gl_Position = projectionMatrix * ( viewMatrix * vec4( P, 1.0 ) );
 	// ---- light
 	vec3 L = uEmSunDir, N = normalize( cross( S, T ) ); if ( N.y < 0.0 && ! spike ) N = - N; N = normalize( N + S * ( e * 0.42 ) ); bool under = dot( N, V ) < 0.0; if ( under ) N = - N; float inside = clamp( 1.0 - y / high, 0.0, 1.0 ), wet = uEmWeather.x, white = min( snow * ( 0.25 + 0.75 * v ) * 0.95, 0.9 );
 	vec4 vis = emVisCoeffs( base + vec3( 0.0, 0.35, 0.0 ) ); float sun = turfSun( P + L * 0.04 ) * emCloudShadow( base ) * mix( 1.0, exp( - inside * 1.5 / ( 0.35 + L.y ) ), 0.92 ), open = mix( 1.0, 0.16, pow( inside, 0.8 ) ), nl = dot( N, L ); alb = mix( alb * ( 1.0 - 0.14 * wet ), vec3( 0.80, 0.83, 0.88 ), white );
@@ -82,10 +86,48 @@ void main() {
 	vec3 col = alb * RECIPROCAL_PI * ( E * ( max( nl, 0.0 ) * 0.92 + 0.05 + max( - nl, 0.0 ) * vec3( 0.75, 0.78, 0.30 ) * ( 1.0 - white ) ) + sky ); float gloss = mix( 34.0, 70.0, wet ), fr = pow( GRAZING( dot( V, H ) ), 5.0 ), fv = pow( GRAZING( dot( N, V ) ), 5.0 );
 	col += ( E * step( 0.0, nl ) * pow( max( dot( N, H ), 0.0 ), gloss ) * ( 0.045 + 0.9 * fr ) * mix( 2.6, 5.0, wet ) * RECIPROCAL_PI + sky * RECIPROCAL_PI * ( 0.030 + 0.16 * fv ) * ( 1.0 + wet ) * max( N.y, 0.15 ) ) * ( spike ? 0.2 : 1.0 ) * ( 1.0 - white );
 	vCol = vec4( SANE( emAtmosphere( col, P ) ), 1.0 + amp );
+	if ( vOne.w > 0.0 ) { vec3 q0 = cup + L * 0.06, q1 = S * 0.07, q2 = cross( L, S ) * 0.07, q3 = ( q1 + q2 ) * 1.5, q4 = ( q1 - q2 ) * 1.5; vSunT = uEmSunColor * ( ( turfSun( q0 ) + turfSun( q0 + q1 ) + turfSun( q0 - q1 ) + turfSun( q0 + q2 ) + turfSun( q0 - q2 ) + turfSun( q0 + q3 ) + turfSun( q0 - q3 ) + turfSun( q0 + q4 ) + turfSun( q0 - q4 ) ) * 0.1111 * emCloudShadow( base ) ); vSkyT = emAmbientIrradiance( cup, vec3( 0.0, 1.0, 0.0 ), vis ) + emLampIrradiance( cup ); vec3 Z = cross( S, vec3( 0.0, 1.0, 0.0 ) ), haze = emAtmosphere( vec3( 0.0 ), cup ); vLoc = vec3( dot( L, S ), L.y, dot( L, Z ) ); vFar = vec4( haze, dot( emAtmosphere( vec3( 1.0 ), cup ) - haze, vec3( 0.3333 ) ) ); }
+}`;
+/** A tulip in a frame that faces the eye: six petals round an egg, three outer ones over the gaps of the three inner ones; at the top, where it stands open, one looks at the inside of those at the back. Light shines through as many petals as lie behind each other. Below it the stem and two or three folded leaves. */
+const TULIP = /* glsl */ `
+flat in vec4 vOne, vFar; flat in vec3 vLoc, vSunT, vSkyT;
+float h1( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
+float round6( float a ) { return mod( a + 3.1415927, 6.2831853 ) - 3.1415927; }
+void tulip() {
+	float seed = vOne.x * 100.0, y = vBud.y, xm = ( vBud.x - 16.0 ) * 0.03, R0 = vOne.y * 0.03, cupH = vOne.w, tall = vOne.z * cupH, h = max( tall + y * cupH, 0.0 ), occ = 1.0, thro = 0.0, gloss = 1.0; vec3 L = vLoc, n = vec3( 0.0 ), alb = vec3( 0.0 ), tr = vec3( 1.0 ); bool hit = false;
+	if ( y > 0.0 ) {
+		float open = h1( seed + 3.0 ), t = min( y, 1.05 ), sl, r, x = xm / R0, turn = h1( seed + 5.0 ) * 2.0944; if ( t < 0.36 ) { float u = 1.0 - t / 0.36, q = sqrt( max( 1.0 - u * u, 0.0 ) ); r = 0.20 + 0.80 * q; sl = - min( 2.2 * u / max( q, 0.12 ), 6.0 ); } else { float u = ( t - 0.36 ) / 0.64, k = 0.55 - 0.36 * open; r = 1.0 - k * pow( u, 1.7 ); sl = k * 2.65 * pow( u, 0.7 ); }
+		if ( abs( x ) < r ) {
+			float th = asin( x / r ), many = 0.0, best = 99.0, side = 0.0, id = 0.0, gap = 9.0;
+			for ( int k = 0; k < 6; k ++ ) {
+				float f = float( k ), inner = k > 2 ? 1.0 : 0.0, at = turn + ( f + inner * 0.5 ) * 2.0943951, top = 0.92 + 0.08 * h1( seed + f ) + 0.02 * inner, w = 1.17 * sqrt( max( 1.0 - pow( max( t - 0.34, 0.0 ) / ( top - 0.34 ), 2.4 ), 0.0 ) ), a = round6( th - at ), b = round6( 3.1415927 - th - at ); if ( w <= 0.001 ) continue;
+				w *= 1.0 + 0.03 * sin( t * 21.0 + f * 9.0 + seed ); if ( abs( a ) < w ) { many += 1.0; float rank = inner * 2.0 + abs( a ) / w; if ( rank < best ) { best = rank; side = a / w; id = f; } } else if ( k < 3 ) gap = min( gap, abs( a ) - w );
+				if ( abs( b ) < w ) { many += 1.0; float rank = 12.0 - inner * 2.0 + abs( b ) / w; if ( rank < best ) { best = rank; side = b / w; id = f; } }
+			}
+			if ( best < 98.0 ) {
+				hit = true; bool back = best > 9.0; float bow = th + ( back ? 0.0 : side * 0.32 ), rib = exp( - side * side * 160.0 ), line = sin( side * 41.0 + id * 5.0 + 3.0 * sin( t * 5.0 + id ) ), rim = smoothstep( 0.80, 1.0, abs( side ) ); n = normalize( vec3( sin( bow ), sl * R0 / cupH, cos( bow ) ) ); if ( back ) n = vec3( - n.x, - n.y, n.z );
+				float warm = h1( seed + 7.0 ); alb = mix( vec3( 0.50, 0.016, 0.014 ), vec3( 0.60, 0.050, 0.014 ), warm ) * ( 0.80 + 0.28 * t ) * ( 1.0 + 0.055 * line ) * ( 1.0 - 0.16 * rib ); alb = mix( alb, vec3( 0.62, 0.150, 0.030 ), rim * 0.35 ); alb = mix( vec3( 0.300, 0.300, 0.060 ), alb, smoothstep( 0.0, 0.17, t + 0.02 * line ) );
+				occ = back ? mix( 0.22, 0.85, smoothstep( 0.45, 1.0, t ) ) : id > 2.5 ? 0.52 + 0.48 * smoothstep( 0.0, 0.34, gap ) : 1.0; occ *= mix( 0.62, 1.0, smoothstep( 0.0, 0.35, t ) ); thro = pow( 0.60, max( many - 1.0, 0.0 ) ) * ( 1.0 + 0.45 * rim ) * ( 1.0 - 0.25 * rib ); tr = vec3( 1.60, 3.40, 1.70 );
+			}
+		}
+	}
+	if ( ! hit && y < 0.03 ) {
+		float q = clamp( h / tall, 0.0, 1.0 ), xs = xm - sin( 3.1416 * q ) * 0.007 * ( h1( seed + 11.0 ) - 0.5 ) * 2.0, rs = 0.0031;
+		for ( int i = 0; i < 4; i ++ ) { // two leaves, the stem, sometimes a leaf before it
+			if ( i == 2 ) { if ( abs( xs ) < rs ) { hit = true; float u = xs / rs; n = vec3( u, 0.05, sqrt( 1.0 - u * u ) ); alb = vec3( 0.115, 0.185, 0.062 ); tr = vec3( 0.9, 1.2, 0.5 ); thro = 0.45; gloss = 1.0; } continue; }
+			float f = float( i ) + 20.0, a = h1( seed + f ), b = h1( seed + f * 1.7 ), sd = i == 0 ? 1.0 : i == 1 ? - 1.0 : a < 0.5 ? 1.0 : - 1.0, Hl = tall * ( 0.50 + 0.22 * a ), v = h / Hl; if ( v >= 1.0 || i == 3 && b > 0.55 ) continue;
+			float w = ( 0.0095 + 0.0055 * b ) * pow( max( sin( 3.1416 * pow( v, 0.60 ) ), 0.0 ), 0.75 ), xc = sd * ( 0.003 + ( i == 3 ? 0.010 : 0.026 ) * pow( v, 1.5 ) ) + 0.0016 * sin( v * 13.0 + a * 9.0 ), u = ( xm - xc ) / max( w, 1e-4 ); if ( abs( u ) > 1.0 ) continue;
+			hit = true; n = normalize( vec3( sd * 0.25 - 0.62 * sign( u ) * smoothstep( 0.0, 0.25, abs( u ) ), 0.30 - 0.5 * v, 0.80 ) ); alb = vec3( 0.066, 0.118, 0.056 ) * ( 0.80 + 0.45 * b ) * ( 1.0 + 0.10 * sin( u * 24.0 ) ) * mix( 1.25, 1.0, smoothstep( 0.0, 0.12, abs( u ) ) ); tr = vec3( 2.30, 2.90, 0.80 ); thro = 0.85 - 0.25 * exp( - u * u * 60.0 ); gloss = 1.6;
+		}
+		occ = mix( 0.22, 1.0, smoothstep( 0.02, 0.26, h ) ); thro *= occ;
+	}
+	if ( ! hit ) discard; float nl = dot( n, L ); vec3 H = normalize( L + vec3( 0.0, 0.0, 1.0 ) );
+	vec3 o = alb * 0.31831 * ( vSunT * mix( occ, 1.0, 0.5 ) * ( max( nl, 0.0 ) * 0.92 + 0.03 + ( max( - nl, 0.0 ) + 0.06 ) * thro * tr ) + vSkyT * occ * ( 0.62 + 0.38 * n.y ) ) + ( vSunT * step( 0.0, nl ) * pow( max( dot( n, H ), 0.0 ), 22.0 ) * 0.035 + vSkyT * 0.31831 * occ * 0.030 ) * gloss;
+	gl_FragColor = vec4( max( o * vFar.w + vFar.rgb, vec3( 0.0 ) ), vCol.a );
 }`;
 /** The flowers sit round the stalk in little whorls: near by the ribbon of the spike is cut into buds with dark gaps.
  * In the beds near by: 1 four petals round yellow stamens, 2 a pansy with its dark face, 3 round leaves (each alone, or three or six in one triangle), 4 a tulip. */
-const LEAF_FRAG = `in vec4 vCol; in vec2 vBud; void main() { vec4 c = vCol; float what = floor( vBud.x * 0.25 + 0.5 );
+const LEAF_FRAG = `in vec4 vCol; in vec2 vBud; ${TULIP} void main() { if ( vOne.w > 0.0 ) { tulip(); return; } vec4 c = vec4( clamp( vCol.rgb, vec3( 0.0 ), vec3( 8.0 ) ), vCol.a ); float what = floor( vBud.x * 0.25 + 0.5 );
 	if ( what > 3.5 ) { vec2 q = vec2( vBud.x - 16.0, vBud.y ), m = vec2( q.x / 0.74, q.y / 0.09 - 1.0 ); if ( dot( m, m ) > 1.0 ) { if ( q.y < 0.1 || abs( q.x ) > 0.13 ) discard; c.rgb = max( c.r, c.g ) * vec3( 0.16, 0.27, 0.08 ); } else c.rgb *= 0.80 + 0.35 * abs( m.x ); }
 	else if ( what > 0.5 ) { float many = floor( vBud.y * 0.125 + 0.5 ); vec2 q = vBud - vec2( what * 4.0, many * 8.0 );
 		if ( many > 1.5 ) { float w = many > 2.5 ? 0.464 : 0.634; vec2 p = q - vec2( 0.0, 2.0 - 2.0 * w ); vec3 h = vec3( p.x - p.y * 0.57735, p.y * 1.1547, - p.x - p.y * 0.57735 ) * ( 0.5 / w ), o = floor( h + 0.5 ), g = abs( o - h );

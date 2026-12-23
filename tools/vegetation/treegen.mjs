@@ -71,7 +71,7 @@ export function makeTree(sp, seed) {
   const L = sp.limbs; let phi = R.u(0, 6.28);
   for (let i = 0; i < L.n; i++) {
     const ids = trunkIds[i % stems], f = L.from + (L.to - L.from) * ((i + R.u(0.15, 0.85)) / L.n), y0 = base * (L.low ?? 0.92) + (f * crownH), id = ids.reduce((b, c) => (Math.abs(P[c][1] - y0) < Math.abs(P[b][1] - y0) ? c : b), ids[0]); phi += L.whorl ? 6.283 / L.whorl + (i % L.whorl === 0 ? 0.7 : 0) + R.g(0.14) : 2.39996 + R.g(0.28);
-    const t = clamp((P[id][1] - base) / crownH, 0, 1), el0 = mix(L.el[0], L.el[1], t) + R.g(6), reach = envR(clamp(t + 0.12 * L.rise, 0, 1), phi) * R.u(0.6, 0.92) - card * 0.4; if (reach < step * 1.5) continue;
+    const t = clamp((P[id][1] - base) / crownH, 0, 1), el0 = mix(L.el[0], L.el[1], L.fan ? ((i + 0.5) / L.n) ** L.fan : t) + R.g(6), reach = envR(clamp(t + 0.12 * L.rise, 0, 1), phi) * R.u(0.6, 0.92) - card * 0.4; if (reach < step * 1.5) continue;
     let d = [Math.cos(phi) * Math.cos(el0 * 0.01745), Math.sin(el0 * 0.01745), Math.sin(phi) * Math.cos(el0 * 0.01745)], p = P[id], q = id; const n = Math.max(2, Math.round(reach / Math.max(0.35, Math.hypot(d[0], d[2])) / step)), side = R.g(1), bend = L.bend;
     for (let j = 0; j < Math.min(n, 60); j++) {
       const s = j / n; d = norm([d[0] + R.g(sp.gnarl) + Math.cos(phi + 1.57) * side * 0.02, d[1] + R.g(sp.gnarl * 0.8) + bend * (s < 0.4 ? L.sag ?? 0 : 1) * 0.055, d[2] + R.g(sp.gnarl) + Math.sin(phi + 1.57) * side * 0.02]); p = add(p, d, step);
@@ -99,6 +99,7 @@ export function makeTree(sp, seed) {
   const N = P.length, kids = Array.from({ length: N }, () => []); for (let i = 0; i < N; i++) if (par[i] >= 0) kids[par[i]].push(i); const cnt = new Int32Array(N); for (const t of tipOf) cnt[t.id] = 1; for (let i = N - 1; i > 0; i--) if (par[i] >= 0) cnt[par[i]] += cnt[i];
   // children always have larger indices than parents, so one backward sweep is enough
   const order = Array.from({ length: N }, (_, i) => i), rTip = sp.tip ?? 0.011, rTrunk = sp.dbh / 2, ex = Math.log(Math.max(tipOf.length / stems, 2)) / Math.log(rTrunk / rTip); const rad = new Float32Array(N); for (const i of order) rad[i] = rTip * Math.pow(Math.max(cnt[i], 0.5), 1 / ex);
+  if (sp.stout) { const T = Math.max(tipOf.length / stems, 2), lT = Math.log(T), p1 = Math.log(rTrunk / rTip) / lT; for (const i of order) { const l = Math.log(T / Math.max(cnt[i], 0.5)); rad[i] = rTrunk * Math.exp(-l * mix(sp.stout, p1, clamp(l / lT, 0, 1))); } }
   // a limb keeps its line where a side shoot leaves it: smooth every node between its parent and the child that carries on
   const lead = new Int32Array(N).fill(-1); for (let i = 0; i < N; i++) { let bs = -1; for (const x of kids[i]) if (cnt[x]) { const s = cnt[x] * (0.55 + 0.45 * Math.max(0, dot(D[x], D[i]))); if (s > bs) { bs = s; lead[i] = x; } } }
   for (let pass = 0; pass < (sp.smooth ?? 4); pass++) for (let i = N - 1; i > 0; i--) { const q = par[i], k = lead[i]; if (q < 0 || !cnt[i] || k < 0) continue; const a = P[q], b = P[k], w = 0.45; P[i] = [mix(P[i][0], (a[0] + b[0]) / 2, w), mix(P[i][1], (a[1] + b[1]) / 2, w), mix(P[i][2], (a[2] + b[2]) / 2, w)]; }
@@ -117,12 +118,12 @@ export function makeTree(sp, seed) {
   // decimate each chain to the bends that matter
   const segs = []; for (const ch of chains) {
     const c = ch.ids, r1 = rad[c[Math.min(1, c.length - 1)]], keep = [0]; let turn = 0, len = 0;
-    for (let i = 1; i < c.length - 1; i++) { const a = norm(add(P[c[i]], P[c[i - 1]], -1)), b = norm(add(P[c[i + 1]], P[c[i]], -1)); turn += Math.acos(clamp(dot(a, b), -1, 1)); len += Math.hypot(...add(P[c[i]], P[c[i - 1]], -1)); const lim = r1 > 0.1 ? 0.2 : r1 > 0.035 ? 0.3 : 0.42; if (turn > lim || len > 3.2 + r1 * 8 || (ch.lvl === 0 && P[c[i]][1] < 1.6 && len > 0.35)) { keep.push(i); turn = 0; len = 0; } }
+    for (let i = 1; i < c.length - 1; i++) { const a = norm(add(P[c[i]], P[c[i - 1]], -1)), b = norm(add(P[c[i + 1]], P[c[i]], -1)); turn += Math.acos(clamp(dot(a, b), -1, 1)); len += Math.hypot(...add(P[c[i]], P[c[i - 1]], -1)); const thin = sp.stout && r1 < 0.03, lim = thin ? 1.1 : r1 > 0.1 ? 0.2 : r1 > 0.035 ? 0.3 : 0.42; if (turn > lim || len > (thin ? 6 : 3.2 + r1 * 8) || (ch.lvl === 0 && P[c[i]][1] < 1.6 && len > 0.35) || (sp.stout && ch.lvl === 0 && rad[c[i + 1]] < rad[c[i]] * 0.95) || (sp.stout && ch.side && ch.lvl === 1 && i === 3 && r1 > 0.05) || (sp.stout && rad[c[i]] < 0.05 && kids[c[i]].filter((x) => cnt[x]).length > 1)) { keep.push(i); turn = 0; len = 0; } }
     keep.push(c.length - 1); const phase = R(), v0 = R.u(0, 3); let v = v0;
     const T = keep.map((k, j) => { const a = c[keep[Math.max(j - 1, 0)]], b = c[keep[Math.min(j + 1, keep.length - 1)]]; return norm(add(P[b], P[a], -1)); });
     for (let j = 0; j + 1 < keep.length; j++) {
-      const a = c[keep[j]], b = c[keep[j + 1]], l = Math.hypot(...add(P[b], P[a], -1)); let ra = j === 0 && ch.side ? Math.min(rad[c[1]] * 1.12, rad[a] * 0.9) : rad[a], rb = rad[b];
-      segs.push({ a: P[a], b: P[b], ra, rb, ta: j === 0 && ch.side ? norm(add(P[b], P[a], -1)) : T[j], tb: T[j + 1], va: v, vb: v + l, lvl: ch.lvl, phase, big: r1, vert: Math.abs(T[0][1]) > 0.8 ? 1 : 0 }); v += l;
+      const a = c[keep[j]], b = c[keep[j + 1]], l = Math.hypot(...add(P[b], P[a], -1)); const collar = sp.stout && ch.lvl === 1 && r1 > 0.05 ? 1.55 : 1.12; let ra = j === 0 && ch.side ? Math.min(rad[c[1]] * collar, rad[a] * 0.9) : rad[a], rb = rad[b];
+      segs.push({ a: P[a], b: P[b], ra, rb, ta: j === 0 && ch.side ? norm(add(P[b], P[a], -1)) : T[j], tb: T[j + 1], va: v, vb: v + l, lvl: ch.lvl, stem: ch.lvl === 0 || (!!sp.stout && ch.lvl === 1 && Math.min(P[a][1], P[b][1]) < base * 1.3), phase, big: r1, vert: Math.abs(T[0][1]) > 0.8 ? 1 : 0 }); v += l;
     }
   }
 

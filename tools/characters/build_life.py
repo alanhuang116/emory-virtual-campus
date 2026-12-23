@@ -1,6 +1,7 @@
 """Where people are met on campus: busy places, doors they come out of and the ways to them, shuttle stops where they wait, the way of a campus tour.
 Reads the walkway graph, the footprints and the placed props; writes public/assets/characters/life.json (world metres: x east, z south; headings in degrees, 0 north).
-    python -I -X utf8 tools/characters/build_life.py"""
+    python -I -X utf8 tools/characters/build_life.py
+Always followed by node tools/characters/wheels.mjs, which adds the ways for wheelchairs to the same file."""
 import json, math, os
 from shapely.geometry import Point, Polygon
 from shapely.strtree import STRtree

@@ -97,10 +97,10 @@ def flat(b, g, z, m, lod=ALL, collide=True, uv=None, tint=None, tol=0.0, cell=0.
     for a in get_parts(g):
         if a.area < .02: continue
         if not cell: put(a, lod, collide); continue
-        if collide: put(a, (), True)
+        if collide and collide != "cells": put(a, (), True)
         x0, y0, x1, y1 = a.bounds
         for i in range(int(np.floor(x0 / cell)), int(np.ceil(x1 / cell))):
-            for j in range(int(np.floor(y0 / cell)), int(np.ceil(y1 / cell))): [put(q, lod, False) for q in get_parts(a.intersection(box(i * cell, j * cell, (i + 1) * cell, (j + 1) * cell))) if q.area > 1e-3]
+            for j in range(int(np.floor(y0 / cell)), int(np.ceil(y1 / cell))): [put(q, lod, collide == "cells") for q in get_parts(a.intersection(box(i * cell, j * cell, (i + 1) * cell, (j + 1) * cell))) if q.area > 1e-3]
 
 
 def wall_profile(h, t, below, *, joint=None, back=True, deep=None):
@@ -268,10 +268,25 @@ def hedge(b, x0, x1, y0, y1, z0, z1, seed=3):
 
 
 # ================================================================ the two courts
+# where the soil that the ground draws for the beds behind the walls comes up to 2.8 cm through the paving of the lower court, the paving rises
+STRIP = (-37.9, -35.5, -33.1, -30.7, -28.3, -25.95)       # along the north-west parapet, 1.3 m wide: broader than what the packer takes for a moulding of the wall and lights with it
+BUMPS = ((-11.28, 8.15, .038, .3, .85), (-9.95, 8.40, .026, .2, .6))      # middle, height, as far as full, as far as at all
+
+
+def swell(u, v):
+    """Height of the paving of the lower court."""
+    h = np.interp(u, (STRIP[0], STRIP[1], STRIP[-2], STRIP[-1]), (0, .034, .034, 0)) * np.clip(1 - (SLOPE(u) - .25 - v) / 1.32, 0, 1) * (np.asarray(v) < 0)
+    for x, y, top, full, end in BUMPS: h = np.maximum(h, top * np.clip((end - np.hypot(u - x, v - y)) / (end - full), 0, 1))
+    return LO + h
+
+
 def courts(b, F):
     grid = lambda V: V - [.205, .05]                        # joints of both courts: night photograph and photograph of 2005
+    edge = lambda u, d: (u, float(SLOPE(u)) - .25 - d); strip = [Polygon([edge(p, 0), edge(p, 1.32), edge(q, 1.32), edge(q, 0)]) for p, q in zip(STRIP, STRIP[1:])]; corner = box(-12, 7.2, -7.2, 9.6).intersection(F["lower"]); rest = F["lower"].difference(unary_union([*strip, corner]))
+    for g in strip: flat(b, g, swell, PAVE, lod=MID, uv=grid)
+    flat(b, corner, swell, PAVE, lod=(0,), uv=grid, cell=.3, collide="cells"); flat(b, corner, swell, PAVE, lod=(1,), uv=grid, cell=.6, collide=False)
     for g, z in ((F["upper"], UP), (F["lower"], LO)):
-        flat(b, g, z, PAVE, lod=(0,), uv=grid, cell=2.4); flat(b, g, z, PAVE, lod=(1,), uv=grid, tol=.12, collide=False); flat(b, Polygon(max(get_parts(g.buffer(0)), key=lambda a: a.area).exterior), z, PAVE, lod=FAR, uv=grid, tol=.45, collide=False)
+        near = rest if z == LO else g; flat(b, g, z, PAVE, lod=(), uv=grid); flat(b, near, z, PAVE, lod=(0,), uv=grid, cell=2.4, collide=False); flat(b, near, z, PAVE, lod=(1,), uv=grid, tol=.12 if z != LO else 0, collide=False); flat(b, Polygon(max(get_parts(g.buffer(0)), key=lambda a: a.area).exterior), z, PAVE, lod=FAR, uv=grid, tol=.45, collide=False)
         b.paving.extend([np.round(b.campus(ring_of(a)), 2).tolist() for a in whole(g)])
     b.poly([(4.97, -10.03, UP - .012), (10.545, -10.03, UP - .012), (10.545, -9.86, UP - .012), (4.97, -9.86, UP - .012)], LINE, lod=MID)      # sealed joint towards the footbridge
     # ---- step between the courts: two flights, between them the bay with the arched railing on its kerb

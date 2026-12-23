@@ -1,13 +1,15 @@
 // Faces of different materials that lie in one plane (a landing on the brick base of a porch, a lit ceiling under a slab) flicker: the card draws now the one, now the other, in stripes that move as one walks.
-// Of each such pair the covered one steps back a little, or the upper one steps forward when something else lies close behind; whatever of the same material hangs on it goes with it, so that no gap opens.
-// A step never lands on a third face and never passes one. No triangle is added or left out: lists of triangles (backs.mjs) stay valid.
+// Of each such pair the upper part steps forward by 4 to 6 mm; what it lies on then closes the gap below its border. Where that would open a gap, the covered part goes back instead; where both would, everything stays as it is.
+// Whatever of the same material hangs on a part goes with it. A step never lands on a third face and never passes one, and rays past every border make sure that one does not look into the hollow house.
+// No triangle is added or left out: lists of triangles (backs.mjs) stay valid. Collision and shadows have arrays of their own and do not change.
 import { readFileSync } from 'node:fs';
 
 const M = JSON.parse(readFileSync(new URL('../materials.json', import.meta.url), 'utf8')), named = (r) => new Set(M.filter((m) => r.test(m.name)).map((m) => m.id));
 const FLOOR = named(/^(step_|paver|walk_|flag|slate_paving|wood_deck)/), WALL = named(/^(brick|stucco|siding|paint|precast|metal_|marble_|limestone_|granite_ashlar|concrete_|cast_stone|wood_)/), LIT = named(/_lit$/);
 const CELL = 1.5, FLAT = 0.0022, UNIT = 1 / 512, NEAR = 0.02, FREE = 0.0018, SAME = 24, LEAST = 5e-4, BACK = [3, 2, 4, 5], AHEAD = [3, 2]; // metres; SAME: difference of tint or shade that nobody sees; BACK, AHEAD: steps to try, in units
 
-/** @param r arrays of one level ({ pos, em, all }), changed in place; skip = materials that are drawn elsewhere (see-through glass, water). @returns { pairs, area (m2 in one plane before), faces (that stepped), left (patches without room) } */
+/** @param r arrays of one level ({ pos, em, all }), changed in place; skip = materials that are drawn elsewhere (see-through glass, water). look_only = count, change nothing.
+ *  @returns { pairs, area (m2 in one plane before), faces (that stepped), left (parts that stayed), slit (metres of border that came open) } */
 export function apart(r, skip, look_only) {
   const { pos, em, all } = r, n = all.length / 3, N = new Float64Array(n * 3), D = new Float64Array(n), A = new Float64Array(n), P = (t, k, c) => pos[all[t * 3 + k] * 3 + c], cells = new Map(), look = new Uint32Array(n);
   for (let t = 0; t < n; t++) {
@@ -20,7 +22,7 @@ export function apart(r, skip, look_only) {
   const behind = (a, b, k) => D[a] - (P(b, k, 0) * N[a * 3] + P(b, k, 1) * N[a * 3 + 1] + P(b, k, 2) * N[a * 3 + 2]), level = (a, b) => Math.abs(behind(a, b, 0)) <= FLAT && Math.abs(behind(a, b, 1)) <= FLAT && Math.abs(behind(a, b, 2)) <= FLAT;
   const pairs = [], close = [], done = new Set(); let area = 0;
   for (const l of cells.values()) for (let x = 0; x < l.length; x++) for (let y = x + 1; y < l.length; y++) { const a = l[x], b = l[y]; if (!differ(a, b) || along(a, b) < 0.9995) continue; const s = behind(a, b, 0); if (Math.abs(s) > NEAR) continue; const key = a * n + b; if (done.has(key)) continue; done.add(key); const m = shared(a, b); if (m <= LEAST) continue; if (level(a, b)) { pairs.push([a, b, m]); area += m; } else close.push([a, b, s]); }
-  if (!pairs.length || look_only) return { pairs: pairs.length, area, faces: 0, left: 0 };
+  if (!pairs.length || look_only) return { pairs: pairs.length, area, faces: 0, left: 0, slit: 0 };
   function shared(a, b) {
     const g = [N[a * 3], N[a * 3 + 1], N[a * 3 + 2]], up = Math.abs(g[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], u = [up[1] * g[2] - up[2] * g[1], up[2] * g[0] - up[0] * g[2], up[0] * g[1] - up[1] * g[0]], ul = Math.hypot(...u), U = u.map((v) => v / ul), V = [g[1] * U[2] - g[2] * U[1], g[2] * U[0] - g[0] * U[2], g[0] * U[1] - g[1] * U[0]], flat = (t) => [0, 1, 2].map((k) => [P(t, k, 0) * U[0] + P(t, k, 1) * U[1] + P(t, k, 2) * U[2], P(t, k, 0) * V[0] + P(t, k, 1) * V[1] + P(t, k, 2) * V[2]]);
     let q = flat(a); const c = flat(b); for (let k = 0; k < 3 && q.length > 2; k++) { const p = c[k], w = c[(k + 1) % 3], side = ([x, y]) => (w[0] - p[0]) * (y - p[1]) - (w[1] - p[1]) * (x - p[0]), o = []; for (let i = 0; i < q.length; i++) { const d = q[i], e = q[(i + 1) % q.length], s = side(d), t = side(e); if (s >= 0) o.push(d); if ((s > 0 && t < 0) || (s < 0 && t > 0)) o.push([d[0] + ((e[0] - d[0]) * s) / (s - t), d[1] + ((e[1] - d[1]) * s) / (s - t)]); } q = o; }

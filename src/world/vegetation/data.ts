@@ -18,7 +18,7 @@ export interface Model {
 interface File { group: number; layers: number; tiles: (string | number)[][]; bark: (string | number)[][]; species: { name: string; bark: number }[]; models: Omit<Model, 'twig0' | 'stick0' | 'index' | 'nt' | 'few0' | 'few' | 'feet'>[] }
 export interface Tile { name: string; layer: number; u: number; v: number; s: number; size: number; cover: number; lum: number; rgb: [number, number, number]; /** thinner than a texel, drawn as a veil */ fine: number }
 type Picture = 'tLeaf' | 'tBark' | 'tLeafN' | 'tBarkN';
-/** Uniform, name of the files, sRGB, repeated, needed at every quality. `<name>_half.ktx2` has every level but the largest and is there from the start, `<name>_top.ktx2` has the largest alone (tools/vegetation/encode.py). */
+/** Uniform, name of the files, sRGB, repeated, needed at every quality. `<name>_half.ktx2` has every level but the largest and is there from the start, `<name>_top.ktx2` has the largest alone (tools/vegetation/encode.py). For leaves there is one more above that, `<name>_fine.ktx2`: a texel is a millimetre. */
 const PICTURES: [Picture, string, boolean, boolean, boolean][] = [['tLeaf', 'leaf', true, false, true], ['tBark', 'bark', true, true, true], ['tLeafN', 'leafn', false, false, true], ['tBarkN', 'barkn', false, true, false]];
 export interface Kit { models: Model[]; tiles: Tile[]; species: { name: string; bark: number }[]; bark: { name: string; width: number; rgb: [number, number, number]; /** depth of the furrows in metres */ relief: number }[]; geo: THREE.DataTexture; model: THREE.DataTexture; tile: THREE.DataTexture; /** leaves and bark, uniforms that every material shares */ pictures: Record<Picture, { value: THREE.Texture }>; /** distant plants */ far: FarPictures; tileIndex(name: string): number; modelIndex(id: string): number }
 
@@ -55,7 +55,7 @@ function* grow(raw: Uint32Array, models: Model[], twig: (m: Model) => { size: nu
         const r = luck(); out[e + 4] = (c8(tau - away * 0.18) | (c8(tau - away * 0.24) << 8) | sway | ((4 | (r * 4)) << 24)) >>> 0; out[e + 5] = w0; out[e + 6] = w1 & 65535; out[e + 7] = rnd | (q ? 0 : 256);
       }
       // the wood that carries those twigs
-      const e = (m.stick0 + i) * 8, T = raw[o + 2] & 65535, r0 = 0.0062 * size + 0.003; out[e] = w0; out[e + 1] = ((w1 & 65535) | (X(mx) << 16)) >>> 0; out[e + 2] = (Y(my) | (X(mz) << 16)) >>> 0; out[e + 3] = (c16(r0 / 2) | (c16(r0 / 4) << 16)) >>> 0; out[e + 4] = (T | (T << 16)) >>> 0; out[e + 5] = (c16(half / 64) << 16) >>> 0; out[e + 6] = ((w3 >>> 16) | (1 << 16) | (2 << 24)) >>> 0;
+      const e = (m.stick0 + i) * 8, T = raw[o + 2] & 65535, r0 = Math.min(0.0145, 0.0062 * size + 0.003); /* not thicker than the end of the branch that carries it */ out[e] = w0; out[e + 1] = ((w1 & 65535) | (X(mx) << 16)) >>> 0; out[e + 2] = (Y(my) | (X(mz) << 16)) >>> 0; out[e + 3] = (c16(r0 / 2) | (c16(r0 / 4) << 16)) >>> 0; out[e + 4] = (T | (T << 16)) >>> 0; out[e + 5] = (c16(half / 64) << 16) >>> 0; out[e + 6] = ((w3 >>> 16) | (1 << 16) | (2 << 24)) >>> 0; out[e + 7] = raw[o + 7];
     }
   }
   return out;
@@ -73,22 +73,23 @@ function thin(raw: Uint32Array, out: Uint32Array, m: Model): void {
 }
 
 /** Species table: which tiles a species wears. Boughs carry the prefix b_, bare ones are for winter. */
-export const BARE: Record<string, [string, string]> = { white_oak: ['bare_oak_0', 'b_bare_oak'], willow_oak: ['bare_fine_0', 'b_bare_fine'], red_maple: ['bare_fine_0', 'b_bare_fine'], tulip: ['bare_oak_0', 'b_bare_oak'], sweetgum: ['bare_oak_0', 'b_bare_oak'], beech: ['bare_fine_0', 'b_bare_fine'], dogwood: ['bare_small_0', 'b_bare_small'], cherry: ['bare_small_0', 'b_bare_small'], crape: ['bare_crape_0', 'b_bare_crape'] };
+export const BARE: Record<string, [string, string]> = { white_oak: ['bare_oak_0', 'b_bare_oak'], willow_oak: ['bare_fine_0', 'b_bare_fine'], red_maple: ['bare_fine_0', 'b_bare_fine'], sugar_maple: ['bare_fine_0', 'b_bare_fine'], tulip: ['bare_oak_0', 'b_bare_oak'], sweetgum: ['bare_oak_0', 'b_bare_oak'], beech: ['bare_fine_0', 'b_bare_fine'], dogwood: ['bare_small_0', 'b_bare_small'], cherry: ['bare_small_0', 'b_bare_small'], crape: ['bare_crape_0', 'b_bare_crape'] };
 
 /** Stands for the relief of the bark until that is there: flat. */
 const flat = (): THREE.Texture => { const t = new THREE.DataArrayTexture(new Uint8Array(4).fill(128), 1, 1, 1); t.needsUpdate = true; return t; };
 const smooth = (t: THREE.Texture): void => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; };
 /**
- * Fetch the largest level of the pictures while the game runs. It goes to the graphics card together with the smaller ones, a few layers per frame;
- * when all are there the complete picture takes the place of the half one.
+ * Fetch the largest level of the pictures while the game runs, or with `fine` the one above it that only the leaves have. It goes to the graphics card together with the smaller ones, a few layers per frame;
+ * when all are there the complete picture takes the place of the one before.
  */
-export async function refine(kit: Kit, assets: AssetLoader, r: THREE.WebGLRenderer): Promise<void> {
-  for (const [u, name, srgb, repeat] of PICTURES) try {
-    const slot = kit.pictures[u], old = slot.value, [low, top] = (await Promise.all([(old as Partial<THREE.CompressedArrayTexture>).isCompressedArrayTexture ? assets.whole(old) : assets.texture(`vegetation/${name}_half.ktx2`, { srgb, repeat }), assets.texture(`vegetation/${name}_top.ktx2`, { srgb, repeat })])) as THREE.CompressedArrayTexture[], { width, height, depth } = top.image; if (top.format !== low.format || low.image.width * 2 !== width || low.image.depth !== depth) throw new Error('does not fit the half size');
-    const t = new THREE.CompressedArrayTexture([top.mipmaps![0], ...low.mipmaps!.map((m) => ({ ...m }))] as THREE.CompressedTextureMipmap[], width, height, depth, top.format as THREE.CompressedPixelFormat, top.type); t.colorSpace = low.colorSpace; t.wrapS = t.wrapT = low.wrapS; t.anisotropy = low.anisotropy; smooth(t);
-    for (let l = 0; l < depth; ) { for (const z = Math.min(depth, l + 4); l < z; l++) t.addLayerUpdate(l); t.needsUpdate = true; r.initTexture(t); await new Promise((f) => requestAnimationFrame(f)); }
+export async function refine(kit: Kit, assets: AssetLoader, r: THREE.WebGLRenderer, fine = false): Promise<void> {
+  for (const [u, name, srgb, repeat] of PICTURES) if (!fine || name.startsWith('leaf')) try {
+    const slot = kit.pictures[u], old = slot.value, get = (part: string) => assets.texture(`vegetation/${name}_${part}.ktx2`, { srgb, repeat }), first = !fine && (old as Partial<THREE.CompressedArrayTexture>).isCompressedArrayTexture;
+    const [low, ...more] = (await Promise.all([first ? assets.whole(old) : get('half'), get('top'), ...(fine ? [get('fine')] : [])])) as THREE.CompressedArrayTexture[], top = more[more.length - 1], { width, height, depth } = top.image; let w = low.image.width; for (const t of more) if (t.format !== low.format || (w *= 2) !== t.image.width || t.image.depth !== depth) throw new Error('does not fit the smaller ones');
+    const t = new THREE.CompressedArrayTexture([...more.reverse().map((m) => m.mipmaps![0]), ...low.mipmaps!.map((m) => ({ ...m }))] as THREE.CompressedTextureMipmap[], width, height, depth, top.format as THREE.CompressedPixelFormat, top.type); t.colorSpace = low.colorSpace; t.wrapS = t.wrapT = low.wrapS; t.anisotropy = old.anisotropy; smooth(t);
+    for (let l = 0; l < depth; ) { for (const z = Math.min(depth, l + (fine ? 2 : 4)); l < z; l++) t.addLayerUpdate(l); t.needsUpdate = true; r.initTexture(t); await new Promise((f) => requestAnimationFrame(f)); }
     slot.value = t; old.dispose(); drop(t); // the card has it now
-  } catch (e) { console.warn(`vegetation: ${name} stays at half size`, e); }
+  } catch (e) { console.warn(`vegetation: ${name} stays as it is`, e); }
 }
 
 /** `rich`: with the relief of the bark. */

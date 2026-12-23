@@ -27,11 +27,11 @@ export class Dialogue {
     const f = Object.values(FILE)[0]; if (!f) return;
     try { const d = await f(), l = (Array.isArray(d) ? d : (d as { lines?: unknown }).lines) as Partial<Line>[] | undefined; const ok = (l ?? []).filter((x): x is Line => !!x && typeof x.en === 'string' && x.en.length > 0).map((x, i) => ({ id: x.id ?? String(i), tags: Array.isArray(x.tags) ? x.tags.map(String) : [], en: x.en, zh: x.zh || x.en })); if (ok.length) this.lines = ok; } catch (e) { console.warn('dialogue', e); }
   }
-  /** `now`: tags that hold at this moment, `place`: ids and categories of places within sight. */
-  pick(now: ReadonlySet<string>, place: ReadonlySet<string>, rnd: () => number, lang: 'en' | 'zh'): string {
+  /** `now`: tags that hold at this moment, `place`: ids and categories of places within sight, `not`: words (in English) that would be out of place here. */
+  pick(now: ReadonlySet<string>, place: ReadonlySet<string>, rnd: () => number, lang: 'en' | 'zh', not: RegExp | null = null): string {
     let best: Line | null = null, top = -1;
     for (const l of this.lines) {
-      let s = 1; for (const t of l.tags) { if (MOMENT.has(t)) { if (now.has(t)) s += 1.2; else { s = 0; break; } } else if (place.has(t)) s += 4; else if (t.startsWith('place:') || t.startsWith('at:') || t.startsWith('poi:')) { if (place.has(t.slice(t.indexOf(':') + 1))) s += 4; else { s = 0; break; } } }
+      if (not?.test(l.en)) continue; let s = 1; for (const t of l.tags) { if (MOMENT.has(t)) { if (now.has(t)) s += 1.2; else { s = 0; break; } } else if (place.has(t)) s += 4; else if (t.startsWith('place:') || t.startsWith('at:') || t.startsWith('poi:')) { if (place.has(t.slice(t.indexOf(':') + 1))) s += 4; else { s = 0; break; } } }
       if (s === 0) continue; const seen = this.said.lastIndexOf(l.id); if (seen >= 0) s *= 0.02 + 0.3 * (1 - (seen + 1) / this.said.length); const v = Math.pow(rnd(), 1 / s); if (v > top) { top = v; best = l; }
     }
     if (!best) return ''; this.said.push(best.id); if (this.said.length > Math.min(24, this.lines.length - 1)) this.said.shift(); return best[lang] || best.en;

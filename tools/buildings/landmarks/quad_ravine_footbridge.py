@@ -24,11 +24,17 @@ def build():
     # ------------------------------------------------------------ floor: rows of points across the bridge, then the brick place in front of it
     def deck(n, m, dz=0.0, a=0.0, c=1.0): t = np.linspace(a, c, n + 1)[:, None]; v = np.linspace(0, 1, m + 1)[None]; x1 = end(yl + (Y1 - yl) * v); x = t * x1; y = yl + (yr(x) - yl) * v; return P(x, y, z_(x) + dz)
     for l, n in ((0, 8), (1, 3), (2, 1)): b.grid(deck(n, 1), FLOOR, lod=(l,), tint=124); b.grid(deck(n, 1, -SLAB), "concrete_smooth", flip=True, lod=(l,), tint=92)
+    # round its end the drawn ground has a trench: from the line XA on the paving goes over it as one even skin and ends flush with the brick walks and the lawn
+    XA, XE, yo = (20.6, 19.7), (23.5, 22.75), Y1 + T
     def place(n, m):
-        v = np.linspace(0, 1, m + 1)[None]; t = np.linspace(0, 1, n + 1)[:, None]; y = yl + (Y1 + T - yl) * v; x0, x1 = end(np.minimum(y, Y1)), 22.2 - 1.2 * v; x = x0 + (x1 - x0) * t; g = b.high(x, y); z = np.maximum(z_(x), g + .014); z[0] = z_(x[0]); z[-1] = np.asarray(b.ground(x[-1], y[-1])) - .03; return P(x, y, z)
-    for l, n, m in ((0, 9, 8), (1, 4, 3), (2, 2, 1)): b.grid(place(n, m), BRICK, lod=(l,), tint=122)
-    G = place(9, 8); e = G[:, -1]                                                       # its free edge: a low concrete wall down into the bank
-    for l, k in ((0, slice(None)), (1, [0, 4, 7, 9]), (2, [0, 7, 9])): q = e[k]; f = q.copy(); f[:, 2] = np.minimum(np.asarray(b.ground(q[:, 0], q[:, 1] + .3)) - .4, q[:, 2] - .05); b.grid(np.stack([f, q], 1), "concrete_smooth", flip=True, lod=(l,), tint=104)
+        v = np.linspace(0, 1, m + 1)[None]; t = np.linspace(0, 1, n + 1)[:, None]; y = yl + (Y1 + T - yl) * v; x0, x1 = end(np.minimum(y, Y1)), XA[0] + (XA[1] - XA[0]) * v; x = x0 + (x1 - x0) * t; g = b.high(x, y); z = np.maximum(z_(x), g + .014); z[0] = z_(x[0]); return P(x, y, z)
+    for l, n, m in ((0, 7, 8), (1, 4, 3), (2, 2, 1)): G = place(n, m); b.grid(G, BRICK, uv=G[..., :2], lod=(l,), tint=122)
+    new = lambda step, like=None: lay(b, [(XA[0], yl), (XA[0] + .4, -.8), (XE[0], -.8), (XE[1], yo), (21.3, yo), (XA[1], yo)], "rim rim rim rim wall deck", lambda p: max(float(z_(p[0])), float(b.high(p[0], p[1])) + .014), step, like=like)
+    A = new(.72); C1 = new(1.9, A); C2 = new(3.6, A); [K.draw([(BRICK, 122, None)], (l,)) for l, K in enumerate((A, C1, C2))]; C1.collide(); A.edge(BRICK, "rim", tint=110)
+    q = place(7, 8)[:, 0]; g = np.min([b.ground(q[:, 0] + u, q[:, 1] + v) for u in (-.15, 0, .15) for v in (-.3, -.15, 0)], 0); b.grid(np.stack([np.c_[q[:, :2], np.minimum(q[:, 2] - .12, g - .1)], q], 1), BRICK, tint=110, lod=FINE)
+    print("place: edge over the ground cm", [round(float((A.h[i] * (1 - t) + A.h[j] * t - g).max() * 100), 1) for w, i, j, t, g in A.seam], "worst", A.worst, C1.worst, C2.worst, len(A.T), len(C1.T), len(C2.T))
+    G = np.vstack([place(7, 8)[:, -1], A.chain("wall")[::-1][1:]])[:, None]; e = G[:, -1]                                                       # its free edge: a low concrete wall down into the bank
+    for l, k in ((0, slice(None)), (1, [0, 3, 7, len(e) - 1]), (2, [0, 7, len(e) - 1])): q = e[k]; f = q.copy(); f[:, 2] = np.minimum(np.asarray(b.ground(q[:, 0], q[:, 1] + .3)) - .4, q[:, 2] - .05); b.grid(np.stack([f, q], 1), "concrete_smooth", flip=True, lod=(l,), tint=104)
     for Q in (deck(4, 1), place(5, 3)):
         for i in range(len(Q) - 1):
             for j in range(Q.shape[1] - 1): b.collide([Q[i, j], Q[i + 1, j], Q[i + 1, j + 1], Q[i, j + 1]], [[0, 1, 2], [0, 2, 3]])

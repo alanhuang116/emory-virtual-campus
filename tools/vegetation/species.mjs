@@ -8,6 +8,8 @@ const oak = { sp: 'white_oak', profile: 'dome', lobes: 0.20, card: 1.95, inner: 
 const willow = { ...oak, sp: 'willow_oak', profile: 'round', card: 1.95, gnarl: 0.05, leader: 0.82, holes: 0.45, lobes: 0.17, orient: { ...W, up: 0.05 }, cover: 0.55 };
 const maple = { ...oak, sp: 'red_maple', profile: 'oval', card: 1.7, gnarl: 0.045, leader: 0.72, holes: 0.45, lobes: 0.17, lift: 0.22, orient: { ...W, up: 0.28 }, cover: 0.58 };
 const tulip = { ...oak, sp: 'tulip', profile: 'oval', card: 1.9, gnarl: 0.035, leader: 0.95, holes: 0.48, clump: 0.38, lobes: 0.17, lift: 0.22, orient: { ...W, up: 0.25 }, cover: 0.56 };
+// the giants of the Quad: a short thick trunk, one fork, some fifteen limbs that rise from it like the hairs of a broom (photographs: fork at 3.5 to 4 m, no pole in the middle)
+const sugar = { ...maple, sp: 'sugar_maple', profile: 'dome', card: 2.6, inner: 0.08, holes: 0.46, sway: 0.005, wander: 0.55, smooth: 8, leader: 0.11, inertia: 0.6, lift: 0.14, gnarl: 0.03, orient: { ...W, up: 0.22 }, cover: 0.6, stout: 0.32, tip: 0.0145 };
 const pine = { sp: 'pine', profile: 'pine', lobes: 0.24, card: 1.55, inner: 0.05, shell: 0.35, clump: 0.42, holes: 0.50, layer: 1.7, reach: 0.9, sway: 0.010, wander: 0.7, smooth: 7, leader: 0.96, inertia: 0.7, lift: 0.16, gnarl: 0.06, orient: { along: 0.7, out: 0.6, up: 0.42, jit: 0.2, face: 0.4, roll: 60, flat: 0 }, cover: 0.52, tip: 0.013 };
 const magnolia = { ...oak, sp: 'magnolia', profile: 'cone', card: 1.45, inner: 0.05, shell: 0.55, holes: 0.24, clump: 0.55, lobes: 0.08, leader: 0.96, gnarl: 0.03, lift: 0.1, orient: { ...W, up: 0.3, roll: 40 }, cover: 0.64 };
 const gum = { ...oak, sp: 'sweetgum', profile: 'column', card: 1.75, gnarl: 0.035, leader: 0.96, holes: 0.44, lobes: 0.15, lift: 0.16, orient: { ...W, up: 0.15 }, cover: 0.57 };
@@ -47,4 +49,8 @@ export const MODELS = [
   { id: 'holly', ...magnolia, sp: 'holly', profile: 'cone', H: 8.6, R: 2.4, base: 0.05, K: 227, dbh: 0.2, card: 1.05, tip: 0.007, holes: 0.2, step: 0.22, orient: { ...W, up: 0.2, roll: 60 }, cover: 0.6, limbs: { n: 30, from: 0.0, to: 0.94, el: [2, 42], bend: 0.3, rise: 0.3 } },
   { id: 'cedar', ...magnolia, sp: 'cedar', profile: 'column', H: 10.5, R: 2.1, base: 0.05, K: 244, dbh: 0.24, card: 1.15, tip: 0.007, holes: 0.2, step: 0.24, orient: { ...W, up: 0.75, roll: 70 }, cover: 0.6, limbs: { n: 34, from: 0.0, to: 0.94, el: [22, 60], bend: 0.4, rise: 0.4 } },
   { id: 'understory', ...beech, sp: 'red_maple', profile: 'oval', H: 11.5, R: 2.4, base: 0.34, K: 101, dbh: 0.14, card: 1.45, tip: 0.008, holes: 0.42, layer: 1.6, leader: 0.94, orient: { ...W, up: 0.1, face: 0.2, roll: 34, flat: 0.25 }, cover: 0.52, limbs: { n: 13, from: 0.0, to: 0.86, el: [18, 55], bend: 0.3, rise: 1 } },
+];
+/** Added later. They follow after the shrubs, so that the numbers of all others in the planting stay as they are. */
+export const LATER = [
+  { id: 'sugar_maple_xl', seed: 24, ...sugar, H: 24, R: 12, base: 0.22, K: 365, dbh: 1.25, limbs: { n: 17, from: 0, to: 0.16, el: [20, 84], fan: 0.8, bend: 0.12, rise: 2, low: 0.66 } },
 ];

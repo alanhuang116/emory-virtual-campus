@@ -121,12 +121,13 @@ def entrance(b):
 
 
 def yard(b):
-    """Service yard behind the Annex: slab over a lower floor, retaining wall toward Harris Hall, low plant room with three fans."""
-    z = 1.455; q = [(127.2, -75.9), (131.0, -75.9), (131.0, -90.1), (135.95, -90.1), (135.95, -51.5), (127.2, -51.5)]; level(b, q, z, "asphalt"); [b.collide_quad((x0, y0, z), (135.95, y0, z), (135.95, y1, z), (x0, y1, z)) for x0, y0, y1 in ((131.0, -90.1, -75.9), (127.2, -75.9, -51.5))]
-    run(b, [(136.2, -82.8), (136.2, -51.4), (127.2, -51.4)], z + .22, -4.3, mat="concrete_formed", closed=False, name="retaining wall of the yard", shadow=False); b.quad((135.95, -51.5, z + .22), (135.95, -90.1, z + .22), (136.2, -90.1, z + .22), (136.2, -51.4, z + .22), "concrete_smooth", lod=MID); b.quad((135.95, -51.5, z), (135.95, -90.1, z), (135.95, -90.1, z + .22), (135.95, -51.5, z + .22), "concrete_smooth", lod=MID)
-    b.quad((127.2, -51.65, z + .22), (136.2, -51.65, z + .22), (136.2, -51.4, z + .22), (127.2, -51.4, z + .22), "concrete_smooth", lod=MID); b.quad((127.2, -51.65, z), (135.95, -51.65, z), (135.95, -51.65, z + .22), (127.2, -51.65, z + .22), "concrete_smooth", lod=MID)
+    """Service yard behind the Annex: slab over a lower floor, retaining wall toward Harris Hall, low plant room with three fans.  The slab ends at the
+    straight wall under the deck to the east (tools/ground/edits.py, "upper deck behind the yard", lidar: along y = -50.4)."""
+    z = 1.455; q = [(127.2, -75.9), (131.0, -75.9), (131.0, -90.1), (135.95, -90.1), (135.95, -50.7), (127.2, -50.7)]; level(b, q, z, "asphalt"); [b.collide_quad((x0, y0, z), (135.95, y0, z), (135.95, y1, z), (x0, y1, z)) for x0, y0, y1 in ((131.0, -90.1, -75.9), (127.2, -75.9, -50.7))]
+    run(b, [(136.2, -82.8), (136.2, -50.55), (127.2, -50.55)], z + .22, -4.3, mat="concrete_formed", closed=False, name="retaining wall of the yard", shadow=False); b.quad((135.95, -50.7, z + .22), (135.95, -90.1, z + .22), (136.2, -90.1, z + .22), (136.2, -50.55, z + .22), "concrete_smooth", lod=MID); b.quad((135.95, -50.7, z), (135.95, -90.1, z), (135.95, -90.1, z + .22), (135.95, -50.7, z + .22), "concrete_smooth", lod=MID)
+    b.quad((127.2, -50.8, z + .22), (136.2, -50.8, z + .22), (136.2, -50.55, z + .22), (127.2, -50.55, z + .22), "concrete_smooth", lod=MID); b.quad((127.2, -50.8, z), (135.95, -50.8, z), (135.95, -50.8, z + .22), (127.2, -50.8, z + .22), "concrete_smooth", lod=MID)
     level(b, q, z - .35, "concrete_smooth", down=True, lod=MID); b.quad((131.0, -75.9, z - .35), (131.0, -90.1, z - .35), (131.0, -90.1, z), (131.0, -75.9, z), "concrete_smooth", lod=MID); b.quad((127.2, -75.9, z - .35), (131.0, -75.9, z - .35), (131.0, -75.9, z), (127.2, -75.9, z), "concrete_smooth", lod=MID)
-    b.handrail([(136.07, -51.7, z + .2), (136.07, -90.0, z + .2)], h=1.0, mat=RAIL, kind="pipe", rails=2, post=2.4, collide=True)
+    b.handrail([(136.07, -50.85, z + .2), (136.07, -90.0, z + .2)], h=1.0, mat=RAIL, kind="pipe", rails=2, post=2.4, collide=True)
     p = run(b, [(136.2, -89.05), (144.95, -89.05), (144.95, -82.8), (136.2, -82.8)], 1.42, -4.3, mat="concrete_smooth", name="plant room", shadow=False); r = rect(136.2, 144.95, -89.05, -82.8); i = rect(136.45, 144.7, -88.8, -83.05); level(b, i, 1.15, MEMB)
     for a in range(4): c = (a + 1) % 4; b.quad((*r[a], 1.42), (*r[c], 1.42), (*i[c], 1.42), (*i[a], 1.42), "concrete_smooth", lod=MID); b.quad((*i[c], 1.15), (*i[a], 1.15), (*i[a], 1.42), (*i[c], 1.42), "concrete_smooth", lod=MID)
     p[1].put(Door(1.9, 2.2, leaves=2, leaf=Leaf("p", ()), mat="paint_grey", kind="service", use="stair"), 1.6, max(float(b.ground(145.6, -87.4)), -3.4) + .03); p[1].row(Window(1.4, 1.1, Louver(.1), depth=.1, mat="aluminium"), -1.2, [3.6, 5.3], use="stair")

@@ -37,18 +37,31 @@ def terrace(D, W):
     """The paved terrace beside the road at the north-west end. MEASURED in the lidar: its height and its edge, which runs askew from the corner of the deck to the north, 3.5 m above the bank; nothing solid
     stands on that edge. GUESSED: the thin steel railing on it and the wall below."""
     b = D.b; high = lambda p: b.high(p[..., 0], p[..., 1]) + .014
-    def road(s, o): p = D.pt(s, o); p[..., 2] = high(p); return p
+    # The road before the deck: in the drawn ground a trench lies there and a strip of lawn. One even skin goes over both, flush with the street on the right and in front, level with the last row of the deck behind.
+    o_ = np.linspace(-3.0, 2.6, 7)[3:]; g = high(D.pt(np.full(4, EDGE[2]), o_)); z_ = np.maximum(g, float(np.median(high(D.pt(np.full(17, EDGE[2]), np.linspace(-4.0, 3.6, 17))))) - .03)
+    c0, c1 = D.pt(np.full(2, EDGE[2]), np.array([0., 1.]))[:, :2]; F, H = -6.45, .6; plan = D.pt(np.array([EDGE[0], *[EDGE[2]] * 4, F, F, EDGE[0]]), np.array([o_[0], *o_, 2.6, H, H]))[:, :2]
+    new = lambda step, like=None: lay(b, plan, "rim deck deck deck side side side rim", lambda p: float(np.interp((p - c0) @ (c1 - c0), o_, z_)), step, like=like)
+    A = new(.75); C1 = new(1.25, A); C2 = new(4.7, A); [K.draw([(ROAD, None, None)], (l,)) for l, K in enumerate((A, C1, C2))]; C1.collide(); A.edge(ROAD, "rim")
+    print("road: edge over the ground cm", [round(float((A.h[i] * (1 - t) + A.h[j] * t - g).max() * 100), 1) for w, i, j, t, g in A.seam], "worst", A.worst, C1.worst, C2.worst, len(A.T), len(C1.T), len(C2.T))
+    def road(s, o): p = D.pt(s, o); p[..., 2] = A.z(p[..., :2]) - .02; return p
+    # GUESSED: in front the kerb turns the corner and runs down to the street
+    N = np.array([2.6, 1.9, 1.45, 1.2, .9, H - .05]); s0, s1 = EDGE[0], F + .05; at = lambda s: D.pt(np.full(6, s), N); f_, r_ = at(s0), at(s1); under = np.max([b.high(*(D.pt(np.full(6, s), N)[:, :2]).T, r=.10) for s in np.linspace(s0, s1, 6)], 0) + .006
+    lo = max(float(high(f_)[-1]), float(A.z(r_[-1, :2]))) - .008; e = np.maximum(under, np.interp(-N, -N[[0, 3, 4, 5]], [float(W(s0)), max(under[3], float(W(s0)) - .10), lo + .06, lo])); f_[:, 2] = e; r_[:, 2] = np.maximum(e - .012, A.z(r_[:, :2]) + .004); r_[0, 2] = W(s1); f_[0, 2] = W(s0)
+    print("nose", ((e - float(D.h(0))) * 100).round(1), ((under - float(D.h(0))) * 100).round(1))
+    for l, k in ((0, slice(None)), (1, [0, 2, 3, 5])):
+        f, r = f_[k], r_[k]; b.grid(np.stack([f, r], 1), "step_concrete", lod=(l,)); b.grid(np.stack([f, np.c_[f[:, :2], np.minimum(b.ground(f[:, 0], f[:, 1]), b.ground(*D.pt(np.full(len(f), s0 - .1), N[k])[:, :2].T)) - .08]], 1), "step_concrete", flip=True, lod=(l,))
+        b.grid(np.stack([np.c_[r[:, :2], A.z(D.pt(np.full(len(f), s1), N[k])[:, :2]) - .03], r], 1), "step_concrete", flip=True, lod=(l,))
+        if l: [b.collide(np.array([f[i], f[i + 1], r[i + 1], r[i]]) - [0, 0, .012], [[0, 1, 2], [0, 2, 3]]) for i in range(3)]
     def top(s, o): p = D.pt(s, o); w = np.clip((np.asarray(o, float) - 3.52) / 1.3, 0, 1); w = w * w * (3 - 2 * w); p[..., 2] = np.where(w > 0, np.maximum(W(s) * (1 - w) + np.interp(s, *LIDAR) * w, high(p)), W(s)); return p
-    # the road and its walk between the drawn street and the deck
+    # its walk between the drawn street and the deck
     S = np.linspace(EDGE[0], EDGE[2], 13)
-    for f, o0, o1, m in ((road, 1.08, 2.6, ROAD), (top, 2.6, 2.74, "step_concrete"), (top, 2.74, 3.52, WALK)):
+    for f, o0, o1, m in ((top, 2.6, 2.74, "step_concrete"), (top, 2.74, 3.52, WALK)):
         for l, T, n in ((0, S, max(1, int(round((o1 - o0) / .5)))), (1, S[::4], 1), (2, S[[0, -1]], 1)): b.grid(np.stack([f(T, np.full(len(T), o)) for o in np.linspace(o0, o1, n + 1)], 1), m, lod=(l,))
-        n = np.linspace(o0, o1, max(2, int(round((o1 - o0) / .5)) + 1)); e = f(np.full(len(n), S[0]), n); b.grid(np.stack([e - [0, 0, .06 if f is road else .30], e], 0), m, lod=FINE)
+        n = np.linspace(o0, o1, max(2, int(round((o1 - o0) / .5)) + 1)); e = f(np.full(len(n), S[0]), n); b.grid(np.stack([e - [0, 0, .30], e], 0), m, lod=FINE)
     for l, T in ((0, S), (1, S[::4])): b.grid(np.stack([road(T, np.full(len(T), 2.6)), top(T, np.full(len(T), 2.6))], 1), "step_concrete", lod=(l,))      # face of the kerb
-    for f, o0, o1 in ((road, 1.08, 2.6), (top, 2.6, 3.52)):
+    for f, o0, o1 in ((top, 2.6, 3.52),):
         q = np.stack([f(S[::4], np.full(4, o)) - [0, 0, .012] for o in (o0, o1)], 1)
         for i in range(3): b.collide([q[i, 0], q[i + 1, 0], q[i + 1, 1], q[i, 1]], [[0, 1, 2], [0, 2, 3]])
-    e = road(S, np.full(len(S), 1.08)); b.grid(np.stack([e - [0, 0, .06], e], 1), ROAD, lod=FINE)
     # the terrace between the walk, the lawn and its edge
     OUT = np.array([(.05, 3.76), (-.55, 4.16), (-1.1, 4.55), (-1.45, 5.0), (-1.75, 5.45), (-2.0, 5.85), (-2.2, 6.2), (-2.6, 6.95), (-3.0, 7.7), (-3.45, 8.5), (-4.0, 9.5), (-4.5, 10.4), (-5.7, 10.55), (-6.9, 10.7)])
     INN = np.array([(-.5, 3.52), (-1.3, 3.52), (-2.12, 3.52), (-4.43, 3.52), (-6.74, 3.52), (-6.74, 5.98), (-4.7, 6.08), (-4.7, 7.0), (-4.95, 7.6), (-5.45, 8.3), (-5.8, 9.2), (-6.1, 9.8), (-6.45, 10.2), (-6.95, 10.5)])

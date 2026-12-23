@@ -113,6 +113,12 @@ def build():
             for side in (-1, 1): b.shadow(*_hang([(q, z) for q, z in ([(side * 2.05, BOT), (side * 2.4, BOT), (side * 2.4, 1.0), (side * 2.05, 1.0)][::side])], s0 + GAP, s1 - (GAP if s1 < END else 0), h))
     b.shadow_box(-4.5, .5, -2.3, 2.3, 3.5, 10.0); b.shadow_box(END - .5, END + 6, -2.3, 2.3, 5.5, 11.6)
 
+    # the slit of 20 cm between this abutment and the sloping wall of the steps beside it: a strip of concrete just below the coping of that wall, closed toward the brick paving (measured on the two models)
+    F = lambda x, y, z: (*b.local(np.array([(x, y)]))[0], z); xs, xe = (163.09, 163.36), (163.03, 163.36); y0, y1 = 430.96, 435.30; top = lambda y: 10.25 - .4151 * (y - 430.07) - .05
+    b.quad(F(xs[0], y0, top(y0)), F(xs[1], y0, top(y0)), F(xe[1], y1, top(y1)), F(xe[0], y1, top(y1)), "concrete_smooth", lod=MID)
+    A = [(162.63, 430.02), (163.36, 430.03), (163.35, 431.02), (162.62, 431.01)]; zt, zb = 10.262, 9.55          # block of granite at the head of that wall: the paving of the map stands out beside it there
+    b.quad(*[F(*q, zt) for q in A], "granite", lod=MID)
+    for m in range(4): P0, P1 = A[m], A[(m + 1) % 4]; b.quad(F(*P0, zb), F(*P1, zb), F(*P1, zt), F(*P0, zt), "granite", lod=MID)
     b.note("Bio Bridge: the span nearest to Eagle Hall and both abutments are not on any photograph; their form is a guess, position and height are from the lidar")
     b.foot_ok(7, "a bridge: its slab hangs free"); b.foot_ok(12, "a bridge has no door")
     return b

@@ -428,12 +428,15 @@ def side(g, s, L, h, bay, mat, tint, cut, stairs, others):
         for a, e, zd in cut:  # a beam 2.7 m above the lanes where the next band is much higher
             hi = next((z for z in L if z - DOWN >= zd + 2.35), None)
             if hi is not None and hi - DOWN > zd + 3.1: p.box(a, e, .05, .25, zd + 2.7, min(zd + 3.2, hi - DOWN + .02), mat, skip="LR", tint=tint, lod=MID)
-        shut = []  # closed wall where the ground hides the floors
+        shut = []; deep = min(L[0] - .3, pit - .25)  # closed wall where the ground hides the floors; its inner face reaches below the ground under the lowest slab: one looks there through holes in the floor
         for (u0, u1), k0 in first.items():
             G = gr(u0, u1); gate = next((zd for a, e, zd in cut if a - .01 <= u0 and u1 <= e + .01), None); z1 = L[k0] - DOWN + .02 if gate is None else gate - .02
             zf = foot0(u0, u1)
             if z1 > zf + .05: p.quad((u0, .1, zf), (u1, .1, zf), (u1, .1, z1), (u0, .1, z1), mat, tint=tint, lod=FINE); p.collide_box(u0, u1, .1, .3, zf, z1); shut.append([u0, u1, zf, z1])
-            if gate is None and z1 > L[0] + .3: p.quad((u1, .27, L[0] - .3), (u0, .27, L[0] - .3), (u0, .27, z1), (u1, .27, z1), LIT, tint=tint, lod=FINE)
+            if gate is None and z1 > deep + .3: p.quad((u1, .27, deep), (u0, .27, deep), (u0, .27, z1), (u1, .27, z1), LIT, tint=tint, lod=FINE)
+        for u0, u1 in block:  # below a stair that starts on higher ground outside, the wall of the storeys underneath goes on
+            u0, u1 = max(u0, 0.0), min(u1, s.L); z1 = float(gr(u0, u1).max()) - .02
+            if z1 > L[0] + .6: p.quad((u1, .27, deep), (u0, .27, deep), (u0, .27, z1), (u1, .27, z1), LIT, tint=tint, lod=FINE); p.collide_box(u0, u1, .1, .3, foot0(u0, u1), z1)
         for u0, u1, zf, z1 in merged(shut):
             if hid: continue
             q = ((u0, .1, zf), (u1, .1, zf), (u1, .1, z1), (u0, .1, z1))
@@ -680,6 +683,9 @@ def floors(g, ring, poly, L, h, S, ramps, St, mat, tint, k0, parts):
     """Floors and ceilings in cells (their corners carry the shade of the inside), beams, columns and a grid of lamps under every ceiling. From farther away only as much of
     that as one can see from the street, with the first rows of lamps, round a closed core that shines like the walls inside."""
     b = g.b; lo, hi = ring.min(0), ring.max(0); inner = poly.buffer(-.2, join_style=2); wells = [Polygon([s.point(u0), s.point(u1), s.point(u1, -3.0), s.point(u0, -3.0)]) for i, v in St.items() for s in (S[i],) for u0, u1, _ in v]; top, N = L[-1], len(L) - 1; R = climb(g, ring, poly, h, ramps, wells) if len(parts) == 1 and len(L) - k0 > 1 else None; g.masts = getattr(g, "masts", [])
+    def start(s, u0, u1):  # storey at which a stair starts, as in stair(); the storeys below it have their floor under it
+        m = (u0 + u1) / 2; G = float(s.flat(m).ground([m], .8)[0]); return next((k for k, z in enumerate(L) if z >= G - .6), N)
+    first = [start(S[i], u0, u1) for i, v in St.items() for u0, u1, _ in v]; shaft = [shapely.union_all([w for w, k0_ in zip(wells, first) if k0_ <= k]) if any(k0_ <= k for k0_ in first) else Polygon() for k in range(-1, N + 1)]  # shaft[k + 1]: holes in floor k
     wells = shapely.union_all(wells) if wells else Polygon(); change = guards(g, parts, L, h, mat, tint, k0) if len(parts) > 1 else []; change = shapely.union_all([v.buffer(DEEP + .3, cap_style=2, join_style=2) for v in change]) if change else Polygon(); a, c = hi - lo; rim = inner.difference(inner.buffer(-min(DEPTH, min(a, c) / 2 - 1.5), join_style=2)); LW, LD = g.sp["line"].get("lamp") or (1.2, .26) if g.sp.get("line") else (1.2, .26)
     def cells(step, area):
         nx, ny = max(1, int(round((hi[0] - lo[0]) / step))), max(1, int(round((hi[1] - lo[1]) / step))); X, Y = np.linspace(lo[0], hi[0], nx + 1), np.linspace(lo[1], hi[1], ny + 1)
@@ -695,7 +701,7 @@ def floors(g, ring, poly, L, h, S, ramps, St, mat, tint, k0, parts):
         seen = own.intersection(rim).difference(wells).simplify(1.2)
         with leaning(b, f.plane):
             for k, z in enumerate(L):
-                area = own.difference(wells)
+                area = own.difference(shaft[k + 1])
                 for r, z0, z1, zl in ramps:
                     if r.intersects(area): e = f.d(r.centroid.x, r.centroid.y); area = area.difference(r) if z0 - e - .3 < z < z1 - e and abs(z - zl + e) > .06 or abs(z - zl + e) <= .06 and z1 - z0 > 2.5 else area
                 for q_, zt in g.solid: area = area.difference(q_) if zt > z + f.d(q_.centroid.x, q_.centroid.y) + .3 else area
@@ -710,7 +716,7 @@ def floors(g, ring, poly, L, h, S, ramps, St, mat, tint, k0, parts):
                     if k: sheet(b, seen, z - SLAB, LIT, 118, (1,), up=False, uv=plain)
                     if k0 <= k < N: sheet(b, seen, z, LIT, 104, (1,), uv=plain)
                 if k <= k0: continue
-                for c in cells(CELL, area): q = c[::-1]; b.poly(np.c_[q, np.full(len(q), z - SLAB)], LIT, tint=118, lod=FINE, uv=plain(q) * (1, -1))
+                for c in cells(CELL, area.union(own.intersection(shaft[k + 1].difference(shaft[k])))): q = c[::-1]; b.poly(np.c_[q, np.full(len(q), z - SLAB)], LIT, tint=118, lod=FINE, uv=plain(q) * (1, -1))  # closed under the foot of a stair
                 for i in range(1, nu, 2):  # beams across, between the rows of lamps
                     for r in getattr(v := LineString([at(U0 + i * (U1 - U0) / nu, V0), at(U0 + i * (U1 - U0) / nu, V1)]).intersection(area.buffer(-.1)), "geoms", [v]):
                         if r.geom_type == "LineString" and r.length > 2: (x0, y0), (x1, y1) = np.sort(np.array(r.coords)[[0, -1]], 0); b.box(x0 - .2 * long, x1 + .2 * long, y0 - .2 * (not long), y1 + .2 * (not long), z - SLAB - .48, z - SLAB, LIT, skip="T" if len(parts) > 1 else "T" + ("FB" if long else "LR"), tint=112, lod=FINE, bevel=0)

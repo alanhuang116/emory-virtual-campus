@@ -11,7 +11,7 @@ P = np.array(LINE, float); _d = np.gradient(P, axis=0); LINE = P + np.c_[-_d[:, 
 
 
 def build():
-    w = Walk("waterhub-west-footbridge", "Pond footbridge (long)", LINE, S_, Z_); b = w.b; A, L, E = 1.2, w.L + 2.1, w.L - 1.6           # E: from here on the boards run along the edge of the terrace, which lies to their right
+    w = Walk("waterhub-west-footbridge", "Pond footbridge (long)", LINE, S_, Z_); b = w.b; A, L, E = .45, w.L + 2.1, w.L - 1.6           # E: from here on the boards run along the edge of the terrace, which lies to their right
     w.deck(W, A, L, along=True, tint=146); n = int(round((L - A) / 3)); T = np.linspace(A, L, n + 1); zb = -.31
     for s in T[1:-1]:                                          # cross boards over the trestles
         with b.at(*w.P(s, 0), rot=w.ang(s)) as p: p.box(-.075, .075, -W, W, -.03, .003, WOOD, skip="FBD", bevel=0, lod=FINE, tint=150)

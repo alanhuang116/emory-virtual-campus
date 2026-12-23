@@ -78,9 +78,20 @@ P /= P.sum(1, keepdims=True)
 # planted runs: the draw comes from the place for street and wall trees, from the tree itself in woods and on lawns
 q = u(3); run = noise(x, z, 46, 11); order = np.argsort(np.argsort(run, kind='stable'), kind='stable') / N; q = np.where(~wood & np.isin(st, [2, 3]) & (u(4) < .62), order, q); pick = (np.cumsum(P, 1) < q[:, None]).sum(1).clip(0, len(SP) - 1)
 
+# Trees that stand free. The survey was flown while they were bare: where limbs rise steeply from a low fork it saw the upper twigs, in leaf the foliage hangs much lower. Photographs of the Quad show the fork at
+# 3 to 4 m and the lowest leaves at 4 to 6 m of trees with 8 % of their echoes below 10 to 13 m. In closed woods the lower branches are dead, there the echoes are right. Two or three large trees on a lawn are no wood:
+# what counts is how much of the ground within 30 m lies under crowns (the woods of the campus 0.6 to 0.85, the Quad 0.2 to 0.5).
+bx, bz, bs = -760, -1100, 1720; disc_ = np.zeros((bs * 2, bs * 2), np.uint8); inb = (x > bx) & (x < bx + bs) & (z > bz) & (z < bz + bs)
+for i in np.flatnonzero(inb & (h > 9)): cv2.circle(disc_, (int((x[i] - bx) * 2), int((z[i] - bz) * 2)), max(int(r[i] * 1.9), 1), 1, -1)
+ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (121, 121)).astype(np.float32); closed = np.ones(N); closed[inb] = cv2.filter2D(disc_.astype(np.float32), -1, ker / ker.sum(), borderType=cv2.BORDER_REPLICATE)[((z[inb] - bz) * 2).astype(int), ((x[inb] - bx) * 2).astype(int)]
+free = np.where(st == 4, 0, 1 - np.clip((closed - .50) / .16, 0, 1)); free = free * free * (3 - 2 * free); broad = np.isin(pick, [S[s] for s in ('white_oak', 'willow_oak', 'red_maple', 'tulip', 'sweetgum', 'beech')])
+leafed = lambda b, k: np.where(b > .24, .24 + (b - .24) * k, b); want = np.where(broad, want + (leafed(np.clip(base, .06, .70), np.where(h > 9, .30, .55)) - want) * free, want)
+pick = np.where((pick == S['beech']) & (h < 15) & wood & (free >= .5), S['red_maple'], pick)  # what stands below the giants of a lawn is a planted maple, no young beech of the woods
+wood, inner = wood & (free < .5), inner & (free < .5); flat = np.log((1 - want) * h / (2 * r)); crowd = np.where(free > 0, crowd * (1 - .55 * free), crowd)
+
 names = [s['name'] for s in kit['species']]; model = np.zeros(N, np.uint8); cost = np.full(N, 9.0)
 for m in M:
-    s = names[m['sp']]; i = kit['models'].index(m); us = m['id'] == 'understory'; forest = 'forest' in m['id'] or us; c = 1.0 * np.abs(np.log(h / m['H'])) + .85 * np.abs(np.log(r / m['rc'])) + .5 * np.abs(np.log(h / m['H']) - np.log(r / m['rc'])) + np.where(wood == forest, 0, np.where(inner == forest, .25, .5)) + np.where(st == 4, 0, 1.1) * np.clip(np.abs(crown(m) - flat) - .15, 0, None) + .22 * u(20 + i) + .30 * np.abs(np.log(want / m['b8'])).clip(0, 1.5); ok = pick == S[s]
+    s = names[m['sp']]; i = kit['models'].index(m); us = m['id'] == 'understory'; forest = 'forest' in m['id'] or us; c = 1.0 * np.abs(np.log(h / m['H'])) + .85 * np.abs(np.log(r / m['rc'])) + .5 * np.abs(np.log(h / m['H']) - np.log(r / m['rc'])) + np.where(wood == forest, 0, np.where(inner == forest, .25, .5)) + np.where(st == 4, 0, 1.1) * np.clip(np.abs(crown(m) - flat) - .15, 0, None) + .22 * u(20 + i) + .30 * np.abs(np.log(want / m['b8'])).clip(0, 1.5); ok = (pick == S['red_maple']) & ~wood & (h > 15) & (r > 5.5) if s == 'sugar_maple' else pick == S[s]  # large maples that stand free are sugar maples: there is no other shape for them
     if us: ok |= (pick == S['beech']) & (h < 15) & wood
     t = ok & (c < cost); model[t] = i; cost[t] = c[t]
 sx = r / np.array([m['rc'] for m in kit['models']])[model]; sy = h / np.array([m['H'] for m in kit['models']])[model]

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { SurfaceType, WorldQuery } from '../core/types.ts';
+import type { RayHit, SurfaceType, WorldQuery } from '../core/types.ts';
 import { STEP } from '../world/query.ts';
 
 /**
@@ -173,7 +173,9 @@ export class Motor {
       const n = world.groundNormal(ox + v.x * TICK, oz + v.z * TICK, this.n); if (n.y < STEEP && this.lean(ox + v.x * TICK, oz + v.z * TICK, n).y < STEEP) { this.steep = true; const l = n.x * n.x + n.z * n.z, up = n.x * v.x + n.z * v.z; if (up < 0) { v.x -= (up * n.x) / l; v.z -= (up * n.z) / l; } if (this.speed < 2.5) { v.x += n.x * 9 * TICK; v.z += n.z * 9 * TICK; } }
     }
     const nx = ox + v.x * TICK, nz = oz + v.z * TICK; p.x = nx; p.z = nz; if (fence(p, ox, oz, b) && w.speed > 0) this.onEdge();
+    if (!this.grounded && this.barred(ox, oz)) this.beside(ox, oz);
     const bx = p.x, bz = p.z; this.push(p); let sx = p.x - bx, sz = p.z - bz, l = Math.hypot(sx, sz);
+    if (l > 1e-6 && !this.grounded) { const most = 0.03 + this.speed * TICK; if (l > most) { p.x = bx + (sx * most) / l; p.z = bz + (sz * most) / l; } if (this.between(ox, oz, STEP)) { p.x = ox; p.z = oz; } } // a wall that begins to count as he comes down moves him out of its way, it does not throw him, and never to its other side
     if (l > 1e-6) { sx /= l; sz /= l; const into = v.x * sx + v.z * sz; if (into < 0) { v.x -= into * sx; v.z -= into * sz; } this.wall = 9; this.wx = sx; this.wz = sz; } // the speed into the wall is gone, the rest slides on
     if (this.people) { const px = p.x, pz = p.z; if (this.people(p, 0.28)) { sx = p.x - px; sz = p.z - pz; l = Math.hypot(sx, sz); if (l > 1e-6) { sx /= l; sz /= l; const into = v.x * sx + v.z * sz; if (into < 0) { v.x -= into * sx * 0.6; v.z -= into * sz * 0.6; } const ax = p.x, az = p.z; this.push(p); if (Math.hypot(p.x - ax, p.z - az) > 0.05) { p.x = ox; p.z = oz; } } } }
     if (!this.open(p.x, p.z, p.y)) { // a ledge in the way: go along it if one of the axes is free
@@ -193,6 +195,19 @@ export class Motor {
     }
     // Wedged somewhere no rule foresaw: after two seconds of pushing in vain, back to the last good place.
     this.stuck = w.speed > 0 && this.grounded && l > 0.02 && ds < 0.002 ? this.stuck + TICK : 0; if (this.stuck > 2 && this.safe.distanceToSquared(p) > 0.04) { this.stuck = 0; p.copy(this.safe); }
+  }
+
+  /** The upright between a place and where he is now, at a height over his feet. */
+  private between(x: number, z: number, high: number): RayHit | null { const p = this.pos, dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); return l > 1e-6 ? this.world.raycast(this.o.set(x, p.y + high, z), this.d.set(dx / l, 0, dz / l), l) : null; }
+  /** In the air: does an upright bar the way of this tick? Its normal is left in `n`. What reaches only to his knees does not push him (a step does not either), so a jump may lead over it. But he does not go through what has grown higher while he sank, and a low wall with two faces and nothing on top to land on he crosses only if he gets out on its other side before it counts. */
+  private barred(ox: number, oz: number): boolean {
+    const p = this.pos, v = this.vel, n = this.n, w = this.world, high = this.between(ox, oz, STEP), h = high ?? this.between(ox, oz, 0.13); if (!h || (!high && h.surface === 'wood')) return false; if (n.copy(h.normal).setY(0).lengthSq() < 0.3) { if (!high) return false; n.set(ox - p.x, 0, oz - p.z); } n.normalize(); if (n.dot(this.d) > 0) n.negate();
+    if (high) return true; if (this.floor(p.x, p.z, p.y + STEP) > p.y) return false; const x = h.point.x - 0.012 * n.x, z = h.point.z - 0.012 * n.z, back = w.raycast(this.o.set(x, p.y + 0.13, z), this.d.copy(n).negate(), 0.6); if (!back || back.distance < 0.09) return false;
+    const t = (back.distance + 0.03) / Math.max(0.3, -(v.x * n.x + v.z * n.z)), y = p.y + Math.min(0, (v.y - 0.5 * GRAVITY * t) * t); return w.raycast(this.o.set(x + 0.03 * n.x, y + STEP, z + 0.03 * n.z), this.d, back.distance + 0.05) !== null;
+  }
+  /** Then along it, with what is left of his speed. */
+  private beside(ox: number, oz: number): void {
+    const p = this.pos, v = this.vel, n = this.n, into = v.x * n.x + v.z * n.z, m = (p.x - ox) * n.x + (p.z - oz) * n.z; v.x -= into * n.x; v.z -= into * n.z; p.x -= m * n.x; p.z -= m * n.z; if (this.between(ox, oz, STEP) || this.between(ox, oz, 0.13)) { p.x = ox; p.z = oz; }
   }
 
   /** There is nothing under him. Is it only a crack in his way, with a floor before and behind him at about this height? Then he goes on as if it were not there. */

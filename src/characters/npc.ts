@@ -6,6 +6,8 @@ import { Mask, S, STATE } from './poses.ts';
 import type { Part } from './stage.ts';
 import { heightOn, planeAt, RUG, type Nook, type Things } from './things.ts';
 import type { WalkGraph } from './walkGraph.ts';
+import type { Chair } from './chair.ts';
+import type { Wheels } from './wheels.ts';
 
 /** People who walk, meet, sit and talk. This file knows nothing about drawing: it moves them and writes one row of numbers each. */
 
@@ -33,7 +35,7 @@ export class Agent {
   group: Group | null = null; seat: Seat | null = null; rising = false; /** Place beside the first of the group, as it changes with the width of the way. */ right = 0; behind = 0;
   // two clips fading into each other, one laid over
   a!: Clip; at = 0; za = 0; b!: Clip; bt = 0; zb = 0; mix = 1; fade = 3; back = false; queue: Clip | null = null; over: Clip | null = null; ot = 0; ow = 0; overOn = false; mask: Mask = Mask.None; overBack = false; /** The overlay is a gesture: play it once and let go. */ once = false;
-  /** 0 … 1: how solid they are; people who come and go far away fade. */ shade = 1; /** On the way out of this world. */ gone = false; /** Seconds since they last moved, how fast they went then (m/s), and whether they have moved since they were last written down. */ lag = 0; vx = 0; vy = 0; vz = 0; moved = true; /** When their pose was solved last. */ posed = -1e9; /** In the crowd's list of who is there. */ listed = false; tour: Leader | null = null; /** Waits for the shuttle. */ waits = false; /** Late for class. */ late = false;
+  /** 0 … 1: how solid they are; people who come and go far away fade. */ shade = 1; /** On the way out of this world. */ gone = false; /** Seconds since they last moved, how fast they went then (m/s), and whether they have moved since they were last written down. */ lag = 0; vx = 0; vy = 0; vz = 0; moved = true; /** When their pose was solved last. */ posed = -1e9; /** In the crowd's list of who is there. */ listed = false; tour: Leader | null = null; /** The wheelchair they drive; such people are always in the mode 'walk'. */ chair: Chair | null = null; /** Waits for the shuttle. */ waits = false; /** Late for class. */ late = false;
   // head
   look = 0; lookP = 0; /** Shoulders turned towards somebody while the hips stay on the seat. */ twist = 0; /** Seats are not all equally high: the ground under the soles over the plane of the body, metres in the world. */ sole = 0; wantLook = 0; wantLookP = 0; eye = 0; eyeP = 0; eyeT = 0; blinkT = 1; blink = 0; /** Seconds since the eyes and the head were moved last. */ looked = 0; glance = 0; glanceWait = 0; mood = 0; talking = 0; shuffle = 0;
   /** Held by a conversation with the player. */
@@ -45,13 +47,13 @@ export class Group { /** Seconds for which they walk one behind the other becaus
 /** One of them is talking to the visitor: the others stay. */
 const anyHeld = (g: Group | null): boolean => { if (g) for (const m of g.members) if (m.held || m.part) return true; return false; };
 
-export interface SimHooks { visible(x: number, y: number, z: number, r: number): boolean; /** Give them a body: somebody who is not already near x, z. False when there is nobody left who could be met here. */ dress(a: Agent, x: number, z: number, as?: 'visitor' | 'guide' | 'lawn'): boolean; /** They have faded away. */ vanish(a: Agent): void }
+export interface SimHooks { visible(x: number, y: number, z: number, r: number): boolean; /** Give them a body: somebody who is not already near x, z. False when there is nobody left who could be met here. */ dress(a: Agent, x: number, z: number, as?: 'visitor' | 'guide' | 'lawn' | 'chair'): boolean; /** They have faded away. */ vanish(a: Agent): void }
 const CLIPS = ['walk', 'walk2', 'walk3', 'brisk', 'quick', 'stroll', 'trot', 'jog', 'run', 'sprint', 'idle', 'wait', 'look', 'fidget', 'stretch', 'talk', 'talk2', 'listen', 'listen2', 'nod', 'laugh', 'text', 'call', 'umbrella', 'wave', 'sit', 'sit2', 'sitdown', 'standup', 'lawn', 'folded', 'prone', 'rise', 'read', 'cross', 'crossread', 'crosstype'] as const;
 export type Clips = Record<(typeof CLIPS)[number], Clip>;
 
 export class Sim {
   readonly agents: Agent[]; /** Those who are there, always in the same order; whoever comes joins at the next step, and somebody who has just left may still be in it. */ here: readonly Agent[] = []; private stale = true; graph: WalkGraph | null = null; world!: WorldQuery; seats: Seat[] = []; readonly taken = new Map<Seat, Agent>(); alive = 0; readonly clips: Record<Gender, Clips>; /** Who has just been put into the world. */ readonly newest: Agent[] = []; private head = new Int32Array(4096).fill(-1); private link: Int32Array; private seed = 20260; private probe = new THREE.Vector3();
-  px = 0; py = 0; pz = 0; pvx = 0; pvz = 0; /** The player rides a bicycle, or passes fast enough to turn heads. */ riding = false; hustle = false; private frame = 0; time = 0; private outX = 0; private outZ = 0; private side = 0; private slowTo = 1; private sx = 0; private sz = 0; /** How much faster than usual people walk in this weather. */ private haste = 1; storm = false; private wet = false; /** Blankets, bags and books. */ things: Things | null = null; /** Seconds per metre of distance after which a new step can be told from the old one. */ patience = 0.0015;
+  px = 0; py = 0; pz = 0; pvx = 0; pvz = 0; /** The player rides a bicycle, or passes fast enough to turn heads. */ riding = false; hustle = false; private frame = 0; time = 0; private outX = 0; private outZ = 0; private side = 0; private slowTo = 1; private sx = 0; private sz = 0; /** How much faster than usual people walk in this weather. */ private haste = 1; storm = false; private wet = false; /** Blankets, bags and books. */ things: Things | null = null; /** Those who are out in a wheelchair. */ wheels: Wheels | null = null; /** Seconds per metre of distance after which a new step can be told from the old one. */ patience = 0.0015;
 
   constructor(anim: AnimSet, max: number, private hooks: SimHooks) {
     this.agents = Array.from({ length: max }, () => new Agent()); this.link = new Int32Array(max); const get = (g: Gender) => Object.fromEntries(CLIPS.map((n) => [n, anim.clip(g, n)])) as Clips; this.clips = { m: get('m'), f: get('f') }; for (const a of this.agents) { a.a = a.b = this.clips.m.idle; a.gait = this.clips.m.walk; }
@@ -63,11 +65,11 @@ export class Sim {
 
   // ---- appearing and leaving ------------------------------------------------------------------------------------------------------------
   blank(a: Agent): void {
-    a.alive = true; a.speed = 0; a.group = null; a.seat = null; a.rising = false; a.mix = 1; a.queue = null; a.over = null; a.ow = 0; a.overOn = false; a.back = false; a.held = false; a.za = a.zb = 0; a.look = a.lookP = a.twist = a.wantLook = a.wantLookP = 0; a.dodge = 0; a.unseen = 0; a.goal = 0; a.pause = 0; a.shuffle = 0; a.talking = 0; a.slow = 1; a.part = null; a.react = ''; a.aside = 0; a.step = 0; a.shade = 1; a.gone = false; a.lag = this.rnd() * 0.04; a.moved = true; a.tour = null; a.waits = false; a.late = false; a.hurry = a.carried = false; a.right = a.behind = 0; a.stay++; a.nook = null; a.tiltX = a.tiltZ = 0;
+    a.alive = true; a.speed = 0; a.group = null; a.seat = null; a.rising = false; a.mix = 1; a.queue = null; a.over = null; a.ow = 0; a.overOn = false; a.back = false; a.held = false; a.za = a.zb = 0; a.look = a.lookP = a.twist = a.wantLook = a.wantLookP = 0; a.dodge = 0; a.unseen = 0; a.goal = 0; a.pause = 0; a.shuffle = 0; a.talking = 0; a.slow = 1; a.part = null; a.react = ''; a.aside = 0; a.step = 0; a.shade = 1; a.gone = false; a.lag = this.rnd() * 0.04; a.moved = true; a.tour = null; a.chair = null; a.waits = false; a.late = false; a.hurry = a.carried = false; a.right = a.behind = 0; a.stay++; a.nook = null; a.tiltX = a.tiltZ = 0;
     a.glanceWait = this.rnd() * 3; a.glance = 0; a.blinkT = this.rnd() * 4; a.mood = this.rnd(); a.act = 4 + this.rnd() * 10; a.lane = 0.55 + this.rnd() * 0.45; a.bag = ''; a.umbrella = this.rnd() < 0.5; this.alive++; this.stale = true; this.newest.push(a);
   }
   remove(a: Agent): void {
-    if (!a.alive) return; a.alive = false; this.alive--; this.stale = true; if (a.seat) { this.taken.delete(a.seat); a.seat = null; } const g = a.group; a.group = null; if (g) { g.members.splice(g.members.indexOf(a), 1); if (g.members.length === 1) { g.members[0].group = null; g.members.length = 0; } }
+    if (!a.alive) return; a.alive = false; a.chair = null; this.alive--; this.stale = true; if (a.seat) { this.taken.delete(a.seat); a.seat = null; } const g = a.group; a.group = null; if (g) { g.members.splice(g.members.indexOf(a), 1); if (g.members.length === 1) { g.members[0].group = null; g.members.length = 0; } }
   }
   /** Somebody for a group with its own plan, dressed as a visitor of the campus. */
   enlist(l: Leader, x: number, z: number): Agent | null { const a = this.free(); if (!a) return null; this.blank(a); if (!this.hooks.dress(a, x, z, 'visitor')) { this.remove(a); return null; } a.tour = l; a.runner = false; a.mode = 'stand'; a.umbrella = true; a.goal = 1e6; this.put(a, x, z); return a; }
@@ -77,7 +79,7 @@ export class Sim {
   present(): readonly Agent[] { if (this.stale) { this.stale = false; this.here = this.agents.filter((a) => a.alive); } return this.here; }
   free(): Agent | null { for (const a of this.agents) if (!a.alive) return a; return null; }
   private startWalk(a: Agent, e: number, dir: number, s: number): void {
-    const g = this.graph!; a.mode = 'walk'; a.edge = e; a.dir = dir; a.s = s; a.next = this.onward(e, dir); const c = this.clips[a.gender]; a.gait = a.runner ? c.jog : a.pace > 1.48 ? c.brisk : a.pace < 1.05 ? c.stroll : a.mood < 0.4 ? c.walk : a.mood < 0.7 ? c.walk2 : c.walk3;
+    const g = this.graph!; a.mode = 'walk'; a.edge = e; a.dir = dir; a.s = s; a.next = this.onward(e, dir, a); const c = this.clips[a.gender]; a.gait = a.runner ? c.jog : a.pace > 1.48 ? c.brisk : a.pace < 1.05 ? c.stroll : a.mood < 0.4 ? c.walk : a.mood < 0.7 ? c.walk2 : c.walk3;
   }
   put(a: Agent, x: number, z: number, y?: number): void { a.x = x; a.z = z; a.y = a.floor = y ?? this.world.floorHeight(x, z, this.world.groundHeight(x, z) + 2.2); a.ahead = 0; }
   snap(a: Agent, c: Clip, t = this.rnd()): void { a.a = a.b = c; a.at = a.bt = t; a.mix = 1; a.back = this.rnd() < 0.5; }
@@ -91,6 +93,13 @@ export class Sim {
       const deck = g.deck(e, dir, b); this.startWalk(a, e, dir, s); this.put(a, x, z, deck === undefined ? deck : this.world.floorHeight(x, z, deck + 0.9)); a.yaw = Math.atan2(fx, fz); a.speed = a.pace; if (a.late) a.hurry = true; this.snap(a, a.late ? this.clips[a.gender].jog : a.gait); if (this.rnd() < 0.2 && n === 1 && !a.runner && !a.late) this.usePhone(a, this.rnd() < 0.7); done++;
     }
     this.lone(grp); return done;
+  }
+  /** Somebody in a wheelchair on one of the ways they can take, alone or with a friend beside them. */
+  spawnWheels(e: number, dir: number, s: number, friend: boolean): number {
+    const g = this.graph!, W = this.wheels!, a = this.free(); if (!a || !g.lane(e, dir)) return 0; this.blank(a); a.umbrella = false; const st = g.start(e, dir), fx = g.ux[e] * dir, fz = g.uz[e] * dir, X = (o: number, b: number): number => g.nx[st] + fx * b - fz * o, Z = (o: number, b: number): number => g.nz[st] + fz * b + fx * o;
+    if (!this.hooks.dress(a, X(0, s), Z(0, s), 'chair')) { this.remove(a); return 0; } a.runner = false; a.pace = 1.02 + this.rnd() * 0.24; a.edge = e; a.dir = dir; const c = W.take(a); if (!c) { this.remove(a); return 0; } const yaw = Math.atan2(fx, fz), o = this.beside(a, e), high = (x: number, z: number, b: number): number | undefined => { const d = g.deck(e, dir, b); return d === undefined ? d : this.world.floorHeight(x, z, d + 0.9); };
+    this.startWalk(a, e, dir, s); this.put(a, X(o, s), Z(o, s), high(X(o, s), Z(o, s), s)); a.yaw = yaw; a.speed = a.pace; this.snap(a, this.clips[a.gender].sit); W.lie(a, c, 1); if (!friend || g.width[e] < 2.3) return 1;
+    const b = this.free(); if (!b) return 1; this.blank(b); const x = X(o - 0.97, s), z = Z(o - 0.97, s); if (!this.hooks.dress(b, x, z)) { this.remove(b); return 1; } const grp = new Group(); grp.members.push(a, b); a.group = b.group = grp; grp.t = 2 + this.rnd() * 4; b.right = -0.97; b.behind = 0.06; b.runner = false; b.pace = a.pace; this.startWalk(b, e, dir, s); this.put(b, x, z, high(x, z, s)); b.yaw = yaw; b.speed = b.pace; this.snap(b, b.gait); return 2;
   }
   /** Friends in a small circle, or somebody alone, next to a path `s` metres from its first node. */
   spawnStanding(e: number, n: number, s: number): number {
@@ -190,31 +199,51 @@ export class Sim {
   /** Metres from the end of a way (negative: before it) where the lane crosses the lane of the next one, and how far along the next that is. */ private cut = 0; private into = 0;
   /**
    * The bend from this way into the next. At a turn to the right the lanes cross before the end; and where it goes back, sharply or the whole way, the point ahead would lie behind somebody before they reach the end, and they would go round
-   * in circles in front of it. Returns from where on they are on the next way. `look`: metres they look ahead.
+   * in circles in front of it. Returns from where on they are on the next way; where there is no way on for wheels, that is well before the stairs. `look`: metres they look ahead.
    */
   private bend(a: Agent, look: number): number {
-    const g = this.graph!, e = a.edge, n = Math.abs(a.next) - 1; this.cut = this.into = 0; if (n < 0) return g.len[e] - 0.3; const d = Math.sign(a.next), fx = g.ux[e] * a.dir, fz = g.uz[e] * a.dir, hx = g.ux[n] * d, hz = g.uz[n] * d, cos = fx * hx + fz * hz, sin = fx * hz - fz * hx;
+    const g = this.graph!, e = a.edge, n = Math.abs(a.next) - 1; this.cut = this.into = 0; if (n < 0) return g.len[e] - 0.3; if (a.chair && n === e) return g.len[e] - 2.2; const d = Math.sign(a.next), fx = g.ux[e] * a.dir, fz = g.uz[e] * a.dir, hx = g.ux[n] * d, hz = g.uz[n] * d, cos = fx * hx + fz * hz, sin = fx * hz - fz * hx;
     const o = this.beside(a, e), q = this.beside(a, n); if (sin > 0.3) { this.cut = clamp((o * cos - q) / sin, -2, 0); this.into = Math.max(0, this.cut * cos + o * sin); }
     return g.len[e] + (cos > 0.95 ? 0 : Math.min(0, ((this.into + look - this.cut) * cos - q * sin) / (1 - cos))) - 0.3;
   }
-  private beside(a: Agent, e: number): number { const g = this.graph!, half = g.width[e] / 2; return g.road[e] ? half - 0.4 : this.offset(half, a.lane, a.group !== null && formation(a.group, half * 2) !== FILE, a.group !== null, a.dodge); }
+  private ghost: Agent | null = null;
+  /** Would a wheelchair get round the corner from this way into that one?  It is taken in thought, a hand's breadth at a time. */
+  private rounds(a: Agent, e: number, dir: number, next: number): boolean {
+    const g = this.graph!, W = this.wheels!, q = (this.ghost ??= new Agent()); q.edge = e; q.dir = dir; q.next = next; q.lane = a.lane; q.group = a.group; q.chair = a.chair; q.dodge = 0; const s0 = Math.max(0, g.len[e] - 2.7), o = this.beside(q, e), n = g.start(e, dir), fx = g.ux[e] * dir, fz = g.uz[e] * dir, STEP = 0.12, deck = g.deck(e, dir, s0); let on = false;
+    q.x = g.nx[n] + fx * s0 - fz * o; q.z = g.nz[n] + fz * s0 + fx * o; q.yaw = Math.atan2(fx, fz); q.y = this.world.floorHeight(q.x, q.z, (deck ?? this.world.groundHeight(q.x, q.z)) + 0.9); W.begin(q);
+    for (let i = 0; i < 90; i++) {
+      const n = g.start(q.edge, q.dir); q.s = (q.x - g.nx[n]) * g.ux[q.edge] * q.dir + (q.z - g.nz[n]) * g.uz[q.edge] * q.dir; const look = 1.6 - (on ? 0 : this.corner(q) * 0.75); if (!on && q.s >= this.bend(q, look)) { on = true; q.edge = Math.abs(next) - 1; q.dir = Math.sign(next); q.next = 0; continue; } if (on && (q.s > 2.4 || q.s > g.len[q.edge] - 0.2)) return true;
+      this.point(q, Math.max(0, q.s) + look, on); const dx = this.outX - q.x, dz = this.outZ - q.z, turn = wrap(Math.atan2(dx, dz) - q.yaw); if (Math.abs(turn) > 1.6) return W.spins(q); q.yaw += (2 * Math.sin(turn) * STEP) / Math.max(0.6, Math.hypot(dx, dz)); q.x += Math.sin(q.yaw) * STEP; q.z += Math.cos(q.yaw) * STEP; if (!W.passes(q, i)) return false;
+    } return false;
+  }
+  /** 0 … 1: a corner is close ahead, and how sharp it is. */
+  private corner(a: Agent): number { const g = this.graph!, e = a.edge, n = Math.abs(a.next) - 1; if (n < 0 || n === e) return 0; return clamp(1 - (g.ux[e] * g.ux[n] + g.uz[e] * g.uz[n]) * a.dir * Math.sign(a.next), 0, 1) * clamp((2.8 - (g.len[e] - a.s)) / 1.4, 0, 1); }
+  private beside(a: Agent, e: number, plain = false): number {
+    const g = this.graph!, half = g.width[e] / 2; if (a.chair && g.lane(e, e === a.edge ? a.dir : Math.sign(a.next))) return !plain && a !== this.ghost && e === a.edge && a.chair.past === a.chair.past ? a.chair.past : clamp(this.offset(half, a.lane, a.group !== null, a.group !== null, 0), Math.min(g.lo + 0.05, (g.lo + g.hi) / 2), Math.max(g.hi - 0.05, (g.lo + g.hi) / 2));
+    return g.road[e] ? half - 0.4 : this.offset(half, a.lane, a.group !== null && formation(a.group, half * 2) !== FILE, a.group !== null, a.dodge);
+  }
   /** Metres right of the middle of a way. With somebody at their left they keep far enough over to leave the other half free. */
   private offset(half: number, lane: number, abreast: boolean, friends: boolean, dodge: number): number { const room = Math.max(0, half - 0.48 - (friends ? 0.2 : 0)); return clamp(Math.max(room * lane, abreast ? Math.min(1.24, half - 0.32) : 0) + dodge, -half + 0.3, half + 0.55); }
   /** The way on after an edge; not into a door right in front of the visitor, who would see them dissolve. */
-  private onward(e: number, dir: number): number { const g = this.graph!; let n = g.next(e, dir, this.rnd); for (let i = 0; i < 4; i++) { const q = g.blind(Math.abs(n) - 1, Math.sign(n)); if (q < 0 || Math.hypot(g.nx[q] - this.px, g.nz[q] - this.pz) > 24) break; n = g.next(e, dir, this.rnd); } return n; }
+  private onward(e: number, dir: number, a: Agent): number {
+    const g = this.graph!; if (a.chair) { const not: number[] = []; for (;;) { const n = g.next(e, dir, this.rnd, not), q = Math.abs(n) - 1; if (q === e || this.rounds(a, e, dir, n)) return n; not.push(q); } }
+    let n = g.next(e, dir, this.rnd); for (let i = 0; i < 4; i++) { const q = g.blind(Math.abs(n) - 1, Math.sign(n)); if (q < 0 || Math.hypot(g.nx[q] - this.px, g.nz[q] - this.pz) > 24) break; n = g.next(e, dir, this.rnd); } return n;
+  }
+  /** Another way on for somebody whose direction has changed. */
+  replan(a: Agent): void { a.next = this.onward(a.edge, a.dir, a); }
   /** Out of the world, together with the friends. */
   fade(a: Agent): void { if (!a.group) { a.gone = true; return; } for (const m of a.group.members) if (!m.held && !m.part) m.gone = true; }
 
   private walk(a: Agent, dt: number): void {
-    const g = this.graph!, grp = a.group, lead = grp && grp.members[0] !== a && grp.members[0].mode === 'walk' ? grp.members[0] : null, run = this.storm && !a.umbrella && !a.runner; a.hurry = a.late || run; let want = run ? 2.5 + a.mood * 0.5 : a.pace * (this.wet && !a.umbrella && !grp ? this.haste * 1.14 : this.haste), tx: number, tz: number;
-    if (a.gone) { this.steer(a, a.x + Math.sin(a.yaw) * 2, a.z + Math.cos(a.yaw) * 2, Math.max(0.6, Math.min(want, a.speed)), dt); return; } if (a.held || anyHeld(grp)) want = 0; if (a.pause > 0) { a.pause -= dt; want = 0; }
+    const g = this.graph!, grp = a.group, lead = grp && grp.members[0] !== a && grp.members[0].mode === 'walk' ? grp.members[0] : null, run = this.storm && !a.umbrella && !a.runner && !a.chair; a.hurry = a.late || run; let want = run ? 2.5 + a.mood * 0.5 : a.pace * (this.wet && !a.umbrella && !grp ? this.haste * 1.14 : this.haste), tx: number, tz: number;
+    if (a.gone) { this.steer(a, a.x + Math.sin(a.yaw) * 2, a.z + Math.cos(a.yaw) * 2, Math.max(0.6, Math.min(want, a.speed)), dt); return; } if (a.held || anyHeld(grp)) want = 0; if (a.pause > 0) { a.pause -= dt; want = 0; } else if (a.chair) this.wheels!.tire(a, dt);
     if (lead) {
-      const q = formation(grp!, g.width[lead.edge])[clamp(grp!.members.indexOf(a), 0, 4)], quick = grp!.file > 0 ? 2.8 : 1.4, fx = Math.sin(lead.yaw), fz = Math.cos(lead.yaw); a.right = damp(a.right, q[0], quick, dt); a.behind = damp(a.behind, q[1], quick, dt); const sx = lead.x - fz * a.right - fx * a.behind, sz = lead.z + fx * a.right - fz * a.behind, along = (sx - a.x) * fx + (sz - a.z) * fz;
+      const q = formation(grp!, g.width[lead.edge])[clamp(grp!.members.indexOf(a), 0, 4)], quick = grp!.file > 0 ? 2.8 : 1.4, fx = Math.sin(lead.yaw), fz = Math.cos(lead.yaw); a.right = damp(a.right, lead.chair ? q[0] * 1.16 : q[0], quick, dt); a.behind = damp(a.behind, lead.chair && q[1] > 0.5 ? q[1] + 0.25 : q[1], quick, dt); const sx = lead.x - fz * a.right - fx * a.behind, sz = lead.z + fx * a.right - fz * a.behind, along = (sx - a.x) * fx + (sz - a.z) * fz;
       const over = Math.abs((sz - a.z) * fx - (sx - a.x) * fz); if (want > 0) want = clamp(Math.max(lead.speed + along * 1.3, over > 0.5 ? Math.min(1, over * 0.8) : 0), 0, want * 1.5); tx = sx + fx * 1.5 - fz * a.dodge; tz = sz + fz * 1.5 + fx * a.dodge; a.edge = lead.edge; a.dir = lead.dir; a.next = lead.next; a.s = lead.s;
     } else {
-      const look = 0.9 + a.speed * 0.6; let straight = false; for (let i = 0; i < 3; i++) {   // where along the path are we now; no bend begins more than 5 m before the end
+      const k = a.chair ? this.corner(a) : 0, look = a.chair ? 1.15 + a.speed * 0.5 - k * 0.75 : 0.9 + a.speed * 0.6; want *= 1 - 0.5 * k; let straight = false; for (let i = 0; i < 3; i++) {   // where along the path are we now; no bend begins more than 5 m before the end
         const n = g.start(a.edge, a.dir), fx = g.ux[a.edge] * a.dir, fz = g.uz[a.edge] * a.dir, end = g.ends[g.end(a.edge, a.dir)], leaves = end && want > 0 && (a.unseen > 0.3 || a.dist > (end === 2 ? 15 : 55)); a.s = (a.x - g.nx[n]) * fx + (a.z - g.nz[n]) * fz; straight = !!leaves; if (a.s < g.len[a.edge] - 5 || a.s < (leaves ? g.len[a.edge] - 0.3 : this.bend(a, look))) break;
-        if (leaves) { this.fade(a); return; } const nx = a.next; a.edge = Math.abs(nx) - 1; a.dir = Math.sign(nx); a.next = this.onward(a.edge, a.dir);
+        if (leaves) { this.fade(a); return; } const nx = a.next; if (a.chair && Math.abs(nx) - 1 === a.edge) this.wheels!.back(a); a.edge = Math.abs(nx) - 1; a.dir = Math.sign(nx); a.next = this.onward(a.edge, a.dir, a);
       }
       this.point(a, Math.max(0, a.s) + look, straight); tx = this.outX; tz = this.outZ;
     }
@@ -222,6 +251,7 @@ export class Sim {
   }
   /** Turn towards a point, reach the wanted speed, put the feet down there and choose the gait that belongs to the speed. */
   steer(a: Agent, tx: number, tz: number, want: number, dt: number): void {
+    if (a.chair) { this.wheels!.drive(a, tx, tz, want, dt); return; }
     const turn = wrap(Math.atan2(tx - a.x, tz - a.z) - a.yaw), quick = a.part !== null && want > 2 ? 2.4 : 1; if (want > 0) { a.yaw = wrap(a.yaw + clamp(turn * 4.2 * quick, -2.8 * quick, 2.8 * quick) * dt); want *= 1 - 0.65 * Math.min(1, Math.abs(turn) / 1.6); } want *= a.slow;
     a.speed += clamp(want - a.speed, -(a.speed > 2.2 ? 6 : 3) * dt, (a.runner ? 2.4 : want > 2.2 ? 4.5 : 1.7) * dt); if (a.speed < 0.02 && want === 0) a.speed = 0;
     const st = a.speed * dt; a.x += Math.sin(a.yaw) * st; a.z += Math.cos(a.yaw) * st; this.ground(a, st); const c = this.clips[a.gender], gait = a.part || a.hurry ? this.gaitFor(a, c) : a.gait;
@@ -240,7 +270,7 @@ export class Sim {
 
   /** One more body in the way: adds to the wish to step aside (`side`), to slow down (`slowTo`) and to keep apart (`sx`, `sz`). `round`: on this side (1: right) because the body belongs to several who stand together, 0: on the nearer one. */
   private meet(a: Agent, dx: number, dz: number, ovx: number, ovz: number, reach: number, friend: boolean, body: number, round = 0): void {
-    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), d2 = dx * dx + dz * dz, d = Math.sqrt(d2) || 0.01; if (d < body) { const p = (body - d) / d; this.sx -= dx * p; this.sz -= dz * p; const la = dz * fx - dx * fz; if (a.speed > 0.15 && a.tour === null && a.part === null && dx * fx + dz * fz > Math.abs(la)) { const q = (la > 0.06 ? -0.8 : 0.8) * (body - d); this.sx -= fz * q; this.sz += fx * q; } } if (friend) return;
+    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), d2 = dx * dx + dz * dz, d = Math.sqrt(d2) || 0.01; if (d < body) { const p = (body - d) / d; this.sx -= dx * p; this.sz -= dz * p; const la = dz * fx - dx * fz; if (a.speed > 0.15 && a.tour === null && a.part === null && dx * fx + dz * fz > Math.abs(la)) { const q = (la > 0.06 ? -0.8 : 0.8) * (body - d); this.sx -= fz * q; this.sz += fx * q; } } if (friend) return; if (a.chair) { this.wheels!.heed(a, dx, dz, ovx, ovz); return; }
     if (a.speed < 0.05) { const ah = dx * fx + dz * fz, si = dz * fx - dx * fz; if (a.mode === 'walk' && ah > 0 && ah < 1.25 && Math.abs(si) < 0.5) this.side += round || (si > 0 ? -1.1 : 1.1); return; }   // somebody stands right in front: round them
     const rx = ovx - fx * a.speed, rz = ovz - fz * a.speed, r2 = rx * rx + rz * rz, t = r2 > 0.01 ? -(dx * rx + dz * rz) / r2 : 0, al = dx * fx + dz * fz, la = -dx * fz + dz * fx; if (al < -0.1) return;
     if (t > 0 && t < 2.8) { const qx = dx + rx * t, qz = dz + rz * t, m = Math.hypot(qx, qz); if (m < reach) { const l = -qx * fz + qz * fx; this.side += (round || (l > 0.1 ? -1 : 1)) * (reach - m) * (1 - t / 2.8) * 1.9; } }
@@ -252,12 +282,12 @@ export class Sim {
     return (z - a.z) * Math.sin(a.yaw) - (x - a.x) * Math.cos(a.yaw) > 0 ? -1 : 1;
   }
   private avoid(a: Agent, dt: number): void {
-    const cx = Math.floor(a.x / 4), cz = Math.floor(a.z / 4), L = this.agents; this.side = this.sx = this.sz = 0; this.slowTo = 1;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = this.head[((cx + i) & 63) * 64 + ((cz + j) & 63)]; k >= 0; k = this.link[k]) { const b = L[k]; if (b === a || Math.abs(b.y - a.y) > 1.5) continue; const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz < 12) this.meet(a, dx, dz, Math.sin(b.yaw) * b.speed, Math.cos(b.yaw) * b.speed, 0.98, (b.group !== null && b.group === a.group) || (b.tour !== null && b.tour === a.tour), a.mode === 'walk' && b.mode === 'walk' ? 0.74 : 0.55, a.mode === 'walk' && b.mode === 'stand' ? this.round(a, b) : 0); }
+    const cx = Math.floor(a.x / 4), cz = Math.floor(a.z / 4), L = this.agents; this.side = this.sx = this.sz = 0; this.slowTo = 1; if (a.chair) this.wheels!.look(a);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = this.head[((cx + i) & 63) * 64 + ((cz + j) & 63)]; k >= 0; k = this.link[k]) { const b = L[k]; if (b === a || Math.abs(b.y - a.y) > 1.5) continue; const dx = b.x - a.x, dz = b.z - a.z; const c = a.chair || b.chair ? 0.13 : 0; if (dx * dx + dz * dz < 12) this.meet(a, dx, dz, Math.sin(b.yaw) * b.speed, Math.cos(b.yaw) * b.speed, 0.98 + c * 1.6, (b.group !== null && b.group === a.group) || (b.tour !== null && b.tour === a.tour), (a.mode === 'walk' && b.mode === 'walk' ? 0.74 : 0.55) + c, a.mode === 'walk' && b.mode === 'stand' ? this.round(a, b) : 0); }
     const dx = this.px - a.x, dz = this.pz - a.z, far = 5.5 + (this.hustle ? 2.2 * Math.hypot(this.pvx, this.pvz) : 0); if (dx * dx + dz * dz < far * far && Math.abs(this.py - a.y) < 1.6) this.meet(a, dx, dz, this.pvx, this.pvz, this.riding ? 1.5 : 1.05, a.part !== null && a.tour === null, 0.56); if (a.aside > 0) { a.aside -= dt; this.side += a.asideTo * 1.5; }
-    const { side, sx, sz } = this, slow = this.slowTo; if (a.group && a.mode === 'walk' && Math.abs(side) > 0.4) a.group.file = 1.7; a.dodge = damp(a.dodge, clamp(side, -1.6, 1.6), side ? 4 : 1.1, dt); a.slow = damp(a.slow, slow, slow < a.slow ? 10 : 3, dt);
-    if (a.mode === 'walk' || a.mode === 'stand') { const l = Math.hypot(sx, sz); if (l > 0.001) { const m = Math.min(l, 1.3 * dt) / l; a.x += sx * m; a.z += sz * m; } }
-    if (a.dist < 30 && a.mode === 'walk' && !a.gone && ((this.frame + a.row) & 7) === 0) { this.probe.set(a.x, a.y, a.z); if (this.world.resolveCapsule(this.probe, 0.26, 1.7)) { a.x += clamp(this.probe.x - a.x, -0.12, 0.12); a.z += clamp(this.probe.z - a.z, -0.12, 0.12); } }
+    if (a.chair) this.slowTo = this.wheels!.way(a, this.beside(a, a.edge, true)); const { side, sx, sz } = this, slow = this.slowTo; if (a.group && a.mode === 'walk' && Math.abs(side) > 0.4) a.group.file = 1.7; a.dodge = damp(a.dodge, clamp(side, -1.6, 1.6), side ? 4 : 1.1, dt); a.slow = damp(a.slow, slow, slow < a.slow ? 10 : 3, dt);
+    if (!a.chair && (a.mode === 'walk' || a.mode === 'stand')) { const l = Math.hypot(sx, sz); if (l > 0.001) { const m = Math.min(l, 1.3 * dt) / l; a.x += sx * m; a.z += sz * m; } }
+    if (a.dist < 30 && a.mode === 'walk' && !a.gone && !a.chair && ((this.frame + a.row) & 7) === 0) { this.probe.set(a.x, a.y, a.z); if (this.world.resolveCapsule(this.probe, 0.26, 1.7)) { a.x += clamp(this.probe.x - a.x, -0.12, 0.12); a.z += clamp(this.probe.z - a.z, -0.12, 0.12); } }
   }
   /** Calls `f` for everybody within r metres of x, z (at most about 120). Stops when it returns true. */
   within(x: number, z: number, r: number, f: (a: Agent, d2: number) => boolean | void): void {
@@ -278,7 +308,7 @@ export class Sim {
     near.sort((p, q) => p.k - q.k).slice(0, what === 'wave' ? 3 : what === 'cheer' ? 6 : 8).forEach(({ a }, i) => { a.react = what === 'wave' && i > 0 && this.rnd() < 0.35 ? 'look' : what; a.reactIn = 0.3 + this.rnd() * 0.6 + i * 0.25; });
   }
   private respond(a: Agent): void {
-    const c = this.clips[a.gender], w = a.react; a.react = ''; a.reactIn = 0; if (!a.alive || a.held) return; a.glance = w === 'wave' ? 2.4 : w === 'look' ? 1.1 : 1.8; a.glanceWait = a.glance + 3; if (a.part || this.prop(a) === 'umbrella' || a.runner) return;
+    const c = this.clips[a.gender], w = a.react; a.react = ''; a.reactIn = 0; if (!a.alive || a.held) return; a.glance = w === 'wave' ? 2.4 : w === 'look' ? 1.1 : 1.8; a.glanceWait = a.glance + 3; if (a.part || this.prop(a) === 'umbrella' || a.runner || (a.chair && a.chair.free < 0.6)) return;
     if (w === 'wave') { a.once = true; this.overlay(a, c.wave, Mask.RightArm); } else if (w === 'cheer' && this.rnd() < 0.6) { a.once = true; this.overlay(a, c.laugh, Mask.Upper); }
   }
 
@@ -288,7 +318,7 @@ export class Sim {
     if (g.kind !== 'walk') { g.life -= dt; if (g.life < 0 || bad) { this.breakUp(g); return; } }
     if (g.t > 0) return; g.t = 3.5 + this.rnd() * 7; let s = Math.floor(this.rnd() * g.members.length); if (s === g.speaker) s = (s + 1) % g.members.length; g.speaker = s;
     for (let i = 0; i < g.members.length; i++) {
-      const m = g.members[i], c = this.clips[m.gender], r = this.rnd(); if (m.part || m.rising) continue; if (i === s) m.talking = g.t * (0.7 + r * 0.4);
+      const m = g.members[i], c = this.clips[m.gender], r = this.rnd(); if (m.part || m.rising) continue; if (i === s) m.talking = g.t * (0.7 + r * 0.4); if (m.chair) continue;   // their hands are busy
       if (m.mode === 'stand') this.play(m, i === s ? (r < 0.5 ? c.talk : c.talk2) : r < 0.12 ? c.laugh : r < 0.32 ? c.nod : r < 0.46 ? c.folded : r < 0.73 ? c.listen : c.listen2, 0.5, this.rnd() * 0.6); else if (m.over === c.umbrella || this.handsFull(m) || (m.over === c.text && m.overOn && r < 0.7)) continue;
       else if (m.mode !== 'walk' && i !== s && r < 0.2) { m.once = true; this.overlay(m, r < 0.1 ? c.laugh : c.nod, Mask.Upper); } else this.overlay(m, i === s && r < 0.75 ? (r < 0.4 ? c.talk : c.talk2) : null, Mask.Arms);
     }
@@ -301,15 +331,15 @@ export class Sim {
   }
 
   private gaze(a: Agent, dt: number, env: EnvironmentState): void {
-    const to = (x: number, z: number): number => wrap(Math.atan2(x - a.x, z - a.z) - a.yaw); let look = 0, pitch = 0, fast = 4.5; const pd = Math.hypot(this.px - a.x, this.pz - a.z), pr = to(this.px, this.pz), eyes = 1.6 * a.scale;
-    if (a.group && a.group.members.length > 1) { const s = a.group.members[a.group.speaker % a.group.members.length], o = s === a ? a.group.members[(a.group.speaker + 1 + (Math.floor(Math.max(0, a.group.t) * 0.45) % (a.group.members.length - 1))) % a.group.members.length] : s; const r = to(o.x, o.z), k = a.mode === 'walk' ? (Math.sin(a.act * 0.9 + a.mood * 9) > 0.1 ? 0.75 : 0) : 0.9; look = clamp(r, -1.15, 1.15) * k; if (a.b === this.clips[a.gender].prone) pitch = -0.1; }
+    const to = (x: number, z: number): number => wrap(Math.atan2(x - a.x, z - a.z) - a.yaw); let look = 0, pitch = 0, fast = 4.5; const pd = Math.hypot(this.px - a.x, this.pz - a.z), pr = to(this.px, this.pz), eyes = (a.chair ? 1.2 : 1.6) * a.scale;
+    if (a.group && a.group.members.length > 1) { const s = a.group.members[a.group.speaker % a.group.members.length], o = s === a ? a.group.members[(a.group.speaker + 1 + (Math.floor(Math.max(0, a.group.t) * 0.45) % (a.group.members.length - 1))) % a.group.members.length] : s; const r = to(o.x, o.z), k = a.mode === 'walk' ? (Math.sin(a.act * 0.9 + a.mood * 9) > 0.1 ? 0.75 : 0) : 0.9; look = clamp(r, -1.15, 1.15) * k; if (a.b === this.clips[a.gender].prone) pitch = -0.1; else if (a.chair !== o.chair) pitch = (a.chair ? -0.24 : 0.3) * k; }
     else if (a.mode === 'walk') { look = Math.sin(a.act * 0.37 + a.mood * 20) * 0.16; pitch = a.umbrella || env.rain < 0.2 ? 0.02 : 0.24; } else look = Math.sin(a.act * 0.23 + a.mood * 20) * 0.45;
     if (a.part || a.tour) { const w = a.part ? a.part.watching() : a.tour!.watching(a); if (w) { const d = Math.max(0.5, Math.hypot(w.x - a.x, w.z - a.z)); look = clamp(to(w.x, w.z), -1.25, 1.25); pitch = clamp(Math.atan2(a.y + (a.mode === 'sit' ? 1.16 : a.mode === 'lawn' ? 0.78 : 1.6) * a.scale - w.y, d), -0.55, 0.6); fast = 6; } }
     const c = this.clips[a.gender], page = a.mode === 'lawn' && (a.b === c.read || a.b === c.crossread || a.b === c.crosstype) && a.talking <= 0 && Math.sin(a.act * 0.43 + a.mood * 40) < (a.group ? 0.45 : 0.86); let down = 0; if (page && !(a.part && a.part.watching())) { look = Math.sin(a.act * 1.3 + a.mood * 9) * 0.05; pitch = a.b === c.read ? 0.30 : 0.42; down = 0.26; fast = 3.2; }
     const p = this.prop(a); if (p === 'phone_text') { look = a.mode === 'walk' ? -0.12 : -0.05; pitch = a.b === this.clips[a.gender].text ? 0.06 : 0.46; }
     a.glanceWait -= dt; if (a.glance > 0) a.glance -= dt; else if (a.glanceWait <= 0 && pd < (this.hustle ? 9 : 5.5) && Math.abs(pr) < (this.hustle ? 1.9 : 1.35) && Math.abs(this.py - a.y) < 2) { if (this.rnd() < (p === 'phone_text' ? 0.25 : this.hustle ? 0.95 : 0.7)) a.glance = 0.7 + this.rnd() * 1.6; a.glanceWait = a.glance + 2.5 + this.rnd() * 7; }
     if (a.held || a.glance > 0) { look = clamp(pr, -1.2, 1.2); pitch = clamp(Math.atan2(a.y + eyes - (this.py + 1.62), Math.max(0.6, pd)), -0.5, 0.5); fast = a.held ? 10 : 7; if (a.mode === 'sit' || a.mode === 'lawn') pitch = clamp(Math.atan2(a.y + (a.mode === 'sit' ? 1.16 : 0.78) - (this.py + 1.62), Math.max(0.6, pd)), -0.6, 0.4); }
-    const low = a.mode === 'sit' || a.mode === 'lawn', aim = a.held ? pr : a.part && a.talking > 0 ? look : 0, most = !low || a.b === c.prone || a.b === c.read ? 0 : a.b === c.crossread || a.b === c.crosstype ? 0.16 : 0.6, twist = clamp(aim * 0.42, -most, most); a.twist = damp(a.twist, twist, 3.2, dt); if (low) look = clamp((a.held ? pr : look) - a.twist, -1.2, 1.2);
+    const low = a.mode === 'sit' || a.mode === 'lawn' || a.chair !== null, aim = a.held ? pr : a.part && a.talking > 0 ? look : 0, most = a.chair ? 0.4 * a.chair.free : !low || a.b === c.prone || a.b === c.read ? 0 : a.b === c.crossread || a.b === c.crosstype ? 0.16 : 0.6, twist = clamp(aim * 0.42, -most, most); a.twist = damp(a.twist, twist, 3.2, dt); if (low) look = clamp((a.held ? pr : look) - a.twist, -1.2, 1.2);
     a.look = damp(a.look, look, fast, dt); a.lookP = damp(a.lookP, pitch, fast, dt); a.eyeT -= dt; if (a.eyeT < 0) { a.eyeT = 0.5 + this.rnd() * 2.6; a.wantLook = (this.rnd() - 0.5) * 0.26; a.wantLookP = (this.rnd() - 0.5) * 0.1; } const calm = a.held || a.glance > 0 ? 0.25 : 1; a.eye = damp(a.eye, a.wantLook * calm + clamp((look - a.look) * 0.6, -0.4, 0.4), 22, dt); a.eyeP = damp(a.eyeP, a.wantLookP * calm + (a.held || a.glance > 0 ? 0 : down), 22, dt);
     a.blinkT -= dt; if (a.blinkT < 0) { a.blinkT = 1.6 + this.rnd() * 5; a.blink = 1; } if (a.blink > 0) a.blink = Math.max(0, a.blink - dt / 0.17); if (a.talking > 0) a.talking -= dt;
   }
@@ -331,6 +361,7 @@ export class Sim {
   private onFeet(a: Agent, c: Clips): void { a.mode = 'stand'; a.goal = 0.5; if (a.nook?.ground) { a.floor = this.world.floorHeight(a.x, a.z, a.y + 0.5); a.ahead = 0; } a.nook = null; if (a.group) this.play(a, c.idle, 0.5); else this.setOff(a); }
   /** Somebody the player talks to: turn round at once, step up or back to the distance people keep, then stand and gesture. */
   private face(a: Agent, dt: number): void {
+    if (a.chair) { this.wheels!.face(a, dt); return; }
     const c = this.clips[a.gender], dx = this.px - a.x, dz = this.pz - a.z, d = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz); if (a.mode === 'sit' || a.mode === 'lawn') return;
     const still = Math.hypot(this.pvx, this.pvz) < 0.4, off = Math.abs(wrap(yaw - a.yaw)), move = still && off < 0.5 && (d < 0.85 || d > 2 || (a.step !== 0 && (d < 1.1 || d > 1.45))) ? (d < 1.25 ? -0.5 : Math.min(1.1, (d - 1.25) * 1.5 + 0.25)) : 0; a.step = move;
     if (move !== 0 || a.speed !== 0) {
@@ -352,7 +383,7 @@ export class Sim {
     this.frame++; this.px = player.position.x; this.py = player.position.y; this.pz = player.position.z; this.pvx = player.velocity.x; this.pvz = player.velocity.z; this.riding = player.mode === 'ride'; this.hustle = Math.hypot(this.pvx, this.pvz) > 4.3; this.time += dt; this.wet = env.rain > 0.12; this.storm = env.weather === 'storm' && env.rain > 0.3; this.dusk = env.night > 0.6 ? 2 : env.night > 0.12 ? 1 : 0; this.haste = 1 + 0.16 * Math.min(1, env.rain * 2) + (this.storm ? 0.1 : 0); const L = this.present(); this.head.fill(-1);
     for (const a of L) { a.dist = Math.hypot(a.x - this.px, a.z - this.pz); if (a.carried) continue; const i = a.row, h = (Math.floor(a.x / 4) & 63) * 64 + (Math.floor(a.z / 4) & 63); this.link[i] = this.head[h]; this.head[h] = i; }
     for (const a of L) {
-      if (!a.alive) continue; a.lag += dt; if (!a.part && !a.held && a.lag < (a.unseen > 0 ? Math.min(0.1, a.dist * 0.006) : Math.min(0.07, a.far * this.patience))) continue; const h = a.lag, { x, y, z } = a; a.lag = 0; a.moved = true;
+      if (!a.alive) continue; a.lag += dt; if (!a.part && !a.held && !a.chair && a.lag < (a.unseen > 0 ? Math.min(0.1, a.dist * 0.006) : Math.min(0.07, a.far * this.patience))) continue; const h = a.lag, { x, y, z } = a; a.lag = 0; a.moved = true;
       if (a.gone) { a.shade -= h / 0.7; if (a.shade <= 0) { this.hooks.vanish(a); continue; } } else if (a.shade < 1) a.shade = Math.min(1, a.shade + h / 0.9);
       try { this.live(a, h, env); } catch (e) { this.trouble(a, e); }   // one of them in trouble must not stop everybody
       if (h > 1e-4) { a.vx = (a.x - x) / h; a.vy = (a.y - y) / h; a.vz = (a.z - z) / h; if (a.vx * a.vx + a.vz * a.vz > 64) a.vx = a.vy = a.vz = 0; }
@@ -368,7 +399,7 @@ export class Sim {
     if (a.reactIn > 0 && (a.reactIn -= dt) <= 0) this.respond(a); if (a.part) { a.act += dt; a.part.think(dt, env); } else if (a.tour) { a.act += dt; a.tour.move(a, dt, env); }
     else if (a.mode === 'walk') {
       a.act += dt; if (a.held) this.face(a, dt); else if (this.graph) { if (a.speed < 0) a.speed = 0; this.walk(a, dt); }
-      if ((a.over === c.text || a.over === c.call) && a.overOn && (a.act > 45 || a.held)) { a.overOn = false; a.act = 0; } else if (!a.overOn && !a.group && !a.runner && !a.held && !a.hurry && a.act > 30) { a.act = 0; if (this.rnd() < 0.26) this.usePhone(a, this.rnd() < 0.7); }
+      if ((a.over === c.text || a.over === c.call) && a.overOn && (a.act > 45 || a.held)) { a.overOn = false; a.act = 0; } else if (!a.overOn && !a.group && !a.runner && !a.held && !a.hurry && !a.chair && a.act > 30) { a.act = 0; if (this.rnd() < 0.26) this.usePhone(a, this.rnd() < 0.7); }
     } else this.rest(a, dt, env);
     if (a.mode === 'walk' || a.mode === 'stand') { if (this.wet && a.umbrella && !a.runner) { if (a.over !== c.umbrella) this.overlay(a, a.over && a.ow > 0 ? null : c.umbrella, Mask.LeftArm); else a.overOn = true; } else if (a.over === c.umbrella) a.overOn = false; }
     if (a.dist < 85) { if (!a.part || a.speed > 0.05 || a.mode === 'walk') this.avoid(a, dt); if (a.dist < 60 && ((a.looked += dt) > Math.min(0.2, (a.far - 6) * 0.006) || a.held)) { this.gaze(a, a.looked, env); a.looked = 0; } } else { a.slow = 1; a.dodge = 0; }
@@ -386,7 +417,7 @@ export class Sim {
   write(a: Agent, d: Float32Array): void {
     const o = a.row * STATE, f = (c: Clip, t: number) => c.start + Math.min(t, 0.9999) * (c.frames - 1), one = a.mix >= 1, cap = a.shuffle > 0 && a.b.kind === 'move' ? 0.5 : 1;
     d[o + S.FA] = f(one && cap === 1 ? a.b : a.a, one && cap === 1 ? a.bt : a.at); d[o + S.FB] = f(a.b, a.bt); d[o + S.MIX] = one && cap === 1 ? 0 : soft(a.mix) * cap; d[o + S.ROOT_A] = one && cap === 1 ? a.zb : a.za; d[o + S.ROOT_B] = a.zb;
-    d[o + S.OVER] = a.over ? f(a.over, a.ot) : 0; d[o + S.OVERW] = a.over ? soft(a.ow) * (a.mask === Mask.Arms ? 0.8 : 1) : 0; d[o + S.MASK] = a.mask; d[o + S.FEMALE] = a.gender === 'f' ? 1 : 0; d[o + S.LOOK_YAW] = a.look; d[o + S.LOOK_PITCH] = a.lookP; d[o + S.EYE_YAW] = a.eye; d[o + S.EYE_PITCH] = a.eyeP; d[o + S.BLINK] = a.blink > 0 ? Math.sin(Math.PI * a.blink) : 0; d[o + S.JAW] = a.far < SPEAKS ? a.face.jaw : 0; d[o + S.LEAN] = a.runner ? 0.05 : 0; d[o + S.TWIST] = a.twist; d[o + S.ROLL] = 0; const slope = a.mode !== 'lawn' ? 0 : a.rising ? 1 - soft(Math.min(1, a.bt * 1.4)) : soft(a.mix); const cy = Math.cos(a.yaw), sy = Math.sin(a.yaw); d[o + S.TILT_X] = (a.tiltX * cy - a.tiltZ * sy) * slope; d[o + S.TILT_Z] = (a.tiltX * sy + a.tiltZ * cy) * slope;
+    d[o + S.OVER] = a.over ? f(a.over, a.ot) : 0; d[o + S.OVERW] = a.over ? soft(a.ow) * (a.mask === Mask.Arms ? 0.8 : 1) : 0; d[o + S.MASK] = a.mask; d[o + S.FEMALE] = a.gender === 'f' ? 1 : 0; d[o + S.LOOK_YAW] = a.look; d[o + S.LOOK_PITCH] = a.lookP; d[o + S.EYE_YAW] = a.eye; d[o + S.EYE_PITCH] = a.eyeP; d[o + S.BLINK] = a.blink > 0 ? Math.sin(Math.PI * a.blink) : 0; d[o + S.JAW] = a.far < SPEAKS ? a.face.jaw : 0; d[o + S.LEAN] = a.runner ? 0.05 : 0; d[o + S.TWIST] = a.twist; d[o + S.ROLL] = 0; const slope = a.chair ? 1 : a.mode !== 'lawn' ? 0 : a.rising ? 1 - soft(Math.min(1, a.bt * 1.4)) : soft(a.mix); const cy = Math.cos(a.yaw), sy = Math.sin(a.yaw); d[o + S.TILT_X] = (a.tiltX * cy - a.tiltZ * sy) * slope; d[o + S.TILT_Z] = (a.tiltX * sy + a.tiltZ * cy) * slope;
     const up = a.far > 18 ? 0 : a.mode === 'sit' ? (a.seat ? a.sole : 0) : a.mode === 'stand' && a.speed === 0 ? clamp(a.floor - a.y, -0.08, 0.15) : 0; d[o + S.SOLE] = Math.abs(up) < 0.004 ? 0 : up / a.scale;
   }
 }

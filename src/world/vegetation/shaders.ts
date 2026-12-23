@@ -124,13 +124,13 @@ const CARD = /* glsl */ `
 		#else
 			vec3 view = uCast > 0.5 ? uView : normalize( cameraPosition - ( at + d * s * 0.5 ) );
 		#endif
-		// turn part of the way toward the viewer, smoothly through the edge-on position, and drop what is still seen edge-on.
+		// turn part of the way toward the viewer, smoothly through the edge-on position (beyond 9 m at once, there nobody sees it), and drop what is still seen edge-on. The twig pivots on its foot and stays on its bough.
 		// Farther away the whole twig lies down in the plane of the picture: a leaf spray seen at a slant is only a smear there. The small dense twigs of shrubs smear sooner.
-		float flat1 = ( 1.0 - uCast ) * ( tree ? smoothstep( 2.5, 12.0, away ) : smoothstep( 0.4, 2.6, away ) ); d = normalize( d - view * dot( d, view ) * 0.72 * flat1 + 1e-5 );
-		vec3 grown = n, f = view - d * dot( view, d ); f /= max( length( f ), 1e-3 ); float fd = dot( f, n ); n = normalize( n + f * ( fd * uTurn + ( fd < 0.0 ? - 2.2 : 2.2 ) * flat1 ) ); float face = dot( n, view );
+		float soft = 1.0 - smoothstep( 2.2, 9.0, away ), flat1 = ( 1.0 - uCast ) * ( tree ? 1.0 - soft : smoothstep( 0.25, 1.25, away ) ); d = normalize( d - view * dot( d, view ) * ( 1.0 - uCast ) * mix( tree ? 0.45 : 0.0, 0.72, flat1 ) + 1e-5 );
+		vec3 grown = n, f = view - d * dot( view, d ); f /= max( length( f ), 1e-3 ); float fd = dot( f, n ); n = normalize( n + f * ( fd * ( uCast > 0.5 || ! tree ? uTurn : mix( 2.2, uTurn, flat1 ) ) + clamp( fd * 8.0 / max( soft, 1e-3 ), - 1.0, 1.0 ) * 2.2 * flat1 ) ); float face = dot( n, view );
 		vec3 side = cross( d, n ); float fr = rnd * 40.0 + P.seed * 17.0, flap = q.y * s * uEmWind.z * ( 0.5 + uEmWind.w ) * near, amp = swing( foot ); vec2 flip = vec2( ( fl & 2u ) != 0u ? 1.0 - q.x : q.x, 1.0 - q.y );
 		vec3 wp = at + d * s * ( q.y - 0.02 ) + side * s * ( q.x - 0.5 ) + n * ( sin( uEmTime * 5.7 + fr + q.x * 2.0 ) * 0.045 * flap ) + side * ( sin( uEmTime * 4.3 + fr * 1.7 ) * 0.03 * flap ); wp += emSway( wp, uEmTime ) * amp;
-		vUv = e.xy + flip * e.z; vCut = vec4( e.w + 0.45 * e1.w, lo, hi, smoothstep( 0.10, 0.34, abs( face ) ) * ( bare ? 1.0 + 0.24 * mass : tree ? 1.0 + 1.2 * ( 1.0 - smoothstep( 0.35, 0.90, open ) ) * S.amount * ( 1.0 - e1.w ) : 1.0 ) ); /* deep in the crown the leaves close */ if ( tile >= 0 ) gl_Position = projectionMatrix * ( viewMatrix * vec4( wp, 1.0 ) );
+		vUv = e.xy + flip * e.z; vCut = vec4( e.w + 0.45 * e1.w, lo, hi, smoothstep( tree ? mix( 0.20, 0.10, flat1 ) : 0.18, tree ? mix( 0.50, 0.34, flat1 ) : 0.46, abs( face ) ) * ( bare ? 1.0 + 0.24 * mass : tree ? 1.0 + 1.2 * ( 1.0 - smoothstep( 0.35, 0.90, open ) ) * S.amount * ( 1.0 - e1.w ) : 1.0 ) ); /* deep in the crown the leaves close */ if ( tile >= 0 ) gl_Position = projectionMatrix * ( viewMatrix * vec4( wp, 1.0 ) );
 `;
 
 const NOISE = /* glsl */ `
@@ -143,7 +143,7 @@ float veil() { vec3 q = fract( vec3( gl_FragCoord.xyx ) * 0.1031 ); q += dot( q,
 
 /** Guards: a colour that is no number, infinite or negative would spread through the glow and the temporal filter; a dot product may round to a little more than 1. */
 export const GUARD = `
-#define SANE( c ) clamp( c, vec3( 0.0 ), vec3( 2000.0 ) )
+#define SANE( c ) clamp( c, vec3( 0.0 ), vec3( 8.0 ) )
 #define GRAZING( d ) clamp( 1.0 - ( d ), 0.0, 1.0 )
 #define HALFWAY( l, v ) normalize( ( l ) + ( v ) + vec3( 0.0, 1e-4, 0.0 ) )
 `;
@@ -206,7 +206,7 @@ ${o.bake ? 'vBent = bent; vLight = vec4( in1, depth, dir, 0.0 );' : /* glsl */ `
 		vN = grown * ( 0.93 - 0.42 * mass ) + bent * ( 0.20 + 0.90 * mass ); vFar = emSunFar( wp + L * vShade.w, vec3( 0.0 ) ); vCloud = cloud; vMove = 1.0 + amp; vUp = uEmWeather.z * wet * 1.25; vAir = air( - V * dist, dist );
 		vec3 rain = mix( vec3( 1.0 ), vec3( 0.80, 0.98, 0.66 ), uEmWeather.x * wet ), H = HALFWAY( L, V ), upw = normalize( bent + vec3( 0.0, 0.8, 0.0 ) ); vGreen = vec4( vGreen.rgb * rain, 1.0 / e1.y ); vTurned.rgb *= rain;
 		// leaves that mirror the sun, shrubs have real ones everywhere and need none. Cells of 8.5 cm along the edge of the layer, or as large as a pixel where that is more
-		float pix = uEye.w * dist, m = log2( max( s / ( 0.085 * e.z ), 2.0 ) ), z = min( m, log2( 0.75 * s / ( pix * e.z ) ) ), gone = pow( GRAZING( dot( V, H ) ), 3.0 ); vGlint = tree ? ( 1.0 - near ) * RECIPROCAL_PI * smoothstep( - 0.1, 0.9, dot( upw, H ) ) * ( 0.17 + 1.3 * gone ) * ( 0.75 + 0.5 * mat.y ) : 0.0;
+		float pix = uEye.w * dist, m = log2( max( s / ( 0.085 * e.z ), 2.0 ) ), z = min( m, log2( 0.75 * s / ( pix * e.z ) ) ), gone = pow( GRAZING( dot( V, H ) ), 3.0 ); vGlint = tree ? min( 1.0 - near, 1.0 - smoothstep( 10.0, 26.0, 0.085 / pix ) ) * RECIPROCAL_PI * smoothstep( - 0.1, 0.9, dot( upw, H ) ) * ( 0.17 + 1.3 * gone ) * ( 0.75 + 0.5 * mat.y ) : 0.0;
 		vFlat = vec4( near, exp2( floor( z ) ), clamp( ( m - z ) * 0.8 + 0.1, 0.0, 1.0 ), max( mass, smoothstep( 0.008, 0.045, pix * 1.4 ) ) ); if ( ! tree ) vFlat.y = 0.0;
 `}`}
 	}
@@ -235,9 +235,9 @@ float shine( vec2 p, float far ) {
 }
 void main() {
 	vec4 ca = texture( tLeaf, vec3( vUv, vCut.x ), BIAS ), m = texture( tLeafN, vec3( vUv, vCut.x ), BIAS ); float n = veil(); if ( ca.a * vCut.w < CUT( n ) || n < vCut.y || n >= vCut.z ) discard;
-	// tile colour to leaf, twig or flower colour of this plant today
+	// tile colour to leaf, twig or flower colour of this plant today. A turned leaf is paler and yellower along its veins, redder and browner between them
 	vec3 c = ca.rgb, L = uEmSunDir, V = normalize( cameraPosition - vWp ); vec2 t = vec2( m.r, m.a ) * 2.0 - 1.0; float mass = vMat.w, lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), rel = lum * vGreen.a, leaf = smoothstep( 0.02, 0.13, ( c.g - c.r ) / ( c.r + c.g + c.b + 1e-4 ) ); bool flower = vTurned.a < 0.0;
-	vec3 alb = mix( c * mix( mix( vec3( 1.0 ), vec3( 0.56, 0.58, 0.58 ), uEmSeason.w ), vGreen.rgb, leaf ), vTurned.rgb * ( flower ? vTurned.a < - 1.5 ? 0.46 + 0.60 * min( lum, 1.0 ) : clamp( lum * 2.2, 0.35, 1.15 ) : pow( rel, 0.75 ) ), flower ? ( 1.0 - leaf ) * smoothstep( 0.05, 0.16, max( c.r, c.b ) ) : vTurned.a * leaf );
+	vec3 alb = mix( c * mix( mix( vec3( 1.0 ), vec3( 0.56, 0.58, 0.58 ), uEmSeason.w ), vGreen.rgb, leaf ), vTurned.rgb * ( flower ? vec3( vTurned.a < - 1.5 ? 0.46 + 0.60 * min( lum, 1.0 ) : clamp( lum * 2.2, 0.35, 1.15 ) ) : pow( rel, 0.75 ) * mix( vec3( 1.06, 0.85, 0.82 ), vec3( 0.94, 1.15, 1.18 ), smoothstep( 0.45, 1.55, rel ) ) ), flower ? ( 1.0 - leaf ) * smoothstep( 0.05, 0.16, max( c.r, c.b ) ) : vTurned.a * leaf );
 	vec3 N = normalize( vT * t.x + vB * t.y + vN ); float nl = dot( N, L ), nv = dot( N, V ), sun = sunAt( vWp + L * vShade.w, N, vFar ) * mix( exp( - max( vShade.x - vShade.y * nl, 0.0 ) ) * vShade.z, 1.0, vFlat.x ); sun = mix( fleck( sun, rel ), sun, vFlat.x ) * vCloud;
 	float snow = vUp > 0.0 ? min( vUp * smoothstep( 0.25, 0.75, N.y * 0.9 + ( leaf - 0.5 ) * 0.1 ), 0.95 ) : 0.0; alb = mix( alb, vec3( 0.84, 0.87, 0.92 ), snow );
 	// reflection and transmission of a canopy. mass: 0 single leaves with their own normals … 1 a pixel holds many leaves of all directions; many: the same for what mirrors, which needs the normal of each leaf
@@ -293,8 +293,8 @@ void main() {
 		#else
 			range.x = close;
 		#endif
-		// thinner than a pixel: keep some of the twigs at one pixel each, so that the amount of wood in view stays right
-		float px = uEye.w * d * 0.45, m = max( ra, rb ); on = on && range.y > range.x && ( m >= px || hash1( float( rec ) * 0.0137 + P.seed ) <= m / px ); if ( m < px ) r = max( r, px );
+		// thinner than a pixel: keep some of the twigs at one pixel each, so that the amount of wood in view stays right (b.w: luck of the branch, tools/vegetation/pack_models.mjs)
+		float px = uEye.w * d * 0.45, m = max( ra, rb ); on = on && range.y > range.x && ( m >= px || float( b.w & 65535u ) <= m / px * 65535.0 ); if ( m < px ) r = max( r, px );
 	#endif
 	vec3 C = P.pos + f; float amp = swing( f ); C += emSway( C, uEmTime ) * amp;
 	#ifdef FIXED_VIEW

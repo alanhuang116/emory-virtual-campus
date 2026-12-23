@@ -3,10 +3,10 @@
 //   node tools/characters/encode.mjs --bags               simplify bag and prop meshes (before fit_bags.py), encode their textures
 //   node tools/characters/encode.mjs [id …] [--jobs N]    people, then people.json from everything that exists (--manifest: people.json only)
 //   node tools/characters/encode.mjs --mesh [id …]        the fine meshes alone, when no picture has changed
-//   node tools/characters/encode.mjs --things             what lies beside people on the lawn (build_things.py)
+//   node tools/characters/encode.mjs --things             what lies beside people on the lawn (build_things.py), and the wheelchair (build_chair.py)
 //   … --try '[".near",null,"",1536,1024,512,1024,150,130,150]' --out <dir>   one version of these people somewhere else, to compare
-// The whole way, from nothing: fetch.py avatars, fetch.py anims → build_people.py → far.py → build_bags.py → encode.mjs --bags → fit_bags.py → encode.mjs → drape.mjs → through.mjs (both always after encode.mjs);
-// build_things.py → encode.mjs --things; build_anim.py (uses gait.py, poses.py, retarget.py); then, with the finished campus, links.mjs → build_life.py and treads.py; at last portraits.py and credits.py.
+// The whole way, from nothing: fetch.py avatars, fetch.py anims → build_people.py → far.py → build_bags.py → encode.mjs --bags → fit_bags.py → encode.mjs → drape.mjs → through.mjs → twins.mjs (all three always after encode.mjs, --mesh too);
+// build_things.py → build_chair.py → encode.mjs --things; build_anim.py (uses gait.py, poses.py, retarget.py); then, with the finished campus, links.mjs → build_life.py → wheels.mjs, and treads.py; at last portraits.py and credits.py.
 // Each person becomes a few gzipped containers, loaded as they come closer: p/<id>.far.bin.gz (levels 2 and 3, 256 px colour, about 50 KB), p/<id>.bin.gz (level 1, 512 px), and p/<id>.mesh.bin.gz
 // (levels 0 and 1, and what the face can do) with p/<id>.near.bin.gz (1k maps) for somebody who stands close and for the visitor's own figure.
 // Container: [u32 header length][JSON header][chunks]; chunks are meshopt vertex / index streams and KTX2 files.
@@ -250,9 +250,9 @@ async function bags() {
 
 /** What people have with them on the lawn: meshes with four levels of detail and one atlas (p/things.bin.gz). The bags among them show the pictures of the bags that are carried. */
 async function things() {
-  const D = join(WORK, 'bags/things'), tmp = join(WORK, 'tmp', 'things'), b = readPack(join(D, 'things.bin')), T = { rug_a: [1300, 420, 110, 2], rug_b: [1700, 520, 130, 2], book: [174, 60, 12, 0], books: [44, 24, 12, 0], laptop: [24, 24, 12, 0], bottle: [334, 110, 30, 0], cup: [210, 80, 20, 0], pack: [1900, 560, 150, 40], pack_flat: [1800, 520, 140, 36], satchel: [1000, 340, 100, 28] }; mkdirSync(tmp, { recursive: true }); mkdirSync(join(OUT, 'p'), { recursive: true });
+  const D = process.env.CH_THINGS ? resolve(process.env.CH_THINGS) : join(WORK, 'bags/things'), tmp = join(WORK, 'tmp', 'things'), b = readPack(join(D, 'things.bin')), T = { rug_a: [1300, 420, 110, 2], rug_b: [1700, 520, 130, 2], book: [174, 60, 12, 0], books: [44, 24, 12, 0], laptop: [24, 24, 12, 0], bottle: [334, 110, 30, 0], cup: [210, 80, 20, 0], pack: [1900, 560, 150, 40], pack_flat: [1800, 520, 140, 36], satchel: [1000, 340, 100, 28] }; mkdirSync(tmp, { recursive: true }); mkdirSync(join(OUT, 'p'), { recursive: true });
   for (const n of b.parts) {
-    const m = Object.fromEntries([...KEYS, 'opaque'].map((k) => [k, b[`${n}.${k}`]])), L = levels(m, T[n]);
+    const m = Object.fromEntries([...KEYS, 'opaque'].map((k) => [k, b[`${n}.${k}`]])), L = b[`${n}.lod0`] ? [0, 1, 2, 3].map((l) => [...b[`${n}.lod${l}`]]) : levels(m, T[n]);   // the wheelchair brings its own
     if (n.startsWith('rug')) { const at = (x, z) => { let best = 0, d = 1e9; for (let v = 0; v < m.pos.length / 3; v++) { const q = (m.pos[v * 3] - x) ** 2 + (m.pos[v * 3 + 2] - z) ** 2 + (m.pos[v * 3 + 1] < -0.005 ? 1 : 0); if (q < d) { d = q; best = v; } } return best; }, [a, c, d, e] = [[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]].map(([x, z]) => at(x, z)); L[3] = [a, d, c, a, e, d]; }   // far away a sheet between its four corners, with the folds in its normal map
     L.forEach((l, k) => { b[`${n}.lod${k}`] = l; }); console.log(n, L.map((l) => l.length / 3).join(' '));
   }

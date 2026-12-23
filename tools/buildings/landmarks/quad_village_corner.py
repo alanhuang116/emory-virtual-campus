@@ -141,6 +141,7 @@ def glass_room(b, w):
     f.put(Front(2.44, h, [(.06, .74, .95, h - .08), (.80, 1.48, .95, h - .08), (1.60, 2.36, 2.22, h - .05)], doors=[(1.54, 2.42, 2.17, 1, c, None)], fills=[(0, 1.52, 0, .87, WB, .10)], mat=BLK, depth=.12), u + 1.22, PATIO, use="lobby")
     n = 6; d = (s.L - .5) / n; s.put(Front(s.L - .4, h, [(.05 + d * k + .03, .05 + d * (k + 1) - .03, .95, h - .08) for k in range(n)], fills=[(0, s.L - .4, 0, .87, WB, .10)], mat=BLK, depth=.12), s.L / 2, PATIO, use="lobby")
     for g in (f, s): g.zone(BEAM, 0, BLK)
+    with s.on() as p: p.box(0, s.L, -.085, 0, -9.5, -8.80, WB, skip="B", lod=MID)          # plinth: the drawn ground stands 6 cm wide before this wall
     P = [np.array(q) for q in ((.09, 1.2), (-2.40, 1.2), (-7.72, 4.26))]; Q = [np.array(q) for q in ((.09, 3.9), (-1.80, 3.9), (-6.51, 6.66))]; z0, z1 = -6.60, -5.19
     b.poly([Y3(q, z0 - .02) for q in (F0, P[0], P[1], P[2], G1, H1)], BLK, lod=ALL)
     for i, m in ((0, 3), (1, 6)):
@@ -209,16 +210,37 @@ def garden(b):
     """Floor of the patio, the fence round it and the granite wall that holds the planting bed in front of it."""
     line = [(.10, .30), (.42, -6.35), (-1.9, -6.27), (-4.0, -6.08), (-5.1, -5.70), (-6.4, -4.90), (-7.6, -4.10), (-8.5, -3.38), (-8.9, -1.5), (-9.2, .2), (-9.36, 1.6), (-8.95, 3.0)]; top = [-9.30, -9.28, -9.12, -8.98, -8.90, -8.80, -8.70, -8.58, -8.50, -8.44, -8.40, -8.36]
     ring = [line[0]] + [F0, H1, G1, line[-1]] + line[1:-1][::-1]; ring = ring[::-1]; platform(b, ring, PATIO, CON); pave(b, ring, -9.9)
-    with b.lod(MID): b.garden_wall(line[1:], top[1:], "concrete_cast", thick=.16, base=-9.75, coping=.05, coping_mat="concrete_cast", over=.01)
-    q = np.array(line[1:]); d = np.gradient(q, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; n = np.c_[-d[:, 1], d[:, 0]]; n *= np.sign(((q - (-3, 0)) * n).sum(1))[:, None]; R = [np.c_[q + n * .07, np.array(top[1:]) - .07]] + [np.c_[q + n * o, [max(float(b.ground(*v)) + .03, -9.75) for v in q + n * o]] for o in (.55, 1.0)]
-    b.grid(np.stack(R, 1)[::1 if np.cross(R[1][1] - R[0][1], R[0][2] - R[0][1])[2] < 0 else -1], "mulch_pine", lod=FINE)                                                           # mulch behind the wall: the drawn ground stops a little beside it
-    # black iron fence: pickets under a flat rail, small pointed arches above it
-    fence = [(*q, z) for q, z in zip(line[1:], top[1:])][::-1]; iron(b, fence); iron(b, [(.42, -6.35, -9.40), (.19, -5.0, -9.40), (.02, -3.2, -9.38), (.0, -1.62, -9.37)], fine=True); iron(b, [(.02, -.40, -9.33), (.66, -1.25, -9.33)], fine=True)      # the gate stands open
     # granite walls with their rough light cap
     A = [(-.13, -7.35), (-.98, -9.80), (-2.35, -9.36), (-3.2, -9.0), (-4.1, -8.58), (-5.0, -8.25), (-6.0, -7.62), (-7.1, -6.97), (-7.75, -6.55), (-8.3, -6.0), (-8.75, -5.25), (-9.15, -4.3), (-9.6, -3.2), (-10.15, -1.6), (-10.7, .3)]; za = [-8.98, -9.02, -8.89, -8.84, -8.78, -8.71, -8.66, -8.62, -8.59, -8.54, -8.47, -8.37, -8.27, -8.20, -8.14]
+    # black iron fence: pickets under a flat rail, small pointed arches above it. Its last field, from the end that the pictures show to the corner of the house, is a guess
+    rim, foot = line[1:] + [(-8.02, 3.78)], top[1:] + [-8.34]; kerb = bed(b, rim, foot, A)
+    with b.lod(MID): b.garden_wall(rim, kerb, "concrete_cast", thick=.16, base=-9.75, coping=.05, coping_mat="concrete_cast", over=.01)
+    fence = [(*q, z) for q, z in zip(rim, foot)][::-1]; iron(b, fence); iron(b, [(.42, -6.35, -9.40), (.19, -5.0, -9.40), (.02, -3.2, -9.38), (.0, -1.62, -9.37)], fine=True); iron(b, [(.02, -.40, -9.33), (.66, -1.25, -9.33)], fine=True)      # the gate stands open
     B = [(-6.62, -9.24), (-7.3, -8.84), (-8.0, -8.42), (-8.8, -7.78), (-9.5, -7.02), (-10.2, -6.05), (-10.75, -5.2), (-11.15, -4.3), (-11.33, -3.3), (-11.38, -2.8)]; zb = [-8.72, -8.70, -8.66, -8.60, -8.53, -8.44, -8.35, -8.25, -8.16, -8.12]
     with b.lod(MID):
         for q, z in ((A, za), (B, zb)): b.garden_wall(q, z, GRA, thick=.36, coping=.11, coping_mat="granite", over=.045)
+
+
+def bed(b, rim, foot, wall):
+    """Mulch between the fence, the granite wall and the pavement: one even cover over the drawn ground, which stands up to 17 cm higher than the measured foot of the fence and falls into the pit of the
+    patio at three places. Returns the height of the kerb under the fence at the points of `rim`: 8 cm above the mulch, the fence itself stays where the pictures have it."""
+    from kit.mesh import earcut2
+    from scipy.spatial import Delaunay
+    from shapely.geometry import LineString, Point, Polygon
+    from _bridges import _drawn
+    G = _drawn(); g = lambda q: G.height(*b.campus(np.asarray(q, float).reshape(-1, 2)).T); f = LineString(rim); south = [(-10.2, .45), (-10.36, 1.6), (-10.05, 3.0), (-9.6, 3.9), (-9.35, 4.43)]; P = Polygon(rim + south[::-1] + wall[::-1]); o = LineString(south); side = LineString(wall)
+    def level(q):          # beds are drawn 5 cm above the measured ground; beside the fence the ground further out counts, because of the pit
+        e = f.interpolate(f.project(Point(q))); u = np.array(q) - (e.x, e.y); d = np.hypot(*u); n = u / d if d > .02 else None
+        if n is None or d < .6:
+            t = f.project(e); a, c = (np.array(f.interpolate(v).coords[0]) for v in (max(t - .2, 0), min(t + .2, f.length))); n = np.array([(a - c)[1], (c - a)[0]]) / np.hypot(*(c - a)); n = n if P.buffer(.01).contains(Point(e.x + n[0] * .3, e.y + n[1] * .3)) else -n
+        ring = [np.array(q) + .16 * np.array((np.cos(v), np.sin(v))) for v in np.arange(8) * np.pi / 4] + [np.array(q)] + ([np.array((e.x, e.y)) + n * v for v in (.45, .6, .75)] if d < .6 else [])
+        return max(float(max(g(ring))) + (.022 if o.distance(Point(q)) < .02 else .065), -8.33 if q[1] > 2.4 else -99)
+    ln = LineString(P.exterior.coords); m = int(ln.length / .45); B = [ln.interpolate(k / m, normalized=True).coords[0] for k in range(m)] + list(P.exterior.coords[:-1]); x0, y0, x1, y1 = P.bounds; C = P.buffer(-.3); I = [(x + .27 * (j % 2), y) for j, y in enumerate(np.arange(y0 + .2, y1, .47)) for x in np.arange(x0 + .2, x1, .54) if C.contains(Point(x + .27 * (j % 2), y))]
+    V = np.unique(np.round(B + I, 3), axis=0); T = Delaunay(V).simplices; T = np.array([t if np.cross(V[t[1]] - V[t[0]], V[t[2]] - V[t[0]]) > 0 else t[::-1] for t in T if P.buffer(.004).contains(Point(V[t].mean(0))) and Polygon(V[t]).area > 1e-4]); z = np.array([level(q) for q in V]); b.tris(np.c_[V, z], T, "mulch_pine", crease=60, uv=V, lod=FINE)
+    r = np.array(P.segmentize(2.2).exterior.coords[:-1]); r = r if P.exterior.is_ccw else r[::-1]; z = np.array([level(q) for q in r]); T = earcut2([r]); b.tris(np.c_[r, z], T, "mulch_pine", crease=60, uv=r, lod=(1,)); b.collide(np.c_[r, z], T)
+    for a, c in zip(south[:-1], south[1:]): b.poly([(*c, level(c) - .3), (*a, level(a) - .3), (*a, level(a)), (*c, level(c))], "mulch_pine", lod=FINE)          # its edge along the pavement
+    a, c = rim[0], wall[0]; b.poly([(*a, level(a) - .3), (*c, level(c) - .3), (*c, level(c)), (*a, level(a))], "mulch_pine", lod=FINE)
+    S = np.arange(0, f.length + .01, .1); h = np.array([level(f.interpolate(s).coords[0]) for s in S]); at = [f.project(Point(q)) for q in rim]; return [max(z0, float(h[(S > a - w) & (S < a + w)].max()) + .08) for a, z0, w in zip(at, foot, [1.2] * len(at))]
 
 
 def iron(b, path, fine=False):

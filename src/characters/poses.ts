@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BONE_COUNT, RowTexture, type AnimSet, type Gender } from './data.ts';
 import { Limbs, mul, rotate } from './limbs.ts';
 import { blend, Pose, sampleAt, Skeleton, turn } from './pose.ts';
+import type { Chair } from './chair.ts';
 
 /**
  * Where everybody's bones are.  A pose takes two or three microseconds to solve on the processor, and only the people one can see need one; those far away
@@ -12,7 +13,7 @@ import { blend, Pose, sampleAt, Skeleton, turn } from './pose.ts';
  * Rows below those of the people belong to things that lie about: three texels each, a turn, a place and a colour.
  */
 export const TINT_SLOTS = 7, BAG_SLOT = 6, FACE_TEXELS = 2;   // place, top, bottom, shoes, hair, accent, bag
-export const POSE_WIDTH = BONE_COUNT + TINT_SLOTS + FACE_TEXELS, THING_ROWS = 16, THING_TEXELS = 3;
+export const POSE_WIDTH = BONE_COUNT + TINT_SLOTS + FACE_TEXELS, THING_ROWS = 17, THING_TEXELS = 3;
 /** Numbers in a row: as floats, and where the colours and the face begin. */
 export const ROW_FLOATS = POSE_WIDTH * 4, FACE_OFFSET = (BONE_COUNT + TINT_SLOTS) * 4;
 /** Steps of a shift in a metre: eight thousand, so nothing may be more than four metres from its place. Steps of the size. */
@@ -83,6 +84,8 @@ export class Poses extends PoseTable {
     const nx = s[o + S.TILT_X], nz = s[o + S.TILT_Z]; if (nx !== 0 || nz !== 0) { const ny = Math.sqrt(1 - nx * nx - nz * nz), l = 1 / Math.sqrt(2 + 2 * ny), D = sk.D, P = sk.P; Q[0] = nz * l; Q[1] = 0; Q[2] = -nx * l; Q[3] = (1 + ny) * l; for (let b = 0; b < BONE_COUNT; b++) { mul(Q, 0, D, b * 4, D, b * 4); const k = b * 3; V[0] = P[k]; V[1] = P[k + 1]; V[2] = P[k + 2]; rotate(Q, 0, V, V); P[k] = V[0]; P[k + 1] = V[1]; P[k + 2] = V[2]; } }   // the shortest turn from upright to the slope
     pack(sk, this.shorts, row * ROW_FLOATS * 2);
   }
+  /** Somebody of this size takes a wheelchair: it learns how far their arms reach on its rims. */
+  fit(c: Chair, g: Gender, size: number): void { const t = this.tools, k = this.anim.clip(g, 'sit'); c.fit(g === 'f' ? t.lf : t.lm, sampleAt(this.anim, k.start + 0.5 * (k.frames - 1), t.a), size); }
   /** The matrix that carries one bone's rest-pose points into the world, from the pose that was solved last. */
   private bone(row: number, bone: number): THREE.Matrix4 {
     const o = row * ROW_FLOATS, s = this.shorts, i = (o + bone * 4) * 2, k = o + BONE_COUNT * 4, d = this.nums, w = this.bits[k + 3], size = (w >>> 16) / SIZE; this.m.compose(this.v.set(s[i + 4] / SHIFT, s[i + 5] / SHIFT, s[i + 6] / SHIFT), this.q.set(s[i], s[i + 1], s[i + 2], s[i + 3]).normalize(), this.one);

@@ -28,7 +28,7 @@ const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(
 
 export class VegetationSystem implements GameSystem {
   readonly name = 'vegetation';
-  private ctx!: GameContext; private kit!: Kit; field!: PlantField; turf?: Turf; fallen?: FallenMap; litter?: Litter; clumps?: Clumps; wild?: Undergrowth; private later!: Late; private posts: number[] = []; private crowns: number[] = []; private focus = new THREE.Vector3(); private pictures = 0; private work: Generator<void> | null = null; private furnished = false; private fine = false; private rings: Promise<void> | null = null; private arrived!: () => void;
+  private ctx!: GameContext; private kit!: Kit; field!: PlantField; turf?: Turf; fallen?: FallenMap; litter?: Litter; clumps?: Clumps; wild?: Undergrowth; private later!: Late; private posts: number[] = []; private crowns: number[] = []; private focus = new THREE.Vector3(); private pictures = 0; private work: Generator<void> | null = null; private furnished = false; /** size of the pictures of leaves and bark that has been asked for: 0 half, 1 whole, 2 finer leaves */ private fine = 0; private finer: Promise<void> = Promise.resolve(); private rings: Promise<void> | null = null; private arrived!: () => void;
   /** Done when everything stands there that is fetched after the start, for tests. */
   readonly late = new Promise<void>((done) => { this.arrived = done; });
   /** `trees: false` starts without the campus trees (test pages plant their own). */
@@ -58,7 +58,10 @@ export class VegetationSystem implements GameSystem {
   }
   /** The small pictures of a phone get along with half the pictures of distant trees. */
   private sharpen(): void { void this.field.impostors.refine(this.ctx.quality.tier === 'mini'); }
-  private async refine(): Promise<void> { if (!this.furnished) return; this.sharpen(); if (this.fine || this.ctx.quality.textureScale < 1) return; this.fine = true; await refine(this.kit, this.ctx.assets, this.ctx.renderer); }
+  private async refine(): Promise<void> {
+    if (!this.furnished) return; this.sharpen(); const { quality: q, assets, renderer } = this.ctx, want = q.textureScale < 1 ? 0 : q.tier === 'high' || q.tier === 'ultra' ? 2 : 1;
+    while (this.fine < want) { const fine = ++this.fine > 1; this.finer = this.finer.then(() => refine(this.kit, assets, renderer, fine)); } await this.finer;
+  }
   /** The dark ground at the feet of the trunks, then the beds of the campus as tools/vegetation/shrubs.py planted them: block by block, the nearest first. One step takes a small part of a millisecond. */
   private *plant(b: ArrayBuffer | null, done: () => void): Generator<void> {
     const { clumps, field } = this; clumps?.trunks(this.trunks()); yield;

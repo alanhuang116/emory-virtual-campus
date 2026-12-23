@@ -26,23 +26,39 @@ def build():
     def P(t, o, dz=0.0, up=0.0): s = np.asarray(t, float) + K * np.asarray(o, float); return np.stack(np.broadcast_arrays(s, o, zr(s, o) + dz + up * UP(s)), -1).astype(float)
     g = lambda t, o: np.asarray(b.ground(np.asarray(t, float) + K * np.asarray(o, float), np.asarray(o, float)))
 
-    # ------------------------------------------------------------ paving: rows across the bridge, from 0.7 m before the first joint to 0.7 m behind the last
+    # ------------------------------------------------------------ paving: rows across the bridge, from 2.5 m before the first joint to 2.6 m behind the last: the drawn asphalt begins only there, askew, with a wedge of grass before it
     J = (T0, *BENT, T1); cut = [v for j in J for v in (j - .03, j + .03)]
     ST = {0: sorted([-.9, -.55, .1, .35, .6, .85, 1.25, 1.7, 3, 5.4, 10.5, 13, 15, 17, 19.5, 24.5, 27, 28.5, 29, 29.3, 29.55, 29.8, 30, 30.4, 30.62, 30.9, *cut]), 1: sorted([-.9, .4, 1.2, 3, 15, 27, 29, 29.7, 30.5, 30.9, *cut]), 2: [-.9, T0, 1, 15, 29.2, T1, 30.9]}
+    TA, TE = -2.75, 32.9; ROADS = {l: a + ST[l] + c for l, a, c in ((0, [TA, -2.3, -1.85, -1.4], [31.35, 31.85, 32.4, TE]), (1, [TA, -1.8], [31.9, TE]), (2, [TA], [TE]))}
     Y, V, R = ("cloth_gold", 128), ("paint_white", 90), (ROAD, None)
     TAIL = {0: [31.2, 31.9, 32.4], 1: [32.4], 2: [32.4]}       # the walks go on over the corner of the bank behind the north joint, where the ground dips
     WALKS = {l: [v for v in ST[l] if v < 30.9] + TAIL[l] for l in ALL}
     lanes = [(EK, -.185, *R, 0, 0), (-.185, -.075, *Y, 0, 0), (-.075, .075, *R, 0, 0), (.075, .185, *Y, 0, 0), (.185, 3.945, *R, 0, 0), (3.945, 4.055, *V, 0, 0), (4.055, WK, *R, 0, 0)]
     edge0 = [(E0, E1, KERB, 128, .10, 1), (E1, EK - .15, WALK, None, 0, 1), (EK - .15, EK, KERB, 140, 0, 1)]; edge1 = [(WK, WK + .15, KERB, 140, 0, 1), (WK + .15, W1, WALK, None, 0, 1), (W1, W0, KERB, 128, .10, 1)]
-    bands = [*edge0, (EK, WK, *R, 0, 0), *edge1]
+    GUT = -6.65; lanes = [(EK, GUT, *R, 0, 0), (GUT, -.185, *R, 0, 0), *lanes[1:]]; bands = [*edge0, (EK, GUT, *R, 0, 0), (GUT, WK, *R, 0, 0), *edge1]; ROW = {0: lanes, 1: lanes, 2: bands[3:5]}      # the gutter apart: at the north end the drawn ground rises 11 cm along the kerb
+    def height(l):
+        """The road near both ends: rows (their t) with (o, z) of the points, evenly above the drawn ground, at the outermost row flush with it."""
+        c = np.unique(np.round(np.concatenate([np.linspace(o0, o1, (max(1, int(round(o1 - o0))) if l == 0 else 1) + 1) for o0, o1, *_ in ROW[l]] + [[EK + .35] if l == 0 else [], [8.35, 8.85, 9.35] if l == 0 else [9.35]]), 6)); r = {}
+        for t in ([v for v in ROADS[l] if v <= T0 + 1.6], [v for v in ROADS[l] if v >= T1 - 1.6]):
+            t = np.array(t); G = np.stack([P(t, np.full(len(t), o)) for o in c], 1); rim = np.isin(t, (TA, TE)); z = np.where(rim[:, None], b.high(G[..., 0], G[..., 1], .06) + .004, np.maximum(G[..., 2], b.high(G[..., 0], G[..., 1]) + .012)); w = np.linspace(0, 1, 7); u, v = [a.ravel() for a in np.meshgrid(w, w, indexing="ij")]; B = np.stack([1 - np.maximum(u, v), np.maximum(v - u, 0), np.maximum(u - v, 0), np.minimum(u, v)])
+            Q = np.einsum("kq,kijx->ijqx", B, np.stack([G[:-1, :-1], G[:-1, 1:], G[1:, :-1], G[1:, 1:]])[..., :2]); g = np.asarray(b.ground(Q[..., 0], Q[..., 1])); e = np.where(rim[:-1][:, None, None], 1 - u, 0) + np.where(rim[1:][:, None, None], u, 0); g = g + .009 - .008 * np.broadcast_to(e, g.shape)
+            for _ in range(40):
+                d = g - np.einsum("kq,kij->ijq", B, np.stack([z[:-1, :-1], z[:-1, 1:], z[1:, :-1], z[1:, 1:]])); m = np.maximum(d.max(2), 0)
+                if m.max() < 5e-4: break
+                a = np.zeros_like(z); [np.maximum.at(a, (slice(i, i + m.shape[0]), slice(j, j + m.shape[1])), m) for i in (0, 1) for j in (0, 1)]; z = z + a * np.where(rim[:, None], .35, .8)
+            r.update({float(a): (c, q) for a, q in zip(t, z)})
+        return r
+    NEAR = {l: height(l) for l in ALL}; near = NEAR[0]
     def sheet(t, o0, o1, dz, up, n):
         t = np.asarray(t, float); G = np.stack([P(t, np.full(len(t), o), dz * LIFT(t) if dz > .05 else dz, up) for o in np.linspace(o0, o1, n + 1)], 1)
         for i in range(len(t)):                                # near the joints and beyond them the paving stays above the ground, the last row dives into it
-            if not T0 + 1.6 < t[i] < T1 - 1.6: gg = np.asarray(b.ground(G[i, :, 0], G[i, :, 1])); G[i, :, 2] = gg - .04 if t[i] in (-.9, 30.9, 32.4) else np.maximum(G[i, :, 2], b.high(G[i, :, 0], G[i, :, 1]) + .014)
+            if not up and t[i] in near: c, z = near[t[i]]; G[i, :, 2] = np.interp(np.linspace(o0, o1, n + 1), c, z) + dz
+            elif not T0 + 1.6 < t[i] < T1 - 1.6: gg = np.asarray(b.ground(G[i, :, 0], G[i, :, 1])); G[i, :, 2] = gg - .04 if up and t[i] in (-.9, 32.4) else np.maximum(G[i, :, 2], b.high(G[i, :, 0], G[i, :, 1]) + .014)
         return G
     for l in ALL:
+        near = NEAR[l]
         for o0, o1, mat, tint, dz, up in ([*edge0, *lanes, *edge1] if l < 2 else bands):
-            t = WALKS[l] if up else ST[l]; k = [i for i in range(len(t) - 1) if l < 2 and t[i] in cut[::2]]; runs = [q for a, c in zip([0] + [i + 1 for i in k], k + [len(t) - 1]) for q in ([(a, c, 0)] if c > a else [])] + [(i, i + 1, 1) for i in k]
+            t = WALKS[l] if up else ROADS[l]; k = [i for i in range(len(t) - 1) if l < 2 and t[i] in cut[::2]]; runs = [q for a, c in zip([0] + [i + 1 for i in k], k + [len(t) - 1]) for q in ([(a, c, 0)] if c > a else [])] + [(i, i + 1, 1) for i in k]
             for a, c, joint in runs:
                 G = sheet(t[a:c + 1], o0, o1, dz, up, max(1, int(round(o1 - o0))) if l == 0 else 1); kw = {}
                 # the kit has no yellow paint: its yellow cloth, with the texture held still where the cloth has no fold
@@ -56,10 +72,18 @@ def build():
         for o, left in ((E0, 0), (W0, 1)):                       # the outer edges of the walks before the first and behind the last joint go down into the bank
             for t in ([v for v in WALKS[l] if v < T0], [v for v in WALKS[l] if v > T1]):
                 e = sheet(t, o, o + 1e-3, .10, 1, 1)[:, 0]; gr = np.min([b.ground(e[:, 0] + u, e[:, 1] + w) for u in (-.15, 0, .15) for w in (-.15, 0, .15)], 0); f = np.c_[e[:, :2], np.minimum(e[:, 2] - .02, gr - .25)]; b.grid(np.stack([f, e], 1), CONC, flip=bool(left), tint=116, lod=(l,))
+    for l in ALL:
+        near = NEAR[l]
+        for t, flip in ((TA, False), (TE, True)): e = np.concatenate([sheet([t], o0, o1, 0, 0, max(1, int(round(o1 - o0))))[0][(1 if i else 0):] for i, (o0, o1, *_) in enumerate(ROW[l])]); b.grid(np.stack([e - [0, 0, .12], e], 1), ROAD, flip=not flip, lod=(l,))     # its end face
+        q = sheet([v for v in ROADS[l] if v < (-.5 if l == 0 else -.8)], WK, 9.35, 0, 0, 3 if l == 0 else 1); b.grid(q, ROAD, lod=(l,)); b.grid(np.stack([q[:, -1] - [0, 0, .12], q[:, -1]], 1), ROAD, flip=True, lod=(l,)); b.grid(np.stack([q[0] - [0, 0, .12], q[0]], 1), ROAD, lod=(l,))        # and before the end of the west walk
     for (o0, o1, mat, tint, dz, up) in bands:                  # floor to walk on
-        if o1 - o0 < .5: continue
-        t = np.array([-.9, -.2, 4, 9, 15, 21, 27, 30.2, 32.4 if up else 30.9]); a, c = (E0, EK) if o0 == E1 else (WK, W0) if o1 == W1 else (o0, o1); G = np.stack([P(t, a, -.012, up), P(t, c, -.012, up)], 1)
+        if o1 - o0 < .5 or not up: continue
+        t = np.array([-.9, -.2, 4, 9, 15, 21, 27, 30.2, 32.4]); a, c = (E0, EK) if o0 == E1 else (WK, W0) if o1 == W1 else (o0, o1); G = np.stack([P(t, a, -.012, up), P(t, c, -.012, up)], 1)
         for i in range(len(t) - 1): b.collide([G[i, 0], G[i + 1, 0], G[i + 1, 1], G[i, 1]], [[0, 1, 2], [0, 2, 3]])
+    near = NEAR[0]; c = np.array([EK, GUT, 0, WK]); rows = [TA, -1.85, -.9, -.55, 4, 9, 15, 21, 27, 30.62, 31.35, 31.85, TE]; F = [np.c_[P(np.full(4, t), c)[:, :2], np.interp(c, *near[t]) if t in near else P(np.full(4, t), c)[:, 2]] - [0, 0, .014] for t in rows]
+    F = np.array(F); e = np.array([WK, 9.35]); K_ = np.array([np.c_[P(np.full(2, t), e)[:, :2], np.interp(e, *near[t])] - [0, 0, .014] for t in rows[:3]])
+    for A in (F, K_): n, m = A.shape[:2]; i = np.arange(n * m).reshape(n, m); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); b.collide(A.reshape(-1, 3), np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]))
+    near = NEAR[0]
     for u in (3.0, 12.0, 24.5): b.grid(sheet([u, u + 1.5, u + 3.0], -3.805, -3.695, .008, 0, 1), "paint_white", tint=90, lod=FINE)    # lane line of the northbound lanes
 
     # ------------------------------------------------------------ slab: edges, ceiling, beams

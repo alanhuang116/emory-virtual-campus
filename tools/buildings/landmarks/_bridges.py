@@ -256,3 +256,121 @@ def bracket(b, x, y0, y1, zt, h, mat, w=.26, lod=FINE):
     s = np.sign(y1 - y0); r = [(y0, zt), (y0, zt - h), (y1 - s * .22, zt - .16), (y1 - s * .16, zt - .24), (y1 - s * .06, zt - .16), (y1 - s * .06, zt)]
     b.solid(prism_x(r, x - w / 2, x + w / 2), mat, crease=20, lod=lod)
 
+
+# ---------------------------------------------------------------------------------------------- paving that meets the drawn ground
+import shapely
+
+
+class Skin:
+    """Paving that carries a floor on to the drawn ground (the class Apron of centre_asbury_bridge.py for the other bridges): V outline in plan, counter-clockwise; one word per side: deck (height given by z(point)),
+    rim (flush with the drawn ground), lawn and wall (over the ground, never lower than floor[word]), side (free). Between them the surface is as even as a stretched skin and stays above the drawn ground.
+    draw: parts of (material, tone, polygon or None); uv: texture coordinates for (material, points), None = metres in plan."""
+    def __init__(s, b, V, sides, z, step, like=None, floor=None):
+        """like: the fine skin that a coarser one follows."""
+        s.b, s.V, s.sides, s.step, s.like, s.floor = b, np.array(V, float), sides.split(), step, like, floor or {}; from shapely.geometry import Polygon; s.poly = Polygon(s.V); n = len(V); s.more = []; s.cut = []
+        for i in range(n): L = np.hypot(*(s.V[(i + 1) % n] - s.V[i])); m = max(1, int(np.ceil(L / (step if s.sides[i] in ("rim", "lawn", "wall") else step * 1.25) - .01))); s.cut.append(list(np.arange(m) / m))
+        for s.rounds in range(30):                             # finer where a straight piece stands more than 9 mm over the ground at the seam, or where the ground comes too near inside
+            s.net(); s.high() if like else s.skin(z); again = False
+            if not like:
+                for w, i, j, t, g in s.seam:
+                    if w == "rim" and (s.h[i] * (1 - t) + s.h[j] * t - g).max() > .009 and np.hypot(*(s.P[j] - s.P[i])) > .3: k = s.S[i][1]; c = s.cut[k]; u = c.index(s.par[i]); c.insert(u + 1, (c[u] + (c[u + 1] if u + 1 < len(c) else 1)) / 2); again = True
+            q, v = s.worst
+            if v > (.0012 if not like else .003) and len(s.more) < 14 and np.hypot(*(s.P - q).T).min() > .12: s.more.append(q); again = True
+            if not again: break
+
+    def net(s):
+        """Points along the sides and in between, and the triangles that fill the outline."""
+        from scipy.spatial import Delaunay
+        V, step, n = s.V, s.step, len(s.V); P, S, s.par = [], [], []
+        for i in range(n): p, q = V[i], V[(i + 1) % n]; P += [p + (q - p) * k for k in s.cut[i]]; S += [[(i - 1) % n if k == 0 else i, i] for k in s.cut[i]]; s.par += s.cut[i]
+        s.nb, s.S = len(P), S; x0, y0, x1, y1 = s.poly.bounds; h = step * .87; G = np.array([(x + step * .5 * (k % 2), y) for k, y in enumerate(np.arange(y0, y1 + h, h)) for x in np.arange(x0 - step, x1 + step, step)]); G = G[shapely.contains_xy(s.poly.buffer(-.42 * step), G[:, 0], G[:, 1])]
+        if s.more: M = np.array(s.more); G = np.vstack([G[np.array([np.hypot(*(M - g).T).min() > .3 * step for g in G], bool)], M])
+        s.P = P = np.vstack([P, G]); T = Delaunay(P).simplices; A = lambda T: .5 * np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); a = A(T); T[a < 0] = T[a < 0][:, ::-1]; c = P[T].mean(1); s.T = T = T[(np.abs(a) > 1e-6) & shapely.contains_xy(s.poly, c[:, 0], c[:, 1])]
+        assert abs(A(T).sum() - s.poly.area) < 1e-6, ("the triangles do not fill the outline", A(T).sum(), s.poly.area)
+        K = 9; s.B = B = np.array([(i, j, K - i - j) for i in range(K + 1) for j in range(K + 1 - i)], float) / K; s.Q = Q = np.einsum("kv,tvx->tkx", B, P[T]); g = s.b.ground(Q[..., 0].ravel(), Q[..., 1].ravel()).reshape(Q.shape[:2])
+        edge = shapely.union_all([shapely.LineString([V[i], V[(i + 1) % n]]) for i in range(n) if s.sides[i] in ("rim", "lawn", "wall")]); s.g = g + (.001 + .007 * np.clip(shapely.distance(shapely.points(Q), edge) / .35, 0, 1) if s.like is None else .004 * np.clip(shapely.distance(shapely.points(Q), edge) / .35, 0, 1))
+
+    def high(s): s.h = s.like.z(s.P); s.done()
+
+    def done(s):
+        P, T, N = s.P, s.T, len(s.P); need = s.g - np.einsum("kv,tv->tk", s.B, s.h[T]); t, k = np.unravel_index(need.argmax(), need.shape); s.worst = s.Q[t, k].copy(), float(need[t, k]); X = np.dstack([P[T], s.h[T][..., None]]); c = np.cross(X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]); s.n = np.zeros((N, 3)); [np.add.at(s.n, T[:, k], c) for k in range(3)]; s.n /= np.linalg.norm(s.n, axis=1)[:, None]
+
+    def skin(s, z):
+        P, T, N, B = s.P, s.T, len(s.P), s.B; fix = np.full(N, np.nan)
+        for i in range(s.nb):
+            if any(s.sides[k] == "deck" for k in s.S[i]): fix[i] = z(P[i])
+        s.fit(fix, z); W = np.zeros((N, N)); free = np.isnan(s.h); act = np.zeros(N, bool); h = s.h.copy(); low = np.full(N, -np.inf)
+        for t in T:
+            for k in range(3): i, j, o = t[k], t[(k + 1) % 3], t[(k + 2) % 3]; u, v = P[i] - P[o], P[j] - P[o]; w = max(.02, (u @ v) / abs(np.cross(u, v))); W[i, j] += w; W[j, i] += w
+        W = np.diag(W.sum(1)) - W
+        for it in range(40):
+            f = np.flatnonzero(free & ~act); r = np.flatnonzero(~(free & ~act)); h[r] = np.where(act[r], low[r], h[r]); h[f] = np.linalg.solve(W[np.ix_(f, f)], -W[np.ix_(f, r)] @ h[r]) if len(f) else []; up = 0
+            need = s.g - np.einsum("kv,tv->tk", B, h[T]); m = need.max(1)
+            for t in np.flatnonzero(m > 3e-4):
+                k = need[t].argmax(); v = [i for i in range(3) if free[T[t, i]] and B[k, i] > .15]
+                if v: w = B[k][v]; v_ = T[t][v]; low[v_] = np.maximum(low[v_], h[v_] + m[t] * np.minimum(1.6, w / (w * w).sum())); act[v_] = True; up += 1
+            if not up: break
+        s.h = h; s.done()
+
+    def fit(s, fix, z):
+        """Heights along the outer sides: on the ground, at most as far above it as the straight pieces between two points need."""
+        from scipy.optimize import linprog
+        P, nb = s.P, s.nb; s.h = fix; c = [i for i in range(nb) if any(s.sides[k] in ("rim", "lawn", "wall") for k in s.S[i]) and np.isnan(fix[i])]; at = {i: k for k, i in enumerate(c)}; A, u, m = [], [], len(c); s.seam = []
+        for i in range(nb):
+            j = (i + 1) % nb; k = s.S[i][1]; w = s.sides[k]
+            if w not in ("rim", "lawn", "wall"): continue
+            d = P[j] - P[i]; L = np.hypot(*d); o = np.array([d[1], -d[0]]) / L; t = np.linspace(0, 1, int(L / .03) + 2); q = P[i] + d * t[:, None]; g = np.max([s.b.ground(*(q + o * v).T) for v in ((0, .04) if w != "wall" else (0, -.12, -.18, -.25))], 0); s.seam.append((w, i, j, t, g))
+            for t_, g_ in zip(t, g):
+                r = np.zeros(m + 1); e = 0.0
+                for v, x in ((i, 1 - t_), (j, t_)):
+                    if v in at: r[at[v]] += x
+                    else: e += fix[v] * x
+                A.append(-r); u.append(e - g_ - .002)
+                if w == "rim": r = r.copy(); r[m] = -1; A.append(r); u.append(g_ - e)
+        level = [max([s.floor.get(s.sides[k], -99.) for k in s.S[i]]) for i in c]; res = linprog(np.r_[np.full(m, 2e-3), 1], A_ub=np.array(A), b_ub=np.array(u), bounds=[(v, None) for v in level] + [(0, None)]); assert res.success, res.message
+        for i, v in zip(c, res.x): s.h[i] = v
+        s.gap = float(res.x[m])
+
+    def find(s, P):
+        P = np.asarray(P, float); q = P.reshape(-1, P.shape[-1])[:, :2]; T = s.P[s.T]; u, v = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]; d = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]; w = q[:, None] - T[:, 0]; a = (w[..., 0] * v[:, 1] - w[..., 1] * v[:, 0]) / d; c = (u[:, 0] * w[..., 1] - u[:, 1] * w[..., 0]) / d
+        i = np.maximum(np.maximum(-a, -c), a + c - 1).argmin(1); j = np.arange(len(i)); return i, np.stack([1 - a[j, i] - c[j, i], a[j, i], c[j, i]], 1)
+
+    def z(s, P): i, w = s.find(P); return (s.h[s.T[i]] * w).sum(1).reshape(np.shape(P)[:-1])
+
+    def draw(s, parts, lod, uv=None):
+        """parts: (material, tone, polygon in plan). Every triangle is cut along their borders; all pieces share the even shading of the skin."""
+        tri = shapely.polygons(s.P[s.T])
+        for m, tone, area in parts:
+            area = s.poly if area is None else area
+            V, N, I, n = [], [], [], 0; hit = np.flatnonzero(shapely.intersects(tri, area)); cut = shapely.intersection(tri[hit], area)
+            for t, c in zip(hit, cut):
+                for q in (c.geoms if hasattr(c, "geoms") else [c]):
+                    if q.geom_type != "Polygon" or q.area < 1e-5: continue
+                    p = np.array(shapely.geometry.polygon.orient(q).exterior.coords[:-1]); X = s.P[s.T[t]]; M = np.linalg.solve(np.vstack([X.T, np.ones(3)]), np.vstack([p.T, np.ones(len(p))])).T; f = earcut2([p]); V.append(np.c_[p, M @ s.h[s.T[t]]]); N.append(M @ s.n[s.T[t]]); I.append(np.asarray(f) + n); n += len(p)
+            if n: V = np.vstack(V); s.b.emit(V, np.vstack(I), np.vstack(N), V[:, :2] if uv is None else uv(m, V), m, tone, lod=lod)
+
+    def chain(s, *kinds):
+        """The points along the outer sides, in order, with their heights."""
+        k = [i for i in range(s.nb) if s.sides[s.S[i][1]] in kinds]; a = next(i for i in k if (i - 1) % s.nb not in k); r = [a]
+        while r[-1] in k: r.append((r[-1] + 1) % s.nb)
+        return np.c_[s.P[r], s.h[r]]
+
+    def collide(s, dz=-.014):
+        """The floor to walk on, in under the deck by 5 cm."""
+        C = np.c_[s.P, s.h + dz]; V = s.V
+        for k in range(s.nb):
+            for i in set(s.S[k]):
+                if s.sides[i] == "deck": d = V[(i + 1) % len(V)] - V[i]; d = d / np.hypot(*d); C[k, :2] += np.array([d[1], -d[0]]) * .05
+        s.b.collide(C, s.T)
+
+    def edge(s, mat, *kinds, tint=None, lod=FINE, depth=.12):
+        """The upright face under the outer sides, down into the ground."""
+        E = s.chain(*kinds); g = np.min([s.b.ground(E[:, 0] + u, E[:, 1] + v) for u in (-.15, 0, .15) for v in (-.15, 0, .15)], 0); s.b.grid(np.stack([np.c_[E[:, :2], np.minimum(E[:, 2] - depth, g - .1)], E], 1), mat, tint=tint, lod=lod)
+
+
+def lay(b, V, sides, z, step, **kw):
+    """A Skin with this distance between its points, or the nearest one whose triangles fill the outline: whether they do depends on the heights of the ground."""
+    for f in (1, .93, 1.07, .86, 1.15, .8, .7):
+        try: return Skin(b, V, sides, z, step * f, **kw)
+        except AssertionError as e: why = e
+    raise why

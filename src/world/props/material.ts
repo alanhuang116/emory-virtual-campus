@@ -151,7 +151,7 @@ const FRAG_COLOR = /* glsl */ `
 	vec2 prT = ( abs( prUx ) + abs( prUy ) ) * vec2( 164.0, 82.0 ); // change of the distance field from pixel to pixel, had it no letters: where they are smaller than a pixel they turn grey instead of flickering
 	float prSd = texture( uPropSigns, vPrU.zw ).r, prFw = clamp( max( fwidth( prSd ), max( prT.x, prT.y ) ), 0.004, 1.0 ), prInk = mix( clamp( ( prSd - 0.5 + min( prFw * 0.3, 0.07 ) ) / prFw + 0.5, 0.0, 1.0 ), prSd * sqrt( prSd ), smoothstep( 0.25, 0.75, prFw ) ) * float( ( prF >> 1u ) & 1u ); // from afar: the share of ink that belongs to a mean distance (fitted to the atlas)
 	#endif
-	diffuseColor.rgb = mix( vPrA.rgb, vPrC.rgb, prInk ) * prD.r * 2.0; diffuseColor.a = 1.0;
+	diffuseColor.rgb = clamp( mix( vPrA.rgb, vPrC.rgb, prInk ), 0.0, 1.0 ) * prD.r * 2.0; diffuseColor.a = 1.0;
 	#ifndef PROP_SKIN
 	if ( ( prF & 4u ) != 0u ) diffuseColor.rgb *= 0.62 + 0.38 * smoothstep( 0.15, 0.95, 1.0 - abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) ) ); // prismatic glass: greyer where one looks through it
 	#endif
@@ -198,7 +198,7 @@ const FRAG_AO = /* glsl */ `
 	#if defined( PROP_CLOTH ) && NUM_DIR_LIGHTS > 0
 	reflectedLight.directDiffuse += uEmSunColor * ( emSun * prBack * 0.36 * RECIPROCAL_PI ) * diffuseColor.rgb;
 	#endif
-	{ float o = vPrB.w; reflectedLight.indirectDiffuse *= o; float d = saturate( dot( normal, normalize( vViewPosition ) ) ); reflectedLight.indirectSpecular *= saturate( pow( d + o, exp2( - 16.0 * roughnessFactor - 1.0 ) ) - 1.0 + o ); reflectedLight.directSpecular *= smoothstep( 0.0, 0.35, o ); }
+	{ float o = clamp( vPrB.w, 0.0, 1.0 ); reflectedLight.indirectDiffuse *= o; float d = saturate( dot( normal, normalize( vViewPosition ) ) ); reflectedLight.indirectSpecular *= saturate( pow( d + o, exp2( - 16.0 * roughnessFactor - 1.0 ) ) - 1.0 + o ); reflectedLight.directSpecular *= smoothstep( 0.0, 0.35, o ); }
 `;
 
 /** The pool of light in front of a car at night, added to the road without a light source (tools/props/build_lib.py beam_quad): the last word about its pixels, for a way out in the middle costs the compiler a second copy of all that follows. */

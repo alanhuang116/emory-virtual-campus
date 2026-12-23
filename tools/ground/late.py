@@ -55,6 +55,10 @@ def main():
     gate = [("asphalt", Polygon(q["poly"]).buffer(0), q["what"]) for q in wishes.terrain()["paving"] if q["file"] == "gate_terrain.json" and q.get("mat") == "asphalt"]
     gate += [("brick", Polygon(q["poly"]).buffer(0), q["what"]) for q in wishes.terrain()["paving"] if q["file"] == "few_terrain.json" and q.get("mat") == "brick"]
     for m, g, what in [*EDITS, *gate]: put(m, g.difference(B) if m != "asphalt" else g, what)
+    for q in json.load(open(os.path.join(ROOT, "tools", "ground", "places.json"), encoding="utf8"))["places"]:  # single places; the edge of the street stays
+        g = Polygon(q["poly"]).buffer(0)
+        if q.get("open"): B = F["buildings"] = clean(B.difference(g))
+        put(q["mat"], clean(g.difference(B)), q["what"], keep=True)
     g = Polygon([(368.3, 114.0), (369.0, 117.3), (373, 118.9), (380, 120.8), (386.5, 122.2), (396.8, 123.0), (397, 119.5), (388.9, 119.2), (380.9, 110.6), (381, 110.1), (370.9, 110.0), (368.3, 111.5)]).difference(unary_union([road, B])).buffer(0); put("concrete", g, "Clifton Tower, paving under the overhang and the skyway")
     # ---- slivers: beds under .6 m2 or narrower than 25 cm, gaps of lawn in the paving narrower than 35 cm, stripes of one paving in another become what lies round them
     n = {}; todo = {m: [] for m in (*PAVED, "asphalt", None)}; [shapely.prepare(P[m]) for m in (*PAVED, "asphalt")]

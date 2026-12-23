@@ -4,6 +4,7 @@ import { group, groupKey } from './content.ts';
 import { h } from './dom.ts';
 import { getLang, heading, pick, t } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
+import { press } from './press.ts';
 
 /** Telephone numbers stay on one line, and a phone can dial them. */
 const phones = (text: string): (HTMLElement | string)[] => text.split(/\b(\d{3}-\d{3}-\d{4})\b/).map((x, i) => (i % 2 ? h('a', { class: 'plain tel', href: `tel:+1${x.replace(/-/g, '')}` }, x) : x));
@@ -51,8 +52,9 @@ export function placeSheet(app: App, p: Place, onMap: boolean, close: () => void
   const title = h('h2', { id: 'sheet-title', tabindex: '-1' }, heading(p.name)), strip = h('div', { class: 'sh-strip bar', 'aria-hidden': 'true' }, h('span', null, heading(p.name))), scroll = h('div', { class: 'sh-scroll', tabindex: '-1' },
     h('header', { class: 'sh-head bar' }, category(p), title, englishName(p)),
     h('div', { class: 'sh-body' }, pick(p.summary) ? h('p', { class: 'lede' }, pick(p.summary)) : null, h('div', { class: 'prose' }, prose(pick(p.about))), entry(p), facts, tip, p.link ? h('p', { class: 'official' }, outLink(t('place.official'), p.link)) : null, sourceList(p.sources)));
+  const cross = h('button', { type: 'button', class: 'x sh-x', 'aria-label': t('close') }, icon('close')); press(cross, { tap: close }); // the sheet may still be sliding in: then the finger is on the cross when it comes down, but not when it goes up, and no click would come of it
   const sheet = h('article', { class: `sheet${onMap ? ' on-map' : ''}`, role: 'dialog', 'aria-labelledby': 'sheet-title' },
-    h('button', { type: 'button', class: 'x sh-x', 'aria-label': t('close'), onclick: close }, icon('close')), strip, scroll,
+    cross, strip, scroll,
     h('footer', { class: 'sh-foot' }, btn('btn main', 'flag', t('map.guide'), () => app.guideTo(spot())), onMap ? btn('btn', 'teleport', t('map.go'), () => app.goTo(spot())) : btn('btn', 'map', t('place.show'), () => app.openPage('map', p.id))));
   new IntersectionObserver((es) => { const e = es[es.length - 1]; /* the first may date from before the sheet had a place */ sheet.classList.toggle('past', !e.isIntersecting && e.boundingClientRect.height > 0 && e.boundingClientRect.bottom < e.rootBounds!.top + 60); }, { root: scroll, rootMargin: '-8px 0px 0px' }).observe(title); return sheet;
 }

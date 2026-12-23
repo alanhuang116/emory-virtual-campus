@@ -1,12 +1,12 @@
 import type * as THREE from 'three';
 import type { GameContext } from '../core/types.ts';
 import type { Agent, Seat, Sim } from './npc.ts';
-import { CELL, type WalkGraph } from './walkGraph.ts';
+import { CELL, type Rolling, type WalkGraph } from './walkGraph.ts';
 
 /** public/assets/characters/life.json, written by tools/characters/build_life.py. */
 export interface LifeFile {
   /** Busy places; share of the people there by day, in the evening and late at night. */ spots: { id: string; x: number; z: number; r: number; share: [number, number, number] }[];
-  /** x, z, radius, what is left of the usual number. */ quiet: number[][]; /** x, z, heading out of the building. */ doors: number[][]; /** The last metres from a way to a door: x, z, x, z, …, width. */ links?: number[][]; /** x, z, heading to the road. */ stops: number[][];
+  /** x, z, radius, what is left of the usual number. */ quiet: number[][]; /** x, z, heading out of the building. */ doors: number[][]; /** The last metres from a way to a door: x, z, x, z, …, width. */ links?: number[][]; /** The ways for wheelchairs. */ wheels?: Rolling; /** x, z, heading to the road. */ stops: number[][];
   /** Where a tour stops: x, z, and the point the guide talks about. */ tour: number[][]; /** Lamps beside benches: x, z. */ lamps?: number[][]; /** Where some people work (x, z, radius): they are met there and seldom elsewhere. */ zones?: Record<string, number[][]>;
 }
 export type Doing = 'walk' | 'stand' | 'sit' | 'lawn';
@@ -88,7 +88,7 @@ export class Town {
     let over = this.sim.alive - this.target; const R = NEAR * 1.12; for (const a of this.sim.present()) {
       if (!a.alive || a.held || a.part || a.tour || a.gone) continue; const d = Math.hypot(a.x - this.x, a.z - this.z), seen = this.host.inView(a.x, a.y, a.z, 1.5); a.unseen = seen ? 0 : a.unseen + dt; const c = this.cells.get(this.graph.cell(a.x, a.z)), wanted = !!c && c.plan === this.planned;
       if (a.goal < 0 && a.mode !== 'sit') { if (a.unseen > 0.4 || d > 45 || a.goal === -2) this.away(a); } else if ((!wanted || (d > R && c.want < 0.3)) && (a.unseen > 1 || d > R + 15)) this.away(a);
-      else if (over > 0 && ((a.unseen > 1.5 && d > 20) || d > 85)) { this.away(a); over -= a.group ? a.group.members.length : 1; } else if (wanted && c.have > c.want * 1.7 + 2.5 && ((a.unseen > 1.5 && d > 25) || d > 95) && this.sim.rnd() < 0.12) this.away(a);
+      else if (a.chair) continue; else if (over > 0 && ((a.unseen > 1.5 && d > 20) || d > 85)) { this.away(a); over -= a.group ? a.group.members.length : 1; } else if (wanted && c.have > c.want * 1.7 + 2.5 && ((a.unseen > 1.5 && d > 25) || d > 95) && this.sim.rnd() < 0.12) this.away(a);
     }
   }
   /** Friends go together; whoever is seen fades with the distance instead of vanishing. */
@@ -104,9 +104,14 @@ export class Town {
   }
   /** How far from the visitor, and how, somebody may appear at x, z: 0 not at all, 1 at once, 2 fading in. */
   may(x: number, z: number, open = this.fresh, near = this.since < EAGER ? 36 : 66): 0 | 1 | 2 { const p = this.eye, y = this.ctx.world.groundHeight(x, z), d = Math.hypot(x - p.x, y + 1 - p.y, z - p.z); if (open) return d > 4 ? 1 : 0; if (d < 12) return 0; if (this.host.hidden(x, y, z)) return 1; return d > near ? 2 : 0; }
+  /** Somebody in a wheelchair, if there is a way for them in this cell; not in the wet, and not at night. */
+  private roll(c: Cell, open: boolean, quick: boolean): { n: number; how: 0 | 1 | 2 } | null {
+    const s = this.sim, g = this.graph, e0 = this.ctx.env, rnd = s.rnd; if (e0.rain > 0.1 || e0.snowfall > 0.1 || e0.snowCover > 0.12 || e0.hour < 7.2 || e0.hour > 21.5) return null; const l = (g.cells.get(c.key) ?? []).filter((e) => g.len[e] > 4 && g.lane(e, 1)); if (!l.length) return null;
+    const e = l[Math.floor(rnd() * l.length)], q = 1.5 + rnd() * (g.len[e] - 3), dir = rnd() < 0.5 ? 1 : -1, how = this.may(g.nx[g.a[e]] + g.ux[e] * q, g.nz[g.a[e]] + g.uz[e] * q, open, quick ? 36 : 66); return { n: how ? s.spawnWheels(e, dir, dir > 0 ? q : g.len[e] - q, rnd() < 0.4) : 0, how };
+  }
   private place(c: Cell, k: Doing, open: boolean, quick: boolean): number {
     const s = this.sim, g = this.graph, rnd = s.rnd, r = rush(this.ctx.env.hour), at = this.at, still = quick ? EAGER_NEAR : 66; s.newest.length = 0; let n = 0, how: 0 | 1 | 2 = 0;
-    if (k === 'walk') {
+    const w = k === 'walk' && s.wheels?.due ? this.roll(c, open, quick) : null; if (w) { n = w.n; how = w.how; } else if (k === 'walk') {
       const many = (): number => { const q = rnd(); return q < 0.46 ? 1 : q < 0.78 ? 2 : q < 0.92 ? 3 : q < 0.98 ? 4 : 5; }; if (c.doors.length && !open && rnd() < 0.3 + 0.45 * r) { const d = c.doors[Math.floor(rnd() * c.doors.length)]; how = this.may(d.x, d.z, false, 16); if (how) n = s.spawnWalkers(d.e, Math.min(3, many()), d.dir, 0.2 + rnd() * 0.6, r > 0.5); }
       else { if (!g.within(c.key, rnd, at)) return 0; how = this.may(g.nx[g.a[at.e]] + g.ux[at.e] * at.s, g.nz[g.a[at.e]] + g.uz[at.e] * at.s, open, quick ? 36 : 66); if (how) { const dir = rnd() < 0.5 ? 1 : -1; n = s.spawnWalkers(at.e, many(), dir, dir > 0 ? at.s : g.len[at.e] - at.s, r > 0.5); } }
     } else if (k === 'stand') {

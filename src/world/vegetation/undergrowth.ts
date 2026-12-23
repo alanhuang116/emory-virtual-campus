@@ -83,7 +83,7 @@ void main() {
 /** Near by the ribbon of a frond is cut into its leaflets, and the blades of ivy show their pale veins. */
 const FRAG = /* glsl */ `in vec4 vCol; in vec3 vLeaf;
 void main() {
-	vec4 c = vCol; float x = abs( vLeaf.x ), y = vLeaf.y;
+	vec4 c = vec4( clamp( vCol.rgb, vec3( 0.0 ), vec3( 8.0 ) ), vCol.a ); float x = abs( vLeaf.x ), y = vLeaf.y;
 	if ( vLeaf.z > 2.5 ) { float w = fwidth( y ); c.rgb *= mix( 0.96, 1.0 + 0.35 * clamp( 1.6 - w * 14.0, 0.0, 1.0 ), 1.0 - smoothstep( 0.008, 0.02 + w, x ) ); }
 	else if ( vLeaf.z > 1.5 ) { float w = fwidth( y ), a = min( x, min( abs( x * 0.588 - y * 0.809 ), abs( x * 0.17 + y * 0.985 ) ) ); c.rgb *= mix( 0.94, 1.0 + 0.75 * clamp( 1.6 - w * 14.0, 0.0, 1.0 ), 1.0 - smoothstep( 0.012, 0.030 + w, a ) ); }
 	else if ( vLeaf.z > 0.5 ) { float w = fwidth( y ) * 24.0, f = abs( fract( y * 24.0 + step( 0.0, vLeaf.x ) * 0.5 - x * 0.8 ) - 0.5 ) * 2.0; if ( x > 0.07 && f > 0.86 - 0.35 * x * x && w < 1.5 ) discard; c.rgb *= mix( 1.0, 1.18 - 0.42 * f, clamp( 1.5 - w, 0.0, 1.0 ) ) * ( x < 0.07 ? 0.75 : 1.0 ); }

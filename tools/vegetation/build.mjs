@@ -4,6 +4,7 @@
 //
 // Order after a change of shapes or leaf pictures: tiles.py NAME… -> pack_tiles.py -> build.mjs -> pack_models.mjs -> pictures.mjs --above -> measure.mjs -> build.mjs -> pack_models.mjs
 // -> pictures.mjs -> pack_pictures.py -> then the planting.
+// The pictures for the eye that comes near hang on none of these: `pack_tiles.py --fine` after every pack_tiles.py (leaf_fine, leafn_fine), leaves_fine.py for the loose leaves of the lawn.
 // Order of the planting, after a change of the measured trees or of the ground: echoes.py -> assign.py -> decks.py --write -> woods.py -> rings.py, the final build of the ground, and then
 // shrubs.py and climbers.py (`node tools/refresh.mjs shrubs ivy`).  After a change of edits.json alone: woods.py, and shrubs.py when `bare` or a trunk in a bed has changed.
 //
@@ -13,16 +14,18 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { MODELS } from './species.mjs';
+import { LATER, MODELS } from './species.mjs';
 import { SHRUBS } from './shrubs.mjs';
 import { makeTree } from './treegen.mjs';
 import { makeShrub } from './shrubgen.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), J = (f) => JSON.parse(readFileSync(resolve(root, '.cache/vegetation', f), 'utf8'));
+const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..'), out = resolve(root, 'public/assets/vegetation'), J = (f) => JSON.parse(readFileSync(resolve(root, '.cache/vegetation', f), 'utf8'));
 const tiles = J('tiles.json'), bark = J('bark.json'), GROUP = 16;
 // crown radii as seen from above, measured with the renderer (measure.mjs); new models start with their nominal radius
-const crownFile = resolve(root, 'tools/vegetation/crowns.json'), CROWN = existsSync(crownFile) ? JSON.parse(readFileSync(crownFile, 'utf8')) : {};
-const BARK_OF = { white_oak: 'white_oak', willow_oak: 'dark_oak', red_maple: 'maple', tulip: 'tulip', sweetgum: 'dark_oak', beech: 'smooth', magnolia: 'smooth', dogwood: 'dogwood', crape: 'crape', cherry: 'cherry', holly: 'smooth', cedar: 'cedar', pine: 'pine' };
+const crownFile = resolve(here, 'crowns.json'), CROWN = existsSync(crownFile) ? JSON.parse(readFileSync(crownFile, 'utf8')) : {};
+const BARK_OF = { white_oak: 'white_oak', willow_oak: 'dark_oak', red_maple: 'maple', sugar_maple: 'dark_oak', tulip: 'tulip', sweetgum: 'dark_oak', beech: 'smooth', magnolia: 'smooth', dogwood: 'dogwood', crape: 'crape', cherry: 'cherry', holly: 'smooth', cedar: 'cedar', pine: 'pine' };
+/** Kinds that wear the leaves of another one: they get their own names for the same pictures, and their own colours (src/world/vegetation/season.ts). */
+const WEARS = { sugar_maple: 'red_maple' };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), u8 = (x) => Math.round(clamp(x, 0, 1) * 255), u16 = (x) => Math.round(clamp(x, 0, 1) * 65535), pk = (a, b) => ((a & 65535) | (b << 16)) >>> 0, p4 = (a, b, c, d) => ((a & 255) | ((b & 255) << 8) | ((c & 255) << 16) | (d << 24)) >>> 0;
 const oct = (v) => { const s = Math.abs(v[0]) + Math.abs(v[1]) + Math.abs(v[2]) || 1; let x = v[0] / s, y = v[2] / s; if (v[1] < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)]; return [u8(x * 0.5 + 0.5), u8(y * 0.5 + 0.5)]; };
 
@@ -44,7 +47,7 @@ function put(T, spec, kind) {
     }
   }
   const segs = [...T.segs].sort((a, b) => Math.max(b.ra, b.rb) - Math.max(a.ra, a.rb)), nBig = segs.filter((s) => Math.max(s.ra, s.rb) > (kind === 'tree' ? 0.045 : 0.02)).length, wood0 = words.length / 8, bk = bark.find((b) => b.name === (spec.bark ?? 'dark_oak')), rs = [];
-  const emit = (list) => { for (let g = 0; g < list.length; g += GROUP) { rs.push(+Math.max(list[g].ra, list[g].rb).toFixed(4)); for (let i = 0; i < GROUP; i++) { const s = list[g + i]; if (!s) { words.push(0, 0, 0, 0, 0, 0, 0, 0); continue; } const ta = oct(s.ta), tb = oct(s.tb), rep = Math.max(1, Math.round((6.283 * s.big) / bk.width)); words.push(pk(X(s.a[0]), YY(s.a[1])), pk(X(s.a[2]), X(s.b[0])), pk(YY(s.b[1]), X(s.b[2])), pk(u16(s.ra / 2), u16(s.rb / 2)), p4(...ta, ...tb), pk(u16(s.va / 64), u16(s.vb / 64)), p4(u8(s.aoa), u8(s.aob), rep, s.lvl === 0 ? 1 : 0), Math.round(s.phase * 65535)); } } };
+  const emit = (list) => { for (let g = 0; g < list.length; g += GROUP) { rs.push(+Math.max(list[g].ra, list[g].rb).toFixed(4)); for (let i = 0; i < GROUP; i++) { const s = list[g + i]; if (!s) { words.push(0, 0, 0, 0, 0, 0, 0, 0); continue; } const ta = oct(s.ta), tb = oct(s.tb), rep = Math.max(1, Math.round((6.283 * s.big) / bk.width)); words.push(pk(X(s.a[0]), YY(s.a[1])), pk(X(s.a[2]), X(s.b[0])), pk(YY(s.b[1]), X(s.b[2])), pk(u16(s.ra / 2), u16(s.rb / 2)), p4(...ta, ...tb), pk(u16(s.va / 64), u16(s.vb / 64)), p4(u8(s.aoa), u8(s.aob), rep, s.stem ?? s.lvl === 0 ? 1 : 0), Math.round(s.phase * 65535)); } } };
   emit(segs.slice(0, nBig)); const tubes = rs.length; emit(segs.slice(nBig));
   // what a picture of the whole plant has to show
   let rb = 0.1, hb = 0.1; for (const c of T.cards) { const s = [c.d[1] * c.n[2] - c.d[2] * c.n[1], c.d[2] * c.n[0] - c.d[0] * c.n[2], c.d[0] * c.n[1] - c.d[1] * c.n[0]]; for (const [u, v] of [[0.96, 0.32], [0.96, -0.32], [0.6, 0.46], [0.6, -0.46]]) { const q = c.p.map((x, k) => x + c.size * (c.d[k] * u + s[k] * v)); rb = Math.max(rb, Math.hypot(q[0], q[2])); hb = Math.max(hb, q[1]); } }
@@ -57,7 +60,8 @@ function put(T, spec, kind) {
 const spec = (name, b) => { let s = species.find((q) => q.name === name); if (!s) { s = { i: species.length, name, bark: b, layer: bark.find((q) => q.name === b).layer }; species.push(s); } return s; };
 // the random shape hangs on the name, so adding a model leaves the others as they were
 const seedOf = (m) => m.seed ?? [...m.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 100003, 7);
-MODELS.forEach((m) => put(makeTree(m, seedOf(m)), spec(m.sp, BARK_OF[m.sp]), 'tree')); SHRUBS.forEach((m) => put(makeShrub(m, seedOf(m)), spec(m.sp, m.bark ?? 'dark_oak'), m.kind));
-const bin = Buffer.from(new Uint32Array(words).buffer), gz = gzipSync(bin, { level: 9 }); writeFileSync(resolve(root, 'public/assets/vegetation/models.bin.gz'), gz);
-const js = JSON.stringify({ group: GROUP, layers: tiles.layers, tiles: tiles.tiles.map((t) => [t.name, t.layer, ...t.uv, t.size, t.cover, t.lum, ...t.rgb, t.fine ?? 0]), bark: bark.map((b) => [b.name, b.width, ...b.rgb, b.relief ?? 0]), species: species.map((s) => ({ name: s.name, bark: s.layer })), models }); writeFileSync(resolve(root, 'public/assets/vegetation/models.json'), js);
+MODELS.forEach((m) => put(makeTree(m, seedOf(m)), spec(m.sp, BARK_OF[m.sp]), 'tree')); SHRUBS.forEach((m) => put(makeShrub(m, seedOf(m)), spec(m.sp, m.bark ?? 'dark_oak'), m.kind)); LATER.forEach((m) => put(makeTree(m, seedOf(m)), spec(m.sp, BARK_OF[m.sp]), 'tree'));
+const worn = Object.entries(WEARS).flatMap(([n, of]) => tiles.tiles.filter((t) => new RegExp(`^(b_)?${of}_\\d+$`).test(t.name)).map((t) => ({ ...t, name: t.name.replace(of, n) })));
+const bin = Buffer.from(new Uint32Array(words).buffer), gz = gzipSync(bin, { level: 9 }); writeFileSync(resolve(out, 'models.bin.gz'), gz);
+const js = JSON.stringify({ group: GROUP, layers: tiles.layers, tiles: [...tiles.tiles, ...worn].map((t) => [t.name, t.layer, ...t.uv, t.size, t.cover, t.lum, ...t.rgb, t.fine ?? 0]), bark: bark.map((b) => [b.name, b.width, ...b.rgb, b.relief ?? 0]), species: species.map((s) => ({ name: s.name, bark: s.layer })), models }); writeFileSync(resolve(out, 'models.json'), js);
 console.log(models.length, 'models', species.length, 'species', (bin.length / 1024) | 0, 'KB raw', (gz.length / 1024) | 0, 'KB gz', (js.length / 1024) | 0, 'KB json');

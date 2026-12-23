@@ -32,7 +32,7 @@ precision highp float; precision highp sampler2D; uniform sampler2D a, b; layout
 void main() { ivec2 p = ivec2( gl_FragCoord.xy ); vec4 s = texelFetch( a, p, 0 ), k = texelFetch( b, p, 0 ); float w = max( s.a, 1e-4 ); o0 = vec4( sqrt( clamp( s.rgb / w, 0.0, 1.0 ) ), min( s.a / 3.0, 1.0 ) ); o1 = clamp( k / w, 0.0, 1.0 ); }`;
 
 /** Leaf shapes of a species: needles, oak, lobed, small; in the last place 2 = large leathery leaves all the year (magnolia), 3 = small ones and in spring large petals (dogwood); all zero = drops nothing. */
-const KINDS: Record<string, [number, number, number, number]> = { white_oak: [0, 1, 0, 0], willow_oak: [0, 0, 0, 1], red_maple: [0, 0, 1, 0], tulip: [0, 0, 1, 0], sweetgum: [0, 0, 1, 0], beech: [0, 0, 0, 1], dogwood: [0, 0, 0, 3], crape: [0, 0, 0, 1], cherry: [0, 0, 0, 1], magnolia: [0, 0, 0, 2], pine: [1, 0, 0, 0], cedar: [1, 0, 0, 0] };
+const KINDS: Record<string, [number, number, number, number]> = { white_oak: [0, 1, 0, 0], willow_oak: [0, 0, 0, 1], red_maple: [0, 0, 1, 0], sugar_maple: [0, 0, 1, 0], tulip: [0, 0, 1, 0], sweetgum: [0, 0, 1, 0], beech: [0, 0, 0, 1], dogwood: [0, 0, 0, 3], crape: [0, 0, 0, 1], cherry: [0, 0, 0, 1], magnolia: [0, 0, 0, 2], pine: [1, 0, 0, 0], cedar: [1, 0, 0, 0] };
 
 export class FallenMap {
   readonly uKind = { value: null as THREE.Texture | null }; private rt: THREE.WebGLRenderTarget; private temp: THREE.WebGLRenderTarget | null = null; private last = new THREE.Vector4(-9); private stage = new THREE.Scene(); private cam = new THREE.Camera(); private mesh: THREE.Mesh; private done: THREE.Mesh; private clear = new THREE.Color(); private uBox = { value: new THREE.Vector4() }; private calm = 0;

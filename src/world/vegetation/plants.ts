@@ -119,11 +119,11 @@ export class PlantField {
   }
 
   update(camera: THREE.PerspectiveCamera, focus: THREE.Vector3): void {
-    if (this.dirty) { this.settle(); this.show(); } this.frame++; this.uPhase.value = (this.frame * 0.61803399) % 1; if (this.season.update(G.uEmSeason.value)) { this.impostors.season(); this.redraw = true; CAST.still++; for (const k of this.cast) k.at.x = 1e9; }
+    if (this.dirty) { this.settle(); this.show(); } this.frame++; this.uPhase.value = (this.frame * 0.61803399) % 1; if (this.season.update(G.uEmSeason.value)) { this.impostors.season(); this.redraw = true; this.held.drop(); CAST.still++; for (const k of this.cast) k.at.x = 1e9; }
     camera.updateMatrixWorld(); const e = camera.matrixWorld.elements, ex = e[12], ey = e[13], ez = e[14], pix = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, this.high || this.renderer.domElement.height); this.uEye.value.set(ex, ey, ez, pix); this.uEyeCast.value.set(ex, ey, ez, 0); this.uView.value.copy(G.uEmSunDir.value);
     { const u = this.uFoot, r = this.rooted ? FOOT[this.q.tier][0] : 0; if (u.value !== r) { u.value = Math.min(r, u.value + 0.15); this.held.drop(); } } if (this.force !== this.forced) { this.forced = this.force; this.held.drop(); }
     if (this.held.stale(camera)) {
-      let l0 = this.q.trees.lod0 * this.fit, l1 = this.q.trees.lod1 * (0.5 + 0.5 * this.fit); const zoom = Math.min(3, Math.max(1, 0.9 / (camera.fov * 0.01745))); l0 *= zoom; l1 *= zoom; if (this.force === 0) l0 = l1 = 1e6; else if (this.force === 1) { l0 = 0.01; l1 = 1e6; } else if (this.force === 2) { l0 = 0.01; l1 = 0.02; }
+      let l0 = this.q.trees.lod0 * this.fit, l1 = this.q.trees.lod1 * (0.5 + 0.5 * this.fit); const zoom = Math.min(3, Math.max(1, 0.9 / (camera.fov * 0.01745))); l0 *= zoom * (1 - 0.5 * Math.min(1, G.uEmSeason.value.w)); l1 *= zoom; /* bare twigs one by one are too fine to be seen from as far as leaves are: whole boughs take over earlier */ if (this.force === 0) l0 = l1 = 1e6; else if (this.force === 1) { l0 = 0.01; l1 = 1e6; } else if (this.force === 2) { l0 = 0.01; l1 = 0.02; }
       const b0 = l0 * 0.14, b1 = l1 * 0.07; this.uLod.value.set(l0, b0, l1, b1); this.uThin.value = this.force === 2 ? 1e5 : THIN[this.q.tier] * zoom; this.uKeep.value = KEEP[this.q.tier] * (1 + 1.5 * Math.min(1, Math.max(0, (ey - focus.y - 12) / 30))); this.cull(ex, ey, ez, l0, b0, l1, b1, pix);
     }
     this.focus.copy(focus); if (this.redraw && !this.impostors.pending) this.refreshFar();

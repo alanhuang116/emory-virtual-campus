@@ -32,4 +32,4 @@ All pages were last opened on December 21 or 22, 2026.
 
 In the game, every place, work of art and visit topic has its own list of sources. All of them together, more than 200 pages, with what was taken
 from each, where they disagree and what we could not confirm:
-[docs/SOURCES.md](https://github.com/alanhuang116/emory-virtual-campus/blob/main/docs/SOURCES.md).
+`public/sources.txt`.

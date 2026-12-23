@@ -45,9 +45,15 @@ function fileList(): Plugin {
   return { name: 'file-list', apply: 'build', enforce: 'post', generateBundle(_o, bundle) { this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify([...Object.keys(bundle).filter((f) => !/\.(html|map)$/.test(f)), ...more]) }); } };
 }
 
+/** The public address stands in index.html for link previews. SITE=https://… builds the same campus for another address. The list of sources goes along as plain text, for the credits. */
+const PUBLISHED = 'https://alanhuang116.github.io/emory-virtual-campus/', SITE = process.env.SITE ? process.env.SITE.replace(/\/*$/, '/') : PUBLISHED;
+function siteAddress(): Plugin {
+  return { name: 'site-address', transformIndexHtml: { order: 'post', handler: (html) => html.split(PUBLISHED).join(SITE) }, generateBundle() { this.emitFile({ type: 'asset', fileName: 'sources.txt', source: readFileSync(resolve(__dirname, 'docs/SOURCES.md')) }); } };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [assetList(), firstPicture(), fileList()],
+  plugins: [assetList(), firstPicture(), fileList(), siteAddress()],
   cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
   assetsInclude: ['**/*.glsl'],
   build: {

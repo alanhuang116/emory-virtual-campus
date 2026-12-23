@@ -20,7 +20,8 @@ class Body:
     def __init__(self, m):
         self.P = m['pos'].astype(float); n = len(self.P); self.W = np.zeros((n, len(BONES))); np.put_along_axis(self.W, m['joints'].astype(int), m['weights'] / 255., 1); self.N = m['nrm'].astype(float)
         t = m['opaque'].astype(int); arm = self.W[:, ARM].sum(1) + self.W[:, BI['L UpperArm']] + self.W[:, BI['R UpperArm']]; head = self.W[:, BI['Head']] + self.W[:, BI['Jaw']] + self.W[:, BI['Lid']]
-        ok = (arm[t].max(1) < 0.85) & (head[t].max(1) < 0.5) & ~np.isin(m['kind'][t[:, 0]], (2, 3, 4, 8));   # cloth and skin of the body only: hair and collar-length locks must not lift the straps
+        kind, piece, turns = m['kind'][t[:, 0]], m['slot'][t[:, 0]] == 4, head[t].max(1); bare = piece & (kind == 4) & (turns < 0.05)   # in a wide neckline the skin of the shoulders belongs to the piece of the head: without it a strap falls through the hole
+        ok = (arm[t].max(1) < 0.85) & (turns < 0.5) & (bare | ~np.isin(kind, (2, 3, 4, 8))) & ~(piece & (kind == 0));   # cloth and skin of the body only: hair and collar-length locks must not lift the straps, and a headscarf lies over them
         self.t = t[ok]; a = self.P[self.t[:, 0]]; self.A, self.E1, self.E2 = a, self.P[self.t[:, 1]] - a, self.P[self.t[:, 2]] - a; self.used = np.unique(self.t)
     def ray(self, o, d):
         """First hit from outside; returns distance, normal."""
@@ -45,8 +46,9 @@ def lay(body, H, D, gap, fixed=None, rounds=40):
     D = unit(D); n = len(H); t = np.zeros(n); N = D.copy()
     for i in range(n):
         h, nn = body.ray(H[i] + D[i] * 0.7, -D[i])
-        if np.isfinite(h): t[i] = 0.7 - h; N[i] = nn
+        if np.isfinite(h) and h < 0.8: t[i] = 0.7 - h; N[i] = nn   # deeper than the middle of the body: there was a gap, and that is the other side of it
         else: t[i] = np.nan
+    t[np.isnan(t) & (D[:, 1] > 0.5)] = 0   # nothing on the shoulder (a headscarf hides that there is none): the guide's own height
     ok = ~np.isnan(t); t = np.interp(np.arange(n), np.nonzero(ok)[0], t[ok]); lo = t + gap
     for _ in range(5): lo[1:-1] = np.maximum(lo[1:-1], 0.25 * lo[:-2] + 0.5 * lo[1:-1] + 0.25 * lo[2:])   # cloth gives, webbing does not follow every fold
     x = lo.copy(); pos = lambda: H + D * x[:, None]
@@ -123,7 +125,7 @@ def backpack(b, J, g, bag, lods, meta):
 
 def messenger(b, J, g, bag, lods, meta):
     """Strap from the wearer's left shoulder across the chest to the right hip; the bag rests behind the hip, out of the way of the arm."""
-    k = J[BI['L UpperArm']][0] / 0.21; zc = J[BI['Spine2']][2]; top = 2.0 - b.ray(np.array([0.10 * k, 2.0, zc]), np.array([0, -1.0, 0]))[0]; size = 0.86 if g == 'f' else 0.98; yb = J[0][1] + 0.075; th = np.radians(38)   # facing back and right
+    k = J[BI['L UpperArm']][0] / 0.21; zc = J[BI['Spine2']][2]; tops = [2.0 - b.ray(np.array([x * k, 2.0, zc + dz]), np.array([0, -1.0, 0]))[0] for x, dz in ((0.10, 0), (0.12, 0), (0.12, -0.03), (0.14, 0), (0.16, 0), (0.18, 0))]; top = next((y for y in tops if y > 1.3), J[BI['L UpperArm']][1] + 0.06); size = 0.86 if g == 'f' else 0.98; yb = J[0][1] + 0.075; th = np.radians(38)   # facing back and right
     d = np.array([-np.sin(th), 0, -np.cos(th)]); R = np.stack([np.array([np.cos(th), 0, -np.sin(th)]) * -1, [0, 1, 0], -d], 1)
     if np.linalg.det(R) < 0: R[:, 0] *= -1
     c = np.array([-0.075 * k, yb, zc]); r = max(1.0 - b.ray(c + [0, y, 0] + d * 1.0, -d)[0] for y in (-0.10, -0.05, 0, 0.05, 0.10)); o = c + d * (r + 0.004); P = bag['pos'] * size @ R.T + o; N = bag['nrm'] @ R.T; rig = rigid(Pelvis=0.72, Spine=0.28); part = Part(); part.add(P, N, bag['uv'], rig, lods, bag['ao'] / 255., bag['kind'])

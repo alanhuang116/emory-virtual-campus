@@ -1,7 +1,7 @@
 """The trees as they stand in the game: measured places (world/trees.bin.gz), species, shapes and feet from assign.py (vegetation/placement.bin.gz), and what was corrected by hand in edits.json.  Imported by woods.py, rings.py and shrubs.py.
 
 edits.json (world x, z in metres; the nearest tree within 3 m of the place where assign.py left it is meant):
-  drop [x, z] | move [x, z, to x, to z] | make [x, z, species, height, radius] another kind or size | lift [x, z, metres] a tree on a deck: so much above the ground
+  drop [x, z] | move [x, z, to x, to z] | make [x, z, species, height, radius (, share of the height where the crown starts)] another kind or size | lift [x, z, metres] a tree on a deck: so much above the ground
   bare [x, y north, radius] nothing is planted there by shrubs.py
   crown [x, z, to x, to z, radius, share of the height where the crown starts] a tree beside a bridge whose leaves would hang over the deck lower than one can walk (written by decks.py)
   felled [x, z] a tree that would come up through the deck of a bridge (written by decks.py)
@@ -38,8 +38,8 @@ def planted():
     def at(a, c, far=3.0):
         d = np.where(there, np.hypot(x0 - a, z0 - c), 99); i = int(d.argmin()); assert d[i] < far, f'edits.json: no tree within {far} m of {a}, {c}'; return i
     for a, c, up in EDITS.get('lift', []): lift[at(a, c)] = up
-    for a, c, kind, hh, rr in EDITS.get('make', []):
-        i = at(a, c); h[i], r[i] = hh, rr; model[i] = min((k for k, m in enumerate(M) if names[m['sp']] == kind and m['kind'] == 'tree' and 'forest' not in m['id']), key=lambda k: abs(np.log(hh / M[k]['H'])) + abs(np.log(rr / M[k]['rc'])))
+    for a, c, kind, hh, rr, *low in EDITS.get('make', []):
+        i = at(a, c); h[i], r[i] = hh, rr; base[i] = round(low[0] * 255) if low else base[i]; model[i] = min((k for k, m in enumerate(M) if names[m['sp']] == kind and m['kind'] == 'tree' and 'forest' not in m['id']), key=lambda k: abs(np.log(hh / M[k]['H'])) + abs(np.log(rr / M[k]['rc'])))
     for a, c, u, v in EDITS.get('move', []): i = at(a, c); x[i], z[i] = u, v
     for a, c, u, v, rr, low in EDITS.get('crown', []): i = at(a, c); x[i], z[i], r[i], base[i] = u, v, rr, round(low * 255)
     for a, c in EDITS.get('drop', []) + EDITS.get('felled', []): model[at(a, c)] = 255

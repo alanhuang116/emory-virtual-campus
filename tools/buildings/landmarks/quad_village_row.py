@@ -203,7 +203,7 @@ def forecourt(b):
     def wl(path, top, **k):
         with b.lod(MID): b.garden_wall(path, top, GRA, thick=.34, coping=.09, coping_mat="granite", over=.03, **k)
     A = [(3.3, -4.08), (8.0, -3.35), (13.2, -3.16), (20.45, -2.98)]; wl(A, -10.70); railing(b, [(*q, -10.70) for q in A])
-    with b.at(18.5, -1.32, -10.735, rot=90) as p: p.steps(2.9, 5, rise=.151, run=.34, mat="step_concrete", landing=0, below=.3); p.handrail([(1.38, 0, 0), (1.38, -1.7, -.755)], h=.92, mat=BLK, end=.28)
+    with b.at(18.5, -1.40, -10.735, rot=90) as p: p.steps(3.06, 5, rise=.151, run=.34, mat="step_concrete", landing=0, below=.3); p.handrail([(1.46, 0, 0), (1.46, -1.7, -.755)], h=.92, mat=BLK, end=.28)      # their street end runs into the granite wall
     # tapering planter box at its east end (crape myrtle in the picture of 2012)
     q = [(-.2, -4.15), (.15, -5.72), (3.35, -4.35), (3.35, -3.98)]; g = Polygon(q); inner = lambda d: (lambda r: r if Polygon(r).exterior.is_ccw else r[::-1])(np.array(g.buffer(-d, join_style=2, mitre_limit=2.5).exterior.coords)[:-1]); wl(inner(.17).tolist(), -10.45, base=-11.6, closed=True); b.poly([(*v, -10.62) for v in inner(.33)], "mulch_pine", lod=MID)
     # middle walk with the lane that leads up to it

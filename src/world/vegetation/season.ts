@@ -17,12 +17,13 @@ interface Look {
 const WHITE: RGB = [0.76, 0.75, 0.70], PINK: RGB = [0.68, 0.30, 0.42], ROSE: RGB = [0.58, 0.075, 0.20], LILAC: RGB = [0.46, 0.27, 0.52], CORAL: RGB = [0.70, 0.15, 0.13], BLUSH: RGB = [0.78, 0.60, 0.63], CREAM: RGB = [0.56, 0.495, 0.345];
 const EVER = { a: [0.1, 0.1, 0.03] as RGB, b: [0.1, 0.1, 0.03] as RGB, c: [0.1, 0.1, 0.03] as RGB, turn: 0, drop: 0, winter: 1 };
 const LOOK: Record<string, Look> = {
-  white_oak: { a: [0.202, 0.076, 0.030], b: [0.170, 0.090, 0.037], c: [0.128, 0.112, 0.034], turn: 0.94, drop: 0.24, winter: 0.015, gloss: 0.12, trans: 0.55 },
-  willow_oak: { a: [0.225, 0.135, 0.040], b: [0.165, 0.095, 0.035], c: [0.108, 0.118, 0.033], turn: 0.70, drop: 0.16, green: [0.92, 1.0, 0.95], winter: 0.01, gloss: 0.18, trans: 0.5 },
+  white_oak: { a: [0.202, 0.076, 0.030], b: [0.170, 0.090, 0.037], c: [0.128, 0.112, 0.034], turn: 0.94, drop: 0.24, winter: 0, gloss: 0.12, trans: 0.55 },
+  willow_oak: { a: [0.225, 0.135, 0.040], b: [0.165, 0.095, 0.035], c: [0.108, 0.118, 0.033], turn: 0.70, drop: 0.16, green: [0.92, 1.0, 0.95], winter: 0, gloss: 0.18, trans: 0.5 },
   red_maple: { a: [0.371, 0.089, 0.030], b: [0.360, 0.165, 0.036], c: [0.300, 0.034, 0.022], turn: 1.12, drop: 0.36, winter: 0, gloss: 0.12, trans: 0.7 },
+  sugar_maple: { a: [0.420, 0.192, 0.034], b: [0.408, 0.246, 0.043], c: [0.360, 0.110, 0.029], turn: 1.10, drop: 0.30, winter: 0, gloss: 0.12, trans: 0.7 },
   tulip: { a: [0.392, 0.238, 0.048], b: [0.320, 0.190, 0.044], c: [0.245, 0.215, 0.044], turn: 1.16, drop: 0.5, winter: 0, gloss: 0.12, trans: 0.75 },
   sweetgum: { a: [0.330, 0.150, 0.036], b: [0.260, 0.080, 0.034], c: [0.190, 0.034, 0.032], turn: 1.0, drop: 0.3, winter: 0, gloss: 0.18, trans: 0.65 },
-  beech: { a: [0.340, 0.205, 0.047], b: [0.250, 0.135, 0.040], c: [0.215, 0.195, 0.044], turn: 0.98, drop: 0.14, winter: 0.025, gloss: 0.12, trans: 0.75 },
+  beech: { a: [0.340, 0.205, 0.047], b: [0.250, 0.135, 0.040], c: [0.215, 0.195, 0.044], turn: 0.98, drop: 0.14, winter: 0, gloss: 0.12, trans: 0.75 },
   dogwood: { a: [0.205, 0.048, 0.030], b: [0.215, 0.080, 0.034], c: [0.130, 0.092, 0.032], turn: 1.2, drop: 0.32, winter: 0, gloss: 0.08, trans: 0.65, spring: 0.9, flowers: [WHITE, 0.86, WHITE, 0.86, PINK] },
   crape: { a: [0.330, 0.115, 0.032], b: [0.345, 0.180, 0.036], c: [0.240, 0.055, 0.028], turn: 1.08, drop: 0.32, winter: 0, gloss: 0.2, trans: 0.65, summer: 0.55, flowers: [ROSE, 0.36, WHITE, 0.62, PINK] },
   cherry: { a: [0.330, 0.170, 0.040], b: [0.265, 0.100, 0.034], c: [0.205, 0.165, 0.038], turn: 1.18, drop: 0.5, winter: 0, gloss: 0.12, trans: 0.7, spring: 0.92, flowers: [BLUSH, 0.6, WHITE, 0.8, PINK] },
@@ -32,7 +33,7 @@ const LOOK: Record<string, Look> = {
 };
 /** Foot of the trunk: how far the roots spread, how much moss, how much pale lichen. */
 const FOOT: Record<string, [number, number, number]> = {
-  white_oak: [1, 0.62, 0.75], willow_oak: [1.05, 0.55, 0.4], red_maple: [0.9, 0.55, 0.7], tulip: [0.8, 0.48, 0.42], sweetgum: [0.85, 0.48, 0.38], beech: [1.2, 0.62, 0.62], dogwood: [0.55, 0.5, 0.55], crape: [0.25, 0.12, 0.1], cherry: [0.75, 0.42, 0.5], magnolia: [0.85, 0.38, 0.5], holly: [0.65, 0.4, 0.6], pine: [0.45, 0.22, 0.12], cedar: [0.95, 0.32, 0.38],
+  white_oak: [1, 0.62, 0.75], willow_oak: [1.05, 0.55, 0.4], red_maple: [0.9, 0.55, 0.7], sugar_maple: [1.15, 0.5, 0.5], tulip: [0.8, 0.48, 0.42], sweetgum: [0.85, 0.48, 0.38], beech: [1.2, 0.62, 0.62], dogwood: [0.55, 0.5, 0.55], crape: [0.25, 0.12, 0.1], cherry: [0.75, 0.42, 0.5], magnolia: [0.85, 0.38, 0.5], holly: [0.65, 0.4, 0.6], pine: [0.45, 0.22, 0.12], cedar: [0.95, 0.32, 0.38],
 };
 const COLS = 14;
 
