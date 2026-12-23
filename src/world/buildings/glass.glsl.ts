@@ -91,7 +91,7 @@ vec3 bBridge( vec3 V, vec3 N, vec3 e ) {
 /** Dust, lead and unevenness of the pane, before lighting. up = cross( normal, tangent ), all in view space. */
 void bPane( inout vec3 albedo, inout float rough, inout vec3 n, vec3 T, vec3 Up ) {
 	float h1 = emHash12( vec2( vBRoom.y * 3.1 + vBEm.w, vBEm.z + 0.7 ) ), h2 = fract( h1 * 57.31 ), h3 = fract( h1 * 913.7 );
-	vec4 m = texture( uBMacro, vBUv.xy * vec2( 0.21, 0.27 ) + vec2( h1, h2 ) ); vec2 e = abs( vBPane.xy - 0.5 ) * 2.0, wave = ( m.rb - 0.5 ) * 0.022;
+	vec4 m = texture( uBMacro, vBUv.xy * vec2( 0.21, 0.27 ) + vec2( h1, h2 ) ); vec2 e = min( abs( vBPane.xy - 0.5 ) * 2.0, 1.0 ), wave = ( m.rb - 0.5 ) * 0.022;
 	rough = 0.04; float dust = 0.005 + 0.028 * max( m.b - 0.35, 0.0 ) + 0.02 * pow( max( e.x, e.y ), 9.0 ) + 0.03 * smoothstep( 0.22, 0.0, vBPane.y ) * ( 0.3 + m.g );
 	bool teal = vBEm.x > ${(ID.glass_teal - 0.5).toFixed(1)}; if ( ! teal && vBEm.x > ${(ID.stained_glass - 0.5).toFixed(1)} ) {
 		gStained = 1.0; gLead = texture( uBRooms, vec3( vBUv.x / 1.5 + 0.5, - vBUv.y / 3.0, ${PICTURE.stained}.0 ) ).rgb; float lead = 1.0 - smoothstep( 0.004, 0.03, max( gLead.r, max( gLead.g, gLead.b ) ) );
