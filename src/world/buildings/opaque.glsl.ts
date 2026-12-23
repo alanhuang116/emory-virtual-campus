@@ -131,7 +131,7 @@ void bSurface( inout vec3 col, inout float rough, inout float metal, inout vec3 
 	highp vec2 uv = vBUv.xy; vec2 dx = dFdx( uv ), dy = dFdy( uv ), w = max( abs( dx ) + abs( dy ), 1e-5 ), tilt = vec2( 0.0 ); vec3 Bt = cross( n, T ); float px = max( w.x, w.y ), seed = floor( vBEm.z * 255.0 + 0.5 ) / 255.0, wall = 1.0 - abs( dot( n, up ) );
 	vec3 l = ( viewMatrix * vec4( uEmSunDir, 0.0 ) ).xyz, s3 = vec3( dot( l, T ), dot( l, Bt ), dot( l, n ) );
 	vec4 m = texture( uBMacro, uv * vec2( 0.078125, - 0.078125 ) * ( wall < 0.4 ? 0.23 : 1.0 ) + seed * vec2( 7.37, 3.71 ) ), fd = vec4( 0.0 );   // every 12.8 m, on roofs every 56 m
-	bPx = px; bAO = vBEm.w; bShade = vBUv.w; rough = C.x; metal = max( C.z, 0.0 ); bGlow = max( - C.z, 0.0 ); bLit = unpackHalf2x16( k2.w ).y;
+	bPx = px; bAO = clamp( vBEm.w, 0.0, 1.0 ); bShade = clamp( vBUv.w, 0.0, 1.0 ); rough = C.x; metal = max( C.z, 0.0 ); bGlow = max( - C.z, 0.0 ); bLit = unpackHalf2x16( k2.w ).y;
 	float fine = clamp( 1.5 - 75.0 * px, 0.0, 1.0 ), soft = smoothstep( 0.25, 0.85, C.x );   // close by, up to about twelve metres
 	if ( fine > 0.0 ) { vec2 k = vec2( 0.87, - 0.87 ); fd = ( textureGrad( uBMacro, uv * k + seed * 3.1, dx * k, dy * k ) - 0.5 ) * fine; }
 	int kind = int( g1.w ); float W = g0.w, ratio = fract( g1.w ) * 2.0, joint = 0.0, h = 0.5, layer = A.w${look === 'near' ? '' : ', lichen = 0.0'}${look === 'special' ? ', rest = 0.0' : ', calm = 0.0'}${look === 'near' ? ', far = 0.0, ex = 1.0' : ''}; bool stone = A.w < 0.0;
@@ -195,7 +195,7 @@ export const AMBIENT = /* glsl */ `
 	float bBeam() { return smoothstep( 0.3, 0.7, uEmSunColor.g / max( uEmSH[ 0 ].g, 1e-3 ) ); }
 	vec3 bAmbient( vec3 wp, vec3 n, vec4 c, float sunny ) {
 		float v = emVis( c, n ), up = clamp( c.x + max( c.z, n.y < - 0.5 ? length( c.yw ) : 0.0 ), 0.0, 1.0 );   // below a roof the ground sees as much sky as the open side lets in
-		vec3 e = uEmSunColor * max( uEmSunDir.y, 0.0 ) * emShade * sunny + emSkyIrradiance( vec3( 0, 1, 0 ) ) * ( 0.25 + 0.75 * up );
+		vec3 e = uEmSunColor * max( uEmSunDir.y, 0.0 ) * emShade * clamp( sunny, 0.0, 1.0 ) + emSkyIrradiance( vec3( 0, 1, 0 ) ) * ( 0.25 + 0.75 * up );
 		vec3 g = emBounceAlbedo( wp ); g = mix( vec3( dot( g, vec3( 0.26, 0.60, 0.14 ) ) ), g, 0.55 );   // light goes to and fro between many things before it gets here: less colour than the lawn or the bricks next to it
 		bGround = g * e * ( 1.0 - v ); return emSkyIrradiance( n ) * clamp( v / max( 0.5 + 0.5 * n.y, 0.08 ), 0.0, 1.15 ) + bGround;
 	}

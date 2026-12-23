@@ -103,7 +103,7 @@ void bPane( inout vec3 albedo, inout float rough, inout vec3 n, vec3 T, vec3 Up 
 		else if ( vBEm.x > ${(ID.glass_curtain - 0.5).toFixed(1)} ) { gF0 = 0.125; gClear = vec3( 0.66, 0.74, 0.72 ); wave *= 0.35; }
 		if ( vBEm.y > ${(USE_NAMES.indexOf('skyway') - 0.5).toFixed(1)} ) { gFar = 3.5; albedo *= 0.4; if ( vBEm.x > ${(ID.glass_petrol - 0.5).toFixed(1)} ) gClear = vec3( 0.60, 0.95, 0.80 ); else { gF0 = 0.30; gClear = ! teal && vBEm.x > ${(ID.glass_dark - 0.5).toFixed(1)} ? vec3( 0.02 ) : vec3( 0.55, 0.72, 0.72 ); gTint = vec3( 0.62, 0.97, 1.08 ); } }
 	}
-	wave += ( vec2( h1, h2 ) - 0.5 ) * 0.012 + ( vBPane.xy - 0.5 ) * ( h3 - 0.35 ) * 0.016;
+	wave += ( vec2( h1, h2 ) - 0.5 ) * 0.012 + ( clamp( vBPane.xy, 0.0, 1.0 ) - 0.5 ) * ( h3 - 0.35 ) * 0.016;
 	if ( uEmWeather.w > 0.01 ) { vec4 r = texture( uBMacro, vBUv.xy * vec2( 1.1, 0.45 ) + vec2( h2, uEmTime * 0.05 ) ); wave += ( r.ag - 0.5 ) * 0.10 * uEmWeather.w; rough += 0.10 * uEmWeather.w; }
 	n = normalize( n + T * wave.x + Up * wave.y );
 }
@@ -120,7 +120,7 @@ export const GLASS_MIRROR = 'iblRadiance = bMirror( iblRadiance, emR, emWorldPos
 /** Runs at aomap_fragment, when all light has been gathered. */
 export const GLASS_END = /* glsl */ `
 	{
-		vec3 gV = normalize( emWorldPos - cameraPosition ); float gF = gF0 + ( 1.0 - gF0 ) * pow( 1.0 - clamp( - dot( gV, emN ), 0.0, 1.0 ), 4.3 ), gAO = 0.25 + 0.75 * vBPane.z;
+		vec3 gV = normalize( emWorldPos - cameraPosition ); float gF = gF0 + ( 1.0 - gF0 ) * pow( 1.0 - clamp( - dot( gV, emN ), 0.0, 1.0 ), 4.3 ), gAO = 0.25 + 0.75 * clamp( vBPane.z, 0.0, 1.0 );
 		vec3 gE = directLight.color * max( dot( emGeoN, uEmSunDir ), 0.0 ) + irradiance;
 		reflectedLight.indirectSpecular = radiance * gTint * ( gF * gAO * ( 1.0 - gBar ) ); reflectedLight.directSpecular = min( reflectedLight.directSpecular * ( ( 2.0 - gBar ) * bBeam() ), vec3( 24.0 ) );
 		totalEmissiveRadiance += ( vBEm.y > ${(USE_NAMES.indexOf('skyway') - 0.5).toFixed(1)} ? bBridge( gV, emGeoN, gE ) : bInside( gV, emGeoN, gE ) ) * ( ( 1.0 - gF ) * ( 1.0 - gBar ) );
