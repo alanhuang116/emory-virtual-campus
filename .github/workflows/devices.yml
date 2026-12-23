@@ -1,42 +1,17 @@
-# Tries a version on machines we do not have: Safari on a Mac, on an iPhone and an iPad, Chrome and Firefox with Metal, and computers without a graphics card.
-# Runs when something is pushed to the branch `next` or `try`, or by hand. Pictures and notes are among the artifacts of the run.
-name: Try on other devices
+# Asks the Macs with Apple's own processors what Safari does there with the campus.
+name: A question to Apple's graphics
 on:
   push:
-    branches: [next, try]
-  workflow_dispatch:
+    branches: [apple]
 permissions:
   contents: read
-concurrency:
-  group: devices-${{ github.ref }}
-  cancel-in-progress: true
+  actions: read
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/upload-artifact@v7
-        with: { name: site, path: dist, retention-days: 3 }
-  safari:
-    needs: build
+  ask:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Machines with Intel processors are free nearly always, but have no graphics: Safari loses WebGL there and must change to the campus in pictures. Those with Apple's own processors have some, and are often taken for hours.
-          - { on: macos-26-intel, device: Mac }
-          - { on: macos-15-intel, device: Mac }
-          - { on: macos-26-intel, device: iPhone 17, with: '--device "iPhone 17"' }
-          - { on: macos-26-intel, device: iPad, with: '--device "iPad (A16)"' }
-          - { on: macos-15-intel, device: 'iPhone SE, iOS 18', with: '--device "iPhone SE (3rd generation)" --ios 18' }
-          - { on: macos-26-intel, device: 'Mac, simple start picture', with: '--query "view=flat&short"' }
-          - { on: macos-26-intel, device: 'iPhone 17, simple start picture', with: '--device "iPhone 17" --query "view=flat&short"' }
-          - { on: macos-15, device: Mac }
-          - { on: macos-15, device: iPhone 17, with: '--device "iPhone 17"' }
+        on: [macos-15, macos-26, macos-14]
     runs-on: ${{ matrix.on }}
     timeout-minutes: 40
     steps:
@@ -45,32 +20,11 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - uses: actions/download-artifact@v8
-        with: { name: site, path: dist }
-      - run: node tools/safari.mjs --dist dist --out pictures ${{ matrix.with }}
+        with: { name: site, path: dist, run-id: 51206477085, github-token: '${{ github.token }}' }
+      - run: node tools/safari.mjs --dist dist --out pictures/a --only tools/apple/mac_gl.html || true
+      - run: node tools/safari.mjs --dist dist --out pictures/b --minutes 6 || true
+      - run: node tools/safari.mjs --dist dist --out pictures/c --query "view=none&short&quality=mini" --minutes 4 || true
+      - run: node tools/safari.mjs --dist dist --out pictures/d --query "view=pictures" --minutes 3 || true
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: 'safari ${{ matrix.on }} ${{ matrix.device }}', path: pictures, retention-days: 14 }
-  browsers:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        on: [macos-15-intel, ubuntu-latest]
-        browser: [chromium, firefox, webkit]
-    runs-on: ${{ matrix.on }}
-    timeout-minutes: 25
-    env: { PLAYWRIGHT_BROWSERS_PATH: '${{ github.workspace }}/.cache/browsers' }
-    steps:
-      - uses: actions/checkout@v7
-        with: { sparse-checkout: tools }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v8
-        with: { name: site, path: site/dist }
-      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
-      # without graphics: on Linux the living campus all the same, picture by picture, on the Mac what a visitor gets there
-      - run: node tools/browsers.mjs ${{ matrix.browser }} --dist site --query ${{ matrix.on == 'ubuntu-latest' && 'auto' || 'view=auto' }}
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: 'browser ${{ matrix.on }} ${{ matrix.browser }}', path: .cache/shots, include-hidden-files: true, retention-days: 14 }
+        with: { name: 'apple ${{ matrix.on }}', path: pictures, retention-days: 14 }
