@@ -262,10 +262,11 @@ export class Sim {
     const v = a.speed / a.scale, b = a.b, on = (x: Clip, from: number): boolean => v > (b.kind === 'move' && b.speed >= x.speed ? from - 0.15 : from); if (on(c.trot, 2.2)) return on(c.sprint, 5.1) ? c.sprint : on(c.run, 3.5) ? c.run : on(c.jog, 2.6) ? c.jog : c.trot;
     return on(c.quick, 1.82) ? c.quick : on(c.brisk, 1.52) ? c.brisk : a.gait.kind === 'move' && a.gait.speed < 1.9 ? a.gait : c.walk;
   }
-  /** Height is looked up a step ahead and approached in a straight line, so stairs and ramps are smooth and queries are few. */
+  /** Height is looked up a step ahead and approached in a straight line, so stairs and ramps are smooth and queries are few. Whoever makes room for somebody on a bridge may look past its edge: they do not go down there. */
   ground(a: Agent, step: number): void {
     if (a.ahead > step) { a.y += ((a.floor - a.y) * step) / a.ahead; a.ahead -= step; return; } if (step <= 0) { a.y = damp(a.y, a.floor, 6, 0.016); return; }
     a.y = a.floor; const d = (a.dist < 40 ? 0.35 : 0.9); a.ahead = d; a.floor = this.world.floorHeight(a.x + Math.sin(a.yaw) * d, a.z + Math.cos(a.yaw) * d, a.y + 0.8);
+    if (a.mode === 'walk' && !a.part && !a.tour && a.floor < a.y - 0.8) { const h = this.graph?.deck(a.edge, a.dir, a.s + d); if (h !== undefined && a.floor < h - 1 && a.y > h - 1) a.floor = h; }
   }
 
   /** One more body in the way: adds to the wish to step aside (`side`), to slow down (`slowTo`) and to keep apart (`sx`, `sz`). `round`: on this side (1: right) because the body belongs to several who stand together, 0: on the nearer one. */

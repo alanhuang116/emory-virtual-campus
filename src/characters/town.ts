@@ -1,12 +1,12 @@
 import type * as THREE from 'three';
 import type { GameContext } from '../core/types.ts';
 import type { Agent, Seat, Sim } from './npc.ts';
-import { CELL, type Rolling, type WalkGraph } from './walkGraph.ts';
+import { CELL, type Floors, type Rolling, type WalkGraph } from './walkGraph.ts';
 
 /** public/assets/characters/life.json, written by tools/characters/build_life.py. */
 export interface LifeFile {
   /** Busy places; share of the people there by day, in the evening and late at night. */ spots: { id: string; x: number; z: number; r: number; share: [number, number, number] }[];
-  /** x, z, radius, what is left of the usual number. */ quiet: number[][]; /** x, z, heading out of the building. */ doors: number[][]; /** The last metres from a way to a door: x, z, x, z, …, width. */ links?: number[][]; /** The ways for wheelchairs. */ wheels?: Rolling; /** x, z, heading to the road. */ stops: number[][];
+  /** x, z, radius, what is left of the usual number. */ quiet: number[][]; /** x, z, heading out of the building. */ doors: number[][]; /** The last metres from a way to a door: x, z, x, z, …, width. */ links?: number[][]; /** Heights of ways that the map does not know. */ floors?: Floors; /** The ways for wheelchairs. */ wheels?: Rolling; /** x, z, heading to the road. */ stops: number[][];
   /** Where a tour stops: x, z, and the point the guide talks about. */ tour: number[][]; /** Lamps beside benches: x, z. */ lamps?: number[][]; /** Where some people work (x, z, radius): they are met there and seldom elsewhere. */ zones?: Record<string, number[][]>;
 }
 export type Doing = 'walk' | 'stand' | 'sit' | 'lawn';

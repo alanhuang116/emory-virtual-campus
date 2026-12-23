@@ -121,6 +121,8 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * Building sites and changes after October 2025.
 * The openings through which Peavine Creek passes under Oxford Road and North Decatur Road: the creek bed ends there at closed walls. In the south, an upper link between an apartment house and its parking deck, which the lidar shows but no photograph we found.
 * Many animals that live in and around Atlanta: chipmunks, doves, woodpeckers, hummingbirds, turtles and others. Birds and squirrels do not keep to known nests or feeding places, and now and then one of them brushes a wall or a post.
+* 17 places beside and behind buildings can be entered by a jump or a step down and have no way out on foot. The largest is a sunken yard of about 2100 m² in the eastern part; 13 of them are smaller than 20 m². The game offers "Go back up" there.
+* Three joints between a structure and the ground are not flush: the concrete apron at the north entrance of the Lowergate East parking deck ends ragged on the bed beside it, the path at the north end of the second small drive bridge narrows to about one metre, and at the far end of the western footbridge near the WaterHub half of the deck stands about 20 cm above the soil.
 * Step-free routes use what OpenStreetMap knows. For a visit that depends on it, please ask Emory's accessibility office.
 
 ## Devices

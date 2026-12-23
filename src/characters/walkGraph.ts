@@ -3,6 +3,8 @@
  * for somebody who goes from its first node to its second; blanks: not at all. `ways` and `metres` tell whether this belongs to the same map.
  */
 export interface Rolling { ways: number; metres: number; lanes: string }
+/** Ways on a floor high over the ground that the map gives no heights for, such as the last metres from a bridge to a door (tools/characters/wheels.mjs): the way, then its heights as in NavFile. Without them somebody who appears there would stand below it. */
+export interface Floors { ways: number; metres: number; at: number[][] }
 
 /** Footpaths as a graph people can walk on (public/assets/world/nav.json). */
 export interface NavFile { kinds: string[]; nodes: [number, number][]; /** Two nodes, width, kind; on a bridge or a deck also the heights from the first node to the second, at equal distances. */ edges: [number, number, number, number, number[]?][] }
@@ -63,9 +65,13 @@ export class WalkGraph {
   }
   cell(x: number, z: number): number { return cellOf(x, z); }
   private flat: Float32Array | null = null; /** Set by `lane`: metres right of the middle of a way, from … to. */ lo = 0; hi = 0;
+  /** Was a list made for this very map? */
+  private mine(r: { ways: number; metres: number }): boolean { let sum = 0; for (let e = 0; e < this.count; e++) sum += this.len[e]; return r.ways === this.count && Math.abs(r.metres - sum) <= 2; }
+  /** Takes the heights the map does not know, unless they were measured on another one. */
+  floors(r: Floors | undefined): void { if (!r) return; if (!this.mine(r)) { console.warn('people: the heights of ways belong to another map'); return; } for (const [e, ...h] of r.at) if (h.length > 1 && !this.decks.has(e)) this.decks.set(e, h); }
   /** Takes the list of ways for wheels, unless it was made for another map. */
   level(r: Rolling | undefined): void {
-    const E = this.count; let sum = 0; for (let e = 0; e < E; e++) sum += this.len[e]; if (!r || r.ways !== E || r.lanes.length !== 2 * E || Math.abs(r.metres - sum) > 2) { if (r) console.warn('people: the ways for wheelchairs belong to another map'); return; }
+    const E = this.count; if (!r || r.lanes.length !== 2 * E || !this.mine(r)) { if (r) console.warn('people: the ways for wheelchairs belong to another map'); return; }
     const d = (this.flat = new Float32Array(2 * E)); for (let i = 0; i < 2 * E; i++) { const c = r.lanes.charCodeAt(i); d[i] = c > 34 ? (c - 80) / 10 : i & 1 ? -1e9 : 1e9; }
   }
   get rolling(): boolean { return this.flat !== null; }
