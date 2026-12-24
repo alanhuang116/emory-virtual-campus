@@ -17,7 +17,7 @@ export class Treads {
     }
     for (const f of this.near) {
       const dx = x - f[0], dz = z - f[1], s = dx * f[2] + dz * f[3]; if (s < 0 || s > f[f.length - 2] + 0.45 || Math.abs(dz * f[2] - dx * f[3]) > f[4] + 0.03) continue;
-      let i = 5; while (i + 2 < f.length && s >= f[i + 2]) i += 2; const h = f[i + 1]; if (h > y - 0.36 && h < y + 0.24) { if (out) { out.ux = f[2]; out.uz = f[3]; out.y = h; out.ramp = y; out.below = i > 5 ? s - f[i] : 9; out.above = f[i + 2] - s; } return h; }
+      let i = 5; while (i + 2 < f.length && s >= f[i + 2]) i += 2; const h = f[i + 1]; if (h > y - 0.36 && h < y + 0.24) { if (out) { out.ux = f[2]; out.uz = f[3]; out.y = h; out.ramp = y; out.below = i > 5 ? s - f[i] : 9; out.above = i + 2 < f.length ? f[i + 2] - s : 9; /* the last one of a flight whose end is not in the list */ } return h; }
     }
     return y;
   }

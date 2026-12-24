@@ -74,7 +74,7 @@ export class Gait {
       if (this.rest < 0) { const T = (2 * stop) / Math.max(v, 0.4) + 0.16, r = clamp(v / S, 1, 1.75); let n = (((PASS - this.phase) % 0.5) + 0.5) % 0.5; while (n < 0.15 || Math.abs(n + 0.5 - T * r) < Math.abs(n - T * r)) n += 0.5; this.rest = n; this.pull = Math.min(n / T, 1.9); this.planted = span > 0 ? Math.min(0.53, this.down) : this.down; /* on steps the last foot needs the time to come after */ }
       this.down = Math.min(this.down, this.planted); d = Math.min(this.rest, this.pull * dt); this.rest -= d; if (this.rest <= 1e-4) { this.on = false; this.rest = -1; }
     }
-    if (back) d = -d; const from = this.phase; let to = from + d; const o = this.down, landed = back ? (Math.floor(from - o) > Math.floor(to - o) ? 1 : 0) | (Math.floor(from + 0.5 - o) > Math.floor(to + 0.5 - o) ? 2 : 0) : (Math.floor(to) > Math.floor(from) ? 1 : 0) | (Math.floor(to + 0.5) > Math.floor(from + 0.5) ? 2 : 0); to -= Math.floor(to); this.phase = to; this.rate = d / dt;
+    if (!Number.isFinite(d)) d = 0; if (!Number.isFinite(this.phase)) this.phase = PASS; if (back) d = -d; const from = this.phase; let to = from + d; const o = this.down, landed = back ? (Math.floor(from - o) > Math.floor(to - o) ? 1 : 0) | (Math.floor(from + 0.5 - o) > Math.floor(to + 0.5 - o) ? 2 : 0) : (Math.floor(to) > Math.floor(from) ? 1 : 0) | (Math.floor(to + 0.5) > Math.floor(from + 0.5) ? 2 : 0); to -= Math.floor(to); this.phase = to; this.rate = d / dt;
     const want = this.on ? (this.rest >= 0 ? smooth(0, 0.2, this.rest) : clamp(v < 0.8 ? Math.pow(v / 0.8, 0.55) : 1, 0, 1)) : 0; this.w += clamp(want - this.w, -dt / 0.12, dt / 0.24); return landed;
   }
   /** The movement at this moment. */

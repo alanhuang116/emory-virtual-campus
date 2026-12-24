@@ -51,7 +51,7 @@ export class Feet {
 
   /** `p` has been solved into `l.sk`; `lean`: a turn of the whole body about the ground under it that is already in it. `turn`: radians per second to the left. `stop`: metres until he stands. `later`: metres he will go in the next t seconds. `aside`: how far to the left of where he faces (or of his back, when he walks backwards) he goes. */
   apply(p: Pose, l: Limbs, s: Stand, ground: Ground | null, on: boolean, g: Gait, m: Moved, turn: number, speed: number, stop: number, lean: ArrayLike<number>, dt: number, later = (t: number): number => speed * t, aside = 0): void {
-    this.sx = Math.sin(aside); this.sz = Math.cos(aside);
+    this.sx = Math.sin(aside); this.sz = Math.cos(aside); for (const f of this.feet) if (!Number.isFinite(f.ax + f.az + f.y + f.a + this.span + this.lag)) { this.fresh = true; this.span = this.lag = this.fall = this.sway[0] = this.sway[1] = 0; }   // should a number ever get lost, the feet begin again from the pose
     this.w += ((on ? 1 : 0) - this.w) * (1 - Math.exp(-(on ? 14 : 18) * dt)); if (!on && this.w < 0.01) { this.w = 0; this.fresh = true; this.drop = 0; return; } const w = this.w;
     const { P, D, J } = l.sk, cs = Math.cos(s.yaw) * s.scale, sn = Math.sin(s.yaw) * s.scale, k = s.scale, F = this.feet; BACK[0] = -lean[0]; BACK[1] = -lean[1]; BACK[2] = -lean[2]; BACK[3] = lean[3];
     const look = (x: number, z: number, y = this.base, step?: Tread): number => (ground ? ground(s.x + cs * x + sn * z, s.z - sn * x + cs * z, y + 0.55, step) : s.y); this.base = s.y;
