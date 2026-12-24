@@ -7,9 +7,10 @@ export interface Rolling { ways: number; metres: number; lanes: string }
 export interface Floors { ways: number; metres: number; at: number[][] }
 /**
  * Where people go on stairs (tools/characters/stairs.mjs), for the ways that lead over steps: at equal distances from the first node to the second two characters, how far to the left and to the right of the way's middle there is room for a body and steps
- * for both feet, in tenths of a metre as in `Rolling`. `shut`: ways on which there is no such place, along walls or over ledges. `not`: from this way into that one there is a wall, anywhere on the campus.
+ * for both feet, in tenths of a metre as in `Rolling`. `soft`: the same for level ways with a wall, a hedge, a post or a bench beside them, or on them. `shut`: ways on which there is no such place, along walls or over ledges.
+ * `not`: from this way into that one there is a wall, anywhere on the campus.
  */
-export interface Lanes { ways: number; metres: number; lanes: [number, string][]; shut: number[]; not?: [number, number][] }
+export interface Lanes { ways: number; metres: number; lanes: [number, string][]; soft?: [number, string][]; shut: number[]; not?: [number, number][] }
 
 /** Footpaths as a graph people can walk on (public/assets/world/nav.json). */
 export interface NavFile { kinds: string[]; nodes: [number, number][]; /** Two nodes, width, kind; on a bridge or a deck also the heights from the first node to the second, at equal distances. */ edges: [number, number, number, number, number[]?][] }
@@ -80,14 +81,14 @@ export class WalkGraph {
     const d = (this.flat = new Float32Array(2 * E)); for (let i = 0; i < 2 * E; i++) { const c = r.lanes.charCodeAt(i); d[i] = c > 34 ? (c - 80) / 10 : i & 1 ? -1e9 : 1e9; }
   }
   get rolling(): boolean { return this.flat !== null; }
-  private readonly lanes = new Map<number, Float32Array>(); private readonly walls = new Set<number>();
+  private readonly lanes = new Map<number, Float32Array>(); private readonly firm = new Set<number>(); private readonly walls = new Set<number>();
   /** Takes the lanes on stairs, unless they were made for another map. */
   stairs(r: Lanes | undefined): void {
-    if (!r) return; if (!this.mine(r)) { console.warn('people: the lanes on stairs belong to another map'); return; } for (const [e, l] of r.lanes) this.lanes.set(e, Float32Array.from(l, (_, i) => (l.charCodeAt(i) - 80) / 10));
+    if (!r) return; if (!this.mine(r)) { console.warn('people: the lanes on stairs belong to another map'); return; } for (const [e, l] of [...r.lanes, ...(r.soft ?? [])]) this.lanes.set(e, Float32Array.from(l, (_, i) => (l.charCodeAt(i) - 80) / 10)); for (const [e] of r.lanes) this.firm.add(e);
     for (const [e, o] of r.not ?? []) this.walls.add(e * this.count + o); for (const e of r.shut) this.taste[e] = this.load[e] = 0; for (const e of r.shut) for (const n of [this.a[e], this.b[e]]) { let open = 0; for (let i = this.first[n]; i < this.first[n + 1]; i++) if (this.taste[this.adj[i]] > 0) open++; if (open < 2 && !this.ends[n]) this.ends[n] = 1; }
   }
-  /** Do people keep to a lane on this way? */ laned(e: number): boolean { return this.lanes.has(e); }
-  /** Is this way one with steps, where people keep to a lane? Then `lo` and `hi` say how far from its middle they may be `s` metres after its beginning, for somebody who goes in direction `dir`. */
+  /** Do people keep to a lane on this way from its first step to its last, without cutting a corner? */ laned(e: number): boolean { return this.firm.has(e); }
+  /** Is this way one with steps or walls, where people keep to a lane? Then `lo` and `hi` say how far from its middle they may be `s` metres after its beginning, for somebody who goes in direction `dir`. */
   aisle(e: number, dir: number, s: number): boolean {
     const d = this.lanes.get(e); if (!d) return false; const n = d.length / 2 - 1, t = Math.min(1, Math.max(0, s / this.len[e])), k = (dir > 0 ? t : 1 - t) * n, i = Math.min(n - 1, Math.floor(k)) * 2, f = k - i / 2, a = d[i] + (d[i + 2] - d[i]) * f, b = d[i + 1] + (d[i + 3] - d[i + 1]) * f; this.lo = dir > 0 ? a : -b; this.hi = dir > 0 ? b : -a; return true;
   }
@@ -141,9 +142,10 @@ export class WalkGraph {
   private far: Float32Array | null = null; private via: Int32Array | null = null;
 
   /** The closest walkable edge within reach, or −1. */
-  nearest(x: number, z: number, reach = 30): number {
-    let best = -1, bd = reach; const c = Math.ceil(reach / CELL);
-    for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) for (const e of this.cells.get(this.cell(x + i * CELL, z + j * CELL)) ?? []) { if (this.road[e]) continue; const x0 = this.nx[this.a[e]], z0 = this.nz[this.a[e]], t = Math.max(0, Math.min(this.len[e], (x - x0) * this.ux[e] + (z - z0) * this.uz[e])), d = Math.hypot(x0 + this.ux[e] * t - x, z0 + this.uz[e] * t - z); if (d < bd) { bd = d; best = e; } }
-    return best;
+  nearest(x: number, z: number, reach = 30): number { let best = -1, bd = reach; this.around(x, z, reach, (e, d) => { if (d < bd) { bd = d; best = e; } }); return best; }
+  /** Every walkable edge within reach (some more than once): how far away it is, and where it is nearest. */
+  around(x: number, z: number, reach: number, f: (e: number, d: number, x: number, z: number) => void): void {
+    const c = Math.ceil(reach / CELL); for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) for (const e of this.cells.get(this.cell(x + i * CELL, z + j * CELL)) ?? []) {
+      if (this.road[e]) continue; const x0 = this.nx[this.a[e]], z0 = this.nz[this.a[e]], t = Math.max(0, Math.min(this.len[e], (x - x0) * this.ux[e] + (z - z0) * this.uz[e])), X = x0 + this.ux[e] * t, Z = z0 + this.uz[e] * t, d = Math.hypot(X - x, Z - z); if (d < reach) f(e, d, X, Z); }
   }
 }

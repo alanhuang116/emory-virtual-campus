@@ -33,7 +33,7 @@ export const SPEAKS = 26;
 export class Agent {
   alive = false; who = 0; row = 0; gender: Gender = 'm'; runner = false; x = 0; y = 0; z = 0; yaw = 0; speed = 0; scale = 1; mode: Mode = 'walk'; unseen = 0; dist = 0;
   // on the way
-  edge = 0; dir = 1; next = 0; s = 0; lane = 0.8; pace = 1.35; dodge = 0; slow = 1; goal = 0; ahead = 0; floor = 0; gait!: Clip; pause = 0;
+  edge = 0; dir = 1; next = 0; s = 0; lane = 0.8; pace = 1.35; dodge = 0; slow = 1; goal = 0; ahead = 0; floor = 0; /** An edge is right in front of them. */ brink = false; gait!: Clip; pause = 0;
   group: Group | null = null; seat: Seat | null = null; rising = false; /** Place beside the first of the group, as it changes with the width of the way. */ right = 0; behind = 0;
   // two clips fading into each other, one laid over
   a!: Clip; at = 0; za = 0; b!: Clip; bt = 0; zb = 0; mix = 1; fade = 3; back = false; queue: Clip | null = null; over: Clip | null = null; ot = 0; ow = 0; overOn = false; mask: Mask = Mask.None; overBack = false; /** The overlay is a gesture: play it once and let go. */ once = false;
@@ -68,7 +68,7 @@ export class Sim {
 
   // ---- appearing and leaving ------------------------------------------------------------------------------------------------------------
   blank(a: Agent): void {
-    a.alive = true; a.speed = 0; a.group = null; a.seat = null; a.rising = false; a.mix = 1; a.queue = null; a.over = null; a.ow = 0; a.overOn = false; a.back = false; a.held = false; a.za = a.zb = 0; a.look = a.lookP = a.twist = a.wantLook = a.wantLookP = 0; a.dodge = 0; a.unseen = 0; a.goal = 0; a.pause = 0; a.shuffle = 0; a.talking = 0; a.slow = 1; a.part = null; a.react = ''; a.aside = 0; a.step = 0; a.shade = 1; a.gone = false; a.lag = this.rnd() * 0.04; a.moved = true; a.tour = null; a.chair = null; a.waits = false; a.late = false; a.hurry = a.carried = false; a.right = a.behind = 0; a.stay++; a.nook = null; a.tiltX = a.tiltZ = 0; a.tread = a.grade = a.wish = 0; a.ease = 1;
+    a.alive = true; a.speed = 0; a.group = null; a.seat = null; a.rising = false; a.mix = 1; a.queue = null; a.over = null; a.ow = 0; a.overOn = false; a.back = false; a.held = false; a.za = a.zb = 0; a.look = a.lookP = a.twist = a.wantLook = a.wantLookP = 0; a.dodge = 0; a.unseen = 0; a.goal = 0; a.pause = 0; a.brink = false; a.shuffle = 0; a.talking = 0; a.slow = 1; a.part = null; a.react = ''; a.aside = 0; a.step = 0; a.shade = 1; a.gone = false; a.lag = this.rnd() * 0.04; a.moved = true; a.tour = null; a.chair = null; a.waits = false; a.late = false; a.hurry = a.carried = false; a.right = a.behind = 0; a.stay++; a.nook = null; a.tiltX = a.tiltZ = 0; a.tread = a.grade = a.wish = 0; a.ease = 1;
     a.glanceWait = this.rnd() * 3; a.glance = 0; a.blinkT = this.rnd() * 4; a.mood = this.rnd(); a.act = 4 + this.rnd() * 10; a.lane = 0.55 + this.rnd() * 0.45; a.bag = ''; a.umbrella = this.rnd() < 0.5; this.alive++; this.stale = true; this.newest.push(a);
   }
   remove(a: Agent): void {
@@ -89,11 +89,13 @@ export class Sim {
 
   /** One or more people on a path, `s` metres from its start in the direction they walk. Returns how many were placed. */
   spawnWalkers(e: number, n: number, dir: number, s: number, late = false): number {
-    const g = this.graph!, st = g.start(e, dir), fx = g.ux[e] * dir, fz = g.uz[e] * dir, w = g.room(e, dir, s), P = w < 1.9 ? FILE : w < 4.3 || n < 3 ? PAIRS : WIDE, pace = 1.22 + this.rnd() * 0.36; let grp: Group | null = null, done = 0, o0 = 0;
+    const g = this.graph!, st = g.start(e, dir), fx = g.ux[e] * dir, fz = g.uz[e] * dir, w = g.room(e, dir, s), P = w < 1.9 ? FILE : w < 4.3 || n < 3 ? PAIRS : WIDE, pace = 1.22 + this.rnd() * 0.36; let grp: Group | null = null, done = 0, o0 = 0; const W = this.world, high = (b: number): number => { const B = clamp(b, Math.min(0.3, g.len[e] / 2), g.len[e]), x = g.nx[st] + fx * B, z = g.nz[st] + fz * B, k = g.deck(e, dir, B); return W.floorHeight(x, z, k === undefined ? W.groundHeight(x, z) + 2.2 : k + 0.9); };
+    let back = 0; for (let i = 0; i < n; i++) back = Math.max(back, P[i][1]); if (s < back) { const b = s - back, y = high(0); if (Math.abs(floorAt(W, g.nx[st] + fx * b, g.nz[st] + fz * b, y) - y) > 0.5) s = Math.min(back + 0.1, g.len[e]); }   // the last ones would stand before its beginning: behind a door nobody sees that, but not beyond the edge of a landing
     for (let i = 0; i < n; i++) {
-      const a = this.free(); if (!a) break; this.blank(a); if (n > 1) a.lane = 0.3 + a.lane * 0.4; if (i === 0) o0 = this.offset(w / 2, a.lane, n > 1 && w >= 1.9, n > 1, 0); const b = s - P[i][1], o = g.aisle(e, dir, b) ? clamp((g.lo + g.hi) / 2 + o0 + P[i][0], g.lo, g.hi) : o0 + P[i][0], x = g.nx[st] + fx * b - fz * o, z = g.nz[st] + fz * b + fx * o; if (!this.hooks.dress(a, x, z)) { this.remove(a); break; }
+      const a = this.free(); if (!a) break; this.blank(a); if (n > 1) a.lane = 0.3 + a.lane * 0.4; if (i === 0) o0 = this.offset(w / 2, a.lane, n > 1 && w >= 1.9, n > 1, 0); const b = s - P[i][1], o = g.aisle(e, dir, b) ? clamp((g.lo + g.hi) / 2 + o0 + P[i][0], g.lo, g.hi) : o0 + P[i][0], mx = g.nx[st] + fx * b, mz = g.nz[st] + fz * b; let x = mx - fz * o, z = mz + fx * o; if (!this.hooks.dress(a, x, z)) { this.remove(a); break; }
       if (n > 1) { grp ??= new Group(); grp.members.push(a); a.group = grp; grp.t = 2 + this.rnd() * 4; a.right = P[i][0]; a.behind = P[i][1]; a.runner = false; } a.pace = (a.runner ? 2.45 + this.rnd() * 0.6 : n > 1 ? pace * 0.92 : pace) * (0.4 + 0.6 * a.scale); if (late && n === 1 && !a.runner && this.rnd() < 0.07) { a.late = true; a.pace = 2.3 + this.rnd() * 0.5; }
-      const deck = g.deck(e, dir, b); this.startWalk(a, e, dir, s); this.put(a, x, z, deck === undefined ? deck : this.world.floorHeight(x, z, deck + 0.9)); a.yaw = Math.atan2(fx, fz); a.speed = a.pace; if (a.late) a.hurry = true; this.snap(a, a.late ? this.clips[a.gender].jog : a.gait); if (this.rnd() < 0.2 && n === 1 && !a.runner && !a.late) this.usePhone(a, this.rnd() < 0.7); done++;
+      const h = high(b); let y = floorAt(W, x, z, h); if (Math.abs(y - h) > 0.2 + 0.4 * Math.abs(o)) { x = mx; z = mz; y = h; }   // not on the wall beside the way, nor below it
+      this.startWalk(a, e, dir, s); this.put(a, x, z, y); a.yaw = Math.atan2(fx, fz); a.speed = a.pace; if (a.late) a.hurry = true; this.snap(a, a.late ? this.clips[a.gender].jog : a.gait); if (this.rnd() < 0.2 && n === 1 && !a.runner && !a.late) this.usePhone(a, this.rnd() < 0.7); done++;
     }
     this.lone(grp); return done;
   }
@@ -250,8 +252,8 @@ export class Sim {
     const g = this.graph!, grp = a.group, lead = grp && grp.members[0] !== a && grp.members[0].mode === 'walk' ? grp.members[0] : null, run = this.storm && !a.umbrella && !a.runner && !a.chair; a.hurry = a.late || run; let want = run ? 2.5 + a.mood * 0.5 : a.pace * (this.wet && !a.umbrella && !grp ? this.haste * 1.14 : this.haste), tx: number, tz: number;
     if (a.gone) { this.steer(a, a.x + Math.sin(a.yaw) * 2, a.z + Math.cos(a.yaw) * 2, Math.max(0.6, Math.min(want, a.speed)), dt); return; } if (a.held || anyHeld(grp)) want = 0; if (a.pause > 0) { a.pause -= dt; want = 0; } else if (a.chair) this.wheels!.tire(a, dt);
     if (lead) {
-      const q = formation(grp!, g.room(lead.edge, lead.dir, lead.s))[clamp(grp!.members.indexOf(a), 0, 4)], quick = grp!.file > 0 ? 2.8 : 1.4, fx = Math.sin(lead.yaw), fz = Math.cos(lead.yaw); a.right = damp(a.right, lead.chair ? q[0] * 1.16 : q[0], quick, dt); a.behind = damp(a.behind, lead.chair && q[1] > 0.5 ? q[1] + 0.25 : q[1], quick, dt); let sx = lead.x - fz * a.right - fx * a.behind, sz = lead.z + fx * a.right - fz * a.behind; if (this.inLane(lead, sx, sz)) { sx = this.outX; sz = this.outZ; } const along = (sx - a.x) * fx + (sz - a.z) * fz;
-      const over = Math.abs((sz - a.z) * fx - (sx - a.x) * fz); if (want > 0) want = clamp(Math.max(lead.speed + along * 1.3, over > 0.5 ? Math.min(1, over * 0.8) : 0), 0, want * 1.5); tx = sx + fx * 1.5 - fz * a.dodge; tz = sz + fz * 1.5 + fx * a.dodge; a.edge = lead.edge; a.dir = lead.dir; a.next = lead.next; a.s = lead.s;
+      const q = formation(grp!, g.room(lead.edge, lead.dir, lead.s))[clamp(grp!.members.indexOf(a), 0, 4)], quick = grp!.file > 0 ? 2.8 : 1.4, fx = Math.sin(lead.yaw), fz = Math.cos(lead.yaw); a.right = damp(a.right, lead.chair ? q[0] * 1.16 : q[0], quick, dt); a.behind = damp(a.behind, lead.chair && q[1] > 0.5 ? q[1] + 0.25 : q[1], quick, dt); const R = a.right + a.dodge; let sx = lead.x - fz * R - fx * a.behind, sz = lead.z + fx * R - fz * a.behind; if (this.inLane(lead, sx, sz)) { sx = this.outX; sz = this.outZ; } const along = (sx - a.x) * fx + (sz - a.z) * fz;
+      const over = Math.abs((sz - a.z) * fx - (sx - a.x) * fz); if (want > 0) want = clamp(Math.max(lead.speed + along * 1.3, over > 0.5 ? Math.min(1, over * 0.8) : 0), 0, want * 1.5); tx = sx + fx * 1.5; tz = sz + fz * 1.5; a.edge = lead.edge; a.dir = lead.dir; a.next = lead.next; a.s = lead.s;
     } else {
       const k = a.chair ? this.corner(a) : 0, look = a.chair ? 1.15 + a.speed * 0.5 - k * 0.75 : 0.9 + a.speed * 0.6; want *= 1 - 0.5 * k; let straight = false; for (let i = 0; i < 3; i++) {   // where along the path are we now; no bend begins more than 5 m before the end
         const n = g.start(a.edge, a.dir), fx = g.ux[a.edge] * a.dir, fz = g.uz[a.edge] * a.dir, end = g.ends[g.end(a.edge, a.dir)], leaves = end && want > 0 && (a.unseen > 0.3 || a.dist > (end === 2 ? 15 : 55)); a.s = (a.x - g.nx[n]) * fx + (a.z - g.nz[n]) * fz; straight = !!leaves; if (a.s < g.len[a.edge] - 5 || a.s < (leaves ? g.len[a.edge] - 0.3 : this.bend(a, look))) break;
@@ -266,7 +268,8 @@ export class Sim {
     if (a.chair) { this.wheels!.drive(a, tx, tz, want, dt); return; }
     const full = want, turn = wrap(Math.atan2(tx - a.x, tz - a.z) - a.yaw), quick = a.part !== null && want > 2 ? 2.4 : 1; if (want > 0) { a.yaw = wrap(a.yaw + clamp(turn * 4.2 * quick, -2.8 * quick, 2.8 * quick) * dt); want *= 1 - 0.65 * Math.min(1, Math.abs(turn) / 1.6); } want *= a.slow; a.ease = 1; if (a.tread > 0 && full > 0) { const v = onSteps(full, a.tread, a.grade); a.ease = v / full; want = Math.min(want, v); } a.wish = want;
     a.speed += clamp(want - a.speed, -brake(a) * dt, (a.runner ? 2.4 : want > 2.2 ? 4.5 : 1.7) * dt); if (a.speed < 0.02 && want === 0) a.speed = 0;
-    const st = a.speed * dt; a.x += Math.sin(a.yaw) * st; a.z += Math.cos(a.yaw) * st; this.ground(a, st); const c = this.clips[a.gender], gait = a.part || a.hurry ? this.gaitFor(a, c) : a.gait;
+    if (a.brink) { this.front(a, a.dist < 40 ? 0.35 : 0.9); if (a.brink) { a.speed = Math.min(a.speed, 0.4); a.dodge = damp(a.dodge, 0, 6, dt); if (a.group) a.group.file = 1.7; if (want > 0 && !a.gone) this.held(a); } else a.ahead = 0; }   // on the spot they turn away from it
+    const st = a.brink ? 0 : a.speed * dt; if (a.brink) this.push(a, -0.25 * dt * Math.sin(a.yaw), -0.25 * dt * Math.cos(a.yaw), 0.1); else { a.x += Math.sin(a.yaw) * st; a.z += Math.cos(a.yaw) * st; } this.ground(a, st); const c = this.clips[a.gender], gait = a.part || a.hurry ? this.gaitFor(a, c) : a.gait;
     if (a.speed > 0.22) { if (a.b !== gait) { const cyc = a.b.kind === 'move'; this.play(a, gait, cyc ? 0.3 : 0.35, cyc ? a.bt : this.rnd() < 0.5 ? 0.26 : 0.76); } } else if (want === 0 && (a.b.kind === 'move' && a.shuffle <= 0)) this.play(a, c.idle, 0.35);
   }
   /** Gait for somebody whose speed changes: each keeps going a little beyond its range so that it does not flicker at the border. */
@@ -274,12 +277,19 @@ export class Sim {
     const v = a.speed / a.scale, b = a.b, on = (x: Clip, from: number): boolean => v > (b.kind === 'move' && b.speed >= x.speed ? from - 0.15 : from); if (on(c.trot, 2.2)) return on(c.sprint, 5.1) ? c.sprint : on(c.run, 3.5) ? c.run : on(c.jog, 2.6) ? c.jog : c.trot;
     return on(c.quick, 1.82) ? c.quick : on(c.brisk, 1.52) ? c.brisk : a.gait.kind === 'move' && a.gait.speed < 1.9 ? a.gait : c.walk;
   }
-  /** Height is looked up a step ahead and approached in a straight line, so stairs and ramps are smooth and queries are few. Whoever makes room for somebody on a bridge may look past its edge: they do not go down there. */
+  /**
+   * The floor `d` metres ahead. Whoever makes room for somebody on a bridge may look past its edge: they do not go down there. And where it is further down than stairs lead, or higher up, there is an edge or a wall:
+   * nobody of the crowd goes on there (`brink`), whoever turns round on a landing or steps aside beside a drop.
+   */
+  private front(a: Agent, d: number): number {
+    const w = this.world, h = floorAt(w, a.x + Math.sin(a.yaw) * d, a.z + Math.cos(a.yaw) * d, a.y), most = 0.25 + 0.95 * d; a.brink = false; if (Math.abs(h - a.y) < most || a.mode !== 'walk' || a.part || a.tour) return h;
+    if (h < a.y - 0.8) { const k = this.graph?.deck(a.edge, a.dir, a.s + d); if (k !== undefined && h < k - 1 && a.y > k - 1) return k; } const u = floorAt(w, a.x, a.z, a.y); if (Math.abs(h - u) < most) return h; a.brink = true; return u;
+  }
+  /** Height is looked up a step ahead and approached in a straight line, so stairs and ramps are smooth and queries are few. */
   ground(a: Agent, step: number): void {
-    if (a.climb) { if ((a.ahead -= step) <= 0) { a.ahead = 0.35; this.stairs(a); } return; }   // the rest is done by `Climb`
+    if (a.climb) { if ((a.ahead -= step) <= 0) { a.ahead = 0.35; this.front(a, 0.35); this.stairs(a); } return; }   // the rest is done by `Climb`
     if (a.ahead > step) { a.y += ((a.floor - a.y) * step) / a.ahead; a.ahead -= step; return; } if (step <= 0) { a.y = damp(a.y, a.floor, 6, 0.016); return; }
-    a.y = a.floor; const d = (a.dist < 40 ? 0.35 : 0.9); a.ahead = d; a.floor = floorAt(this.world, a.x + Math.sin(a.yaw) * d, a.z + Math.cos(a.yaw) * d, a.y);
-    if (a.mode === 'walk' && !a.part && !a.tour && a.floor < a.y - 0.8) { const h = this.graph?.deck(a.edge, a.dir, a.s + d); if (h !== undefined && a.floor < h - 1 && a.y > h - 1) a.floor = h; }
+    a.y = a.floor; const d = Math.max(a.dist < 40 ? 0.35 : 0.9, step * 1.6); a.ahead = d; a.floor = this.front(a, d);   // whoever is far away and moves in big steps looks further
     if (this.treads && a.dist < 40) this.stairs(a);
   }
   /** Are there stairs under them or in front of them? There everybody goes slower, and near the visitor each foot is put on a step. */
@@ -308,9 +318,12 @@ export class Sim {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = this.head[((cx + i) & 63) * 64 + ((cz + j) & 63)]; k >= 0; k = this.link[k]) { const b = L[k]; if (b === a || Math.abs(b.y - a.y) > 1.5) continue; const dx = b.x - a.x, dz = b.z - a.z; const c = a.chair || b.chair ? 0.13 : 0; if (dx * dx + dz * dz < 12) this.meet(a, dx, dz, Math.sin(b.yaw) * b.speed, Math.cos(b.yaw) * b.speed, 0.98 + c * 1.6, (b.group !== null && b.group === a.group) || (b.tour !== null && b.tour === a.tour), (a.mode === 'walk' && b.mode === 'walk' ? 0.74 : 0.55) + c, a.mode === 'walk' && b.mode === 'stand' ? this.round(a, b) : 0); }
     const dx = this.px - a.x, dz = this.pz - a.z, far = 5.5 + (this.hustle ? 2.2 * Math.hypot(this.pvx, this.pvz) : 0); if (dx * dx + dz * dz < far * far && Math.abs(this.py - a.y) < 1.6) this.meet(a, dx, dz, this.pvx, this.pvz, this.riding ? 1.5 : 1.05, a.part !== null && a.tour === null, 0.56); if (a.aside > 0) { a.aside -= dt; this.side += a.asideTo * 1.5; }
     if (a.chair) this.slowTo = this.wheels!.way(a, this.beside(a, a.edge, a.dir, a.s, true)); const { side, sx, sz } = this, slow = this.slowTo; if (a.group && a.mode === 'walk' && Math.abs(side) > 0.4) a.group.file = 1.7; a.dodge = damp(a.dodge, clamp(side, -1.6, 1.6), side ? 4 : 1.1, dt); a.slow = damp(a.slow, slow, slow < a.slow ? 10 : 3, dt);
-    if (!a.chair && (a.mode === 'walk' || a.mode === 'stand')) { const l = Math.hypot(sx, sz); if (l > 0.001) { const m = Math.min(l, 1.3 * dt) / l; a.x += sx * m; a.z += sz * m; } }
-    if (a.dist < 30 && a.mode === 'walk' && !a.gone && !a.chair && ((this.frame + a.row) & 7) === 0) { this.probe.set(a.x, a.y, a.z); if (this.world.resolveCapsule(this.probe, 0.26, 1.7)) { a.x += clamp(this.probe.x - a.x, -0.12, 0.12); a.z += clamp(this.probe.z - a.z, -0.12, 0.12); if (a.wish > 0.4 && !a.part && !a.tour) this.held(a); } }
+    if (!a.chair && (a.mode === 'walk' || a.mode === 'stand')) { const l = Math.hypot(sx, sz); if (l > 0.001) { const m = Math.min(l, 1.3 * dt) / l; this.push(a, sx * m, sz * m); } }
+    if (a.dist < 30 && a.mode === 'walk' && !a.gone && !a.chair && ((this.frame + a.row) & 7) === 0) { this.probe.set(a.x, a.y, a.z); if (this.world.resolveCapsule(this.probe, 0.26, 1.7)) { this.push(a, clamp(this.probe.x - a.x, -0.12, 0.12), clamp(this.probe.z - a.z, -0.12, 0.12)); if (a.wish > 0.4 && !a.part && !a.tour) this.held(a); }
+      if (!a.climb && !a.part && !a.brink) { const h = floorAt(this.world, a.x, a.z, a.y), off = Math.abs(h - a.y); if (off > 0.3 && off < 0.6 && Math.abs(h - a.floor) > 0.3) { a.floor = h; a.ahead = 0.15; } } }   // whoever has been pushed aside stands on what is there
   }
+  /** Moves somebody aside, but not over an edge. */
+  private push(a: Agent, dx: number, dz: number, most = 0.5): void { if (a.dist > 60 || Math.abs(floorAt(this.world, a.x + dx, a.z + dz, a.y) - a.y) < most) { a.x += dx; a.z += dz; } }
   /** A wall is in their way. Whoever gets no further for a while turns round; a friend who has lost the others there goes on alone. */
   private held(a: Agent): void {
     const t = this.time; if (t - a.felt > 0.6 || Math.hypot(a.x - a.wallX, a.z - a.wallZ) > 0.5) { a.wall = t; a.wallX = a.x; a.wallZ = a.z; } a.felt = t; if (t - a.wall < 1.6) return; a.felt = -9; a.dodge = 0;
@@ -352,9 +365,15 @@ export class Sim {
   }
   /** Time to go: whoever sits gets up, and when all of them stand they set off together. */
   private breakUp(g: Group): void { let up = true; for (const m of g.members) if (m.mode !== 'stand') { up = false; if (!m.rising && m.goal > 3) m.goal = this.rnd() * 2.5; } if (!up) return; g.kind = 'walk'; g.life = 1e9; for (const m of g.members) this.setOff(m, g.members[0]); }
+  /** The nearest way that somebody can walk straight to, with no wall and no bank in between: what lies nearest may be a storey higher. If there is none, just the nearest. */
+  private within40(a: Agent): number {
+    const g = this.graph!, w = this.world, l = new Map<number, [number, number, number]>(); g.around(a.x, a.z, 40, (e, d, x, z) => { if (g.taste[e] > 0) l.set(e, [d, x, z]); }); const near = [...l].sort((p, q) => p[1][0] - q[1][0]); let left = 200;
+    for (const [e, [d, x, z]] of near) { let y = a.y, i = 1; const n = Math.ceil(d / 0.45); for (; i <= n && left-- > 0; i++) { const X = a.x + ((x - a.x) * i) / n, Z = a.z + ((z - a.z) * i) / n, h = floorAt(w, X, Z, y); if (Math.abs(h - y) > 0.42 || w.groundHeight(X, Z) > y + 1) break; y = h; this.probe.set(X, y, Z); if (i > 2 && w.resolveCapsule(this.probe, 0.2, 1.7)) break; } if (i > n) return e; if (left <= 0) break; }
+    const same = near.find(([, [, x, z]]) => Math.abs(w.floorHeight(x, z, w.groundHeight(x, z) + 2.2) - a.y) < 1.2) ?? near[0]; return same ? same[0] : -1;
+  }
   /** Stop standing about and join the nearest path. */
   setOff(a: Agent, lead: Agent = a): void {
-    const g = this.graph; a.waits = false; if (!g) return; if (lead !== a && lead.mode === 'walk') { this.startWalk(a, lead.edge, lead.dir, lead.s); return; } const e = g.nearest(a.x, a.z, 40); if (e < 0) { a.goal = -1; return; } const d = Math.cos(a.yaw - Math.atan2(g.ux[e], g.uz[e])) > 0 ? 1 : -1; this.startWalk(a, e, d, 0);
+    const g = this.graph; a.waits = false; if (!g) return; if (lead !== a && lead.mode === 'walk') { this.startWalk(a, lead.edge, lead.dir, lead.s); return; } const e = this.within40(a); if (e < 0) { a.goal = -1; return; } const d = Math.cos(a.yaw - Math.atan2(g.ux[e], g.uz[e])) > 0 ? 1 : -1; this.startWalk(a, e, d, 0);
   }
 
   private gaze(a: Agent, dt: number, env: EnvironmentState): void {

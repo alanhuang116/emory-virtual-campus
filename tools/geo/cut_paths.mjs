@@ -6,6 +6,7 @@
 // A way that runs into a wall ends in front of it; the rest becomes "indoor", which people and guidance leave out. A passage the map calls indoor is opened when the model has it.
 // The file keeps what it was before ("uncut"), so the tool can be run again and again.
 // Ways that lie on a bridge or a deck get their heights as a fifth entry, from the first node to the second at equal distances: people who appear there begin at that height and not on the ground below.
+// The roof over a covered walk is no deck: from a deck one gets down to the ground on foot.
 import { createServer } from 'vite'; import { chromium } from 'playwright-core'; import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { resolve } from 'node:path';
 process.on('uncaughtException', (e) => { if (e.code === 'EBUSY' || e.code === 'ENOENT') return; console.error(e); process.exit(1); });
 const root = process.cwd(), FILE = resolve(root, 'public/assets/world/nav.json'), dry = process.argv.includes('--dry'), nav = JSON.parse(readFileSync(FILE, 'utf8'));
@@ -152,13 +153,18 @@ for (let e = 0; e < n0; e++) {
 }
 // ---- ways that lie on a deck
 const start = nodes.map((_, n) => (n < found.levels.length ? found.levels[n].filter((_, i) => reach.has(found.base[n] + i)) : [])), high = await page.evaluate(({ nodes, edges, start, INDOOR }) => {
-  const w = window.__game.campus.engine.ctx.world, out = [];
+  const w = window.__game.campus.engine.ctx.world, out = [], p = { x: 0, y: 0, z: 0 }, C = 0.25, fits = (x, y, z) => { p.x = x; p.y = y; p.z = z; return !w.resolveCapsule(p, 0.28, 1.7) || Math.hypot(p.x - x, p.z - z) < 0.06; };
+  /** Does one get down to the ground on foot from where this way is highest above it? Outward in cells of 25 cm, up to 0.45 m up and 0.6 m down at a time. */
+  const down = (x0, z0, dx, dz, ys) => {
+    let up = 0, best = null; ys.forEach((y, i) => { const t = i / Math.max(1, ys.length - 1), x = x0 + dx * t, z = z0 + dz * t, h = y - w.groundHeight(x, z); if (h > up) { up = h; best = [Math.round(x / C), Math.round(z / C), y]; } }); if (up < 0.3) return true;
+    const row = [best], seen = new Set([best[0] + '/' + best[1]]); for (let k = 0; k < row.length && k < 60000; k++) { const [i, j, y] = row[k]; if (k && y - w.groundHeight(i * C, j * C) < 0.12) return true; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b, q = I + '/' + J; if (seen.has(q)) continue; const h = w.floorHeight(I * C, J * C, y + 0.45); if (h - y > 0.45 || y - h > 0.6 || !fits(I * C, h, J * C)) continue; seen.add(q); row.push([I, J, h]); } } return false;
+  };
   edges.forEach(([a, b, , kind], e) => {
     const l = Math.hypot(nodes[b][0] - nodes[a][0], nodes[b][1] - nodes[a][1]), n = Math.max(1, Math.ceil(l / 2)), m = Math.max(1, Math.ceil(l / n / 0.4)); if (a === b || kind === INDOOR || l < 0.05) return;
     for (const [from, to] of [[a, b], [b, a]]) for (const first of start[from]) {
       const [x0, z0] = nodes[from], dx = nodes[to][0] - x0, dz = nodes[to][1] - z0, ys = []; let y = first, off = 0, i = 0;
       for (; i <= n * m; i++) { const x = x0 + (dx * i) / (n * m), z = z0 + (dz * i) / (n * m), h = w.floorHeight(x, z, y + 0.8); if (Math.abs(h - y) > 0.62) break; y = h; off = Math.max(off, Math.abs(h - w.floorHeight(x, z, w.groundHeight(x, z) + 2.2))); if (i % m === 0) ys.push(+h.toFixed(2)); }
-      if (i <= n * m || (start[to].length && !start[to].some((q) => Math.abs(q - y) < 0.8))) continue; if (off > 0.3) out.push([e, from === a ? ys : ys.reverse()]); return;
+      if (i <= n * m || (start[to].length && !start[to].some((q) => Math.abs(q - y) < 0.8))) continue; if (off > 0.3 && down(x0, z0, dx, dz, ys)) out.push([e, from === a ? ys : ys.reverse()]); return;
     }
   }); return out;
 }, { nodes, edges, start, INDOOR }); for (const [e, ys] of high) edges[e][4] = ys;
