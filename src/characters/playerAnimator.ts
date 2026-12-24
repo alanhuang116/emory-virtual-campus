@@ -16,8 +16,8 @@ const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 -
 
 export interface MoveState {
   speed: number; grounded: boolean; verticalSpeed: number; mode: PlayerState['mode']; turnRate: number;
-  /** Rise per metre in the direction of travel, smoothed; stairs are about ±0.5. */ grade?: number;
-  /** Metres per second he is asked for (0: he comes to a stand); metres he still goes until he stands, if he stops from now on. */ wish?: number; stop?: number; /** m/s² along his way and to the right of it. */ along?: number; across?: number;
+  /** Rise per metre in the direction of travel, smoothed; stairs are about ±0.5. */ grade?: number; /** The share of the speed he would have on the flat that the hill or the stairs leave him. */ ease?: number;
+  /** Metres per second he is asked for (0: he comes to a stand); metres he still goes until he stands, if he stops from now on. */ wish?: number; stop?: number; /** Metres he will go in the next t seconds. */ later?: (t: number) => number; /** m/s² along his way and to the right of it. */ along?: number; across?: number;
   /** A jump: seconds until he leaves the ground, 0 when he does not mean to, and how long that takes in all; in the air the seconds until he stands again, and how far something on his way reaches higher than his stretched feet. */ load?: number; loads?: number; left?: number; under?: number;
   /** Pulling oneself up a low wall: progress 0 … 1, height of the edge over the own feet now, metres from the middle of the body to the edge. */ climb?: { t: number; ledge: number; ahead: number } | null;
 }
@@ -90,9 +90,9 @@ export class PlayerAnimator {
 
     // --- the stride ---
     this.hill = damp(this.hill, onFoot && moving ? clamp(s.grade ?? 0, -0.7, 0.7) : 0, 5, dt); const L = this.gait, go = onFoot && s.grounded && !s.climb, back = Math.abs(this.dir) > 1.9;
-    if (go || !onFoot) { const landed = L.advance(dt, go ? v / scale : 0, go ? s.wish ?? s.speed : 0, (s.stop ?? 0.08 * v * v) / scale, (1 - 0.3 * Math.abs(this.hill)) * (1 - clamp((this.feet.lag - 0.05) * 1.7, 0, 0.3)), back, this.feet.behind, Math.abs(s.turnRate)); if (landed && this.onFoot && L.w > 0.3) this.onFoot(landed === 1); } const w = L.w;
+    if (go || !onFoot) { const landed = L.advance(dt, go ? v / scale : 0, go ? s.wish ?? s.speed : 0, (s.stop ?? 0.08 * v * v) / scale, (1 - 0.3 * Math.abs(this.hill)) * (1 - clamp((this.feet.lag - 0.05) * 1.7, 0, 0.3)), back, this.feet.behind, Math.abs(s.turnRate), this.feet.span, s.ease ?? 1); if (landed && this.onFoot && L.w > 0.3) this.onFoot(landed === 1); } const w = L.w;
     this.idleT = (this.idleT + dt) % this.idle.duration; sample(C, this.idle, this.idleT, this.out, true); if (w > 0.002) { L.pose(this.a, dt); blend(this.out, this.a, w); }
-    const side0 = clamp(back ? Math.atan2(-Math.sin(this.dir), -Math.cos(this.dir)) : this.dir, -1.1, 1.1); this.twist = w < 0.02 ? side0 : this.twist + clamp(side0 - this.twist, -5 * dt, 5 * dt); const aside = this.twist * w; if (Math.abs(aside) > 0.01) { const o = this.out; turn(o, 0, 0, aside * 0.8); const c = Math.cos(aside * 0.8), n = Math.sin(aside * 0.8), x = o.root[0], z = o.root[2]; o.root[0] = x * c + z * n; o.root[2] = z * c - x * n; for (const b of ['Spine', 'Spine1', 'Spine2']) turn(o, this.B[b], 0, -aside * 0.25); }   // he goes to the side of where he faces: the hips and legs turn there
+    const off = back ? Math.atan2(-Math.sin(this.dir), -Math.cos(this.dir)) : this.dir, side0 = clamp(off, -1.1, 1.1); this.twist = w < 0.02 ? side0 : this.twist + clamp(side0 - this.twist, -5 * dt, 5 * dt); const aside = this.twist * w; if (Math.abs(aside) > 0.01) { const o = this.out; turn(o, 0, 0, aside * 0.8); const c = Math.cos(aside * 0.8), n = Math.sin(aside * 0.8), x = o.root[0], z = o.root[2]; o.root[0] = x * c + z * n; o.root[2] = z * c - x * n; for (const b of ['Spine', 'Spine1', 'Spine2']) turn(o, this.B[b], 0, -aside * 0.25); }   // he goes to the side of where he faces: the hips and legs turn there
 
     // --- small things people do when they stand around ---
     const seen = Math.abs(this.lookYaw) + Math.abs(this.lookPitch) > 0.004 || !!this.moves.target; this.keen = damp(this.keen, seen ? 1 : 0, seen ? 5 : 2, dt); if (seen && this.act && AWAY.has(this.act.clip.name) && this.act.end > this.act.t) { this.act.end = this.act.t; this.act.fadeOut = 0.5; }
@@ -130,14 +130,14 @@ export class PlayerAnimator {
     const ex = this.eye[0] + clamp((ty - yaw) * 0.5, -0.45, 0.45), ep = this.eye[1]; if (this.talking > 0) this.said += dt; this.face.show(dt, this.talking > 0, this.said, Math.max(M.smile, this.talking > 0 ? 0.2 : 0), Math.max(0, M.brow), Math.max(0, -M.brow), M.open * 0.6, this.jaws, this.mien, 0); turn(o, B.Jaw, this.face.jaw, 0); turn(o, B.LEye, ep, ex); turn(o, B.REye, ep, ex); turn(o, B.Lid, lid * this.anim.blink + ep * 0.5 + 0.03, 0);
     const T = this.tilt, hp = lean / 2, hr = roll / 2; T[0] = Math.sin(hp) * Math.cos(hr); T[1] = -Math.sin(hp) * Math.sin(hr); T[2] = Math.cos(hp) * Math.sin(hr); T[3] = Math.cos(hp) * Math.cos(hr); if (Math.abs(lean) + Math.abs(roll) > 0.001) { mul(T, 0, o.q, 0, o.q, 0); rotate(T, 0, o.root, o.root); } this.skeleton.solve(o);
     if (this.stage === 'sit' && at.ground) { const q = at.stand, k = q.x + q.y * 7 + q.z * 3; if (this.soleAt !== k) { this.soleAt = k; const y = at.ground(q.x + Math.sin(q.yaw) * 0.45, q.z + Math.cos(q.yaw) * 0.45, q.y + 0.2) - (q.y - SEAT * q.scale); this.sole = y < -0.11 || y > 0.2 ? 0 : clamp(y, -0.08, 0.15) / q.scale; } const sole = this.sole * (1 - smooth(0, 1, this.keep)); if (Math.abs(sole) > 0.004) this.limbs.plant(o, sole); }   // benches are not all equally high
-    if (hands) M.arms(o, this.limbs, at.aim); this.feet.apply(o, this.limbs, at.stand, at.ground, go, L, this.moved, -s.turnRate, v, s.stop ?? 0.08 * v * v, T, dt);
+    if (hands) M.arms(o, this.limbs, at.aim); this.feet.apply(o, this.limbs, at.stand, at.ground, go, L, this.moved, -s.turnRate, v, s.stop ?? 0.08 * v * v, T, dt, s.later, off * smooth(0.15, 0.45, Math.abs(off)));
   }
 
   /** How the body went on since the last call, in its own frame, and which way it goes against where it faces. On something that moves itself (the aisle of a bus) only what his feet do counts. */
   private travel(s: MoveState, at: Place, dt: number): void {
     const m = this.moved, q = at.movedQ, t = at.movedT, k = at.stand.scale; m.yaw = 2 * Math.atan2(q[1], q[3]); m.yaw = Math.atan2(Math.sin(m.yaw), Math.cos(m.yaw)); m.x = t[0]; m.z = t[2]; const d = Math.hypot(t[0], t[2]) * k, own = s.speed * dt;
     if (d > 3) this.feet.reset(); if (dt <= 0) return; if (Math.abs(d - own) > 0.04 + own * 0.6) { m.yaw = s.turnRate * dt; m.x = 0; m.z = -own / k; }
-    const to = d > 0.004 && s.speed > 0.25 ? Math.atan2(-m.x, -m.z) : 0, e = Math.atan2(Math.sin(to - this.dir), Math.cos(to - this.dir)), calm = Math.abs(s.turnRate) < 2.5 || s.speed > 1.4; if (this.gait.w < 0.02) this.dir = calm ? to : 0; else if (calm || Math.abs(to) < 1) { this.dir += e * (1 - Math.exp(-(Math.abs(e) > 1.9 ? 30 : 9) * dt)); this.dir = Math.atan2(Math.sin(this.dir), Math.cos(this.dir)); } if (Math.abs(this.dir) < 0.004) this.dir = 0;
+    const to = d > 0.004 && s.speed > 0.25 ? Math.atan2(-m.x, -m.z) : this.gait.rest >= 0 && Math.abs(this.dir) > 1.2 ? this.dir /* whoever comes to a stand walking backwards ends his last step backwards */ : 0, e = Math.atan2(Math.sin(to - this.dir), Math.cos(to - this.dir)), calm = Math.abs(s.turnRate) < 2.5 || s.speed > 1.4; if (this.gait.w < 0.02) this.dir = calm ? to : 0; else if (calm || Math.abs(to) < 1) { this.dir += e * (1 - Math.exp(-(Math.abs(e) > 1.9 ? 30 : 9) * dt)); this.dir = Math.atan2(Math.sin(this.dir), Math.cos(this.dir)); } if (Math.abs(this.dir) < 0.004) this.dir = 0;
   }
 
   /** Up a low wall: hands on the edge, the body follows, one foot up, stand. The clip gives the shapes, the edge the places. */

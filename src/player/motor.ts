@@ -11,6 +11,10 @@ export const TICK = 1 / 90;
 export const SPEED = { stroll: 1.3, walk: 1.95, run: 4.2, sprint: 6.2 };
 /** What legs can do, m/s²: pushing off at v m/s, coming to a stand (softer in the last short steps), falling back from a run into a walk through a jog, and to the side in a curve. */
 const PUSH = 7.4, TIRES = 0.62, BRAKE = 7, MORE = 0.22, SOFT = 1.6, FIRM = 11, EASE = 3.1, CURVE = 12.5;
+/** m/s² by which he slows down before a flight of stairs. */
+const calm = (v: number): number => 0.8 + 0.8 * v;
+/** Seconds until he has the speed he wants; so much earlier he begins with it. */
+const LATE = 0.2;
 const push = (v: number): number => PUSH - TIRES * v, brake = (v: number): number => Math.min(BRAKE + MORE * v, SOFT + FIRM * v), KNEE = (BRAKE - SOFT) / (FIRM - MORE);
 /** Metres from v m/s to a stand: the way under brake(v), in closed form. */
 export const stopping = (v: number): number => { const u = Math.min(v, KNEE), d = u / FIRM - (SOFT / (FIRM * FIRM)) * Math.log(1 + (FIRM * u) / SOFT); return v <= KNEE ? d : d + (v - KNEE) / MORE - (BRAKE / (MORE * MORE)) * Math.log((BRAKE + MORE * v) / (BRAKE + MORE * KNEE)); };
@@ -75,7 +79,7 @@ export class Motor {
   readonly pos = new THREE.Vector3(); /** x, z along the ground, y up while in the air. */ readonly vel = new THREE.Vector3(); yaw = 0; grounded = true;
   /** Where it was one tick ago. */ readonly was = new THREE.Vector3(); yawWas = 0;
   /** Smoothed rise per metre in the direction of travel: about 0.5 on stairs. */ grade = 0;
-  climb: Climb | null = null; airTime = 0; /** Seconds until he leaves the ground, and how long that takes in all; metres his legs may be drawn up now. */ load = 0; loads = 0; legs = 0; private grade0 = 0; private round = 0; private roundT = 0; private base = 0; private rate = 0; private jumpWish = 0; private coyote = 0; private effort = 1; private recover = 0; private onTerrain = true; private tick = 0; private stuck = 0; private turned = 0;
+  climb: Climb | null = null; airTime = 0; /** Seconds until he leaves the ground, and how long that takes in all; metres his legs may be drawn up now. */ load = 0; loads = 0; legs = 0; private grade0 = 0; private round = 0; private roundT = 0; private base = 0; private rate = 0; private jumpWish = 0; private coyote = 0; /** What the hill and the stairs leave of his speed, 0 … 1. */ effort = 1; private recover = 0; private onTerrain = true; private tick = 0; private stuck = 0; private turned = 0;
   bounds: [number, number, number, number] = [-600, -940, 800, 460];
   /** What the figure's legs and trunk have to know: m/s he is asked for here (0: he comes to a stand); m/s² along his way and to the right of it, smoothed. */
   wish = 0; gain = 0; aside = 0; /** Radians per second his way bends to the right. */ private bend = 0;
@@ -88,7 +92,14 @@ export class Motor {
 
   get speed(): number { return Math.hypot(this.vel.x, this.vel.z); }
   /** Metres he still goes until he stands, if he stops from now on. */
-  get stop(): number { return stopping(this.speed); }
+  get stop(): number { return stopping(this.speed) / this.halt; }
+  /** Metres he will go in the next t seconds, as far as he knows by now: he gains speed, or he takes it off for the steps in front of him. */
+  later(t: number): number {
+    const v = this.speed, to = this.wish, a = this.gain, q = a < -0.5 ? Math.min(t, Math.max(0, v - to) / -a) : a > 0.5 ? Math.min(t, Math.max(0, to - v) / a) : 0, on = v * t + a * q * (t - q / 2), low = this.next && to > 0 ? Motor.at(this.asked, Motor.pace(this.next)) : v; if (v <= low) return on;
+    const c = calm(this.asked), r = Math.max(0, t - Math.max(0, this.way - (v * v - low * low) / (2 * c)) / v), b = Math.min(r, (v - low) / c); return Math.min(on, v * t - c * b * (r - b / 2));
+  }
+  /** The share of his usual braking with which he comes to a stand here: on stairs he ends the step he is on. */
+  private get halt(): number { return 1 - 0.5 * smooth(0.2, 0.4, Math.abs(this.grade)); }
   /** Radians per second the body turns. */
   get turning(): number { return this.turned; }
   place(x: number, y: number, z: number, yaw = this.yaw): void { this.pos.set(x, y, z); this.was.copy(this.pos); this.safe.copy(this.pos); this.firm0.copy(this.firm.copy(this.pos)); this.firmT = 0; this.slipped = this.steep = false; this.base = y; this.yaw = this.yawWas = yaw; this.vel.set(0, 0, 0); this.grounded = true; this.climb = null; this.held = false; this.wall = 0; this.forget(); this.grade = this.grade0 = this.roundT = this.rate = this.wish = this.gain = this.aside = this.bend = this.airTime = this.jumpWish = this.recover = this.turned = this.load = this.legs = 0; this.effort = 1; }
@@ -111,26 +122,41 @@ export class Motor {
   }
 
   // ---- along the ground ------------------------------------------------------------------------------------------------
+  /** The share of his speed that a slope leaves him: g metres of rise per metre, below 0 it goes down. On stairs he takes one step after the other when he walks, two at once when he runs. */
+  private static pace(g: number): number {
+    const a = Math.abs(g); return g > 0 ? 1 - 1.05 * Math.min(a, 0.2) - 1.12 * clamp(a - 0.2, 0, 0.11) - 1.4 * clamp(a - 0.31, 0, 0.08) - 0.72 * clamp(a - 0.39, 0, 0.25) : 1 + 0.4 * Math.min(a, 0.08) - 3 * clamp(a - 0.2, 0, 0.11) - 1.7 * clamp(a - 0.31, 0, 0.08) - 0.7 * clamp(a - 0.39, 0, 0.25);
+  }
+  /** The speed that is left of the wanted one when hill or stairs leave this share: nobody sprints on stairs. */
+  private static at(want: number, share: number): number { return (want > SPEED.run ? SPEED.run + (want - SPEED.run) * smooth(0.45, 0.75, share) : want) * share; }
+  /** … and the share with which that speed is v. */
+  private static share(want: number, v: number): number { if (want <= SPEED.run) return v / want; let a = 0, b = 1; for (let i = 0; i < 8; i++) { const m = (a + b) / 2; if (Motor.at(want, m) < v) a = m; else b = m; } return a; }
   /** What the hill, the stairs and a hard landing leave of the wanted speed. */
-  private slow(): number {
-    const g = this.grade, k = g > 0 ? 1 - Math.min(0.34, 1.05 * g) : 1 + 0.4 * Math.min(-g, 0.08) - clamp((-g - 0.22) * 0.9, 0, 0.3); this.effort = damp(this.effort, k, 5, TICK); if (this.recover > 0) this.recover -= TICK; const s = this.onTerrain ? this.world.surfaceAt(this.pos.x, this.pos.z) : 'stone';
+  private slow(want: number): number {
+    this.asked = want; if (this.tick % 5 === 0) this.foresee(want); let k = Motor.pace(this.grade); if (this.next) { this.way -= this.speed * TICK; if (this.way < -0.5) this.next = 0; else if (want > 0.1) { const v = Motor.at(want, Motor.pace(this.next)), to = Math.sqrt(v * v + 2 * calm(want) * Math.max(0, this.way - LATE * this.speed)); if (to < want) k = Math.min(k, Motor.share(want, to)); } }
+    this.effort = damp(this.effort, k, k < this.effort ? 14 : 5, TICK); if (this.recover > 0) this.recover -= TICK; const s = this.onTerrain ? this.world.surfaceAt(this.pos.x, this.pos.z) : 'stone';
     return this.effort * (this.recover > 0 ? 0.45 : 1) * (s === 'mulch' ? 0.86 : s === 'gravel' || s === 'dirt' ? 0.95 : 1);
   }
+  /** Is there a slope or a flight of stairs ahead, longer than one step? He takes the speed off before he is on it, as late as he comfortably can. By turns he looks close by and as far as that takes him. */
+  private foresee(want: number): void {
+    const p = this.pos, v = this.vel, s = this.speed; if (s < 0.6) { this.next = 0; return; } const x = v.x / s, z = v.z / s, floor = (d: number, from: number): number => this.world.floorHeight(p.x + x * d, p.z + z * d, from + STEP), near = this.tick % 10 === 0, far = near ? 0.4 : 0.45 + 1.5 * LATE * s + (0.45 * s * s) / calm(want); let y = p.y, a = 0, y0 = 0;
+    for (let i = 0; i < 3; i++) { const d = far + 0.3 * i, h = floor(d, y + (i ? 0 : 0.5 * far)), q = (h - y) / 0.3; if (i === 2 && a * q > 0 && Math.max(Math.abs(a), Math.abs(q)) < 1) { const b = Math.abs(a) < Math.abs(q) ? a : q; if (Math.abs(b) > 0.2 && (!this.next || far < this.way || Motor.pace(b) < Motor.pace(this.next))) { this.next = b; let w = far; while (w > 0.25) { const e = floor(w - 0.15, y0); if (Math.abs(y0 - e) < 0.03) break; y0 = e; w -= 0.15; } this.way = w; /* from there back to its foot */ } } if (i === 0) y0 = h; a = q; y = h; }
+  }
+  /** The slope ahead, and metres to go until he is there; the speed he wants, whatever the ground leaves of it. */ private next = 0; private way = 0; private asked = 0;
   /** A body has weight: it pushes off and comes to a stand within a few steps, and at speed its way bends in an arc instead of breaking. Only when he wants to go back where he comes from he stops and starts again. */
   private drive(w: Wish): void {
     const v = this.vel, now = Math.hypot(v.x, v.z);
     if (!this.grounded) { // some say over the direction, little over the speed
       this.bend = 0; if (w.speed <= 0) return; const s = Math.max(w.speed, now * 0.9); let ax = (w.x * s - v.x) * 2, az = (w.z * s - v.z) * 2; const l = Math.hypot(ax, az); if (l > 5.5) { ax *= 5.5 / l; az *= 5.5 / l; } v.x += ax * TICK; v.z += az * TICK; return;
     }
-    let s = w.speed * this.slow(); if (s > 0) this.dodge(w, now); let wx = w.x, wz = w.z; if (this.roundT > 0) { this.roundT -= TICK; const c = 0.62, q = 0.78 * this.round; wx = w.x * c - w.z * q; wz = w.z * c + w.x * q; }
+    const ease = this.slow(w.speed); let s = Motor.at(w.speed, ease); if (s > 0) this.dodge(w, now); let wx = w.x, wz = w.z; if (this.roundT > 0) { this.roundT -= TICK; const c = 0.62, q = 0.78 * this.round; wx = w.x * c - w.z * q; wz = w.z * c + w.x * q; }
     if (s > 0 && this.wall > 0) { this.wall--; const o = -(wx * this.wx + wz * this.wz); if (o > 0) { wx += 0.9 * o * this.wx; wz += 0.9 * o * this.wz; const l = Math.hypot(wx, wz); s *= l; wx /= l; wz /= l; } } // along a wall he goes as fast as that part of his wish allows, instead of rubbing against it
     if (s > 0) for (const r of this.rims) if (r.age >= 0 && r.sure > 1 && wx * r.nx + wz * r.nz > 0) { const o = (wx * r.nx + wz * r.nz) * clamp((KEEP + 0.3 - this.off(r)) / 0.2, 0, 1); if (o <= 0) continue; wx -= o * r.nx; wz -= o * r.nz; const l = Math.hypot(wx, wz); s *= l; if (l > 1e-4) { wx /= l; wz /= l; } } // at an edge the wish leads along it
-    this.wish = s; this.bend = 0; if (s <= 0) { if (now > 0) { const k = Math.max(0, 1 - brake(now) * TICK / now); v.x *= k; v.z *= k; } return; }
-    if (w.face === null && now < 1.6) s *= 1 - smooth(0.9, 1.9, Math.abs(wrap(Math.atan2(wx, -wz) - this.yaw))) * (1 - smooth(0.8, 1.6, now)); // turn round first, then go
+    this.wish = s; this.bend = 0; if (s <= 0) { if (now > 0) { const k = Math.max(0, 1 - this.halt * brake(now) * TICK / now); v.x *= k; v.z *= k; } return; }
+    const steep = smooth(0.25, 0.4, Math.abs(this.grade)); if (w.face === null && now < 1.6) s *= 1 - smooth(0.9 - 0.5 * steep, 1.9 - 0.9 * steep, Math.abs(wrap(Math.atan2(wx, -wz) - this.yaw))) * (1 - smooth(0.8, 1.6, now)); // turn round first, then go; on stairs all the more, and there nobody starts with a jerk
     const c = now > 0.01 ? (v.x * wx + v.z * wz) / now : 1, arc = smooth(0.4, 1, now) * smooth(-0.75, -0.2, c), ax = wx * s - v.x, az = wz * s - v.z, al = ax * wx + az * wz, lx = ax - al * wx, lz = az - al * wz, ll = Math.hypot(lx, lz);
-    const go = al > 0 ? Math.min(10 * al, c < 0 ? brake(now) : push(now)) : Math.max(4.5 * al, -EASE), side = ll > 1e-6 ? Math.min(12 * ll, 15) / ll : 0; let x = v.x + (wx * go + lx * side) * TICK, z = v.z + (wz * go + lz * side) * TICK;
+    const go = al > 0 ? Math.min(10 * al, c < 0 ? brake(now) : push(now) * (1 - 0.6 * steep)) : Math.max((ease < 0.8 ? 9 : 4.5) * al, -Math.max(EASE, ease < 0.95 ? 1.3 * calm(now) : 0)), side = ll > 1e-6 ? Math.min(12 * ll, 15) / ll : 0; let x = v.x + (wx * go + lx * side) * TICK, z = v.z + (wz * go + lz * side) * TICK;
     if (arc > 0) { // the way he has turns toward the way he wants, as fast as the ground lets him, and in a sharp curve he takes some speed off
-      const off = Math.atan2((v.x * wz - v.z * wx) / now, c), most = Math.min(4.6, CURVE / now), om = clamp(off * 11, -most, most), t = s * (1 - 0.3 * smooth(0.35, 1.6, Math.abs(off))), g = t > now ? Math.min(10 * (t - now), push(now)) : -Math.min(4.5 * (now - t), EASE), n = 1 + (g * TICK) / now, ca = Math.cos(om * TICK) * n, sa = Math.sin(om * TICK) * n;
+      const off = Math.atan2((v.x * wz - v.z * wx) / now, c), most = Math.min(4.6, CURVE / now), om = clamp(off * 11, -most, most), t = s * (1 - 0.3 * smooth(0.35, 1.6, Math.abs(off))), g = t > now ? Math.min(10 * (t - now), push(now) * (1 - 0.6 * steep)) : -Math.min((ease < 0.8 ? 9 : 4.5) * (now - t), Math.max(EASE, ease < 0.95 ? 1.3 * calm(now) : 0)), n = 1 + (g * TICK) / now, ca = Math.cos(om * TICK) * n, sa = Math.sin(om * TICK) * n;
       x += (v.x * ca - v.z * sa - x) * arc; z += (v.z * ca + v.x * sa - z) * arc; this.bend = om * arc;
     }
     v.x = x; v.z = z;
@@ -144,7 +170,7 @@ export class Motor {
   private face(w: Wish): void {
     const v = this.vel, s = Math.hypot(v.x, v.z); let to = this.yaw, with0 = 0;
     if (this.climb) to = Math.atan2(this.climb.x, -this.climb.z); else if (w.face !== null) to = w.face; else if (w.speed > 0) { const k = s > 0.01 ? (3 * smooth(0.8, 2.6, s)) / s : 0; to = (v.x * w.x + v.z * w.z) < -0.5 * s && s > 1.6 ? Math.atan2(v.x, -v.z) : Math.atan2(w.x + v.x * k, -(w.z + v.z * k)); with0 = this.bend * smooth(0.8, 1.8, s); } else if (s > 0.6) to = Math.atan2(v.x, -v.z);
-    const free = w.face === null && !this.climb, om = (free ? 10 : 13) - (free ? 1 : 3) * Math.min(1, s / SPEED.sprint), most = free ? 6.2 - 1.4 * smooth(0.5, 4, s) : 8, gain = free ? 62 : 1e4; let e = wrap(to - this.yaw);
+    const free = w.face === null && !this.climb, om = (free ? 10 : 13) - (free ? 1 : 3) * Math.min(1, s / SPEED.sprint), most = free ? (6.2 - 1.4 * smooth(0.5, 4, s)) * (1 - 0.35 * smooth(0.25, 0.4, Math.abs(this.grade))) /* on stairs it takes a step more */ : 8, gain = free ? 62 : 1e4; let e = wrap(to - this.yaw);
     if (free && Math.abs(e) > 2) { const f = e < 0 ? e + 2 * Math.PI : e - 2 * Math.PI, past = (a: number): number => { if (w.view === undefined) return 0; const s = Math.sign(a), c = s * (w.view + Math.PI - this.yaw), k = c - 2 * Math.PI * Math.floor(c / (2 * Math.PI)); return k > 0.3 && k < Math.abs(a) - 0.3 ? 0.9 : 0; }; if (Math.abs(f) - 0.35 * this.rate * Math.sign(f) + past(f) < Math.abs(e) - 0.35 * this.rate * Math.sign(e) + past(e)) e = f; }
     if (free) e *= w.sure ?? 1;
     this.rate = clamp(this.rate + clamp(om * om * e + 2 * om * (with0 - this.rate), -gain, gain) * TICK, -most, most); if (!this.grounded) this.rate *= 0.93; this.yaw = wrap(this.yaw + this.rate * TICK); this.turned = this.rate;

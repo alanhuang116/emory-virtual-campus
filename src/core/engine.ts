@@ -143,7 +143,7 @@ export class Engine {
         if (!poor || again) { to = poor ? (lower(fit, q.tier) ? fit : DOWN[q.tier] ?? q.tier) : best(p, w, h, 0.82); break; } // a richer one has to promise a little more: it is measured at one place only
         const c = await at(hi), d = await at(lo); if (c.gpu && d.gpu) { a = { gpu: Math.min(a.gpu, c.gpu), cpu: Math.min(a.cpu, c.cpu) }; b = { gpu: Math.min(b.gpu, d.gpu), cpu: Math.min(b.cpu, d.cpu) }; } // before anything is taken away from the visitor: was the device only busy just now?
       }
-      const most = memory(this.gpu)?.most; if (!poor && most && lower(most, to)) to = most;
+      const most = memory(this.gpu)?.most; if (!poor && most && lower(most, to)) to = most; if (poor) known.forEach((held, t) => { if (held !== null && lower(to, t) && lower(t, q.tier)) to = t; }); // what has been seen to hold here counts more than what the richer one lets expect
       probe.eager = probe.hard = false; this.gov.reset(Math.round(s * 50) / 50, hi); this.post.scale = this.gov.scale; if (!this.auto || (!poor && (single || !lower(q.tier, to)))) return;
       if (!poor && memory(this.gpu)?.top) { if (!lower(q.tier, LEAST)) return; if (lower(LEAST, to)) to = LEAST; } // something richer would hold, but more than this has been too much here within the last week
       if (known.has(to)) { if (!poor || to === q.tier || known.get(to) === null) return; const scale = known.get(to)!; rememberTier(this.gpu, to, true); await this.change(to, false); this.gov.reset(scale, this.ctx.quality.maxScale); this.post.scale = scale; return; } // it has been here before, and that was better

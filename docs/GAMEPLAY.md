@@ -39,6 +39,9 @@ Keys: `WASD`/arrows walk (1.95 m/s), mouse looks, `Shift` run (4.2 m/s, after tw
 go back comes to a stand, turns and goes; and the more often it goes to and fro, the calmer he gets, straight on or on the spot. He turns with his feet, stays upright in a curve, and only a runner leans into it, a few degrees. A jump out of a stand goes down into the knees
 first, a jump at a run is a longer stride off one foot and onto the other, and both end in hips and knees (`src/characters/hop.ts`).
 
+**Stairs.** The body goes up a smooth ramp, the feet stand on the treads that are drawn (`src/characters/feet.ts`, with their list from `tools/characters/treads.mjs`). He slows down before the first edge as anybody would and then takes one tread with every step, or two when he runs; every foot chooses
+a place where the whole shoe fits, is lifted over the edges on the way there, comes down flat on the way up and with the ball first on the way down, and stays where it is, also when he stops, turns round or goes back in the middle of a flight.
+
 **Big map** (`M`): search, filters for places, food, bicycles, shuttle stops, art, step-free ways; for every place *Show me the way* and *Go there now*. Places the visitor has been to carry a small tick, nothing more.
 **Suggested walks** are a list on the map page: choosing one draws the route and the stops; leaving it costs nothing.
 
