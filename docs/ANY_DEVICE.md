@@ -15,7 +15,7 @@ device; what changes is how much of it is computed while one walks and how much 
 | `ultra` | new laptops (Apple M1 and later, Iris Xe, Radeon 680M): light make. Every graphics card: in full | everything at its finest, 320 people; a strong card draws two pixels for every point of an ordinary screen |
 
 **The richest campus that still moves well** is the aim, and that is what everybody gets who changes nothing. Until 22 December 2026 sixty pictures a second came before everything else; since then the page begins one or two qualities higher, on phones as on
-computers, and a device without a graphics card may take a little longer for it: 30 to 60 pictures a second, evenly, in place of 60. With a graphics card it stays at 60. Whoever likes it smoother presses "Smoother" in the settings.
+computers, and a device without a graphics card may take a little longer for it: 30 to 60 pictures a second, evenly, in place of 60. With a graphics card it stays at 60. Whoever likes it smoother or finer chooses one of the five in the settings.
 
 Every class sees the same first thing: a view of the starting place that was **computed in advance** and can be looked around in after
 one or two seconds; one can even go on from there, picture by picture. The living campus is built behind it and takes over at the same spot, in the same light, without a cut.
@@ -38,11 +38,11 @@ Everything is in `src/core/quality.ts` and `src/core/engine.ts`.
    Only when even that does not help for some seconds, or the script is too slow, a lighter quality is made ready while the last picture stays (as a still in front of the canvas, `still()`: the canvas is cleared and drawn on for practice). That takes 2 to 10 seconds in which nobody can walk, so it must be worth it: in browsers that do
    not time the card the measured time is only a hint (much too long while anything else is busy), pictures that come in time overrule it, and the change needs three times as much patience. Firefox on Windows makes its programs one after
    the other (12 to 15 s until the campus stands; the finer programs of the buildings are left out there), so beyond `medium` it needs 1.4 times the speed, and it practically never changes by itself.
-4. The visitor can choose a quality in the settings; then only the size of the picture follows the device.
+4. The visitor can choose any of the five qualities in the settings, on every device; then only the size of the picture follows the device. The pictures cannot be chosen (until 23 December 2026 they could): the campus is there to walk about in.
 5. **A device on which even `mini` would stumble stays with the pictures.** Mostly step 1 knows that beforehand. Where the test was wrong, the first four pictures of the campus tell (`Game.warm`, `crawls()`), or step 2 (`hopeless()`): then the living campus
    does not take over, the visitor goes on in pictures where he is, and for a week every visit on this device begins with them. When the graphics system is lost while the campus is being built, a lighter quality is tried once, and after that the pictures come, as they do when it is lost for the third time
    within five minutes later on. They do without the graphics system then: Safari may stand still for long when it is asked again.
-   A link on the opening page of the pictures and the settings lead to the living campus all the same; whoever has chosen that is never sent back.
+   A link on the opening page of the pictures and the qualities in the settings lead to the living campus all the same; whoever has chosen that is never sent back.
 6. **A phone or tablet that has not got the memory** says nothing: it closes the page, and the browser loads it again in the same tab. So a note lies in the store of that tab (`campus.open`) as long as the campus is to be seen, and goes when the visitor leaves,
    reloads or looks at something else. A page that finds it begins one quality lighter, and for a week no richer one is tried on this device, however fast it is (`most`). The same when the phone takes the graphics system from the page while he is looking at it.
 

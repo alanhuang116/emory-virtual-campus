@@ -17,7 +17,7 @@ import { EDGE, GRID, metres, type Place } from './pano.ts';
 import { signs, stops, Tour, type Stop } from './tour.ts';
 import type { Files, View } from './view.ts';
 
-/** Why the campus comes in pictures: the visitor's wish, a browser without WebGL 2, a device that would stutter, a graphics system that gave up while the campus was being built or again and again afterwards, or a living campus that did not arrive. */
+/** Why the campus comes in pictures: the address asks for them (tools), a browser without WebGL 2, a device that would stutter, a graphics system that gave up while the campus was being built or again and again afterwards, or a living campus that did not arrive. */
 export type Reason = 'wish' | 'webgl' | 'weak' | 'lost' | 'line';
 const WHY: Record<Reason, Text> = {
   wish: { en: 'You see the campus in pictures: all around, from place to place.', zh: '这是图片版校园：可以环顾四周，从一处走到另一处。' },
@@ -71,7 +71,7 @@ async function unpack(b: ArrayBuffer, size?: number): Promise<ArrayBuffer> {
 const assets = { url: file, json: async (path: string) => JSON.parse(new TextDecoder().decode(await get(path))) as unknown, bytes: async (path: string) => unpack(await get(path), MANIFEST[path]?.[2]) };
 
 /**
- * The campus in pictures as the whole visit: for devices that cannot show the living campus, and for whoever likes it better. The same interface stands before it, with the same map, places, routes and walks;
+ * The campus in pictures as the whole visit: for devices that cannot show the living campus. Nobody can choose it. The same interface stands before it, with the same map, places, routes and walks;
  * it talks to a stand-in for the game that knows where the lens is and what the pictures show. What only the living campus can do is not offered.
  */
 export async function startViews(o: Start): Promise<Tour> {
@@ -96,7 +96,7 @@ export async function startViews(o: Start): Promise<Tour> {
   const face = (x: number, z: number, from: { x: number; z: number }): number => Math.atan2(x - from.x, from.z - z);
   Object.assign(host, {
     avatars: () => [], setAvatar: () => undefined, interactable: () => null, setPaused: () => undefined, capture: () => Promise.reject(new Error('there is no camera')), sky: { setTime() {}, setSeason() {}, setWeather() {}, timeScale: 1 }, photo: { enter() {}, exit() {}, fov: 50 }, controls: { sensitivity: 1, invertY: false, fov: 62, touchMove() {}, touchLook() {}, jump() {}, device: 'mouse' },
-    quality: { tier: 'low', set: (t) => { if (t !== 'pictures') again?.(t); } },
+    quality: { tier: 'low', set: (t) => again?.(t) },
     /** To the picture that lies nearest; from there he looks at what he would have seen from the spot itself. */
     teleport(x, z, heading) { const to = tour.nearest(x, z), a = ((heading ?? 0) * Math.PI) / 180, off = Math.hypot(to.x - x, to.z - z); void tour.jump(to, heading === undefined ? undefined : off < 3 ? a : face(x + Math.sin(a) * 18, z - Math.cos(a) * 18, to)).then(() => { events.emit('player:teleport', { x: to.x, z: to.z, heading }); }); },
     autopilot(path) { const g = path && ui.guide.target; if (!g) tour.halt(); else void tour.walk(tour.way(tour.at, tour.nearest(g.x, g.z), path)); },

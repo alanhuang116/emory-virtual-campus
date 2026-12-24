@@ -17,7 +17,7 @@ export function write(key: string, value: unknown): void {
 }
 
 export interface Settings {
-  lang: Lang; /** `pictures`: not the living campus but its pictures (src/views/pictures.ts). */ quality: QualityTier | 'auto' | 'pictures'; fov: number; sensitivity: number; invertY: boolean;
+  lang: Lang; quality: QualityTier | 'auto'; fov: number; sensitivity: number; invertY: boolean;
   volume: Record<AudioBus | 'music', number>; /** The quick switch in the menu; the slider keeps its place. */ music: boolean; motion: 'auto' | 'reduced' | 'full'; text: number; /** auto: feet for English readers in the United States, metres for everybody else. */ units: 'auto' | 'm' | 'ft'; /** On-screen help. */ hud: 'full' | 'quiet' | 'off'; names: 'hold' | 'always';
   avatar: string | null; stepFree: boolean;
 }
@@ -33,6 +33,7 @@ function defaults(): Settings {
 }
 export function loadSettings(): Settings {
   const d = defaults(), s = read<Partial<Settings>>('settings', {}); if (read('v', 1) < 2) { delete s.hud; write('v', 2); } // "Full" is a new mode and the new default
+  if ((s.quality as string) === 'pictures') delete s.quality; // until 23 December 2026 one could choose the campus in pictures here
   const ask = typeof location === 'undefined' ? null : /[?&]lang=(en|zh)\b/.exec(location.search)?.[1] as Lang | undefined; // a link to share in one language
   return { ...d, ...s, ...(ask ? { lang: ask } : {}), volume: { ...d.volume, ...s.volume } };
 }

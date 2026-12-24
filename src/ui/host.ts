@@ -28,8 +28,8 @@ export interface UIHost {
   /** Hour, season, weather and the speed of time. The SkySystem itself fits. */
   sky: SkyControl;
 
-  /** `pictures`: the page starts again with the campus in pictures, and from there with any other choice on the living campus. */
-  quality: { readonly tier: QualityTier; set(tier: QualityTier | 'auto' | 'pictures'): void };
+  /** In the campus in pictures (src/views/pictures.ts) any choice leads to the living one: the page starts again. */
+  quality: { readonly tier: QualityTier; set(tier: QualityTier | 'auto'): void };
 
   /** PNG of the current view without the interface. */
   capture(): Promise<Blob>;

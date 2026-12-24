@@ -21,7 +21,7 @@ import type { View } from './views/view.ts';
  */
 let game: Game | null = null; /** The visitor has chosen another place than the start before the campus stood. */ let away: [x: number, z: number, heading?: number] | null = null, stands = false; /** The browser has taken the graphics system from the page. */ let lost = false; /** He was on the campus a moment ago, in this tab, and is on his way back there. */ let here: Here | null = left;
 const q = new URLSearchParams(location.search), app = document.getElementById('app')!, saved = loadSettings();
-const asked = { sensitivity: saved.sensitivity, invertY: saved.invertY, fov: saved.fov, tier: ((q.get('quality') as QualityTier | null) ?? (saved.quality === 'pictures' ? 'auto' : saved.quality)) as QualityTier | 'auto', volume: { ...saved.volume } };
+const asked = { sensitivity: saved.sensitivity, invertY: saved.invertY, fov: saved.fov, tier: (q.get('quality') as QualityTier | null) ?? saved.quality, volume: { ...saved.volume } };
 if (q.has('test')) { // for tools that cannot listen from outside (tools/safari.mjs)
   const said: string[] = ((window as unknown as { __said: string[] }).__said = []), note = (s: unknown): void => { if (said.length < 40) said.push(String((s as Error)?.stack ?? s).slice(0, 400)); }, was = console.error.bind(console);
   addEventListener('error', (e) => note(e.message)); addEventListener('unhandledrejection', (e) => note(e.reason)); console.error = (...a: unknown[]) => { note(a.map((x) => String((x as Error)?.stack ?? x)).join(' ')); was(...a); };
@@ -31,7 +31,7 @@ const need = (): Game => { if (!game) throw new Error('the campus is still loadi
 const host: UIHost = {
   avatars: () => need().avatars(), setAvatar: (id) => void game?.setAvatar(id), teleport: (x, z, h) => { if (stands) game!.campus.player.teleport(x, z, h); else away = [x, z, h]; },
   sky: { setTime: (h) => game?.sky?.setTime(h), setSeason: (s) => game?.sky?.setSeason(s), setWeather: (w, s) => game?.sky?.setWeather(w, s), get timeScale() { return game?.sky?.timeScale ?? 1; }, set timeScale(v) { if (game?.sky) game.sky.timeScale = v; } },
-  quality: { get tier() { return game?.engine.tier ?? 'medium'; }, set: (t) => { if (t === 'pictures') toPictures(); else { asked.tier = t; game?.engine.setTier(t); } } },
+  quality: { get tier() { return game?.engine.tier ?? 'medium'; }, set: (t) => { asked.tier = t; game?.engine.setTier(t); } },
   capture: () => need().engine.capture(), interactable: () => game?.interactable() ?? null, setPaused: (on) => { if (game) game.engine.paused = on; },
   controls: {
     get sensitivity() { return asked.sensitivity; }, set sensitivity(v) { asked.sensitivity = v; if (game) game.campus.input.sensitivity = v; },
@@ -71,7 +71,7 @@ async function ways(v: View): Promise<void> {
 function home(): void { here = null; forget(); game?.begin(); const v = open(); if (v) picture(v); else ui.early = null; void cover?.fade(0.5); }
 
 /** For tools: with `?test` every visit begins at the beginning, with `?test=back` it does not. */
-const remembers = !q.has('test') || q.get('test') === 'back';
+const remembers = !q.has('test') || q.get('test') === 'back', /** Noted in this tab: why it has to make do with the pictures. src/views/first.ts reads it too. */ WHY = 'campus.why';
 /** Keeps in this tab where he is and what hangs in the sky. `picture`: also what he sees. */
 function remember(g: Game, picture = false): void {
   const { env, player: { position: p } } = g.engine.ctx, { yaw, pitch } = g.campus.player; if (ui.started && stands) keep({ x: p.x, y: p.y, z: p.z, yaw, pitch, hour: env.hour, day: env.dayOfYear, season: env.season, weather: env.weather, timeScale: g.sky?.timeScale ?? 1, playing: true }, picture ? g.glimpse() : undefined);
@@ -110,19 +110,19 @@ async function takeOver(g: Game, usual: Light | null): Promise<void> {
   led = stands = true; while (v.arriving > 0) await new Promise((f) => setTimeout(f, 16)); g.covered = false; ui.ready(); for (const code of v.held) document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); /* he walks on without pressing the key again */ performance.mark('campus: handed over'); await v.fade(ui.reduced ? 0.2 : 0.5); over = true; tour?.dispose(); tour = null;
 }
 
-// ---- the campus in pictures as the whole visit ----
+// ---- the campus in pictures: where there can be no living one ----
 /** Before the campus stands: where he is among the pictures, for the page that comes next. */
 function noteView(): void { const v = view; if (v && ui.el.dataset.screen === 'look') keep({ x: v.pose.x, z: v.pose.z, yaw: v.pose.yaw, pitch: v.pose.pitch, hour: 10.5, day: 295, season: 'autumn', weather: 'partly', timeScale: 1, playing: true }, lost ? undefined : v.glimpse()); }
-/** The page starts again, in pictures: what the living campus holds of the memory has to go first. `why` when nobody has asked for it. */
-function toPictures(why?: Reason): void {
-  const u = new URL(location.href), p = u.searchParams; p.delete('quality'); if (why || loadSettings().quality !== 'pictures') p.set('view', 'pictures'); else p.delete('view'); write('walk', false); if (why) try { sessionStorage.setItem('campus.why', why); } catch { /* then without a word about it */ }
+/** The page starts again, in pictures: what the living campus holds of the memory has to go first. This tab stays with them, also when a telephone has closed it in the background, until he asks for the living campus. The address does not say so: whoever gets it from him comes to the living one. */
+function toPictures(why: Reason): void {
+  const u = new URL(location.href), p = u.searchParams; p.delete('quality'); write('walk', false); try { sessionStorage.setItem(WHY, why); } catch { p.set('view', 'pictures'); /* nothing can be noted here */ }
   if (remembers) { if (game && stands) remember(game, !lost && why !== 'weak'); else noteView(); } history.replaceState(null, '', u); location.reload();
 }
 /** And from there to the living campus: he has asked for it, so it comes even if this device seems too weak. */
-function toCampus(tier: QualityTier | 'auto'): void { const s = loadSettings(), u = new URL(location.href); if (s.quality !== tier) saveSettings({ ...s, quality: tier }); write('walk', true); document.dispatchEvent(new Event('campus:leave')); u.searchParams.delete('view'); history.replaceState(null, '', u); location.reload(); }
-/** Whether the address or the settings ask for it, and why it is so when nobody has. */
+function toCampus(tier: QualityTier | 'auto'): void { const s = loadSettings(), u = new URL(location.href); if (s.quality !== tier) saveSettings({ ...s, quality: tier }); write('walk', true); try { sessionStorage.removeItem(WHY); } catch { /* it was not noted either */ } document.dispatchEvent(new Event('campus:leave')); u.searchParams.delete('view'); history.replaceState(null, '', u); location.reload(); }
+/** Whether this tab has to make do with them, and why. In the address only tools ask for them. */
 function asksForPictures(): Reason | null {
-  if (q.get('view') !== 'pictures' && (saved.quality !== 'pictures' || q.has('quality'))) return null; try { const why = sessionStorage.getItem('campus.why') as Reason | null; sessionStorage.removeItem('campus.why'); return why ?? 'wish'; } catch { return 'wish'; }
+  const named = q.get('view') === 'pictures'; try { return (sessionStorage.getItem(WHY) as Reason | null) ?? (named && q.has('test') ? 'wish' : null); } catch { return named ? 'wish' : null; }
 }
 async function pictures(reason: Reason): Promise<void> {
   const v = view ?? open(!!here); if (!v) { ui.fail(reason === 'line' ? 'network' : 'webgl'); return; } picture(v); ui.early = (inside) => { if (inside) v.enter(false); else { v.leave(); if (here) { here = null; forget(); void cover?.fade(0.5); } } }; if (document.pointerLockElement === v.el) document.exitPointerLock(); tour?.dispose(); tour = null;

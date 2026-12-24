@@ -1,18 +1,17 @@
-import { device, highest } from '../core/quality.ts';
+import { device } from '../core/quality.ts';
 import type { QualityTier } from '../core/types.ts';
 import type { App, Page } from './app.ts';
 import { clamp, h, roving } from './dom.ts';
 import type { AudioBus } from './host.ts';
 import { t, type Key } from './i18n.ts';
-import { icon } from './icons.ts';
 import { cap } from './keycaps.ts';
 import { unitsOf, type Settings } from './store.ts';
 
 type Control = HTMLElement;
-/** One choice out of a few. */
-export function segmented<T extends string | number>(label: string, options: [T, string][], value: T, on: (v: T) => void, cls = 'segs'): Control {
+/** One choice out of a few. `follow`: the arrow keys choose at once; otherwise they only lead there, and Space or Enter chooses. */
+export function segmented<T extends string | number>(label: string, options: [T, string][], value: T, on: (v: T) => void, cls = 'segs', follow = true): Control {
   const el = h('div', { class: cls, role: 'radiogroup', 'aria-label': label }, options.map(([v, text]) => h('button', { type: 'button', class: 'seg', role: 'radio', 'aria-checked': String(v === value), tabindex: v === value ? '0' : '-1', 'data-v': v, onclick: () => { for (const b of el.children) { const me = (b as HTMLElement).dataset.v === String(v); b.setAttribute('aria-checked', String(me)); (b as HTMLElement).tabIndex = me ? 0 : -1; } on(v); } }, text)));
-  roving(el, '.seg'); return el;
+  roving(el, '.seg', follow); return el;
 }
 export function slider(label: string, min: number, max: number, step: number, value: number, show: (v: number) => string, on: (v: number) => void, done?: () => void): Control {
   const out = h('output', null, show(value)), input = h('input', { type: 'range', min, max, step, 'aria-label': label, 'aria-valuetext': show(value) }); input.value = String(value);
@@ -32,28 +31,22 @@ function finger(box: HTMLElement, input: HTMLInputElement, min: number, max: num
 }
 export function toggle(label: string, value: boolean, on: (v: boolean) => void): Control { const b = h('input', { type: 'checkbox', role: 'switch', checked: value, 'aria-label': label, onchange: () => on(b.checked) }); return h('label', { class: 'check' }, b, h('i', { 'aria-hidden': 'true' })); }
 
-/** From smooth to fine. */
-const ORDER: readonly QualityTier[] = ['mini', 'low', 'medium', 'high', 'ultra'];
-/** By hand one may go a step beyond what suits a device by itself: the finest of all would get the page closed on a phone. In a browser that is only slow to begin, everything is open. */
-const finest = (): number => (device.speed?.single ? 4 : Math.min(4, ORDER.indexOf(highest()) + 1));
-/** How fine the picture is: automatic, with what that means here and now, and for everybody else two plain words. `help` says it in a sentence. */
+/** From light to rich. All of them are open on every device: what gets a page closed on a telephone is taken back at the next start (Engine, `campus.open`). */
+const TIERS: readonly QualityTier[] = ['mini', 'low', 'medium', 'high', 'ultra'];
+/** How fine the picture is: automatic, or one of the five by hand. `help` says in a sentence what that means here and now. */
 function fineness(app: App, help: HTMLElement, take: (v: Settings['quality']) => void): Control {
-  const s = app.settings, auto = () => s.quality === 'auto' || s.quality === 'pictures', at = () => ORDER.indexOf(auto() ? app.host.quality.tier : (s.quality as QualityTier)), now = h('output', { 'aria-live': 'polite' }); let told = '';
-  const go = (v: Settings['quality']) => { take(v); requestAnimationFrame(paint); }, step = (d: number) => { const i = at() + d; if (i >= 0 && i <= Math.max(finest(), at())) go(ORDER[i]); }, b = (v: string, on: () => void, ...in_: (Node | string)[]) => h('button', { type: 'button', class: 'seg', 'data-v': v, onclick: on }, in_);
-  const whole = b('auto', () => go('auto'), t('set.auto')), less = b('smoother', () => step(-1), icon('minus'), h('span', null, t('set.smoother'))), more = b('finer', () => step(1), h('span', null, t('set.finer')), icon('plus')), el = h('div', { class: 'finer', role: 'group', 'aria-label': t('set.quality') }, whole, less, now, more);
+  const s = app.settings, el = segmented<Settings['quality']>(t('set.quality'), [['auto', t('set.auto')], ...TIERS.map((v): [QualityTier, string] => [v, t(`set.${v}`)])], s.quality, (v) => { take(v); requestAnimationFrame(paint); }, 'segs tiers', false); let told = '';
   function paint(): void {
-    const i = at(), own = !auto(), key = `${own} ${i}`; if (key === told) return; told = key; const tier = t(`set.${ORDER[i]}`); now.textContent = tier; el.classList.toggle('own', own); whole.setAttribute('aria-pressed', String(!own)); less.setAttribute('aria-disabled', String(i <= 0)); more.setAttribute('aria-disabled', String(i >= finest()));
-    help.textContent = t(own ? 'set.byHand' : 'set.autoNow', { tier }); if (device.speed?.single) help.append(h('span', { class: 'help-more' }, t('set.single')));
+    const own = s.quality !== 'auto', tier = own ? (s.quality as QualityTier) : app.host.quality.tier, key = `${own} ${tier}`; if (key === told) return; told = key; for (const b of el.children) b.classList.toggle('now', !own && (b as HTMLElement).dataset.v === tier); // what automatic has chosen
+    help.textContent = t(own ? 'set.byHand' : 'set.autoNow', { tier: t(`set.${tier}`) }); if (device.speed?.single) help.append(h('span', { class: 'help-more' }, t('set.single')));
   }
   paint(); const again = setInterval(() => { if (el.isConnected) paint(); else clearInterval(again); }, 700); return el; // automatic may think better of it while the page is open
 }
 
 export function settingsPage(app: App, setLanguage: (l: 'en' | 'zh') => void): Page {
-  const s = app.settings, save = app.save.bind(app), help = h('p', { class: 'help' }), way = h('p', { class: 'help' }, t(app.pictures ? 'set.picturesHelp' : 'set.visitHelp')), pct = (v: number) => `${Math.round(v * 100)}%`;
+  const s = app.settings, save = app.save.bind(app), help = h('p', { class: 'help' }), pct = (v: number) => `${Math.round(v * 100)}%`;
   const row = (key: Key, control: Control, extra?: HTMLElement) => h('div', { class: `row${/\b(segs|finer)\b/.test(control.className) ? ' choice' : control.classList.contains('check') ? ' flip' : ''}${extra ? ' told' : ''}` }, h('div', { class: 'row-l' }, h('span', { class: 'row-name' }, t(key)), extra ?? null), control);
-  // Between the living campus and its pictures the page starts again: not by a slip of the arrow keys, so a button says it once more.
   const take = (v: Settings['quality']): void => { if (s.quality === v) app.host.quality.set(v); /* the address or the device had chosen */ else save((q) => { q.quality = v; }); app.sound('tick'); };
-  const chosen = (v: 'auto' | 'pictures'): void => { const other = v === 'pictures'; app.sound('tick'); if (other === app.pictures) { way.textContent = t(other ? 'set.picturesHelp' : 'set.visitHelp'); return; } way.replaceChildren(`${t(other ? 'set.picturesHelp' : 'set.walkHelp')} `, h('button', { type: 'button', class: 'link', onclick: () => take(v) }, t(other ? 'set.toPictures' : 'set.toWalk'))); };
   const volume = (bus: AudioBus) => row(`set.${bus}`, slider(t(`set.${bus}`), 0, 1, 0.05, s.volume[bus], pct, (v) => save((q) => { q.volume[bus] = v; }), () => app.sound('tick')));
   const music = () => row('set.music', slider(t('set.music'), 0, 1, 0.05, s.music ? s.volume.music : 0, pct, (v) => save((q) => { q.music = v > 0; if (v > 0) q.volume.music = v; }), () => app.sound('tick')));
   const block = (key: Key, ...rows: (HTMLElement | null)[]) => h('section', { class: 'block' }, h('h3', null, t(key)), rows);
@@ -61,7 +54,6 @@ export function settingsPage(app: App, setLanguage: (l: 'en' | 'zh') => void): P
   return { el: h('div', { class: 'pg scroll' }, h('div', { class: 'sheet-wide' }, h('header', { class: 'intro' }, h('h2', { tabindex: '-1' }, t('set.title'))), h('div', { class: 'blocks' },
     block('set.picture',
       app.pictures ? null : row('set.quality', fineness(app, help, take), help),
-      app.living || !app.pictures ? row('set.visit', segmented(t('set.visit'), [['auto', t('set.in3d')], ['pictures', t('set.pictures')]], app.pictures ? 'pictures' : 'auto', chosen), way) : null,
       row('set.fov', slider(t('set.fov'), 50, 90, 1, s.fov, (v) => `${v}°`, (v) => save((q) => { q.fov = v; }))),
       row('set.hud', segmented(t('set.hud'), [['full', t('set.hudFull')], ['quiet', t('set.hudQuiet')], ['off', t('off')]], s.hud, (v) => { save((q) => { q.hud = v; }); app.sound('tick'); }), h('p', { class: 'help' }, t('set.hudHelp'))),
       row('set.names', segmented(t('set.names'), [['hold', cap(t(app.touch ? 'set.namesTouch' : 'set.namesHold'))], ['always', t('set.namesAlways')]], s.names, (v) => { save((q) => { q.names = v; }); app.sound('tick'); })), full),
