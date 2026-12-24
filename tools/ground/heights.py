@@ -15,7 +15,7 @@ import numpy as np, shapely
 from numba import njit, prange
 from scipy import ndimage as ndi
 from gcommon import *
-import cut, edits
+import cut, edits, strips
 
 
 @njit(parallel=True, cache=True)
@@ -438,7 +438,7 @@ def main():
     import stairs
     for o in ST:  # the ground under a stair is the slope through its nosings, and it runs out within a metre beside steps without walls and before their ends
         for u in o["units"]: i, d = sided(u["poly"], x, y, seg, sst, 1.2); t, _ = stairs.frame(o["axis"], np.c_[x[i], y[i]]); up = stairs.ramp(o, t); foot = firm[i] & (d > .1) & (up > H[i]) & np.any([np.hypot(x[i] - fx, y[i] - fy) < r for fx, fy, r in edits.FEET], 0); H[i] += np.where(foot, 0, (up - H[i]) * np.clip(1 - np.maximum(d - .2, 0), 0, 1))
-    raw, h = G(H).copy(), H[NN:].copy(); own = fill_poly([F["buildings"].buffer(-1.0)], .5) > 0; hold = np.ones((1441, 1441)); hold[G(np.r_[at(own)]) | G(pin)] = 0; print("steepest bank left", round(float(ease(raw, E, S_, hold, .97, 600)), 2)); h = steady(C, face, raw, h); H, h = carve(raw, h, C, seg, sst); H, h = below_floors(H, h, C, F); h = cut.tie(C, H, h)
+    raw, h = G(H).copy(), H[NN:].copy(); own = fill_poly([F["buildings"].buffer(-1.0)], .5) > 0; hold = np.ones((1441, 1441)); hold[G(np.r_[at(own)]) | G(pin)] = 0; print("steepest bank left", round(float(ease(raw, E, S_, hold, .97, 600)), 2)); h = steady(C, face, raw, h); H, h = carve(raw, h, C, seg, sst); H, h = below_floors(H, h, C, F); h = strips.settle(C, H, cut.tie(C, H, h))
     np.savez(os.path.join(WORK, "heights.npz"), z=H.astype(np.float32), raw=raw.astype(np.float32), zR=G(a).astype(np.float32), zO=G(b).astype(np.float32), d=G(dn).astype(np.float32)); pickle.dump((C, h), open(os.path.join(WORK, "cuts.pkl"), "wb"))
     e = np.abs(H - Z[::2, ::2]); print("change against the survey: p50 p90 p99 m", np.percentile(e, [50, 90, 99]).round(3)); s = lambda A, m: np.abs(A[1:-1, 2:] + A[1:-1, :-2] - 2 * A[1:-1, 1:-1])[m[1:-1, 1:-1]].mean(); st = G(dn) < -2; pvm = G(pv > .8); print("roughness (mean |2nd difference|, mm) streets", round(1e3 * s(Z[::2, ::2], st), 1), "->", round(1e3 * s(H, st), 1), " walks", round(1e3 * s(Z[::2, ::2], pvm), 1), "->", round(1e3 * s(H, pvm), 1)); write(H, C, h); print(round(time.time() - t0, 1), "s")
 
@@ -456,7 +456,7 @@ def corners(C):
 
 
 def near_side(C, face, H, h):
-    """Free corners without returns take the height of the ground on their own side."""
+    """Free corners without returns take the height of the ground on their own side.  Those of narrow strips between two walls find none and are left at 0: strips.py joins them to the ground beside them at the end."""
     o = h.copy(); px = lambda k: np.c_[X0 + np.asarray(k) % 1441, Y1 - np.asarray(k) // 1441]
     for _ in range(4):
         for i in np.flatnonzero(np.isnan(o)):
