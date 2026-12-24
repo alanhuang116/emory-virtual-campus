@@ -11,7 +11,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 | Building heights and roof shapes | the same lidar; for newer buildings aerial photographs | about 0.15 to 0.5 m |
 | Landmark facades | photographs, scaled with the lidar and with each other | about 0.15 m on the main lines |
 | Position and height of trees | lidar 2018, checked against the USDA aerial photo of October 2025: felled trees removed, new ones added | about 0.5 to 1 m |
-| Paths, stairs, roads, bicycle stands, benches, stops, emergency phones, outdoor art | OpenStreetMap, corrected with the aerial photo | about 1 m |
+| Paths, stairs, roads, bicycle stands, benches, stops, emergency phones, outdoor art | OpenStreetMap, corrected with the aerial photo; benches, lamps and bins of photographs from the picture itself. Where that metre would put a bench or a lamp into the middle of a narrow walk, it stands right beside it | about 1 m |
 | Sun, moon and stars | computed for Atlanta, date and hour | exact for the eye |
 | Texts about places | sources listed with each place and in `docs/SOURCES.md` | as dated there |
 

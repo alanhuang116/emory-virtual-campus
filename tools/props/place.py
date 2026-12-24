@@ -19,6 +19,7 @@ from roads import Net, at as station, campus_lanes, cum
 from room import LINE, Room, flat
 from pack_places import LID, Floors, lie
 from sitedata import *
+from beside import beside
 S = Campus(); ROOM = Room(S); FLOOR = Floors(S); RNG = np.random.default_rng(1836); OUT = []; GRID = {}; KIDS = {}; ATLAS = json.load(open(os.path.join(ROOT, ".cache", "props", "atlas.json")))
 SIZE = dict(lamp=.3, lamp_glass=.3, lamp_tall=.3, lamp_crook=.3, lamp_court=.3, table_pale=.6, sign_village=3., sign_teal=1.35, cobra=.3, cobra2=.3, bench=.95, bench_new=.95, bench_low=.95, bench_stone=.95, bench_white=1.3, bin=.42, hoop=.4, boa=.9, phone=.4, kiosk=1., directory=.5, sign_building=.9, sign_beige=.7, sign_way=.6, sign_street=.2, sign_stop=.3, sign_yield=.3, sign_ped=.4,
             sign_speed=.3, sign_permit=.2, sign_nopark=.2, sign_visitor=.3, sign_shuttle=.4, shelter=2.4, hydrant=.35, gate=.4, ticket=.4, planter=.6, table_round=.6, table_square=.6, table_teak=.7, table_x=.5, table_wicker=.6, table_picnic=1.1, upole=.3, pylon=.6, sigpole=.35, pedhead=.2, flagpole=.4, cpost=.06, padbox=1.1, mailbox=.4, repair=.5,
@@ -49,6 +50,10 @@ def shift(o, q):
     for e in mates(o):
         a = (int(e["x"] // 4), int(e["y"] // 4)); i = next((k for k in GRID.get(a, ()) if OUT[k] is e), None); e["x"], e["y"] = round(float(e["x"] + d[0]), 2), round(float(e["y"] + d[1]), 2); b = (int(e["x"] // 4), int(e["y"] // 4))
         if i is not None and a != b: GRID[a].remove(i); GRID.setdefault(b, []).append(i)
+def turn(o, q):
+    """Move a thing and turn it by its own `_turn`, with everything that belongs to it."""
+    a = o.pop("_turn", 0.); shift(o, q); b = np.radians(a); c, s = np.cos(b), np.sin(b)
+    for e in mates(o) if a else (): d = np.array([e["x"] - o["x"], e["y"] - o["y"]]); shift_to = (o["x"] + d[0] * c + d[1] * s, o["y"] + d[1] * c - d[0] * s); e["x"], e["y"] = (round(float(v), 2) for v in shift_to); e["heading"] = round(float(e["heading"] + a) % 360, 1)
 def leave(o):
     """Take a thing out with everything that belongs to it."""
     for e in mates(o): e["_gone"] = True
@@ -1001,7 +1006,7 @@ def planters():
 
 
 def main():
-    osm_things(); plazas(); furniture(); bicycles(); cafes(); planters(); wires = [(a, b, "span") for a, b in signals()]; signs(); streets(); lamps(); banners(); wires += poles(); sport(); stairs(); lot_lights(); parking(); verge(); clutter(); daily(); decks(); offstreet(); aisles(); walls(); aisles(0.); footings(); flush(); OUT[:] = [o for o in OUT if not o.get("_gone")]
+    osm_things(); plazas(); furniture(); bicycles(); cafes(); planters(); wires = [(a, b, "span") for a, b in signals()]; signs(); streets(); lamps(); banners(); wires += poles(); sport(); stairs(); lot_lights(); parking(); verge(); clutter(); daily(); decks(); offstreet(); aisles(); walls(); beside(S, ROOM, FLOOR, OUT, turn); aisles(0.); footings(); flush(); OUT[:] = [o for o in OUT if not o.get("_gone")]
     for o in OUT:
         for k, v in list(o.items()):
             if k[0] == "_" and k != "_gone": del o[k]
