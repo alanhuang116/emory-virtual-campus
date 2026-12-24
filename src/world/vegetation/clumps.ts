@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameContext, QualitySettings } from '../../core/types.ts';
 import { EM_LENS, EM_SHARED } from '../../render/globals.ts';
+import { plainHeight } from '../cushion.ts';
 import { corners, Hold, Pool, type Late } from './pool.ts';
 import { LENS_PARS, litUniforms } from './shaders.ts';
 import { SWAY_GLSL } from './sway.ts';
@@ -201,8 +202,8 @@ export class Clumps {
   show(): void { this.held.drop(); }
   setQuality(q: QualitySettings): void { const r = (this.reach = REACH[q.tier]); this.uSpan.value.set(r.leaves, r.near, r.thin, r.end); this.uShade.value = q.grass.density > 0 ? r.shade : 0; this.held.drop(); this.equip(); }
   private look(p: Plot, c: number): Seen {
-    const w = this.ctx.world, x0 = -620 + (p.key[c] % ROW) * SIDE, z0 = -960 + Math.floor(p.key[c] / ROW) * SIDE, a = p.a[c], n = p.a[c + 1] - a, b = p.b[c], m = p.b[c + 1] - b, h = new Int16Array(n + m), y0 = w.groundHeight(x0 + 4, z0 + 4); let lo = 1e9, hi = -1e9;
-    for (let i = 0; i < n + m; i++) { const s = i < n ? p.cover! : p.dark, q = i < n ? a + i : b + i - n, y = Math.round((w.groundHeight(x0 + (s.x[q] + 0.5) / 32, z0 + (s.z[q] + 0.5) / 32) - y0 + (i < n ? 0.03 : 0)) * 100); h[i] = y; if (y < lo) lo = y; if (y > hi) hi = y; }
+    const w = this.ctx.world, x0 = -620 + (p.key[c] % ROW) * SIDE, z0 = -960 + Math.floor(p.key[c] / ROW) * SIDE, a = p.a[c], n = p.a[c + 1] - a, b = p.b[c], m = p.b[c + 1] - b, h = new Int16Array(n + m), y0 = plainHeight(w, x0 + 4, z0 + 4); let lo = 1e9, hi = -1e9;
+    for (let i = 0; i < n + m; i++) { const s = i < n ? p.cover! : p.dark, q = i < n ? a + i : b + i - n, y = Math.round((plainHeight(w, x0 + (s.x[q] + 0.5) / 32, z0 + (s.z[q] + 0.5) / 32) - y0 + (i < n ? 0.03 : 0)) * 100); h[i] = y; if (y < lo) lo = y; if (y > hi) hi = y; }
     return (p.seen[c] = { y0, h, y: y0 + (lo + hi) / 200 + 0.15, r: Math.hypot(5.66, (hi - lo) / 200) + 0.5 });
   }
 

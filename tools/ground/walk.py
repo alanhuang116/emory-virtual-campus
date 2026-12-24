@@ -1,6 +1,7 @@
-"""Collision of the ground: everything to stand on that is not the height grid with its cut cells, and what stops people.
+"""Collision of the ground: decks that are neither the height grid with its cut cells nor a building, and what stops people.
 
-  public/assets/ground/walk.bin.gz    kerbs with the strip that slopes down behind them, decks of bridges that have no model yet, stairs and steps (from pieces.pkl when it exists)
+  .cache/ground/decks.bin.gz          decks of bridges that have no model yet, stairs and steps (from pieces.pkl when it exists); tools/ground/raised.mjs puts them into public/assets/ground/walk.bin.gz, together with the kerbs
+                                      and whatever else of the drawn ground lies higher than the grid (only the finished tiles know that)
   public/assets/ground/solid.bin.gz   parapets of those bridges, and the upright faces where the ground steps (retaining walls): nothing that is not also drawn
 
 Format of both: gzip of little-endian u32 vertices, u32 indices, float32 x, y, z per vertex in game coordinates (X east, Y up, Z south), u32 per index."""
@@ -8,7 +9,7 @@ import gzip, json, os, pickle, struct, time
 import numpy as np, shapely
 from gcommon import *
 import cut
-FALL = 1.0  # the strip behind a kerb reaches the ground after this distance (mesh2d.py)
+DECKS = os.path.join(WORK, "decks.bin.gz")
 
 
 class Soup:
@@ -32,25 +33,6 @@ def thin(P, tol):
         l = np.linalg.norm(P[b, :2] - P[a, :2]); t = np.linspace(0, 1, b - a + 1)[1:-1] if l < 1e-6 else np.clip(((P[a + 1:b, :2] - P[a, :2]) @ (P[b, :2] - P[a, :2])) / l ** 2, 0, 1); e = (np.abs(P[a + 1:b] - (P[a] + t[:, None] * (P[b] - P[a]))) / tol).max(1); k = int(e.argmax())
         if e[k] > 1: keep[a + 1 + k] = True; todo += [(a, a + 1 + k), (a + 1 + k, b)]
     return np.flatnonzero(keep)
-
-
-def kerbs(S, G):
-    """Street edges with an upstand: the edge itself and a line FALL metres behind it, or as far as the next wall."""
-    R = pickle.load(open(os.path.join(WORK, "kerbs.pkl"), "rb")); n = 0
-    for r in R:
-        p, h = r["xy"], r["h"]; q = np.roll(p, -1, 0); d = q - p; l = np.maximum(np.linalg.norm(d, axis=1), 1e-9); m = np.c_[d[:, 1], -d[:, 0]] / l[:, None]; nv = m + np.roll(m, 1, 0); nv /= np.maximum(np.linalg.norm(nv, axis=1), .35)[:, None]
-        area = .5 * float((p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]).sum()); nv *= 1 if (area > 0) == bool(r["ext"]) else -1  # away from the street: outward from an outer ring, inward to the island of an inner one
-        if not (h > .02).any(): continue
-        on = (h > .02) | (np.roll(h, 1) > .02) | (np.roll(h, -1) > .02); k0 = int(np.flatnonzero(~on)[0]) if (~on).any() else 0; o = np.roll(np.arange(len(p)), -k0); runs = np.split(o, np.flatnonzero(np.diff(on[o].astype(int))) + 1)
-        for run in runs:
-            if not on[run[0]] or len(run) < 2: continue
-            if on.all(): run = np.r_[run, run[0]]
-            c = p[run]; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
-            if L[-1] < .3: continue
-            s = np.unique(np.r_[L, np.arange(0, L[-1], 1.0)]); f = lambda v: np.interp(s, L, v); x, y, hh, nx, ny = f(c[:, 0]), f(c[:, 1]), f(h[run]), f(nv[run, 0]), f(nv[run, 1]); reach = np.full(len(s), FALL)
-            for t in (1., .7, .4): w = (reach >= t * FALL) & G.blocked(np.c_[x, y], np.c_[x + nx * t * FALL, y + ny * t * FALL]); reach[w] = max(t - .3, .1) * FALL
-            ox, oy = x + nx * reach, y + ny * reach; a = G.height(x, y) + hh; b = G.height(ox, oy) + hh * (1 - reach / FALL); k = thin(np.c_[x, y, a, ox, oy, b], np.array([.10, .10, .02, .40, .40, .04])); S.strip(np.c_[x, y, a][k], np.c_[ox, oy, b][k]); n += len(k)
-    print("kerb strips", n, "cross sections")
 
 
 def modelled():
@@ -77,10 +59,12 @@ def faces(W, G, least=.45):
 
 
 def main():
-    t0 = time.time(); G = cut.Ground(stage=True); S, W = Soup(), Soup(); kerbs(S, G); decks(S, W); faces(W, G); f = os.path.join(WORK, "pieces.pkl")
+    t0 = time.time(); G = cut.Ground(stage=True); S, W = Soup(), Soup(); decks(S, W); faces(W, G); f = os.path.join(WORK, "pieces.pkl")
     if os.path.exists(f):
         for q in pickle.load(open(f, "rb"))["collision"]: (S if q["walk"] else W).add(q["pos"], q["idx"])
-    S.save("walk.bin.gz"); W.save("solid.bin.gz"); print(round(time.time() - t0, 1), "s")
+    if S.n: S.save(DECKS)
+    elif os.path.exists(DECKS): os.remove(DECKS)
+    W.save("solid.bin.gz"); print(round(time.time() - t0, 1), "s")
 
 
 if __name__ == "__main__": main()

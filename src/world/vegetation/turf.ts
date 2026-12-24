@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameContext, QualitySettings } from '../../core/types.ts';
 import { EM_PARS, G } from '../../render/globals.ts';
 import { LAWN_ALBEDO, LAWN_GLSL, lawnBlades, lawnPress } from '../lawn.ts';
+import { plainHeight } from '../cushion.ts';
 import type { Corners } from '../query.ts';
 import { CLOSE_FRAG, CLOSE_PASS, DEW_FRAG, KIND, ROWS } from './close.ts';
 import { corners, Hold, startPass } from './pool.ts';
@@ -215,11 +216,11 @@ export class GroundWindow {
     const floor = (p: number[]): void => { // cut into pieces of 3 m, because the ground below may slope away from a deck
       if (Math.min(p[0], p[3], p[6]) > x1 || Math.max(p[0], p[3], p[6]) < x0 || Math.min(p[2], p[5], p[8]) > z1 || Math.max(p[2], p[5], p[8]) < z0) return; let k = 0, far = 9; for (let i = 0; i < 3; i++) { const a = i * 3, b = ((i + 1) % 3) * 3, d = (p[a] - p[b]) ** 2 + (p[a + 2] - p[b + 2]) ** 2; if (d > far) { far = d; k = i + 1; } }
       if (k) { const a = (k - 1) * 3, b = (k % 3) * 3, m = [0, 1, 2].map((i) => (p[a + i] + p[b + i]) / 2), u = p.slice(), v = p.slice(); for (let i = 0; i < 3; i++) { u[b + i] = m[i]; v[a + i] = m[i]; } floor(u); floor(v); return; }
-      const g = w.groundHeight((p[0] + p[3] + p[6]) / 3, (p[2] + p[5] + p[8]) / 3), y = (p[1] + p[4] + p[7]) / 3 - g; if (y > -0.06 && y < 0.8) flat.push([y + g, p]);
+      const g = plainHeight(w, (p[0] + p[3] + p[6]) / 3, (p[2] + p[5] + p[8]) / 3), y = (p[1] + p[4] + p[7]) / 3 - g; if (y > -0.06 && y < 0.8) flat.push([y + g, p]);
     }; const put = (ax: number, az: number, bx: number, bz: number, r: number): void => { if (n < max) { S.set([ax, az, bx, bz], n * 4); R[n++] = r; } }, p = w.post ?? [];
-    for (let i = 0; i < p.length; i += 5) { const x = p[i], z = p[i + 1], r = p[i + 2] * (p[i + 2] > 0.12 ? 1.22 : 1), e = E + r; if (x > x0 - e && x < x1 + e && z > z0 - e && z < z1 + e && p[i + 3] < w.groundHeight(x, z) + 0.3) put(x, z, x, z, r); } // the feet of trunks are wider than what stops a walker
+    for (let i = 0; i < p.length; i += 5) { const x = p[i], z = p[i + 1], r = p[i + 2] * (p[i + 2] > 0.12 ? 1.22 : 1), e = E + r; if (x > x0 - e && x < x1 + e && z > z0 - e && z < z1 + e && p[i + 3] < plainHeight(w, x, z) + 0.3) put(x, z, x, z, r); } // the feet of trunks are wider than what stops a walker
     const box = new THREE.Box3(new THREE.Vector3(x0 - E, -1e3, z0 - E), new THREE.Vector3(x1 + E, 1e3, z1 + E)); w.solid?.near(box, (t) => { // where the triangle cuts the height of 12 cm above the ground
-        const v = [t.a, t.b, t.c], y = w.groundHeight((t.a.x + t.b.x + t.c.x) / 3, (t.a.z + t.b.z + t.c.z) / 3) + 0.12, q: number[] = [], area = Math.abs((t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.b.z - t.a.z) * (t.c.x - t.a.x)); if (area > 0.004 && Math.max(t.a.y, t.b.y, t.c.y) - Math.min(t.a.y, t.b.y, t.c.y) < 0.2 * Math.sqrt(area)) floor([t.a.x, t.a.y, t.a.z, t.b.x, t.b.y, t.b.z, t.c.x, t.c.y, t.c.z]); for (let i = 0; i < 3; i++) { const a = v[i], b = v[(i + 1) % 3]; if (a.y > y !== b.y > y) { const f = (y - a.y) / (b.y - a.y); q.push(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f); } } if (q.length === 4) put(q[0], q[1], q[2], q[3], 0.01); return n >= max;
+        const v = [t.a, t.b, t.c], y = plainHeight(w, (t.a.x + t.b.x + t.c.x) / 3, (t.a.z + t.b.z + t.c.z) / 3) + 0.12, q: number[] = [], area = Math.abs((t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.b.z - t.a.z) * (t.c.x - t.a.x)); if (area > 0.004 && Math.max(t.a.y, t.b.y, t.c.y) - Math.min(t.a.y, t.b.y, t.c.y) < 0.2 * Math.sqrt(area)) floor([t.a.x, t.a.y, t.a.z, t.b.x, t.b.y, t.b.z, t.c.x, t.c.y, t.c.z]); for (let i = 0; i < 3; i++) { const a = v[i], b = v[(i + 1) % 3]; if (a.y > y !== b.y > y) { const f = (y - a.y) / (b.y - a.y); q.push(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f); } } if (q.length === 4) put(q[0], q[1], q[2], q[3], 0.01); return n >= max;
     }); flat.sort((a, b) => a[0] - b[0]); const k = Math.min(flat.length, F.length / 9); for (let i = 0; i < k; i++) F.set(flat[flat.length - k + i][1], i * 9);
     for (const [a, l] of [[this.segs, n * 4], [this.radii, n], [this.slabs, k * 9]] as [THREE.BufferAttribute, number][]) if (l) { a.clearUpdateRanges(); a.addUpdateRange(0, l); a.needsUpdate = true; } return [n, k];
   }
@@ -478,7 +479,7 @@ export class Turf {
   private visit(l: number, i: number, j: number): number {
     const s = S0 * 2 ** l, x = i * s, z = j * s, e = this.e, h = Math.max(0, e.y - this.floor - 0.06), dx = Math.max(x - e.x, 0, e.x - x - s), dz = Math.max(z - e.z, 0, e.z - z - s), { held } = this, d = Math.max(0, Math.sqrt(dx * dx + dz * dz + h * h) - held.room); if (d > this.R) return 0;
     if (this.near && l > 0) { const n = 2880 >> l, c = i + (1240 >> l), r = j + (1920 >> l), k = 6 - l, m = (1 << k) - 1; if (c < 0 || r < 0 || c >= n || r >= n || !this.near.at(c >> k, r >> k)[LAWN[l] + ((r & m) << k) + (c & m)]) return 0; }
-    const mx = x + s / 2, mz = z + s / 2; if (held.side(mx, l > 1 || Math.abs(mx - e.x) + Math.abs(mz - e.z) > 6 ? this.ctx.world.groundHeight(mx, mz) + 0.03 : this.floor, mz, s * 0.84 + 0.15 + held.room + (d + s) * held.turn) < 0) return 0;
+    const mx = x + s / 2, mz = z + s / 2; if (held.side(mx, l > 1 || Math.abs(mx - e.x) + Math.abs(mz - e.z) > 6 ? plainHeight(this.ctx.world, mx, mz) + 0.03 : this.floor, mz, s * 0.84 + 0.15 + held.room + (d + s) * held.turn) < 0) return 0;
     if (l > 0 && s > this.fine * d) return this.visit(l - 1, i * 2, j * 2) + this.visit(l - 1, i * 2 + 1, j * 2) + this.visit(l - 1, i * 2, j * 2 + 1) + this.visit(l - 1, i * 2 + 1, j * 2 + 1);
     const lim = this.full * this.share(Math.max(d, 0.1)), ranks = Math.min(RANKS, Math.ceil(lim * RANKS)), n = Math.ceil((ranks * 4 ** l) / BATCH), m = this.blade(d), wet = m === this.close && this.wetNow > 0.02 ? this.drops : null; for (let b = 0; b < n; b++) { m.put(i, j, l, b); wet?.put(i, j, l, b); } return 1;
   }

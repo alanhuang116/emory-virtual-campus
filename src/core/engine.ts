@@ -78,9 +78,9 @@ export class Engine {
   private tell(): void { if (this.gone || this.told || !this.ctx /* still being made: then the browser's word is soon enough */) return; this.told = true; this.stop(); this.open(false); document.dispatchEvent(new CustomEvent('em:gpu-lost', { detail: (): boolean => this.lighten() })); }
   /**
    * Has the browser taken the graphics system from the page? Its own word (`webglcontextlost`) comes later, and until then whatever is made is null in Safari, which three.js cannot take. So whoever is at work asks this, the page hears of it at once
-   * (`em:gpu-lost`), and nothing is drawn or made any more.
+   * (`em:gpu-lost`), and nothing is drawn or made any more: not even where the browser gives the system back a moment later, for much of what was sent to the old one is no longer here to be sent again (slim.ts), and the page is about to start afresh.
    */
-  taken(): boolean { if (!this.renderer.getContext().isContextLost()) return false; this.tell(); return true; }
+  taken(): boolean { if (!this.told && !this.renderer.getContext().isContextLost()) return false; this.tell(); return true; }
   /** Many make something now and then while the campus stands (walls, lawns, trees that come nearer). Without a graphics system all of it comes to nothing here. */
   private guard(): void { const r = this.renderer as unknown as Record<string, (...a: unknown[]) => unknown>; for (const k of ['render', 'compile', 'setRenderTarget', 'initTexture', 'copyTextureToTexture']) { const was = r[k].bind(r); r[k] = (a, b, c, d, e, f) => (this.taken() ? new Set() /* of materials that are ready soon */ : was(a, b, c, d, e, f)); } }
   /** The graphics system has been taken from the page: it is to begin one quality lighter. False: there is none, or the visitor has chosen this one himself. */

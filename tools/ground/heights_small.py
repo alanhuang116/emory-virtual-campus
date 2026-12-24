@@ -2,7 +2,7 @@
 
 A pyramid: every 64th sample as it is, then the samples half way between, first along the rows, then along the columns, down to every sample.  Each is guessed from its neighbours of the
 coarser grid (cubic) and only the rest is stored, in steps of STEP (2.5 mm units), and only when the guess is off by more than the place allows: 1 cm on paving and a metre round it,
-2 cm on lawn, 4 cm in woods and private gardens, 20 cm inside buildings.  Outer grid (8 m): 3 cm.  height_core.bin.gz stays the exact file for all tools.
+2 cm on lawn, 4 cm in woods and private gardens.  Inside buildings as on paving: one walks there too (the ground floors of the parking decks, arcades, passages).  Outer grid (8 m): 3 cm.  height_core.bin.gz stays the exact file for all tools.
 
 The numbers are sorted into streams by level and by how uneven the neighbourhood is, so that the many zeros lie together; each stream packs 1, 2, 4 or 8 of them into a byte.
 File, little-endian: for the core, then the outer grid: 30 x 3 u32 (bits per number 8, 4, 2 or 1; bytes of the packed numbers; bytes of the overflow), the top samples u16, then per stream the
@@ -13,7 +13,7 @@ from scipy import ndimage as ndi
 from gcommon import *
 
 TOP, EDGES, STEP, OUTER_STEP = 64, (1, 4, 10, 24, 60), 8, 24
-ALLOW = dict(paving=4, lawn=8, wild=16, house=80)
+ALLOW = dict(paving=4, lawn=8, wild=16, house=4)
 
 
 def lattice(R, s, ph):

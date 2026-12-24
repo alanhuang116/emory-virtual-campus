@@ -34,7 +34,7 @@ export async function visit({ url, go, page, later, shot, say, wait = 240, short
       const tier = await page(() => window.__game.engine.tier), other = tier === 'mini' ? 'low' : 'mini'; for (const [t, n] of [[other, '9-other'], [tier, '9-back']]) { const ms = await later((t) => { const s = performance.now(); return window.__game.engine.change(t).then(() => Math.round(performance.now() - s)); }, t); await rest(2500); await shot(n); const now = await page(() => window.__game.engine.tier); check(now === t, `quality ${t}`, `${ms} ms, ${JSON.stringify(await smooth(2))}`); }
     }
     await page(() => { window.__ui.action('map'); }); await rest(2500); await shot('a-map'); check(await page(() => document.querySelector('.em-ui')?.dataset.screen !== 'play'), 'the map opens'); await page(() => { window.__ui.action('map'); }); await rest(700);
-    const lost = await page(() => window.__game.engine.renderer.getContext().isContextLost()); check(!lost, 'the graphics system stays');
+    const lost = await page(() => window.__game.engine.taken()); check(!lost, 'the graphics system stays');
     const broken = lost ? [] : await page(() => { const { renderer } = window.__game.engine, gl = renderer.getContext(); return renderer.info.programs.filter((p) => !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map((p) => `${p.name || p.type}: ${(gl.getProgramInfoLog(p.program) || '').slice(0, 160)}`); }); check(!broken.length, 'every program links', broken.slice(0, 6)); const said = await page(() => window.__said ?? []); check(!said.length, 'nothing reported by the page', said.slice(0, 12));
   } catch (e) { bad++; say(`stopped: ${String(e.message ?? e).slice(0, 600)}`); }
   return bad;

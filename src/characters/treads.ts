@@ -1,7 +1,7 @@
 /** x, z of the point at the foot of a flight of steps, the way up, half the width, then for every tread where it begins (metres from the point) and how high it lies. */
 type Flight = number[];
 
-/** Where the steps of the outdoor stairs lie. The body walks up the smooth ramp of the collision; the feet should stand on the treads one sees. Made by tools/characters/treads.py. */
+/** Where the steps of the outdoor stairs lie. The body walks up the smooth ramp of the collision; the feet should stand on the treads one sees. Made by tools/characters/treads.mjs. */
 export class Treads {
   private near: Flight[] = []; private x = 1e9; private z = 1e9;
   private constructor(private flights: Flight[]) {}

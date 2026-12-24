@@ -94,6 +94,7 @@ That keeps modelling and rendering independent.
 * UV: walls u = metres to the right seen from outside, continuous round corners, v = height above the building datum, so that courses line up. Roofs u along the eave, v up the slope from the eave.
   Glass u = metres along the wall, v = height above that storey's floor (interior mapping needs it); `seed` differs per room.
 * Material names and ids: `tools/buildings/materials.json` (append only; never renumber).
+* One stands on `col_*`, not on what is drawn. Where a visitor gets to a drawn floor that no solid carries, or where a level solid hangs over it, `tools/buildings/pack/underfoot.mjs` puts that right while packing (kerbs and beds of the ground: `tools/ground/raised.mjs`). It finds floors, not walls: walls, parapets and railings that stop people still belong into `col_*`.
 
 ## Budgets at `medium`, whole frame, shadows included
 
@@ -126,6 +127,8 @@ Merge, instance, use texture arrays; allocate nothing per frame; no work on the 
   in about four seconds. See the header of the file for `--steps`, `--eval`, `--perf`. Then open the image with the Read tool and look at it critically.
 * `dev/stage.ts` gives you the game's lighting on an empty stage; make your own `dev/<module>*.html/.ts` pages.
 * Compare against reference photographs side by side, not against your memory. Iterate until a stranger would believe it.
+* `node tools/ground/floors.mjs` compares, wherever a visitor gets to, the drawn floor with the height of his shoes, without a browser (about a minute; one building or a box: seconds). Run it after packing: nobody may sink in or float.
+* `node tools/play/check.mjs doors`, `pits`, `ways` walk the finished solids: holes in houses, places without a way out, footpaths that end at an edge. `node tools/characters/treads.mjs` finds the steps of all stairs for the feet.
 * `npx tsc --noEmit` must pass for the files you own.
 * Python: `.cache/tools/venv/Scripts/python.exe -I -X utf8 script.py` (numpy, scipy, shapely, trimesh, rasterio, opencv, bpy 4.5 available).
 * Keep each command under about a minute; split long jobs and run the parts side by side. Do not run more than two Chrome or Blender jobs at once, other agents share this machine.

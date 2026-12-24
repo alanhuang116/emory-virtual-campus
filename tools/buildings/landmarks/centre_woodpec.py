@@ -179,7 +179,11 @@ def slope_part(b, x0, x1, foot, slots=(), head=-2.6, holes=(), x0f=None):
     z = zf(foot); xa = xl(foot)                                                          # small gutter, underside
     b.sweep([(xa, foot), (x1, foot)], Profile(-.02, -.02).by(.0, -.14).curve(.12, .06, True, 3).by(0, .07).back(-.02), PW, z=z, lod=MID)
     b.quad((xa, foot + 2.3, z - .1), (x1, foot + 2.3, z - .1), (x1, foot, z - .1), (xa, foot, z - .1), WH)
-    b.collide_quad((xa, foot, z), (x1, foot, z), (x1, head, slope(head)), (x0, head, slope(head)))
+    for ya, yc in zip(ys[:-1], ys[1:]):                                                  # what carries follows the bell-cast foot, too, and leaves the holes open
+        lv = sorted({ya, yc, *(v for h in holes for v in (h[0][1], h[2][1]) if yc < v < ya)})
+        for u, v in zip(lv[:-1], lv[1:]):
+            e = [q for h in sorted(holes) if h[0][1] < (u + v) / 2 < h[2][1] for q in (h[0][0], h[1][0])]
+            for i in range(0, len(e) + 1, 2): lo, hi = (lambda y: e[i - 1]) if i else xl, e[i] if i < len(e) else x1; b.collide_quad((lo(u), u, zf(u)), (hi, u, zf(u)), (hi, v, zf(v)), (lo(v), v, zf(v)))
     ribs(b, min(x0, xa), x1, foot, head, zf, [(s0, -3.93, s1, 0) for s0, s1 in slots] + [(h[0][0], h[0][1], h[1][0], h[2][1]) for h in holes], xl if x0f is not None else None)
     return z
 
@@ -187,6 +191,7 @@ def slope_part(b, x0, x1, foot, slots=(), head=-2.6, holes=(), x0f=None):
 def slopes(b):
     pan = ring(-29.9, -12.1, -25.2, -8.8)
     slope_part(b, -32.9, -18.6, -14.3, holes=[pan])                                       # between bleachers and entrance, with the large glass panel
+    b.collide_quad((-32.9, -14.3, -9), (-18.6, -14.3, -9), (-18.6, -14.3, slope(-14.3)), (-32.9, -14.3, slope(-14.3))); b.collide_quad((-32.9, -18.1, -9), (-32.9, -14.3, -9), (-32.9, -14.3, slope(-14.3)), (-32.9, -18.1, slope(-14.3)))   # nobody stoops under it, nor from there under the bleachers
     slope_part(b, -10.69, 41.3, -14.3, slots=[SLOTS["B"], SLOTS["C"]], x0f=-4.08)
     face(b, [(10.1, -14.3, -5.99), (20, -14.3, -5.99), (20, -14.68, -6.15), (10.1, -14.68, -6.15)], (0, 0, 1), RIB); face(b, [(10.1, -14.3, -6.005), (20, -14.3, -6.005), (20, -14.68, -6.165), (10.1, -14.68, -6.165)], (0, 0, -1), WH)
     slope_part(b, 41.3, 64.4, -13.0, slots=[SLOTS["5"], SLOTS["6"]])
@@ -437,7 +442,7 @@ def portico(b):
         for y in (21.35, 26.05): t = [(y, -2.95, .66), (y, 0, .66), (y, 0, 2.12)]; e.poly(t if y > 22 else t[::-1], TR)
     b.note("WoodPEC: door under the small ribbed roof in the portico (entrance to the lower floor) is guessed, photographs show a dark opening whose white head is 0.6 m lower, probably over steps going down, which the drawn terrain does not allow; the three northern stone buttresses are guessed too")
     # white flank of the slope beside the portico
-    b.slab([(-13.0, -7), (-13.0, slope(-13) + .22), (-2.62, slope(-2.62) + .22), (-2.62, -7)], 64.4, 65.0, WH); b.collide_quad((65.0, -13, -8), (65.0, -2.3, -8), (65.0, -2.3, 2.5), (65.0, -13, slope(-13) + .22)); b.collide_quad((64.4, -13, -8), (65.0, -13, -8), (65.0, -13, slope(-13) + .22), (64.4, -13, slope(-13) + .22)); b.collide_quad((64.4, -13, slope(-13) + .22), (65.0, -13, slope(-13) + .22), (65.0, -2.3, 2.5), (64.4, -2.3, 2.5))
+    b.slab([(-13.0, -7), (-13.0, slope(-13) + .22), (-2.62, slope(-2.62) + .22), (-2.62, -7)], 64.4, 65.0, WH); b.collide_quad((65.0, -13, -8), (65.0, -2.3, -8), (65.0, -2.3, slope(-2.3) + .22), (65.0, -13, slope(-13) + .22)); b.collide_quad((64.4, -13, -8), (65.0, -13, -8), (65.0, -13, slope(-13) + .22), (64.4, -13, slope(-13) + .22)); b.collide_quad((64.4, -13, slope(-13) + .22), (65.0, -13, slope(-13) + .22), (65.0, -2.3, slope(-2.3) + .22), (64.4, -2.3, slope(-2.3) + .22))
     b.collide_quad((-85.7, 41.3, -8), (-85.7, 18.5, -8), (-85.7, 18.5, -3.6), (-85.7, 41.3, -3.6)); b.collide_quad((-85.7, 18.5, -8), (-84.1, 18.5, -8), (-84.1, 18.5, -3.6), (-85.7, 18.5, -3.6))   # nobody stoops under the white slope
 
 

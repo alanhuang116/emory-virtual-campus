@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { pace } from '../core/pace.ts';
 import type { GameContext, GameSystem, QualitySettings } from '../core/types.ts';
 import { SunMap } from '../render/sunMap.ts';
+import { plainHeight } from './cushion.ts';
 import { Clumps } from './vegetation/clumps.ts';
 import { loadKit, refine, type Kit, type Model } from './vegetation/data.ts';
 import { daylight } from './vegetation/day.ts';
@@ -87,7 +88,7 @@ export class VegetationSystem implements GameSystem {
   /** The trees from number `from` up to `to` as plants; those of the campus also become posts that one cannot walk through. */
   private *grow(w: Woods, from = 0, to = w.n): Generator<Plant> {
     for (let i = from; i < to; i++) {
-      const x = w.x[i], z = w.z[i], r = w.r[i], m = this.kit.models[w.model[i]], p = this.shape(m, x, this.ctx.world.groundHeight(x, z) + (w.lift.get(i) ?? 0), z, w.h[i], r, w.crowd[i] / 255); p.base = w.base[i] / 255; if (i < w.core) { this.posts.push(x, z, Math.max(0.05, (m.dbh / 2) * Math.sqrt(p.sx * p.sy) * 1.12)); this.crowns.push(x, z, r); } yield p;
+      const x = w.x[i], z = w.z[i], r = w.r[i], m = this.kit.models[w.model[i]], p = this.shape(m, x, plainHeight(this.ctx.world, x, z) + (w.lift.get(i) ?? 0), z, w.h[i], r, w.crowd[i] / 255); p.base = w.base[i] / 255; if (i < w.core) { this.posts.push(x, z, Math.max(0.05, (m.dbh / 2) * Math.sqrt(p.sx * p.sy) * 1.12)); this.crowns.push(x, z, r); } yield p;
     }
   }
   /** Fit a model to a measured height and crown radius. */
@@ -106,7 +107,7 @@ export class VegetationSystem implements GameSystem {
         case 'boxwood': return h < 0.8 ? 'boxwood_low' : 'boxwood'; case 'hedge': return h > 1.35 ? 'laurel_hedge' : 'hedge'; case 'laurel_hedge': return 'laurel_hedge'; case 'holly': return 'holly_shrub'; case 'laurel': return h < 1.4 ? 'laurel_low' : 'laurel'; case 'azalea': return h < 0.85 ? 'azalea_low' : 'azalea'; case 'dwarf': return 'dwarf'; case 'ivy': return 'ivy';
         default: return h < 0.5 ? (q < 0.6 ? 'dwarf' : 'boxwood_low') : h < 0.9 ? (q < 0.5 ? 'azalea_low' : 'boxwood_low') : h < 1.5 ? (q < 0.42 ? 'azalea' : q < 0.75 ? 'boxwood' : 'holly_shrub') : q < 0.5 ? 'holly_shrub' : 'laurel';
       }
-    }, m = kit.models[kit.modelIndex(pick())]; return this.shape(m, s.x, this.ctx.world.groundHeight(s.x, s.z) - 0.03, s.z, s.height ?? m.H, s.radius ?? m.R, 0, s.yaw ?? hash(s.x, s.z, 1) * 6.2832);
+    }, m = kit.models[kit.modelIndex(pick())]; return this.shape(m, s.x, plainHeight(this.ctx.world, s.x, s.z) - 0.03, s.z, s.height ?? m.H, s.radius ?? m.R, 0, s.yaw ?? hash(s.x, s.z, 1) * 6.2832);
   }
   /** Start the programs of everything that is not drawn with the scene. */
   compile(): void { this.fallen?.compile(); this.turf?.compile(); }

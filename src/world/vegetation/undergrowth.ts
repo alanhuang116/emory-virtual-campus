@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameContext, QualitySettings } from '../../core/types.ts';
 import { G } from '../../render/globals.ts';
+import { plainHeight } from '../cushion.ts';
 import { leafGeometry, shadeMaterial, stride } from './clumps.ts';
 import { Hold, Pool, type Late } from './pool.ts';
 import { LENS_PARS, litUniforms } from './shaders.ts';
@@ -114,7 +115,7 @@ class Wild {
     for (let j = 0; j < S * S; j++) { const a = ix * S + (j % S), b = iz * S + Math.floor(j / S), x = ((a + 0.5 + (chance(a, b, 1) - 0.5) * 0.9) * W) / S, z = ((b + 0.5 + (chance(a, b, 2) - 0.5) * 0.9) * W) / S, p = ivy(x, z); if (p > 0 && chance(a, b, 3) < p && this.wood(x, z)) this.put(x, z, (0.72 + 0.40 * p) * (0.88 + 0.3 * chance(a, b, 4)), IVY); }
     for (let j = 0; j < F * F; j++) { const a = ix * F + (j % F), b = iz * F + Math.floor(j / F), x = ((a + chance(a, b, 5)) * W) / F, z = ((b + chance(a, b, 6)) * W) / F, p = ease(0.48, 0.74, 0.6 * cloud(x, z, 10, 13) + 0.4 * cloud(x, z, 3.4, 14)) * 0.62; if (p > 0 && chance(a, b, 7) < p * (1 - 0.75 * ivy(x, z)) && this.wood(x, z) && this.wood(x + 0.45, z) && this.wood(x - 0.45, z) && this.wood(x, z + 0.45) && this.wood(x, z - 0.45)) this.put(x, z, 0.70 + 0.62 * chance(a, b, 8), FERN); }
     for (let j = 0; j < Y * Y; j++) { const a = ix * Y + (j % Y), b = iz * Y + Math.floor(j / Y), x = ((a + chance(a, b, 9)) * W) / Y, z = ((b + chance(a, b, 10)) * W) / Y; if (chance(a, b, 15) < 0.30 * cloud(x, z, 7, 16) && this.wood(x, z)) this.put(x, z, 0.62 + 0.85 * chance(a, b, 17), SEEDLING); }
-    const { n, x, z, k } = this; if (!n) return null; const p = patch(n, false), w = this.ctx.world, step = stride(n); for (let j = 0, i = 0; j < n; j++, i = (i + step) % n) { const o = j * 4; p.pos[o] = x[i]; p.pos[o + 1] = w.groundHeight(x[i], z[i]) + 0.03; p.pos[o + 2] = z[i]; p.data[o + 3] = k[i] | Math.floor(((j + 0.5) / n) * 256); } return bound(p);
+    const { n, x, z, k } = this; if (!n) return null; const p = patch(n, false), w = this.ctx.world, step = stride(n); for (let j = 0, i = 0; j < n; j++, i = (i + step) % n) { const o = j * 4; p.pos[o] = x[i]; p.pos[o + 1] = plainHeight(w, x[i], z[i]) + 0.03; p.pos[o + 2] = z[i]; p.data[o + 3] = k[i] | Math.floor(((j + 0.5) / n) * 256); } return bound(p);
   }
   /** Plant within `R` metres what has come near and forget what is far. Takes a few tenths of a millisecond at most; true if there is something new. */
   update(x: number, z: number, R: number): boolean {

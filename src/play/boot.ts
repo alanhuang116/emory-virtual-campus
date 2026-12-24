@@ -6,6 +6,7 @@ import { Input } from '../player/input.ts';
 import { PlayerSystem, type AvatarLike } from '../player/player.ts';
 import { loadBakedLight, loadLamps, refineBakedLight } from '../render/bakedLight.ts';
 import { readSoup } from '../world/buildings/soup.ts';
+import { Cushion } from '../world/cushion.ts';
 import { World } from '../world/query.ts';
 import { loadTerrain, type WorldInfo } from '../world/terrainData.ts';
 import { InteractSystem, type Seat } from './interact.ts';
@@ -52,11 +53,11 @@ export async function loadModules(c: Campus, skip: ReadonlySet<string> = new Set
 /** Everything that stops or carries the player. */
 export async function loadCollision(c: Campus): Promise<void> {
   const { engine, world, systems, interact } = c, soup = async (path: string, put: (p: Float32Array, i: Uint32Array) => void) => {
-    // Plain as the tools write them (tools/ground/walk.py, tools/buildings/pack), packed to a third of that in the published campus (vite.config.ts): readSoup knows both.
+    // Plain as the tools write them (tools/ground/raised.mjs, tools/buildings/pack), packed to a third of that in the published campus (vite.config.ts): readSoup knows both.
     try { put(...readSoup(await engine.assets.bytes(path))); } catch (e) { console.error(`collision ${path}`, e); }
   };
   const plugs = engine.assets.json<Plugs>('world/plugs.json').catch(() => null); // invisible plates in front of the holes in houses (tools/play/check.mjs pits --seal)
-  await Promise.all([soup('ground/walk.bin.gz', (p, i) => world.addWalkable(p, i)), soup('ground/solid.bin.gz', (p, i) => world.addSolid(p, i)), soup('buildings/colliders.bin.gz', (p, i) => { world.addSolid(p, i); world.addWalkable(p, i); })]);
+  await Promise.all([engine.assets.bytes('ground/cushion.bin.gz').then((b) => world.setCushion(new Cushion(b)), () => {}), soup('ground/walk.bin.gz', (p, i) => world.addWalkable(p, i)), soup('ground/solid.bin.gz', (p, i) => world.addSolid(p, i)), soup('buildings/colliders.bin.gz', (p, i) => { world.addSolid(p, i); world.addWalkable(p, i); })]);
   const veg = systems.vegetation as unknown as { trunks?(): Float32Array } | undefined, props = systems.props as unknown as { seats?(): Seat[]; colliders?(): { posts?: ArrayLike<number>; pos?: Float32Array; idx?: Uint32Array } } | undefined;
   if (veg?.trunks) { const t = veg.trunks(), n = t.length / 3, q = new Float32Array(n * 5); for (let i = 0; i < n; i++) { const x = t[i * 3], z = t[i * 3 + 1], g = world.groundHeight(x, z); q.set([x, z, t[i * 3 + 2], g - 1, g + 4], i * 5); } world.addPosts(q); }
   if (props?.colliders) { const k = props.colliders(); if (k.posts) world.addPosts(k.posts); if (k.pos && k.idx) world.addSolid(k.pos, k.idx); }

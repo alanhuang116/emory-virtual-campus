@@ -12,13 +12,14 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 STEPS = ["evidence", "fit_ways", "smooth_ways", "segment", "redness", "layout",  # what the aerial photo, the map and the laser survey say
          "footprints", "flats", "walls", "stairs", "final", "late",              # houses, walls, stairs; the layout of all surfaces; corrections place by place
          "heights", "kerbs", "banks", "bridges", "mesh2d", "soil", "macro", "walk",  # the shape; kerbs; no paving on steep banks; triangles; litter and wear; slow colours; what one walks on
-         "pack", "lanes", "markings", "heights_small", "pieces", "far", "rims", "bake",  # the files of the browser
+         "pack", "lanes", "markings", "heights_small", "pieces", "far", "rims", "bake", "raised",  # the files of the browser; what of the drawn ground lies over the height grid
          "publish"]
 PLAIN = {"walls", "stairs", "pieces"}  # they load parts of tools/buildings and run as scripts
 
 
 def command(s):
     if s == "bake": return ["node", os.path.join(HERE, "bake.mjs"), os.path.join(".cache", "ground", "stage"), os.path.join(".cache", "ground", "stage", "ground")]
+    if s == "raised": return ["node", os.path.join(HERE, "raised.mjs"), "--stage"]
     if s in PLAIN: return [sys.executable, "-X", "utf8", "-W", "ignore", "-u", os.path.join(HERE, s + ".py")]
     if s == "mesh2d": return [sys.executable, "-I", "-X", "utf8", "-W", "ignore", "-u", os.path.join(HERE, s + ".py")]  # starts processes of its own
     return [sys.executable, "-I", "-X", "utf8", "-W", "ignore", "-u", "-c", f"import sys; sys.path.insert(0, r'{HERE}'); import {s}; {s}.main()"]

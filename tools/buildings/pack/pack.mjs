@@ -9,6 +9,7 @@
 // and the finished files replace the old ones only at the very end, index.json last.
 //   --fewer              publish even when buildings, doors or triangles have become noticeably fewer than in the live files (without it such a pack stops and changes nothing)
 //   --backs DIR          other lists of faces that need a back as well (backs.mjs; written by tools/buildings/peep.py into .cache/buildings/backs), `none` = without
+//   --barefoot            solids as the generators made them, without underfoot.mjs: what one sees under one's feet carries, and nothing else does (a minute, for the whole campus)
 //   --bare               without the massing of buildings that have no model yet (massing.py makes it from data/geo/buildings.json; run by itself when that changes)
 // Writes near/*.bin.gz (detail for ≤ 60 m, one file per big building, 128 m tiles for small ones), mid_*.bin.gz (60–200 m, 256 m tiles), far_*.bin.gz (the rest),
 // shadow.bin.gz (proxies), panes.bin.gz (see-through glass of the whole campus, sheets.mjs), index.json (what src/world/buildings.ts reads), buildings.json (doors, lamps, seats for other modules), soup.bin.gz (walls and floors, soup.mjs; the same as colliders.bin.gz: plain floats, for tools).
@@ -26,9 +27,10 @@ import { listOf } from './backs.mjs';
 import { convert, ready } from './convert.mjs';
 import { massing, standIns } from './massing.mjs';
 import { packSoup } from './soup.mjs';
+import { ready as joiner, underfoot } from './underfoot.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..'), arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] === undefined ? true : process.argv[i + 1]; };
-const WORK = join(root, '.cache/work/bpack'), LIB = join(WORK, 'lib.mjs');
+const WORK = join(root, '.cache/work/bpack'), LIB = join(WORK, 'lib.mjs'), LEAF = JSON.parse(readFileSync(join(root, 'tools/buildings/materials.json'), 'utf8')).find((m) => m.name === 'leaf_green')?.id;
 
 async function context() {
   const F = await import(pathToFileURL(LIB)), w = JSON.parse(readFileSync(join(root, 'public/assets/world/world.json'), 'utf8')), grid = (g) => { const b = gunzipSync(readFileSync(join(root, 'public/assets', g.file))); return new F.HeightGrid(g, F.decodeDelta2(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), g.cols, g.rows)); };
@@ -115,7 +117,7 @@ async function main() {
   index.stamp = hash.digest('hex').slice(0, 8); writeFileSync(join(OUT, 'index.json'), JSON.stringify(index));
   // ---- metadata for everybody else
   writeFileSync(join(OUT, 'buildings.json'), JSON.stringify(B.filter((b) => b.meta.name || (b.meta.doors?.length && !b.meta.massing) || b.meta.lights?.length || b.meta.seats?.length).map((b) => ({ slug: b.meta.slug ?? b.slug, name: b.meta.name, osmIds: b.meta.osmIds, bbox: b.box.map(r2), doors: b.meta.doors ?? [], lights: b.meta.lights ?? [], seats: b.meta.seats ?? [], views: b.meta.views ?? [] }))));
-  const cols = B.map((b) => (b.col.idx.length || !b.levels[2] ? b.col : b.shadow)), cv = cols.reduce((s, c) => s + c.pos.length, 0), ci = cols.reduce((s, c) => s + c.idx.length, 0), buf = new ArrayBuffer(8 + cv * 4 + ci * 4), P = new Float32Array(buf, 8, cv), I = new Uint32Array(buf, 8 + cv * 4, ci); new Uint32Array(buf, 0, 2).set([cv / 3, ci]); let a = 0, b = 0;
+  const cols = B.map((b) => (b.col.idx.length || !b.levels[2] ? b.col : b.shadow)), floors = bare || arg('barefoot') ? null : await underfeet(C, B, cols); /* each house keeps its place in the file: dev/ride-shell.ts counts on it */ const cv = cols.reduce((s, c) => s + c.pos.length, 0), ci = cols.reduce((s, c) => s + c.idx.length, 0), buf = new ArrayBuffer(8 + cv * 4 + ci * 4), P = new Float32Array(buf, 8, cv), I = new Uint32Array(buf, 8 + cv * 4, ci); new Uint32Array(buf, 0, 2).set([cv / 3, ci]); let a = 0, b = 0;
   for (const c of cols) { for (let i = 0; i < c.pos.length; i++) P[a + i] = Math.round(c.pos[i] * 64) / 64; for (let i = 0; i < c.idx.length; i++) I[b + i] = c.idx[i] + a / 3; a += c.pos.length; b += c.idx.length; } const cg = gzipSync(Buffer.from(buf), { level: 9 }), cs = packSoup(P, I); writeFileSync(join(OUT, 'colliders.bin.gz'), cg); writeFileSync(join(OUT, 'soup.bin.gz'), cs);
   // ---- doors for the game: what is behind them is told by data/content/places.json
   const places = JSON.parse(readFileSync(join(root, 'data/content/places.json'), 'utf8')), doors = [];
@@ -136,8 +138,22 @@ async function main() {
   for (const [l, s] of Object.entries(size)) console.log(`  ${['near', 'mid', 'far', 'shadow'][l].padEnd(7)} ${String(s.files).padStart(4)} files  ${kb(s.bytes).padStart(8)}  largest ${kb(s.max).padStart(7)}  ${String(s.tris).padStart(8)} triangles  ${String(s.verts).padStart(8)} vertices  ${(s.verts * 24 / 1e6 + s.tris * 6 / 1e6).toFixed(1)} MB on the card`);
   if (index.panes) console.log(`  panes      1 file   ${kb(index.panes[1]).padStart(8)}  see-through glass of ${index.panes[5].length} buildings, ${index.panes[3] / 3} triangles`);
   const twins = B.filter((b) => b.backs?.faces), add3 = (k) => twins.reduce((q, b) => q + b.backs[k], 0); console.log(`  backs: ${add3('faces')} faces of ${twins.length} houses${twins.length ? ` (${add3('had')} left out, a face lies there already; ${add3('moved')} set back behind one)` : ''}${stale.length ? `; OUT OF DATE, without copies: ${stale.join(', ')}` : ''}`);
+  if (floors) console.log(`  under the feet (underfoot.mjs): ${floors.gone} triangles of the solids hung over the floor one sees; ${floors.patches} floors in ${floors.houses} houses, ${floors.area.toFixed(0)} m², that no solid carried: ${floors.tris} triangles`);
   const meta = ['index.json', 'buildings.json'].map((f) => gzipSync(readFileSync(join(DEST, f))).length); console.log(`  index ${kb(meta[0])}, buildings.json ${kb(meta[1])} (gzipped by the server), ${doors.length} doors, colliders ${kb(cs.length)} (soup.bin.gz for the game; colliders.bin.gz for tools ${kb(cg.length)}, ${ci / 3} triangles)`);
   const tex = readdirSync(DEST).filter((f) => /\.ktx2$|slabs/.test(f)).reduce((s, f) => s + statSync(join(DEST, f)).size, 0); console.log(`  textures ${(tex / 1e6).toFixed(2)} MB; everything ${((tex + cs.length + meta[0] + meta[1] + Object.values(size).reduce((s, v) => s + v.bytes, 0)) / 1e6).toFixed(2)} MB; ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+}
+
+/** Puts right in the solids, house by house, what does not carry where one sees a floor (underfoot.mjs). */
+async function underfeet(C, B, cols) {
+  const { F } = C, at = join(root, 'public/assets/ground'), read = (f) => { const b = gunzipSync(readFileSync(join(at, f))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, soup = (f) => { const a = read(f), [n, m] = new Uint32Array(a, 0, 2); return { pos: new Float32Array(a, 8, n * 3), idx: new Uint32Array(a, 8 + n * 12, m) }; }; if (!existsSync(join(at, 'walk.bin.gz'))) return null; await joiner;
+  const { Cushion } = await import(`data:text/javascript;base64,${Buffer.from((await build({ entryPoints: [join(root, 'src/world/cushion.ts')], format: 'esm', bundle: true, write: false, logLevel: 'error' })).outputFiles[0].contents).toString('base64')}`), soft = existsSync(join(at, 'cushion.bin.gz')) ? new Cushion(read('cushion.bin.gz')) : null;
+  const models = B.map((b) => {
+    const l = b.parts ?? [b.levels[0]], n = l.reduce((s, q) => s + (q?.n ?? 0), 0), idx = []; if (!n || b.box[3] < -602 || b.box[0] > 802 || b.box[5] < -942 || b.box[2] > 462) return { name: b.slug, pos: [], idx }; const pos = new Float32Array(n * 3), no = new Uint8Array(n); let v = 0;
+    for (const q of l) { const p = q.aPos.slice(0, q.n * 4); F.toCampus({ start: 0, ...(q.frame ?? b.frame) }, q.n, p); for (const i of q.idx) idx.push(v + i); for (let i = 0; i < q.n; i++, v++) { const w = p[i * 4 + 3], m = q.aEm[i * 4]; pos[v * 3] = p[i * 4] / F.STEP + (w & 31) * F.CELL + F.ORIGIN[0]; pos[v * 3 + 1] = p[i * 4 + 1] / F.STEP + (w >> 10) * F.CELL + F.ORIGIN[1]; pos[v * 3 + 2] = p[i * 4 + 2] / F.STEP + ((w >> 5) & 31) * F.CELL + F.ORIGIN[2]; no[v] = F.WATER.includes(m) || m === LEAF ? 1 : 0; } } return { name: b.slug, pos, idx, skip: (i) => no[i] === 1 };
+  });
+  let patches = 0, area = 0; const houses = new Set(), { more, gone, instead } = underfoot(models, { carries: [{ ...soup('walk.bin.gz'), kept: true }, ...cols], walls: [soup('solid.bin.gz')], ground: (x, z) => C.ground(x, z) + (soft?.height(x, z) ?? 0), within: (x, z) => x > -602 && x < 802 && z > -942 && z < 462, low: 0.02, close: 0.015, edge: 0.25, note: (q) => { if (q.plate) return; patches++; area += q.area; houses.add(q.k); } });
+  cols.forEach((c, i) => { const g = gone[i + 1], add = [instead[i + 1], more[i]].filter((q) => q?.idx.length); if (!g && !add.length) return; const pos = [...c.pos], idx = g ? Array.from(c.idx).filter((_, j) => !g.has(Math.floor(j / 3))) : [...c.idx]; for (const q of add) { const v = pos.length / 3; for (const x of q.pos) pos.push(x); for (const j of q.idx) idx.push(v + j); } cols[i] = { pos, idx }; });
+  return { patches, area, houses: houses.size, gone: gone.reduce((s, g) => s + (g?.size ?? 0), 0), tris: more.reduce((s, q) => s + q.idx.length / 3, 0) };
 }
 
 /** Finished files take the place of the old ones, index.json last; pages nobody lists any more go. A file that somebody is reading right now is tried again. */

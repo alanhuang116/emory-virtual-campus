@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import type { RayHit, SurfaceType, WorldQuery } from '../core/types.ts';
+import type { Cushion } from './cushion.ts';
 import type { TerrainData } from './terrainData.ts';
 
 /** Ledges up to this height are walked over, higher ones stop the player. */
@@ -61,13 +62,15 @@ class Patches {
 export class World implements WorldQuery {
   private walk: Patches | null = null; private solid: Patches | null = null;
   private walkSoup: Soup = { pos: [], idx: [], count: 0 }; private solidSoup: Soup = { pos: [], idx: [], count: 0 };
-  private posts = new Map<number, number[]>(); private post: number[] = [];
+  private posts = new Map<number, number[]>(); private post: number[] = []; private cushion: Cushion | null = null;
   private surface: { data: Uint8Array; cols: number; rows: number; x0: number; y1: number; res: number; names: SurfaceType[] } | null = null;
   private ray = new THREE.Ray(); private box = new THREE.Box3(); private seg = new THREE.Line3(); private tp = new THREE.Vector3(); private cp = new THREE.Vector3(); private d = new THREE.Vector3();
 
   constructor(readonly terrain: TerrainData) {}
 
   setSurface(s: NonNullable<World['surface']>): void { this.surface = s; }
+  /** Where the drawn ground lies some centimetres over the height grid, or under it: the shoes stand on what one sees. */
+  setCushion(c: Cushion): void { this.cushion = c; }
   private put(s: Soup, pos: Float32Array, idx: Uint32Array): void {
     const o = new Uint32Array(idx.length); for (let i = 0; i < idx.length; i++) o[i] = idx[i] + s.count; s.pos.push(pos); s.idx.push(o); s.count += pos.length / 3;
   }
@@ -88,12 +91,13 @@ export class World implements WorldQuery {
     this.walk = this.walkSoup.count ? new Patches(this.walkSoup) : null; this.solid = this.solidSoup.count ? new Patches(this.solidSoup) : null; this.walkSoup = { pos: [], idx: [], count: 0 }; this.solidSoup = { pos: [], idx: [], count: 0 };
   }
 
-  groundHeight(x: number, z: number): number { return this.terrain.height(x, z); }
+  groundHeight(x: number, z: number): number { const h = this.terrain.height(x, z); return this.cushion ? h + this.cushion.height(x, z) : h; }
   groundNormal(x: number, z: number, out: THREE.Vector3): THREE.Vector3 { return this.terrain.normal(x, z, out); }
+  /** The highest floor below `fromY`. */
   floorHeight(x: number, z: number, fromY: number): number {
-    const g = this.terrain.height(x, z); if (!this.walk) return g;
-    this.ray.origin.set(x, fromY, z); this.ray.direction.set(0, -1, 0); const h = this.walk.first(this.ray, 60); if (!h) return g;
-    const y = h.point.y; return y > g || g > fromY ? y : g;
+    let y = this.groundHeight(x, z); this.ray.origin.set(x, fromY, z); this.ray.direction.set(0, -1, 0);
+    if (this.walk) { const h = this.walk.first(this.ray, 60); if (h && (h.point.y > y || y > fromY)) y = h.point.y; }
+    return y;
   }
   surfaceAt(x: number, z: number): SurfaceType {
     const s = this.surface; if (!s) return 'grass';
@@ -125,9 +129,9 @@ export class World implements WorldQuery {
     const lp: number = best ? (best as RayHit).distance : max, sp = this.rayPosts(origin, dir, lp); // 'wood': the camera slides round a trunk but pulls in before a wall
     if (sp < lp) { const i = this.hitPost, q = origin.clone().addScaledVector(dir, sp); best = { distance: sp, point: q, normal: new THREE.Vector3(q.x - this.post[i], 0, q.z - this.post[i + 1]).normalize(), surface: 'wood' }; }
     if (terrain) {
-      const lim = best?.distance ?? max; let prev = 0, dy = origin.y - this.terrain.height(origin.x, origin.z);
+      const lim = best?.distance ?? max; let prev = 0, dy = origin.y - this.groundHeight(origin.x, origin.z);
       for (let t = Math.min(0.5, lim); dy > 0; t = Math.min(lim, t + Math.max(0.5, t * 0.03))) {
-        const y = origin.y + dir.y * t - this.terrain.height(origin.x + dir.x * t, origin.z + dir.z * t);
+        const y = origin.y + dir.y * t - this.groundHeight(origin.x + dir.x * t, origin.z + dir.z * t);
         if (y <= 0) { const s = prev + ((t - prev) * dy) / (dy - y), p = origin.clone().addScaledVector(dir, s); best = { distance: s, point: p, normal: this.terrain.normal(p.x, p.z, new THREE.Vector3()), surface: this.surfaceAt(p.x, p.z) }; break; }
         prev = t; dy = y; if (t >= lim) break;
       }
