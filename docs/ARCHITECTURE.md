@@ -5,7 +5,7 @@ Two rules outrank everything else:
 
 1. **True.** Positions, heights, roof shapes, trees and facts come from measurement or a citable source. If something is
    guessed, it is written down as a guess (`docs/KNOWN_GAPS.md`), not passed off as real.
-2. **Smooth on an ordinary laptop.** `medium` quality is the reference for the budgets below: integrated graphics of 2015 at 30 fps, an ordinary phone at 50. An ordinary laptop of today gets `high`, in its light make
+2. **Smooth on an ordinary laptop.** `medium` quality is the reference for the budgets below: integrated graphics of 2015 at 30 fps, an ordinary phone at 50. An ordinary laptop of today gets `ultra`, in its light make
    (`docs/ANY_DEVICE.md`). A beautiful feature that breaks the budget is scaled down or moved to `ultra`.
 
 The look to aim for is a photograph of the campus on a real day: correct sun, soft sky light, believable materials,

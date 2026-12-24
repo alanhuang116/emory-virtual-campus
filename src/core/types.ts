@@ -4,7 +4,7 @@ export type QualityTier = 'mini' | 'low' | 'medium' | 'high' | 'ultra';
 
 /** Everything a system may scale with hardware. By itself the campus takes `high` for an ordinary laptop with integrated graphics and a new phone, `medium` for an old laptop and an ordinary phone, `ultra` for a new laptop and every graphics card, and the two below for whatever is weaker and has WebGL 2 (docs/ANY_DEVICE.md). */
 export interface QualitySettings {
-  tier: QualityTier;
+  tier: QualityTier; /** The make for a device without a graphics card of its own, see LIGHT in quality.ts. */ light?: boolean;
   /** The picture has as many pixels as the screen, up to `maxDpr` a point and `pixels` in all, and no fewer than `minDpr`; what the engine draws itself is a share of that, between min and max, along both sides. With the share it holds sixty pictures a second, and only where the picture would lose its crispness it allows itself longer frames, down to `targetFps` at the smallest. */
   minScale: number; maxScale: number; minDpr?: number; maxDpr: number; pixels: number; targetFps: number;
   msaa: 0 | 2 | 4;

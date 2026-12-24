@@ -23,7 +23,7 @@ const CRACK = 8, FRINGE = 9, FRINGES = 8, CRACKS = 0.36, CRACKS_LOW = 0.7;
 /** Blades per square metre next to the player at density 1, distance up to which that holds, mean height of the turf and half width of a blade. */
 const FULL = 6500, NEAR = 2.4, HALF = 0.0019; export const HEIGHT = 0.054;
 interface Reach { window: number; texels: number }
-const REACH: Record<QualitySettings['tier'], Reach> = { mini: { window: 20, texels: 320 }, low: { window: 28, texels: 448 }, medium: { window: 72, texels: 1152 }, high: { window: 96, texels: 1536 }, ultra: { window: 144, texels: 2048 } };
+const REACH: Record<QualitySettings['tier'], Reach> = { mini: { window: 20, texels: 320 }, low: { window: 28, texels: 448 }, medium: { window: 72, texels: 1152 }, high: { window: 96, texels: 1536 }, ultra: { window: 144, texels: 2048 } }, /** for the light make of `ultra`, whose lawn ends sooner */ LIGHT: Reach = { window: 112, texels: 1536 };
 
 const CAPTURE_VERT = /* glsl */ `
 uniform vec4 uWin; in vec4 aMat; in vec4 aMix; out vec4 vMat, vMix; out vec3 vW; out vec2 vPat;
@@ -447,7 +447,7 @@ export class Turf {
   }
   setQuality(q: QualitySettings): void {
     const near = (this.closest = q.tier === 'ultra' ? 2.6 : q.tier === 'high' ? 1.7 : 0); this.uClose.value.x = 0; if (near && this.made) { this.close ??= this.made(true); this.drops ??= this.made(false); } else for (const m of [this.close, this.drops]) if (m) { m.n = 0; m.flush(); }
-    const low = q.tier === 'low' && !q.grass.density; this.plain = +low; this.uGain.value.z = low ? CRACKS_LOW : CRACKS; this.R = low ? 8 : q.grass.density > 0 ? q.grass.radius * (q.tier === 'medium' ? 1.18 : 1) : 0; const rich = q.tier === 'high' || q.tier === 'ultra'; this.rows = rich ? [1.7, 4.6] : [1.5, 3]; this.fine = rich ? 0.3 : 0.2; this.steep = q.tier === 'ultra' ? 14 : rich ? 9 : 5; this.full = Math.min(1, (FULL * (low ? 0.4 : Math.pow(q.grass.density, 0.7)) * S0 * S0) / RANKS); this.held.drop(); if (this.R) this.map.resize(REACH[q.tier]); else { this.hide(); this.map.release(); }
+    const low = q.tier === 'low' && !q.grass.density; this.plain = +low; this.uGain.value.z = low ? CRACKS_LOW : CRACKS; this.R = low ? 8 : q.grass.density > 0 ? q.grass.radius * (q.tier === 'medium' ? 1.18 : 1) : 0; const rich = q.tier === 'high' || q.tier === 'ultra'; this.rows = rich ? [1.7, 4.6] : [1.5, 3]; this.fine = rich ? 0.3 : 0.2; this.steep = q.tier === 'ultra' ? (q.light ? 11 : 14) : rich ? 9 : 5; this.full = Math.min(1, (FULL * (low ? 0.4 : Math.pow(q.grass.density, 0.7)) * S0 * S0) / RANKS); this.held.drop(); if (this.R) this.map.resize(q.light && q.tier === 'ultra' ? LIGHT : REACH[q.tier]); else { this.hide(); this.map.release(); }
   }
   /** The ground has new textures. */
   refresh(): void { this.map.refresh(); }

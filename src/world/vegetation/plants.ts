@@ -22,7 +22,7 @@ const more = <T extends Float32Array | Int32Array>(a: T, n: number): T => { if (
 /** The foot of a trunk gets its closer model within this distance, and so many steps look for the relief of its bark. */
 const FOOT = { mini: [0, 0], low: [0, 0], medium: [9, 8], high: [13, 12], ultra: [18, 16] };
 /** Triangles that the detailed plants may cost per tier before the detail distances shrink a little. */
-const CAP = { mini: 34e3, low: 90e3, medium: 170e3, high: 420e3, ultra: 1.1e6 };
+const CAP = { mini: 34e3, low: 90e3, medium: 170e3, high: 420e3, ultra: 1.1e6 }, /** … and in the light make of `ultra` */ LIGHT = 0.7e6;
 
 /** Beyond this distance a wood is drawn with fewer trees, each of them wider: as many as cover the same ground, but at least the share KEEP. A tree that is 10 m wide has shrunk to about 17 pixels there. */
 const THIN: Record<QualitySettings['tier'], number> = { mini: 300, low: 420, medium: 650, high: 1100, ultra: 1e5 }, KEEP: Record<QualitySettings['tier'], number> = { mini: 0.07, low: 0.14, medium: 0.24, high: 0.24, ultra: 0.24 };
@@ -162,7 +162,7 @@ export class PlantField {
     // leaves front to back: whatever is hidden fails the depth test before its texture is read
     bucket.fill(0); for (let i = 0; i < nl; i++) bucket[key[i] + 1]++; for (let i = 1; i <= BUCKETS; i++) bucket[i] += bucket[i - 1]; const out = this.leafPool.data; for (let i = 0; i < nl; i++) { const o = bucket[key[i]]++; out[o * 2] = tmp[i * 2]; out[o * 2 + 1] = tmp[i * 2 + 1]; }
     this.leafPool.flush(nl); foot?.flush(nk); tubes.flush(nt); sticks.flush(ns); this.farPool.flush(nf); const u = this.stats; u.near = near; u.far = nf; u.leafGroups = nl; u.woodGroups = nt + ns; u.tris = nl * 64 + nk * 384 + nt * 256 + ns * 64 + nf * 4; u.fit = this.fit; u.culls++;
-    const load = (nl * 32 + nt * 256 + ns * 64) / CAP[this.q.tier]; if (this.force < 0) this.fit = Math.min(1, Math.max(0.35, this.fit * Math.pow(load > 1 ? 0.985 : load < 0.9 ? 1.006 : 1, Math.min(8, held.frames))));
+    const load = (nl * 32 + nt * 256 + ns * 64) / (this.q.light && this.q.tier === 'ultra' ? LIGHT : CAP[this.q.tier]); if (this.force < 0) this.fit = Math.min(1, Math.max(0.35, this.fit * Math.pow(load > 1 ? 0.985 : load < 0.9 ? 1.006 : 1, Math.min(8, held.frames))));
   }
 
   /** Lists for the shadow maps, made just before the maps are drawn: then the lights stand where they will be, also after a jump. They change only when a map has moved or the sun has turned. */

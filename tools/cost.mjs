@@ -2,7 +2,7 @@
 // What every material of the picture costs: draws, triangles and time on the graphics card, for the picture itself and for the shadow maps.
 // One material a frame is timed, turn by turn, so the figures are true costs and not differences between two noisy frames.
 //
-//   node tools/cost.mjs [--quality low] [--views quad,cox] [--size 1280x720] [--sky 15,partly,autumn] [--rounds 24]
+//   node tools/cost.mjs [--quality low] [--views quad,cox] [--size 1280x720] [--sky 15,partly,autumn] [--rounds 24] [--query light]
 //
 // µs are those of the RTX 4090 used for development. A phone or an old laptop needs 100 to 150 times as long, an ordinary laptop 20 to 25 times.
 import { createServer } from 'vite';
@@ -14,7 +14,7 @@ process.on('uncaughtException', (e) => { if (e.code === 'EBUSY' || e.code === 'E
 const root = resolve(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..').replace(/%20/g, ' '), quality = arg.quality || 'low', [W, H] = String(arg.size || '1280x720').split('x').map(Number), [hour, weather, season] = String(arg.sky || '15,partly,autumn').split(',');
 const server = await (await createServer({ root, configFile: resolve(root, 'vite.config.ts'), cacheDir: resolve(root, `.cache/vite/${process.pid}`), logLevel: 'error', server: { port: 20000 + Math.floor(Math.random() * 30000), hmr: false, watch: null } })).listen(), base = server.resolvedUrls.local[0].replace(/\/$/, '');
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-frame-rate-limit', '--disable-gpu-vsync'] }), page = await (await browser.newContext({ viewport: { width: W, height: H } })).newPage(); page.on('pageerror', (e) => console.log('pageerror', e.message.slice(0, 200)));
-await page.goto(`${base}/dev/world.html?quality=${quality}&hour=${hour}&weather=${weather}&season=${season}&skip=${arg.skip ?? ''}`, { waitUntil: 'commit' }); await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
+await page.goto(`${base}/dev/world.html?quality=${quality}&hour=${hour}&weather=${weather}&season=${season}&skip=${arg.skip ?? ''}${arg.query ? `&${arg.query}` : ''}`, { waitUntil: 'commit' }); await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
 for (const v of String(arg.views || 'quad,cox').split(',')) {
   const r = await page.evaluate(async ([k, rounds]) => {
     const w = window.__views[k]; window.__view(w.x, w.z, w.h ?? 1.65, w.yaw, w.pitch ?? 2, w.fov ?? 55); await window.__settled(); await new Promise((f) => setTimeout(f, 1500));

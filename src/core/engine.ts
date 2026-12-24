@@ -7,7 +7,7 @@ import { SunShadows } from '../render/sunShadows.ts';
 import { Assets } from './assets.ts';
 import { Events } from './events.ts';
 import { PerfProbe } from './perf.ts';
-import { best, budget, crawls, device, ENOUGH, guessTier, hopeless, isTier, lower, pace, quality, ratio, SCRIPT, touch } from './quality.ts';
+import { bears, best, budget, crawls, device, guessTier, hopeless, isTier, LEAST, lower, pace, quality, ratio, SCRIPT, touch } from './quality.ts';
 import type { EnvironmentState, GameContext, GameSystem, PlayerState, QualitySettings, QualityTier, WorldQuery } from './types.ts';
 
 const defaultEnv = (): EnvironmentState => ({ hour: 10.5, dayOfYear: 288, season: 'autumn', weather: 'clear', lightDir: new THREE.Vector3(0.4, 0.75, 0.3).normalize(), sunElevation: 0.8, night: 0, cloudCover: 0.2, rain: 0, snowfall: 0, wetness: 0, snowCover: 0, fog: 0, wind: new THREE.Vector3(1.2, 0, 0.6), exposure: 1 });
@@ -26,10 +26,10 @@ class Governor {
     if (dt <= 0.25) this.stops = 0; else if (++this.stops < 3) return null; else dt = Math.min(dt, 1); this.hold -= dt; if (this.hold > 0) return null; // one long pause is another window or a door that opens; three in a row are this device
     this.t += dt; this.n++; this.gpu += gpuMs; this.cpu += cpuMs; this.short = Math.min(this.short, dt); this.long = Math.max(this.long, dt); if (this.t < 0.7 || (this.n < 10 && this.t < 2.5)) return null;
     const { n } = this, g = this.gpu / n, c = this.cpu / n, w = (this.wall = (this.t / n) * 1000), even = this.long - this.short < 0.006, b = Math.max(budget(q, this.scale), turn), room = Math.max(b, c * 1.2), hint = !exact && g > 0, punctual = w < b * 1.08, load = !g ? w / (room * 1.12) : !hint ? g / (room * 0.86) : punctual ? Math.min(0.95, g / (room * 0.86)) : Math.min(g, w) / (room * 0.86); let s = this.scale; this.clear(); // where the script takes longer than the graphics unit should, fewer pixels win nothing beyond that
-    const slow = c > SCRIPT * 1.1 && w > b * 1.2, odd = !slow && load <= 1 && w > b * 1.35 && !even; this.odd = odd;
+    const keep = !lower(LEAST, q.tier), late = keep ? Math.max(b, 1150 / q.targetFps) : b, slow = c > SCRIPT * (keep ? 1.4 : 1.1) && w > late * 1.2, odd = !slow && load <= 1 && w > late * 1.35 && !even; this.odd = odd; // what everybody is to see (LEAST) is not given up for a few late pictures: only below some 22 a second
     if (load > 1) { s = Math.max(q.minScale, this.scale * Math.max(0.78, Math.sqrt(1 / load))); this.ceiling = Math.min(q.maxScale, this.scale * 0.97); this.hold = 0.35; this.calm = -20; }
     else if ((g > 0 && load < 0.7 && !odd && !(hint && w > b * 2) /* without a graphics card the script does the drawing itself, and it only seems that there is time left */) || ((!g || (hint && punctual)) && ++this.calm > 8)) { this.calm = 0; this.ceiling = Math.min(q.maxScale, this.ceiling + 0.02); s = Math.min(this.ceiling, this.scale * 1.06); this.hold = 1.6; } // where nothing tells what the graphics unit needs, one step up is simply tried after some quiet seconds
-    if (load > 1.12 && this.scale <= q.minScale + 0.01) this.strained++; else if (slow) this.strained += 0.6; else if (odd) this.strained += 0.4; else this.strained = Math.max(0, this.strained - 1);
+    if (load > (keep ? 1.42 : 1.12) && this.scale <= q.minScale + 0.01) this.strained++; else if (slow) this.strained += 0.6; else if (odd) this.strained += 0.4; else this.strained = Math.max(0, this.strained - 1);
     s = Math.round(s * 50) / 50; if (Math.abs(s - this.scale) < 0.019) return null; this.scale = s; return s;
   }
 }
@@ -38,7 +38,7 @@ class Governor {
  * What this computer turned out to manage last time, so that a slow one starts gently on the next visit, and a quick one richly. `top`: more has been tried and was too much. `most`: with more than that the device has closed the page or taken the
  * graphics system from it; its speed says nothing about that. Forgotten after a week: perhaps it was only busy. Another name whenever automatic begins to choose differently: what was right before would hold everybody back for that week.
  */
-const MEMORY = 'campus.auto.2', WEEK = 7 * 864e5; interface Memory { gpu: string; tier: QualityTier; at?: number; top?: boolean; most?: QualityTier }
+const MEMORY = 'campus.auto.3', WEEK = 7 * 864e5; interface Memory { gpu: string; tier: QualityTier; at?: number; top?: boolean; most?: QualityTier }
 type Store = 'localStorage' | 'sessionStorage';
 const note = (key: string, v: Memory | null, store: Store = 'localStorage'): void => { try { if (v) window[store].setItem(key, JSON.stringify(v)); else window[store].removeItem(key); } catch { /* private mode */ } };
 function noted(key: string, gpu: string, age: number, store: Store = 'localStorage'): Memory | null { try { const m = JSON.parse(window[store].getItem(key) ?? 'null') as Memory | null; if (m && m.gpu === gpu && isTier(m.tier) && Date.now() - (m.at ?? 0) < age) return m; } catch { /* private mode */ } return null; }
@@ -61,7 +61,7 @@ export class Engine {
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking a program for its log makes the page wait for the graphics card
     share(this.renderer); this.guard();
     const dbg = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
-    this.auto = tier === 'auto'; const cut = this.auto && touch() ? noted(OPEN, this.gpu, 864e5, 'sessionStorage') : null, less = cut && DOWN[cut.tier]; if (less) rememberTier(this.gpu, less, true, less); note('campus.auto', null);
+    this.auto = tier === 'auto'; const cut = this.auto && touch() ? noted(OPEN, this.gpu, 864e5, 'sessionStorage') : null, less = cut && DOWN[cut.tier]; if (less) rememberTier(this.gpu, less, true, less); for (const old of ['campus.auto', 'campus.auto.2']) note(old, null);
     const q = quality(tier === 'auto' ? firstTier(this.gpu) : tier);
     host.append(this.renderer.domElement); this.renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none'; this.renderer.domElement.tabIndex = -1;
     this.renderer.setPixelRatio(1); this.scene.matrixWorldAutoUpdate = true; this.camera.layers.enable(1); this.probe = new PerfProbe(this.renderer); this.assets = new Assets(this.renderer);
@@ -137,7 +137,7 @@ export class Engine {
         if (!a.gpu || !b.gpu) { probe.eager = probe.hard = false; this.gov.reset(Math.min(hi, 0.8), hi); this.post.scale = this.gov.scale; return; }
         const each = Math.max(0, (a.gpu - b.gpu) / (hi * hi - lo * lo)), fixed = Math.max(0.01, a.gpu - each * hi * hi), script = Math.min(a.cpu, b.cpu), fits = (s: number): boolean => fixed + each * s * s < Math.max(budget(q, s), this.turn, script * 1.15) * 0.76;
         s = hi; while (s > q.minScale && !fits(s)) s = Math.max(q.minScale, s - 0.02);
-        const holds = fits(s), p = pace(q.tier, fixed, each, script, w, h), fit = best(p, w, h); poor = single ? fixed + each * q.minScale ** 2 > 1100 / q.targetFps : !holds || lower(fit, q.tier) || script > SCRIPT * 1.1; known.set(q.tier, holds ? s : null);
+        const p = pace(q.tier, fixed, each, script, w, h), holds = fits(s) || bears(q.tier, p, w, h), fit = best(p, w, h); poor = single ? fixed + each * q.minScale ** 2 > 1100 / q.targetFps : !holds || lower(fit, q.tier); known.set(q.tier, holds ? s : null);
         this.looks.push(`${q.tier} ${fixed.toFixed(1)} + ${each.toFixed(1)} ms, script ${script.toFixed(1)}: ${s.toFixed(2)}${holds ? '' : ' too slow'}${poor ? `, ${fit} fits` : ''}`);
         if (stop && hopeless(p, w, h, again ? 1 : 3)) { probe.eager = probe.hard = false; this.hopeless = true; return; }
         if (!poor || again) { to = poor ? (lower(fit, q.tier) ? fit : DOWN[q.tier] ?? q.tier) : best(p, w, h, 0.82); break; } // a richer one has to promise a little more: it is measured at one place only
@@ -145,8 +145,7 @@ export class Engine {
       }
       const most = memory(this.gpu)?.most; if (!poor && most && lower(most, to)) to = most;
       probe.eager = probe.hard = false; this.gov.reset(Math.round(s * 50) / 50, hi); this.post.scale = this.gov.scale; if (!this.auto || (!poor && (single || !lower(q.tier, to)))) return;
-      // Something richer would hold. Up to ENOUGH that is worth the wait; beyond it the next visit begins with it, unless it has been too much here before.
-      if (!poor && !lower(q.tier, ENOUGH)) { if (!memory(this.gpu)?.top) rememberTier(this.gpu, to); return; } if (!poor && lower(ENOUGH, to)) to = ENOUGH;
+      if (!poor && memory(this.gpu)?.top) { if (!lower(q.tier, LEAST)) return; if (lower(LEAST, to)) to = LEAST; } // something richer would hold, but more than this has been too much here within the last week
       if (known.has(to)) { if (!poor || to === q.tier || known.get(to) === null) return; const scale = known.get(to)!; rememberTier(this.gpu, to, true); await this.change(to, false); this.gov.reset(scale, this.ctx.quality.maxScale); this.post.scale = scale; return; } // it has been here before, and that was better
       rememberTier(this.gpu, to, poor); await this.change(to, false); await seen(12);
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // What the campus keeps in memory: on the graphics card (textures, buffers, render targets, by size) and in the page. A telephone closes a page that wants too much.
 //
-//   node tools/memory.mjs [--quality low] [--size 390x844@3 --touch] [--top 24] [--dist .cache/release]   (--dist: a finished build, which needs less than the development server)
+//   node tools/memory.mjs [--quality low] [--size 390x844@3 --touch] [--top 24] [--query light] [--dist .cache/release]   (--dist: a finished build, which needs less than the development server)
 import { createServer, preview } from 'vite';
 import { chromium } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
@@ -25,7 +25,7 @@ await page.addInitScript(() => {
   let rb = null; wrap('bindRenderbuffer', ([, r]) => { rb = r; }); wrap('renderbufferStorage', ([, f, w, h]) => set(rb, 'renderbuffer', w * h * (bytes[f] ?? 4), `${w}x${h}`)); wrap('renderbufferStorageMultisample', ([, s, f, w, h]) => set(rb, 'renderbuffer', w * h * s * (bytes[f] ?? 4), `${w}x${h} x${s}`));
   for (const n of ['deleteTexture', 'deleteBuffer', 'deleteRenderbuffer']) wrap(n, ([o]) => { if (o?.__m) M.obj.delete(o.__m); });
 });
-await page.goto(`${base}/index.html?test&quality=${quality}`, { waitUntil: 'commit' }); await page.waitForFunction(() => window.__ready, null, { timeout: 170000 }); await page.evaluate(() => window.__ui.begin()); await page.waitForTimeout(Number(arg.wait || 20) * 1000);
+await page.goto(`${base}/index.html?test&quality=${quality}${arg.query ? `&${arg.query}` : ''}`, { waitUntil: 'commit' }); await page.waitForFunction(() => window.__ready, null, { timeout: 170000 }); await page.evaluate(() => window.__ui.begin()); await page.waitForTimeout(Number(arg.wait || 20) * 1000);
 const r = await page.evaluate(() => { const l = [...window.__mem.obj.values()], k = {}, by = new Map(); let all = 0; for (const o of l) { all += o.size; k[o.kind] = (k[o.kind] ?? 0) + o.size; const n = `${o.kind.padEnd(19)} ${o.what.padEnd(36)} ${o.from}`; const q = by.get(n) ?? { n, size: 0, c: 0 }; q.size += o.size; q.c++; by.set(n, q); } return { all, k, top: [...by.values()].sort((a, b) => b.size - a.size).slice(0, 60), heap: performance.memory.usedJSHeapSize }; });
 const mb = (n) => (n / 1048576).toFixed(1).padStart(8); console.log(`${quality}, ${W}x${H}: ${mb(r.all)} MB on the graphics card, ${mb(r.heap)} MB of JavaScript objects`); for (const [k, v] of Object.entries(r.k).sort((a, b) => b[1] - a[1])) console.log(mb(v), k); console.log(); for (const o of r.top.slice(0, Number(arg.top || 30))) console.log(mb(o.size), String(o.c).padStart(4), o.n);
 try { const pid = (await (await browser.newBrowserCDPSession()).send('SystemInfo.getProcessInfo')).processInfo.map((p) => [p.type, p.id]); const out = execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process -Id ${pid.map((p) => p[1]).join(',')} | ForEach-Object { "$($_.Id) $($_.PrivateMemorySize64)" }`], { encoding: 'utf8' }); for (const l of out.trim().split(/\r?\n/)) { const [i, b] = l.trim().split(' '); const t = pid.find((p) => p[1] === +i)?.[0]; if (t === 'renderer' || t === 'GPU') console.log(mb(+b), `private memory of the ${t} process`); } } catch (e) { console.log(String(e).slice(0, 200)); }

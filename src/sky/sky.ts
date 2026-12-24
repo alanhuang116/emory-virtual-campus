@@ -47,6 +47,7 @@ const CLOUD_QUALITY: Record<QualitySettings['tier'], CloudQuality> = {
   mini: { size: 512, shadow: 256, steps: 48, lightSteps: 3, life: 45, rush: 3 }, low: { size: 768, shadow: 512, steps: 72, lightSteps: 4, life: 32, rush: 4 }, medium: { size: 1024, shadow: 512, steps: 96, lightSteps: 5, life: 18, rush: 8 },
   high: { size: 1536, shadow: 512, steps: 128, lightSteps: 6, life: 9, rush: 8 }, ultra: { size: 2048, shadow: 512, steps: 160, lightSteps: 6, life: 7, rush: 8 },
 };
+const cloudsOf = (q: QualitySettings): CloudQuality => CLOUD_QUALITY[q.light && q.tier === 'ultra' ? 'high' : q.tier];
 /** Whose clouds deserve the fine noise, and who may even wait for it at the start. */
 const FINE = { mini: 0, low: 0, medium: 1, high: 2, ultra: 2 } as const;
 /** Seconds after which windows and water show the clouds where they are now, and steps of that work in one frame. */
@@ -83,7 +84,7 @@ export class SkySystem implements GameSystem {
   async init(ctx: GameContext): Promise<void> {
     this.ctx = ctx; const r = ctx.renderer, e = ctx.env; e.hour = this.start.hour; e.dayOfYear = this.start.dayOfYear; e.weather = this.start.weather;
     this.passes = new Passes(r); const { tier } = ctx.quality; this.fine = FINE[tier] === 2; const [noise, light] = await Promise.all([CloudNoise.load((p) => ctx.assets.bytes(p), this.fine), ctx.assets.bytes('sky/light.bin.gz')]); this.table = new SkyLight(light);
-    this.atmosphere = new Atmosphere(this.passes); this.clouds = new Clouds(this.passes, noise, CLOUD_QUALITY[tier]); this.u.uCloudShift = this.clouds.shift; this.u.uCloudMix = this.clouds.mix; this.u.uSunVec.value = this.sun; this.numbers.refresh();
+    this.atmosphere = new Atmosphere(this.passes); this.clouds = new Clouds(this.passes, noise, cloudsOf(ctx.quality)); this.u.uCloudShift = this.clouds.shift; this.u.uCloudMix = this.clouds.mix; this.u.uSunVec.value = this.sun; this.numbers.refresh();
     const sky: Uniforms = { uD: this.numbers.uD, tSkyView: { value: this.atmosphere.view.texture }, ...(this.clouds.lookup as unknown as Uniforms) }; this.mirror = new Reflections(this.passes, sky); this.dome = createDome(sky, (x, z) => this.ctx.world?.groundHeight(x, z) ?? 0);
     this.falling = new Precipitation(ctx, ctx.quality.particles, new Shelter(r, ctx.scene)); this.falling.exact = FINE[tier] === 2; this.stars = new Stars(sky); this.falling.group.clear(); ctx.scene.add(this.dome, this.falling.group); ctx.scene.environment = this.mirror.env.texture; ctx.scene.background = null;
     G.uEmCloudTex.value = this.clouds.shadow.texture; await compileAhead(r, [...this.atmosphere.materials, ...this.clouds.materials, ...this.mirror.materials, this.dome.material as THREE.Material]);
@@ -126,7 +127,7 @@ export class SkySystem implements GameSystem {
     if (sunny && this.now.cover > 0.02 && this.now.stratus < 0.25 && this.sunAlt > 0.05) this.clouds.seekSun(this.cloudParams, this.sun, this.ctx.env.wind, cam);
     yield* this.clouds.whole(this.cloudParams, this.cloudLight(), cam); this.ask = 0; this.shade(1); yield* this.mirror.whole();
   }
-  setQuality(q: QualitySettings): void { this.clouds.setQuality(CLOUD_QUALITY[q.tier]); this.falling.setAmount(q.particles); this.falling.exact = FINE[q.tier] === 2; }
+  setQuality(q: QualitySettings): void { this.clouds.setQuality(cloudsOf(q)); this.falling.setAmount(q.particles); this.falling.exact = FINE[q.tier] === 2; }
 
   // ---- Frame --------------------------------------------------------------------------------------------------------
   update(dt: number): void {

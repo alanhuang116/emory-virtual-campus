@@ -129,7 +129,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 ## Devices
 
 Built for any device with a browser. Tested on a fast computer that imitates slower ones (weak and ordinary phones, tablets, laptops of 2015 to 2025), in old and new versions of Chrome, Edge, Firefox and Safari, and on simulated iPhones and iPads.
-How fast it runs on a real phone or laptop is an estimate until more people have tried it. Since 23 December 2026 the page begins with a richer picture than before; by the imitation that leaves 33 to 60 pictures a second, and 30 where a device is slower than its speed test says.
+How fast it runs on a real phone or laptop is an estimate until more people have tried it. Since 23 December 2026 the page begins with a richer picture than before, at least `high` on nearly every device; by the imitation that leaves 34 to 60 pictures a second on phones, tablets and laptops of today, and about 27 on laptops of 2015 and the cheapest phones.
 The page lowers its own picture quality when the frame rate drops, a lighter quality chosen in the settings does it at once, and devices without usable 3D graphics get the campus in pictures. See [Any visitor, any device](ANY_DEVICE.md).
 
 Firefox of 2021 (seen in version 94 on Windows) draws no leaves, shrubs, lamps and benches: trees stand there as bare trunks. Firefox 115 of 2023 and later versions are fine.

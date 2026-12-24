@@ -388,10 +388,10 @@ export class PostChain {
     cam.projectionMatrix.copy(this.proj); cam.projectionMatrixInverse.copy(this.inv); this.now.multiplyMatrices(this.proj, cam.matrixWorldInverse);
     const x = this.exposure, metered = daylight.exposure > 0, depth = t.depthTexture;
 
-    // Low and medium make it in every second frame; in between it moves along with the lens.
-    const twice = this.aoRT.length > 0 && lean && this.valid && this.deep.frame === this.frame - 1 && this.deep.w === w && this.deep.h === h && !rehearsal.on;
+    // Low, medium and the light makes have it in every second frame only; in between it moves along with the lens.
+    const twice = this.aoRT.length > 0 && (lean || !!q.light) && this.valid && this.deep.frame === this.frame - 1 && this.deep.w === w && this.deep.h === h && !rehearsal.on;
     if (this.aoRT.length && !twice) {
-      this.deep.frame = this.frame; this.deep.w = w; this.deep.h = h; const { near, ao, blur } = m.deep!; const up = cam.matrixWorldInverse.elements, tall = Math.hypot(up[5], up[6]) || 1; A[10] = up[5] / tall; A[11] = up[6] / tall; A[12] = 1.4; A[13] = (P[5] * h) / 4; A[14] = (this.frame * 0.618034) % 1; A[15] = q.tier === 'ultra' ? 4 : 2; const [half, raw, soft] = this.aoRT; near.uniforms.tDepth.value = depth; near.uniforms.tColor.value = t.texture; passes.next(near, half, w / 2, h / 2); ao.uniforms.tNear.value = half.texture; passes.next(ao, raw, w / 2, h / 2); blur.uniforms.tAo.value = raw.texture; passes.next(blur, soft, w / 2, h / 2);
+      this.deep.frame = this.frame; this.deep.w = w; this.deep.h = h; const { near, ao, blur } = m.deep!; const up = cam.matrixWorldInverse.elements, tall = Math.hypot(up[5], up[6]) || 1; A[10] = up[5] / tall; A[11] = up[6] / tall; A[12] = 1.4; A[13] = (P[5] * h) / 4; A[14] = (this.frame * 0.618034) % 1; A[15] = q.ao === 'full' ? 4 : 2; const [half, raw, soft] = this.aoRT; near.uniforms.tDepth.value = depth; near.uniforms.tColor.value = t.texture; passes.next(near, half, w / 2, h / 2); ao.uniforms.tNear.value = half.texture; passes.next(ao, raw, w / 2, h / 2); blur.uniforms.tAo.value = raw.texture; passes.next(blur, soft, w / 2, h / 2);
     }
     if (lean) this.adapt(t, far, 1, 1); // the eyes look at the scene itself
 

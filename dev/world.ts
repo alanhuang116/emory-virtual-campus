@@ -5,9 +5,9 @@
 // In the page: __view(x, z, h, yaw, pitch, fov) moves the camera, __door(x, y, z, heading) stands in front of a door, __sky(hour, weather, season) changes the light.
 import * as THREE from 'three';
 import { createCampus, loadCollision, loadModules } from '../src/play/boot.ts';
-import type { QualityTier, WeatherId } from '../src/core/types.ts';
+import { device } from '../src/core/quality.ts'; import type { QualityTier, WeatherId } from '../src/core/types.ts';
 import { VIEWS } from './views.ts';
-const q = new URLSearchParams(location.search), n = (k: string, d: number) => (q.has(k) ? Number(q.get(k)) : d);
+const q = new URLSearchParams(location.search), n = (k: string, d: number) => (q.has(k) ? Number(q.get(k)) : d); if (q.has('light')) device.light = q.get('light') !== '0'; // &light: the qualities as devices without a graphics card get them
 const c = await createCampus(document.getElementById('app')!, (q.get('quality') as QualityTier) ?? 'high'); c.engine.frozenScale = 1; c.engine.capped = false; c.engine.resize();
 const times = await loadModules(c, new Set((q.get('skip') ?? '').split(','))); if (q.get('solid') !== '0') await loadCollision(c); else c.world.build();
 const sky = c.systems.sky as unknown as { setTime(h: number): void; setWeather(w: WeatherId, s: number): void; setSeason?(s: string): void; setDay?(d: number): void; timeScale: number } | undefined;
