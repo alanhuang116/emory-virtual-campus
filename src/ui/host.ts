@@ -50,6 +50,8 @@ export interface UIHost {
     jump(): void;
     /** Optional: the bell of the bicycle, a button on touch screens. */
     bell?(): void;
+    /** Optional: from the first person to the third and back, a button on touch screens. */
+    view?(): void;
     /** Optional: the finger is on the prompt (hold to aim a throw). A tap still sends `use`. */
     touchUse?(on: boolean): void;
     /** Optional, for thumbs: button held or let go; the finger that turned the view has left; factor between two fingers; keep walking (or running) without a finger. */

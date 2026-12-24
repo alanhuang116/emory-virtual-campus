@@ -118,7 +118,7 @@ export class UISystem implements GameSystem, App {
   async init(ctx: GameContext): Promise<void> {
     this.ctx = ctx; this.start.almost(); this.know(await this.content0); const [atlas, nav, names] = await this.files; this.atlas = atlas; this.graph = nav && new WalkGraph(nav); this.where = names && new Where(names, atlas); this.carto = new Cartographer(atlas, { small: at('ui/relief-small.webp'), half: at('ui/relief-half.webp'), full: at('ui/relief.webp') }, () => this.lean); if (this.graph) { this.graph.tail = (a, b, c, d) => this.doors.tail(a, b, c, d); this.guide.bind(ctx, this.graph); }
     const play = () => this.host.play, mini = (this.mini = new MiniMap(atlas, this.carto, this.guide, play)); mini.season = ctx.env.season;
-    const hud = (this.hud = new Hud({ ctx, atlas, content: this.content, mini, guide: this.guide, where: this.where, play, sound: (s) => this.sound(s), open: (id) => this.openPlace(id), reduced: () => this.reduced, taught: () => write('taught', true), frame: (a, b) => this.host.controls.frame?.(a, b), device: () => this.host.controls.device, hands: { eyes: this.host.controls, use: () => this.act('use'), hold: (on) => this.host.controls.touchUse?.(on), leave: () => { if (!this.host.play?.quit()) this.act('use'); }, end: () => this.stop(true), map: () => this.act('map') } })); hud.el.inert = true; this.el.prepend(hud.el); this.hands(this.thumbs);
+    const hud = (this.hud = new Hud({ ctx, atlas, content: this.content, mini, guide: this.guide, where: this.where, play, sound: (s) => this.sound(s), open: (id) => this.openPlace(id), reduced: () => this.reduced, taught: () => write('taught', true), learnt: () => write('lesson', true), frame: (a, b) => this.host.controls.frame?.(a, b), device: () => this.host.controls.device, hands: { eyes: this.host.controls, use: () => this.act('use'), hold: (on) => this.host.controls.touchUse?.(on), leave: () => { if (!this.host.play?.quit()) this.act('use'); }, end: () => this.stop(true), map: () => this.act('map') } })); hud.el.inert = true; this.el.prepend(hud.el); this.hands(this.thumbs);
     this.guide.onArrive = (to) => this.arrived(to.id, to.name); this.guide.onChange = () => { const g = this.guide.target, k = this.walk; if (!g) this.host.autopilot?.(null); else if (k && k.w.stops[k.at]?.placeId !== g.id) this.leaveWalk(); /* somebody asked for another way */ };
     const on = ctx.events; on.on('poi:open', (e) => this.openPlace(e.id)); on.on('npc:talk', (e) => { if (!this.host.play?.talk()) this.say('', e.line); }); on.on('env:changed', (e) => this.season(e.season)); on.on('quality:busy', (e) => this.adjusting(e.on)); on.on('player:teleport', () => { this.near = this.front = null; this.seen.x = 1e9; this.slower = 0.6; this.hud?.setArrival(null); });
     await Promise.race([this.fonts(), new Promise((ok) => setTimeout(ok, 2500))]); hud.resize(); hud.language(); hud.rehearse(); if (this.book?.current === 'map') this.book.open('map'); void this.people(); void this.shades();
@@ -191,7 +191,7 @@ export class UISystem implements GameSystem, App {
   }
   /** Out onto the campus. The first time ever a line of keys helps; the place where one starts needs no introduction, its name stands under the round map. */
   private begin(chosen = false): void {
-    if (!this.built) { this.chosen ||= chosen; this.show(this.early ? 'play' : 'start'); this.wide(); return; } chosen ||= this.chosen; const first = !this.started; this.started = true; this.sound('start'); this.show('play'); if (!first) return; this.played = performance.now(); this.slower = 1.4; this.hush = !chosen; if (!read('taught', false)) this.help(); this.wide();
+    if (!this.built) { this.chosen ||= chosen; this.show(this.early ? 'play' : 'start'); this.wide(); return; } chosen ||= this.chosen; const first = !this.started; this.started = true; this.sound('start'); this.show('play'); if (!first) return; this.played = performance.now(); this.slower = 1.4; this.hush = !chosen; this.teach(); this.wide();
   }
   /** Instead of the start page: he was out on the campus a moment ago, in this tab (src/core/here.ts). One line says so until it stands again; Escape, or the word in that line, leads to the start page all the same. */
   resume(): void { this.start.returning(true); this.begin(); }
@@ -202,8 +202,10 @@ export class UISystem implements GameSystem, App {
     const root = document.documentElement; if (!this.touch || window.innerWidth >= 1000 || document.fullscreenElement || !root.requestFullscreen) return;
     if (navigator.userActivation && !navigator.userActivation.isActive) addEventListener('pointerup', () => this.wide(), { once: true }); else void root.requestFullscreen().catch(() => undefined);
   }
+  /** The very first time: three things and no more (lesson.ts), which one key ends; in pictures there is only a line of keys to show. */
+  private teach(): void { if (this.pictures) { if (!read('taught', false)) this.help(); } else if (this.hud && this.hud.help !== 'off' && !read('lesson', false)) this.hud.lesson.start(); }
   /** The keys, or where the thumbs go. Once they have been seen or used they stay away, also on the next visit; asking for help brings them back. */
-  private help(): void { if (this.pictures && this.touch) { if (this.tip && this.hud) this.known = this.hud.toast(pick(this.tip), 'locate', 9000, true); write('taught', true); return; } this.hud?.teach(this.pictures); this.pad?.teach(() => write('taught', true)); }
+  private help(): void { if (this.hud?.lesson.active) return; if (this.pictures && this.touch) { if (this.tip && this.hud) this.known = this.hud.toast(pick(this.tip), 'locate', 9000, true); write('taught', true); return; } this.hud?.teach(this.pictures); this.pad?.teach(() => write('taught', true)); }
   private enter(): void { if (this.started) this.show('play'); else this.begin(true); }
   openMenu(): void {
     const { ctx } = this; if (!this.built) { this.show('start'); return; } if (!ctx) return; this.show('menu'); this.menu?.close(); this.menu = this.makeMenu(ctx); this.el.append(this.menu.el); this.menu.open(); this.sound('open');
@@ -249,10 +251,10 @@ export class UISystem implements GameSystem, App {
   }
   /** What a key means while walking: first the conversation, then the gestures, then the names, then whatever is in reach. */
   private walking(a: UIAction, hud: Hud): void {
-    hud.soon();
+    hud.soon(); if (a === 'view') hud.lesson.did('see'); else if (a === 'bell' && hud.lesson.open && this.host.controls.device === 'pad') { hud.lesson.skip(); return; }
     const n = ANSWER[a], row = { left: -1, right: 1 }[a as 'left'], col = { up: -1, down: 1 }[a as 'up'], cross = CROSS[a]; if (hud.talk.open) { if (a === 'use' || a === 'jump') hud.talk.choose(); else if (n !== undefined) hud.talk.choose(n); else if (col) hud.talk.move(col); return; }
     if (hud.gestures.open && (a === 'use' || n !== undefined || row)) { if (row) hud.gestures.move(row); else hud.gestures.choose(n); return; } if (cross) { this.act(cross); return; } const f = hud.names.focus;
-    if (a === 'gesture') { hud.names.hide(); hud.gestures.toggle(); } else if (a === 'names') { hud.gestures.close(); hud.names.hold(true); } else if (a === 'range') { this.mini?.cycle(this.reduced); this.sound('tick'); } else if (a === 'use') { if (f) this.openPlace(f.id); else this.use(); } else if (a === 'guide') { if (f && this.atlas) this.guideTo(this.atlas.spot(f)); else this.stop(); }
+    if (a === 'gesture') { hud.names.hide(); hud.gestures.toggle(); if (hud.gestures.open) hud.lesson.did('act'); } else if (a === 'names') { hud.gestures.close(); hud.names.hold(true); } else if (a === 'range') { this.mini?.cycle(this.reduced); this.sound('tick'); } else if (a === 'use') { if (f) this.openPlace(f.id); else this.use(); } else if (a === 'guide') { if (f && this.atlas) this.guideTo(this.atlas.spot(f)); else this.stop(); }
   }
   /** Enter, a click or a tap: yes to what is on the screen. */
   private confirm(): void { const hud = this.hud; if (!hud || this.screen !== 'play') return; if (hud.talk.open) hud.talk.choose(); else if (hud.gestures.open) hud.gestures.choose(); else this.pass(); }
@@ -262,7 +264,7 @@ export class UISystem implements GameSystem, App {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const el = e.target as HTMLElement | null, typing = !!el && /^(input|textarea|select)$/i.test(el.tagName) && !/range|checkbox/.test((el as HTMLInputElement).type);
     if (e.key === 'Escape') { if (!e.defaultPrevented) this.act('pause'); return; } if (typing) return; if (this.screen === 'start') { this.setOff(e); return; }
     if (this.thumbs && !FORCED && this.screen === 'play' && /^(Key[WASDEQNMVGTPZBCH]|Arrow|Space|Shift)/.test(e.code)) this.hands(false);
-    if (this.screen === 'play') { if (e.key === 'Enter') this.confirm(); else if (this.hud?.gestures.open && /^Digit[56]$/.test(e.code)) this.hud.gestures.choose(Number(e.code[5]) - 1); return; } const a = ({ KeyM: 'map', KeyT: 'time', KeyP: 'photo', KeyH: 'help' } as Record<string, UIAction>)[e.code]; if (a) { e.preventDefault(); this.act(a); }
+    if (this.screen === 'play') { if (e.key === 'Enter') { if (this.hud?.lesson.open) this.hud.lesson.skip(); else this.confirm(); } else if (this.hud?.gestures.open && /^Digit[56]$/.test(e.code)) this.hud.gestures.choose(Number(e.code[5]) - 1); return; } const a = ({ KeyM: 'map', KeyT: 'time', KeyP: 'photo', KeyH: 'help' } as Record<string, UIAction>)[e.code]; if (a) { e.preventDefault(); this.act(a); }
   }
   /** On the opening page: whoever presses a key to walk wants to go. The same key then counts for what lies behind the page, so that he sets off while he still holds it. */
   private setOff(e: KeyboardEvent): void {

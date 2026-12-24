@@ -1,6 +1,7 @@
 # Gameplay: a campus to explore freely
 
 **Decision of the owner, 22 December 2026:** no welcome task, no tasks at all, nothing the visitor has to do. They open the page and walk wherever they like; a few key hints at the start are enough.
+**And of 23 December 2026:** the very first visit begins with the shortest lesson possible: how to walk, `Q`, `V`, and the whole of it can be skipped.
 
 So the rule for everything here is: **the campus never asks, it only answers.** It plays like a calm open-world game without quests: you always know where you are and how to get
 somewhere, and within a minute's walk there is something that reacts when *you* touch it. What does not exist: tasks, journal, tracker, stamps, ranks, records, collections, quizzes,
@@ -11,8 +12,9 @@ Types shared by all modules: `src/play/contracts.ts`. If a type is missing somet
 ## 1. The first minute
 
 1. Opening flight, choose a character, **Start**. The visitor stands on the Quad and can go at once.
-2. One quiet line of key hints near the lower edge: `WASD` walk, mouse look round, `Shift` run, `Space` jump, `M` map. Each hint goes out when its key has been used, all of them after 20 seconds,
-   and they do not come back on later visits. `H` shows every key at any time. On touch the two thumb areas are drawn faintly instead.
+2. On the very first visit a small plate near the lower edge teaches three things, one after the other (`src/ui/lesson.ts`): **walk** (`W A S D` or the arrow keys; the keys light up under the fingers), **a gesture** (`Q`), **through whose eyes one looks** (`V`).
+   Each is learned by doing it, in any order, and the yellow rule on top of the plate shows in three parts how far it has come: about ten seconds for whoever follows it. `Enter` ends all of it at once (`B` on a controller, *Skip* under the thumb), what nobody
+   tries goes by itself, nothing is held back meanwhile, and it does not come back on later visits. `H` shows every key at any time; a line of keys then stands on the picture for half a minute. On touch the two thumb areas are drawn faintly, and the button that is meant is yellow.
 3. That is all. No camera is taken away, no one stops the visitor, nothing opens by itself.
 
 ## 2. On the screen
@@ -30,7 +32,7 @@ All of it belongs to the interface (`src/ui`), fed by `UIHost.play: Play`. Setti
 | **Talk** | lower third: name, line, up to four answers with keys 1 to 4 (also mouse, pad, touch). The camera moves gently; walking away ends it. |
 | **Key hints of an activity** | bicycle: `Shift` faster, `Space` hop, `B` bell, `E` get off. Shown for the first ten seconds of a ride, then only with `H`. |
 
-Keys: `WASD`/arrows walk (1.95 m/s), mouse looks, `Shift` run (4.2 m/s, after two seconds growing to 6.2) while it is held, or tapped once until the next stop, `W` twice quickly keep running, `C` stroll (1.3 m/s), `Space` jump (half a metre, at a run in the middle of the stride), `E` use, `V` first person, `M` map, `G` stop the route or the ride, `N` names,
+Keys: `WASD`/arrows walk (1.95 m/s), mouse looks, `Shift` run (4.2 m/s, after two seconds growing to 6.2) while it is held, or tapped once until the next stop, `W` twice quickly keep running, `C` stroll (1.3 m/s), `Space` jump (half a metre, at a run in the middle of the stride), `E` use, `V` first or third person (on touch the eye beside the button to run, or two fingers), `M` map, `G` stop the route or the ride, `N` names,
 `Z` round-map range, `Q` gestures, `B` bell, `T` time and weather, `P` photo, `H` help, `Esc` menu, `1` to `4` answers. Everything also with gamepad and touch.
 
 **How he moves.** A key changes at once from left to right, and a hand shakes the mouse ten times faster than anybody can turn round. Between them and the legs stands a person (`src/player/steer.ts`): one change of direction goes through almost at once; whoever wants to

@@ -37,7 +37,7 @@ const host: UIHost = {
     get sensitivity() { return asked.sensitivity; }, set sensitivity(v) { asked.sensitivity = v; if (game) game.campus.input.sensitivity = v; },
     get invertY() { return asked.invertY; }, set invertY(v) { asked.invertY = v; if (game) game.campus.input.invertY = v; },
     get fov() { return asked.fov; }, set fov(v) { asked.fov = v; if (game) game.campus.player.baseFov = v; },
-    touchMove: (x, y, s) => game?.campus.input.touchMove(x, y, s), touchLook: (dx, dy) => game?.campus.input.touchLook(dx, dy), jump: () => game?.campus.input.fire('jump'), bell: () => game?.campus.input.fire('bell'), touchUse: (on) => game?.campus.input.touchUse(on),
+    touchMove: (x, y, s) => game?.campus.input.touchMove(x, y, s), touchLook: (dx, dy) => game?.campus.input.touchLook(dx, dy), jump: () => game?.campus.input.fire('jump'), bell: () => game?.campus.input.fire('bell'), view: () => game?.campus.input.fire('view'), touchUse: (on) => game?.campus.input.touchUse(on),
     touchJump: (on) => game?.campus.input.touchJump(on), touchLookEnd: () => game?.campus.input.touchLookEnd(), touchPinch: (k) => game?.campus.input.touchPinch(k), touchLock: (on, sprint) => game?.campus.input.touchLock(on, sprint),
     get going() { return game?.campus.input.going ?? false; }, get device() { return game?.campus.input.device ?? 'mouse'; },
     frame: (above, below) => { if (game) { const { rig } = game.campus.player; rig.above = above; rig.cover = below; } },

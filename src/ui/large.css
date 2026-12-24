@@ -17,6 +17,10 @@
 .em-ui.huge .way { font-size: min(1rem, 6 * var(--u)); } .em-ui.huge .st-fact h2, .em-ui.huge .st-fact .ft-text.alone { font-size: min(1.62rem, 8 * var(--u)); } .em-ui.huge .st-fact .cap { font-size: min(.8rem, 4.4 * var(--u)); }
 
 /* ---- walking ---- */
+.em-ui.huge .ls-words b { font-size: min(1.12rem, 6 * var(--u)); } .em-ui.huge .ls-words span { font-size: min(var(--small), 5 * var(--u)); line-height: 1.36; } .em-ui.huge .ls-skip span { font-size: min(var(--small), 5.4 * var(--u)); }
+.em-ui.huge .news .ls-sign { display: none; } .em-ui.huge .news .lesson.on { grid-template-columns: minmax(0, 1fr) auto; } .em-ui.huge .news .ls-words { padding-left: 12px; }
+.em-ui.huge:not(.is-touch) .lesson.on { grid-template-columns: auto minmax(0, 1fr); gap: .2rem min(1rem, 4vw); padding: .75rem min(1rem, 4vw) .3rem; } .em-ui.huge:not(.is-touch) .ls-sign { min-width: 0; } .em-ui.huge:not(.is-touch) .ls-sign > kbd { width: min(3rem, 13vw); height: min(3rem, 13vw); font-size: min(1.3rem, 6vw); }
+.em-ui.huge:not(.is-touch) .ls-cross { grid-template-columns: repeat(3, min(1.9rem, 8.4vw)); gap: min(.24rem, 1vw); } .em-ui.huge:not(.is-touch) .ls-cross kbd { width: min(1.9rem, 8.4vw); height: min(1.9rem, 8.4vw); font-size: min(.9rem, 4.2vw); } .em-ui.huge:not(.is-touch) .ls-skip { grid-column: 1 / -1; justify-self: end; padding: .2rem 0; border: 0; }
 .em-ui.huge .thumb { width: min(34 * var(--u), 132px); height: min(34 * var(--u), 132px); font-size: min(var(--small), 5.4 * var(--u)); } .em-ui.huge .hud:is(.offers, .said, .arriving, .keyed) .thumb { opacity: 0; visibility: hidden; transition-duration: .25s; }
 .em-ui.huge.flat.is-touch .mini-line { max-width: max(calc(var(--mini) + 10px), min(6.8rem, 30vw)); } .em-ui.huge.flat.is-touch .mini-when { display: none; }
 .em-ui.huge .names { font-size: min(1rem, 5 * var(--u)); }

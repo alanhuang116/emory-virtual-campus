@@ -2,6 +2,7 @@ import { Flag, h, tx } from './dom.ts';
 import type { UIHost } from './host.ts';
 import { t, type Key } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
+import type { Step } from './lesson.ts';
 import { press, type Presses } from './press.ts';
 
 const query = (q: string): boolean => typeof matchMedia === 'function' && matchMedia(q).matches;
@@ -17,8 +18,8 @@ const R = 52, RUN = 1.5, ROOM = 80, LOCK = 112;
 
 /** Thumb controls: a stick that appears wherever the left thumb lands, looking with the right, two fingers to come nearer, and a few buttons in reach. */
 export class TouchPad {
-  /** The picture itself, under the thumbs. */ readonly el: HTMLElement; /** Sky, camera, gestures, menu: at the top. */ readonly bar: HTMLElement; /** Bell, run, jump: at the right thumb. */ readonly row: HTMLElement; /** Two thin circles where the thumbs go, for a first visit. */ readonly circles: HTMLElement[];
-  private fingers = new Map<number, Finger>(); private field = h('div', { class: 'tfield' }); private stick: HTMLElement; private knob = h('canvas'); private c = this.knob.getContext('2d')!; private left: HTMLElement; private right: HTMLElement; private runs: HTMLElement; private wave: HTMLElement;
+  /** The picture itself, under the thumbs. */ readonly el: HTMLElement; /** Sky, camera, gestures, menu: at the top. */ readonly bar: HTMLElement; /** Bell, first or third person, run, jump: at the right thumb. */ readonly row: HTMLElement; /** Two thin circles where the thumbs go, for a first visit. */ readonly circles: HTMLElement[];
+  private fingers = new Map<number, Finger>(); private field = h('div', { class: 'tfield' }); private stick: HTMLElement; private knob = h('canvas'); private c = this.knob.getContext('2d')!; private left: HTMLElement; private right: HTMLElement; private runs: HTMLElement; private wave: HTMLElement; private eye: HTMLElement | null;
   private shown: Flag; private offers: Flag; private near: Flag; private goes: Flag; private at = { x: 0, y: 0, run: false }; private dirty = false; private hold = 0; private gap = 0; private always = false; private since = 0; private d = 1;
   constructor(private host: UIHost, private on: TouchEvents) {
     const eyes = host.controls, button = (ic: IconName, label: Key, id: string, cls: string, p: Presses) => { const e = h('button', { type: 'button', class: `tb${cls}`, 'data-hand': id, 'data-ta': label, 'aria-label': t(label) }, icon(ic)); press(e, p, eyes); return e; }, b = (ic: IconName, label: Key, id: string, go: () => void) => button(ic, label, id, id === 'map' ? ' to-map' : '', { tap: go }), round = (ic: IconName, label: Key, id: string, p: Presses) => button(ic, label, id, ` round ${id}`, p);
@@ -26,7 +27,7 @@ export class TouchPad {
     this.shown = new Flag(this.stick, 'on'); this.offers = new Flag(this.stick, 'offers'); this.near = new Flag(this.stick, 'near'); this.goes = new Flag(this.stick, 'goes'); this.el = h('div', { class: 'touch', 'aria-hidden': 'true' }, this.field, this.stick); this.circles = [this.left, this.right];
     this.bar = h('div', { class: 'tbar' }, b('map', 'hud.map', 'map', on.map), b('sky', 'hud.time', 'sky', on.sky), b('camera', 'hud.photo', 'photo', on.photo), this.wave = b('wave', 'hud.gesture', 'gesture', on.gesture), b('menu', 'hud.menu', 'menu', on.menu));
     this.runs = round('run', 'touch.run', 'run', { tap: () => { this.always = !this.always; this.runs.setAttribute('aria-pressed', String(this.always)); if (this.goes.on) { host.controls.touchLock?.(true, this.always); this.at.run = this.always; this.dirty = true; } else this.push(); } }); this.runs.setAttribute('aria-pressed', 'false');
-    this.row = h('div', { class: 'trow' }, host.controls.bell ? round('bell', 'touch.bell', 'bell', { down: () => host.controls.bell?.() }) : null, this.runs, round('jump', 'touch.jump', 'jump', host.controls.touchJump ? { down: () => host.controls.touchJump!(true), up: () => host.controls.touchJump!(false), click: () => host.controls.jump() } : { down: () => host.controls.jump() }));
+    this.row = h('div', { class: 'trow' }, host.controls.bell ? round('bell', 'touch.bell', 'bell', { down: () => host.controls.bell?.() }) : null, (this.eye = host.controls.view ? round('eye', 'hud.view', 'view', { tap: () => host.controls.view?.() }) : null), this.runs, round('jump', 'touch.jump', 'jump', host.controls.touchJump ? { down: () => host.controls.touchJump!(true), up: () => host.controls.touchJump!(false), click: () => host.controls.jump() } : { down: () => host.controls.jump() }));
     const f = this.field; f.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || !e.button) this.take(e); }); f.addEventListener('pointermove', (e) => this.slide(e)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) f.addEventListener(n, (e) => this.leave(e, n === 'pointerup'));
     f.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }); // no magnifier, no page turned back from the edge, no click afterwards
   }
@@ -57,7 +58,9 @@ export class TouchPad {
   /** Let go in the lock: he goes on by himself, and the thumb is free. */
   private go(): void { this.host.controls.touchMove(0, 0, false); this.host.controls.touchLock?.(true, this.always); this.goes.set(true); this.at = { x: 0, y: -R, run: this.always }; this.dirty = true; }
   private stop(): void { this.goes.set(false); this.host.controls.touchLock?.(false); }
-  /** On the very first visit, and after the help page: where the thumbs go. Each circle leaves when its thumb has been there, at the latest after twenty seconds. */
+  /** The first lesson points at what it speaks of: the two circles, the button of the gestures, the one that changes the view. */
+  point(step: Step | null): void { for (const e of [this.left, this.right]) e.classList.toggle('used', step !== 'go'); this.wave.classList.toggle('call', step === 'act'); this.eye?.classList.toggle('call', step === 'see'); }
+  /** After the help page: where the thumbs go. Each circle leaves when its thumb has been there, at the latest after twenty seconds. */
   teach(done: () => void): void { for (const e of [this.left, this.right]) e.classList.remove('used'); setTimeout(() => { for (const e of [this.left, this.right]) e.classList.add('used'); done(); }, 20000); }
   /** Nobody touches anything any more: another page opens, the phone is turned, the visitor looks at another application. */
   release(): void { clearTimeout(this.hold); this.fingers.clear(); this.host.controls.touchMove(0, 0, false); this.host.controls.touchLookEnd?.(); if (this.goes.on) this.stop(); this.shown.set(false); this.offers.set(false); this.near.set(false); }
