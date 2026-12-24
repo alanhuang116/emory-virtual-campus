@@ -71,7 +71,7 @@ export class Gait {
     const run = this.running ? v > BACK : v > UP; if (run !== this.running) { this.running = run; this.fresh = true; } this.pick(v); const S = this.stride * short; let d: number;
     if (wish > 0.05) { this.rest = -1; d = v > 0.05 ? Math.min(1.8 * dt, (v * dt) / S + (turn * dt * (1 - smooth(0.7, 1.6, v))) / 2.8) : 0; if (v < 0.05) this.on = false; }
     else {   // he stops: as many steps as the time allows, the last one ends beside the other foot
-      if (this.rest < 0) { const T = (2 * stop) / Math.max(v, 0.4) + 0.16, r = clamp(v / S, 1, 1.75); let n = (((PASS - this.phase) % 0.5) + 0.5) % 0.5; while (n < 0.15 || Math.abs(n + 0.5 - T * r) < Math.abs(n - T * r)) n += 0.5; this.rest = n; this.pull = n / T; this.planted = this.down; }
+      if (this.rest < 0) { const T = (2 * stop) / Math.max(v, 0.4) + 0.16, r = clamp(v / S, 1, 1.75); let n = (((PASS - this.phase) % 0.5) + 0.5) % 0.5; while (n < 0.15 || Math.abs(n + 0.5 - T * r) < Math.abs(n - T * r)) n += 0.5; this.rest = n; this.pull = Math.min(n / T, 1.9); this.planted = this.down; }
       this.down = Math.min(this.down, this.planted); d = Math.min(this.rest, this.pull * dt); this.rest -= d; if (this.rest <= 1e-4) { this.on = false; this.rest = -1; }
     }
     if (back) d = -d; const from = this.phase; let to = from + d; const o = this.down, landed = back ? (Math.floor(from - o) > Math.floor(to - o) ? 1 : 0) | (Math.floor(from + 0.5 - o) > Math.floor(to + 0.5 - o) ? 2 : 0) : (Math.floor(to) > Math.floor(from) ? 1 : 0) | (Math.floor(to + 0.5) > Math.floor(from + 0.5) ? 2 : 0); to -= Math.floor(to); this.phase = to; this.rate = d / dt;
@@ -83,6 +83,19 @@ export class Gait {
     if (this.fresh && this.seen > 1) this.carry.begin(this.before, this.last, this.show(this.phase - d * (1 + this.h / dt), this.c0), this.show(this.phase - d, this.c1), this.h); this.fresh = false; this.carry.apply(out, dt);
     if (dt > 0) { this.before.copy(this.last); this.last.copy(out); this.h = dt; this.seen++; } return out;
   }
+  // ---- off the ground ----
+  /** The footfall his jump ends with, as a phase counted on from the present stride; −1 on the ground. */ private due = -1;
+  /** He leaves the ground in the middle of a stride. It goes on as that of a runner: the foot that is down pushes off, and he comes down on the other one. */
+  leap(): void { if (!this.on) this.phase = PASS; this.due = Math.ceil((this.phase + 0.1) * 2) / 2; if (!this.running) { this.running = true; this.fresh = true; } this.on = true; this.rest = -1; }
+  /** `left`: seconds until he stands again. Quickly through what is left of the push, then the legs stay apart, and in the last quarter of a second the front one goes down for the ground, as fast as it does at a run. */
+  fly(dt: number, speed: number, left: number): void {
+    if (this.due < 0 || dt <= 0) return; this.pick(clamp(speed, 3.4, 5.4)); const D = 0.16, r = 1.35, to = this.due - D * (1 - Math.exp((-r * left) / D)) - 0.2 * Math.min(left, 0.6), d = to - this.phase, s = d > 0 ? Math.min(d * (1 - Math.exp(-16 * dt)), 2.6 * dt) : Math.max(d * (1 - Math.exp(-8 * dt)), -0.5 * dt); this.phase += s; this.rate = s / dt; this.w = Math.min(1, this.w + dt / 0.12);
+  }
+  /** He is down again, on that foot. A walker sets it further ahead than somebody who comes out of the air (`run`: 1 off one foot, 0 off both): so his stride begins where the foot is. */
+  touch(speed: number, run: number): void {
+    if (this.due < 0) return; const o = this.front * 4 + 1, z = this.land[o] * run + 0.04 * (1 - run); this.phase = this.due - Math.floor(this.due); this.due = -1; this.fresh = true; this.running = speed > BACK; this.pick(speed); this.phase += clamp((this.land[o] - z) / Math.max(0.6, this.stride), 0, 0.5 * this.down); this.phase -= Math.floor(this.phase);
+  }
+  /** Which side leads through the air: 0 left, 1 right. */ get front(): number { return this.due < 0 ? 0 : Math.round(this.due * 2) & 1; }
   /** Phase since the foot (0 left, 1 right) last came down. */
-  since(i: number): number { const q = this.phase + i * 0.5; return q >= 1 ? q - 1 : q; }
+  since(i: number): number { const q = this.phase + i * 0.5; return q - Math.floor(q); }
 }

@@ -4,6 +4,7 @@ import type { Spot3 } from '../play/contracts.ts';
 import { BONE_COUNT, type AnimSet, type Clip, type Gender } from './data.ts';
 import { Feet, type Ground, type Moved, type Stand } from './feet.ts';
 import { Gait } from './gait.ts';
+import { Hop, type Trunk } from './hop.ts';
 import { Limbs, mul, rotate, type V3 } from './limbs.ts';
 import { Moves } from './moves.ts';
 import { blend, Pose, sample, Skeleton, turn } from './pose.ts';
@@ -17,6 +18,7 @@ export interface MoveState {
   speed: number; grounded: boolean; verticalSpeed: number; mode: PlayerState['mode']; turnRate: number;
   /** Rise per metre in the direction of travel, smoothed; stairs are about ±0.5. */ grade?: number;
   /** Metres per second he is asked for (0: he comes to a stand); metres he still goes until he stands, if he stops from now on. */ wish?: number; stop?: number; /** m/s² along his way and to the right of it. */ along?: number; across?: number;
+  /** A jump: seconds until he leaves the ground, 0 when he does not mean to, and how long that takes in all; in the air the seconds until he stands again, and how far something on his way reaches higher than his stretched feet. */ load?: number; loads?: number; left?: number; under?: number;
   /** Pulling oneself up a low wall: progress 0 … 1, height of the edge over the own feet now, metres from the middle of the body to the edge. */ climb?: { t: number; ledge: number; ahead: number } | null;
 }
 /** What the animator has to know about the place it stands in. All of it is read again on every call. */
@@ -51,13 +53,13 @@ export class PlayerAnimator {
   bike: Bike | null = null; riding: Riding = { crank: 0, lean: 0, steer: 0, coasting: true };
   private out = new Pose(); private a = new Pose(); private b = new Pose(); private from = new Pose(); private keep = 0; readonly gait: Gait; private idle: Clip; private feet = new Feet(); private moved: Moved = { yaw: 0, x: 0, z: 0 }; private tilt = new Float32Array([0, 0, 0, 1]); private dir = 0; private twist = 0; private sole = 0; private soleAt = NaN;
   private v = 0; private idleT = 0; private rest = 0; private nextVariation = 7; private act: Action | null = null;
-  private air = 0; private airTime = 0; private vy = 0; private leap = 0; private stage: Stage = 'foot'; private stageT = 0; private rise: { clip: Clip; t: number; rate: number; z: number; w: number } | null = null; private climbW = 0; private hill = 0; private heldW = 0; private heldIs: Held = null;
+  private readonly hop = new Hop(); private readonly trunk: Trunk; private leapt = { load: 0, loads: 0, left: 0, vy: 0, under: 0 }; private stage: Stage = 'foot'; private stageT = 0; private rise: { clip: Clip; t: number; rate: number; z: number; w: number } | null = null; private climbW = 0; private hill = 0; private heldW = 0; private heldIs: Held = null;
   private keen = 0; private look = [0, 0]; private blinkT = 2; private blinkP = 0; private eye = [0, 0]; private eyeT = 1; private aimed = new Float32Array(3);
   private readonly B: Record<string, number> = {}; private seed = 1234567;
 
   constructor(private anim: AnimSet, private g: Gender, long = false) {
     this.skeleton = new Skeleton(anim, g); this.limbs = new Limbs(anim, g, this.skeleton); this.moves = new Moves(anim, g); this.rider = new Rider(this.limbs); this.idle = anim.clip(g, 'idle'); this.gait = new Gait(anim, g, long);
-    for (let i = 0; i < BONE_COUNT; i++) this.B[anim.bones[i]] = i; this.feet.stepped = (left) => this.onFoot?.(left);
+    for (let i = 0; i < BONE_COUNT; i++) this.B[anim.bones[i]] = i; const B = this.B; this.trunk = { spine: [B.Spine, B.Spine1, B.Spine2], neck: B.Neck, head: B.Head, toes: [B['L Toe'], B['R Toe']] }; this.feet.stepped = (left) => this.onFoot?.(left);
   }
   /** Where to stand before sitting down, and where one stands after getting up: metres in front of the seat. */
   get sitTravel(): { down: number; up: number } { return { down: this.anim.clip(this.g, 'sitdown').travel[0], up: this.anim.clip(this.g, 'standup').travel[1] }; }
@@ -76,38 +78,33 @@ export class PlayerAnimator {
   update(dt: number, s: MoveState, at: Place): void {
     const C = this.anim, G = this.g, want: Stage = s.mode === 'sit' ? 'sit' : s.mode === 'lawn' ? 'lawn' : s.mode === 'ride' && this.bike ? 'ride' : 'foot', onFoot = want === 'foot';
     if (want !== this.stage) {
-      const was = this.stage, sat = this.stageT; if (dt > 0) this.capture(); if (!onFoot) this.feet.leave(); this.stage = want; this.stageT = 0; this.act = null; this.rise = null; if (want === 'ride') this.rider.begin(s.speed);
+      const was = this.stage, sat = this.stageT; if (dt > 0) this.capture(); if (!onFoot) { this.feet.leave(); this.hop.stop(); } this.stage = want; this.stageT = 0; this.act = null; this.rise = null; if (want === 'ride') this.rider.begin(s.speed);
       if (onFoot && was === 'sit' && sat > SIT_DOWN * 0.7) { const c = C.clip(G, 'standup'); this.rise = { clip: c, t: 0, rate: c.duration / STAND_UP, z: -c.travel[1], w: 1 }; } else if (onFoot && was === 'lawn' && sat > 0.8) this.rise = { clip: C.clip(G, 'rise'), t: 0, rate: 0.8, z: 0, w: 1 };
     }
     if (this.keep > 0) this.relocate(at.movedQ, at.movedT); this.stageT += dt;
     const moving = s.speed > 0.12 && s.grounded && onFoot, scale = at.stand.scale, speed = onFoot ? s.speed : 0; this.v = damp(this.v, speed, 24, dt); if (this.v < 0.01 && speed === 0) this.v = 0; const v = this.v; this.travel(s, at, dt);
 
+    // --- off the ground and back ---
+    const H = this.hop, air = onFoot && !s.grounded && !s.climb, h0 = this.leapt; h0.load = onFoot ? s.load ?? 0 : 0; h0.loads = s.loads ?? 0; h0.left = (s.left ?? 0) / Math.sqrt(scale); h0.vy = s.verticalSpeed / scale; h0.under = (s.under ?? 0) / scale; const news = H.advance(dt, air, h0, speed / scale, this.limbs);
+    if (news === 'leap' && (this.gait.w > 0.05 || v > 0.9)) this.gait.leap(); else if (news === 'land') { this.gait.touch(v / scale, H.run); this.feet.touch(); } if (air) this.gait.fly(dt, v / scale, h0.left);
+
     // --- the stride ---
     this.hill = damp(this.hill, onFoot && moving ? clamp(s.grade ?? 0, -0.7, 0.7) : 0, 5, dt); const L = this.gait, go = onFoot && s.grounded && !s.climb, back = Math.abs(this.dir) > 1.9;
-    if (go || !onFoot) { const landed = L.advance(dt, go ? v / scale : 0, go ? s.wish ?? s.speed : 0, (s.stop ?? 0.08 * v * v) / scale, 1 - 0.3 * Math.abs(this.hill), back, this.feet.behind, Math.abs(s.turnRate)); if (landed && this.onFoot && L.w > 0.3) this.onFoot(landed === 1); } const w = L.w;
+    if (go || !onFoot) { const landed = L.advance(dt, go ? v / scale : 0, go ? s.wish ?? s.speed : 0, (s.stop ?? 0.08 * v * v) / scale, (1 - 0.3 * Math.abs(this.hill)) * (1 - clamp((this.feet.lag - 0.05) * 1.7, 0, 0.3)), back, this.feet.behind, Math.abs(s.turnRate)); if (landed && this.onFoot && L.w > 0.3) this.onFoot(landed === 1); } const w = L.w;
     this.idleT = (this.idleT + dt) % this.idle.duration; sample(C, this.idle, this.idleT, this.out, true); if (w > 0.002) { L.pose(this.a, dt); blend(this.out, this.a, w); }
     const side0 = clamp(back ? Math.atan2(-Math.sin(this.dir), -Math.cos(this.dir)) : this.dir, -1.1, 1.1); this.twist = w < 0.02 ? side0 : this.twist + clamp(side0 - this.twist, -5 * dt, 5 * dt); const aside = this.twist * w; if (Math.abs(aside) > 0.01) { const o = this.out; turn(o, 0, 0, aside * 0.8); const c = Math.cos(aside * 0.8), n = Math.sin(aside * 0.8), x = o.root[0], z = o.root[2]; o.root[0] = x * c + z * n; o.root[2] = z * c - x * n; for (const b of ['Spine', 'Spine1', 'Spine2']) turn(o, this.B[b], 0, -aside * 0.25); }   // he goes to the side of where he faces: the hips and legs turn there
 
     // --- small things people do when they stand around ---
     const seen = Math.abs(this.lookYaw) + Math.abs(this.lookPitch) > 0.004 || !!this.moves.target; this.keen = damp(this.keen, seen ? 1 : 0, seen ? 5 : 2, dt); if (seen && this.act && AWAY.has(this.act.clip.name) && this.act.end > this.act.t) { this.act.end = this.act.t; this.act.fadeOut = 0.5; }
-    if (moving || !s.grounded || !onFoot || this.rise || this.moves.act || Math.abs(s.turnRate) > 0.4) { this.rest = 0; if (this.act && (this.act.clip.name !== 'land' || moving) && this.act.fadeOut > 0.2) { this.act.end = Math.min(this.act.end, this.act.t); this.act.fadeOut = 0.18; } }
+    if (moving || !s.grounded || !onFoot || this.rise || this.moves.act || Math.abs(s.turnRate) > 0.4) { this.rest = 0; if (this.act && this.act.fadeOut > 0.2) { this.act.end = Math.min(this.act.end, this.act.t); this.act.fadeOut = 0.18; } }
     else if ((this.rest += dt) > this.nextVariation && !this.act && !this.held) { const o = seen ? QUIET : LOOSE; this.play(o[Math.floor(this.rnd() * o.length)]); this.rest = 0; this.nextVariation = 9 + this.rnd() * 12; }
 
-    // --- in the air ---
-    if (!s.grounded && onFoot && !s.climb) { this.airTime += dt; this.vy = s.verticalSpeed; this.air = damp(this.air, 1, 20, dt); if (this.airTime < 0.1) this.leap = smooth(1.6, 3.2, s.speed); }
-    else if (this.air > 0) {
-      if (this.airTime > 0.14 && onFoot && !s.climb) { const hard = clamp((-this.vy - 4) / 6, 0, 1); if (hard > 0.75 && v < 1.5) this.play('landhard', { fadeIn: 0.04, fadeOut: 0.3, rate: 1.25, from: 0.08 }); else this.play('land', { fadeIn: 0.05, fadeOut: v > 1 ? 0.22 : 0.28, rate: v > 1 ? 1.7 : 1.2, peak: v > 1 ? 0.35 + 0.3 * hard : 0.85 }); }
-      this.airTime = 0; this.air = damp(this.air, 0, 16, dt); if (this.air < 0.01) this.air = 0;
-    }
     const act = this.act;
     if (act) {   // one-shots over the whole body
       act.t += dt * act.rate; const left = (act.end - act.t) / act.rate; act.w = left <= 0 ? act.w - dt / act.fadeOut : left < act.fadeOut ? Math.min(act.w, Math.max(0, left / act.fadeOut)) : Math.min(1, act.w + dt / act.fadeIn);
       if (act.w <= 0 && act.t > 0.05) this.act = null; else blend(this.out, sample(C, act.clip, act.t, this.a, true), smooth(0, 1, act.w) * act.peak);
     }
-    if (this.air > 0) {
-      const p = clamp((4.85 - this.vy) / 9.7, 0, 1); sample(C, C.clip(G, 'jump'), 0.05 + p * 0.93, this.a);
-      if (this.leap > 0.01) blend(this.a, sample(C, C.clip(G, 'leap'), p, this.b), this.leap * 0.85); const f = smooth(5.5, 9, -this.vy); if (f > 0) blend(this.a, sample(C, C.clip(G, 'fall'), this.airTime * 0.35, this.b), f); blend(this.out, this.a, this.air);
-    }
+    H.pose(this.out, this.limbs, this.trunk, L.front);
 
     // --- getting up, sitting, the lawn, the bicycle ---
     const r = this.rise; if (r) { r.t += dt * r.rate; if (moving) r.w -= dt / 0.35; else if (r.t > r.clip.duration - 0.3 * r.rate) r.w = Math.min(r.w, Math.max(0, (r.clip.duration - r.t) / (0.3 * r.rate))); if (r.w <= 0) this.rise = null; else { sample(C, r.clip, r.t, this.a, true); this.a.root[2] += r.z; blend(this.out, this.a, smooth(0, 1, r.w)); } }
@@ -122,8 +119,8 @@ export class PlayerAnimator {
     const M = this.moves; M.busy.left = this.held === 'umbrella' || this.stage === 'ride'; M.busy.right = this.held === 'phone' || (this.stage === 'ride' && s.speed > 0.4); this.talking = Math.max(0, this.talking - dt); M.advance(dt, this.talking > 0); const hands = !M.idle && this.climbW <= 0; if (hands) M.body(this.out, this.stage === 'foot' ? Math.min(1, w * 1.4) : 1, at.aim);
 
     // --- lean, gaze, blinking ---
-    const free = s.grounded ? 1 : 0.3, side = s.across ?? s.turnRate * v; this.leanPitch = damp(this.leanPitch, onFoot && !s.climb ? clamp((s.along ?? 0) * (back ? -0.018 : 0.018), -0.15, 0.14) * free + clamp(this.hill * 0.12, -0.05, 0.08) : 0, 10, dt); this.leanRoll = damp(this.leanRoll, onFoot && !s.climb ? clamp(Math.atan(side / 9.81) * 0.5, -0.3, 0.3) * smooth(0.5, 1.6, v) * free : 0, 9, dt); const own = 1 - smooth(0, 1, this.keep), lean = this.leanPitch * own, roll = this.leanRoll * own;   /* the pose that fades out has its lean and its gaze in it already */
-    let ly = this.lookYaw, lp = this.lookPitch, quick = 6; const eyes = M.target; if (eyes) { const o = this.aimed; at.aim(eyes, o); ly = Math.atan2(o[0], o[2]); lp = Math.atan2(1.55 - o[1], Math.max(0.5, Math.hypot(o[0], o[2]))); quick = 9; } const ty = clamp(ly - (moving ? s.turnRate * 0.12 : s.turnRate * 0.08), -1.25, 1.25);
+    const free = s.grounded ? 1 : 0.3, side = s.across ?? s.turnRate * v, quickly = smooth(2.4, 4.4, v), fore = 0.05 + 0.04 * quickly; this.leanPitch = damp(this.leanPitch, onFoot && !s.climb ? clamp((s.along ?? 0) * (back ? -0.012 : 0.012), -fore, fore) * free + clamp(this.hill * 0.12, -0.05, 0.08) : 0, 7, dt); this.leanRoll = damp(this.leanRoll, onFoot && !s.climb ? clamp(Math.atan(side / 9.81) * 0.35, -0.055, 0.055) * quickly * free : 0, 4, dt); /* somebody who walks stays upright in a curve, a runner leans into it, and that is hardly seen */ const own = 1 - smooth(0, 1, this.keep), lean = this.leanPitch * own, roll = this.leanRoll * own;   /* the pose that fades out has its lean and its gaze in it already */
+    let ly = this.lookYaw, lp = this.lookPitch, quick = 6; const eyes = M.target; if (eyes) { const o = this.aimed; at.aim(eyes, o); ly = Math.atan2(o[0], o[2]); lp = Math.atan2(1.55 - o[1], Math.max(0.5, Math.hypot(o[0], o[2]))); quick = 9; } const ty = clamp(ly - clamp(s.turnRate * (moving ? 0.1 : 0.08), -0.45, 0.45), -1.25, 1.25);
     this.look[0] = damp(this.look[0], ty, quick, dt); this.look[1] = damp(this.look[1], clamp(lp, -0.6, 0.65), quick, dt);
     if ((this.eyeT -= dt) < 0) { this.eyeT = 0.6 + this.rnd() * 2.4; this.eye[0] = (this.rnd() - 0.5) * 0.24; this.eye[1] = (this.rnd() - 0.5) * 0.1; }
     if ((this.blinkT -= dt) < 0) { this.blinkT = 1.8 + this.rnd() * 4.5; this.blinkP = 1; } if (this.blinkP > 0) this.blinkP = Math.max(0, this.blinkP - dt / 0.17);

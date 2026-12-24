@@ -15,7 +15,7 @@ const LINE = new Float32Array(17);
 const FAR = 0.3, OFF = 0.1, TWIST = 0.36;
 
 class Foot {
-  /** On the ground, or on its way; with a step of its own, not with one of the gait. */ down = true; own = false; /** How much of its way it has done, 0 … 1; phase or seconds still to go. */ u = 1; left = 0; dur = 0.3; /** Seconds on the ground. */ still = 9;
+  /** On the ground, or on its way; with a step of its own, not with one of the gait; lifted before the gait would have done it. */ down = true; own = false; early = false; /** How much of its way it has done, 0 … 1; phase or seconds still to go. */ u = 1; left = 0; dur = 0.3; /** Seconds on the ground. */ still = 9;
   /** Shift and turn against the movement: now, and when it left the ground. */ x = 0; z = 0; a = 0; x0 = 0; z0 = 0; a0 = 0; /** Where it should land, eased. */ tx = 0; tz = 0; ta = 0; /** Added to that: beside the edge of a step. */ aside = 0;
   /** Heel, ball and direction as they were shown last, in the frame of the body. */ hx = 0; hz = 0; bx = 0; bz = 0; d = 0; /** … and the tip of the shoe. */ px = 0; pz = 0; /** Seconds in the air. */ air = 0;
   /** Height and slope of the ground that carries it: now, when it left it, where it will land. */ y = 0; t = 0; y0 = 0; t0 = 0; y1 = 0; t1 = 0; looks = 0; /** Metres the heel had to go when it left the ground, and the share of them that is done. */ way = 0; p = 0; /** The height it is led to: `y1`, eased, because a later look may find another tread. */ ye = 0; /** How much the sole is held to the ground, and how far the heel is raised because the leg ends; how much the leg lacks. */ c = 1; roll = 0; lack = 0;
@@ -28,10 +28,12 @@ class Foot {
  */
 export class Feet {
   private feet = [new Foot(), new Foot()]; private drop = 0; private w = 1; private fresh = true; private calm = 0; /** Called when a foot has made a step of its own. */ stepped: ((left: boolean) => void) | null = null;
-  /** Height about which the ground of a foot is looked for: his own, or on a flight that of the tread where he will be. */ private base = 0;
+  /** Height about which the ground of a foot is looked for: his own, or on a flight that of the tread where he will be. */ private base = 0; /** Metres the foot that carries him lies behind where the stride has it: he has gained speed since he set it down, and takes the next steps a little quicker. */ lag = 0;
   reset(): void { this.fresh = true; }
   /** He sits down or gets on a bicycle: what has been done for the feet is in the pose that fades out, at its place in the world. */
   leave(): void { this.fresh = true; this.w = 0; this.drop = 0; }
+  /** He comes down: from this moment on his feet carry him, where they are. */
+  touch(): void { this.fresh = true; this.w = 1; }
   /** The foot that is further behind: with it he should begin to walk. */
   get behind(): boolean { const [l, r] = this.feet; return l.hz < r.hz - 0.02 ? true : r.hz < l.hz - 0.02 ? false : l.still > r.still; }
 
@@ -47,15 +49,15 @@ export class Feet {
       V[0] = 0; V[1] = -J[b + 1]; V[2] = 0.03; rotate(D, f.last * 4, V, V); for (let n = 0; n < 3; n++) V[n] += P[b + n]; rotate(BACK, 0, V, V); BALL[o] = V[0]; BALL[o + 1] = V[1]; BALL[o + 2] = V[2]; V[0] = 0; V[1] = 0.007 - J[b + 1]; V[2] = 0.066; rotate(D, f.last * 4, V, V); for (let n = 0; n < 3; n++) V[n] += P[b + n]; rotate(BACK, 0, V, V); TIP[o] = V[0]; TIP[o + 1] = V[1]; TIP[o + 2] = V[2]; LOW[i] = Math.min(HEEL[o + 1], BALL[o + 1], V[1]);
       const jx = J[b] - J[a], jz = J[b + 2] - J[a + 2], jl = Math.hypot(jx, jz) || 1; V[0] = jz / jl; V[1] = 0; V[2] = -jx / jl; rotate(D, f.c * 4, V, V); rotate(BACK, 0, V, V); YAW[i] = Math.atan2(-V[2], V[0]);   // from the axis about which the foot rolls: it stays level however steep the sole stands
     }
-    if (this.fresh) { this.fresh = false; this.drop = 0; for (let i = 0; i < 2; i++) { const f = F[i], o = i * 3; f.down = LOW[i] < 0.03; f.own = !f.down; f.u = f.down ? 1 : 0; f.dur = 0.2; f.x = f.z = f.a = f.x0 = f.z0 = f.a0 = f.aside = 0; f.still = 9; f.looks = 0; f.c = f.down ? 1 : 0; f.y = f.y0 = f.y1 = f.ye = this.rest(f, HEEL[o], HEEL[o + 2], BALL[o], BALL[o + 2], look, s, k); f.t = f.t0 = f.t1 = this.slope; f.hx = HEEL[o]; f.hz = HEEL[o + 2]; f.bx = BALL[o]; f.bz = BALL[o + 2]; f.px = TIP[o]; f.pz = TIP[o + 2]; f.d = YAW[i]; } }
+    if (this.fresh) { this.fresh = false; this.drop = 0; for (let i = 0; i < 2; i++) { const f = F[i], o = i * 3; f.dur = 0.2; f.x = f.z = f.a = f.x0 = f.z0 = f.a0 = f.aside = f.roll = f.way = f.p = f.air = 0; f.still = 9; f.looks = 0; f.y = f.y0 = f.y1 = f.ye = this.rest(f, HEEL[o], HEEL[o + 2], BALL[o], BALL[o + 2], look, s, k); f.t = f.t0 = f.t1 = this.slope; f.down = g.on && on ? g.since(i) < g.down : LOW[i] - (f.y - s.y) / k < 0.05; f.own = !f.down && !g.on; f.u = f.down ? 1 : 0; f.left = 1 - g.since(i); f.c = f.down ? 1 : 0; f.hx = HEEL[o]; f.hz = HEEL[o + 2]; f.bx = BALL[o]; f.bz = BALL[o + 2]; f.px = TIP[o]; f.pz = TIP[o + 2]; f.d = YAW[i]; } }
 
     // --- one foot after the other: planted or on its way ---
-    const gait = g.on, rate = Math.max(Math.abs(g.rate), 0.6), fwd = g.rate >= 0 ? 1 : -1; let need = 0, off = 0, far = -1; const c = Math.cos(m.yaw), n = Math.sin(m.yaw);
+    const gait = g.on, rate = Math.max(Math.abs(g.rate), 0.6), fwd = g.rate >= 0 ? 1 : -1; let need = 0, off = 0, far = -1, lag = 0; const c = Math.cos(m.yaw), n = Math.sin(m.yaw);
     for (let i = 0; i < 2; i++) {
       const f = F[i], o = i * 3, q = g.since(i), stance = q < g.down, ahead = fwd > 0 ? 1 - q : q - g.down, go = g.rest >= 0 ? Math.min(ahead, g.rest) : ahead; f.still += dt; if (!ground) { f.y = f.y0 = f.y1 = f.ye = s.y; f.t = f.t0 = f.t1 = 0; }   // nothing known about the ground: it is where the body stands
-      if (gait && dt > 0) {
-        if (f.down && f.still > 0.08 && ((!stance && ahead > 0.09 * rate) /* else he would have to be down again at once */ || (q > 0.35 * g.down && (f.lack > 0.07 || Math.abs(f.a) > 0.95) && (F[1 - i].down || F[1 - i].u > 0.5)))) { f.down = f.own = false; this.lift(f); f.left = go; }
-        else if (!f.down && !f.own && stance) this.land(f);
+      if (!stance || !gait) f.early = false; if (gait && dt > 0) {
+        if (f.down && f.still > 0.08 && ((!stance && ahead > 0.09 * rate) /* else he would have to be down again at once */ || (q > 0.35 * g.down && (f.lack > 0.055 || Math.abs(f.a) > 0.95) && (F[1 - i].down || F[1 - i].u > 0.55)))) { f.down = f.own = false; f.early = stance; this.lift(f); f.left = go; }
+        else if (!f.down && !f.own && stance && !f.early) this.land(f);
       } else if (!gait && !f.down && !f.own) { if (f.u > 0.9) this.land(f); f.own = !f.down; f.x0 = f.x; f.z0 = f.z; f.a0 = f.a; f.y0 = f.y; f.t0 = f.t; f.u = 0; f.dur = 0.18; f.looks = 0; }
       if (f.down) {   // the point that touches the ground stays where it is
         const hx = f.hx * c + f.hz * n + m.x, hz = -f.hx * n + f.hz * c + m.z, bx = f.bx * c + f.bz * n + m.x, bz = -f.bx * n + f.bz * c + m.z; f.a = clamp(wrap(f.d + m.yaw - YAW[i]), -1, 1); const ca = Math.cos(f.a), sa = Math.sin(f.a), ux = HEEL[o] - A[o], uz = HEEL[o + 2] - A[o + 2], vx = BALL[o] - A[o], vz = BALL[o + 2] - A[o + 2], wx = TIP[o] - A[o], wz = TIP[o + 2] - A[o + 2], px = f.px * c + f.pz * n + m.x, pz = -f.px * n + f.pz * c + m.z, b = soft(-0.012, 0.012, HEEL[o + 1] - BALL[o + 1]), b2 = b * soft(-0.003, 0.006, BALL[o + 1] - TIP[o + 1]);
@@ -64,19 +66,20 @@ export class Feet {
         let tx = 0, tz = 0, ta = 0, e: number;
         if (f.own) { f.u = Math.min(1, f.u + dt / f.dur); e = soft(0.05, 0.95, f.u); ta = gait ? 0 : clamp(turn * 0.12, -0.5, 0.5); if (f.looks === 0) this.foresee(f, HEEL[o], HEEL[o + 2], BALL[o], BALL[o + 2], look, s, k); }
         else {   // to where he will be in the middle of the time on this foot
-          const was = f.left; f.left = go; f.u = go <= 1e-4 || was <= 1e-4 ? 1 : Math.min(1, 1 - (1 - f.u) * Math.min(1, go / was)); e = soft(0, 0.92, f.u);
+          const was = Math.min(f.left, go + Math.abs(g.rate) * dt); f.left = go; /* when he makes up his mind to stop, the rest of the way gets shorter at once: that is no progress */ f.u = go <= 1e-4 || was <= 1e-4 ? 1 : Math.min(1, 1 - (1 - f.u) * Math.min(1, go / was)); e = soft(0, 0.92, f.u);
           const h = (0.5 * g.down) / rate, full = 0.5 * g.down * g.stride, most = speed < 1.2 ? 0.9 : 0.6, th = clamp(turn * h, -most, most), t1 = go / rate; ta = th; const L = g.land, X = L[i * 4], Z = L[i * 4 + 1] - full, ct = Math.cos(th), st = Math.sin(th); if (fwd > 0) { tx = (full * th) / 2 + X * ct + Z * st - X; tz = (-full * th * th) / 6 - X * st + Z * ct - Z; if (g.rest >= 0) { const end = Math.max(0, stop - speed * t1 * 0.7) + g.stand[i * 2 + 1] - L[i * 4 + 1]; tz = ahead > g.rest ? 0 : clamp(end, -0.75 * full, 0); tx = ahead > g.rest ? 0 : g.stand[i * 2] - X; } const x1 = X + tx; tx += i ? Math.min(0, 0.02 - x1) : Math.max(0, -0.02 - x1); }
           if (ground && (f.looks === 0 || (f.looks === 1 && f.u > 0.5) || (f.looks === 2 && f.u > 0.82))) { const go1 = fwd * speed * t1 / k, w1 = turn * t1, cw = Math.cos(w1), sw = Math.sin(w1), ox = go1 * w1 * 0.5, px = L[i * 4] + tx, pz = L[i * 4 + 1] + tz, qx = L[i * 4 + 2] + tx, qz = L[i * 4 + 3] + tz; this.foresee(f, ox + px * cw + pz * sw, go1 - px * sw + pz * cw, ox + qx * cw + qz * sw, go1 - qx * sw + qz * cw, look, s, k); }
           tz += f.aside; const left = (fwd * speed * t1) / k + L[i * 4 + 1] + tz - HEEL[o + 2] - f.z; if (f.way === 0) f.way = Math.max(0.2, left); f.p = Math.max(f.p, clamp(1 - left / f.way, 0, 1));
         }
         if (f.u < 0.12) { f.tx = tx; f.tz = tz; f.ta = ta; } else { const q = 1 - Math.exp(-18 * dt), m = 2 * dt; f.tx += clamp((tx - f.tx) * q, -m, m); f.tz += clamp((tz - f.tz) * q, -m, m); f.ta += clamp(wrap(ta - f.ta) * q, -3 * m, 3 * m); } tx = f.tx; tz = f.tz; ta = f.ta;
-        f.air += dt; if (!f.own) e = 1 - (1 - e) * (1 - Math.min(1, 0.05 / (Math.hypot(f.x0, f.z0) + 1e-4)) * (1 - Math.exp(-f.air / 0.05)));   // a few centimetres are made up at once
-        f.x = f.x0 + (tx - f.x0) * e; f.z = f.z0 + (tz - f.z0) * e; f.a = f.a0 + wrap(ta - f.a0) * e; f.ye += clamp((f.y1 - f.ye) * (1 - Math.exp(-18 * dt)), -2.5 * dt, 2.5 * dt); const high = f.own ? 0 : clamp(f.ye - f.y0 - 0.05, 0, 0.3); if (high > 0) f.z -= Math.min(0.09, high * 0.4) * Math.sin(Math.PI * Math.min(1, f.u / 0.75)); const up = f.ye > f.y0 ? soft(0, 0.6 - Math.min(0.2, high), f.u) : soft(0.3, 1, f.u); f.y = f.y0 + (f.ye - f.y0) * up; const flight = f.own || fwd < 0 ? 0 : soft(0.3, 0.45, f.ye - f.y0); if (flight > 0) f.y += (f.y0 + (f.ye - f.y0) * f.p + 0.13 * soft(0, 0.14, f.p) * (1 - soft(0.8, 1, f.p)) - f.y) * flight; /* over several treads at once the foot goes along the flight */ f.t = f.t0 + (f.t1 - f.t0) * soft(0.1, 0.8, f.u); if (f.own && f.u >= 1) { const d = Math.hypot(f.x0, f.z0), a = Math.abs(f.a0); this.land(f); if ((d > 0.07 || a > 0.3) && this.stepped) this.stepped(i === 0); }
+        f.air += dt; let ea = e; if (!f.own) { const q = 1 - Math.exp(-f.air / 0.05); ea = 1 - (1 - e) * (1 - Math.min(1, 0.2 / (Math.abs(f.a0) + 1e-4)) * q); e = 1 - (1 - e) * (1 - Math.min(1, 0.05 / (Math.hypot(f.x0, f.z0) + 1e-4)) * q); }   // a few centimetres and degrees are made up at once
+        f.x = f.x0 + (tx - f.x0) * e; f.z = f.z0 + (tz - f.z0) * e; f.a = f.a0 + wrap(ta - f.a0) * ea; f.ye += clamp((f.y1 - f.ye) * (1 - Math.exp(-18 * dt)), -2.5 * dt, 2.5 * dt); const high = f.own ? 0 : clamp(f.ye - f.y0 - 0.05, 0, 0.3); if (high > 0) f.z -= Math.min(0.09, high * 0.4) * Math.sin(Math.PI * Math.min(1, f.u / 0.75)); const up = f.ye > f.y0 ? soft(0, 0.6 - Math.min(0.2, high), f.u) : soft(0.3, 1, f.u); f.y = f.y0 + (f.ye - f.y0) * up; const flight = f.own || fwd < 0 ? 0 : soft(0.3, 0.45, f.ye - f.y0); if (flight > 0) f.y += (f.y0 + (f.ye - f.y0) * f.p + 0.13 * soft(0, 0.14, f.p) * (1 - soft(0.8, 1, f.p)) - f.y) * flight; /* over several treads at once the foot goes along the flight */ f.t = f.t0 + (f.t1 - f.t0) * soft(0.1, 0.8, f.u); if (f.own && f.u >= 1) { const d = Math.hypot(f.x0, f.z0), a = Math.abs(f.a0); this.land(f); if ((d > 0.07 || a > 0.3) && this.stepped) this.stepped(i === 0); }
       }
       const ca = Math.cos(f.a), sa = Math.sin(f.a), ux = HEEL[o] - A[o], uz = HEEL[o + 2] - A[o + 2], vx = BALL[o] - A[o], vz = BALL[o + 2] - A[o + 2], wx = TIP[o] - A[o], wz = TIP[o + 2] - A[o + 2]; f.px = A[o] + f.x + wx * ca + wz * sa; f.pz = A[o + 2] + f.z - wx * sa + wz * ca; f.hx = A[o] + f.x + ux * ca + uz * sa; f.hz = A[o + 2] + f.z - ux * sa + uz * ca; f.bx = A[o] + f.x + vx * ca + vz * sa; f.bz = A[o + 2] + f.z - vx * sa + vz * ca; f.d = YAW[i] + f.a;
       f.c += clamp((f.down ? 1 : 0) - f.c, -dt / 0.08, dt / 0.06); if (f.down && ground && dt > 0 && (f.looks === 0 || f.still > f.looks * 0.4)) { f.looks++; f.y1 = this.rest(f, f.hx, f.hz, f.bx, f.bz, look, s, k); f.t1 = this.slope; } if (f.down && dt > 0) { const e = 1 - Math.exp(-22 * dt); f.y += (f.y1 - f.y) * e; f.t += (f.t1 - f.t) * e; }
-      if (f.down && !gait) { const v = Math.max(Math.hypot(f.x, f.z) / OFF, Math.abs(f.a) / TWIST); if (v > off) { off = v; far = i; } }
+      if (f.down && gait && q > 0.1) lag = Math.max(lag, -fwd * f.z); if (f.down && !gait) { const v = Math.max(Math.hypot(f.x, f.z) / OFF, Math.abs(f.a) / TWIST); if (v > off) { off = v; far = i; } }
     }
+    this.lag = lag;
     // --- standing: small steps set the feet right ---
     this.calm = gait || Math.abs(turn) > 0.25 ? 0 : this.calm + dt; if (!gait && dt > 0 && far >= 0 && F[1 - far].down && F[1 - far].still > 0.04 && (off > 1 || (off > 0.55 && this.calm > 0.35))) { const f = F[far]; f.down = false; f.own = true; f.dur = clamp(0.33 - 0.035 * Math.abs(turn), 0.17, 0.33); this.lift(f); }
 

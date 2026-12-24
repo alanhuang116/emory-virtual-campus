@@ -6,8 +6,10 @@ import { forest } from '../world/vegetation/woods.ts';
 import { CameraRig, SHOTS, type Shot, type Subject } from './camera.ts';
 import { Crowns } from './crowns.ts';
 import type { Action, Input } from './input.ts';
-import { clamp, damp, Glide, GRAVITY, HEIGHT, inside, JUMP, Motor, RADIUS, smooth, SPEED, TICK, wrap, type Wish } from './motor.ts';
+import { STEP } from '../world/query.ts';
+import { clamp, damp, Glide, GRAVITY, HEIGHT, inside, LEGS, Motor, RADIUS, smooth, SPEED, TICK, wrap, type Wish } from './motor.ts';
 import { Pilot } from './pilot.ts';
+import { Steer } from './steer.ts';
 export { SPEED } from './motor.ts';
 
 const DEG = Math.PI / 180;
@@ -15,6 +17,7 @@ export interface AvatarState {
   speed: number; grounded: boolean; verticalSpeed: number; mode: PlayerState['mode']; /** Radians per second to the right. */ turnRate: number;
   /** Rise per metre in the direction of travel, smoothed. */ grade?: number;
   /** Metres per second he is asked for on this ground; 0 while he comes to a stand. */ wish?: number; /** Metres he still goes until he stands, if he stops from now on. */ stop?: number; /** m/s² along his way and to the right of it, smoothed: what the trunk leans against. */ along?: number; across?: number;
+  /** A jump: seconds until he leaves the ground, 0 when he does not mean to, and how long that takes in all; in the air the seconds until he stands again, and how far something on his way reaches higher than his stretched feet. */ load?: number; loads?: number; left?: number; under?: number;
   /** While pulling himself up: how far (0…1), the edge over his feet and ahead of his middle in metres. */ climb?: { t: number; ledge: number; ahead: number } | null;
 }
 /** What the controller needs from an avatar (implemented by src/characters/avatars.ts). Its object has its place before `update` is called; where it jumps, the avatar hides the jump. */
@@ -71,10 +74,10 @@ const HANGING = { right: grip(-0.3, 0.8, 0.06, [0, -1, 0], [1, 0, 0]), left: gri
 export class PlayerSystem implements GameSystem, PlayerControl {
   readonly name = 'player'; motor!: Motor; rig!: CameraRig; private ctx!: GameContext; private avatar: AvatarLike | null = null; private mount: Mount | null = null;
   /** When set, the player walks along these points (guided tour); any movement key takes over. */
-  autopilot: THREE.Vector3[] | null = null; private pilot!: Pilot;
+  autopilot: THREE.Vector3[] | null = null; private pilot!: Pilot; private steer = new Steer();
   /** The menu and photo mode take the camera away from the player. */
   cameraEnabled = true;
-  private acc = 0; private wish: Wish = { x: 0, z: -1, speed: 0, face: null, high: false }; private dir = 0; private want = 0; private to: number | null = null; private drawn = new THREE.Vector3(); private bodyY = 0; private body = new Glide(); private yaw0 = 0; private turned = 0; private state: AvatarState = { speed: 0, grounded: true, verticalSpeed: 0, mode: 'walk', turnRate: 0, grade: 0, wish: 0, stop: 0, along: 0, across: 0, climb: null }; /** On his own feet: between the walk's shot and the sprint's, by his speed. */ private onFoot: Shot = { ...SHOTS.walk }; /** Seconds he has been running. */ private ran = 0; private climbing = { t: 0, ledge: 0, ahead: 0 };
+  private acc = 0; private wish: Wish = { x: 0, z: -1, speed: 0, face: null, high: false }; private dir = 0; private want = 0; private to: number | null = null; private drawn = new THREE.Vector3(); private bodyY = 0; private body = new Glide(); private yaw0 = 0; private turned = 0; private state: AvatarState = { speed: 0, grounded: true, verticalSpeed: 0, mode: 'walk', turnRate: 0, grade: 0, wish: 0, stop: 0, along: 0, across: 0, load: 0, loads: 0, left: 0, under: 0, climb: null }; /** On his own feet: between the walk's shot and the sprint's, by his speed. */ private onFoot: Shot = { ...SHOTS.walk }; /** Seconds he has been running. */ private ran = 0; private climbing = { t: 0, ledge: 0, ahead: 0 };
   private subj: Subject = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, rise: 0, course: 0, speed: 0, grounded: true, roll: 0 }; /** From where the camera still has to come after the body was put somewhere else. */ private off = new THREE.Vector3();
   private seat: Sitting | null = null; private held = false; private onLeave: (() => void) | null = null; private pushT = 0; private armed = false; private facing: Spot3 | null = null; private faced = 0; private gestures: { t: number; at: number; hold?: () => boolean; moment?: () => void; done: () => void; told: boolean }[] = [];
   private aims = false; private drawnBack = 0; private dashing: { x: number; z: number; t: number } | null = null;
@@ -130,7 +133,7 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   /** A few quick steps, to be at a place in so many seconds. The keys wait until then. */
   dash(x: number, z: number, seconds: number): void { if (!this.mount && !this.seat) this.dashing = { x, z, t: seconds }; }
   sit(s: Seat | 'lawn'): void {
-    if (this.mount) return; const p = this.motor.pos; this.input.touchLock(false); this.autopilot = null; this.motor.climb = null;
+    if (this.mount) return; const p = this.motor.pos; this.input.touchLock(false); this.autopilot = null; this.motor.climb = null; this.motor.load = 0;
     if (s === 'lawn') { this.seat = { x: p.x, y: p.y, z: p.z, heading: this.motor.yaw / DEG, lawn: true, phase: 2, t: 0, still: 0, fx: p.x, fz: p.z }; this.motor.vel.set(0, 0, 0); return; }
     const h = s.heading * DEG, d = this.avatar?.sitTravel?.down ?? 0.36; this.seat = { x: s.x, y: s.y, z: s.z, heading: s.heading, lawn: false, phase: 0, t: 0, still: 0, fx: s.x + Math.sin(h) * d, fz: s.z - Math.cos(h) * d };
   }
@@ -151,12 +154,12 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   }
   /** Get on something. `leave` of what was there before is called. */
   ride(m: Mount): void { this.input.touchLock(false); this.drop(); this.seat = null; this.autopilot = null; this.held = false; this.dashing = null; this.aims = false; this.mount = m; this.motor.climb = null; this.facing = null; this.fresh = true; }
-  private drop(): void { const k = this.mount; if (!k) return; this.mount = null; k.leave(); this.avatar?.ride?.(null); }
+  private drop(): void { this.motor.load = 0; const k = this.mount; if (!k) return; this.mount = null; k.leave(); this.avatar?.ride?.(null); }
   /** Back on his own feet at this place; the camera follows softly. Heading in radians. */
   dismount(x: number, y: number, z: number, yaw: number, vx = 0, vz = 0): void { this.input.touchLock(false); this.mount = null; this.jumpTo(x, y, z, yaw); this.motor.vel.set(vx, 0, vz); this.avatar?.ride?.(null); }
   /** The body is at once somewhere near, the camera takes its time. */
   private jumpTo(x: number, y: number, z: number, yaw: number): void { const d = this.drawn; this.off.x += d.x - x; this.off.y += this.bodyY - y; this.off.z += d.z - z; this.motor.place(x, y, z, yaw); this.settle(); this.write(); }
-  private settle(): void { const m = this.motor; this.acc = this.ran = 0; this.drawn.copy(m.pos); this.bodyY = m.pos.y; this.body.reset(m.pos.y); this.yaw0 = m.yaw; this.turned = 0; }
+  private settle(): void { const m = this.motor; this.steer.forget(); this.acc = this.ran = 0; this.drawn.copy(m.pos); this.bodyY = m.pos.y; this.body.reset(m.pos.y); this.yaw0 = m.yaw; this.turned = 0; }
 
   // ---- every frame -------------------------------------------------------------------------------------------------------
   update(dt: number): void {
@@ -193,9 +196,10 @@ export class PlayerSystem implements GameSystem, PlayerControl {
     } else if (this.seat) this.approach(this.seat, dt); else if (this.autopilot) { const k = this.pilot; if (k.follow(this.autopilot, dt, inp.sprint)) { this.dir = k.dir; this.want = k.want; high = k.high; } else this.autopilot = null; }
     if (!this.want && this.to === null) { const t = this.facing ?? (this.held ? rig.attending?.() : null); if (t) this.to = Math.atan2(t.x - m.pos.x, -(t.z - m.pos.z)); }
     if (this.aims && !this.facing) this.to = rig.yaw; if (rig.first && this.cameraEnabled && this.to === null && !this.autopilot) this.to = rig.yaw;
-    w.x = Math.sin(this.dir); w.z = -Math.cos(this.dir); w.speed = this.want; w.face = this.to; w.high = high;
+    const S = this.steer, own = rig.first && this.cameraEnabled, free = go > 0 && !own && this.to === null; if (!go && !this.want) S.rest(dt); else if (!free) S.follow(this.dir);
+    w.x = Math.sin(this.dir); w.z = -Math.cos(this.dir); w.speed = this.want; w.face = this.to; w.high = high; w.quick = own; w.view = rig.yaw; w.sure = 1;
     this.acc += dt; while (this.acc >= TICK - 1e-9) { // a run that is kept up becomes a sprint; a corner or a hop does not take that from him, a pause does
-      this.acc -= TICK; this.ran = fast && m.speed > 1.5 ? Math.min(SETTLES + GROWS, this.ran + TICK) : Math.max(0, this.ran - 3 * TICK); if (fast) w.speed = this.want * (1 + (SPEED.sprint / SPEED.run - 1) * smooth(SETTLES, SETTLES + GROWS, this.ran)); m.step(w);
+      this.acc -= TICK; this.ran = fast && m.speed > 1.5 ? Math.min(SETTLES + GROWS, this.ran + TICK) : Math.max(0, this.ran - 3 * TICK); if (free) { S.take(this.dir, TICK); w.x = Math.sin(S.dir); w.z = -Math.cos(S.dir); w.sure = S.sure; } w.speed = this.want * w.sure * (fast ? 1 + (SPEED.sprint / SPEED.run - 1) * smooth(SETTLES, SETTLES + GROWS, this.ran) : 1); m.step(w);
     } this.acc = Math.max(0, this.acc); // the last tick may already be a little ahead of the picture
     const k = clamp(this.acc / TICK, 0, 1); this.drawn.lerpVectors(m.was, m.pos, k); const y = wrap(m.yawWas + wrap(m.yaw - m.yawWas) * k); this.turned = wrap(y - this.yaw0) / dt; this.yaw0 = y;
     if (this.aims) return SHOTS.aim; if (this.held) return SHOTS.talk; if (this.autopilot) return LED;
@@ -227,13 +231,14 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   /** In a conversation: leaning on a key for a moment means he wants to go. A key still down from walking up does not count. */
   private push(mag: number, dt: number): void { if (mag < 0.3) { this.armed = true; this.pushT = 0; return; } this.pushT += dt; if (this.pushT > (this.armed ? 0.28 : 1.3) && this.onLeave) { const f = this.onLeave; this.onLeave = null; f(); } }
 
-  private lower = 0;
-  /** The falling speed the figure is told. Its legs go by it: drawn up at the top of a jump, stretched at the speed with which a jump on the level ends. Coming down on something higher, or off a step, he would touch the ground
-   *  with his legs still drawn up; so it is told the speed a level jump has as long before its end. */
-  private sinking(dt: number): number {
-    const m = this.motor, v = m.vel, p = this.drawn; let want = 0; if (m.grounded || m.climb) { this.lower = 0; return v.y; }
-    if (v.y < 2.2) { let x = p.x, z = p.z, t = 0; for (let i = 0; i < 2; i++) { t = (v.y + Math.sqrt(v.y * v.y + 2 * GRAVITY * Math.max(0, p.y - this.ctx.world.floorHeight(x, z, p.y + 0.1)))) / GRAVITY; const q = Math.min(t, 0.35); x = p.x + v.x * q; z = p.z + v.z * q; } want = Math.min(0, GRAVITY * t - JUMP - v.y); }
-    this.lower += (want - this.lower) * (1 - Math.exp(-22 * dt)); return v.y + this.lower;
+  /** What carries the feet at a place, the top of a low wall as well, looked for from a height downwards. */
+  private under(x: number, z: number, from: number): number { const w = this.ctx.world, y = w.floorHeight(x, z, from), h = w.raycast(BP.set(x, from, z), DOWN, Math.min(4, Math.max(0.1, from - y))); return h && h.point.y > y ? h.point.y : y; }
+  /** In the air the legs of the figure go by what comes: seconds until he stands again, by the floor where he will come down; and what he passes over that reaches higher than his stretched feet, a low wall, a chain, the next stair. */
+  private ahead(): void {
+    const m = this.motor, v = m.vel, p = this.drawn, st = this.state, w = this.ctx.world, up = LEGS + 0.08; st.left = st.under = 0; if (m.grounded || m.climb) return;
+    let x = p.x, z = p.z, t = 0; for (let i = 0; i < 2; i++) { t = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * GRAVITY * (p.y - this.under(x, z, p.y + up))))) / GRAVITY; const q = Math.min(t, 0.6); x = p.x + v.x * q; z = p.z + v.z * q; } st.left = t;
+    st.under = Math.max(0, this.under(p.x + v.x * 0.07, p.z + v.z * 0.07, p.y + up) - p.y); const s = m.speed; if (s < 0.4) return; const l = 0.3 + 0.16 * s, d = this.v.set(v.x / s, 0, v.z / s); if (w.raycast(BP.set(p.x, p.y + LEGS + STEP, p.z), d, l)) return; // a wall he will not get over
+    for (const y of [LEGS - 0.02, 0.17, 0.05]) { const h = w.raycast(BP.set(p.x, p.y + y, p.z), d, l); if (h && h.surface !== 'wood') { st.under = Math.max(st.under, y + 0.04); return; } }
   }
   /** The picture of this frame: where he is drawn, and what the camera follows. */
   private fill(dt: number): void {
@@ -241,7 +246,7 @@ export class PlayerSystem implements GameSystem, PlayerControl {
     // On stairs the drawn body glides along the slope the steps make; in the air it is exactly where it is.
     if (dt > 0) { if (m.grounded && !sit) this.bodyY = this.body.move(d.y, rise, 15, dt); else { const e = this.body.e; this.body.reset(d.y); this.body.e = e; this.bodyY = this.body.move(d.y, 0, 18, dt); } }
     s.x = d.x; s.y = this.bodyY; s.z = d.z; s.vx = v.x; s.vz = v.z; s.vy = m.climb ? (m.climb.edge - m.climb.from.y) / m.climb.time : v.y; s.rise = rise; s.course = speed > 0.3 ? Math.atan2(v.x, -v.z) : m.yaw; s.speed = speed; s.grounded = m.grounded; s.roll = 0;
-    st.speed = sit ? 0 : speed; st.grounded = !m.climb && (m.grounded || (m.airTime < 0.07 && v.y < 1)); /* off a small step nothing shows, but whoever jumps leaves the ground at once */ st.verticalSpeed = this.sinking(dt); st.turnRate = this.turned; st.grade = m.grade; st.wish = sit ? 0 : m.wish; st.stop = m.stop; st.along = m.gain; st.across = m.aside; st.mode = sit ? (this.seat!.lawn ? 'lawn' : 'sit') : !m.grounded ? 'air' : speed > 5 ? 'sprint' : speed > 2.5 ? 'run' : 'walk';
+    st.speed = sit ? 0 : speed; st.grounded = !m.climb && (m.grounded || (m.airTime < 0.07 && v.y < 1)); /* off a small step nothing shows, but whoever jumps leaves the ground at once */ st.verticalSpeed = v.y; st.load = m.load; st.loads = m.loads; this.ahead(); st.turnRate = this.turned; st.grade = m.grade; st.wish = sit ? 0 : m.wish; st.stop = m.stop; st.along = m.gain; st.across = m.aside; st.mode = sit ? (this.seat!.lawn ? 'lawn' : 'sit') : !m.grounded ? 'air' : speed > 5 ? 'sprint' : speed > 2.5 ? 'run' : 'walk';
     if (m.climb) { const c = this.climbing; c.t = m.climb.t; c.ledge = m.ledge; c.ahead = m.ahead; st.climb = c; } else st.climb = null;
   }
   private write(): void { const p = this.ctx.player, m = this.motor; p.position.copy(this.drawn); p.velocity.copy(m.vel); p.heading = ((this.yaw0 / DEG) % 360 + 360) % 360; p.grounded = m.grounded; p.mode = this.state.mode; }
