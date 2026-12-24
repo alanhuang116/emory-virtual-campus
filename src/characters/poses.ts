@@ -34,6 +34,9 @@ export const enum Mask { None, RightArm, LeftArm, Arms, Upper }
 /** Somebody whose hands have to be in an exact place. */
 export interface Exact { /** Changes the pose before it is solved. */ body(p: Pose): void; /** Moves the hands and feet of the solved one. */ arms(p: Pose, l: Limbs): void; /** Yaw, pitch and roll added to the head. */ readonly nod: ArrayLike<number>; /** 0 … 1: take back what the body does to the direction of the head. */ readonly keen: number }
 
+/** Somebody on steps: the stride they take there, in place of the one in `p`, and then, when that has been solved, where their feet go. */
+export interface Climber { stride(p: Pose): void; step(p: Pose, l: Limbs): void }
+
 const maskOf = (bone: number, id: number): number => {
   const left = bone >= 10 && bone < 20, right = bone >= 20 && bone < 30;
   if (id === 1) return right ? (bone === 20 ? 0.6 : 1) : 0; if (id === 2) return left ? (bone === 10 ? 0.6 : 1) : 0; if (id === 3) return left || right ? 1 : bone === 2 || bone === 3 ? 0.35 : bone === 4 || bone === 5 ? 0.6 : 0; return id === 4 && bone > 0 && bone < 30 ? 1 : 0;
@@ -71,16 +74,16 @@ export class Poses extends PoseTable {
     this.tools = { a: new Pose(), b: new Pose(), m, f, lm: new Limbs(anim, 'm', m), lf: new Limbs(anim, 'f', f), masks: [0, 1, 2, 3, 4].map((id) => Float32Array.from({ length: BONE_COUNT }, (_, b) => maskOf(b, id))) };
   }
   /** One person's bones. */
-  solve(row: number, exact: Exact | null = null): void {
+  solve(row: number, exact: Exact | null = null, climber: Climber | null = null): void {
     const A = this.anim, c = this.tools, s = this.state, o = row * STATE, female = s[o + S.FEMALE] > 0.5, sk = female ? c.f : c.m, p = sampleAt(A, s[o + S.FA], c.a); p.root[2] += s[o + S.ROOT_A];
-    if (s[o + S.MIX] > 0.002) { const q = sampleAt(A, s[o + S.FB], c.b); q.root[2] += s[o + S.ROOT_B]; blend(p, q, s[o + S.MIX]); } if (s[o + S.OVERW] > 0.002) blend(p, sampleAt(A, s[o + S.OVER], c.b), s[o + S.OVERW], c.masks[s[o + S.MASK]]);
+    if (s[o + S.MIX] > 0.002) { const q = sampleAt(A, s[o + S.FB], c.b); q.root[2] += s[o + S.ROOT_B]; blend(p, q, s[o + S.MIX]); } if (climber) climber.stride(p); if (s[o + S.OVERW] > 0.002) blend(p, sampleAt(A, s[o + S.OVER], c.b), s[o + S.OVERW], c.masks[s[o + S.MASK]]);
     let ly = s[o + S.LOOK_YAW], lp = s[o + S.LOOK_PITCH];
     if (exact) {
       exact.body(p); const h = exact.nod; if (exact.keen > 0) { sk.solve(p); const D = sk.D, x = D[20], y = D[21], z = D[22], v = D[23], fx = 2 * (x * z + y * v), fy = 2 * (y * z - x * v), fz = 1 - 2 * (x * x + y * y); ly -= Math.max(-1.6, Math.min(1.6, Math.atan2(fx, fz))) * exact.keen; lp -= Math.max(-0.9, Math.min(0.9, Math.atan2(-fy, Math.hypot(fx, fz)))) * exact.keen; }
       ly += h[0]; lp += h[1]; turn(p, 5, 0, 0, h[2]);
     }
     const L = s[o + S.LEAN] / 3, T = s[o + S.TWIST] / 3, R = s[o + S.ROLL] / 3, ep = s[o + S.EYE_PITCH], ey = s[o + S.EYE_YAW]; turn(p, 1, L, T, R); turn(p, 2, L, T, R); turn(p, 3, L + lp * 0.1, T + ly * 0.12, R); turn(p, 4, lp * 0.35, ly * 0.36); turn(p, 5, lp * 0.5, ly * 0.44);
-    turn(p, 6, s[o + S.JAW], 0); turn(p, 7, s[o + S.BLINK] * A.blink + ep * 0.5 + 0.03, 0); turn(p, 8, ep, ey); turn(p, 9, ep, ey); sk.solve(p); const up = s[o + S.SOLE], l = female ? c.lf : c.lm; if (up !== 0) l.plant(p, up); if (exact) exact.arms(p, l);
+    turn(p, 6, s[o + S.JAW], 0); turn(p, 7, s[o + S.BLINK] * A.blink + ep * 0.5 + 0.03, 0); turn(p, 8, ep, ey); turn(p, 9, ep, ey); sk.solve(p); const up = s[o + S.SOLE], l = female ? c.lf : c.lm; if (up !== 0) l.plant(p, up); if (climber) climber.step(p, l); if (exact) exact.arms(p, l);
     const nx = s[o + S.TILT_X], nz = s[o + S.TILT_Z]; if (nx !== 0 || nz !== 0) { const ny = Math.sqrt(1 - nx * nx - nz * nz), l = 1 / Math.sqrt(2 + 2 * ny), D = sk.D, P = sk.P; Q[0] = nz * l; Q[1] = 0; Q[2] = -nx * l; Q[3] = (1 + ny) * l; for (let b = 0; b < BONE_COUNT; b++) { mul(Q, 0, D, b * 4, D, b * 4); const k = b * 3; V[0] = P[k]; V[1] = P[k + 1]; V[2] = P[k + 2]; rotate(Q, 0, V, V); P[k] = V[0]; P[k + 1] = V[1]; P[k + 2] = V[2]; } }   // the shortest turn from upright to the slope
     pack(sk, this.shorts, row * ROW_FLOATS * 2);
   }

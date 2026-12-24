@@ -6,7 +6,7 @@
 //   node tools/characters/encode.mjs --things             what lies beside people on the lawn (build_things.py), and the wheelchair (build_chair.py)
 //   … --try '[".near",null,"",1536,1024,512,1024,150,130,150]' --out <dir>   one version of these people somewhere else, to compare
 // The whole way, from nothing: fetch.py avatars, fetch.py anims → build_people.py → far.py → build_bags.py → encode.mjs --bags → fit_bags.py → encode.mjs → drape.mjs → through.mjs → twins.mjs (all three always after encode.mjs, --mesh too);
-// build_things.py → build_chair.py → encode.mjs --things; build_anim.py (uses gait.py, poses.py, retarget.py); then, with the finished campus, links.mjs → build_life.py → wheels.mjs, and treads.mjs; at last portraits.py and credits.py.
+// build_things.py → build_chair.py → encode.mjs --things; build_anim.py (uses gait.py, poses.py, retarget.py); then, with the finished campus, links.mjs → build_life.py → wheels.mjs, and treads.mjs → stairs.mjs; at last portraits.py and credits.py.
 // Each person becomes a few gzipped containers, loaded as they come closer: p/<id>.far.bin.gz (levels 2 and 3, 256 px colour, about 50 KB), p/<id>.bin.gz (level 1, 512 px), and p/<id>.mesh.bin.gz
 // (levels 0 and 1, and what the face can do) with p/<id>.near.bin.gz (1k maps) for somebody who stands close and for the visitor's own figure.
 // Container: [u32 header length][JSON header][chunks]; chunks are meshopt vertex / index streams and KTX2 files.

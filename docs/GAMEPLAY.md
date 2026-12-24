@@ -40,7 +40,8 @@ go back comes to a stand, turns and goes; and the more often it goes to and fro,
 first, a jump at a run is a longer stride off one foot and onto the other, and both end in hips and knees (`src/characters/hop.ts`).
 
 **Stairs.** The body goes up a smooth ramp, the feet stand on the treads that are drawn (`src/characters/feet.ts`, with their list from `tools/characters/treads.mjs`). He slows down before the first edge as anybody would and then takes one tread with every step, or two when he runs; every foot chooses
-a place where the whole shoe fits, is lifted over the edges on the way there, comes down flat on the way up and with the ball first on the way down, and stays where it is, also when he stops, turns round or goes back in the middle of a flight.
+a place where the whole shoe fits, is lifted over the edges on the way there, comes down flat on the way up and with the ball first on the way down, and stays where it is, also when he stops, turns round or goes back in the middle of a flight. The students do the same wherever a visitor is near enough to see their feet (`src/characters/climb.ts`, one to six at a time, by the quality chosen); further away they
+only stay on the ramp. All of them keep to the part of a stair that has steps under both feet and no wall in the way (`tools/characters/stairs.mjs`).
 
 **Big map** (`M`): search, filters for places, food, bicycles, shuttle stops, art, step-free ways; for every place *Show me the way* and *Go there now*. Places the visitor has been to carry a small tick, nothing more.
 **Suggested walks** are a list on the map page: choosing one draws the route and the stops; leaving it costs nothing.

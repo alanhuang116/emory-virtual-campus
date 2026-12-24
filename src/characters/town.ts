@@ -1,12 +1,12 @@
 import type * as THREE from 'three';
 import type { GameContext } from '../core/types.ts';
 import type { Agent, Seat, Sim } from './npc.ts';
-import { CELL, type Floors, type Rolling, type WalkGraph } from './walkGraph.ts';
+import { CELL, type Floors, type Lanes, type Rolling, type WalkGraph } from './walkGraph.ts';
 
 /** public/assets/characters/life.json, written by tools/characters/build_life.py. */
 export interface LifeFile {
   /** Busy places; share of the people there by day, in the evening and late at night. */ spots: { id: string; x: number; z: number; r: number; share: [number, number, number] }[];
-  /** x, z, radius, what is left of the usual number. */ quiet: number[][]; /** x, z, heading out of the building. */ doors: number[][]; /** The last metres from a way to a door: x, z, x, z, …, width. */ links?: number[][]; /** Heights of ways that the map does not know. */ floors?: Floors; /** The ways for wheelchairs. */ wheels?: Rolling; /** x, z, heading to the road. */ stops: number[][];
+  /** x, z, radius, what is left of the usual number. */ quiet: number[][]; /** x, z, heading out of the building. */ doors: number[][]; /** The last metres from a way to a door: x, z, x, z, …, width. */ links?: number[][]; /** Heights of ways that the map does not know. */ floors?: Floors; /** The ways for wheelchairs. */ wheels?: Rolling; /** Where people go on stairs. */ stairs?: Lanes; /** x, z, heading to the road. */ stops: number[][];
   /** Where a tour stops: x, z, and the point the guide talks about. */ tour: number[][]; /** Lamps beside benches: x, z. */ lamps?: number[][]; /** Where some people work (x, z, radius): they are met there and seldom elsewhere. */ zones?: Record<string, number[][]>;
 }
 export type Doing = 'walk' | 'stand' | 'sit' | 'lawn';
@@ -39,7 +39,7 @@ export class Town {
     for (let e = 0; e < g.count; e++) { if (g.road[e]) continue; const n = Math.max(1, Math.ceil(g.len[e] / 6)); for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * g.len[e], c = this.cells.get(g.cell(g.nx[g.a[e]] + g.ux[e] * s, g.nz[g.a[e]] + g.uz[e] * s)); if (c) c.load += (g.load[e] * g.len[e]) / n; } }
     for (const c of [...this.cells.values()]) if (c.load > 8) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = c.x + i * CELL, z = c.z + j * CELL, key = g.cell(x, z); if (!this.cells.has(key)) this.cells.set(key, { key, x, z, load: 0, view: 1, grass: -1, seats: [], lit: [], doors: [], stop: null, late: 0, raw: 0, want: 0, have: 0, plan: 0, open: true }); }
     for (let e = 0; e < g.count; e++) this.under.push(this.cells.get(g.cell((g.nx[g.a[e]] + g.nx[g.b[e]]) / 2, (g.nz[g.a[e]] + g.nz[g.b[e]]) / 2)) ?? null);
-    for (const [x, z] of life.doors) { const e = g.nearest(x, z, 2), c = this.cells.get(g.cell(x, z)); if (e < 0 || !c) continue; const dir = Math.hypot(g.nx[g.a[e]] - x, g.nz[g.a[e]] - z) < Math.hypot(g.nx[g.b[e]] - x, g.nz[g.b[e]] - z) ? 1 : -1; c.doors.push({ e, dir, x, z }); }
+    for (const [x, z] of life.doors) { const e = g.nearest(x, z, 2), c = this.cells.get(g.cell(x, z)); if (e < 0 || !c || !(g.taste[e] > 0)) continue; const dir = Math.hypot(g.nx[g.a[e]] - x, g.nz[g.a[e]] - z) < Math.hypot(g.nx[g.b[e]] - x, g.nz[g.b[e]] - z) ? 1 : -1; c.doors.push({ e, dir, x, z }); }
     for (const s of life.stops) { const c = this.cells.get(g.cell(s[0], s[1])); if (c) c.stop = s; }
     for (const s of life.spots) { const l: Cell[] = []; for (const c of this.cells.values()) { const d = Math.hypot(c.x - s.x, c.z - s.z); if (d < s.r + 8) l.push(c); if (s.share[1] >= 0.1) c.late = Math.max(c.late, 1 - smooth(s.r, s.r * 2.2, d) * 0.82); } this.spotCells.push(l); }
   }

@@ -5,6 +5,11 @@
 export interface Rolling { ways: number; metres: number; lanes: string }
 /** Ways on a floor high over the ground that the map gives no heights for, such as the last metres from a bridge to a door (tools/characters/wheels.mjs): the way, then its heights as in NavFile. Without them somebody who appears there would stand below it. */
 export interface Floors { ways: number; metres: number; at: number[][] }
+/**
+ * Where people go on stairs (tools/characters/stairs.mjs), for the ways that lead over steps: at equal distances from the first node to the second two characters, how far to the left and to the right of the way's middle there is room for a body and steps
+ * for both feet, in tenths of a metre as in `Rolling`. `shut`: ways on which there is no such place, along walls or over ledges. `not`: from this way into that one there is a wall, anywhere on the campus.
+ */
+export interface Lanes { ways: number; metres: number; lanes: [number, string][]; shut: number[]; not?: [number, number][] }
 
 /** Footpaths as a graph people can walk on (public/assets/world/nav.json). */
 export interface NavFile { kinds: string[]; nodes: [number, number][]; /** Two nodes, width, kind; on a bridge or a deck also the heights from the first node to the second, at equal distances. */ edges: [number, number, number, number, number[]?][] }
@@ -75,6 +80,19 @@ export class WalkGraph {
     const d = (this.flat = new Float32Array(2 * E)); for (let i = 0; i < 2 * E; i++) { const c = r.lanes.charCodeAt(i); d[i] = c > 34 ? (c - 80) / 10 : i & 1 ? -1e9 : 1e9; }
   }
   get rolling(): boolean { return this.flat !== null; }
+  private readonly lanes = new Map<number, Float32Array>(); private readonly walls = new Set<number>();
+  /** Takes the lanes on stairs, unless they were made for another map. */
+  stairs(r: Lanes | undefined): void {
+    if (!r) return; if (!this.mine(r)) { console.warn('people: the lanes on stairs belong to another map'); return; } for (const [e, l] of r.lanes) this.lanes.set(e, Float32Array.from(l, (_, i) => (l.charCodeAt(i) - 80) / 10));
+    for (const [e, o] of r.not ?? []) this.walls.add(e * this.count + o); for (const e of r.shut) this.taste[e] = this.load[e] = 0; for (const e of r.shut) for (const n of [this.a[e], this.b[e]]) { let open = 0; for (let i = this.first[n]; i < this.first[n + 1]; i++) if (this.taste[this.adj[i]] > 0) open++; if (open < 2 && !this.ends[n]) this.ends[n] = 1; }
+  }
+  /** Do people keep to a lane on this way? */ laned(e: number): boolean { return this.lanes.has(e); }
+  /** Is this way one with steps, where people keep to a lane? Then `lo` and `hi` say how far from its middle they may be `s` metres after its beginning, for somebody who goes in direction `dir`. */
+  aisle(e: number, dir: number, s: number): boolean {
+    const d = this.lanes.get(e); if (!d) return false; const n = d.length / 2 - 1, t = Math.min(1, Math.max(0, s / this.len[e])), k = (dir > 0 ? t : 1 - t) * n, i = Math.min(n - 1, Math.floor(k)) * 2, f = k - i / 2, a = d[i] + (d[i + 2] - d[i]) * f, b = d[i + 1] + (d[i + 3] - d[i + 1]) * f; this.lo = dir > 0 ? a : -b; this.hi = dir > 0 ? b : -a; return true;
+  }
+  /** Width of a way there, as people have it who go along it. */
+  room(e: number, dir: number, s: number): number { return this.aisle(e, dir, s) ? this.hi - this.lo + 0.6 : this.width[e]; }
   /** Can a wheelchair take this way? Then `lo` and `hi` say where on it, for somebody who goes in direction `dir`. */
   lane(e: number, dir: number): boolean { const d = this.flat; if (!d || d[2 * e] > d[2 * e + 1]) return false; this.lo = dir > 0 ? d[2 * e] : -d[2 * e + 1]; this.hi = dir > 0 ? d[2 * e + 1] : -d[2 * e]; return true; }
   /** Height of a way that lies on a deck, `s` metres after its beginning for somebody who goes in direction `dir`; undefined for all others, they lie on the ground. */
@@ -88,7 +106,7 @@ export class WalkGraph {
   next(e: number, dir: number, rnd: () => number, not: readonly number[] | null = null): number {
     const n = this.end(e, dir), h = Math.atan2(this.ux[e] * dir, this.uz[e] * dir), i0 = this.first[n], i1 = this.first[n + 1]; let sum = 0, pick = 0;
     for (let i = i0; i < i1; i++) {
-      const q = this.adj[i]; if (q === e || (not && (not.includes(q) || !this.lane(q, 1)))) continue; const d = this.a[q] === n ? 1 : -1, turn = Math.abs(wrap(Math.atan2(this.ux[q] * d, this.uz[q] * d) - h)); const w = this.taste[q] * (turn < 0.5 ? 1 : turn < 1.9 ? 0.42 : 0.05) * (0.3 + this.load[q]) * (this.road[e] && !this.road[q] ? 30 : 1) * (this.door[q] ? this.into : END[this.ends[this.end(q, d)]]) * this.pull[q];
+      const q = this.adj[i]; if (q === e || this.walls.has(e * this.count + q) || (not && (not.includes(q) || !this.lane(q, 1)))) continue; const d = this.a[q] === n ? 1 : -1, turn = Math.abs(wrap(Math.atan2(this.ux[q] * d, this.uz[q] * d) - h)); const w = this.taste[q] * (turn < 0.5 ? 1 : turn < 1.9 ? 0.42 : 0.05) * (0.3 + this.load[q]) * (this.road[e] && !this.road[q] ? 30 : 1) * (this.door[q] ? this.into : END[this.ends[this.end(q, d)]]) * this.pull[q];
       sum += w; if (rnd() * sum < w) pick = d * (q + 1);
     }
     return pick || -dir * (e + 1);
@@ -105,7 +123,7 @@ export class WalkGraph {
    */
   route(x0: number, z0: number, x1: number, z1: number, reach = 90): Float32Array | null {
     const e0 = this.nearest(x0, z0, reach), e1 = this.nearest(x1, z1, reach); if (e0 < 0 || e1 < 0) return null; const on = (e: number, x: number, z: number): number => Math.max(0, Math.min(this.len[e], (x - this.nx[this.a[e]]) * this.ux[e] + (z - this.nz[this.a[e]]) * this.uz[e])), t0 = on(e0, x0, z0), t1 = on(e1, x1, z1);
-    const N = this.nx.length, F = (this.far ??= new Float32Array(N)), from = (this.via ??= new Int32Array(N)), heap: number[] = [], key: number[] = []; F.fill(1e9); from.fill(-1); const cost = (e: number): number => (this.road[e] ? 2.6 : this.steps[e] ? 1.35 : 1), out: number[] = [x0, z0];
+    const N = this.nx.length, F = (this.far ??= new Float32Array(N)), from = (this.via ??= new Int32Array(N)), heap: number[] = [], key: number[] = []; F.fill(1e9); from.fill(-1); const cost = (e: number): number => (this.road[e] ? 2.6 : this.steps[e] ? 1.35 : 1) * (this.taste[e] > 0 ? 1 : 6), out: number[] = [x0, z0];
     if (e0 !== e1) {
       const push = (n: number, d: number, by: number): void => { if (d >= F[n]) return; F[n] = d; from[n] = by; const k = d + Math.hypot(this.nx[n] - x1, this.nz[n] - z1); let i = heap.length; heap.push(n); key.push(k); while (i > 0) { const u = (i - 1) >> 1; if (key[u] <= k) break; heap[i] = heap[u]; key[i] = key[u]; i = u; } heap[i] = n; key[i] = k; };
       const pop = (): number => { const top = heap[0], n = heap.pop()!, k = key.pop()!; if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && key[c + 1] < key[c]) c++; if (key[c] >= k) break; heap[i] = heap[c]; key[i] = key[c]; i = c; } heap[i] = n; key[i] = k; } return top; };

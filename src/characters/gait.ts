@@ -28,6 +28,7 @@ class Carry {
   }
   /** What was shown last and h seconds before, and what the new movement would have shown then. */
   begin(a0: Pose, a1: Pose, b0: Pose, b1: Pose, h: number): void { Carry.between(a1, b1, this.x); Carry.between(a0, b0, this.v); for (let i = 0; i < this.x.length; i++) this.v[i] = clamp((this.x[i] - this.v[i]) / h, -12, 12); this.t = 0; }
+  end(): void { this.t = 9; }
   apply(p: Pose, dt: number): void {
     if (this.t > 0.5) return; this.t += dt; const K = 17, e = Math.exp(-K * this.t), a = (1 + K * this.t) * e, b = this.t * e, { x, v } = this;
     for (let i = 0, k = 0; i < BONE_COUNT; i++, k += 3) { const X = (x[k] * a + v[k] * b) / 2, Y = (x[k + 1] * a + v[k + 1] * b) / 2, Z = (x[k + 2] * a + v[k + 2] * b) / 2, s = X * X + Y * Y + Z * Z; if (s < 1e-7) continue; const w = 1 / Math.sqrt(1 + s); mulLeft(p.q, i * 4, X * w, Y * w, Z * w, w); }
@@ -52,6 +53,9 @@ export class Gait {
     };
     this.walks = WALK.map(cycle); this.runs = RUN.map(cycle); if (long) { const [trot, jog, run, sprint] = this.runs; this.runs = [trot, jog, { ...run, speed: sprint.speed }]; } sample(anim, anim.clip(g, 'idle'), 0, p); sk.solve(p); for (let i = 0; i < 2; i++) { const b = anim.bone(i ? 'R Foot' : 'L Foot'); v[0] = 0; v[1] = -J[b * 3 + 1]; v[2] = -0.05; rotate(sk.D, b * 4, v, q); this.stand[i * 2] = sk.P[b * 3] + q[0]; this.stand[i * 2 + 1] = sk.P[b * 3 + 2] + q[2]; }
   }
+
+  /** Somebody goes on with a stride that has been shown by other means until now: where in it they are, and whether they run. */
+  join(phase: number, running: boolean, on: boolean): void { this.phase = phase - Math.floor(phase); this.running = running; this.on = on; this.w = on ? 1 : 0; this.rate = 0; this.rest = this.due = -1; this.ease = 1; this.fresh = false; this.seen = 0; this.carry.end(); }
 
   /** The two cycles nearest to a speed, and the stride they give. */
   private pick(v: number): void {

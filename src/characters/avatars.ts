@@ -42,6 +42,8 @@ export async function fetchMesh(assets: AssetLoader, id: string, set: FileSet): 
 export class AvatarLibrary {
   people: PersonInfo[] = []; bags!: PeopleManifest['bags']; /** Most vertices, indices and moving vertices a near version needs. */ near: [number, number, number] = [0, 0, 0]; anim!: AnimSet; /** The ground under the feet, as soon as there is a world. */ world: WorldQuery | null = null; /** The steps of the stairs on it. */ treads: Treads | null = null; readonly transcoder: Transcoder; private cache = new Map<string, Promise<PlayerAvatar>>();
   /** Shared by all materials of people. */ readonly style: Style = { merged: true, relief: true, tress: true }; /** Whoever has such materials, and the figures. */ readonly styled = new Set<{ restyle(): void }>();
+  /** What feet stand on: the ground, and on stairs the steps one sees. */
+  readonly ground: Ground = (x, z, y, step) => { const W = this.world!; let h = W.floorHeight(x, z, y); if (h < y - 1.05) for (const d of [-0.03, 0.03]) h = Math.max(h, W.floorHeight(x + d, z, y), W.floorHeight(x, z + d, y)); /* a crack between two floors is no hole */ if (step) step.y = NaN; return this.treads ? this.treads.at(x, z, h, step) : h; };
   /** Does the visitor's figure have its full mesh on this machine? */ rich = true;
   /** Of the pictures at flat angles. */ get sharp(): number { return Math.min(8, this.quality.anisotropy); }
   private constructor(private renderer: THREE.WebGLRenderer, private assets: AssetLoader, private quality: QualitySettings) { this.transcoder = new Transcoder(renderer, assets, () => (this.rich ? 2 : 1)); this.restyle(quality); }
@@ -112,10 +114,9 @@ export class PlayerAvatar implements AvatarMoves {
   update(dt: number, s: MoveState): void {
     const a = this.animator, o = this.object3D, w = this.place, { p0, q0, p1, q1, s1 } = this; o.updateWorldMatrix(true, false); o.matrixWorld.decompose(p1, q1, s1); this.inv.copy(o.matrixWorld).invert(); const k = s1.y, world = this.library.world; if (p0.x === 1e9) { p0.copy(p1); q0.copy(q1); }
     const c = w.movedQ as Float32Array, t = this.v.copy(p0).sub(p1).divideScalar(k); q0.premultiply(q1.conjugate()); c[0] = q0.x; c[1] = q0.y; c[2] = q0.z; c[3] = q0.w; t.applyQuaternion(q1); w.movedT[0] = t.x; w.movedT[1] = t.y; w.movedT[2] = t.z; t.set(0, 1, 0).applyQuaternion(q1); w.up[0] = t.x; w.up[1] = t.y; w.up[2] = t.z; q1.conjugate(); p0.copy(p1); q0.copy(q1);
-    const g = w.stand; g.x = p1.x; g.y = p1.y; g.z = p1.z; g.scale = k; g.yaw = Math.atan2(2 * (q1.w * q1.y + q1.x * q1.z), 1 - 2 * (q1.x * q1.x + q1.y * q1.y)); w.ground = world ? (this.floor ??= (x, z, y, step) => { const l = this.library, W = l.world!; let h = W.floorHeight(x, z, y); if (h < y - 1.05) for (const d of [-0.03, 0.03]) h = Math.max(h, W.floorHeight(x + d, z, y), W.floorHeight(x, z + d, y)); /* a crack between two floors is no hole */ if (step) step.y = NaN; return l.treads ? l.treads.at(x, z, h, step) : h; }) : null;
+    const g = w.stand; g.x = p1.x; g.y = p1.y; g.z = p1.z; g.scale = k; g.yaw = Math.atan2(2 * (q1.w * q1.y + q1.x * q1.z), 1 - 2 * (q1.x * q1.x + q1.y * q1.y)); w.ground = world ? this.library.ground : null;
     a.update(dt, s, w); pack(a.skeleton, this.pose.shorts); this.row.set(a.mien, FACE_OFFSET); this.pose.send(0, 1); const h: Held = a.moves.phone ? 'phone' : a.held; if (h !== this.shown) this.grab(h);
   }
-  private floor: Ground | null = null;
   // ---- what the game asks for: call these before `update` in a frame, `ride` last ------------------------------------------------------------
   /** Radians from straight ahead, left and down positive; stays until the next call. */
   look(yaw: number, pitch: number): void { this.animator.lookYaw = yaw; this.animator.lookPitch = pitch; }

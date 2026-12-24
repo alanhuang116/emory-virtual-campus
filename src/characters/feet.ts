@@ -25,7 +25,7 @@ class Foot {
   /** Heel, ball and direction as they were shown last, in the frame of the body. */ hx = 0; hz = 0; bx = 0; bz = 0; d = 0; /** … and the tip of the shoe. */ px = 0; pz = 0; /** Seconds in the air. */ air = 0;
   /** On its way over steps by a plan: from where the ankle goes and where to, with the direction and the pitch of the shoe (heel up) at both ends, all in the frame of the body but fast in the world; how much higher than straight it has to go; up or down. */ plan = false; sx = 0; sz = 0; sd = 0; sp = 0; ex = 0; ez = 0; ed = 0; ep = 0; hump = 0; up = 0; /** Metres it is drawn back. */ draw = 0; /** So far ahead of the body the ankle lands. */ ahead = 0; /** He was coming to a stand when that was planned. */ stops = false; /** Times a standing foot has been looked after. */ sees = 0; /** So much higher than its step lies the ramp there that the body walks on. */ sink = 0; /** Where the body will be when it comes down, and which way the foot will point, as that was foreseen; and the speed that was meant for. */ nx = 0; nz = 0; nd = 0; nv = 0; /** How it will stand to the body then: beside it, in front of it, lower. */ rx = 0; rz = 0; deep = 0; /** It was led onto its step and stays on it. */ led = false; /** How it moves over the ground, metres a second, and how much of that it still has at the beginning of its way, metres. */ vx = 0; vy = 0; vz = 0; cx = 0; cy = 0; cz = 0;
   /** The ankle as it was shown last. */ ax = 0; az = 0; /** How much the pitch of the shoe is one of its own instead of that of the stride, and that pitch. */ hold = 0; tilt = 0; /** Standing: the shift against the pose that puts the whole shoe on one step. */ wx = 0; wz = 0;
-  /** Height and slope of the ground that carries it: now, when it left it, where it will land. */ y = 0; t = 0; y0 = 0; t0 = 0; y1 = 0; t1 = 0; looks = 0; /** Metres the heel had to go when it left the ground, and the share of them that is done. */ way = 0; p = 0; /** The height it is led to: `y1`, eased, because a later look may find another tread. */ ye = 0; /** How much the sole is held to the ground, and how far the heel is raised because the leg ends; how much the leg lacks (less than `fold`: it is bent too far to stand on). */ c = 1; roll = 0; lack = 0; fold = -1; /** Raised over the ground on its way. */ skim = 0; /** The height of the shoe as it was shown last, while there is no plan. */ high = 0;
+  /** Height and slope of the ground that carries it: now, when it left it, where it will land. */ y = 0; t = 0; y0 = 0; t0 = 0; y1 = 0; t1 = 0; looks = 0; /** Metres the heel had to go when it left the ground, and the share of them that is done. */ way = 0; p = 0; /** The height it is led to: `y1`, eased, because a later look may find another tread. */ ye = 0; /** How much the sole is held to the ground, and how far the heel is raised because the leg ends; how much the leg lacks (less than `fold`: it is bent too far to stand on). */ c = 1; roll = 0; lack = 0; fold = -1; /** On its way down over steps: how high it is at every moment. */ rod = new Float64Array(MOMENTS + 1); /** Raised over the ground on its way. */ skim = 0; /** The height of the shoe as it was shown last, while there is no plan. */ high = 0;
   /** The body has gone on: what keeps its place in the world lies elsewhere in its frame. */
   move(m: Moved, c: number, n: number): void {
     let x = this.ax, z = this.az; this.ax = x * c + z * n + m.x; this.az = z * c - x * n + m.z; x = this.nx; z = this.nz; this.nx = x * c + z * n + m.x; this.nz = z * c - x * n + m.z; this.nd += m.yaw; if (!this.plan) return;
@@ -41,7 +41,9 @@ class Foot {
 export class Feet {
   private feet = [new Foot(), new Foot()]; private drop = 0; private fall = 0; private w = 1; private fresh = true; private calm = 0; /** Called when a foot has made a step of its own. */ stepped: ((left: boolean) => void) | null = null;
   /** Height about which the ground of a foot is looked for: his own, or on a flight that of the tread where he will be. */ private base = 0; /** Metres the foot that carries him lies behind where the stride has it: he has gained speed since he set it down, and takes the next steps a little quicker. */ lag = 0;
-  reset(): void { this.fresh = this.placed = true; }
+  reset(): void { this.fresh = this.placed = true; this.last = NaN; }
+  /** A foot stands on a step, or is on its way over some. */
+  get climbing(): boolean { for (const f of this.feet) if (f.plan || f.led || f.hold > 0) return true; return false; }
   /** He sits down or gets on a bicycle: what has been done for the feet is in the pose that fades out, at its place in the world. */
   leave(): void { this.fresh = true; this.w = 0; this.drop = 0; }
   /** He comes down: from this moment on his feet carry him, where they are. */
@@ -209,18 +211,23 @@ export class Feet {
   }
   /** From where the foot is now to the place that has been chosen for it: how high it has to be lifted over the edges between. */
   private course(i: number, f: Foot, look: Look, s: Stand, who: 'm' | 'f', flat: number, down: number, t: number): void {
-    const W = this.way, k = s.scale, [back, front] = SHOE[who], H = 0.1, flies = f.plan || f.c < 0.5, on = flies ? Math.min(1, 0.4 / (Math.hypot(f.vx, f.vz) * t + 1e-6)) * t : 0; f.cx = f.vx * on; f.cz = f.vz * on; f.cy = flies ? clamp(f.vy * t, -0.3, 0.3) : 0; if (!f.plan) f.y += this.over(i, k); f.plan = f.led = true; f.u = 0; f.y0 = f.y; f.sx = f.ax; f.sz = f.az; f.sd = f.d; f.sp = f.hold > 0.5 ? f.tilt : NOW[i]; f.up = f.y1 > f.y0 + 0.03 ? 1 : f.y1 < f.y0 - 0.03 ? -1 : 0; f.ep = f.up < 0 ? down : flat; f.hump = 0.035; f.draw = f.up ? 0.06 : 0;
+    const W = this.way, k = s.scale, flies = f.plan || f.c < 0.5, on = flies ? Math.min(1, 0.4 / (Math.hypot(f.vx, f.vz) * t + 1e-6)) * t : 0; f.cx = f.vx * on; f.cz = f.vz * on; f.cy = flies ? clamp(f.vy * t, -0.3, 0.3) : 0; if (!f.plan) f.y += this.over(i, k); f.plan = f.led = true; f.u = 0; f.y0 = f.y; f.sx = f.ax; f.sz = f.az; f.sd = f.d; f.sp = f.hold > 0.5 ? f.tilt : NOW[i]; f.up = f.y1 > f.y0 + 0.03 ? 1 : f.y1 < f.y0 - 0.03 ? -1 : 0; f.ep = f.up < 0 ? down : flat; f.hump = 0.035; f.draw = f.up ? 0.06 : 0;
     let ux = f.ex - f.sx, uz = f.ez - f.sz; const far = Math.hypot(ux, uz); if (far < 0.02) { ux = Math.sin(f.ed); uz = Math.cos(f.ed); } else { ux /= far; uz /= far; } const al = ux * Math.sin(f.ed) + uz * Math.cos(f.ed), more = f.cx * ux + f.cz * uz; W.read(look, f.sx, f.sz, ux, uz, -0.3, far + 0.3, f.y0, k);
+    const e0 = Math.max(0, this.clear(f, 0, far, al, more, who, k) - f.y0), e1 = Math.max(0, this.clear(f, 1, far, al, more, who, k) - f.y1), roof = Math.max(f.y0, f.y1) + 0.35;   // what the shoe stands in anyway, where it comes from or where it goes to, is no reason to lift it
     for (let j = 1; j < MOMENTS; j++) {
-      const u = j / MOMENTS, p = far * gone(u, f.up) - drawn(u, f.up) * f.draw + more * fading(u), t = pitchOf(f, u), sn = Math.sin(t), cs = Math.cos(t); let low = 1e9, need = -1e9; for (const q of SOLE) { const z = q * (back + front) - back; low = Math.min(low, -H * cs - z * sn); }
-      for (const q of SOLE) { const z = q * (back + front) - back, y = -H * cs - z * sn; need = Math.max(need, W.at(p + (z * cs - H * sn) * al) - (y - low) * k); }
-      f.hump = Math.max(f.hump, (need + 0.028 * Math.min(1, 6 * u, 6 * (1 - u)) - f.y0 - (f.y1 - f.y0) * raised(u, f.up) - f.cy * fading(u)) / humped(u, f.up));
+      const u = j / MOMENTS, h = Math.min(roof, this.clear(f, u, far, al, more, who, k) - e0 * (1 - soft(0, 0.5, u)) - e1 * soft(0.5, 1, u)); if (f.up < 0) f.rod[j] = h + 0.034 * Math.min(1, 4 * u, 4 * (1 - u));
+      else f.hump = Math.max(f.hump, (h + 0.028 * Math.min(1, 6 * u, 6 * (1 - u)) - f.y0 - (f.y1 - f.y0) * raised(u, f.up) - f.cy * fading(u)) / humped(u, f.up));
     }
-    f.hump = Math.min(f.hump, 0.3);
+    f.hump = Math.min(f.hump, 0.3); if (f.up < 0) bend(f.rod, f.y0, f.cy, f.y1, SETTLES);
+  }
+  /** How high the lowest place of the shoe has to be at `u` of its way for no other place of it to be in the ground. */
+  private clear(f: Foot, u: number, far: number, al: number, more: number, who: 'm' | 'f', k: number): number {
+    const [back, front] = SHOE[who], H = 0.1, p = far * gone(u, f.up) - drawn(u, f.up) * f.draw + more * fading(u), t = pitchOf(f, u), sn = Math.sin(t), cs = Math.cos(t); let low = 1e9, need = -1e9; for (const q of SOLE) low = Math.min(low, -H * cs - (q * (back + front) - back) * sn);
+    for (const q of SOLE) { const z = q * (back + front) - back; const at = p + (z * cs - H * sn) * al; need = Math.max(need, (f.up < 0 && q === 1 ? Math.max(this.way.at(at - 0.04 * al), this.way.at(at)) /* the toe has to be well past an edge before it may sink */ : this.way.at(at)) - (-H * cs - z * sn - low) * k); } return need;
   }
   /** Where the foot is on its way over the steps. */
   private along(f: Foot, x: number, z: number, yaw: number, dt: number): void {
-    const u = f.u, q = gone(u, f.up), dx = f.ex - f.sx, dz = f.ez - f.sz, l = Math.hypot(dx, dz) || 1, r = drawn(u, f.up) * f.draw, c = fading(u); f.x = f.sx + dx * q - (dx / l) * r + f.cx * c - x; f.z = f.sz + dz * q - (dz / l) * r + f.cz * c - z; f.a = wrap(f.sd + wrap(f.ed - f.sd) * soft(0.05, 0.9, u) - yaw); const y = f.y; f.y = f.y0 + (f.y1 - f.y0) * raised(u, f.up) + f.hump * humped(u, f.up) + f.cy * c; if (dt > 0) f.vy = (f.y - y) / dt;
+    const u = f.u, q = gone(u, f.up), dx = f.ex - f.sx, dz = f.ez - f.sz, l = Math.hypot(dx, dz) || 1, r = drawn(u, f.up) * f.draw, c = fading(u); f.x = f.sx + dx * q - (dx / l) * r + f.cx * c - x; f.z = f.sz + dz * q - (dz / l) * r + f.cz * c - z; f.a = wrap(f.sd + wrap(f.ed - f.sd) * soft(0.05, 0.9, u) - yaw); const y = f.y; f.y = f.up < 0 ? onRod(f.rod, u, f.cy, SETTLES) : f.y0 + (f.y1 - f.y0) * raised(u, f.up) + f.hump * humped(u, f.up) + f.cy * c; if (dt > 0) f.vy = (f.y - y) / dt;
   }
   /** What the shoe does about its own long axis: over steps it is not set down with the heel first, but flat, and on the way down with the ball. */
   private pitch(f: Foot, share: number, gait: boolean, dt: number): void {
@@ -273,5 +280,14 @@ const until = (g: Gait, q: number): number => (g.rate >= 0 ? 1 - q : q < g.down 
 /** Share of the way a foot has gone over steps at `u` of its time, share of the height, and the arc on top. Going down is going up seen backwards. */
 const upward = (u: number): number => soft(0.06, 0.97, u), climb = (u: number): number => soft(0, 0.66, u), arch = (u: number): number => Math.sin(Math.PI * u * (1.5 - 0.5 * u));
 const gone = (u: number, up: number): number => (up > 0 ? upward(u) : up < 0 ? 1 - upward(1 - u) : soft(0.02, 0.96, u)), raised = (u: number, up: number): number => (up > 0 ? climb(u) : up < 0 ? 1 - climb(1 - u) : soft(0.2, 0.8, u)), humped = (u: number, up: number): number => (up > 0 ? arch(u) : up < 0 ? arch(1 - u) : Math.sin(Math.PI * u)), fading = (u: number): number => u * (1 - u) * (1 - u), drawn = (u: number, up: number): number => (up > 0 ? Math.sin(Math.PI * Math.min(1, u / 0.5)) : up < 0 ? -Math.sin(Math.PI * Math.min(1, (1 - u) / 0.5)) : 0);
+/** Down over steps a foot is led like an elastic rod: from y0, with the slope s0, over all the heights in Y that it has to clear, to y1 with the slope s1, and not higher than that takes. Into Y goes how high it is at every moment. */
+const NEED = new Float64Array(MOMENTS + 1), /** It is still sinking a little when it comes down, metres per way. */ SETTLES = -0.12;
+function bend(Y: Float64Array, y0: number, s0: number, y1: number, s1: number): void {
+  const n = MOMENTS; NEED.set(Y); Y[0] = y0; Y[n] = y1; for (let i = 1; i < n; i++) { const u = i / n, v = 1 - u; Y[i] = Math.max(NEED[i], y0 * (1 + 2 * u) * v * v + y1 * u * u * (3 - 2 * u) + s0 * u * v * v - s1 * u * u * v); }
+  for (let r = 0; r < 80; r++) { let far = 0; for (let j = 1; j < n; j++) { const i = r & 1 ? n - j : j, a = i > 1 ? Y[i - 2] : Y[1] - (2 * s0) / n, b = i < n - 1 ? Y[i + 2] : Y[n - 1] + (2 * s1) / n, y = Math.max(NEED[i], Y[i] + 1.5 * ((4 * (Y[i - 1] + Y[i + 1]) - a - b) / 6 - Y[i])); far = Math.max(far, Math.abs(y - Y[i])); Y[i] = y; } if (far < 1e-4) return; }
+}
+function onRod(Y: Float64Array, u: number, s0: number, s1: number): number {
+  const n = MOMENTS, q = Math.min(n - 1e-6, u * n), i = Math.floor(q), t = q - i, a = i > 0 ? Y[i - 1] : Y[1] - (2 * s0) / n, b = Y[i], c = Y[i + 1], d = i + 2 <= n ? Y[i + 2] : Y[n - 1] + (2 * s1) / n; return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+}
 /** The pitch of the shoe on its way over steps, heel up. */
-const pitchOf = (f: Foot, u: number): number => (f.up >= 0 ? f.sp * (1 - soft(0, 0.5, u)) - 0.07 * Math.sin(Math.PI * clamp((u - 0.35) / 0.65, 0, 1)) + f.ep * soft(0.6, 1, u) : f.sp * (1 - soft(0, 0.4, u)) + f.ep * soft(0.3, 0.9, u));
+const pitchOf = (f: Foot, u: number): number => (f.up >= 0 ? f.sp * (1 - soft(0, 0.5, u)) - 0.07 * Math.sin(Math.PI * clamp((u - 0.35) / 0.65, 0, 1)) + f.ep * soft(0.6, 1, u) : f.sp + (f.ep - f.sp) * soft(0, 0.6, u));   // on the way down the heel stays up
