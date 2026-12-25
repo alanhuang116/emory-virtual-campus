@@ -49,6 +49,8 @@ const SPARING: Partial<QualitySettings> = { grass: { radius: 28, density: 0.65 }
 export const device: { speed: Speed | null; light?: boolean } = { speed: null };
 /** Telephones and tablets: nothing but fingers to point with. */
 export const touch = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+/** Their systems close a page that wants too much memory. A tablet does so with a keyboard and a trackpad beside it as well, where one points with more than fingers. */
+export const closes = (): boolean => touch() || (navigator.maxTouchPoints > 1 && /mac|iphone|ipad|android/i.test(`${navigator.platform} ${navigator.userAgent}`));
 const light = (): boolean => device.light ?? (touch() || (!!device.speed && !(device.speed.gpu <= 12)));
 /** Pixels that a strong graphics card draws for a point of an ordinary screen, where there is nothing above `ultra` to give it: paving, window bars and leaves stay clear while one runs. A GeForce RTX 3060 is some four to seven times slower than the machine of the table. */
 const finer = (gpu: number): number => (light() ? 1 : gpu <= 4 ? 2 : gpu <= 8 ? 1.5 : 1);
@@ -117,9 +119,19 @@ export function hopeless(p: Pace, w: number, h: number, times = 1): boolean { co
 export function crawls(t: QualityTier, ms: number, w: number, h: number): boolean { const one = { fixed: 1, drawn: 1, script: 1 }, q = quality('mini'); return (ms * cost('mini', one, q.minScale, w, h).gpu) / cost(t, one, quality(t).maxScale, w, h).gpu > (5 * 1400) / q.targetFps; }
 /** For more than LEAST a device has to have so much speed to spare: the test is no better than that, and to make the programs of a second quality because the first was too rich costs a first visitor some seconds. In a browser that makes its programs one after the other (Firefox on Windows) that is half a minute, so there more is asked. */
 const SPARE = 1.1, PATIENT = 1.4;
+/** What the speed test before the start lets expect. */
+const paceOf = (s: Speed, k = 1): Pace => ({ fixed: s.gpu * FIXED * k, drawn: s.gpu * k, script: s.cpu * 0.75 * k });
+/**
+ * The size of the picture with which a quality begins that has not been drawn here yet: as large as it should be able to hold, or the smallest. Otherwise the governor would have to find that out under the eyes of the visitor, some five seconds with ten pictures each on
+ * a telephone. `p`: the pace that has been measured on the campus; without it the speed test tells. `now`: what a frame has just taken. A device that has become slower since, hot or busy, begins smaller.
+ */
+export function begins(t: QualityTier, w: number, h: number, p: Pace | null, now: { tier: QualityTier; scale: number; gpu: number }): number {
+  const q = quality(t), a = p ?? (device.speed ? paceOf(device.speed) : null); if (!a) return q.maxScale; const k = now.gpu ? Math.min(4, Math.max(1, now.gpu / cost(now.tier, a, now.scale, w, h).gpu)) : 1;
+  return Math.max(q.minScale, reach(t, { fixed: a.fixed * k, drawn: a.drawn * k, script: a.script }, w, h, 0.86));
+}
 /** The best quality for a device of this speed, and whether even the lightest is hopeless on it. The page is still loading while the speed is measured, so a device is often faster than it seems. */
 export function fitTier(s: Speed, w = innerWidth, h = innerHeight): { tier: QualityTier; weak: boolean } {
-  const at = (k: number): Pace => ({ fixed: s.gpu * FIXED * k, drawn: s.gpu * k, script: s.cpu * 0.75 * k }), t = best(at(1), w, h); return { tier: lower(LEAST, t) ? best(at(s.single ? PATIENT : SPARE), w, h) : t, weak: hopeless(at(1), w, h) };
+  const t = best(paceOf(s), w, h); return { tier: lower(LEAST, t) ? best(paceOf(s, s.single ? PATIENT : SPARE), w, h) : t, weak: hopeless(paceOf(s), w, h) };
 }
 
 /** First guess: from the measured speed, else from the name of the graphics card; the engine then corrects it from measured frame time. */

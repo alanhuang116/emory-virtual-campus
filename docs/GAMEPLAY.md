@@ -2,9 +2,10 @@
 
 **Decision of the owner, 22 December 2026:** no welcome task, no tasks at all, nothing the visitor has to do. They open the page and walk wherever they like; a few key hints at the start are enough.
 **And of 23 December 2026:** the very first visit begins with the shortest lesson possible: how to walk, `Q`, `V`, and the whole of it can be skipped.
+**And of 25 December 2026:** before the first step everybody is told which picture quality he has, that `ultra` is the best way to see the campus, and to go down step by step should it stutter. Whoever has `ultra` already hears nothing of it.
 
 So the rule for everything here is: **the campus never asks, it only answers.** It plays like a calm open-world game without quests: you always know where you are and how to get
-somewhere, and within a minute's walk there is something that reacts when *you* touch it. What does not exist: tasks, journal, tracker, stamps, ranks, records, collections, quizzes,
+somewhere, and within a minute's walk there is something that reacts when *you* touch it. (The lesson and the card about the quality are the two exceptions, both on the first visit only.) What does not exist: tasks, journal, tracker, stamps, ranks, records, collections, quizzes,
 offers, people who call the visitor over, notices that celebrate something, glowing pillars, coins, cartoon icons.
 
 Types shared by all modules: `src/play/contracts.ts`. If a type is missing something you need, tell main; do not work around it in private.
@@ -12,10 +13,13 @@ Types shared by all modules: `src/play/contracts.ts`. If a type is missing somet
 ## 1. The first minute
 
 1. Opening flight, choose a character, **Start**. The visitor stands on the Quad and can go at once.
-2. On the very first visit a small plate near the lower edge teaches three things, one after the other (`src/ui/lesson.ts`): **walk** (`W A S D` or the arrow keys; the keys light up under the fingers), **a gesture** (`Q`), **through whose eyes one looks** (`V`).
+2. Whoever comes for the first time and does not have `ultra` finds one card in between (`src/ui/finest.ts`): his present quality as five bars, and three ways out of it: **Choose Ultra** (one touch, the campus is made ready behind the last picture and the lesson waits for that), **Keep** what he has (also `Esc`, `B`), **Open Settings**.
+   It asks once: an answer is noted in his browser (`emory-campus.finest`), and whoever closes the page without one finds it again. On later visits it is one line for nine seconds, and only while the page chooses by itself and has not chosen `ultra`; whoever has picked a lighter one himself is left in peace. Where a quality of his own choice falls below
+   some 25 pictures a second, one line, once, says where to go down a step. What the device cannot hold at all is taken back: docs/ANY_DEVICE.md, "How the page chooses", 6.
+3. On the very first visit a small plate near the lower edge teaches three things, one after the other (`src/ui/lesson.ts`): **walk** (`W A S D` or the arrow keys; the keys light up under the fingers), **a gesture** (`Q`), **through whose eyes one looks** (`V`).
    Each is learned by doing it, in any order, and the yellow rule on top of the plate shows in three parts how far it has come: about ten seconds for whoever follows it. `Enter` ends all of it at once (`B` on a controller, *Skip* under the thumb), what nobody
    tries goes by itself, nothing is held back meanwhile, and it does not come back on later visits. `H` shows every key at any time; a line of keys then stands on the picture for half a minute. On touch the two thumb areas are drawn faintly, and the button that is meant is yellow.
-3. That is all. No camera is taken away, no one stops the visitor, nothing opens by itself.
+4. That is all. No camera is taken away, no one stops the visitor, nothing else opens by itself.
 
 ## 2. On the screen
 

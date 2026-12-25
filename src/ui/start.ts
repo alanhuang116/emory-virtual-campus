@@ -1,6 +1,6 @@
 import './start.css';
 import { logo } from './brand.ts';
-import { h, roving, s, tx } from './dom.ts';
+import { h, quietly, roving, s, tx } from './dom.ts';
 import type { AvatarOption, Text } from './host.ts';
 import { pick, t, type Key } from './i18n.ts';
 import { icon } from './icons.ts';
@@ -90,6 +90,6 @@ export class StartPage {
   private pick(id: string): void { this.chosen = id; for (const b of this.row.querySelectorAll<HTMLButtonElement>('.face')) { const on = b.dataset.id === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; if (on) this.row.scrollTo({ left: b.offsetLeft - this.row.offsetLeft - (this.row.clientWidth - b.offsetWidth) / 2 }); } this.label(); }
   label(): void { this.home.textContent = pick(WORDS.home); const a = this.list.find((x) => x.id === this.chosen); this.who.textContent = a ? pick(a.label) : ''; this.words.dataset.note = t('model'); this.row.setAttribute('aria-label', t('start.choose')); for (const b of this.row.querySelectorAll<HTMLElement>('.face')) b.setAttribute('aria-label', pick(this.list.find((x) => x.id === b.dataset.id)!.label)); this.progress(this.got.done, this.got.all); this.relate(); this.showStill(); this.sayFact(); }
   /** Enter starts at once; the focus ring waits until a key has been used. */
-  focus(): void { this.go.focus({ preventScroll: true }); this.go.classList.add('hush'); const wake = () => { this.go.classList.remove('hush'); removeEventListener('keydown', wake, true); this.go.removeEventListener('blur', wake); }; addEventListener('keydown', wake, true); this.go.addEventListener('blur', wake); }
+  focus(): void { quietly(this.go); }
 }
 function bitmap(b: ImageBitmap): HTMLCanvasElement { const c = h('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d')!.drawImage(b, 0, 0); return c; }

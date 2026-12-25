@@ -46,6 +46,10 @@ export function trap(root: HTMLElement, first?: HTMLElement | null): () => void 
   root.addEventListener('keydown', key); (first ?? root).focus({ preventScroll: true });
   return () => { root.removeEventListener('keydown', key); if (before?.isConnected) before.focus({ preventScroll: true }); };
 }
+/** The focus goes to this button, so that Enter presses it; the ring round it waits until a key has been used. */
+export function quietly(b: HTMLElement): void { b.focus({ preventScroll: true }); b.classList.add('hush'); const wake = () => { b.classList.remove('hush'); removeEventListener('keydown', wake, true); b.removeEventListener('blur', wake); }; addEventListener('keydown', wake, true); b.addEventListener('blur', wake); }
+/** Names in Chinese quotation marks are not torn apart at the end of a line. */
+export const whole = (s: string): Child[] => s.split(/(“[^”]{1,8}”)/).map((x, i) => (i % 2 ? h('span', { class: 'nb' }, x) : x));
 /** Arrow keys inside a row or column of buttons (radio groups, tabs). */
 export function roving(group: HTMLElement, sel: string, pickOnMove = true): void {
   group.addEventListener('keydown', (e) => {

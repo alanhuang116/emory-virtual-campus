@@ -4,7 +4,7 @@ import { speed } from './core/bench.ts';
 import { again, curtain, forget, keep, type Here } from './core/here.ts';
 import { part } from './core/line.ts';
 import { keepOffline } from './core/offline.ts';
-import { device, fitTier, touch } from './core/quality.ts';
+import { closes, device, fitTier, guessTier } from './core/quality.ts';
 import type { QualityTier } from './core/types.ts';
 import type { UIHost } from './ui/host.ts';
 import { loadSettings, read, saveSettings, write } from './ui/store.ts';
@@ -26,12 +26,17 @@ if (q.has('test')) { // for tools that cannot listen from outside (tools/safari.
   const said: string[] = ((window as unknown as { __said: string[] }).__said = []), note = (s: unknown): void => { if (said.length < 40) said.push(String((s as Error)?.stack ?? s).slice(0, 400)); }, was = console.error.bind(console);
   addEventListener('error', (e) => note(e.message)); addEventListener('unhandledrejection', (e) => note(e.reason)); console.error = (...a: unknown[]) => { note(a.map((x) => String((x as Error)?.stack ?? x)).join(' ')); was(...a); };
 }
+/** The quality that the campus has been given. While it is being built, another one that he chooses is taken up between two steps (`suit`), never in the middle of one; from then on (`steady`) at once. */
+let given = asked.tier, steady = false;
+async function suit(g: Game): Promise<boolean> { if (given === asked.tier) return false; while (given !== asked.tier) await g.engine.setTier((given = asked.tier), false); return true; }
+/** The quality that he had chosen himself is too much for this device: from now on the campus chooses by itself again, at the next start as well. An address that names a quality would ask for the same one again. */
+function ease(): void { ui.ease(asked.tier as QualityTier); asked.tier = given = 'auto'; const u = new URL(location.href); if (u.searchParams.has('quality')) { u.searchParams.delete('quality'); history.replaceState(null, '', u); } }
 const need = (): Game => { if (!game) throw new Error('the campus is still loading'); return game; };
 
 const host: UIHost = {
   avatars: () => need().avatars(), setAvatar: (id) => void game?.setAvatar(id), teleport: (x, z, h) => { if (stands) game!.campus.player.teleport(x, z, h); else away = [x, z, h]; },
   sky: { setTime: (h) => game?.sky?.setTime(h), setSeason: (s) => game?.sky?.setSeason(s), setWeather: (w, s) => game?.sky?.setWeather(w, s), get timeScale() { return game?.sky?.timeScale ?? 1; }, set timeScale(v) { if (game?.sky) game.sky.timeScale = v; } },
-  quality: { get tier() { return game?.engine.tier ?? 'medium'; }, set: (t) => { asked.tier = t; game?.engine.setTier(t); } },
+  quality: { get tier() { return game?.engine.tier ?? guessTier(device.speed?.name ?? ''); }, set: (t) => { asked.tier = t; if (steady) { given = t; void game!.engine.setTier(t); } } },
   capture: () => need().engine.capture(), interactable: () => game?.interactable() ?? null, setPaused: (on) => { if (game) game.engine.paused = on; },
   controls: {
     get sensitivity() { return asked.sensitivity; }, set sensitivity(v) { asked.sensitivity = v; if (game) game.campus.input.sensitivity = v; },
@@ -49,11 +54,11 @@ const host: UIHost = {
 
 let shown = 0; document.addEventListener('visibilitychange', () => { shown = performance.now(); });
 document.addEventListener('em:gpu-lost', (e) => { // the page starts again by itself and leads back to the same spot; the third time within five minutes it does so in pictures, which any device can draw
-  lost = true; const lighter = (e as CustomEvent<() => boolean>).detail; // a telephone takes it from a page that wants too much, and so does any device that does it twice: then a lighter quality comes next
+  lost = true; const lighter = (): boolean => { const ok = (e as CustomEvent<() => boolean>).detail(); if (ok && asked.tier !== 'auto') ease(); return ok; }; // a telephone takes it from a page that wants too much, and so does any device that does it twice: then a lighter quality comes next
   if (!stands) { e.stopImmediatePropagation(); if (remembers && again() === 1 && lighter()) { noteView(); location.reload(); } else toPictures('lost'); return; } // while it is being built: this device has not got what it takes, unless a lighter quality does
-  if (!game || !remembers) return; e.stopImmediatePropagation(); const more = again(); if (more > 1 || (touch() && !document.hidden && performance.now() - shown > 3e3 /* not while he was looking at something else */)) lighter(); const go = (): void => { if (more) location.reload(); else toPictures('lost'); }; if (ui.started) { remember(game); curtain(); ui.leaving(); } setTimeout(() => { if (document.hidden) document.addEventListener('visibilitychange', go, { once: true }); else go(); }, 1000);
+  if (!game || !remembers) return; e.stopImmediatePropagation(); const more = again(); if (more > 1 || (closes() && !document.hidden && performance.now() - shown > 3e3 /* not while he was looking at something else */)) lighter(); const go = (): void => { if (more) location.reload(); else toPictures('lost'); }; if (ui.started) { remember(game); curtain(); ui.leaving(); } setTimeout(() => { if (document.hidden) document.addEventListener('visibilitychange', go, { once: true }); else go(); }, 1000);
 });
-const ui = new UISystem(host); if (view) picture(view); else if (here) ui.early = (inside) => { if (!inside) home(); }; ui.mount(document.body); if (here) ui.resume();
+const ui = new UISystem(host); ui.tells = !q.has('test') || q.has('tell'); if (view) picture(view); else if (here) ui.early = (inside) => { if (!inside) home(); }; ui.mount(document.body); if (here) ui.resume();
 
 /** The visitor looks about in the picture as he will on the campus: his settings hold for it too. */
 function picture(v: View): void {
@@ -97,7 +102,7 @@ const spare = (): boolean => asked.tier === 'auto' && !read('walk', false) && (!
 /** The living campus stands behind the picture and takes its place: the same spot, the same direction, seen first through the picture and then alone. Whoever has turned round, or gone on to another picture, meanwhile finds himself there. */
 async function takeOver(g: Game, usual: Light | null): Promise<void> {
   const { engine, campus: { player } } = g, d = engine.camera.position.clone(); let led = false, over = false;
-  const proof = async (): Promise<void> => { await g.seen(3); if (!(await g.shows())) throw new Error('WebGL: the campus is drawn, but nothing is to be seen'); }, measure = async (): Promise<void> => { await g.measure(spare()); if (engine.hopeless) { engine.stop(); throw new Error(SLOW); } }; // then he gets the pictures: nobody fades into black, or into a picture that moves twice a second
+  const proof = async (): Promise<void> => { await g.seen(3); if (!(await g.shows())) throw new Error('WebGL: the campus is drawn, but nothing is to be seen'); }, measure = async (): Promise<void> => { await g.measure(spare()); if (engine.hopeless && spare()) { engine.stop(); throw new Error(SLOW); } if (await suit(g)) await g.measure(); steady = true; }; // then he gets the pictures: nobody fades into black, or into a picture that moves twice a second
   if (here) { g.stand(null, here.yaw, here.pitch); stands = true; g.covered = true; engine.start(); await proof(); await measure(); if (here) { g.covered = false; ui.ready(); await cover!.fade(ui.reduced ? 0.2 : 0.6); return; } stands = false; } // and if he has turned to the start page meanwhile:
   if (usual) { g.stand(); await g.light(usual, true); } const v = view;
   if (!v || away) { g.stand(); if (away) player.teleport(...away); g.covered = !!v; stands = true; engine.start(); await proof(); await measure(); g.covered = false; ui.ready(); await v?.fade(0.5); return; }
@@ -137,10 +142,10 @@ async function run(): Promise<void> {
   if (no) { await pictures(no).catch((e: unknown) => { console.error(e); ui.fail('webgl'); }); return; }
   try {
     const { Game } = await world;
-    const g = await Game.start(app, asked.tier, { progress: (done, total) => ui.setProgress(done, total), skip: new Set((q.get('skip') ?? '').split(',')), at: here }); game = g; if (q.has('test')) Object.assign(window, { __engine: g.engine }); if (!here) g.begin(); const usual = here && await g.light(here);
+    const g = await Game.start(app, (given = asked.tier), { progress: (done, total) => ui.setProgress(done, total), skip: new Set((q.get('skip') ?? '').split(',')), at: here }); game = g; if (g.engine.eased) ease(); await suit(g); if (q.has('test')) Object.assign(window, { __engine: g.engine }); if (!here) g.begin(); const usual = here && await g.light(here);
     performance.mark('campus: before interface'); await ui.init(g.engine.ctx); performance.mark('campus: interface'); host.play = await g.play(ui); performance.mark('campus: gameplay'); g.engine.add(ui); g.say = (who, line) => ui.say(who, line); const { input, player } = g.campus;
     input.onAction((a) => ui.action(a)); input.onLockLost(() => ui.lockLost()); input.sensitivity = asked.sensitivity; input.invertY = asked.invertY; player.baseFov = asked.fov; g.engine.onFrame(() => { player.calm = ui.reduced; });
-    await g.warm(spare()); if (lost) return; if (g.engine.hopeless) throw new Error(SLOW); void g.loadAudio(asked.volume); await takeOver(g, usual); performance.mark('campus: ready'); watch(g); if (!q.has('test') || q.get('view') === 'auto') setTimeout(() => void bridge(g).catch(() => undefined), 4e3); if (!q.has('test') || q.has('keep')) setTimeout(() => void keepOffline(), 15e3); if (q.has('test')) Object.assign(window, { __game: g, __ui: ui, __speed: device.speed, __ready: true });
+    while (!(await g.warm(spare(), () => given !== asked.tier)) || given !== asked.tier) await suit(g); if (lost) return; if (g.engine.hopeless && spare()) throw new Error(SLOW); void g.loadAudio(asked.volume); await takeOver(g, usual); performance.mark('campus: ready'); watch(g); if (!q.has('test') || q.get('view') === 'auto') setTimeout(() => void bridge(g).catch(() => undefined), 4e3); if (!q.has('test') || q.has('keep')) setTimeout(() => void keepOffline(), 15e3); if (q.has('test')) Object.assign(window, { __game: g, __ui: ui, __speed: device.speed, __ready: true });
   } catch (e) {
     if (lost || game?.engine.taken()) return; // whatever has failed: the page is on its way to a lighter quality, or to the pictures (em:gpu-lost)
     const slow = (e as Error)?.message === SLOW; if (slow) { write('slow', Date.now()); console.info(SLOW, game?.engine.looks); } else console.error(e); if (q.has('test')) Object.assign(window, { __ready: `error: ${String((e as Error)?.stack ?? e)}` }); const gl = /WebGL|context/i.test(String(e)), why = slow ? 'weak' : gl ? 'webgl' : 'line'; if (!ui.ctx) try { await pictures(why); return; } catch (e) { console.error(e); } else if (remembers) { toPictures(why); return; } /* the interface stands in the living campus already, so the page starts again */ ui.fail(gl ? 'webgl' : 'network');

@@ -7,19 +7,20 @@ import './large.css';
 import FILES from 'virtual:assets';
 import FIRST from './first.json';
 import { device, lower } from '../core/quality.ts';
-import type { GameContext, GameEvents, GameSystem, QualitySettings, Season } from '../core/types.ts';
+import type { GameContext, GameEvents, GameSystem, QualitySettings, QualityTier, Season } from '../core/types.ts';
 import { Doors, front } from '../play/doors.ts';
 import type { App, PageId } from './app.ts';
 import { ask } from './ask.ts';
 import { Book, langSwitch, markLang } from './book.ts';
 import { Cartographer } from './cartography.ts';
 import { loadContent, NOTHING, type Content, type Place, type Walk } from './content.ts';
-import { h, retranslate, trap, turn } from './dom.ts';
+import { h, quietly, retranslate, trap, turn } from './dom.ts';
 import { Atlas, type Spot } from './geo.ts';
 import { WalkGraph, type NavFile } from './graph.ts';
 import { Guide, type Target } from './guide.ts';
 import type { GuideTrail } from './guidetrail.ts';
 import type { AudioBus, Interactable, Text, UIAction, UIHost, UiSound } from './host.ts';
+import { FinestCard } from './finest.ts';
 import { Hud, sky } from './hud.ts';
 import { clock, getLang, heading, pick, setLang, setUnits, t, type Lang } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
@@ -38,8 +39,8 @@ import { FORCED, isTouch, TouchPad } from './touch.ts';
 import { WalkCard } from './walkcard.ts';
 import { Where, type NamesFile } from './where.ts';
 
-type Screen = 'start' | 'play' | 'menu' | 'book' | 'sheet' | 'sky' | 'photo';
-const MODE: Record<Screen, GameEvents['ui:mode']['mode']> = { start: 'menu', menu: 'menu', play: 'play', book: 'map', sheet: 'panel', sky: 'panel', photo: 'photo' };
+type Screen = 'start' | 'finest' | 'play' | 'menu' | 'book' | 'sheet' | 'sky' | 'photo';
+const MODE: Record<Screen, GameEvents['ui:mode']['mode']> = { start: 'menu', finest: 'panel', menu: 'menu', play: 'play', book: 'map', sheet: 'panel', sky: 'panel', photo: 'photo' };
 const BASE = `${import.meta.env.BASE_URL}assets/`;
 const ANSWER: Partial<Record<UIAction, number>> = { one: 0, two: 1, three: 2, four: 3 };
 /** The cross of a controller while nobody talks and no row of gestures is open; the left arm is free. */
@@ -70,6 +71,8 @@ export class UISystem implements GameSystem, App {
   private near: Place | null = null; private front: Place | null = null; private it: Interactable | null = null; private named = new Set<string>(); private hush = false; private walk: { w: Walk; at: number } | null = null;
   private slow = 0; private slower = 0; private last = 0; private acted = { a: '', t: 0 }; private played = 0; private expected = 0; private asked = 0; /** Show the keys once more when the help page closes. */ private again = false; private gone = 0; private seen = { x: 1e9, y: 1e9, a: 0 };
 
+  /** He is a visitor and not a tool: he may be told that there is a finer quality (finest.ts). */ tells = false; private finest: FinestCard | null = null; private freeFinest: () => void = () => undefined; /** He knew it from an earlier visit. */ private knew = false; /** He has set off, but has not been out on the campus yet. */ private leaves = false; /** He was out there a moment ago, in this tab. */ private returns = false;
+  /** Another quality is being made ready, and the picture stands still: the lesson waits for that. */ private turning = false; private untaught = false; /** The qualities of his own choice of which he has heard that they are too much here. */ private heavy = new Set<QualityTier>();
   /** There is a picture of the campus behind this page (src/views). Until the living campus stands the visitor may go into it (true) and come back to the start page (false). */
   early: ((inside: boolean) => void) | null = null;
   /** The campus in pictures and not the living one (src/views/pictures.ts): what only the living one can do is not offered. `living`: he may go there all the same. */
@@ -80,7 +83,7 @@ export class UISystem implements GameSystem, App {
     setLang(this.settings.lang); setUnits(unitsOf(this.settings)); this.lang = langSwitch((l) => this.setLanguage(l));
     this.start = new StartPage({ start: () => this.begin(), home: () => this.act('pause'), avatar: (id) => { this.host.setAvatar(id); this.save((s) => { s.avatar = id; }); }, credits: () => this.openPage('credits'), settings: () => this.openPage('settings'), tick: () => this.sound('tick') }, this.touch);
     this.expected = read('bytes', 0) || expect(this.settings.quality); this.start.progress(0, this.expected);
-    this.nav = new PadNav({ root: () => ({ start: this.start.el, menu: this.menu?.el, book: this.book?.el, sheet: this.sheet, sky: this.sky?.el })[this.screen as 'start'] ?? null, back: () => { if (this.screen !== 'start') this.act('pause'); }, tab: (d) => this.book?.turn(d) });
+    this.nav = new PadNav({ root: () => ({ start: this.start.el, finest: this.finest?.el, menu: this.menu?.el, book: this.book?.el, sheet: this.sheet, sky: this.sky?.el })[this.screen as 'start'] ?? null, back: () => { if (this.screen !== 'start') this.act('pause'); }, tab: (d) => this.book?.turn(d) });
     this.content0 = opts.content ? Promise.resolve(opts.content) : loadContent(); this.files = this.content0.then((c) => Promise.all([Atlas.load({ json }, c), maybe<NavFile>('world/nav.json'), maybe<NamesFile>('world/names.json')])); void Doors.load({ json }).then((d) => { this.doors = d; });
   }
   /** Kept, not asked for anew: it is read in every frame. */
@@ -120,7 +123,7 @@ export class UISystem implements GameSystem, App {
     const play = () => this.host.play, mini = (this.mini = new MiniMap(atlas, this.carto, this.guide, play)); mini.season = ctx.env.season;
     const hud = (this.hud = new Hud({ ctx, atlas, content: this.content, mini, guide: this.guide, where: this.where, play, sound: (s) => this.sound(s), open: (id) => this.openPlace(id), reduced: () => this.reduced, taught: () => write('taught', true), learnt: () => write('lesson', true), frame: (a, b) => this.host.controls.frame?.(a, b), device: () => this.host.controls.device, hands: { eyes: this.host.controls, use: () => this.act('use'), hold: (on) => this.host.controls.touchUse?.(on), leave: () => { if (!this.host.play?.quit()) this.act('use'); }, end: () => this.stop(true), map: () => this.act('map') } })); hud.el.inert = true; this.el.prepend(hud.el); this.hands(this.thumbs);
     this.guide.onArrive = (to) => this.arrived(to.id, to.name); this.guide.onChange = () => { const g = this.guide.target, k = this.walk; if (!g) this.host.autopilot?.(null); else if (k && k.w.stops[k.at]?.placeId !== g.id) this.leaveWalk(); /* somebody asked for another way */ };
-    const on = ctx.events; on.on('poi:open', (e) => this.openPlace(e.id)); on.on('npc:talk', (e) => { if (!this.host.play?.talk()) this.say('', e.line); }); on.on('env:changed', (e) => this.season(e.season)); on.on('quality:busy', (e) => this.adjusting(e.on)); on.on('player:teleport', () => { this.near = this.front = null; this.seen.x = 1e9; this.slower = 0.6; this.hud?.setArrival(null); });
+    const on = ctx.events; on.on('poi:open', (e) => this.openPlace(e.id)); on.on('npc:talk', (e) => { if (!this.host.play?.talk()) this.say('', e.line); }); on.on('env:changed', (e) => this.season(e.season)); on.on('quality:busy', (e) => this.adjusting(e.on)); on.on('quality:strained', (e) => this.strained(e.tier)); on.on('player:teleport', () => { this.near = this.front = null; this.seen.x = 1e9; this.slower = 0.6; this.hud?.setArrival(null); });
     await Promise.race([this.fonts(), new Promise((ok) => setTimeout(ok, 2500))]); hud.resize(); hud.language(); hud.rehearse(); if (this.book?.current === 'map') this.book.open('map'); void this.people(); void this.shades();
   }
   private later(): void { const { ctx } = this; if (ctx && this.opts.drawGuide !== false && !this.pictures) void part(() => import('./guidetrail.ts')).then((m) => { this.trail = new m.GuideTrail(ctx, this.guide); }, (e: unknown) => console.warn('guide trail', e)); }
@@ -148,7 +151,7 @@ export class UISystem implements GameSystem, App {
   }
   /** The living campus is behind the page. Whoever is in its picture already goes on walking there without a word. */
   ready(): void {
-    if (this.asked > 1e6) write('bytes', this.asked); const inside = this.screen === 'play'; if (inside) this.screen = 'start'; this.built = true; this.start.open(); if (this.pad) this.pad.gestures = !!this.host.play; this.ctx?.events.emit('ui:mode', { mode: MODE[this.screen] }); if (inside) this.begin(); this.later();
+    if (this.asked > 1e6) write('bytes', this.asked); const inside = this.screen === 'play'; if (inside) this.screen = 'start'; this.built = true; if (this.book) this.host.setPaused(true); this.start.open(); if (this.pad) this.pad.gestures = !!this.host.play; this.ctx?.events.emit('ui:mode', { mode: MODE[this.screen] }); if (inside) this.begin(); this.later();
   }
   private async people(): Promise<void> { if (this.avatarsAsked) return; this.avatarsAsked = true; try { this.start.setAvatars(await this.host.avatars(), this.settings.avatar); } catch (e) { console.warn('avatars', e); this.start.setAvatars([], null); } }
   /** The campus cannot be shown at all: say why, in plain words. */
@@ -160,11 +163,15 @@ export class UISystem implements GameSystem, App {
   private unsaid: () => void = () => undefined;
   /** Another quality is being made ready, by the visitor's wish or because this one stutters: the last picture stays meanwhile, and one line says why. A change that is quick needs none, and one that has been read half stays until it can be read. */
   private adjusting(on: boolean): void {
-    clearTimeout(this.wait); const { hud, host: { quality: q } } = this; if (on) { const was = q.tier; if (!this.busy) this.wait = window.setTimeout(() => { this.busy = hud?.toast(t(this.settings.quality === 'auto' && lower(q.tier, was) ? 'quality.smoother' : 'quality.busy'), 'wait', 0) ?? null; this.busyAt = performance.now(); }, 250); return; }
+    clearTimeout(this.wait); this.turning = on; if (!on && this.untaught) this.teach(); const { hud, host: { quality: q } } = this; if (on) { const was = q.tier; if (!this.busy) this.wait = window.setTimeout(() => { this.busy = hud?.toast(t(this.settings.quality === 'auto' && lower(q.tier, was) ? 'quality.smoother' : 'quality.busy'), 'wait', 0) ?? null; this.busyAt = performance.now(); }, 250); return; }
     if (this.busy) this.wait = window.setTimeout(() => { this.busy?.(); this.busy = null; }, Math.max(0, 2400 - performance.now() + this.busyAt));
   }
   private wait = 0; private busy: (() => void) | null = null; private busyAt = 0;
-  setQuality(_q: QualitySettings): void { if (this.mini) this.mini.pace = this.lean ? 1 / 16 : 0; }
+  setQuality(q: QualitySettings): void { if (this.mini) this.mini.pace = this.lean ? 1 / 16 : 0; this.finest?.say(q.tier); }
+  /** He has chosen this quality himself, and it does not run smoothly here: one line says where a lighter one is, once for each. */
+  private strained(tier: QualityTier): void { if (this.screen !== 'play' || this.settings.quality !== tier || this.heavy.has(tier)) return; this.heavy.add(tier); this.hud?.toast(t(this.touch ? 'quality.slow.touch' : 'quality.slow'), 'sliders', 10000); }
+  /** The quality that he had chosen himself has made this device close the page, or take the graphics system from it (Engine, `eased`): the campus chooses by itself again. He hears of it as soon as he is out there. */
+  ease(was: QualityTier): void { this.settings.quality = 'auto'; saveSettings(this.settings); write('finest', 'no'); write('eased', was); if (this.book?.current === 'settings') this.book.retell(); }
   /** A small device: the maps take less memory, and the round one is drawn less often. */
   private get lean(): boolean { const q = this.host.quality.tier; return q === 'mini' || q === 'low'; }
   /** What size the screen is, in letters. */
@@ -182,19 +189,31 @@ export class UISystem implements GameSystem, App {
   // ---- screens ----------------------------------------------------------------------------------------------------
   private show(to: Screen): void {
     const was = this.screen; this.screen = to; this.el.dataset.screen = to === 'play' && !this.built ? 'look' : to; if (!this.built && (was === 'play') !== (to === 'play')) { if (to !== 'play') this.start.returning(false); this.early?.(to === 'play'); } if (to !== 'menu') { this.menu?.close(); this.menu = null; }
-    if (to !== 'book' && this.book) { this.book.dispose(); this.book = null; this.host.setPaused(false); } if (to !== 'sheet' && this.sheet) { this.freeSheet(); this.sheet.remove(); this.sheet = null; }
+    if (to !== 'finest' && this.finest) { this.freeFinest(); this.finest.el.remove(); this.finest = null; write('finest', true); } if (to !== 'book' && this.book) { this.book.dispose(); this.book = null; this.host.setPaused(false); } if (to !== 'sheet' && this.sheet) { this.freeSheet(); this.sheet.remove(); this.sheet = null; }
     if (to !== 'sky' && this.sky) { const el = this.sky.el; this.sky = null; this.freeSky(); el.inert = true; el.classList.add('out'); setTimeout(() => el.remove(), 260); } if (to !== 'photo' && to !== 'sky' && this.photo) { this.freePhoto(); this.photo.dispose(); this.photo = null; this.host.photo.exit(); }
     // A page that is only invisible still costs a phone a millisecond in every frame, and its pictures memory.
     this.start.el.inert = to !== 'start'; clearTimeout(this.gone); if (to !== 'start') this.gone = window.setTimeout(() => { this.start.el.hidden = true; }, 500); else if (this.start.el.hidden) { this.start.el.hidden = false; this.start.el.querySelector('.face[aria-checked=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
     if (to === 'start') { const focus = () => { if (this.screen === 'start' && !this.start.el.contains(document.activeElement)) this.start.focus(); }; requestAnimationFrame(() => requestAnimationFrame(focus)); /* hidden things cannot take the focus, and it becomes visible with the next frame */ } else if (to === 'play') (document.activeElement as HTMLElement | null)?.blur?.(); this.pad?.release(); this.notices();
-    if (this.hud) { this.hud.el.inert = to !== 'play' || !this.built; if (to !== 'play') { this.hud.names.hide(); this.hud.gestures.close(); this.host.controls.touchUse?.(false); } } this.nav.run(to !== 'play' && to !== 'photo'); if (to === 'play' && this.again) { this.again = false; this.help(); } if (MODE[was] !== MODE[to]) this.ctx?.events.emit('ui:mode', { mode: to === 'sky' && this.photo ? 'photo' : MODE[to] });
+    if (this.hud) { this.hud.el.inert = to !== 'play' || !this.built; if (to !== 'play') { this.hud.names.hide(); this.hud.gestures.close(); this.host.controls.touchUse?.(false); } } this.nav.run(to !== 'play' && to !== 'photo'); if (to === 'play' && this.leaves) this.first(); if (to === 'play' && this.again) { this.again = false; this.help(); } if (MODE[was] !== MODE[to]) this.ctx?.events.emit('ui:mode', { mode: to === 'sky' && this.photo ? 'photo' : MODE[to] });
   }
   /** Out onto the campus. The first time ever a line of keys helps; the place where one starts needs no introduction, its name stands under the round map. */
   private begin(chosen = false): void {
-    if (!this.built) { this.chosen ||= chosen; this.show(this.early ? 'play' : 'start'); this.wide(); return; } chosen ||= this.chosen; const first = !this.started; this.started = true; this.sound('start'); this.show('play'); if (!first) return; this.played = performance.now(); this.slower = 1.4; this.hush = !chosen; this.teach(); this.wide();
+    if (!this.built) { this.chosen ||= chosen; this.show(this.early ? 'play' : 'start'); this.wide(); return; } chosen ||= this.chosen; const first = !this.started; this.started = true; this.sound('start'); if (!first) { this.show('play'); return; }
+    this.leaves = true; this.hush = !chosen; this.knew = read('finest', null) === true; if (this.tells && !this.pictures && this.host.quality.tier !== 'ultra' && read('finest', null) === null) this.offer(); else this.show('play'); this.wide();
+  }
+  /** Before his first step, if he sees the campus in less than its finest quality and has never been told that there is one: which one he has, and the finest at one touch. Whatever he does then, he will not be asked again. */
+  private offer(): void {
+    this.show('finest'); const f = (this.finest = new FinestCard(this.host.quality.tier, { keep: () => this.show('play'), settings: () => this.openPage('settings'), take: () => {
+      this.turning = true; this.show('play'); requestAnimationFrame(() => setTimeout(() => { this.turning = false; this.save((s) => { s.quality = 'ultra'; }); if (!this.turning && this.untaught) this.teach(); })); // the card has gone from the glass before the work begins
+    } })); this.el.append(f.el); this.freeFinest = trap(f.el); quietly(f.take);
+  }
+  /** The first moment out there. */
+  private first(): void {
+    this.leaves = false; this.played = performance.now(); this.slower = 1.4; this.teach(); const { hud } = this, was = read<QualityTier | null>('eased', null), now = this.host.quality.tier; if (this.pictures || !hud) return;
+    if (was) { write('eased', null); hud.toast(t('quality.eased', { tier: t(`set.${was}`) }), 'sliders', 12000); } else if (this.tells && this.knew && !this.returns && !hud.lesson.active && this.settings.quality === 'auto' && now !== 'ultra') hud.toast(t('finest.line', { tier: t(`set.${now}`) }), 'sliders', 9000);
   }
   /** Instead of the start page: he was out on the campus a moment ago, in this tab (src/core/here.ts). One line says so until it stands again; Escape, or the word in that line, leads to the start page all the same. */
-  resume(): void { this.start.returning(true); this.begin(); }
+  resume(): void { this.returns = true; this.start.returning(true); this.begin(); }
   /** The graphics system has gone and the page starts again by itself in a moment: the words of the way back stand there already. */
   leaving(): void { this.stopped = true; this.el.dataset.screen = 'look'; this.start.returning(true); }
   /** The whole glass of a phone, where the browser gives it away (on an iPhone it does not). It does so only just after a touch; when the page has come back by itself, that is the next one. */
@@ -203,7 +222,7 @@ export class UISystem implements GameSystem, App {
     if (navigator.userActivation && !navigator.userActivation.isActive) addEventListener('pointerup', () => this.wide(), { once: true }); else void root.requestFullscreen().catch(() => undefined);
   }
   /** The very first time: three things and no more (lesson.ts), which one key ends; in pictures there is only a line of keys to show. */
-  private teach(): void { if (this.pictures) { if (!read('taught', false)) this.help(); } else if (this.hud && this.hud.help !== 'off' && !read('lesson', false)) this.hud.lesson.start(); }
+  private teach(): void { if ((this.untaught = this.turning)) return; if (this.pictures) { if (!read('taught', false)) this.help(); } else if (this.hud && this.hud.help !== 'off' && !read('lesson', false)) this.hud.lesson.start(); }
   /** The keys, or where the thumbs go. Once they have been seen or used they stay away, also on the next visit; asking for help brings them back. */
   private help(): void { if (this.hud?.lesson.active) return; if (this.pictures && this.touch) { if (this.tip && this.hud) this.known = this.hud.toast(pick(this.tip), 'locate', 9000, true); write('taught', true); return; } this.hud?.teach(this.pictures); this.pad?.teach(() => write('taught', true)); }
   private enter(): void { if (this.started) this.show('play'); else this.begin(true); }
@@ -217,7 +236,7 @@ export class UISystem implements GameSystem, App {
       [this.silent ? h('span') : music.el, h('div', { class: 'menu-end' }, langSwitch((l) => this.setLanguage(l)), h('button', { type: 'button', class: 'link', onclick: page('credits') }, t('credits')))], [this.pictures ? 'pin' : sky(e.weather, e.night > 0.5), [where, this.pictures ? '' : clock(e.hour)].filter(Boolean).join(getLang() === 'zh' ? '，' : ', ')], music.free);
   }
   openPage(id: PageId, arg?: string): void {
-    if (!this.book) { if (this.screen !== 'book') this.origin = this.screen === 'sheet' || this.screen === 'sky' ? 'play' : this.screen; this.show('book'); this.book = new Book(this, (l) => this.setLanguage(l)); this.el.append(this.book.el); this.host.setPaused(true); this.sound('open'); } else this.sound('page');
+    if (!this.book) { if (this.screen !== 'book') this.origin = /^(sheet|sky|finest)$/.test(this.screen) ? 'play' : this.screen; this.show('book'); this.book = new Book(this, (l) => this.setLanguage(l)); this.el.append(this.book.el); this.host.setPaused(this.built); /* until then it goes on being built behind the page */ this.sound('open'); } else this.sound('page');
     this.book.open(id, arg); if (id === 'help' && this.started) this.again = true; if (id === 'map' && !this.atlas?.trees) void this.shades(); // the line was down when they were asked for
   }
   openPlace(id: string): void {
@@ -262,14 +281,14 @@ export class UISystem implements GameSystem, App {
   private pass(): boolean { const p = this.host.play; if (!p?.talk()?.aside) return false; p.choose(0); return true; }
   private key(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const el = e.target as HTMLElement | null, typing = !!el && /^(input|textarea|select)$/i.test(el.tagName) && !/range|checkbox/.test((el as HTMLInputElement).type);
-    if (e.key === 'Escape') { if (!e.defaultPrevented) this.act('pause'); return; } if (typing) return; if (this.screen === 'start') { this.setOff(e); return; }
+    if (e.key === 'Escape') { if (!e.defaultPrevented) this.act('pause'); return; } if (typing || this.screen === 'finest') return; if (this.screen === 'start') { this.setOff(e); return; }
     if (this.thumbs && !FORCED && this.screen === 'play' && /^(Key[WASDEQNMVGTPZBCH]|Arrow|Space|Shift)/.test(e.code)) this.hands(false);
     if (this.screen === 'play') { if (e.key === 'Enter') { if (this.hud?.lesson.open) this.hud.lesson.skip(); else this.confirm(); } else if (this.hud?.gestures.open && /^Digit[56]$/.test(e.code)) this.hud.gestures.choose(Number(e.code[5]) - 1); return; } const a = ({ KeyM: 'map', KeyT: 'time', KeyP: 'photo', KeyH: 'help' } as Record<string, UIAction>)[e.code]; if (a) { e.preventDefault(); this.act(a); }
   }
   /** On the opening page: whoever presses a key to walk wants to go. The same key then counts for what lies behind the page, so that he sets off while he still holds it. */
   private setOff(e: KeyboardEvent): void {
     const go = /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code), yes = /^(Enter|NumpadEnter|Space)$/.test(e.code) && (!e.target || e.target === document.body); if (!(go || yes) || e.defaultPrevented || this.stopped) return;
-    e.preventDefault(); e.stopImmediatePropagation(); /* twice within a moment would mean: run */ this.begin(); if (go) document.body.dispatchEvent(new KeyboardEvent('keydown', { code: e.code, key: e.key, bubbles: true }));
+    e.preventDefault(); e.stopImmediatePropagation(); /* twice within a moment would mean: run */ this.begin(); if (go && this.screen === 'play') document.body.dispatchEvent(new KeyboardEvent('keydown', { code: e.code, key: e.key, bubbles: true }));
   }
   /** Key E: the thing in reach; else what the sign or the card on the screen offers; else the words somebody has just said are read; else the place whose walls are in front. */
   private use(): void { const it = this.it; if (it && !(it.kind === 'read' && it.placeId)) { it.use(); this.slow = 0; return; } if (!it && !this.hud?.prompted && !this.hud?.arriving && this.pass()) return; const id = it?.placeId ?? this.hud?.arriving?.id ?? this.front?.id; if (id) this.openPlace(id); }

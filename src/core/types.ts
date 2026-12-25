@@ -80,7 +80,7 @@ export interface GameEvents {
   'poi:near': { id: string | null };
   'poi:open': { id: string };
   'npc:talk': { id: number; line: string } ;
-  'quality:changed': QualitySettings; /** The picture stands still for a moment while another quality is made ready. */ 'quality:busy': { on: boolean };
+  'quality:changed': QualitySettings; /** The picture stands still for a moment while another quality is made ready. */ 'quality:busy': { on: boolean }; /** The visitor has chosen this quality himself, so it stays, but the device does not get along with it. */ 'quality:strained': { tier: QualityTier };
   'ui:mode': { mode: 'menu' | 'play' | 'map' | 'panel' | 'photo' };
   'lang:changed': { lang: 'en' | 'zh' };
 }
