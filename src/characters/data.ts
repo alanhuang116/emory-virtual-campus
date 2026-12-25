@@ -71,7 +71,7 @@ export class AnimSet {
   readonly bones: string[]; readonly parent: Int8Array; readonly joints: Record<Gender, Float32Array>; readonly blink: number;
   readonly clips: Clip[]; private byName = new Map<string, Clip>();
   /** frames × (38 quaternions + pelvis position), as stored; whoever wants to see it as a texture has to make one. */
-  readonly frames: Int16Array; readonly frameCount: number; readonly channels: number; readonly qScale: number; readonly pScale: number;
+  frames: Int16Array; frameCount: number; readonly channels: number; readonly qScale: number; readonly pScale: number;
 
   constructor(buf: ArrayBuffer) {
     const n = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { bones: string[]; parent: number[]; joints: Record<Gender, number[][]>; quant: number; pos: number; frames: number; channels: number; step: number[]; blink: number; clips: (Partial<Clip> & { name: string; g: Gender; kind: Clip['kind']; start: number; frames: number; fps: number })[] };
@@ -85,7 +85,11 @@ export class AnimSet {
     this.frames = out;
     this.clips = h.clips.map((c) => ({ speed: 0, right: 0.5, travel: [0, 0], ...c, duration: (c.frames - 1) / c.fps } as Clip)); for (const c of this.clips) this.byName.set(c.g + c.name, c);
   }
-  static async load(assets: AssetLoader): Promise<AnimSet> { const f = 'characters/anim.bin.gz', b = await assets.bytes(f); try { return new AnimSet(b); } catch (e) { throw new Error(`${f}: not readable (${b.byteLength} bytes): ${(e as Error).message}`); } }
+  /** Movements that came later, from a file of the same kind: from now on they are here as well. */
+  add(o: AnimSet): void {
+    if (o.channels !== this.channels || o.pScale !== this.pScale) throw new Error('movements of another kind'); const f = new Int16Array(this.frames.length + o.frames.length); f.set(this.frames); f.set(o.frames, this.frames.length); for (const c of o.clips) { const d = { ...c, start: c.start + this.frameCount }; this.clips.push(d); this.byName.set(d.g + d.name, d); } this.frames = f; this.frameCount += o.frameCount;
+  }
+  static async load(assets: AssetLoader, f = 'characters/anim.bin.gz'): Promise<AnimSet> { const b = await assets.bytes(f); try { return new AnimSet(b); } catch (e) { throw new Error(`${f}: not readable (${b.byteLength} bytes): ${(e as Error).message}`); } }
   clip(g: Gender, name: string): Clip { const c = this.byName.get(g + name); if (!c) throw new Error(`no clip ${name}/${g}`); return c; }
   bone(name: string): number { return this.bones.indexOf(name); }
 }
