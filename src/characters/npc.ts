@@ -238,10 +238,10 @@ export class Sim {
   }
   /** Metres right of the middle of a way. With somebody at their left they keep far enough over to leave the other half free. */
   private offset(half: number, lane: number, abreast: boolean, friends: boolean, dodge: number): number { const room = Math.max(0, half - 0.48 - (friends ? 0.2 : 0)); return clamp(Math.max(room * lane, abreast ? Math.min(1.24, half - 0.32) : 0) + dodge, -half + 0.3, half + 0.55); }
-  /** The way on after an edge; not into a door right in front of the visitor, who would see them dissolve. */
+  /** The way on after an edge. */
   private onward(e: number, dir: number, a: Agent): number {
     const g = this.graph!; if (a.chair) { const not: number[] = []; for (;;) { const n = g.next(e, dir, this.rnd, not), q = Math.abs(n) - 1; if (q === e || this.rounds(a, e, dir, n)) return n; not.push(q); } }
-    let n = g.next(e, dir, this.rnd); for (let i = 0; i < 4; i++) { const q = g.blind(Math.abs(n) - 1, Math.sign(n)); if (q < 0 || Math.hypot(g.nx[q] - this.px, g.nz[q] - this.pz) > 24) break; n = g.next(e, dir, this.rnd); } return n;
+    return g.next(e, dir, this.rnd);
   }
   /** Another way on for somebody whose direction has changed. */
   replan(a: Agent): void { a.next = this.onward(a.edge, a.dir, a); }
@@ -256,7 +256,7 @@ export class Sim {
       const over = Math.abs((sz - a.z) * fx - (sx - a.x) * fz); if (want > 0) want = clamp(Math.max(lead.speed + along * 1.3, over > 0.5 ? Math.min(1, over * 0.8) : 0), 0, want * 1.5); tx = sx + fx * 1.5; tz = sz + fz * 1.5; a.edge = lead.edge; a.dir = lead.dir; a.next = lead.next; a.s = lead.s;
     } else {
       const k = a.chair ? this.corner(a) : 0, look = a.chair ? 1.15 + a.speed * 0.5 - k * 0.75 : 0.9 + a.speed * 0.6; want *= 1 - 0.5 * k; let straight = false; for (let i = 0; i < 3; i++) {   // where along the path are we now; no bend begins more than 5 m before the end
-        const n = g.start(a.edge, a.dir), fx = g.ux[a.edge] * a.dir, fz = g.uz[a.edge] * a.dir, end = g.ends[g.end(a.edge, a.dir)], leaves = end && want > 0 && (a.unseen > 0.3 || a.dist > (end === 2 ? 15 : 55)); a.s = (a.x - g.nx[n]) * fx + (a.z - g.nz[n]) * fz; straight = !!leaves; if (a.s < g.len[a.edge] - 5 || a.s < (leaves ? g.len[a.edge] - 0.3 : this.bend(a, look))) break;
+        const n = g.start(a.edge, a.dir), fx = g.ux[a.edge] * a.dir, fz = g.uz[a.edge] * a.dir, end = g.ends[g.end(a.edge, a.dir)], leaves = end && want > 0 && a.unseen > 0.3; a.s = (a.x - g.nx[n]) * fx + (a.z - g.nz[n]) * fz; straight = !!leaves; if (a.s < g.len[a.edge] - 5 || a.s < (leaves ? g.len[a.edge] - 0.3 : this.bend(a, look))) break;
         if (leaves) { this.fade(a); return; } const nx = a.next; if (a.chair && Math.abs(nx) - 1 === a.edge) this.wheels!.back(a); a.edge = Math.abs(nx) - 1; a.dir = Math.sign(nx); a.next = this.onward(a.edge, a.dir, a);
       }
       this.point(a, Math.max(0, a.s) + look, straight); tx = this.outX; tz = this.outZ;
@@ -373,7 +373,7 @@ export class Sim {
   }
   /** Stop standing about and join the nearest path. */
   setOff(a: Agent, lead: Agent = a): void {
-    const g = this.graph; a.waits = false; if (!g) return; if (lead !== a && lead.mode === 'walk') { this.startWalk(a, lead.edge, lead.dir, lead.s); return; } const e = this.within40(a); if (e < 0) { a.goal = -1; return; } const d = Math.cos(a.yaw - Math.atan2(g.ux[e], g.uz[e])) > 0 ? 1 : -1; this.startWalk(a, e, d, 0);
+    const g = this.graph; a.waits = false; if (!g) return; if (lead !== a && lead.mode === 'walk') { this.startWalk(a, lead.edge, lead.dir, lead.s); return; } const e = this.within40(a); if (e < 0) { a.goal = -1; return; } const d = g.out[e] || (Math.cos(a.yaw - Math.atan2(g.ux[e], g.uz[e])) > 0 ? 1 : -1); this.startWalk(a, e, d, 0);
   }
 
   private gaze(a: Agent, dt: number, env: EnvironmentState): void {

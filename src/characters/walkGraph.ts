@@ -15,12 +15,12 @@ export interface Lanes { ways: number; metres: number; lanes: [number, string][]
 /** Footpaths as a graph people can walk on (public/assets/world/nav.json). */
 export interface NavFile { kinds: string[]; nodes: [number, number][]; /** Two nodes, width, kind; on a bridge or a deck also the heights from the first node to the second, at equal distances. */ edges: [number, number, number, number, number[]?][] }
 
-/** How readily people take a way of each kind, and how likely somebody is met on a metre of it. */
-const TASTE: Record<string, [number, number]> = { footway: [1, 1], sidewalk: [0.55, 0.5], crossing: [0.7, 0.35], steps: [0.6, 0.15], path: [0.3, 0.35], plaza: [1.4, 2.6], road: [0.004, 0], indoor: [0, 0], door: [0.12, 0.8] };
+/** How readily people take a way of each kind, and how likely somebody is met on a metre of it. The last metres to a door are there for whoever is shown the way (`route`): the houses have no inside, so nobody of the crowd goes in or comes out. */
+const TASTE: Record<string, [number, number]> = { footway: [1, 1], sidewalk: [0.55, 0.5], crossing: [0.7, 0.35], steps: [0.6, 0.15], path: [0.3, 0.35], plaza: [1.4, 2.6], road: [0.004, 0], indoor: [0, 0], door: [0, 0] };
 export const CELL = 24; const wrap = (a: number): number => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
-/** How readily somebody turns into a way that ends blindly, or at a door. */
-const END = [1, 0.06, 0.55];
+/** What is left of the usual number of people on a way that leads nowhere else. */
+const BLIND = 0.3;
 const cellOf = (x: number, z: number): number => (Math.floor(x / CELL) + 2048) * 4096 + Math.floor(z / CELL) + 2048;
 
 /** Height at a part t (0 … 1) of a way with heights. */
@@ -48,7 +48,7 @@ function joined(f: NavFile, links: readonly (readonly number[])[]): NavFile {
 export class WalkGraph {
   readonly nx: Float32Array; readonly nz: Float32Array; readonly a: Int32Array; readonly b: Int32Array; readonly width: Float32Array; readonly len: Float32Array; readonly ux: Float32Array; readonly uz: Float32Array;
   readonly taste: Float32Array; readonly load: Float32Array; readonly road: Uint8Array; readonly steps: Uint8Array; /** Over a street. */ readonly cross: Uint8Array; readonly count: number; /** Nodes where a way ends at a door (2) or simply ends (1). */ readonly ends: Uint8Array; /** How much each way lacks people at the moment; 1 is neutral. Set by the planner, so that walkers go where they are missing. */ readonly pull: Float32Array;
-  private first: Int32Array; private adj: Int32Array; readonly cells = new Map<number, number[]>(); /** How readily people go into buildings now; set by the planner. */ into = 1; private readonly door: Uint8Array; /** Heights of the ways that lie on a deck, see NavFile. */ readonly decks = new Map<number, number[]>(); /** For a way to a door: the node at the door. */ private readonly goal: Int32Array;
+  private first: Int32Array; private adj: Int32Array; readonly cells = new Map<number, number[]>(); private readonly door: Uint8Array; /** Heights of the ways that lie on a deck, see NavFile. */ readonly decks = new Map<number, number[]>(); /** Ways that only lead to a door or to nothing, see `prune`: the direction back to where ways go on (1, −1); 0 for all others. */ readonly out: Int8Array;
 
   /** `quiet`: x, z, radius and what is left there of the usual number of people. `doors`: x, z of ends of ways at a building. `links`: ways to doors that are not on the map. */
   constructor(map: NavFile, quiet: readonly (readonly number[])[] = [], doors: readonly (readonly number[])[] = [], links: readonly (readonly number[])[] = []) {
@@ -67,7 +67,15 @@ export class WalkGraph {
       const x = (this.nx[this.a[e]] + this.nx[this.b[e]]) / 2, z = (this.nz[this.a[e]] + this.nz[this.b[e]]) / 2; let s = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) s += (dens.get(this.cell(x + i * CELL, z + j * CELL)) ?? 0) / (1 + 0.5 * (i * i + j * j)); this.load[e] = (TASTE[kinds[e]]?.[1] ?? 0.2) * (0.05 + Math.min(1.6, s / 160)); for (const [qx, qz, r, k] of quiet) if (Math.hypot(qx - x, qz - z) < r) { this.load[e] *= k; this.taste[e] *= Math.max(0.1, k); }
     }
     this.pull = new Float32Array(E).fill(1); this.ends = new Uint8Array(N); for (let i = 0; i < N; i++) if (this.first[i + 1] - this.first[i] < 2) this.ends[i] = doors.some((d) => Math.abs(d[0] - this.nx[i]) + Math.abs(d[1] - this.nz[i]) < 0.6) ? 2 : 1;
-    this.goal = new Int32Array(E); for (let e = E - 1; e >= 0; e--) if (this.door[e]) this.goal[e] = this.ends[this.b[e]] ? this.b[e] : this.goal[e + 1];
+    this.out = new Int8Array(E);
+  }
+  /**
+   * Finds the branches from which there is no way on but back: they end at a door, at a wall, or somewhere in the grass. Nobody turns into them, so nobody has to vanish or to turn on the spot at their end, and whoever is there comes out.
+   * To be called when all ways are known (after `stairs`).
+   */
+  prune(): void {
+    const N = this.ends.length, E = this.count, left = new Int32Array(N), stack: number[] = [], on = (e: number): boolean => this.taste[e] > 0 && !this.out[e]; for (let e = 0; e < E; e++) if (on(e)) { left[this.a[e]]++; left[this.b[e]]++; } for (let n = 0; n < N; n++) if (left[n] === 1) stack.push(n);
+    while (stack.length) { const n = stack.pop()!; if (left[n] !== 1) continue; for (let i = this.first[n]; i < this.first[n + 1]; i++) { const e = this.adj[i]; if (!on(e)) continue; const back = this.a[e] === n ? 1 : -1, m = this.end(e, back); this.out[e] = back; this.load[e] *= BLIND; left[n] = 0; if (--left[m] === 1) stack.push(m); break; } }
   }
   cell(x: number, z: number): number { return cellOf(x, z); }
   private flat: Float32Array | null = null; /** Set by `lane`: metres right of the middle of a way, from … to. */ lo = 0; hi = 0;
@@ -100,22 +108,20 @@ export class WalkGraph {
   deck(e: number, dir: number, s: number): number | undefined { const h = this.decks.get(e); if (!h) return undefined; const t = Math.min(1, Math.max(0, s / this.len[e])); return rise(h, dir > 0 ? t : 1 - t); }
   end(e: number, dir: number): number { return dir > 0 ? this.b[e] : this.a[e]; }
   start(e: number, dir: number): number { return dir > 0 ? this.a[e] : this.b[e]; }
-  /** Where a way ends for good (a door, or nothing) for somebody who goes along `e`: a node, or −1. */
-  blind(e: number, dir: number): number { if (this.door[e] && dir > 0) return this.goal[e]; const n = this.end(e, dir); return this.ends[n] ? n : -1; }
 
-  /** The way on from the end of an edge: mostly straight, rarely back, roads only when there is nothing else; `not`: for a wheelchair, which cannot take every way, and none of these. Returns ±(edge + 1). */
+  /** The way on from the end of an edge: mostly straight, rarely back, never into a branch that leads nowhere, roads only when there is nothing else; `not`: for a wheelchair, which cannot take every way, and none of these. Returns ±(edge + 1). */
   next(e: number, dir: number, rnd: () => number, not: readonly number[] | null = null): number {
     const n = this.end(e, dir), h = Math.atan2(this.ux[e] * dir, this.uz[e] * dir), i0 = this.first[n], i1 = this.first[n + 1]; let sum = 0, pick = 0;
     for (let i = i0; i < i1; i++) {
-      const q = this.adj[i]; if (q === e || this.walls.has(e * this.count + q) || (not && (not.includes(q) || !this.lane(q, 1)))) continue; const d = this.a[q] === n ? 1 : -1, turn = Math.abs(wrap(Math.atan2(this.ux[q] * d, this.uz[q] * d) - h)); const w = this.taste[q] * (turn < 0.5 ? 1 : turn < 1.9 ? 0.42 : 0.05) * (0.3 + this.load[q]) * (this.road[e] && !this.road[q] ? 30 : 1) * (this.door[q] ? this.into : END[this.ends[this.end(q, d)]]) * this.pull[q];
+      const q = this.adj[i], d = this.a[q] === n ? 1 : -1; if (q === e || this.out[q] === -d || this.walls.has(e * this.count + q) || (not && (not.includes(q) || !this.lane(q, 1)))) continue; const turn = Math.abs(wrap(Math.atan2(this.ux[q] * d, this.uz[q] * d) - h)); const w = this.taste[q] * (turn < 0.5 ? 1 : turn < 1.9 ? 0.42 : 0.05) * (0.3 + this.load[q]) * (this.road[e] && !this.road[q] ? 30 : 1) * this.pull[q];
       sum += w; if (rnd() * sum < w) pick = d * (q + 1);
     }
     return pick || -dir * (e + 1);
   }
-  /** A random place on one of the ways through a cell; busier ways more often. Edge and metres from its first node in `at`; false if there is none. */
-  within(cell: number, rnd: () => number, at: { e: number; s: number }): boolean {
+  /** A random place on one of the ways through a cell, but not where `not` says so; busier ways more often. Edge and metres from its first node in `at`; false if there is none. */
+  within(cell: number, rnd: () => number, at: { e: number; s: number }, not?: (x: number, z: number) => boolean): boolean {
     const l = this.cells.get(cell); if (!l) return false; let sum = 0, e = -1; for (const q of l) if (!this.road[q]) { const w = this.load[q] * Math.min(this.len[q], CELL); sum += w; if (rnd() * sum < w) e = q; } if (e < 0) return false;
-    for (let i = 0; i < 6; i++) { const s = rnd() * this.len[e]; if (this.cell(this.nx[this.a[e]] + this.ux[e] * s, this.nz[this.a[e]] + this.uz[e] * s) === cell) { at.e = e; at.s = s; return true; } } return false;
+    for (let i = 0; i < 6; i++) { const s = rnd() * this.len[e], x = this.nx[this.a[e]] + this.ux[e] * s, z = this.nz[this.a[e]] + this.uz[e] * s; if (this.cell(x, z) === cell && !not?.(x, z)) { at.e = e; at.s = s; return true; } } return false;
   }
 
   /**
@@ -124,7 +130,7 @@ export class WalkGraph {
    */
   route(x0: number, z0: number, x1: number, z1: number, reach = 90): Float32Array | null {
     const e0 = this.nearest(x0, z0, reach), e1 = this.nearest(x1, z1, reach); if (e0 < 0 || e1 < 0) return null; const on = (e: number, x: number, z: number): number => Math.max(0, Math.min(this.len[e], (x - this.nx[this.a[e]]) * this.ux[e] + (z - this.nz[this.a[e]]) * this.uz[e])), t0 = on(e0, x0, z0), t1 = on(e1, x1, z1);
-    const N = this.nx.length, F = (this.far ??= new Float32Array(N)), from = (this.via ??= new Int32Array(N)), heap: number[] = [], key: number[] = []; F.fill(1e9); from.fill(-1); const cost = (e: number): number => (this.road[e] ? 2.6 : this.steps[e] ? 1.35 : 1) * (this.taste[e] > 0 ? 1 : 6), out: number[] = [x0, z0];
+    const N = this.nx.length, F = (this.far ??= new Float32Array(N)), from = (this.via ??= new Int32Array(N)), heap: number[] = [], key: number[] = []; F.fill(1e9); from.fill(-1); const cost = (e: number): number => (this.road[e] ? 2.6 : this.steps[e] ? 1.35 : 1) * (this.taste[e] > 0 || this.door[e] ? 1 : 6), out: number[] = [x0, z0];
     if (e0 !== e1) {
       const push = (n: number, d: number, by: number): void => { if (d >= F[n]) return; F[n] = d; from[n] = by; const k = d + Math.hypot(this.nx[n] - x1, this.nz[n] - z1); let i = heap.length; heap.push(n); key.push(k); while (i > 0) { const u = (i - 1) >> 1; if (key[u] <= k) break; heap[i] = heap[u]; key[i] = key[u]; i = u; } heap[i] = n; key[i] = k; };
       const pop = (): number => { const top = heap[0], n = heap.pop()!, k = key.pop()!; if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && key[c + 1] < key[c]) c++; if (key[c] >= k) break; heap[i] = heap[c]; key[i] = key[c]; i = c; } heap[i] = n; key[i] = k; } return top; };
