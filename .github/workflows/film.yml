@@ -1,0 +1,41 @@
+# Do both pages of the second film (year/ and year/2k/) play in Safari on Mac, iPhone and iPad? The film files come from the release “year”.
+name: Film in Safari
+on: { push: { branches: [try] } }
+permissions: { contents: read }
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |   # the finished film comes from the release; a small one for a first trial lies in the branch itself
+          if [ ! -f site/year/a-year-in-one-day-1080p.mp4 ]; then
+            gh release download year --repo ${{ github.repository }} --pattern a-year-in-one-day-1080p.mp4 --dir site/year
+            gh release download year --repo ${{ github.repository }} --pattern a-year-in-one-day-2k-web.tar --output - | tar -x -C site/year/2k
+          fi
+          ls -la site/year site/year/2k site/year/2k/v1 | head -40
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - uses: actions/upload-artifact@v7
+        with: { name: site, path: site, retention-days: 1 }
+  safari:
+    needs: site
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-26-intel, device: Mac }
+          - { on: macos-15-intel, device: Mac }
+          - { on: macos-26-intel, device: iPhone 17 }
+          - { on: macos-15-intel, device: iPhone SE (3rd generation), ios: 18 }
+          - { on: macos-26-intel, device: iPad (A16) }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v8
+        with: { name: site, path: site }
+      - run: node check.mjs site pictures "${{ matrix.device }}" ${{ matrix.ios }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'film ${{ matrix.on }} ${{ matrix.device }}', path: pictures, retention-days: 7 }

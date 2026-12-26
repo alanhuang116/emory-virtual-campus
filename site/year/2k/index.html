@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>A Year in One Day: the film of the Emory Virtual Campus</title>
+  <meta name="description" content="Four seasons, sun, storm and snow, and the life of a campus, in two minutes. A gift from the Department of Environmental Sciences.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://alanhuang116.github.io/emory-virtual-campus/year/2k/">
+  <meta property="og:type" content="video.other">
+  <meta property="og:title" content="A Year in One Day: the film of the Emory Virtual Campus">
+  <meta property="og:description" content="Four seasons, sun, storm and snow, and the life of a campus, in two minutes. A gift from the Department of Environmental Sciences.">
+  <meta property="og:url" content="https://alanhuang116.github.io/emory-virtual-campus/year/2k/">
+  <meta property="og:image" content="https://alanhuang116.github.io/emory-virtual-campus/year/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:video" content="https://alanhuang116.github.io/emory-virtual-campus/year/a-year-in-one-day-1080p.mp4">
+  <meta property="og:video:type" content="video/mp4">
+  <meta property="og:video:width" content="1920">
+  <meta property="og:video:height" content="1080">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../icon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../assets/ui/fonts/crimson.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face { font-family: 'Crimson Pro'; src: url('../../assets/ui/fonts/crimson.woff2') format('woff2'); font-weight: 200 500; font-display: swap; }
+    @font-face { font-family: 'Crimson Pro'; src: url('../../assets/ui/fonts/crimson-italic.woff2') format('woff2'); font-style: italic; font-weight: 200 500; font-display: swap; }
+    @font-face { font-family: 'Open Sans'; src: url('../../assets/ui/fonts/opensans.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #fff; color: #2b3442; font: 16px/1.65 'Open Sans', system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+    .stage { background: #000; border-bottom: 5px solid #F2A900; }
+    .screen { position: relative; width: 100%; max-width: 146vh; margin: 0 auto; aspect-ratio: 16 / 9; background: #000 url('../poster.jpg') center / cover; }
+    @supports not (aspect-ratio: 1) { .screen::before { content: ''; display: block; padding-top: 56.25%; } }
+    video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; background: #000; }
+    .play { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .play i { position: absolute; top: 62%; left: 50%; width: clamp(64px, 7.5vw, 116px); height: clamp(64px, 7.5vw, 116px); transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #fff; background: rgba(12, 35, 64, .5); transition: background .25s, border-color .25s; }
+    .play i::after { content: ''; position: absolute; top: 50%; left: 54%; width: 30%; height: 36%; transform: translate(-50%, -50%); background: #fff; -webkit-clip-path: polygon(0 0, 100% 50%, 0 100%); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .play:hover i, .play:focus-visible i { background: #002F6C; border-color: #F2A900; } .play:focus { outline: none; }
+    .end { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; } .end > * { margin: 8px 12px; } .end button { padding: 14px 10px; border: 0; background: none; color: #fff; font: 600 15px/1.4 'Open Sans', system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; } .end button:hover { color: #F2A900; } .end :focus-visible { outline: 2px solid #F2A900; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    main { max-width: 1080px; margin: 0 auto; padding: clamp(28px, 5vw, 64px) clamp(20px, 5vw, 40px) 40px; }
+    h1 { margin: 0; font: 300 clamp(38px, 6vw, 68px)/1.05 'Crimson Pro', Georgia, serif; letter-spacing: -.02em; color: #002F6C; }
+    .lead { max-width: 34em; margin: 18px 0 0; font: 300 clamp(20px, 2.4vw, 26px)/1.4 'Crimson Pro', Georgia, serif; color: #002F6C; } .lead em { font-weight: 300; }
+    .ways { display: flex; flex-wrap: wrap; align-items: center; margin: 26px -10px 0; } .ways > * { margin: 6px 10px; }
+    a { color: #0033A0; text-underline-offset: 3px; }
+    .go { display: inline-block; padding: 14px 26px; border-radius: 2px; background: #F2A900; color: #0C2340; font-weight: 700; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; } .go:hover, .go:focus-visible { background: #ffbd22; }
+    .words { margin-top: 34px; border-top: 1px solid #d5dae3; padding-top: 18px; } summary { cursor: pointer; color: #0033A0; font-weight: 600; } details + details { margin-top: 12px; } details p { max-width: 46em; margin: 12px 0 0; }
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: clamp(36px, 6vw, 72px); padding-top: 28px; border-top: 1px solid #d5dae3; }
+    footer img { display: block; width: 300px; max-width: 78vw; height: auto; margin: 6px 40px 18px 0; }
+    footer p { flex: 1 1 420px; margin: 0 0 18px; font-size: 13px; line-height: 1.7; color: #566173; }
+  </style>
+</head>
+<body>
+  <div class="stage"><div class="screen">
+    <video id="film" preload="metadata" playsinline poster="../poster.jpg" controls>
+      <track kind="captions" src="../captions-en.vtt" srclang="en" label="English">
+      <track kind="subtitles" src="../captions-zh.vtt" srclang="zh" label="中文">
+      <a href="../a-year-in-one-day-1080p.mp4">Download the film</a>
+    </video>
+    <button class="play" id="play" type="button" aria-label="Play the film, 2 minutes 4 seconds, with music and a narrator" hidden><i></i></button>
+    <div class="end" id="end" hidden><a class="go" href="../../">Walk in</a><button type="button" id="again">Watch again</button></div>
+  </div></div>
+  <main>
+    <h1>A Year in One Day</h1>
+    <p class="lead">Four seasons, sun, storm and snow, and the life of the Emory virtual campus, in two minutes. <em>A gift from the Department of Environmental Sciences.</em></p>
+    <div class="ways"><a class="go" href="../../">Walk in</a><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-2k-best.mp4">Download in 2K (330 MB)</a><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-720p.mp4">Small copy (44 MB)</a></div>
+    <div class="words">
+      <details><summary>What is said</summary>
+        <p>It begins with a drop of dew, and a whole campus inside it. This is Emory University, in Atlanta. Nothing you see was filmed. Everything was built.</p>
+        <p>A plane flew over with a laser, and measured the campus point by point. Where it found a tree, there is a tree. Up to four hundred and forty people live their day here. Ride with them. Play. Run.</p>
+        <p>Choose the hour, the season, the weather. Even the stars stand where they stand over Atlanta.</p>
+        <p>And this is what it is made of. Nearly twenty million laser measurements. A hundred and ten thousand trees. More than five thousand buildings. Thirty-three miles of footpaths. Six hundred sixty million polygons. A hundred thousand lines of code. And all of it opens in a browser, even on a phone.</p>
+        <p>It is for everyone who would like to come, and cannot. A student on the other side of the world can walk here tonight.</p>
+        <p>One day, a world like this can show us the flood before the rain, and the shade before the tree is planted. One campus today. Tomorrow, any place on Earth.</p>
+        <p>Come any time. The campus is always open.</p>
+      </details>
+      <details><summary>What can be seen, in words</summary>
+        <p>Spring. Black; then a golden disc, the first sun, soft behind the grass. A drop of dew hangs from the tip of a blade, and in it the campus stands upside down. The drop falls, and behind it lies the Quadrangle in the first light. A dogwood flower beside Glenn Memorial; we rise out of the tree, and the steeple stands in the morning mist. Title: Emory Virtual Campus, A Year in One Day. Tulips at the main gate. A student with a golden bag walks through columns of light. Yoga on the lawn; a class in the sun.</p>
+        <p>Summer. The campus from the air, with the shadows of clouds racing over red roofs. Somebody rides a bicycle out of the shade into the light. A golden disc crosses the Quadrangle into a raised hand. A ball flies low over the grass. A fountain against the evening sun. Three runners pass us on both sides.</p>
+        <p>Storm. On a bright morning the visitor draws the sun along a dial and taps on the storm, and the sky obeys. The first drop on dry brick. From straight above a stream of dark umbrellas, and one of gold that goes against it. The campus shuttle in the rain. Lightning behind the steeple of Glenn Memorial.</p>
+        <p>Autumn. A puddle, and in it Candler Library in the last sun, upside down. A red leaf comes to rest on the water, and we look up to the library itself. Then, in one long movement to the right, Convocation Hall, Cannon Chapel, Glenn Memorial, the Haygood-Hopkins Gate, the Mathematics and Science Center and Goizueta Business School, and with them what the campus is made of: 19,800,151 laser measurements, 110,861 trees, 5,229 buildings, 33 miles of footpaths, 660 million polygons, 99,964 lines of code. A coffee cart; couples dancing salsa. We rise from the grass of the Quadrangle until the whole campus lies in the last sun.</p>
+        <p>Winter. The last leaf falls; in its place falls a flake of snow, and a lamp goes on. Blue hour on the Quadrangle, one lamp after the other. The student comes home under a golden umbrella, past the warm windows of the library, and looks up into the snow.</p>
+        <p>Night. The golden umbrella from straight above. It closes, she looks up at us; we rise, the ground bends, and the campus becomes a small planet under the stars, on which the four seasons lie side by side. It becomes the O of the word EMORY. “A gift from the Department of Environmental Sciences. Developed by Xiao Huang, Assistant Professor.”</p>
+      </details>
+    </div>
+    <footer>
+      <img src="../../assets/ui/logo-ink.png" alt="Emory University, Department of Environmental Sciences, Emory College of Arts and Sciences">
+      <p>Developed by Xiao Huang, Assistant Professor. The film was rendered picture by picture from the virtual campus, with finer light, grass, leaves and snow than a browser draws while one walks. Narration: synthetic voice. Music: “The Climb” by <a href="https://www.scottbuckley.com.au">Scott Buckley</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shortened for this film. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Laser survey: U.S. Geological Survey, 3D Elevation Program. All other credits: on the campus page, under “Credits”.</p>
+    </footer>
+  </main>
+  <script>
+    // One large button over the first picture; from the first second on the browser's own controls; after the last picture the way in.
+    // Safari plays the list of pieces itself, everybody else through hls.js. If neither works there is one small file.
+    (function () {
+      var film = document.getElementById('film'), play = document.getElementById('play'), end = document.getElementById('end'), LIST = 'v1/film.m3u8', PLAIN = 'v1/film-js.m3u8', SMALL = '../a-year-in-one-day-1080p.mp4', hls = null, tries = 0, wanted = false, better = false;
+      if (!film.play) return; film.removeAttribute('controls'); play.hidden = false; if (/^zh/i.test(navigator.language || '')) try { film.textTracks[1].mode = 'showing'; } catch (e) {}
+      function go() { var p = film.play(); if (p && p.catch) p.catch(function () {}); }
+      function drop() { if (hls) { hls.destroy(); hls = window.__hls = null; } }
+      function small() { var at = film.currentTime || 0; drop(); if (film.getAttribute('src') === SMALL) return; film.src = SMALL; if (at) film.addEventListener('loadedmetadata', function once() { film.removeEventListener('loadedmetadata', once); try { film.currentTime = at; } catch (e) {} }); if (wanted) go(); }
+      // What this connection carried so far, in bits a second: the first picture and the player are large enough to tell.
+      function speed() { var most = 0; try { performance.getEntriesByType('resource').forEach(function (r) { if (r.transferSize > 60000) most = Math.max(most, r.transferSize * 8000 / Math.max(r.responseEnd - r.responseStart, 2)); }); } catch (e) {} return most ? Math.max(8e5, Math.min(most * 1.3, 4e7)) : 1.2e7; }
+      // The smallest size that fills the screen of the film.
+      function top(h) { var w = film.clientWidth * (window.devicePixelRatio || 1), n = 0, last = h.levels.length - 1; while (n < last && h.levels[n].width < w - 1) n++; return n; }
+      function pieces(bits) {
+        var H = window.Hls; if (!H || !H.isSupported()) return small();
+        if (navigator.connection && navigator.connection.saveData) { bits = Math.min(bits, 1.5e6); better = true; }
+        var h = hls = window.__hls = new H({ autoStartLoad: false, capLevelToPlayerSize: true, testBandwidth: false, abrEwmaDefaultEstimate: bits, abrEwmaDefaultEstimateMax: 4e7, maxBufferLength: wanted ? 40 : 8, maxMaxBufferLength: 60, backBufferLength: 90 });
+        h.on(H.Events.MANIFEST_PARSED, function () { var n = top(h); while (n > 0 && h.levels[n].maxBitrate > bits) n--; h.startLevel = n; h.startLoad(); });
+        // Before the film is started: if the first piece came much faster than thought, begin again with sharper ones.
+        h.on(H.Events.FRAG_BUFFERED, function (e, d) { var now = h.bandwidthEstimate * .9, n = top(h), was = d.frag ? d.frag.level : n; if (wanted || better || !(now > 0)) return; while (n > was && h.levels[n].maxBitrate > now) n--; if (n <= was) return; better = true; setTimeout(function () { if (wanted || hls !== h) return; drop(); pieces(now); }, 0); });
+        h.on(H.Events.ERROR, function (e, d) { if (!d.fatal || hls !== h) return; if (tries++ > 4) return small(); if (d.type === H.ErrorTypes.NETWORK_ERROR && d.details !== 'manifestLoadError' && d.details !== 'manifestParsingError') setTimeout(function () { if (hls === h) h.startLoad(); }, 400 * tries); else if (d.type === H.ErrorTypes.MEDIA_ERROR) h.recoverMediaError(); else small(); });
+        h.loadSource(PLAIN); h.attachMedia(film);
+      }
+      if (/Apple/.test(navigator.vendor || '') && film.canPlayType('application/vnd.apple.mpegurl')) { film.src = LIST; film.addEventListener('error', small); }
+      else { var s = document.createElement('script'); s.src = 'hls.light.min.js'; s.onload = function () { pieces(speed()); }; s.onerror = small; document.head.appendChild(s); }
+      function begun() { play.hidden = end.hidden = true; film.setAttribute('controls', ''); }
+      function start() { wanted = true; begun(); if (hls) { hls.config.maxBufferLength = 40; setTimeout(function () { if (hls && film.readyState < 3 && !film.currentTime) { drop(); pieces(1e6); go(); } }, 4500); } go(); film.focus(); }
+      play.onclick = start; film.addEventListener('play', begun);
+      film.addEventListener('ended', function () { try { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); else if (film.webkitDisplayingFullscreen) film.webkitExitFullscreen(); } catch (e) {} film.removeAttribute('controls'); end.hidden = false; });
+      document.getElementById('again').onclick = function () { film.currentTime = 0; start(); };
+    })();
+  </script>
+</body>
+</html>
