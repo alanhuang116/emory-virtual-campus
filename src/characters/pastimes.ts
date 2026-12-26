@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Spot3 } from '../play/contracts.ts';
 import type { Clip, Gender } from './data.ts';
-import { Doing, mod, TAU, way, wrap, type Act, type DoingsHost, type Place, type Plan } from './doings.ts';
+import { Doing, mod, TAU, clamp, way, wrap, type Act, type DoingsHost, type Place, type Plan } from './doings.ts';
 import type { Agent, Wear } from './npc.ts';
 import { heightOn, planeAt, type Plane } from './things.ts';
 
@@ -204,23 +204,32 @@ class Cafe extends Doing {
   private row(): Act[] { return this.acts.filter((q) => !q.role); }
   protected act(q: Act, dt: number): void {
     if (q.role === 1) { const g = this.row()[0], busy = g !== undefined && !g.step; this.stand(q, dt, busy ? this.eyes(g.a, this.mid) : null, busy ? ['talk3', 'nod', 'idle', 'listen', 'talk'] : ['idle', 'wait', 'look', 'folded'], busy ? 5 : 9); return; }
+    if (q.role === 3) { if (Math.hypot(q.x - q.a.x, q.z - q.a.z) < 0.9 || (q.late -= dt) < 0) this.on(q); else this.go(q, dt, q.x, q.z, 1.3); return; }
     if (q.step === 1) { if (!this.go(q, dt, q.x, q.z, 1.2, 0.14)) return; q.step = 0; q.next = 0.3; }
     if (q.role === 2) { q.late -= dt; if (q.late < 0) { this.off(q); return; } this.stand(q, dt, this.friend(q), q.a.b.name === 'drink' ? ['drink', 'sip'] : ['drink'], 9); return; }
     const l = this.row(), i = l.indexOf(q), [x, z] = this.at(...this.line[Math.min(i, 3)]); if (Math.hypot(x - q.x, z - q.z) > 0.2 && (q.own.y -= dt) < 0) { q.x = x; q.z = z; q.step = 1; return; }   // the line moves up, one after the other
     if (i > 0) { q.own.y = 0.4 + this.rnd() * 0.7; const [cx, cz] = this.at(0, -1.3); q.own.x = cx; q.own.z = cz; this.stand(q, dt, { x: cx, y: q.a.y + 1.4, z: cz }, ['idle', 'wait', 'text', 'idle', 'folded', 'look'], 10); return; }
     const s = this.acts.find((p) => p.role === 1); this.stand(q, dt, s ? this.eyes(s.a, q.own) : null, ['talk', 'idle', 'nod', 'listen'], 5); if ((q.late -= dt) > 0) return; this.h.cups?.give(q.a);
-    const free = this.aside.filter(([ax, az]) => { const [X, Z] = this.at(ax, az); return !this.acts.some((p) => p.role === 2 && Math.hypot(p.x - X, p.z - Z) < 0.5); }); if (!free.length || this.rnd() < 0.4) { this.off(q); return; } [q.x, q.z] = this.at(...free[0]); q.role = 2; q.step = 1; q.late = 20 + this.rnd() * 55; q.look = null;
+    let best = 0.45; if (this.rnd() > 0.4) for (const [ax, az] of this.aside) { const [X, Z] = this.at(ax, az), g = this.gap(q.a, X, Z); if (g > best) { best = g; q.x = X; q.z = Z; } } if (best === 0.45) { this.off(q); return; } q.role = 2; q.step = 1; q.late = 20 + this.rnd() * 55; q.look = null;
   }
   /** With whom they drink. */
   private friend(q: Act): Spot3 | null { const p = this.acts.filter((o) => o.role === 2 && o !== q && !o.step)[0]; return p ? this.eyes(p.a, q.own) : null; }
-  /** On they go. */
-  private off(q: Act): void { this.acts.splice(this.acts.indexOf(q), 1); q.a.tour = null; q.a.goal = 0; this.h.sim.setOff(q.a); }
+  /** On they go, but first out of here, where most room is left between the others: whoever turned round at the counter would walk into those who wait. */
+  private off(q: Act): void {
+    let best = 0.4; for (let i = 0; i < 15; i++) { const w = (i / 7 - 1) * 2.2, [X, Z] = this.at(Math.sin(w) * 3.9, Math.cos(w) * 3.9), g = Math.min(1, this.gap(q.a, X, Z)); if (g > best) { best = g; q.x = X; q.z = Z; } } if (best === 0.4) { this.on(q); return; } q.role = 3; q.step = 2; q.late = 6; q.look = null;
+  }
+  private on(q: Act): void { this.acts.splice(this.acts.indexOf(q), 1); q.a.tour = null; q.a.goal = 0; this.h.sim.setOff(q.a); }
+  /** Metres left between the others, or the cart, and somebody who walks straight to X, Z; 0: something stands there. */
+  private gap(a: Agent, X: number, Z: number): number {
+    if (!this.way(a, X, Z)) return 0; const dx = X - a.x, dz = Z - a.z, l2 = dx * dx + dz * dz || 1; let m = 9; const by = (x: number, z: number, more: number): void => { const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1); m = Math.min(m, Math.hypot(a.x + dx * t - x, a.z + dz * t - z) - more); };
+    for (const p of this.acts) if (p.a !== a && p.role !== 3) { by(p.x, p.z, 0); by(p.a.x, p.a.z, 0); } for (const x of [-0.6, 0, 0.6]) by(...this.at(x, -1.35), 0.35); return m;
+  }
   override frame(dt: number): void {
     const w = this.row(), first = w.length && !w[0].step ? w[0] : null; for (const q of this.acts) q.look = q.step ? null : q.role === 2 ? (q.a.b.name === 'sip' ? null : this.friend(q)) : q.role === 1 ? first && this.mid : q === first ? q.own : null;   // whoever sells and whoever buys look at each other
     const two = this.acts.filter((q) => q === first || (first && q.role === 1)), drink = this.acts.filter((q) => q.role === 2 && !q.step && q.a.b.name === 'drink'); for (const l of [two, drink]) if (l.length > 1 && l.every((q) => q.a.talking <= 0) && this.rnd() < dt * 0.8) this.pick(l).a.talking = 1 + this.rnd() * 2.5;   // a few words
     if ((this.wait -= dt) > 0) return; this.wait = 1.5; if (w.length >= this.line.length || this.acts.length >= Math.min(this.many, this.plan.most ?? 9)) return;   // does somebody come by who would like a coffee?
     const s = this.h.sim, l = this.near, [X, Z] = this.at(...this.line[w.length]), { plan: p } = this, fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); l.length = 0;
-    s.within(p.x, p.z, 15, (a) => { if (a.mode === 'walk' && !a.group && !a.runner && !a.late && !a.hurry && !a.chair && !a.part && !a.tour && !a.held && !a.gone && a.shade === 1 && a.over === null && (a.x - p.x) * fx + (a.z - p.z) * fz > -0.4 && !this.h.cups?.has(a) && this.way(a, X, Z)) l.push(a); });
+    s.within(p.x, p.z, 15, (a) => { if (a.mode === 'walk' && !a.group && !a.runner && !a.late && !a.hurry && !a.chair && !a.part && !a.tour && !a.held && !a.gone && a.shade === 1 && a.over === null && (a.x - p.x) * fx + (a.z - p.z) * fz > -0.4 && !this.h.cups?.has(a) && this.gap(a, X, Z) > 0.5) l.push(a); });
     if (!l.length) return; const q = this.join(this.pick(l), X, Z, 0); q.step = 1; q.late = 7 + this.rnd() * 9; q.a.goal = 1e6; this.wait = 7 + this.rnd() * 14;
   }
   /** Can they walk straight there? */

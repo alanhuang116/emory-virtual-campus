@@ -54,10 +54,12 @@ export const closes = (): boolean => touch() || (navigator.maxTouchPoints > 1 &&
 const light = (): boolean => device.light ?? (touch() || (!!device.speed && !(device.speed.gpu <= 12)));
 /** Pixels that a strong graphics card draws for a point of an ordinary screen, where there is nothing above `ultra` to give it: paving, window bars and leaves stay clear while one runs. A GeForce RTX 3060 is some four to seven times slower than the machine of the table. */
 const finer = (gpu: number): number => (light() ? 1 : gpu <= 4 ? 2 : gpu <= 8 ? 1.5 : 1);
+/** People are what keeps the processor busiest: a slow one has fewer of them to look after, and the picture stays as fine as it is. 1: as many as the table says. */
+const crowded = (cpu: number): number => (cpu > 2.4 ? Math.max(0.45, 2.4 / cpu) : 1);
 /** What a quality is on this device. Every pixel shown costs something, however few are drawn: a slow device shows fewer of them. */
 export function quality(t: QualityTier): QualitySettings {
   const l = light(), q: QualitySettings = { ...QUALITY[t], ...(l ? LIGHT[t] : null), ...(sparing(t) ? SPARING : null), light: l }, slower = device.speed?.gpu ?? NaN; if (slower > 50) q.pixels = Math.max(Math.min(q.pixels, 1.1e6), (q.pixels * 50) / slower);
-  q.minDpr = t === 'ultra' ? finer(slower) : 0; return q;
+  q.crowd = { ...q.crowd, total: Math.round(q.crowd.total * crowded(device.speed?.cpu ?? NaN)) }; q.minDpr = t === 'ultra' ? finer(slower) : 0; return q;
 }
 export const isTier = (t: string): t is QualityTier => t in QUALITY;
 
