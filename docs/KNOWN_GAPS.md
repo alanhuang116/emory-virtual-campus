@@ -112,7 +112,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 
 * All people, their names and what they say about themselves. No real person is shown.
 * What people do together out of doors: who plays, dances, practises or stands at a table, where exactly and at what hour. That such things happen on the Quad, on the fields and before the Student Center is known (sources in `docs/GAMEPLAY.md`, section 5); there is no timetable behind it.
-* The two shuttle lines. They drive real streets and stop at bus stops of the map, but they are not the lines or the timetable of Emory's shuttle.
+* The two shuttle lines. They drive real streets and stop at bus stops of the map, but they are not the lines or the timetable of Emory's shuttle. How many people sit in them follows the hour, not a count.
 * The weather you choose, and how full the campus is. The rhythm of the day follows class hours in general, not a timetable.
 
 ## Missing
@@ -121,6 +121,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * Beyond the detailed area (about 1.4 by 1.4 km around the Quad) there is only scenery: ground, trees and simple buildings. The Clairmont campus, Lullwater House and Oxford College are not included.
 * Building sites and changes after October 2025.
 * The openings through which Peavine Creek passes under Oxford Road and North Decatur Road: the creek bed ends there at closed walls. In the south, an upper link between an apartment house and its parking deck, which the lidar shows but no photograph we found.
+* At the stops nobody but the visitor gets on or off the shuttles. In the simplest two of the five picture qualities the cars drive without anybody inside.
 * Many animals that live in and around Atlanta: chipmunks, doves, woodpeckers, hummingbirds, turtles and others. Birds and squirrels do not keep to known nests or feeding places, and now and then one of them brushes a wall or a post.
 * 14 places beside and behind buildings can be entered by a jump or a step down and have no way out on foot; the game offers "Go back up" there. The largest are a court of Emory University Hospital below a flat roof (about 220 m²) and the sunken strip between the Psychology building and the Atwood Chemistry Center (about 90 m²); 10 of them are smaller than 20 m².
 * What carries a visitor is compared with what is drawn, every 12 cm wherever a visitor gets to (`tools/ground/floors.mjs`). On about 240 of 1.66 million square metres the shoes are still more than 3 cm in the floor or above it: the tops of parapets and balustrades, parts of the curved stair at the Oxford Road Building, small sloping slabs at the Business School, Thomas Hall and in the hospital lane (5 to 13 cm), a strip of lawn (up to 9 cm) and edges in the Peavine deck. In the court of Emory Clinic Building A, which is reached only by a fall of 3.6 m, no floor is drawn. Two parked cars can be stepped into.

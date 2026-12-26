@@ -66,7 +66,7 @@ The same tool leads the students past the low walls, hedges, posts and benches b
 
 * **Bicycle**: steering that leans, coasting, brakes, hop, bell; people step aside; slower on grass, stairs are refused. 4 m/s easy, 8.5 m/s flat out, hills are felt. Leave it anywhere, it stays there; it returns to its rack when far away.
 * **Frisbee on the Quad**: two or three students throw a disc. Stand near and the prompt offers *Join in*: turn to the disc and press `E` when it arrives, hold to aim and let go to throw. The disc really flies (lift, drag, wind).
-* **Shuttle**: wait at a stop (skippable), get in, look out of the window while it drives a real street, get off at the next or a later stop. Unbranded white and blue.
+* **Shuttle**: wait at a stop (skippable), get in, look out of the window while it drives a real street, get off at the next or a later stop. Unbranded white and blue. Somebody drives it, others sit in it already, as many as at that hour in any other shuttle; the seat with the best view and those before it stay free.
 * **Gestures** (`Q`): wave, cheer, clap, point, sit on the grass, selfie. People nearby answer.
 
 ## 5. People
@@ -87,6 +87,13 @@ on the soccer field, dancers who rehearse beside a loudspeaker, couples who danc
   ([Wonderful Wednesday](https://lead.emory.edu/programs-and-events/traditions.html)). Which group is there at which hour is invented; none has a name and none is announced (section 3).
 * *What it costs.* They come on top of the crowd, up to three for every ten of it; the movements are 1.1 MB in six files, fetched one after the other once the visitor looks round.
 
+**On the streets** (`src/world/props/traffic.ts`, `crossings.ts`, `src/play/riders.ts`). Cars, pickups and shuttles on the real lanes, more by day and few at night.
+
+* *They let people cross.* Wherever a footway or painted stripes lead over a lane, both sides ask the same list: whoever drives sees who is on the road or about to step on it and stands 1.9 m before the stripes; whoever walks sees who is coming, waits at the kerb for those who cannot stop any more and for the
+  lights, and looks at the driver before they go. Nobody stops on the stripes, and nobody brakes harder than he has to. The visitor counts like everybody else, on foot and on a bicycle, and the shuttle he rides in keeps the same rules.
+* *Somebody is inside.* A driver at every wheel, both hands on it, who looks where he turns, now and then into a mirror, and at the one he waits for. In the shuttles passengers look out, read their phones or talk to whom they are with; more of them when classes change. They are people of the crowd on seats that move:
+  they get in while the vehicle is too far away to look through its panes and leave it when it is that far away again. Nobody gets on or off while the visitor looks on.
+
 ## 6. Life
 
 Grey squirrels on the lawns that sit up, run in bursts and climb the nearest trunk when you come close; robins and crows that peck and take off; pigeons at the plaza; a hawk high over the Quad on clear days; butterflies and bees at
@@ -98,7 +105,7 @@ flower beds in summer; fireflies in June; crickets and tree frogs at night. All 
 |---|---|---|
 | Contracts, wiring in `src/game.ts` | `src/play/contracts.ts`, `src/play/boot.ts` | main |
 | Talk, directions, markers, sights, photo captions, saving | `src/play/play.ts`, `talk.ts`, `directions.ts`, `photos.ts`, `interact.ts`, `save.ts` | gameplay |
-| Bicycle, frisbee, shuttle, gestures and feel of the player | `src/play/bike.ts`, `frisbee.ts`, `shuttle.ts`, `src/player/*` | activities |
+| Bicycle, frisbee, shuttle, gestures and feel of the player | `src/play/bike.ts`, `frisbee.ts`, `shuttle.ts`, `riders.ts`, `src/player/*` | activities |
 | Squirrels, birds, insects | `src/world/life*.ts` | wildlife |
 | Everything on the screen, sounds | `src/ui/*`, `src/audio/*` | interface |
 | `Stage`, `Actor`, `AvatarMoves`, reactions | `src/characters/*` | characters |

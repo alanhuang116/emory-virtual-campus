@@ -83,6 +83,12 @@ export class Crew {
 const MOST: Record<QualityTier, readonly [number, number, number, number, number]> = { mini: [5, 4, 22, 0, 0], low: [9, 6, 34, 0, 0], medium: [20, 10, 52, 15, 3], high: [34, 14, 74, 21, 5], ultra: [54, 18, 100, 29, 8] };
 /** How full a shuttle is, 0 … 1: with the hour, more when classes change, and never two alike. */
 export const crowded = (busy: number, hour: number, rnd: () => number): number => Math.min(1, busy * (0.3 + 0.6 * rnd()) + 0.45 * rush(hour));
+/** Passengers of a full shuttle. */
+export const places = (tier: QualityTier): number => MOST[tier][1];
+/** Whom a vehicle stands for: the one who walks nearest to this place before its bumper. */
+export function whom(crowd: Casting, x: number, z: number, p: GameContext['player']): { x: number; y: number; z: number } | null {
+  let found: Agent | null = null, best = 64; crowd.sim.within(x, z, 8, (a, d) => { if (d < best && a.speed > 0.05) { best = d; found = a; } }); return (p.position.x - x) ** 2 + (p.position.z - z) ** 2 < best && p.mode !== 'sit' ? p.position : found;
+}
 interface Load { crew: Crew; bus: boolean; stay: number; /** Who is still to come, the driver first (seat −1); seconds until the next try when nobody was free. */ todo: [number, number][]; rest: number; look: number }
 
 /**
@@ -90,7 +96,7 @@ interface Load { crew: Crew; bus: boolean; stay: number; /** Who is still to com
  * and leave it when it is that far away again, so nobody is seen to come or go.
  */
 export class RidersSystem implements GameSystem {
-  readonly name = 'riders'; /** How many there are, and in how many vehicles. */ readonly stats = { people: 0, vehicles: 0, ms: 0 }; private loads = new Map<Car, Load>(); private ctx!: GameContext; private no = 0; private cars = 0; private found: Agent | null = null; private best = 0; private hx = 0; private hz = 0;
+  readonly name = 'riders'; /** How many there are, and in how many vehicles. */ readonly stats = { people: 0, vehicles: 0, ms: 0 }; private loads = new Map<Car, Load>(); private ctx!: GameContext; private no = 0; private cars = 0;
   constructor(private traffic: Traffic, private crowd: Casting) {}
   async init(ctx: GameContext): Promise<void> { this.ctx = ctx; }
   setQuality(_q: QualitySettings): void { for (const [c, l] of this.loads) this.end(c, l); }
@@ -105,13 +111,8 @@ export class RidersSystem implements GameSystem {
       const bus = c.k.name === 'bus', far = bus ? M[2] : M[3]; if (!far && !this.loads.size) continue; const d = c.on && c.y > -900 ? Math.hypot(c.x - cam.x, c.z - cam.z) : 1e9, l = this.loads.get(c); if (!l) { if (d < far) this.begin(c, bus); continue; }
       if (d > far * 1.2 + 6 || c.stay !== l.stay) { this.end(c, l); continue; } const w = l.crew; w.place(D, c.slot * 16, -c.steer * 15, c.steer);
       l.rest -= dt; while (make > 0 && l.rest <= 0 && l.todo.length) { const [k, m] = l.todo[0]; make--; if (k === -1 ? w.drive(bus) : k < 0 ? w.beside() : w.sit(k, m)) l.todo.shift(); else l.rest = 0.6; } c.crew = Math.max(1, w.list.length); people += c.crew; w.live(dt);
-      if ((l.look -= dt) < 0) { l.look = 0.35; w.heed(d < 45 && c.why === 'people' && c.v < 6 ? this.front(c) : null); }
+      if ((l.look -= dt) < 0) { l.look = 0.35; const k = c.k.len / 2 + 3; w.heed(d < 45 && c.why === 'people' && c.v < 6 ? whom(this.crowd, c.x + c.fx * k, c.z + c.fz * k, this.ctx.player) : null); }
     }
     for (const [c, l] of this.loads) if (!T.list.includes(c)) this.end(c, l); this.stats.people = people; this.stats.vehicles = this.loads.size; this.stats.ms += (performance.now() - t0 - this.stats.ms) * 0.05;
   }
-  /** The one before the bumper: whom it stands for. */
-  private front(c: Car): { x: number; y: number; z: number } | null {
-    const k = c.k.len / 2 + 3, p = this.ctx.player; this.hx = c.x + c.fx * k; this.hz = c.z + c.fz * k; this.found = null; this.best = 64; this.crowd.sim.within(this.hx, this.hz, 8, this.nearer); const d = (p.position.x - this.hx) ** 2 + (p.position.z - this.hz) ** 2; return d < this.best && p.mode !== 'sit' ? p.position : this.found;
-  }
-  private nearer = (a: Agent, d2: number): void => { if (d2 < this.best && a.speed > 0.05) { this.best = d2; this.found = a; } };
 }

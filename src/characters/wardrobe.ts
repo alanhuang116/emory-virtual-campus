@@ -150,8 +150,8 @@ export class Wardrobe {
     if (a.bag && a.far < 90 && a.mode !== 'sit' && a.mode !== 'lawn' && !a.chair && (a.bag === 'backpack' ? S.pack : S.kit)) { const b = s.parts[a.bag]; if (b) l.push(b[Math.min(i, b.length - 1)].opaque, a.row, a.bag === 'backpack' ? LAYERS[0] : LAYERS[1], gone); }
     const p = this.sim.prop(a); if (p && S.kit) { const k = S.kit.parts[a.gender === 'm' ? KIT_M[p] : KIT_F[p]]; if (k) l.push(k[lod].opaque, a.row, LAYERS[1], gone); }
   }
-  /** 0 … 1: how much of somebody is missing, because they come or go, or because they stand right at the lens and would fill the picture. */
-  private gone(a: Agent, eye: THREE.Vector3): number { if (a.far > 3) return 1 - a.shade; const top = a.y + (a.mode === 'sit' || a.chair ? 1.35 : a.mode === 'lawn' ? 0.8 : 1.75) * a.scale; return Math.max(1 - a.shade, melt(Math.hypot(a.x - eye.x, a.z - eye.z, Math.max(0, eye.y - top, a.y - eye.y)))); }
+  /** 0 … 1: how much of somebody is missing, because they come or go, or because they stand right at the lens and would fill the picture; those on the seats around the visitor only when he would look out of their heads. */
+  private gone(a: Agent, eye: THREE.Vector3): number { if (a.far > 3) return 1 - a.shade; const top = a.y + (a.mode === 'sit' || a.chair ? 1.35 : a.mode === 'lawn' ? 0.8 : 1.75) * a.scale; return Math.max(1 - a.shade, melt(Math.hypot(a.x - eye.x, a.z - eye.z, Math.max(0, eye.y - top, a.y - eye.y)) + (a.carried ? 0.42 : 0))); }
   private fill(c: THREE.Camera): void {
     if (this.drawnCam === c && (this.drawnFrame === this.frame || this.keeps(c, 0))) return; this.drawnFrame = this.frame; this.drawnCam = c; this.look(c); const one = this.lib.style.merged, A = this.main, B = this.near ?? A, eye = this.lens.setFromMatrixPosition(c.matrixWorld), far = Math.min(420, 0.56 * this.ctx.renderer.domElement.height); let n = 0; for (const s of this.stores) { s.colour.reset(); s.cards.reset(); }
     for (const a of this.sim.here) {   // always in the same order

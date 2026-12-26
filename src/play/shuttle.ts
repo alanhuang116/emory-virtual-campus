@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import type { GameContext, GameSystem, PlayerState } from '../core/types.ts';
 import type { Shot, Subject } from '../player/camera.ts';
-import { BUS, Coach, frame, MID, readRoutes, type Halt } from '../player/coach.ts';
+import { BUS, Coach, frame, HALF, MID, readRoutes, type Halt } from '../player/coach.ts';
 import { Driver, type Car, type Outlook } from '../player/driver.ts';
 import type { Input } from '../player/input.ts';
 import { clamp, damp, HEIGHT, RADIUS, smooth, TICK, wrap } from '../player/motor.ts';
 import type { AvatarLike, Hull, Mount, PlayerSystem } from '../player/player.ts';
 import { G } from '../render/globals.ts';
 import type { Text } from '../ui/host.ts';
-import type { Actor, Marker, Play, PropSpots, Shuttle, Stage, Usable } from './contracts.ts';
+import type { Crossings, Over } from '../world/props/crossings.ts';
+import type { Marker, Play, PropSpots, Shuttle, Usable } from './contracts.ts';
 import type { InteractSystem } from './interact.ts';
 import type { Pastime } from './play.ts';
+import { Crew, crowded, places, seating, SHUTTLE, whom, type Casting, type Place } from './riders.ts';
 
 const T = (en: string, zh: string): Text => ({ en, zh }), DEG = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0);
 type Activity = NonNullable<ReturnType<Play['activity']>>;
@@ -31,12 +33,12 @@ const SEATED: Shot = { dist: 0, up: STAND, eye: STAND, side: 0, lead: 0, fov: 0,
 interface Auto extends Car { y: number; wait: number; lane: number; go: boolean; k: { len: number; name?: string } }
 /** As the ear knows a car. */
 interface Passing { x: number; z: number; v: number; on: boolean; k: { name: string } }
-interface TrafficLike { readonly list: readonly Car[]; readonly lanes?: readonly { kind: number; rule: number; group: number }[] }
-type Vehicle = Shuttle & { driver?: { seat: THREE.Vector3; helm: THREE.Vector3; rim: number; lean: number }; setBrake?(on: boolean): void; /** −1 left, 1 right, 0 off. */ setTurn?(side: number): void };
+interface TrafficLike { readonly list: readonly Car[]; /** How busy the streets are now, 0 … 1. */ readonly busy?: number; /** Where people cross. */ readonly crossings?: Crossings; readonly lanes?: readonly { kind: number; rule: number; group: number }[] }
+type Vehicle = Shuttle & { cushions?: readonly Place[]; setBrake?(on: boolean): void; /** −1 left, 1 right, 0 off. */ setTurn?(side: number): void };
 export interface ShuttleDeps {
   player: PlayerSystem; interact: InteractSystem;
   props?: Partial<Pick<PropSpots, 'shuttle'>> & { setObstacles?(l: { x: number; z: number; r: number }[]): void; traffic?: TrafficLike };
-  /** `around`: people near a point, four numbers each: x, z, vx, vz. */ crowd?: Partial<Pick<Stage, 'cast'>> & { around?(x: number, y: number, z: number, r: number, out: Float32Array): number };
+  /** `around`: people near a point, four numbers each: x, z, vx, vz. */ crowd?: Partial<Casting> & { around?(x: number, y: number, z: number, r: number, out: Float32Array): number };
 }
 
 /** The visitor inside: on foot along the aisle, or on a seat. Everything in the vehicle's own frame, so that it does not matter how it drives meanwhile. */
@@ -68,7 +70,7 @@ export class ShuttleSystem implements GameSystem, Mount, Pastime {
   /** The stop where it halts next, the one he waits at, and whether he sits in it. */ private stop: Halt | null = null; private want: Halt | null = null; aboard = false; private leaving = false; private walking = false; private asked = false; private shut = false; private stood = 0; private rest = 0; private lone = 0; private open = false;
   readonly f = frame(); private acc = 0; private ran = false; private slow = 0; private list: { x: number; z: number; r: number }[] = []; private me = new Passenger(); private outside = false; private cut = false; private reach = 1; private kx = 0; private ky = 0; private own = false; private subject: Subject | null = null; private brake = false; private side = 0; private mix = 0;
   /** From the cabin's own frame to the world, back, and how the cabin stands against the horizon. */ private cab = new THREE.Matrix4(); private inv = new THREE.Matrix4(); private tilt = new THREE.Quaternion(); private q = new THREE.Quaternion(); private p = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private v = new THREE.Vector3(); private w = new THREE.Vector3(); private at = { x: 0, z: 0, tx: 0, tz: 0 }; private m = new THREE.Matrix4(); private planes = new THREE.Frustum(); private ball = new THREE.Sphere(new THREE.Vector3(), 6);
-  private riders: { who: Actor; seat: { x: number; y: number; z: number; heading: number }; from: THREE.Vector3; turn: number }[] = []; private helm = { x: 0, y: 0, z: 0, rim: 0.225, lean: 0.44, turn: 0 }; private taken = new Set<number>(); private windows: number[] = [];
+  /** The driver and the other passengers, those who are still missing, and where the cabin was when they were last told. */ private crew: Crew | null = null; private todo: [number, number][] = []; private rows = new Float64Array(12); private taken = new Set<number>(); private windows: number[] = []; /** The crossings on its line. */ private overs: Over[] = []; private oversOf: unknown = null; private oversAt: unknown = null;
   private marks: readonly Marker[] = []; private act: Activity | null = null; private texts = new Map<string, Activity>(); private readonly eyes: Outlook = { clock: () => G.uEmTime.value }; private foot = { x: 0, z: 0, vx: 0, vz: 0 }; private within = false; private readonly sound: Passing = { x: 0, z: 0, v: 0, on: false, k: { name: 'bus' } }; private sounds: Passing[] = [];
   private readonly exit: Usable = { x: 0, y: 0, z: 0, reach: 8, label: () => (!this.aboard || this.leaving ? null : this.phase === 'here' ? OFF : this.asked ? JUMP : ASK), use: () => this.press() };
   private readonly entry: Usable = { x: 0, y: 0, z: 0, reach: 2.7, weight: 0.12, label: () => (this.ready && !this.walking ? BOARD : null), use: () => this.walkUp() };
@@ -84,7 +86,11 @@ export class ShuttleSystem implements GameSystem, Mount, Pastime {
     const pos = ctx.player.position; for (const k of ['x', 'y', 'z'] as const) Object.defineProperty(this.here, k, { get: () => pos[k] }); interact.add(this.here, true);
     this.marks = halts.map((h, i) => ({ id: `stop:${i}`, kind: 'shuttle', at: { x: h.x, y: world.groundHeight(h.x, h.z) + 3, z: h.z }, name: T(`Shuttle stop, ${h.name.en}`, `校车站·${h.name.zh}`) }));
     const { eyes, foot } = this, traffic = props.traffic; if (crowd?.around) eyes.around = (x, y, z, r, out) => crowd.around!(x, y, z, r, out); eyes.visitor = () => { if (this.aboard) return null; const p = ctx.player; foot.x = p.position.x; foot.z = p.position.z; foot.vx = p.velocity.x; foot.vz = p.velocity.z; return foot; };
-    if (traffic) { eyes.cars = () => traffic.list; eyes.wave = (o) => { const a = o as Auto; if (this.seen(a.x, a.y, a.z, 3.4)) return false; a.on = false; a.y = -999; a.wait = 4; return true; }; if (traffic.lanes) eyes.yields = (o) => { const a = o as Auto, l = traffic.lanes![a.lane]; return !!l && !l.kind && !a.go && (l.rule === 1 || (l.rule === 2 && (G.uEmTime.value + l.group * 30) % 60 > 25)); }; } props.setObstacles?.(this.list);
+    if (traffic) { eyes.cars = () => traffic.list; eyes.wave = (o) => { const a = o as Auto; if (this.seen(a.x, a.y, a.z, 3.4)) return false; a.on = false; a.y = -999; a.wait = 4; return true; }; if (traffic.lanes) eyes.yields = (o) => { const a = o as Auto, l = traffic.lanes![a.lane]; return !!l && !l.kind && !a.go && (l.rule === 1 || (l.rule === 2 && (G.uEmTime.value + l.group * 30) % 60 > 25)); };
+      const X = traffic.crossings, cab = { x: 0, y: 0, z: 0 }; if (X) eyes.crossing = (c, room) => { // he lets people cross like everybody else on the street, and they see him come
+        const r = c.route, f = this.f, sx = Math.sin(f.yaw), sz = -Math.cos(f.yaw), l = BUS.base + 0.4; if (this.oversOf !== X.list[0] || this.oversAt !== r) { this.oversOf = X.list[0]; this.oversAt = r; this.overs = X.along(r.round, 2, null, r.step); }
+        cab.x = f.x + sx * l; cab.y = f.y + 1.9; cab.z = f.z + sz * l; return X.stand(this.overs, (s) => r.ahead(c.bumper, s), -7, c.v, BUS.half, 2 * HALF, room, cab, sx, sz);
+      }; } props.setObstacles?.(this.list);
     const f = player.motor.people; player.people = (p, r) => { const a = f?.(p, r) ?? false, b = this.apart(p, r); return a || b; }; player.rig.block = (o, d, max) => this.hits(o, d, max); // nobody walks through it, and nobody looks through its wall
     events.on('player:teleport', (e) => { if (this.own || this.phase === 'away') return; const s = this.stop ?? this.want; if (this.aboard) return; if (!s || Math.hypot(s.x - e.x, s.z - e.z) > 40) this.hide(); });
   }
@@ -118,15 +124,18 @@ export class ShuttleSystem implements GameSystem, Mount, Pastime {
   private stand(): void { this.phase = 'here'; this.stood = this.rest = this.lone = 0; this.shut = false; this.tell(); this.deps.interact.refresh(); }
   private depart(): void { this.phase = 'going'; this.stop = null; this.want = null; this.asked = false; this.driver!.halt = null; this.tell(); }
   private hide(): void {
-    if (this.phase === 'away') return; this.phase = 'away'; this.ran = false; this.stop = this.want = null; this.coach = null; this.driver = null; this.walking = this.leaving = this.asked = false; this.bus!.object.visible = false; for (const o of this.list) o.x = 1e9; for (const r of this.riders) { r.who.ride?.(null); r.who.release(); } this.riders.length = 0; this.taken.clear(); this.deps.interact.remove(this.entry); this.tell();
+    if (this.phase === 'away') return; this.phase = 'away'; this.ran = false; this.stop = this.want = null; this.coach = null; this.driver = null; this.walking = this.leaving = this.asked = false; this.bus!.object.visible = false; for (const o of this.list) o.x = 1e9; this.crew?.leave(); this.crew = null; this.todo.length = 0; this.taken.clear(); this.deps.interact.remove(this.entry); this.tell();
   }
-  /** A driver, and a few who were in it already. They keep off the visitor's way to a window. */
+  /** A driver, and those who were in it already: as many as sit in any other shuttle at this hour, at least three. The seat with the best view stays free, and so do those before it. */
   private board(): void {
-    const { crowd } = this.deps, b = this.bus!; if (!crowd?.cast || this.riders.length) return; const f = this.f, add = (id: string, role: 'staff' | 'student', from: THREE.Vector3, turn: number, helm: boolean): void => {
-      const seat = { x: 0, y: 0, z: 0, heading: 0 }, r = { who: null as unknown as Actor, seat, from, turn }; this.seatAt(r); let who: Actor; try { who = crowd.cast!({ id, role, x: f.x, z: f.z, heading: seat.heading, pose: 'sit', bag: false }); } catch { return; } if (!who.ride) { who.release(); return; } r.who = who; if (helm) this.wheel(); who.ride(seat, helm ? this.helm : undefined); this.riders.push(r); // without `ride` they would sit on the road
-    };
-    if (b.driver) { this.helm.rim = b.driver.rim; this.helm.lean = b.driver.lean; const s = b.driver.seat; add('shuttle-driver', 'staff', new THREE.Vector3(s.x, s.y, s.z + 0.08), 0, true); } // from the middle of the cushion forward, or the back comes out behind the seat
-    [[-0.83, 4.17], [-1.02, 1.53], [1.02, -0.28]].forEach(([x, z], i) => { let k = -1, d = 0.3; b.seats.forEach((s, j) => { const l = Math.hypot(s.eye.x - x, s.eye.z - z); if (l < d) { d = l; k = j; } }); if (k < 0) return; const s = b.seats[k], h = s.heading * DEG; this.taken.add(k); add(`shuttle-rider-${i + 1}`, 'student', new THREE.Vector3(s.eye.x + 0.1 * Math.sin(h), s.eye.y - CUSHION, s.eye.z - 0.1 * Math.cos(h)), s.heading, false); });
+    const { crowd, props } = this.deps, l = this.bus!.cushions; if (!crowd?.passenger || !crowd.sim || !l || this.crew) return; const cast = crowd as Casting, { rnd } = cast.sim, { env, quality } = this.ctx, [x, , z] = l[this.windows[0]], free = new Set<number>(); l.forEach((s, i) => { if (Math.abs(s[0] - x) < 0.6 && s[2] < z + 0.1 && s[2] > z - 1.8) free.add(i); });
+    this.crew = new Crew('shuttle', cast, l, SHUTTLE); this.todo = [[-1, -1], ...seating(l, Math.max(3, Math.round(places(quality.tier) * crowded(props?.traffic?.busy ?? 0.6, env.hour, rnd))), rnd, free)]; this.carry(0); this.fill();
+  }
+  /** Until everybody has got in, or nobody is left who could. */
+  private fill(): void { const c = this.crew, t = this.todo; while (c && t.length) { const [k, mate] = t[0]; if (k < 0 ? !c.drive(true) : !c.sit(k, mate)) return; if (k >= 0) this.taken.add(k); t.shift(); } }
+  /** They go where the vehicle goes. After the crowd has been updated, like all who sit on something that moves. */
+  private carry(dt: number): void {
+    const c = this.crew, e = this.cabin?.matrixWorld.elements, m = this.rows; if (!c || !e) return; for (let i = 0; i < 12; i++) m[i] = e[(i >> 2) + (i & 3) * 4]; c.place(m, 0, this.bus!.steered[0].rotation.y * 15, this.f.steer); c.live(dt);
   }
 
   // ---- getting on, sitting, getting off ------------------------------------------------------------------------------------------
@@ -194,13 +203,14 @@ export class ShuttleSystem implements GameSystem, Mount, Pastime {
 
   // ---- on the road ----------------------------------------------------------------------------------------------------------------
   update(dt: number): void {
-    if (this.phase === 'away') return; if (!this.ran) this.run(dt); this.ran = false; for (let i = 0; i < this.riders.length; i++) this.seatAt(this.riders[i]); this.wheel();
+    if (this.phase === 'away') return; if (!this.ran) this.run(dt); this.ran = false; this.carry(dt);
     const n = this.driver!.claim(this.list); for (let i = n; i < this.list.length; i++) this.list[i].x = 1e9; if (this.walking) { const { player } = this.deps, p = this.ctx.player.position, d = this.inWorld(OUT + 0.15, 0, FRONT, this.w); if (Math.hypot(d.x - p.x, d.z - p.z) < 0.55) { player.autopilot = null; if (this.ready) this.enter(); this.walking = false; } else if (!player.autopilot || !this.ready) this.walking = false; }
     if ((this.slow -= dt) > 0) return; this.slow = 0.25; this.look();
   }
   /** Four times a second. */
   private look(): void {
-    const p = this.ctx.player.position, f = this.f, d = Math.hypot(f.x - p.x, f.z - p.z), w = this.want; for (const o of this.eyes.cars?.() ?? []) { const a = o as Auto; if (a.on && a.k.name === 'bus' && !this.seen(a.x, a.y, a.z, 6)) { a.on = false; a.y = -999; a.wait = 9; } } // no second shuttle that cannot be boarded
+    const p = this.ctx.player.position, f = this.f, d = Math.hypot(f.x - p.x, f.z - p.z), w = this.want, { crew, todo, driver } = this; if (todo.length) { if (todo[0][0] < 0 || (d > 60 && !this.aboard)) this.fill(); else todo.length = 0; } // nobody gets in while somebody looks
+    if (crew) { const why = driver!.why, q = this.inWorld(0, 0, FRONT + 4, this.w), near = this.phase === 'here' && !this.me.sits && (this.aboard || Math.hypot(q.x - p.x, q.z - p.z) < 7); crew.heed(why === 'person' || why === 'crossing' ? whom(this.deps.crowd as Casting, q.x, q.z, this.ctx.player) : near ? p : null); } // whom he waits for, or who gets on and off for (const o of this.eyes.cars?.() ?? []) { const a = o as Auto; if (a.on && a.k.name === 'bus' && !this.seen(a.x, a.y, a.z, 6)) { a.on = false; a.y = -999; a.wait = 9; } } // no second shuttle that cannot be boarded
     const e = this.entry, q = this.inWorld(OUT + 0.4, 0, FRONT, this.w); e.x = q.x; e.y = p.y; e.z = q.z; if (this.aboard) { this.tell(); return; }
     if (w && Math.hypot(w.x - p.x, w.z - p.z) > 45) { this.quit(); return; } if (this.phase === 'going' && (d > 330 || (d > 25 && !this.inSight()))) { if (w) this.summon(w); else this.hide(); this.tell(); }
   }
@@ -228,8 +238,6 @@ export class ShuttleSystem implements GameSystem, Mount, Pastime {
   private blink(): number { const c = this.coach!, r = c.route, a = this.at, d = this.driver!; if (this.phase === 'here') return this.shut ? -1 : 1; if (d.halt !== null && d.halt - c.s < 30 && d.halt > c.s - 1) return 1; r.at(c.s, a); const x = a.tx, z = a.tz; r.at(c.s + 6 + 2.6 * c.v, a); const t = Math.atan2(x * a.tz - z * a.tx, x * a.tx + z * a.tz); return Math.abs(t) > (this.side ? 0.18 : 0.5) ? Math.sign(t) : 0; }
   /** A point of the cabin in the world. */
   private inWorld(x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 { return out.set(x, y, z).applyMatrix4(this.cab); }
-  private seatAt(r: { seat: { x: number; y: number; z: number; heading: number }; from: THREE.Vector3; turn: number }): void { const w = this.inWorld(r.from.x, r.from.y, r.from.z, this.w), s = r.seat; s.x = w.x; s.y = w.y; s.z = w.z; s.heading = this.f.yaw / DEG + r.turn; }
-  private wheel(): void { const d = this.bus!.driver; if (!d) return; const w = this.inWorld(d.helm.x, d.helm.y, d.helm.z, this.w), h = this.helm; h.x = w.x; h.y = w.y; h.z = w.z; h.turn = this.bus!.steered[0].rotation.y * 15; }
 
   // ---- in the way of others ---------------------------------------------------------------------------------------------------------
   /** Something of this size, at this place on the street, may be in the picture. */
