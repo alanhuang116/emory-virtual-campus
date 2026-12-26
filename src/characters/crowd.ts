@@ -9,7 +9,7 @@ import { Sim, SPEAKS, type Agent, type Seat } from './npc.ts';
 import { Outlines, type MapFile } from './outlines.ts';
 import { nextGrain } from './people.ts';
 import { FACE_OFFSET, Poses, ROW_FLOATS } from './poses.ts';
-import { Part, yawOf, type PartHost } from './stage.ts';
+import { Part, yawOf, type Helm, type PartHost, type Ride } from './stage.ts';
 import { Things } from './things.ts';
 import { Tour } from './tour.ts';
 import { busy, Town, type LifeFile } from './town.ts';
@@ -23,8 +23,8 @@ const TIER: Record<QualityTier, Tier> = {
   mini: { rich: false, lod: [0, 4.5, 14], full: 0, late: 2, wheels: 0, stairs: [1, 9], cast: 18, near: 4, first: [5, 0] }, low: { rich: false, lod: [0, 7, 20], full: 0, late: 1.5, wheels: 1, stairs: [2, 14], cast: 40, near: 6, first: [10, 0] }, medium: { rich: true, lod: [4.4, 13, 36], full: 3, late: 1, wheels: 1, stairs: [2, 18], cast: 64, near: 6, first: [17, 4] },
   high: { rich: true, lod: [8, 24, 62], full: 8, late: 1, wheels: 2, stairs: [4, 26], cast: 64, near: 8, first: [17, 4] }, ultra: { rich: true, lod: [13, 36, 95], full: 8, late: 1, wheels: 2, stairs: [6, 34], cast: 64, near: 8, first: [18, 5] },
 };
-/** Rows: the largest crowd plus people with a part. */
-const MAX = 352;
+/** Rows: the largest crowd, people with a part, and at most so many who sit in vehicles. */
+const ABOARD = 60, MAX = 352 + ABOARD;
 /** So many bodies may wear one face, as long as they are far apart. */
 const TWINS = 9;
 /** Metres within which nobody is met twice. */
@@ -108,7 +108,7 @@ export class CrowdSystem implements GameSystem, Stage {
   private populate(dt: number): void {
     const { camera, player, world } = this.ctx, cp = camera.position, far = cp.distanceTo(player.position) > 25, town = this.town; if (!town) return;
     if (far) { camera.getWorldDirection(this.d); const h = cp.y - world.groundHeight(cp.x, cp.z), k = Math.min(110, 8 + Math.max(0, h) * 1.6) / (Math.hypot(this.d.x, this.d.z) || 1); this.v.set(cp.x + this.d.x * k, 0, cp.z + this.d.z * k); this.eye.copy(cp); } else { this.v.copy(player.position).setY(0); this.eye.copy(player.position); this.eye.y += 1.65; }   // a camera away from the player: people belong where it looks
-    if (this.v.distanceTo(this.centre) > 60) town.renew(); this.centre.copy(this.v); const now = (this.wait -= dt) < 0 || town.fresh; if (now) { this.wait = 0.1; this.change(); this.target = Math.round(Math.min(this.crowdSize(), this.members.length * TWINS + this.parts.size, MAX - 24)); } this.tour?.update(dt, this.ctx.env, this.v.x, this.v.z, this.target < 24 ? 0 : Math.max(4, Math.min(10, Math.round(this.target * 0.08))), town.fresh); town.update(dt, this.eye, this.v.x, this.v.z, this.target); if (now) this.mingle();
+    if (this.v.distanceTo(this.centre) > 60) town.renew(); this.centre.copy(this.v); const now = (this.wait -= dt) < 0 || town.fresh; if (now) { this.wait = 0.1; this.change(); this.target = Math.round(Math.min(this.crowdSize(), this.members.length * TWINS + this.parts.size, MAX - ABOARD - 24)) + this.riding(); } this.tour?.update(dt, this.ctx.env, this.v.x, this.v.z, this.target < 24 ? 0 : Math.max(4, Math.min(10, Math.round(this.target * 0.08))), town.fresh); town.update(dt, this.eye, this.v.x, this.v.z, this.target); if (now) this.mingle();
   }
   /** People wander, so two copies of one person can come within sight of each other: the one nobody is looking at (or who is far away) becomes somebody else. New faces are handed out the same way. */
   private mingle(): void {
@@ -131,7 +131,7 @@ export class CrowdSystem implements GameSystem, Stage {
     for (const [id, t] of this.heldFor) { const a = s.agents[id]; if (t + dt > 40 || a.dist > 5.5) this.endTalk(id); else this.heldFor.set(id, a.talking > 0 ? 0 : t + dt); }
     const top = this.rank(camera.position); let full = Math.min(T.full, W.plan.rich ? 99 : 0), near = Math.min(quality.crowd.near, W.plan.rich ? 99 : W.plan.near);
     for (const a of this.live) {
-      const seen = this.inView(a.x, a.y, a.z, 1.3), m = a.dressed ? this.members[a.who] : null, best = m ? W.best(m) : 2; let l = a.far < T.lod[0] ? 0 : a.far < T.lod[1] ? 1 : a.far < T.lod[2] ? 2 : 3; if (l === a.lod + 1 && a.far < T.lod[a.lod] * 1.07) l = a.lod; if (l === 0 && (full <= 0 || best > 0)) l = 1; if (l < 2 && (near <= 0 || best > 1)) l = 2;
+      const seen = this.inView(a.x, a.y, a.z, 1.3), m = a.dressed ? this.members[a.who] : null, best = m ? W.best(m) : 2; let l = a.far < T.lod[0] ? 0 : a.far < T.lod[1] ? 1 : a.far < T.lod[2] ? 2 : 3; if (l === a.lod + 1 && a.far < T.lod[a.lod] * 1.07) l = a.lod; if (l === 0 && (full <= 0 || best > 0)) l = 1; if (l < 2 && (near <= 0 || best > 1 || (a.carried && a.far > 11))) l = 2; /* behind a pane */
       if (seen) { a.unseen = 0; if (l === 0) full--; if (l <= 1) near--; } else if (a.part) a.unseen += dt; a.lod = l; if (a.far < SPEAKS) this.mien(a, dt, m?.fine?.slot?.jaw);
     }
     const w = s.wheels!; w.most = this.things.light?.parts.chair ? T.wheels : 0; w.tidy(); this.things.chairs(w.out, camera.position); this.things.update(dt, camera.position); W.live = this.live; W.frame = this.frame; W.zoom = this.zoom; W.ready(); this.pose(top, pixel); this.stats.alive = s.alive; this.stats.drawn = W.stats.drawn; this.stats.triangles = W.stats.triangles; this.stats.ms += (performance.now() - t0 - this.stats.ms) * 0.05;
@@ -213,6 +213,17 @@ export class CrowdSystem implements GameSystem, Stage {
     const old = this.parts.get(spec.id); if (old?.alive) return old; const s = this.sim; let a = s.free(); if (!a) { a = s.agents.reduce((p, q) => (!q.part && !q.held && (p.part || q.dist > p.dist) ? q : p)); this.release(a); }
     const info = this.somebody(spec); s.blank(a); a.dressed = false; a.gender = info.gender; const part = new Part(spec.id, a, this.host, spec.role ?? info.role); a.part = part; this.parts.set(spec.id, part); a.umbrella = true; a.yaw = yawOf(spec.heading ?? 180 - this.ctx.player.heading); s.put(a, spec.x, spec.z); a.floor = a.y; a.mode = spec.pose ?? 'stand'; a.pace = 1.4 * info.pace; const c = s.clips[a.gender]; a.gait = c.walk; s.snap(a, a.mode === 'sit' ? c.sit : a.mode === 'lawn' ? c.lawn : c.idle); if (a.mode === 'lawn') s.settle(a); else if (a.mode === 'sit') a.nook = { ground: null, rug: false, side: 1, back: false };
     part.face(null); part.position.set(a.x, a.y, a.z); this.roles.set(a, { spec, info, look }); this.wardrobe.want(info); this.costume(a, spec, info, look); return part;
+  }
+  /** So many of them sit in vehicles: they are not missing on the ways. */
+  private riding(): number { let n = 0; for (const p of this.parts.values()) if (p.a.carried) n++; return n; }
+  /**
+   * Somebody on a seat of a vehicle: one of those who are loaded, whom one could meet today and nobody can see twice from there. `helm`: at the wheel; `staff`: nobody who studies;
+   * `most`: no bigger than this; `legs`: there is room to stretch them. Null when there is nobody left.
+   */
+  passenger(id: string, seat: Ride, helm: Helm | null, o: { staff?: boolean; look?: Outfit; most?: number; legs?: boolean } = {}): Part | null {
+    const s = this.sim, a = this.ready ? s.free() : null; if (!a) return null; let best: Member | null = null, top = 0; const near = this.gap; near.fill(1e9); for (const q of s.present()) if (q.alive && q.dressed) near[q.who] = Math.min(near[q.who], (q.x - seat.x) ** 2 + (q.z - seat.z) ** 2);
+    this.members.forEach((m, i) => { const p = m.info; if (near[i] < APART * APART || p.runner || p.id === this.ctx.player.avatar) return; const w = ((this.few ? 0.02 : 0) + this.fits(p)) * (p.role === 'student' ? (o.staff ? 0.001 : 1) : o.staff ? (p.role === 'staff' && !p.zone ? 1 : 0.01) : 0.7) * (p.zone ? this.home(p.zone, seat.x, seat.z) : 1), v = w > 0 ? Math.pow(s.rnd(), 0.02 / w) : 0; if (v > top) { top = v; best = m; } });
+    const who = best as Member | null; if (!who) return null; s.blank(a); a.dressed = false; this.wear(a, who, s.rnd, false, o.look); a.scale = Math.min(a.scale, o.most ?? 1.02); a.pace = 1.3; const part = new Part(id, a, this.host, who.info.role); a.part = part; this.parts.set(id, part); s.put(a, seat.x, seat.z, seat.y); part.ride(seat, helm); if (!helm && !o.legs && a.gender === 'm') s.snap(a, s.clips.m.sit); return part;
   }
   /** A student in the blue of the university who shows visitors round: somebody who is already loaded. */
   private guide(x: number, z: number, heading: number): Part | null {

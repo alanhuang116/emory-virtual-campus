@@ -25,7 +25,7 @@ export function makeBicycle(f: PropField, colour: number): CityBicycle {
 }
 
 /** Numbers of tools/props/shuttle.py: the leaves of the two doors [hinge x, z, +1 front leaf or -1 rear leaf, width / leaf width], and the steering wheel. */
-const LEAVES = [[1.262, -4.85, 1, 1], [1.262, -3.85, -1, 1], [1.268, -0.65, 1, 1.16], [1.268, 0.51, -1, 1.16]], DOORSTEP = 0.376, HELM = V(-0.66, 1.1, -4.615), LEAN = 0.44, EYE = 0.74;
+const LEAVES = [[1.262, -4.85, 1, 1], [1.262, -3.85, -1, 1], [1.268, -0.65, 1, 1.16], [1.268, 0.51, -1, 1.16]], DOORSTEP = 0.376, HELM = V(-0.66, 1.1, -4.585), LEAN = 0.44, EYE = 0.74;
 
 /** The shuttle of the contract, plus what is handy. Origin on the ground under the rear axle, front toward +Z, left is +X. */
 export interface CampusShuttle extends Shuttle {

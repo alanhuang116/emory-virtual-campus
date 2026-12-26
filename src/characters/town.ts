@@ -93,7 +93,7 @@ export class Town {
   }
   private turn = 0;
   private tally(): void {
-    const n = this.count, pull = this.graph.pull; for (const c of this.list) c.have = 0; n.walk = n.stand = n.sit = n.lawn = 0; for (const a of this.sim.present()) { if (!a.alive || a.gone) continue; if (!a.part) n[a.mode]++; const c = this.cells.get(this.graph.cell(a.x, a.z)); if (c) c.have++; } this.sum = 0; for (const c of this.list) this.sum += Math.max(0, c.want - c.have);
+    const n = this.count, pull = this.graph.pull; for (const c of this.list) c.have = 0; n.walk = n.stand = n.sit = n.lawn = 0; for (const a of this.sim.present()) { if (!a.alive || a.gone || a.carried) continue; if (!a.part) n[a.mode]++; const c = this.cells.get(this.graph.cell(a.x, a.z)); if (c) c.have++; } this.sum = 0; for (const c of this.list) this.sum += Math.max(0, c.want - c.have);
     if ((this.turn = (this.turn + 1) % 8) === 0) for (let e = 0; e < pull.length; e++) { const c = this.under[e]; pull[e] = !c || c.plan !== this.planned ? 0.35 : clamp((c.want + 0.3) / (c.have + 0.3), 0.3, 4); }
   }
 

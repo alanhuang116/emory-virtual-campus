@@ -18,6 +18,15 @@ export function drive(p: Pose, l: Limbs, m: V3, rim: number, lean: number, turne
   return lack + 0.05 * l.armLength;
 }
 
+/** Legs in a vehicle: the heels rest on its floor, `down` metres under the cushion's top (that is at `seat`) and `ahead` of the hips. A driver has the right foot on a pedal. */
+export function heels(p: Pose, l: Limbs, seat: number, down: number, ahead: number, pedal: boolean): void {
+  const { P, J } = l.sk, x = P[0], z = P[2]; for (const side of SIDES) {
+    const sg = side === 'left' ? 1 : -1, f = l.leg[side], c = f.c * 3, foot = pedal && sg < 0, tip = foot ? -0.72 : pedal ? -0.5 : ahead > 0.4 ? -0.3 : 0, out = sg * 0.12, s = Math.sin(tip), q = Math.cos(tip), so = Math.sin(out), co = Math.cos(out);
+    POLE[0] = sg * 0.22; POLE[1] = 1; POLE[2] = 0.2; l.step(p, side, x + (foot ? -0.07 : sg * 0.13), seat - down + J[c + 1] * q - 0.05 * s, z + ahead + (foot ? 0.04 : 0) + J[c + 1] * s + 0.05 * q, 1, POLE, 1);
+    X[0] = co; X[1] = 0; X[2] = -so; Y[0] = s * so; Y[1] = q; Y[2] = s * co; Z[0] = q * so; Z[1] = -s; Z[2] = q * co; l.orient(p, f.c, basis(X, Y, Z, Q)); l.sk.solve(p, f.c, f.last);
+  }
+}
+
 /** Somebody on a bicycle: hips on the saddle, hands round the grips, the balls of the feet on the pedals wherever the cranks are. */
 export class Rider {
   private stop = 1; private L = 0.5; private key = 0; private turnIn = 0; private rock = 0;

@@ -13,6 +13,7 @@ import type { PlayerControl, PropSpots } from './play/contracts.ts';
 import type { BikeDeps } from './play/bike.ts';
 import type { FrisbeeDeps } from './play/frisbee.ts';
 import type { PlayDeps, PlaySystem } from './play/play.ts';
+import type { Casting } from './play/riders.ts';
 import type { ShuttleDeps } from './play/shuttle.ts';
 import type { Sim } from './characters/npc.ts';
 import type { Visitor } from './world/props/crossings.ts';
@@ -107,6 +108,7 @@ export class Game {
     try { const { BikeSystem } = await part(() => import('./play/bike.ts')), bike = new BikeSystem({ player, interact, props: systems.props as unknown as BikeDeps['props'], crowd: crowd as unknown as BikeDeps['crowd'] }); await bike.init(this.engine.ctx); this.engine.add(bike); this.bike = bike; if (this.audio) this.audio.bike = bike; out.push(bike); } catch (e) { console.error('bicycle', e); }
     try { const { FrisbeeSystem } = await part(() => import('./play/frisbee.ts')), frisbee = new FrisbeeSystem({ player, interact, props: systems.props as unknown as FrisbeeDeps['props'], crowd: crowd as unknown as FrisbeeDeps['crowd'] }); await frisbee.init(this.engine.ctx); this.engine.add(frisbee); out.push(frisbee); } catch (e) { console.error('frisbee', e); }
     try { const { ShuttleSystem } = await part(() => import('./play/shuttle.ts')), shuttle = new ShuttleSystem({ player, interact, props: systems.props as unknown as ShuttleDeps['props'], crowd: crowd as unknown as ShuttleDeps['crowd'] }); await shuttle.init(this.engine.ctx); this.engine.add(shuttle); this.rides = () => shuttle.aboard; this.cars = () => shuttle.heard; if (this.audio) this.audio.cars = this.cars; out.push(shuttle); } catch (e) { console.error('shuttle', e); }
+    try { const { traffic } = (systems.props ?? {}) as unknown as { traffic?: Traffic }, cast = crowd as unknown as Casting | undefined; if (traffic && cast?.sim) { const { RidersSystem } = await part(() => import('./play/riders.ts')), riders = new RidersSystem(traffic, cast); await riders.init(this.engine.ctx); this.engine.add(riders); } } catch (e) { console.error('riders', e); }
     try { const { WayOut } = await part(() => import('./play/wayout.ts')), way = new WayOut({ player, interact }); await way.init(this.engine.ctx); this.engine.add(way); } catch (e) { console.error('way out', e); }
     return out;
   }

@@ -120,7 +120,7 @@ export class Wardrobe {
   /** Who deserves a finer version now, and which place can be handed on: an empty one or the one nobody has needed for longest. */
   private close(): { member: Member; into: Fine; held: boolean } | null {
     let who: Member | null = null, held = false; const fetch = this.plan.rich ? FETCH : this.reach * 1.5, use = this.plan.rich ? USE : this.reach * 1.8;
-    for (const a of this.live) { if (a.far > use) break; if (!a.dressed) continue; const m = this.members[a.who]; if (m.fine) { m.fine.used = this.clock; continue; } if (!who && this.clock >= m.wait && (a.far < fetch || a.held) && (a.unseen < 0.3 || a.far < 3)) { who = m; held = a.held || a.part !== null || (a.far < 3 && a.speed < 0.2 && a.unseen < 0.3); } }
+    for (const a of this.live) { if (a.far > use) break; if (!a.dressed || (a.carried && a.far > 5)) continue; const m = this.members[a.who]; if (m.fine) { m.fine.used = this.clock; continue; } if (!who && this.clock >= m.wait && (a.far < fetch || a.held) && (a.unseen < 0.3 || a.far < 3)) { who = m; held = a.held || a.part !== null || (a.far < 3 && a.speed < 0.2 && a.unseen < 0.3); } }
     if (!who || !this.fine.length) return null; let into = this.fine[0]; for (const f of this.fine) if (f.used < into.used) into = f; if (into.who && this.clock - into.used < 1.5) return null; const c = (this.closest ??= { member: who, into, held }); c.member = who; c.into = into; c.held = held; return c;
   }
   private async refine(m: Member, f: Fine): Promise<void> {
@@ -164,7 +164,7 @@ export class Wardrobe {
   private fillShadow(c: THREE.Camera, cascade: 0 | 1): DrawList {
     const l = this.shadows[cascade], q = this.ctx.quality.shadows, rich = q.mapSize > 1024, poor = !this.plan.rich, { style } = this.lib; if (this.keeps(c, cascade + 1)) return l; this.look(c); l.reset();
     for (const a of this.sim.here) {
-      if (!a.alive || !a.dressed || a.shade <= 0.5 || !this.sees(a)) continue; this.push(l, a, cascade === 0 ? (poor ? (a.dist < 4 ? 2 : 3) : a.dist < (rich ? 12 : 4.5) ? 1 : 2) : !poor && a.dist > 8 && a.dist < (rich ? 40 : 18) ? 2 : 3);
+      if (!a.alive || !a.dressed || a.shade <= 0.5 || (a.carried && (cascade || a.dist > 6)) || !this.sees(a)) continue; this.push(l, a, cascade === 0 ? (poor ? (a.dist < 4 ? 2 : 3) : a.dist < (rich ? 12 : 4.5) ? 1 : 2) : !poor && a.dist > 8 && a.dist < (rich ? 40 : 18) ? 2 : 3);
       if (style.merged && style.tress && cascade === 0 && a.dist < 4.5) { const m = this.members[a.who]; if (m.info.hair && m.slot) l.cards(m.slot.lods[0].cards, a.row, m.hair); }
     }
     const p = this.ctx.player.position; this.things?.cast(l, this.frustum, p.x, p.z, cascade === 0 ? 26 : 45, cascade === 0 && !poor ? 2 : 3, LAYERS); l.commit(); return l;

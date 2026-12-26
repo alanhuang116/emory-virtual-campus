@@ -7,7 +7,7 @@ import type { Limbs, V3 } from './limbs.ts';
 import { Moves } from './moves.ts';
 import { turn, type Pose } from './pose.ts';
 import { Mask, type Exact } from './poses.ts';
-import { drive } from './rider.ts';
+import { drive, heels } from './rider.ts';
 
 /** People with a part in the game. The crowd owns the bodies; a Part decides where one of them goes, looks and what they do with their hands. */
 
@@ -35,8 +35,8 @@ type Job =
   | { kind: 'go'; way: Way; speed: number; yaw: number | null; stuck: number; /** Metres that were left when they came closer last, and seconds since then. */ best: number; idle: number }
   | { kind: 'seat'; seat: Seat | null; phase: number; way: Way | null };
 
-/** A seat that moves: top of the seat, heading in degrees. */
-export interface Ride { x: number; y: number; z: number; heading: number }
+/** A seat that moves: top of the seat, heading in degrees; x and z of the floor's normal when it leans with the road; the seat of a car, on which one sits so many radians further back; how far below the cushion the floor is, and how far ahead of the hips the heels rest on it when one sits low, with the legs ahead. */
+export interface Ride { x: number; y: number; z: number; heading: number; nx?: number; nz?: number; lie?: number; drop?: number; ahead?: number }
 /** A steering wheel: its middle in the world, radius, how far its axis leans towards the driver, radians turned to the left. */
 export interface Helm { x: number; y: number; z: number; rim: number; lean: number; turn: number }
 
@@ -60,11 +60,13 @@ export class Part implements Actor, Exact {
   /** What the present gesture does to the face. */
   get mien(): Moves | null { return this.moves; }
   /** True while a gesture is going on or something is in the hand: the crowd then solves this body on the CPU. */
-  get exact(): boolean { return this.helm !== null || (this.moves !== null && !this.moves.idle); }
+  get exact(): boolean { return this.helm !== null || this.lie > 0 || !!this.seat?.ahead || (this.moves !== null && !this.moves.idle); }
+  /** The arms they talk with: whoever sits at a window has room on the other side only. */ free: Mask = Mask.Arms;
+  private get lie(): number { return this.seat?.lie ?? 0; }
   get row(): number { return this.a.row; } get nod(): Float32Array { return this.gestures().head; }
   get keen(): number { return this.keener; } private keener = 0;
-  body(p: Pose): void { const s = this.stoop; if (this.helm) { turn(p, 1, s * 0.3, 0); turn(p, 2, s * 0.35, 0); turn(p, 3, s * 0.35, 0); turn(p, 4, -s * 0.5, 0); turn(p, 5, -s * 0.4, 0); } this.gestures().body(p, this.a.mode === 'sit' || this.a.mode === 'lawn' ? 1 : clamp((this.a.speed - 0.1) / 0.7, 0, 1), this.aim); }
-  arms(p: Pose, l: Limbs): void { if (this.helm) this.stoop = clamp(this.stoop + drive(p, l, this.grips, this.helm.rim / this.a.scale, this.helm.lean, this.wheel) * 1.1, 0, 0.45); this.gestures().arms(p, l, this.aim); }
+  body(p: Pose): void { const s = this.stoop, q = this.lie; if (q) { turn(p, 0, -q, 0); turn(p, 4, q * 0.45, 0); turn(p, 5, q * 0.45, 0); } if (this.helm) { turn(p, 1, s * 0.3, 0); turn(p, 2, s * 0.35, 0); turn(p, 3, s * 0.35, 0); turn(p, 4, -s * 0.5, 0); turn(p, 5, -s * 0.4, 0); } this.gestures().body(p, this.a.mode === 'sit' || this.a.mode === 'lawn' ? 1 : clamp((this.a.speed - 0.1) / 0.7, 0, 1), this.aim); }
+  arms(p: Pose, l: Limbs): void { const q = this.seat; if (q?.ahead) heels(p, l, SEAT, (q.drop ?? SEAT) / this.a.scale, q.ahead, this.helm !== null); if (this.helm) this.stoop = clamp(this.stoop + drive(p, l, this.grips, this.helm.rim / this.a.scale, this.helm.lean, this.wheel) * 1.1, 0, 0.45); this.gestures().arms(p, l, this.aim); }
   /** A point of the world as this body sees it: left, up, forward from between the feet. */
   private aim = (w: Spot3, o: V3): void => { const a = this.a, c = Math.cos(a.yaw) / a.scale, n = Math.sin(a.yaw) / a.scale, x = w.x - a.x, z = w.z - a.z; o[0] = x * c - z * n; o[1] = (w.y - a.y) / a.scale; o[2] = x * n + z * c; };
 
@@ -90,12 +92,12 @@ export class Part implements Actor, Exact {
    */
   ride(seat: Ride | null, helm: Helm | null = null): void {
     const a = this.a, s = this.host.sim, c = s.clips[a.gender]; if (!this.alive || (seat === this.seat && helm === this.helm)) return; if (!seat) { this.seat = this.helm = null; a.carried = false; this.rode = true; a.mode = 'stand'; a.rising = false; s.snap(a, c.idle); a.ahead = 0; a.floor = s.world.floorHeight(a.x, a.z, a.y + 1); this.yaw = a.yaw; return; }
-    void this.give(null); s.freeSeat(a); s.leave(a); if (!this.seat) { this.lx = seat.x; this.ly = seat.y; this.lz = seat.z; this.lh = seat.heading; this.ldt = 0; if (a.b.kind !== 'seat') s.snap(a, helm || s.rnd() < 0.5 ? c.sit : c.sit2); a.za = a.zb = 0; a.overOn = false; } this.seat = seat; this.helm = helm; a.carried = true; a.mode = 'sit'; a.rising = false; a.speed = 0; this.carry(seat, 0);
+    void this.give(null); s.freeSeat(a); s.leave(a); if (!this.seat) { this.lx = seat.x; this.ly = seat.y; this.lz = seat.z; this.lh = seat.heading; this.ldt = 0; if (a.b.kind !== 'seat') s.snap(a, helm || s.rnd() < 0.5 ? c.sit : c.sit2); a.za = a.zb = 0; a.overOn = false; } a.sole = seat.drop && !seat.ahead ? SEAT * a.scale - seat.drop : 0; this.seat = seat; this.helm = helm; a.carried = true; a.mode = 'sit'; a.rising = false; a.speed = 0; this.carry(seat, 0);
   }
   private carry(q: Ride, dt: number): void {
     const a = this.a, k = this.ldt > 0 && dt > 0 ? Math.min(2, dt / this.ldt) : 0; let x = q.x - this.lx, y = q.y - this.ly, z = q.z - this.lz, h = q.heading - this.lh; h -= 360 * Math.round(h / 360); if (x * x + z * z > 9) x = y = z = h = 0;   // put down somewhere else
-    a.x = q.x + x * k; a.z = q.z + z * k; a.y = a.floor = q.y + y * k - SEAT * a.scale; a.yaw = wrap(yawOf(q.heading + h * k)); a.speed = 0; a.moved = true; this.lx = q.x; this.ly = q.y; this.lz = q.z; this.lh = q.heading; if (dt > 0) this.ldt = dt;
-    const w = this.helm; if (w) { const f = yawOf(q.heading), c = Math.cos(f) / a.scale, n = Math.sin(f) / a.scale, ex = w.x - q.x, ez = w.z - q.z, t = w.turn - 1.6 * Math.round(w.turn / 1.6); this.grips[0] = ex * c - ez * n; this.grips[1] = (w.y - q.y) / a.scale + SEAT; this.grips[2] = ex * n + ez * c; this.wheel += (t - this.wheel) * (1 - Math.exp(-9 * dt)); this.ahead.set(a.x + Math.sin(a.yaw) * 30, a.y + 0.6, a.z + Math.cos(a.yaw) * 30); }
+    const nx = (a.tiltX = q.nx ?? 0), nz = (a.tiltZ = q.nz ?? 0), ny = Math.sqrt(1 - nx * nx - nz * nz), low = SEAT * a.scale; a.x = q.x + x * k - nx * low; a.z = q.z + z * k - nz * low; a.y = a.floor = q.y + y * k - ny * low; a.yaw = wrap(yawOf(q.heading + h * k)); a.speed = 0; a.moved = true; this.lx = q.x; this.ly = q.y; this.lz = q.z; this.lh = q.heading; if (dt > 0) this.ldt = dt;
+    const w = this.helm; if (w) { const f = yawOf(q.heading), c = Math.cos(f) / a.scale, n = Math.sin(f) / a.scale, dx = w.x - q.x, dy = w.y - q.y, dz = w.z - q.z, h = (nz * dx - nx * dz) / (1 + ny), ex = dx * ny - nx * dy + nz * h, ez = dz * ny - nz * dy - nx * h /* on a level road */, t = w.turn - 1.6 * Math.round(w.turn / 1.6); this.grips[0] = ex * c - ez * n; this.grips[1] = (dy * ny + nx * dx + nz * dz) / a.scale + SEAT; this.grips[2] = ex * n + ez * c; this.wheel += (t - this.wheel) * (1 - Math.exp(-9 * dt)); this.ahead.set(a.x + Math.sin(a.yaw) * 30, a.y + 0.6, a.z + Math.cos(a.yaw) * 30); }
   }
   /** `at` is read again in every frame. */
   move(m: Move, at?: Spot3, o: MoveOptions = {}): Promise<void> {
@@ -129,7 +131,7 @@ export class Part implements Actor, Exact {
       const t = this.look === 'player' ? this.playerHead() : this.look, yaw = t && Math.hypot(t.x - a.x, t.z - a.z) > 0.3 ? Math.atan2(t.x - a.x, t.z - a.z) : this.yaw; if (s.turnTo(a, yaw, dt, this.helm || this.moves?.act ? 1.15 : t ? 0.5 : 0.12)) return; // only a gesture under way keeps the feet still: whoever holds a disc turns to whom he will throw it to
       const talk = a.b === c.talk || a.b === c.talk2; this.rest += dt; if (this.spoken > 0.5) { if (!talk && !this.busy) s.play(a, s.rnd() < 0.5 ? c.talk : c.talk2, 0.45, s.rnd() * 0.5); } else if (talk || a.b.kind === 'move') { s.play(a, this.look === 'player' ? (s.rnd() < 0.5 ? c.listen : c.listen2) : c.idle, 0.6); this.rest = 0; }
       else if (a.b.kind === 'once' && a.bt >= 0.999 && a.b !== c.listen && a.b !== c.listen2) s.play(a, c.idle, 0.6); else if (this.rest > 11 && !this.busy) { this.rest = s.rnd() * 4; const r = s.rnd(); s.play(a, this.look === 'player' ? (r < 0.5 ? c.listen : c.idle) : r < 0.3 ? c.look : r < 0.5 ? c.fidget : r < 0.7 ? c.wait : c.idle, 0.6); }
-    } else if (this.spoken > 0.5 && !this.busy && !s.handsFull(a)) s.overlay(a, a.over === c.talk || a.over === c.talk2 ? a.over : s.rnd() < 0.5 ? c.talk : c.talk2, Mask.Arms); else if (!this.busy && (a.over === c.talk || a.over === c.talk2)) a.overOn = false;
+    } else if (this.spoken > 0.5 && !this.busy && !s.handsFull(a)) s.overlay(a, a.over === c.talk || a.over === c.talk2 ? a.over : s.rnd() < 0.5 ? c.talk : c.talk2, this.free); else if (!this.busy && (a.over === c.talk || a.over === c.talk2)) a.overOn = false;
   }
   /** Hands while walking and talking. */
   private chat(): void { const a = this.a, s = this.host.sim, c = s.clips[a.gender]; if (this.busy || a.over === c.umbrella) return; if (this.spoken > 0.5) { if (!a.overOn) s.overlay(a, s.rnd() < 0.5 ? c.talk : c.talk2, Mask.Arms); } else if (a.over === c.talk || a.over === c.talk2) a.overOn = false; }
