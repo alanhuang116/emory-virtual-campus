@@ -42,6 +42,10 @@ _M = [
     # flower pots and terrace of the theology school
     ("petalorange", "#d8611c", .8, 0, None, 1, "FLEX"), ("petalyellow", "#e2b93a", .8, 0, None, 1, "FLEX"), ("petalpink", "#cc6485", .8, 0, None, 1, "FLEX"), ("petaleye", "#3a2314", .9, 0, None, 1, "FLEX"), ("grasstan", "#8a7455", .9, 0, None, 1, "FLEX"), ("wicker", "#4a2d20", .62, 0, "cloth", 2.2, ""), ("signorange", "#cb431c", .45, 0, None, 1, "ATLAS", "#f3efe4"),
     ("windscreen", "#141517", 1., 0, None, 1, "GLASS MESH"), ("rustbar", "#402b26", .82, .1, "bronze", 3, "DUST"),
+    # what people bring along and what stands on tables (tools/props/lively.py); cloth in three depths of the colour of the thing, for checks and shadowed parts
+    ("tintfabric", "#ffffff", .92, 0, "cloth", 7, "TINT"), ("tintmid", "#bcbcbc", .93, 0, "cloth", 7, "TINT"), ("tintdark", "#7c7c7c", .94, 0, "cloth", 7, "TINT"), ("woolcream", "#cfc6ae", .94, 0, "cloth", 7, ""), ("webbing", "#1d1e21", .80, 0, "cloth", 9, ""),
+    ("foam", "#ffffff", .90, 0, "plastic", 7, "TINT"), ("pvcorange", "#dc5518", .50, 0, "plastic", 4, ""), ("ballwhite", "#e8e7e1", .42, 0, "plastic", 12, ""), ("ceramic", "#e2dfd6", .22, 0, None, 1, ""), ("drink", "#d8b24a", .10, 0, None, 1, ""),
+    ("fruitred", "#96201a", .32, 0, None, 1, ""), ("fruitgreen", "#7f9437", .34, 0, None, 1, ""), ("fruitorange", "#d57a1f", .48, 0, "plastic", 14, ""), ("bread", "#b27f45", .90, 0, "concrete", 9, ""),
 ]
 NAMES = [m[0] for m in _M]; ID = {n: i for i, n in enumerate(NAMES)}
 ATLAS_IDS = {i for i, m in enumerate(_M) if {"ATLAS", "LINES"} & set(m[6].split())}
