@@ -33,7 +33,7 @@ export class PieceList {
 }
 
 const CELL = 32, MAXLOD = 4, /** Whatever stands closer than this (m) is drawn, at every quality: a manhole may be small, but not appear before one's feet. */ ALWAYS = 26, /** No level is drawn over less than this share of its distance. */ FLOOR = 0.3;
-const BUDGET: Record<string, number> = { mini: 9000, low: 20000, medium: 52000, high: 90000, ultra: 170000 };
+const BUDGET: Record<string, number> = { mini: 17000, low: 28000, medium: 58000, high: 96000, ultra: 170000 };
 
 /** Moving objects are drawn from their own matrix list; the traffic fills it every frame. */
 export interface Mover { type: number; slot: number; x: number; y: number; z: number; r: number; /** Its matrix is needed in this picture. */ drawn?: boolean }
