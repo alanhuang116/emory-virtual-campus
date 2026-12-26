@@ -113,9 +113,9 @@ export class CrowdSystem implements GameSystem, Stage {
       if (a.unseen <= 0.1) { if (ready && this.chosen) this.dissolve(a); } else if (ride) { if (ready) this.reseat(a, ride); } else if (!(ready && this.become(a, m)) && !a.chair && !a.tour) { m.count--; a.dressed = false; }
     }
   }
-  /** Every frame: they fade away in a third of a second; then somebody else is there, or they in other clothes, and comes into sight (the simulation sees to that). */
+  /** Every frame: they fade away in a third of a second; then somebody else is there, or they in other clothes, and comes into sight (the simulation sees to that). In a season somebody has chosen, whoever finds nothing to wear yet stays away until it is here. */
   private fade(dt: number): void { for (const a of this.fading) { if (!a.alive || !a.dressed || a.gone || a.held || (a.part && !this.roles.has(a) && !this.fares.has(a))) { this.fading.delete(a); continue; } a.shade = a.unseen > 0.1 ? 0 : a.shade - 4.1 * dt; if (a.shade > 0) continue; a.shade = 0; this.fading.delete(a); this.swap(a); } }
-  private swap(a: Agent): void { const r = this.roles.get(a), ride = this.fares.get(a); let ok = true; if (r) this.costume(a, r.spec, r.info, r.look); else if (ride) ok = this.reseat(a, ride); else ok = this.become(a, this.members[a.who]); this.tired[a.row] = this.clock + (ok ? 5 : this.turning ? 1.5 : 20); }
+  private swap(a: Agent): void { const r = this.roles.get(a), ride = this.fares.get(a); let ok = true; if (r) this.costume(a, r.spec, r.info, r.look); else if (ride) ok = this.reseat(a, ride); else { const m = this.members[a.who]; ok = this.become(a, m); if (!ok && this.chosen && this.turning && !a.chair && !a.tour && !(this.fits(m.info, this.task(a)) > 0)) { m.count--; a.dressed = false; } } this.tired[a.row] = this.clock + (ok ? 5 : this.turning ? 1.5 : 20); }
 
   // ---- who is it, and what do they wear -----------------------------------------------------------------------------------------------------
   /** What each of them was dressed as, and in which of the outfits of that person. */ private as: (Wear | undefined)[] = []; /** For what they have to be dressed as long as they do it. */ private task(a: Agent): Wear | undefined { return a.tour || a.runner ? this.as[a.row] : undefined; } private suit = new Uint8Array(MAX);
