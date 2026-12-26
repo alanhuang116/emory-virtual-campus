@@ -72,7 +72,6 @@
 {"type": "bench", "x": 17.55, "y": 176.88, "heading": 10.0, "source": "photo"},
 {"type": "bin", "x": 16.3, "y": 176.92, "heading": 10.0, "source": "photo", "color": "#123322"},
 {"type": "bin", "x": 15.62, "y": 177.12, "heading": 14.0, "source": "photo", "color": "#10386e"},
-{"type": "hoop_steel", "x": 17.47, "y": 185.94, "heading": 81.5, "source": "photo"},
 {"type": "bollard", "x": 21.62, "y": 172.04, "heading": 0.0, "source": "photo"},
 {"type": "bollard", "x": 20.6, "y": 172.45, "heading": 0.0, "source": "photo"},
 {"type": "bowl_viola", "x": 20.03, "y": 183.34, "heading": 0.0, "source": "photo", "season": "cool"},

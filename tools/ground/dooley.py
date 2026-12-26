@@ -110,9 +110,9 @@ def hedge_ring(q):
 BUSHES = [(26.95, 180.45, .5, .55), (28.1, 180.0, 1.15, .75), (29.0, 179.85, 1.25, .85), (30.0, 179.6, 1.3, .85), (30.9, 179.2, 1.25, .8), (31.7, 178.85, 1.1, .7)]
 YARD = [(26.2, 177.8, .66, .44), (26.98, 177.62, .52, .4), (25.72, 177.32, .54, .38)]  # guessed: low shrubs in the corner of the yard, where the big wall and the wall above the ravine meet; behind them the edge of the bricks comes out of the corner
 
-# ---- furniture: x, y, heading (tools/props/sitedata.py puts it there).  STAND: two long stainless bows side by side, 9 cm apart and shifted against each other (outlines of both tubes in the photograph, off by a pixel or two); they run along 171.5 degrees.  RACK: black tube that goes up and down six times beside the bed, its row runs along 104
+# ---- furniture: x, y, heading (tools/props/sitedata.py puts it there).  Left out on purpose: a bicycle stand of two long stainless bows that the photograph shows 2 m north-west of the sculpture; it disturbed the plaza.  RACK: black tube that goes up and down six times beside the bed, its row runs along 104
 # degrees; the photograph shows its near end, fitted to 2 pixels: .46 m from bow to bow, 1 m high.  The map has a rack 3 m further to the south-east, where the hedge stands.
-BENCH = (17.55, 176.88, 10); BINS = dict(green=(16.3, 176.92), blue=(15.62, 177.12)); BOWLS = [(20.03, 183.34), (19.16, 182.85), (18.40, 183.55)]; BOLLARDS = [(21.62, 172.04), (20.6, 172.45)]; STAND = (17.47, 185.94, 171.5); RACK = (32.79, 179.63, 104); SKELETON = (19.2, 184.9, 332)
+BENCH = (17.55, 176.88, 10); BINS = dict(green=(16.3, 176.92), blue=(15.62, 177.12)); BOWLS = [(20.03, 183.34), (19.16, 182.85), (18.40, 183.55)]; BOLLARDS = [(21.62, 172.04), (20.6, 172.45)]; RACK = (32.79, 179.63, 104); SKELETON = (19.2, 184.9, 332)
 LIGHT = (30.9, 176.5, 268, 5.0)  # square bronze post behind the hedge above the ravine, its arm over the plaza: heading of the arm, height above the lower ground (photograph; how far away it stands follows from the breadth of the post, 5 inches)
 BOX = P((28.35, 175.1), (30.75, 174.35), (31.25, 175.85), (28.85, 176.6))  # green cabinet of some machine on the lower ground, top at -1.70
 

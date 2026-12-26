@@ -256,15 +256,6 @@ def bin_(q):
     return join(m)
 
 
-@prop("hoop_steel", (7, 20, 55, 120), box=(2.32, .98, .14), near=2)
-def hoop_steel(q):
-    """Bicycle stand of stainless steel: two long bows of tube, 1.73 m each, shifted against each other by .53 m; 9 cm apart at one end, they run together and touch where the first one comes down. Two flat bars lie across under them on the paving, screwed down at both ends."""
-    bow = [((-1.13, -.045), (.60, -.0245)), ((-.60, .045), (1.13, .0155))]; m = join([T(fillet([(a, .01, c), (a, .956, c), (b, .956, d), (b, .01, d)], .125, (8, 3, 1, 1)[q]), .0253, q, I["stainless"], 16, cap=False) for (a, c), (b, d) in bow])
-    if q > 1: return thin(m, .023)
-    foot = [L([(.046, 0), (.046, .006), (.0245, .008)], q, 12, I["stainless"]).move(*p) for p in ((-1.13, 0, -.045), (1.13, 0, .0155))]; bolt = [lathe([(.011, .010), (.011, .013), (0, .0135)], 6, I["rubber"]).move(s * .60, 0, e * .265) for s in (-1, 1) for e in (-1, 1)] if q == 0 else []
-    return join([m, *foot, *[B(.044, .011, .58, q, I["zinc"], (s * .60, 0, 0), .002) for s in (-1, 1)], *bolt])
-
-
 @prop("rack_wave", (7, 20, 55, 120), box=(2.6, 1.0, .12), near=2)
 def rack_wave(q):
     """Bicycle rack of one thick black tube that goes up and down six times; its ends stand on two upright flat bars that lie across on the paving."""

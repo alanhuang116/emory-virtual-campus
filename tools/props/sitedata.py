@@ -29,9 +29,9 @@ def _plaza():
 
 
 def _dooley():
-    """Plaza of the skeleton sculpture (tools/ground/dooley.py has the places): bowls of terracotta, planted new for the warm months, a stand of stainless steel, the light behind the hedge, the black rack beside the bed with a few bicycles in it."""
+    """Plaza of the skeleton sculpture (tools/ground/dooley.py has the places): bowls of terracotta, planted new for the warm months, the light behind the hedge, the black rack beside the bed with a few bicycles in it."""
     D = dooley; x, y, h = D.RACK; a, n = (np.array([np.sin(np.radians(t)), np.cos(np.radians(t))]) for t in (h, h - 90)); V, Y = ("bowl_viola", dict(season="cool")), ("bowl_pansy", dict(color="#d9a900", season="cool"))
-    return [("bench", *D.BENCH), (("bin", dict(color="#123322")), *D.BINS["green"], 10), (("bin", dict(color="#10386e")), *D.BINS["blue"], 14), ("hoop_steel", *D.STAND[:2], D.STAND[2] - 90), *[("bollard", *p, 0) for p in D.BOLLARDS],
+    return [("bench", *D.BENCH), (("bin", dict(color="#123322")), *D.BINS["green"], 10), (("bin", dict(color="#10386e")), *D.BINS["blue"], 14), *[("bollard", *p, 0) for p in D.BOLLARDS],
             *[(k, *p, 47 * i) for i, (p, k) in enumerate(zip(D.BOWLS, (V, Y, V)))], *[(("bowl_summer", dict(season="warm")), *p, 80 + 111 * i) for i, p in enumerate(D.BOWLS)],
             (("cobra", dict(scale=[.75, round(D.LIGHT[3] / 9.1, 2)])), *D.LIGHT[:3]), ("rack_wave", x, y, h - 90), *[((t, dict(color=c)), *(np.array([x, y]) + a * s + n * .57), h + 90 + e) for t, c, s, e in (("bike", "#6d1518", -.69, 2), ("bike_step", "#2f5d73", 0., -3), ("bike_trail", "#c8c9c4", .69, 1))]]
 

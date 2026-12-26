@@ -19,7 +19,7 @@ Looked at, not copied: two photographs of the place, one toward the south-east i
 ## Plants and furniture
 - Clipped hedges behind the bench (1.45 m high, up to 2.1 m deep) and above the ravine, a square block at the end of the big wall, six clipped bushes [M, S]. The hedge along the west edge and three low shrubs in the corner of the yard below the walls [G].
 - Teak bench, a green and a blue bin, black wave rack (its near end is on the photograph, six bows are [G]) [S].
-- Bicycle stand of two long stainless bows, tube of 49 mm, 0.96 m high, one behind the other: each 1.73 m long, the second begins where the first comes down. Drawn after their outline on the photograph, which it meets within one or two pixels [M]. The stand is seen almost lengthwise, so its length is the least certain number.
+- Left out on purpose: the photograph shows a low bicycle stand of two long stainless bows about 2 m north-west of the sculpture. It stood in the way of the open plaza and of the view of the work.
 - Three terracotta bowls, mossy toward the foot: yellow pansies or violet and wine-red violas in the cool half of the year, lantana and blue sage in the warm half [S]. Which bowl has yellow flowers changes from year to year; here it is as on the photograph.
 - Post with a bent arm behind the hedge above the ravine [S]; how far behind follows from the breadth of its post [G]. Farther off a round lamp with a blue banner beside the Cox Bridge [S, ±3 m].
 - The bag on the bench, the bicycles in the rack and the lamp at the edge of the island are inventions of the furniture rules.
