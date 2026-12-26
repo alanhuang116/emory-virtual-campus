@@ -80,7 +80,7 @@ export class Game {
     const things = this.campus.systems.props as unknown as ThingMaker | undefined; if (things?.thing) (crowd as unknown as { connect?(p: ThingMaker): void } | undefined)?.connect?.(things); // whoever plays, practises or teaches out of doors needs something to do it with
     try { this.library = crowd?.library ?? (await (await part(() => import('./characters/avatars.ts'))).AvatarLibrary.shared(ctx.renderer, ctx.assets, ctx.quality)); } catch (e) { console.error('avatars', e); }
     if (this.library) this.library.world = ctx.world; // the visitor's feet need the ground also where the crowd is missing or still on its way
-    this.engine.events.on('env:changed', () => this.clothe());
+    this.engine.events.on('env:changed', () => this.clothe()); let next = 0; this.engine.onFrame(() => { const now = performance.now(); if (now > next) { next = now + 1000; this.clothe(); } }); // the last drops fall some time after the sky has cleared
     this.engine.events.on('player:edge', () => this.say?.('', { en: 'This is as far as the campus is modelled. Open the map to go somewhere else.', zh: '校园建模到此为止。可以打开地图，前往其他地方。' }));
   }
 

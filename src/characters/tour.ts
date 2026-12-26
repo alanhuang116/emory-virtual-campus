@@ -73,6 +73,8 @@ export class Tour implements Leader {
   private line(k: number): [number, number] { const r = this.host.sim.rnd; return [1.55 + (k >> 1) * 1.08 + r() * 0.3, ((k & 1 ? 0.44 : -0.44) + (r() - 0.5) * 0.16)]; }
   /** Everybody is gone at once: nobody sees it. */
   private vanish(): void { const g = this.guide, l = this.party; this.guide = null; this.party = []; for (const q of l) { q.a.tour = null; this.host.release(q.a); } if (g) { g.a.tour = null; g.rode = true; g.release(); } if (this.phase === 'walk' && g) this.s = this.way!.project(g.a.x, g.a.z); }
+  /** Another season, as from one moment to the next: the same tour with other people, dressed for it. */
+  renew(): void { if (this.guide) this.vanish(); this.look = 0; }
   /** That was the tour: they go their ways, those who came together stay together. */
   private disband(): void {
     const { sim } = this.host, g = this.guide, l = this.party.filter((q) => q.a.alive).map((q) => q.a); this.guide = null; this.party = []; this.phase = 'over'; this.left = 90; for (const a of l) { a.tour = null; a.goal = 0; a.overOn = false; }

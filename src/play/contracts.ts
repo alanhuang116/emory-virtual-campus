@@ -66,7 +66,7 @@ export interface MoveOptions {
   /** For a throw: read every frame; while it returns true the arm stays drawn back. */ hold?: () => boolean;
 }
 export type Role = 'student' | 'faculty' | 'staff' | 'visitor';
-/** Somebody who has been given a part: never recycled, never changed for another face, and found again where they were left. */
+/** Somebody who has been given a part: never recycled, never changed for another face (unless the visitor chooses a season for which they have nothing to wear), and found again where they were left. */
 export interface Actor {
   readonly id: string; readonly alive: boolean; readonly role?: Role;
   /** Feet; head() is at eye height, also when seated. Both are live objects, not copies. */
@@ -85,7 +85,7 @@ export interface Actor {
   ride?(seat: { x: number; y: number; z: number; heading: number } | null, helm?: { x: number; y: number; z: number; rim: number; lean: number; turn: number }): void;
   release(): void;
 }
-export interface CastSpec { id: string; x: number; z: number; heading?: number; role?: Role; /** One of people.json, to give a part always the same face. */ person?: string; pose?: 'stand' | 'sit' | 'lawn'; bag?: boolean }
+export interface CastSpec { id: string; x: number; z: number; heading?: number; role?: Role; /** One of people.json, to give a part always the same face. */ person?: string; pose?: 'stand' | 'sit' | 'lawn'; bag?: boolean; /** Clothes for sport, warm or light as the day is; otherwise what one goes about the campus in. */ wear?: 'sport' }
 
 /** Implemented by the crowd. */
 export interface Stage {

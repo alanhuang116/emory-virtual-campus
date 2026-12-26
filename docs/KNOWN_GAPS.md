@@ -111,6 +111,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 ## Invented
 
 * All people, their names and what they say about themselves. No real person is shown.
+* What people wear. How warm it is on a day of each season is our estimate of ordinary weather in Atlanta, not a record, and so is who wears what at which temperature. The clothes were made out of those of the people library, so several people wear one cut in different colours. Nobody draws up a hood, and the woman with the headscarf has neither a coat nor a rain jacket: she carries an umbrella and is not met in snow.
 * What people do together out of doors: who plays, dances, practises or stands at a table, where exactly and at what hour. That such things happen on the Quad, on the fields and before the Student Center is known (sources in `docs/GAMEPLAY.md`, section 5); there is no timetable behind it.
 * The two shuttle lines. They drive real streets and stop at bus stops of the map, but they are not the lines or the timetable of Emory's shuttle.
 * The weather you choose, and how full the campus is. The rhythm of the day follows class hours in general, not a timetable.

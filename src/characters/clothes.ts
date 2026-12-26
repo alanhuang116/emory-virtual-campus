@@ -14,11 +14,11 @@ const DAY = { spring: 18, summer: 28, autumn: 17, winter: 5 } as const, NIGHT = 
 /** What people do for which they dress. */
 const PLAY: ReadonlySet<string | undefined> = new Set<Wear>(['soccer', 'sport', 'yoga', 'dance', 'run']);
 
-/** The weather as far as clothes are concerned: degrees now, at noon and at night. */
+/** The weather as far as clothes are concerned: degrees now, at noon and at night.  What is left of the snow melts away within a minute when another season comes: they dress for the season. */
 export interface Weather { now: number; day: number; night: number; wet: boolean; snow: boolean }
 
 export function weather(e: EnvironmentState): Weather {
-  const snow = e.weather === 'snow' || e.snowCover > 0.2, wet = !snow && (e.weather === 'rain' || e.weather === 'storm' || e.rain > 0.12), day = snow ? SNOW : DAY[e.season] - (wet ? RAIN : 0); return { now: day - NIGHT * e.night, day, night: day - NIGHT, wet, snow };
+  const snow = e.weather === 'snow' || (e.season === 'winter' && e.snowCover > 0.2), wet = !snow && (e.weather === 'rain' || e.weather === 'storm' || e.rain > 0.12), day = snow ? SNOW : DAY[e.season] - (wet ? RAIN : 0); return { now: day - NIGHT * e.night, day, night: day - NIGHT, wet, snow };
 }
 /** 0 … 1: how well something for this air does at `t` degrees. */
 const does = (a: Air, t: number): number => { const [lo, hi, below, above] = RIGHT[a]; return t < lo ? Math.max(0, 1 - (lo - t) / below) : t > hi ? Math.max(0, 1 - (t - hi) / above) : 1; };

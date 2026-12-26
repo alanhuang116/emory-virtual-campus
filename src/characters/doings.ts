@@ -79,13 +79,13 @@ export abstract class Doing implements Leader {
   /** `open`: the visitor has only just come, or something covers the campus; `fresh`: everybody else is being placed anew as well. */
   begin(n: number, open: boolean, fresh: boolean): boolean {
     const l = this.cast(clamp(n, this.few, this.many)), at = l.map((p) => this.at(p.x, p.z)); let fade = open && !fresh; for (const [x, z] of at) { const m = this.h.may(x, z, open); if (!m) return false; if (m === 2) fade = true; } if (!fresh && !this.vacant(at)) return false;
-    this.t0 = this.h.sim.time; this.places = l; let ok = true; l.forEach((p, i) => { if (ok && !this.come(i, fade) && p.must) ok = false; }); if (!ok || this.acts.length < this.few) { this.vanish(); this.rest = 5; return false; } this.start(); for (const q of this.acts) this.enter(q); return true;
+    this.t0 = this.h.sim.time; this.places = l; let ok = true; l.forEach((p, i) => { if (ok && !this.come(i, fade) && p.must) ok = false; }); if (!ok || this.acts.length < this.few) { this.vanish(); this.rest = open ? LOOK : 5; return false; } this.start(); for (const q of this.acts) this.enter(q); return true;
   }
   private come(i: number, fade: boolean): Act | null {
     const { sim } = this.h, p = this.places[i], [x, z] = this.at(p.x, p.z), a = sim.enlist(this, x, z, p.as ?? this.wear ?? 'visitor', p.g); if (!a) return null; a.yaw = wrap(this.plan.yaw + p.yaw); if (this.wear && p.as !== 'visitor') a.bag = ''; if (fade) a.shade = 0; const q = this.join(a, x, z, p.role ?? 0); q.place = i; sim.snap(a, sim.clips[a.gender].idle); return q;
   }
-  /** One of those who are missing, as soon as nobody sees them come: not everybody who could take part had been loaded. */
-  fill(): boolean { for (let i = 0; i < this.places.length; i++) { if (this.acts.some((q) => q.place === i)) continue; const p = this.places[i], at = this.at(p.x, p.z), m = this.h.may(...at, false); if (!m || !this.vacant([at])) continue; const q = this.come(i, m === 2); if (!q) return false; this.enter(q); return true; } return false; }
+  /** One of those who are missing, as soon as nobody sees them come, or while the visitor has only just come: not everybody who could take part had been loaded. */
+  fill(open: boolean, fresh: boolean): boolean { for (let i = 0; i < this.places.length; i++) { if (this.acts.some((q) => q.place === i)) continue; const p = this.places[i], at = this.at(p.x, p.z), m = this.h.may(...at, open); if (!m || !this.vacant([at])) continue; const q = this.come(i, m === 2 || (open && !fresh)); if (!q) continue; this.enter(q); return true; } return false; }
   /** From now on they belong to it. */
   protected join(a: Agent, x: number, z: number, role: number): Act { const c = this.h.sim.clips[a.gender], r = this.rnd(), q: Act = { a, stay: a.stay, place: -1, x, z, yaw: a.yaw, role, late: 0, next: this.rnd() * 4, look: null, own: { x: 0, y: 0, z: 0 }, step: 0, clip: null, since: 0, ox: 0, oz: 0, oy: 0 }; a.tour = this; a.gait = r < 0.4 ? c.walk : r < 0.7 ? c.walk2 : c.walk3; a.pace = 1.3; this.acts.push(q); return q; }
   /** Everybody is gone at once: nobody sees it. */
@@ -134,7 +134,7 @@ export class Doings {
   constructor(private h: DoingsHost, all: Doing[]) { this.all = all; }
   /** Is it over, for now? `k`: more than 1 for what has begun: that ends later than it could begin. */
   private fine(d: Doing, e: EnvironmentState, k: number): boolean {
-    const p = d.plan, late = (k - 1) * 0.6; return e.hour > p.from && e.hour < p.to + late && e.rain < 0.1 * k && e.snowfall < 0.08 * k && e.wetness < 0.3 * k && e.snowCover < 0.08 * k && e.night < 0.12 * k && e.weather !== 'storm' && (d.hardy || e.season !== 'winter');
+    const p = d.plan, late = (k - 1) * 0.6; return e.hour > p.from && e.hour < p.to + late && e.rain < 0.1 * k && e.snowfall < 0.08 * k && e.wetness < 0.3 * k && e.snowCover < 0.08 * k && e.night < 0.12 * k && e.weather !== 'storm' && (k > 1 || (e.weather !== 'rain' && e.weather !== 'snow')) && (d.hardy || e.season !== 'winter');
   }
   private fetch(f: string): boolean { const s = this.files.get(f); if (s === undefined) { this.files.set(f, 1); this.h.load(f).then(() => { this.files.set(f, 2); this.wait = 0; }, (e) => { console.warn(`doings: ${f}`, e); setTimeout(() => this.files.delete(f), 30e3); }); } return s === 2; }
   /** How many take part now. */
@@ -146,7 +146,7 @@ export class Doings {
       const ok = this.fine(d, e, 1), hid = open || r > 130 || this.h.may(d.plan.x, d.plan.z, false) === 1; if (d.ready && !d.people && hid && (r > CLEAR || (!ok && !this.fine(d, e, 2)))) d.clear(); if (!d.ready && ok && r < SET && hid && room >= d.few && !this.all.some((o) => o.ready && Math.hypot(o.plan.x - d.plan.x, o.plan.z - d.plan.z) < o.room + d.room)) d.set(); if (d.ready && ok && r < NEAR && d.rest < 0 && (d.lack || !d.people)) l.push({ d, r }); l2.push(...d.pressed);
     }
     const flat = l2.reduce((n, p) => n + p[0] * 1.37 + p[1] + 1e3, 0); if (flat !== this.pressed) { this.pressed = flat; this.h.press(l2); }
-    l.sort((p, q) => p.r - q.r); for (const { d } of l) { const left = room - there; if (d.people) { if (d.wear && left > 0) this.h.need(d.wear, Math.min(d.missing, left)); if (left > 0 && d.fill()) there++; continue; } if (left < d.few) continue; if (d.wear) this.h.need(d.wear, Math.min(d.clad, left)); if (!this.fetch(d.file)) continue; if (d.begin(Math.min(left, d.plan.most ?? d.many), open, fresh)) there += d.people; if (!open) break; }   // one a time
+    l.sort((p, q) => p.r - q.r); for (const { d } of l) { const left = room - there; if (d.people) { if (d.wear && left > 0) this.h.need(d.wear, Math.min(d.missing, left)); for (let k = left; k > 0 && d.fill(open, fresh); k--) { there++; if (!open) break; } continue; } if (left < d.few) continue; if (d.wear) this.h.need(d.wear, Math.min(d.clad, left)); if (!this.fetch(d.file)) continue; if (d.begin(Math.min(left, d.plan.most ?? d.many), open, fresh)) there += d.people; if (!open) break; }   // one a time
   }
   /** One file after the other, while the visitor is still looking round: whoever comes to such a place finds them there. */
   private ahead(): void { this.early = Infinity; for (const d of this.all) if (!this.files.has(d.file)) { this.fetch(d.file); this.early = this.clock + PAUSE; return; } }

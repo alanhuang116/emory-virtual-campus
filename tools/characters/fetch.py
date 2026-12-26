@@ -1,7 +1,7 @@
 """Download the Microsoft Rocketbox files we use (MIT licence) into .cache/raw/rocketbox, in parallel, skipping what is there.
 
   python fetch.py previews            every candidate's preview image
-  python fetch.py avatars             FBX + textures of everybody in cast.json
+  python fetch.py avatars             FBX + textures of everybody in cast.json, and of those whose clothes tailor.py uses (clothes.json)
   python fetch.py anims               every clip named in clips.json
   python fetch.py path <repo path>…   single files
 """
@@ -36,7 +36,8 @@ def main():
     if mode == 'previews':
         want = [p for p in TREE if re.match(r'Assets/Avatars/(Adults|Professions)/[^/]+/[^/]+\.png$', p)]
     elif mode == 'avatars':
-        names = rest or sorted({n for c in json.load(open(os.path.join(here, 'cast.json'), encoding='utf8'))['people'] for n in (c['body'], c.get('head')) if n})
+        read = lambda f: json.load(open(os.path.join(here, f), encoding='utf8'))
+        names = rest or sorted({n for c in read('cast.json')['people'] for n in (c['body'], c.get('head')) if n} | {c[k]['body'] for c in read('clothes.json')['clothes'] for k in ('top', 'legs', 'feet') if k in c})
         want = [p for n in names for p in TREE if p.startswith(avatar_dir(n)) and p.endswith(('.fbx', '.tga', '.png'))]
     elif mode == 'anims':
         names = rest or sorted({c['src'] for c in json.load(open(os.path.join(here, 'clips.json'), encoding='utf8'))['clips'] if not c['src'].startswith('m2m:')})

@@ -77,6 +77,17 @@ Groups fall silent and greet when you join. At class changes the walkways fill. 
 **Where they come from.** Along the walks, from somewhere the visitor cannot see, and they leave the same way (`src/characters/town.ts`). The buildings have no rooms, so nobody comes out of a door or goes into one: whoever appears does so at least 14 m from the next door, the last metres from a walk to a
 door belong only to the route of the visitor, and ways that end at a wall are no ways for a stroll. Nobody appears or vanishes in plain view within 90 m; friends come and go together, so one of them in sight is enough for all to stay. How many people came, how far from the visitor and how near to a door was counted at twelve places.
 
+**What they wear** (`src/characters/clothes.ts`, `tools/characters/clothes.json`). Everybody is dressed for the weather and for what they do. 26 of the 64 people have several sets of clothes, 156 in all, so the same face is met in shorts in July and in a parka in January.
+
+* *Warm or cold.* The game reckons with 28 °C on a summer day, 18 in spring, 17 in autumn, 5 in winter and −1 in snow, six degrees less at night and three less in rain. Every set of clothes is made for a part of that: T-shirts, shorts and skirts for the summer; shirts and jumpers with long trousers for a mild day;
+  jackets below about 13 °C; quilted jackets, parkas and coats below about 7, some with a knitted cap and gloves. Towards the end of its range a set is seen more and more seldom, and beyond it nobody wears it: no bare arms in winter, no coat in summer.
+* *Rain.* Rain jackets with the hood down the back; nearly everybody else has an umbrella.
+* *Sport.* Shirt, shorts and knee socks for a kickabout; when it is cool, sleeves and tights under them. Leggings, joggers or shorts with a T-shirt and trainers for yoga, a dance, a run with friends and whoever throws a football or a disc; track suits and hooded jumpers on cool days. No club, number or maker's mark is on any of it.
+* *When it changes.* As evening comes or rain begins, people change where nobody looks. When the visitor chooses another season, those in the picture fade over to other clothes within some seconds, while the trees change as well.
+* *The visitor's own figure* puts on a coat in winter and in snow and a rain jacket in the rain (all but one of the 27 to choose from), and takes them off again.
+* *Who is there.* Nobody meets the same face twice within 26 m, whatever it wears; where people play or practise together 14 m will do, in other clothes.
+* *What it costs.* Only what the weather asks for is downloaded: about 50 KB for a person far away, another 180 for one who comes near.
+
 **What they do together** (`src/characters/doings.ts`, `pastimes.ts`). Two throw a football and friends look on. Some stand in a ring and kick a ball from one to the next; whoever stands with them for a while gets it too, and whoever runs into it sends it off. Yoga on mats in the morning, a fitness class
 on the soccer field, dancers who rehearse beside a loudspeaker, couples who dance salsa, a class that sits on the grass around a teacher with a flip chart, student groups at their tables before the Student Center where passers-by stop for a while, friends who take a picture of each other. Now and then three to five friends run past together.
 
