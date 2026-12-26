@@ -14,6 +14,9 @@ import type { BikeDeps } from './play/bike.ts';
 import type { FrisbeeDeps } from './play/frisbee.ts';
 import type { PlayDeps, PlaySystem } from './play/play.ts';
 import type { ShuttleDeps } from './play/shuttle.ts';
+import type { Sim } from './characters/npc.ts';
+import type { Visitor } from './world/props/crossings.ts';
+import type { OnFoot, Traffic } from './world/props/traffic.ts';
 import { getLang } from './ui/i18n.ts';
 import type { UISystem } from './ui/ui.ts';
 
@@ -71,12 +74,19 @@ export class Game {
     if (crowd) { interact.npcNear = (p, r) => crowd.nearest(p, r); interact.sits = (id) => crowd.about(id)?.doing === 'sit'; interact.seatTaken = (s) => crowd.seatTaken(s); crowd.addSeats(interact.allSeats); }
     const traffic = (this.campus.systems.props as unknown as { traffic?: { push?(p: THREE.Vector3, r: number): boolean } } | undefined)?.traffic; // nobody walks through people or cars
     player.people = (p, r) => { const a = crowd?.pushOut(p, r) ?? false, b = traffic?.push?.(p, r) ?? false; return a || b; };
-    if (crowd) { const near: number[] = []; (this.campus.systems.props as unknown as { setPedestrianQuery?(f: (x: number, z: number, r: number) => boolean): void } | undefined)?.setPedestrianQuery?.((x, z, r) => crowd.around(x, z, r, near) > 0); } // cars brake for people
+    try { this.streets(); } catch (e) { console.error('streets', e); }
     if (crowd) { const life = this.campus.systems.life as unknown as { people?: unknown } | undefined; if (life) life.people = (x: number, y: number, z: number, r: number, out: Float32Array) => (crowd as unknown as { around(x: number, y: number, z: number, r: number, out: Float32Array): number }).around(x, y, z, r, out); } // birds and squirrels give way to everybody
     try { this.library = crowd?.library ?? (await (await part(() => import('./characters/avatars.ts'))).AvatarLibrary.shared(ctx.renderer, ctx.assets, ctx.quality)); } catch (e) { console.error('avatars', e); }
     if (this.library) this.library.world = ctx.world; // the visitor's feet need the ground also where the crowd is missing or still on its way
     this.engine.events.on('player:edge', () => this.say?.('', { en: 'This is as far as the campus is modelled. Open the map to go somewhere else.', zh: '校园建模到此为止。可以打开地图，前往其他地方。' }));
   }
+
+  /** Cars brake for people, and people look at the cars before they cross. */
+  private streets(): void {
+    const { props } = this.campus.systems as unknown as { props?: { setPeople?(f: OnFoot): void; traffic?: Traffic } }, crowd = this.crowd as unknown as { sim?: Sim; settle(): void } | undefined, sim = crowd?.sim, p = this.engine.ctx.player; if (!props?.setPeople || !props.traffic || !sim) return; const me: Visitor = { x: 0, y: 0, z: 0, vx: 0, vz: 0, fx: 0, fz: 1 };
+    props.setPeople({ ways: sim.graph, within: (x, z, r, f) => sim.within(x, z, r, f), around: (x, y, z, r, out) => sim.around(x, y, z, r, out), visitor: () => { if (this.rides?.() || p.mode === 'sit' || p.mode === 'lawn') return null; const h = Math.PI - (p.heading * Math.PI) / 180; me.x = p.position.x; me.y = p.position.y; me.z = p.position.z; me.vx = p.velocity.x; me.vz = p.velocity.z; me.fx = Math.sin(h); me.fz = Math.cos(h); return me; } }); const X = (sim.kerb = props.traffic.crossings), g = sim.graph; if (g) { g.stairs({ ways: g.count, metres: g.len.reduce((a, b) => a + b, 0), lanes: [], soft: X.edges, shut: X.shut }); crowd!.settle(); } // on the pavement, not in the gutter
+  }
+  /** Does the visitor sit in the shuttle? */ private rides: (() => boolean) | null = null;
 
   /** Conversations, sights, markers. After `ui.init`: they need the places, the outlines, the footpaths and the guide of the interface. Without them the campus is still there to walk. */
   async play(ui: UISystem): Promise<PlaySystem | undefined> {
@@ -96,7 +106,7 @@ export class Game {
     const { interact, player, systems } = this.campus, crowd = this.crowd, out: NonNullable<PlayDeps['activities']>[number][] = [];
     try { const { BikeSystem } = await part(() => import('./play/bike.ts')), bike = new BikeSystem({ player, interact, props: systems.props as unknown as BikeDeps['props'], crowd: crowd as unknown as BikeDeps['crowd'] }); await bike.init(this.engine.ctx); this.engine.add(bike); this.bike = bike; if (this.audio) this.audio.bike = bike; out.push(bike); } catch (e) { console.error('bicycle', e); }
     try { const { FrisbeeSystem } = await part(() => import('./play/frisbee.ts')), frisbee = new FrisbeeSystem({ player, interact, props: systems.props as unknown as FrisbeeDeps['props'], crowd: crowd as unknown as FrisbeeDeps['crowd'] }); await frisbee.init(this.engine.ctx); this.engine.add(frisbee); out.push(frisbee); } catch (e) { console.error('frisbee', e); }
-    try { const { ShuttleSystem } = await part(() => import('./play/shuttle.ts')), shuttle = new ShuttleSystem({ player, interact, props: systems.props as unknown as ShuttleDeps['props'], crowd: crowd as unknown as ShuttleDeps['crowd'] }); await shuttle.init(this.engine.ctx); this.engine.add(shuttle); this.cars = () => shuttle.heard; if (this.audio) this.audio.cars = this.cars; out.push(shuttle); } catch (e) { console.error('shuttle', e); }
+    try { const { ShuttleSystem } = await part(() => import('./play/shuttle.ts')), shuttle = new ShuttleSystem({ player, interact, props: systems.props as unknown as ShuttleDeps['props'], crowd: crowd as unknown as ShuttleDeps['crowd'] }); await shuttle.init(this.engine.ctx); this.engine.add(shuttle); this.rides = () => shuttle.aboard; this.cars = () => shuttle.heard; if (this.audio) this.audio.cars = this.cars; out.push(shuttle); } catch (e) { console.error('shuttle', e); }
     try { const { WayOut } = await part(() => import('./play/wayout.ts')), way = new WayOut({ player, interact }); await way.init(this.engine.ctx); this.engine.add(way); } catch (e) { console.error('way out', e); }
     return out;
   }
