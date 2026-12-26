@@ -87,6 +87,13 @@ def clean(maps, jobs):
             low = srgb2lin(cv2.GaussianBlur(cv2.medianBlur(im[y0:y1, x0:x1], 25).astype(np.float32), (0, 0), 1.5) / 255.); g = np.clip(like / np.maximum(low, 1e-3), 1, 6); g = 1 + (g - 1) * np.clip((g.max(-1, keepdims=True) - 1.05) / 0.15, 0, 1)   # the median keeps the edge of the shadow where it is; cloth that is nearly right stays as it is
             im[y0:y1, x0:x1] = np.clip(lin2srgb(np.clip(q * g, 0, 1)) * 255 + 0.5, 0, 255).astype(np.uint8)
             continue
+        if 'poly' in j:   # a mark or a stripe of any outline: drawn over from what is round it
+            m8 = np.zeros((2048, 2048), np.uint8)
+            for q in j['poly']: cv2.fillPoly(m8, [np.round(np.array(q) * 2048).astype(np.int32)], 255)
+            m8 = cv2.dilate(m8, np.ones((5, 5), np.uint8)); ys, xs = np.nonzero(m8); sub = (slice(max(0, ys.min() - 40), ys.max() + 41), slice(max(0, xs.min() - 40), xs.max() + 41))
+            for k in j.get('maps', ('color', 'normal', 'specular')):
+                if maps.get(j['map'] + '_' + k) is not None: im = maps[j['map'] + '_' + k]; im[sub] = cv2.inpaint(im[sub], m8[sub], 5, cv2.INPAINT_TELEA)
+            continue
         x0, y0, x1, y1 = px_rect(j['rect']); w, h = x1 - x0, y1 - y0
         for k in j.get('maps', ('color', 'normal', 'specular')):
             im = maps.get(j['map'] + '_' + k)
