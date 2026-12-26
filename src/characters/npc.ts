@@ -207,6 +207,16 @@ export class Sim {
   usePhone(a: Agent, text: boolean): void { const c = this.clips[a.gender]; this.overlay(a, text ? c.text : c.call, Mask.RightArm); a.act = 8 + this.rnd() * 25; }
   prop(a: Agent): Prop { const c = this.clips[a.gender], o = a.ow > 0.45 ? a.over : a.mix > 0.5 ? a.b : a.a; return o === c.text || o?.name === 'photo' ? 'phone_text' : o === c.call ? 'phone_call' : o === c.umbrella ? 'umbrella' : ''; }
 
+  /** Their way leads through a place where something goes on: then they aim at where it comes out again, on this way or on the next one, and count as being on that. `t`: metres along the way they would aim at; returns those they do. */
+  private past(a: Agent, t: number): number {
+    const g = this.graph!; for (const p of this.plots) {
+      const R = p.r + 0.5; if (!p.by || (p.x - a.x) ** 2 + (p.z - a.z) ** 2 > (R + 4) ** 2) continue;
+      for (let i = 0; i < 4; i++) {
+        const n = g.start(a.edge, a.dir), fx = g.ux[a.edge] * a.dir, fz = g.uz[a.edge] * a.dir, u = (p.x - g.nx[n]) * fx + (p.z - g.nz[n]) * fz, h = R * R - (p.x - g.nx[n] - fx * u) ** 2 - (p.z - g.nz[n] - fz * u) ** 2; if (h <= 0) break; const half = Math.sqrt(h); if (t < u - half || t > u + half) break;
+        if (u + half < g.len[a.edge] || !a.next) { t = u + half; break; } a.edge = Math.abs(a.next) - 1; a.dir = Math.sign(a.next); a.next = this.onward(a.edge, a.dir, a); t = 0;
+      }
+    } return t;
+  }
   /** Point on the way ahead: `t` metres along the current edge, running over into the next, `o` metres right of the middle. */
   private point(a: Agent, t: number, straight: boolean): void {
     const g = this.graph!; let e = a.edge, d = a.dir; if (!straight && a.next && t > g.len[e] + this.cut) { const n = Math.abs(a.next) - 1, whole = this.whole(a, n); if (whole && g.laned(e)) t = Math.min(t, g.len[e] + 0.3); else { t += this.into - this.cut - g.len[e]; d = Math.sign(a.next); e = n; t = Math.min(t, whole ? 0.1 : g.len[e]); } }
@@ -271,7 +281,7 @@ export class Sim {
         const n = g.start(a.edge, a.dir), fx = g.ux[a.edge] * a.dir, fz = g.uz[a.edge] * a.dir, end = g.ends[g.end(a.edge, a.dir)], leaves = end && want > 0 && a.unseen > 0.3; a.s = (a.x - g.nx[n]) * fx + (a.z - g.nz[n]) * fz; straight = !!leaves; if (a.s < g.len[a.edge] - 5 || a.s < (leaves ? g.len[a.edge] - 0.3 : this.bend(a, look))) break;
         if (leaves) { this.fade(a); return; } const nx = a.next; if (a.chair && Math.abs(nx) - 1 === a.edge) this.wheels!.back(a); a.edge = Math.abs(nx) - 1; a.dir = Math.sign(nx); a.next = this.onward(a.edge, a.dir, a);
       }
-      this.point(a, Math.max(0, a.s) + look, straight); tx = this.outX; tz = this.outZ; if (this.kerb && a.dist < 200) want = this.kerb.heed(a, want);
+      let on = Math.max(0, a.s) + look; if (this.plots.length && !a.chair) on = this.past(a, on); this.point(a, on, straight); tx = this.outX; tz = this.outZ; if (this.kerb && a.dist < 200) want = this.kerb.heed(a, want);
     }
     if (this.plots.length && !a.chair) { this.skirt(a, tx, tz); tx = this.outX; tz = this.outZ; } this.steer(a, tx, tz, want, dt);
   }
@@ -294,7 +304,9 @@ export class Sim {
    * nobody of the crowd goes on there (`brink`), whoever turns round on a landing or steps aside beside a drop.
    */
   private front(a: Agent, d: number): number {
-    const w = this.world, h = floorAt(w, a.x + Math.sin(a.yaw) * d, a.z + Math.cos(a.yaw) * d, a.y), most = 0.25 + 0.95 * d; a.brink = false; if (Math.abs(h - a.y) < most || a.mode !== 'walk' || a.part || a.tour) return h;
+    const w = this.world, X = a.x + Math.sin(a.yaw) * d, Z = a.z + Math.cos(a.yaw) * d, most = 0.25 + 0.95 * d; let h = floorAt(w, X, Z, a.y); a.brink = false;
+    if (a.mode === 'walk' && !a.part && !a.tour) { const k = this.graph?.deck(a.edge, a.dir, a.s + d); if (k !== undefined && h < k - 0.6 && k < a.y + 1.5) { const q = floorAt(w, X, Z, k - 0.3); if (q > h + 0.3 && q < k + 0.4) h = q; } }   // far away they look so far ahead that a steep flight is already above their heads there, and what lies under it is not where they are going
+    if (Math.abs(h - a.y) < most || a.mode !== 'walk' || a.part || a.tour) return h;
     if (h < a.y - 0.8) { const k = this.graph?.deck(a.edge, a.dir, a.s + d); if (k !== undefined && h < k - 1 && a.y > k - 1) return k; } const u = floorAt(w, a.x, a.z, a.y); if (Math.abs(h - u) < most) return h; a.brink = true; return u;
   }
   /** Height is looked up a step ahead and approached in a straight line, so stairs and ramps are smooth and queries are few. */
