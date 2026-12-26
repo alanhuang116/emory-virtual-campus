@@ -139,17 +139,21 @@ const LEAF_FRAG = `in vec4 vCol; in vec2 vBud; ${TULIP} void main() { if ( vOne.
 			c.rgb *= mix( 0.74, 1.14, r / o ); if ( pansy ) c.rgb *= 1.0 - 0.72 * smoothstep( 0.58, 0.26, r ) * step( q.y, 0.2 ); c.rgb = mix( c.rgb, l * vec3( 1.0, 0.70, 0.10 ), smoothstep( pansy ? 0.17 : 0.27, pansy ? 0.10 : 0.17, r ) ); } }
 	else if ( vBud.y > 0.58 ) { float k = vBud.y * 34.0 + step( 0.0, vBud.x ) * 0.5, f = abs( fract( k ) - 0.5 ) * 2.0, w = 0.35 + 0.65 * ( 1.0 - f * f ); if ( abs( vBud.x ) > w ) discard; c.rgb *= mix( 0.55, 1.35, 1.0 - f ) * ( 1.0 - 0.35 * abs( vBud.x ) ); } gl_FragColor = c; }`;
 
-/** Where plants stand close together little light reaches the ground: a soft dark disc that follows it, or lies on the wall that they climb. */
+/** Where plants stand close together little light reaches the ground: a soft dark disc that follows it, or lies on the wall that they climb. Where the ground breaks off beside them, at the top of a wall or on the rim of a planter, there is none: it would hang over the edge. */
 const SHADE_VERT = /* glsl */ `
 #include <common>
 ${EM_SHARED}${EM_LENS}
 uniform highp sampler2D tMapA; uniform vec4 uWin, uEye, uSpan; uniform vec3 uHere; uniform float uShade; in uvec4 aInst; out vec3 vAt;
+/** How far the ground, as it is drawn, lies above y there; 0 where nobody knows. */
+float rise( vec2 at, float y ) { vec4 a = textureLod( tMapA, ( at - uWin.xy ) * uWin.z, 0.0 ); return a.w < 0.002 || a.x < - 100.0 ? 0.0 : uWin.w + a.x - y; }
 void main() {
-	vec3 base = uintBitsToFloat( aInst.xyz ); vec2 e = vec2( gl_VertexID & 1, ( gl_VertexID >> 1 ) & 1 ) * 2.0 - 1.0; float R = float( aInst.w & 255u ) / 100.0; vec2 at = base.xz + e * R, m = ( at - uWin.xy ) * uWin.z; vec4 a = textureLod( tMapA, m, 0.0 ); float d = distance( base, uEye.xyz );
+	vec3 base = uintBitsToFloat( aInst.xyz ); vec2 e = vec2( gl_VertexID & 1, ( gl_VertexID >> 1 ) & 1 ) * 2.0 - 1.0; float R = float( aInst.w & 255u ) / 100.0, d = distance( base, uEye.xyz );
 	vAt = vec3( e, ( 1.0 - smoothstep( uShade * 0.6, uShade, d ) ) * float( ( aInst.w >> 8 ) & 255u ) / 255.0 );
 	if ( ( aInst.w >> 24 ) != 0u && vAt.z > 0.01 ) { float yaw = float( ( aInst.w >> 16 ) & 255u ) * 0.0245437; gl_Position = projectionMatrix * ( viewMatrix * vec4( base + vec3( cos( yaw ) * e.x * R + sin( yaw ) * 0.012, e.y * R, cos( yaw ) * 0.012 - sin( yaw ) * e.x * R ), 1.0 ) ); gl_Position.z -= 0.00003 * gl_Position.w; return; }
-	if ( a.w < 0.002 || vAt.z <= 0.01 || max( abs( at.x - uHere.x ), abs( at.y - uHere.y ) ) > uHere.z ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
-	gl_Position = projectionMatrix * ( viewMatrix * vec4( at.x, ( a.x < - 100.0 ? base.y : clamp( uWin.w + a.x, base.y - 0.6, base.y + 0.6 ) ) + 0.006, at.y, 1.0 ) ); gl_Position.z -= 0.00003 * gl_Position.w;
+	// all four corners come to the same answer: does the ground bend under the disc, or does it break?
+	vec2 at = base.xz + e * R, far = abs( base.xz - uHere.xy ) + R; float mid = 2.0 * rise( base.xz, base.y ), bend = max( abs( rise( base.xz - R, base.y ) + rise( base.xz + R, base.y ) - mid ), abs( rise( base.xz + vec2( R, - R ), base.y ) + rise( base.xz + vec2( - R, R ), base.y ) - mid ) ) / ( 0.10 + 0.45 * R ); vAt.z *= clamp( 2.6 - 1.6 * bend, 0.0, 1.0 );
+	if ( vAt.z <= 0.01 || max( far.x, far.y ) > uHere.z || textureLod( tMapA, ( base.xz - uWin.xy ) * uWin.z, 0.0 ).w < 0.002 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
+	gl_Position = projectionMatrix * ( viewMatrix * vec4( at.x, base.y + clamp( rise( at, base.y ), - 0.6, 0.6 ) + 0.006, at.y, 1.0 ) ); gl_Position.z -= 0.00003 * gl_Position.w;
 }`;
 const SHADE_FRAG = 'in vec3 vAt; void main() { float r = length( vAt.xy ); gl_FragColor = vec4( vec3( 1.0 - vAt.z * ( 1.0 - smoothstep( 0.35, 1.0, r ) ) ), 1.0 ); }';
 
