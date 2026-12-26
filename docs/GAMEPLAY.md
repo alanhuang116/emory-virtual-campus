@@ -72,7 +72,10 @@ The same tool leads the students past the low walls, hedges, posts and benches b
 ## 5. People
 
 Beyond the crowd: they look up when you run past, wave back, step out of the way, hold umbrellas in rain, hurry in a storm, sit where the sun is in winter and in the shade in summer.
-Groups fall silent and greet when you join. At class changes the walkways fill. Somebody plays frisbee, somebody reads, somebody walks a dog on the edge of campus. Nobody walks up to the visitor or calls them.
+Groups fall silent and greet when you join. At class changes the walkways fill. Somebody plays frisbee, somebody reads. Nobody walks up to the visitor or calls them.
+
+**Where they come from.** Along the walks, from somewhere the visitor cannot see, and they leave the same way (`src/characters/town.ts`). The buildings have no rooms, so nobody comes out of a door or goes into one: whoever appears does so at least 14 m from the next door, the last metres from a walk to a
+door belong only to the route of the visitor, and ways that end at a wall are no ways for a stroll. Nobody appears or vanishes in plain view within 90 m; friends come and go together, so one of them in sight is enough for all to stay. How many people came, how far from the visitor and how near to a door was counted at twelve places.
 
 ## 6. Life
 

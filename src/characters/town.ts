@@ -96,12 +96,12 @@ export class Town {
   private leave(dt: number): void {
     let over = this.sim.alive - this.target; if (over <= this.slack) over = 0; const R = NEAR * 1.12; for (const a of this.sim.present()) {
       if (!a.alive || a.held || a.part || a.tour || a.gone) continue; const d = Math.hypot(a.x - this.x, a.z - this.z), seen = this.host.inView(a.x, a.y, a.z, 1.5); a.unseen = seen ? 0 : a.unseen + dt; const c = this.cells.get(this.graph.cell(a.x, a.z)), wanted = !!c && c.plan === this.planned;
-      if (a.goal < 0 && a.mode !== 'sit') { if (a.unseen > 0.4 || d > 45 || a.goal === -2) this.away(a); } else if ((!wanted || (d > R && c.want < 0.3)) && (a.unseen > 1 || d > R + 15)) this.away(a);
+      if (a.goal < 0 && a.mode !== 'sit') { if (a.unseen > 0.4 || d > SIGHT || a.goal === -2) this.away(a); } else if ((!wanted || (d > R && c.want < 0.3)) && (a.unseen > 1 || d > R + 15)) this.away(a);
       else if (a.chair) continue; else if (over > 0 && ((a.unseen > 1.5 && d > 20) || d > 85)) { this.away(a); over -= a.group ? a.group.members.length : 1; } else if (wanted && c.have > c.want * 1.7 + 2.5 && ((a.unseen > 1.5 && d > 25) || d > 95) && this.sim.rnd() < 0.12) this.away(a);
     }
   }
-  /** Friends go together; whoever is seen fades with the distance instead of vanishing. */
-  private away(a: Agent): void { const l = a.group && a.group.members.length > 1 ? a.group.members.slice() : [a]; for (const m of l) { if (m.held || m.part) continue; if (m.unseen > 0.2) this.host.release(m); else m.gone = true; } }
+  /** Friends go together, and not while the visitor sees one of them near by; whoever is seen from afar fades instead of vanishing. */
+  private away(a: Agent): void { const l = a.group && a.group.members.length > 1 ? a.group.members.slice() : [a]; if (a.goal !== -2) for (const m of l) if (m.unseen <= 0.2 && (m.x - this.eye.x) ** 2 + (m.z - this.eye.z) ** 2 < SIGHT * SIGHT && this.host.inView(m.x, m.y, m.z, 1.5)) return; for (const m of l) { if (m.held || m.part) continue; if (m.unseen > 0.2) this.host.release(m); else m.gone = true; } }
 
   // ---- arriving -------------------------------------------------------------------------------------------------------------------------------
   /** `open`: anywhere, because nobody has looked yet. `quick`: also in sight, from a certain distance on, and there first of all. */
@@ -127,6 +127,7 @@ export class Town {
       else { if (!g.within(c.key, rnd, at, this.porch)) return 0; how = this.may(g.nx[g.a[at.e]] + g.ux[at.e] * at.s, g.nz[g.a[at.e]] + g.uz[at.e] * at.s, open, near); if (how) { const q = rnd(); n = s.spawnStanding(at.e, q < 0.24 ? 1 : q < 0.56 ? 2 : q < 0.82 ? 3 : q < 0.95 ? 4 : 5, at.s); } }
     } else if (k === 'sit') { const l = this.benches(c), q = l[Math.floor(rnd() * l.length)]; if (s.seatTaken(q)) return 0; how = this.may(q.x, q.z, open, near); if (how) n = s.spawnSeated(q, l); }
     else { const x = c.x + (rnd() - 0.5) * CELL, z = c.z + (rnd() - 0.5) * CELL; how = this.may(x, z, open, near); if (how) { const q = rnd(); n = s.spawnLawn(x, z, q < 0.42 ? 1 : q < 0.64 ? 2 : q < 0.82 ? 3 : q < 0.94 ? 4 : 5); } }
+    if (n && !open) for (const a of s.newest) { const m = this.may(a.x, a.z, false, near); if (m === 2) how = 2; else if (!m) { for (const b of s.newest.slice()) this.host.release(b); return 0; } }   // no friend of theirs may be seen appearing either
     if (how === 2) for (const a of s.newest) a.shade = 0; return n;
   }
   private lawn(c: Cell): number {
