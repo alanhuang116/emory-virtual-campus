@@ -7,7 +7,9 @@ import { pieceFile } from './terrain/data.ts';
 import { FarGround, GroundCaster } from './terrain/far.ts';
 import { GroundMaterial, isSmall } from './terrain/material.ts';
 import { RunMesh } from './terrain/runs.ts';
+import { NOISE } from './terrain/noise.ts';
 import { NearGround } from './terrain/tiles.ts';
+import { keepClouds } from './snow.ts';
 import { loadTerrain, type TerrainData } from './terrainData.ts';
 
 /** Where the walk begins; the ground there is ready before the loading screen goes away. */
@@ -34,7 +36,7 @@ export class TerrainSystem implements GameSystem {
     const [data, material, cut, away] = await Promise.all([loadTerrain(a), GroundMaterial.load(a, ctx.quality, ctx.renderer), a.bytes('ground/cuts.bin.gz').catch(none), a.bytes('ground/far.bin.gz').catch(none)]);
     this.data = data; this.material = material; const c = data.core, i = c.info, heights = { data: c.data, offset: i.offset, scale: i.scale, cols: i.cols, rows: i.rows, x0: i.x0, y1: i.y1 }, cuts = (i as { cut?: CutInfo }).cut && cut ? { data: cut, offset: i.offset, scale: i.scale } : null; if (cuts) addSteps(c, new CutCells(cuts));
     this.near = new NearGround(ctx.renderer, { init: true, heights, cuts }, c, material.near, REACH[ctx.quality.tier].verts, few); this.near.onMissing = (k) => void this.fetch(k); await pace(); this.far = await FarGround.make(data, material.far, away, few); this.caster = new GroundCaster(c, LAYER_SHADOW_PROXY); await pace();
-    this.near.onCovered = () => this.far.hide(this.near.covered); this.near.onMaps = (m) => material.setMaps(m); this.near.mesh.userData.textures = material.textures; ctx.scene.add(this.near.mesh, ...this.near.layers, this.far.mesh, this.caster.mesh); this.setQuality(ctx.quality);
+    this.near.onCovered = () => this.far.hide(this.near.covered); this.near.onMaps = (m) => { keepClouds(m.noise, NOISE); material.setMaps(m); }; this.near.mesh.userData.textures = material.textures; ctx.scene.add(this.near.mesh, ...this.near.layers, this.far.mesh, this.caster.mesh); this.setQuality(ctx.quality);
     ctx.events.on('player:teleport', () => { this.rush = 90; }); at.y = data.height(at.x, at.z) + 1.7;
     let ready = false; void this.near.settled().then(() => { ready = true; }); for (let t = performance.now(); !ready && performance.now() - t < 8000;) { this.near.update(at, RUSH); await wait(4); } this.far.update(at); this.caster.update(G.uEmSunDir.value.y); this.rush = 120;
   }

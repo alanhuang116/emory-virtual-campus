@@ -11,8 +11,9 @@ import { Doings, type DoingsHost } from './doings.ts';
 import { Sim, SPEAKS, type Agent, type Seat, type Wear } from './npc.ts';
 import { Outlines, type MapFile } from './outlines.ts';
 import { pastimes } from './pastimes.ts';
-import { nextGrain } from './people.ts';
-import { FACE_OFFSET, Poses, ROW_FLOATS } from './poses.ts';
+import { nextFrame } from './people.ts';
+import { FACE_OFFSET, Poses, ROW_FLOATS, type Exact } from './poses.ts';
+import { Shield } from './shield.ts';
 import { Part, yawOf, type Helm, type PartHost, type Ride } from './stage.ts';
 import { Things } from './things.ts';
 import { Tour } from './tour.ts';
@@ -110,7 +111,7 @@ export class CrowdSystem implements GameSystem, Stage {
   private turn(): void {
     const ready = !this.few && (this.able >= this.wardrobe.least * 0.6 || this.clock > this.sudden + 3); if (ready && !this.renewed) { this.renewed = true; if (this.chosen) { this.doings?.renew(); this.tour?.renew(); } }
     for (const a of this.sim.agents) {
-      const ride = this.fares.get(a); if (!a.alive || (a.part && !ride) || a.held || a.gone) continue; if (!a.dressed) { if (this.become(a, null) && a.unseen <= 0) a.shade = 0; continue; } const m = this.members[a.who], bare = this.air.wet && this.chosen && !m.info.rain && !a.umbrella && !a.chair && !ride && this.tired[a.row] < this.sudden; if (this.fits(m.info, this.task(a)) > 0 && !bare) continue;
+      const ride = this.fares.get(a); if (!a.alive || (a.part && !ride) || a.held || a.gone) continue; if (!a.dressed) { if (this.become(a, null) && a.unseen <= 0) a.shade = 0; continue; } const m = this.members[a.who], bare = this.air.wet && this.chosen && !m.info.rain && !a.umbrella && !a.packed && !a.chair && !ride && this.tired[a.row] < this.sudden; if (this.fits(m.info, this.task(a)) > 0 && !bare) continue;
       if (a.unseen <= 0.1) { if (ready && this.chosen) this.dissolve(a); } else if (ride) { if (ready) this.reseat(a, ride); } else if (!(ready && this.become(a, m)) && !a.chair && !a.tour) { m.count--; a.dressed = false; }
     }
   }
@@ -134,7 +135,7 @@ export class CrowdSystem implements GameSystem, Stage {
       const w = (fit * (close && !m.slot ? 0.05 : 1) * role * (i.runner && !play ? 0.25 : 1) * (m.extra ? 0.15 : 1) * (i.zone ? this.home(i.zone, x, z) : 1)) / (1 + m.count) ** 2.2, s = Math.pow(this.sim.rnd(), 0.02 / Math.max(1e-4, w)); if (d < APART * APART) { if (s > high) { high = s; spare = m; } } else if (s > top) { top = s; best = m; }
     }
     const m = best ?? spare; if (!m) return false; const twin = this.twinOf[m.info.face], also = best ? null : this.sim.agents[twin]; this.wear(a, m, this.sim.rnd, undefined, undefined, also && M[also.who] === m ? this.suit[twin] : -1); this.as[a.row] = as; if (as !== undefined) a.runner = false;
-    if (as === 'chair') { a.scale = THREE.MathUtils.clamp(a.scale, 0.97, 1.02); if (a.bag !== 'backpack') a.bag = ''; } else if (this.air.wet) a.umbrella = this.sim.rnd() < (m.info.rain ? 0.1 : 0.85); return true;
+    if (as === 'chair') { a.scale = THREE.MathUtils.clamp(a.scale, 0.97, 1.02); if (a.bag !== 'backpack') a.bag = ''; } else if (this.air.wet) { if (!a.group || !a.packed) a.umbrella = this.sim.rnd() < (m.info.rain ? 0.35 : 0.85); a.packed = true; } return true;   // they knew of the rain when they went out
   }
   /** Turn an agent into a certain person; `r` decides size, outfit and bag, so the same numbers give the same look. `not`: rather not in this outfit. */
   private wear(a: Agent, m: Member, r: () => number, bag?: boolean, look?: Outfit, not = -1): void {
@@ -180,7 +181,7 @@ export class CrowdSystem implements GameSystem, Stage {
     const free = (a: Agent): number => (a.held || a.part || a.tour || a.gone || a.runner || a.chair ? -1 : a.unseen > 0.3 ? 1000 : a.far > 48 ? a.far : -1), p = this.ctx.player, own = this.library.info(p.avatar).face, who = (a: Agent): boolean => this.members[a.who].info.face === own && (p.position.x - a.x) ** 2 + (p.position.z - a.z) ** 2 < 55 * 55;
     for (let n = Math.ceil(L.length / 30); n > 0; n--) {   // once round in three seconds
       const a = L[(this.twin = (this.twin + 1) % L.length)], ride = this.fares.get(a); if (ride && a.alive && a.dressed && !a.gone && !(this.fits(this.members[a.who].info) > 0)) { if (a.unseen > 0.3) this.reseat(a, ride); else if (a.far > 90) this.dissolve(a); } if (!a.alive || a.part) continue; if (!a.dressed) { if (this.become(a, null)) { if (a.unseen <= 0) a.shade = 0; } else if (a.unseen > 1) this.release(a); continue; } const m = this.members[a.who], f = m.info.face;
-      if (m.leaving || !this.fits(m.info, this.task(a)) || (this.air.wet && !m.info.rain && !a.umbrella) || who(a)) {   // not dressed for this weather: nobody changes before the visitor's eyes, unless they are so far away that they fade over
+      if (m.leaving || !this.fits(m.info, this.task(a)) || (this.air.wet && !m.info.rain && !a.umbrella && !a.packed) || who(a)) {   // not dressed for this weather: nobody changes before the visitor's eyes, unless they are so far away that they fade over
         if (a.held || a.gone) continue; if (a.unseen > 0.3) { if (a.runner && !a.tour) this.release(a); else this.become(a, m); } else if (free(a) > 90) this.dissolve(a); continue;
       }
       for (const b of L) if (b !== a && b.alive && b.dressed && this.members[b.who].info.face === f && (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < (APART + 4) ** 2) { const x = free(a) > free(b) ? a : b; if (free(x) > 0) this.other(x); break; }
@@ -195,7 +196,7 @@ export class CrowdSystem implements GameSystem, Stage {
 
   // ---- one frame ------------------------------------------------------------------------------------------------------------------------------
   update(dt: number): void {
-    if (!this.ready) return; const { camera, env, player, quality } = this.ctx, s = this.sim, W = this.wardrobe, T = TIER[quality.tier]; this.frame++; nextGrain(); this.clock += dt; W.reach = T.lod[1]; W.enough = T.cast; W.stream(dt); if (W.arrivals !== this.seen) this.arrived();
+    if (!this.ready) return; const { camera, env, player, quality } = this.ctx, s = this.sim, W = this.wardrobe, T = TIER[quality.tier]; this.frame++; nextFrame(dt, env.snowfall); this.clock += dt; W.reach = T.lod[1]; W.enough = T.cast; W.stream(dt); if (W.arrivals !== this.seen) this.arrived();
     const t0 = performance.now(); camera.updateMatrixWorld(); this.m.multiplyMatrices(camera.projectionMatrix, this.m.copy(camera.matrixWorld).invert()); this.view.setFromProjectionMatrix(this.m); this.zoom = Math.tan((camera.fov * Math.PI) / 360) / 0.6; s.world = this.ctx.world; this.due += dt; if (this.frame % 3 === 0 || this.town?.fresh) { this.populate(this.due); this.due = 0; } const pixel = (s.patience = (1.1 * T.late) / Math.max(200, this.ctx.renderer.domElement.height)); s.step(dt, player, env); if (this.fading.size) this.fade(dt); s.climbs!.tidy(); this.doings?.frame(dt);
     for (const [id, t] of this.heldFor) { const a = s.agents[id]; if (t + dt > 40 || a.dist > 5.5) this.endTalk(id); else this.heldFor.set(id, a.talking > 0 ? 0 : t + dt); }
     const top = this.rank(camera.position); let full = Math.min(T.full, W.plan.rich ? 99 : 0), near = Math.min(quality.crowd.near, W.plan.rich ? 99 : W.plan.near);
@@ -208,24 +209,26 @@ export class CrowdSystem implements GameSystem, Stage {
   /** Sorts everybody by their distance from the lens and writes down where they are. Returns how many rows are in use. */
   private rank(c: THREE.Vector3): number {
     const l = this.live; let n = 0, top = 0; for (const a of l) if (a.alive) l[n++] = a; else a.listed = false; l.length = n; for (const a of this.sim.here) if (a.alive && !a.listed) { a.listed = true; l.push(a); }
-    for (const a of l) { if (a.row >= top) top = a.row + 1; if (a.moved) { a.moved = false; this.poses.place(a.row, a.x, a.y, a.z, a.yaw, a.scale); } else if (a.unseen <= 0) this.poses.place(a.row, a.x + a.vx * a.lag, a.y + a.vy * a.lag, a.z + a.vz * a.lag, a.yaw, a.scale); a.far = Math.hypot(a.x - c.x, a.y + 1 - c.y, a.z - c.z) * this.zoom; }
+    for (const a of l) { if (a.row >= top) top = a.row + 1; if (a.moved) { a.moved = false; this.poses.place(a.row, a.x, a.y, a.z, a.yaw, a.scale, a.carried); } else if (a.unseen <= 0) this.poses.place(a.row, a.x + a.vx * a.lag, a.y + a.vy * a.lag, a.z + a.vz * a.lag, a.yaw, a.scale, a.carried); a.far = Math.hypot(a.x - c.x, a.y + 1 - c.y, a.z - c.z) * this.zoom; }
     for (let i = 1; i < l.length; i++) { const a = l[i], d = a.far; let j = i - 1; while (j >= 0 && l[j].far > d) { l[j + 1] = l[j]; j--; } l[j + 1] = a; } return top;
   }
   /** What a face shows: words, a laugh, a smile for a friend or for the visitor, and brows that rise with what is said. */
   private mien(a: Agent, dt: number, jaws: readonly number[] | undefined): void {
     const s = this.sim, c = s.clips[a.gender], t = s.time + a.mood * 97, g = a.group, laugh = ((a.b === c.laugh || a.b.name === 'laugh2' || a.b.name === 'cheer2') && a.mix > 0.4) || (a.over === c.laugh && a.ow > 0.4), wave = (n: number): number => 0.5 + 0.5 * Math.sin(t * n), M = a.part?.mien ?? null; let smile = 0.04 + 0.2 * a.mood, brow = 0, frown = 0, open = 0;
     if (laugh) { smile = 0.95; open = 0.24 + 0.14 * Math.abs(Math.sin(t * 8.5)); } else if (a.held || (a.part && a.talking > 0)) { smile = a.talking > 0 ? 0.14 + 0.3 * wave(0.7) : 0.34 + 0.2 * wave(0.4); brow = wave(0.43) * wave(1.3) * 0.5; } else if (a.glance > 0) smile = a.mood > 0.25 ? 0.6 : 0.15; else if (g && g.members.length > 1) { smile = Math.max(smile, 0.55 * wave(0.31) * wave(0.83)); if (a.talking > 0) brow = 0.6 * wave(0.51) * wave(1.7); }
-    if (a.over === c.wave && a.ow > 0.3) { smile = 0.7; brow = 0.3; } if (s.storm && !a.umbrella) frown = 0.6; if (M) { smile = Math.max(smile, M.smile); brow = Math.max(brow, M.brow); if (M.brow < -0.05) frown = Math.max(frown, -M.brow); open = Math.max(open, M.open * 0.6); }
+    if (a.over === c.wave && a.ow > 0.3) { smile = 0.7; brow = 0.3; } if (a.duck > 0.3 || (s.storm && !a.umbrella)) frown = 0.6; if (M) { smile = Math.max(smile, M.smile); brow = Math.max(brow, M.brow); if (M.brow < -0.05) frown = Math.max(frown, -M.brow); open = Math.max(open, M.open * 0.6); }
     a.face.show(dt, a.talking > 0 && !laugh, t, smile, brow, frown, open, jaws, this.poses.nums, a.row * ROW_FLOATS + FACE_OFFSET);
   }
   /** New poses for everybody who can be seen; the farther away they are, the longer the old one will do: until it is wrong by more than about a pixel. */
   private pose(top: number, pixel: number): void {
     const t = this.clock;
-    for (const a of this.live) { if (!a.dressed) continue; const e = a.part?.exact ? a.part : a.chair, c = a.climb, wait = c ? 0 : a.unseen > 0 ? (a.dist < 14 ? 0.1 : 1e9) : e && a.far < 14 ? 0 : Math.min(0.12, a.far * pixel * (a.mode === 'walk' || a.timed ? 0.95 : 2)); if (t - a.posed < (a.lag > 0 ? 2 : 1) * wait) continue; a.posed = t; this.sim.write(a, this.poses.state); this.poses.solve(a.row, e, c); this.stats.posed++; }
+    for (const a of this.live) { if (!a.dressed) continue; const e = this.exact(a), c = a.climb, wait = c ? 0 : a.unseen > 0 ? (a.dist < 14 ? 0.1 : 1e9) : e && a.far < 14 ? 0 : Math.min(0.12, a.far * pixel * (a.mode === 'walk' || a.timed ? 0.95 : 2)); if (t - a.posed < (a.lag > 0 ? 2 : 1) * wait) continue; a.posed = t; this.sim.write(a, this.poses.state); this.poses.solve(a.row, e, c); this.stats.posed++; }
     this.poses.send(0, top);
   }
   /** Somebody asks where a hand or a head is: the pose of this very frame. */
-  private now(a: Agent): void { if (a.posed === this.clock) return; a.posed = this.clock; this.poses.place(a.row, a.x, a.y, a.z, a.yaw, a.scale); this.sim.write(a, this.poses.state); this.poses.solve(a.row, a.part?.exact ? a.part : a.chair, a.climb); }
+  private now(a: Agent): void { if (a.posed === this.clock) return; a.posed = this.clock; this.poses.place(a.row, a.x, a.y, a.z, a.yaw, a.scale, a.carried); this.sim.write(a, this.poses.state); this.poses.solve(a.row, this.exact(a), a.climb); }
+  /** Hands that have to be in a certain place. */
+  private exact(a: Agent): Exact | null { return a.part?.exact ? a.part : a.chair ?? (a.guard > 0 && a.far < 40 && a.dressed && !this.members[a.who].info.rain ? this.shield.up(a.guard) : null); } private shield = new Shield();
   /** Fewer or more people at once, a finer or a simpler way to draw them; if there is more to show than there is room for, everything is fetched again behind the scenes and changed over in one step. */
   setQuality(q: QualitySettings): void { if (!this.ready) return; this.library.restyle(q); this.wardrobe.arrange(); const T = TIER[q.tier], P = this.wardrobe.plan, C = this.sim.climbs!; [C.most, C.reach] = T.stairs; if ((T.rich && !P.rich) || T.cast > P.cast || (T.near > P.near && !P.rich)) void this.refit(T); }
   private fitting = false;
@@ -249,7 +252,7 @@ export class CrowdSystem implements GameSystem, Stage {
   private found: Agent | null = null; private foundAt = 0; private foundY = 0; private foundX = 0; private foundZ = 0;
   /** People who sit or lie are spoken to from the front half only: they cannot turn round. */
   private closer = (a: Agent, d2: number): void => {
-    if (!a.dressed || a.runner || a.part || a.tour || a.gone || d2 >= this.foundAt || Math.abs(a.y - this.foundY) >= 1.6) return; if ((a.mode === 'sit' || a.mode === 'lawn') && (this.foundX - a.x) * Math.sin(a.yaw) + (this.foundZ - a.z) * Math.cos(a.yaw) < 0) return; this.foundAt = d2; this.found = a;
+    if (!a.dressed || a.runner || a.dash || a.part || a.tour || a.gone || d2 >= this.foundAt || Math.abs(a.y - this.foundY) >= 1.6) return; if ((a.mode === 'sit' || a.mode === 'lawn') && (this.foundX - a.x) * Math.sin(a.yaw) + (this.foundZ - a.z) * Math.cos(a.yaw) < 0) return; this.foundAt = d2; this.found = a;
   };
   /**
    * Who is within r metres of a point. With a list: their ids. With a height and a Float32Array: x, z and velocity in metres per second, four numbers each,
@@ -280,7 +283,7 @@ export class CrowdSystem implements GameSystem, Stage {
   /** Asking twice for the same id gives the same person. They stand there at once; their body appears as soon as it has been loaded. */
   cast(spec: CastSpec, look?: Outfit): Part {
     const old = this.parts.get(spec.id); if (old?.alive) return old; const s = this.sim; let a = s.free(); if (!a) { a = s.agents.reduce((p, q) => (!q.part && !q.held && (p.part || q.dist > p.dist) ? q : p)); this.release(a); }
-    const info = this.somebody(spec); s.blank(a); a.dressed = false; a.gender = info.gender; const part = new Part(spec.id, a, this.host, spec.role ?? info.role); a.part = part; this.parts.set(spec.id, part); a.umbrella = true; a.yaw = yawOf(spec.heading ?? 180 - this.ctx.player.heading); s.put(a, spec.x, spec.z); a.floor = a.y; a.mode = spec.pose ?? 'stand'; a.pace = 1.4 * info.pace; const c = s.clips[a.gender]; a.gait = c.walk; s.snap(a, a.mode === 'sit' ? c.sit : a.mode === 'lawn' ? c.lawn : c.idle); if (a.mode === 'lawn') s.settle(a); else if (a.mode === 'sit') a.nook = { ground: null, rug: false, side: 1, back: false };
+    const info = this.somebody(spec); s.blank(a); a.dressed = false; a.gender = info.gender; const part = new Part(spec.id, a, this.host, spec.role ?? info.role); a.part = part; this.parts.set(spec.id, part); a.umbrella = spec.wear !== 'sport'; a.yaw = yawOf(spec.heading ?? 180 - this.ctx.player.heading); s.put(a, spec.x, spec.z); a.floor = a.y; a.mode = spec.pose ?? 'stand'; a.pace = 1.4 * info.pace; const c = s.clips[a.gender]; a.gait = c.walk; s.snap(a, a.mode === 'sit' ? c.sit : a.mode === 'lawn' ? c.lawn : c.idle); if (a.mode === 'lawn') s.settle(a); else if (a.mode === 'sit') a.nook = { ground: null, rug: false, side: 1, back: false };
     part.face(null); part.position.set(a.x, a.y, a.z); this.roles.set(a, { spec, info, look }); this.wardrobe.want(info); this.costume(a, spec, info, look); return part;
   }
   /** So many of them sit in vehicles: they are not missing on the ways. */

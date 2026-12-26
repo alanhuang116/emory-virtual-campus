@@ -48,6 +48,10 @@ a place where the whole shoe fits, is lifted over the edges on the way there, co
 only stay on the ramp. All of them keep to the part of a stair that has steps under both feet and no wall in the way (`tools/characters/stairs.mjs`).
 The same tool leads the students past the low walls, hedges, posts and benches beside other walks and keeps them away from open edges. Whoever is pushed aside there, or turns round, stops at the edge and goes back; nobody of them steps over it.
 
+**Snow keeps what steps on it** (`src/world/prints.ts`, `src/world/snow.ts`). Every shoe that comes down leaves a print: the visitor's own, those of the people within 21 m of him, and the tyres of his bicycle a line. The last 1,600 of his steps stay (500 to 1,100 on small devices), so he finds the loop he has walked
+again; snowfall fills them within a quarter of an hour, and they go when it melts. One measure says how much snow lies at a place, for the prints and for the sound alike: steps and tyres crunch only where there is some, not on ground that cars, a roof or an evergreen have kept bare. The soles are four of our own making, not those of the shoes one sees. Hats, shoulders and backpacks turn white while it snows and are
+clear again a minute after the last flake; it lies on cars, buses and bicycles as long as on the ground, but not in a cabin, and whoever drives has wiped the panes.
+
 **Big map** (`M`): search, filters for places, food, bicycles, shuttle stops, art, step-free ways; for every place *Show me the way* and *Go there now*. Places the visitor has been to carry a small tick, nothing more.
 **Suggested walks** are a list on the map page: choosing one draws the route and the stops; leaving it costs nothing.
 
@@ -64,14 +68,14 @@ The same tool leads the students past the low walls, hedges, posts and benches b
 
 ## 4. Activities, all of them only when the visitor starts them
 
-* **Bicycle**: steering that leans, coasting, brakes, hop, bell; people step aside; slower on grass, stairs are refused. 4 m/s easy, 8.5 m/s flat out, hills are felt. Leave it anywhere, it stays there; it returns to its rack when far away.
-* **Frisbee on the Quad**: two or three students throw a disc. Stand near and the prompt offers *Join in*: turn to the disc and press `E` when it arrives, hold to aim and let go to throw. The disc really flies (lift, drag, wind).
+* **Bicycle**: steering that leans, coasting, brakes, hop, bell; people step aside; no umbrella up there, both hands are on the bars; slower on grass, stairs are refused. 4 m/s easy, 8.5 m/s flat out, hills are felt. Leave it anywhere, it stays there; it returns to its rack when far away.
+* **Frisbee on the Quad**: two or three students throw a disc. Stand near and the prompt offers *Join in*: turn to the disc and press `E` when it arrives, hold to aim and let go to throw. The disc really flies (lift, drag, wind). When it begins to rain you throw it back to them, and that was it.
 * **Shuttle**: wait at a stop (skippable), get in, look out of the window while it drives a real street, get off at the next or a later stop. Unbranded white and blue. Somebody drives it, others sit in it already, as many as at that hour in any other shuttle; the seat with the best view and those before it stay free.
 * **Gestures** (`Q`): wave, cheer, clap, point, sit on the grass, selfie. People nearby answer.
 
 ## 5. People
 
-Beyond the crowd: they look up when you run past, wave back, step out of the way, hold umbrellas in rain, hurry in a storm, sit where the sun is in winter and in the shade in summer.
+Beyond the crowd: they look up when you run past, wave back, step out of the way, put up an umbrella when it rains or run for it, sit where the sun is in winter and in the shade in summer.
 Groups fall silent and greet when you join. At class changes the walkways fill. Somebody plays frisbee, somebody reads. Nobody walks up to the visitor or calls them.
 
 **Where they come from.** Along the walks, from somewhere the visitor cannot see, and they leave the same way (`src/characters/town.ts`). The buildings have no rooms, so nobody comes out of a door or goes into one: whoever appears does so at least 14 m from the next door, the last metres from a walk to a
@@ -81,12 +85,20 @@ door belong only to the route of the visitor, and ways that end at a wall are no
 
 * *Warm or cold.* The game reckons with 28 °C on a summer day, 18 in spring, 17 in autumn, 5 in winter and −1 in snow, six degrees less at night and three less in rain. Every set of clothes is made for a part of that: T-shirts, shorts and skirts for the summer; shirts and jumpers with long trousers for a mild day;
   jackets below about 13 °C; quilted jackets, parkas and coats below about 7, some with a knitted cap and gloves. Towards the end of its range a set is seen more and more seldom, and beyond it nobody wears it: no bare arms in winter, no coat in summer.
-* *Rain.* Rain jackets with the hood down the back; nearly everybody else has an umbrella.
+* *Rain.* Rain jackets with the hood down the back, one in three of them with an umbrella as well; nearly everybody else has one. What they do in it is told below.
 * *Sport.* Shirt, shorts and knee socks for a kickabout; when it is cool, sleeves and tights under them. Leggings, joggers or shorts with a T-shirt and trainers for yoga, a dance, a run with friends and whoever throws a football or a disc; track suits and hooded jumpers on cool days. No club, number or maker's mark is on any of it.
 * *When it changes.* As evening comes or rain begins, people change where nobody looks. When the visitor chooses another season, those in the picture fade over to other clothes within some seconds, while the trees change as well; whoever finds nothing to wear yet stays away until it is there. The passengers and drivers of shuttles and cars do the same.
 * *The visitor's own figure* puts on a coat in winter and in snow and a rain jacket in the rain (all but one of the 27 to choose from), and takes them off again.
 * *Who is there.* Nobody meets the same face twice within 26 m, whatever it wears; where people play or practise together 14 m will do, in other clothes.
 * *What it costs.* Only what the weather asks for is downloaded: about 50 KB for a person far away, another 170 for one who comes near.
+
+**When it rains** (`src/characters/npc.ts`, `shield.ts`; the visitor: `src/player/shelter.ts`, `src/characters/brolly.ts`). It does not begin for all in the same second: within some five seconds one after the other takes out an umbrella and opens it, gets up from the lawn, or starts to run; when it stops they take as long to notice.
+
+* *Whoever has no umbrella runs*, the harder it rains the faster: at about 3 m/s in ordinary rain, 3.4 in a storm, bent forward a little, nearly half of those without a rain jacket with a hand over their head. Friends run together. Stairs slow them down as they do anybody, at the kerb they look as always, and they see others from farther away,
+  so that nobody is run into. Under a roof they walk, and some wait there for a while. Those who train run on as before.
+* *Whoever has an umbrella walks*, those who are late too. Friends keep a little more room between them. Somebody who stands alone under an umbrella, or waits for a shuttle with one, stays; everybody else goes. In a wheelchair one goes a third faster, and the friend beside it has the umbrella.
+* *The visitor's figure* takes an umbrella out when it rains and there is no roof overhead, opens it before the chest and holds it in the left hand: standing, walking, running, in a jump, on stairs, on a bench, for a selfie with the phone in the other hand. Under a porch it is closed after a moment and carried; some seconds after the rain it is put away. On a bicycle,
+  in a shuttle and while a disc is thrown there is none. Leaves are no roof, and snow is no rain. In first person no more than the rim is seen at the upper edge of the picture, and one hears drops on the cloth, softly.
 
 **What they do together** (`src/characters/doings.ts`, `pastimes.ts`). Two throw a football and friends look on. Some stand in a ring and kick a ball from one to the next; whoever stands with them for a while gets it too, and whoever runs into it sends it off. Yoga on mats in the morning, a fitness class
 on the soccer field, dancers who rehearse beside a loudspeaker, couples who dance salsa, a class that sits on the grass around a teacher with a flip chart, student groups at their tables before the Student Center where passers-by stop for a while, friends who take a picture of each other.

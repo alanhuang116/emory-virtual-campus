@@ -8,10 +8,12 @@ import { EM_LENS, EM_LENS_VERTEX, EM_PARS, EM_SHARED, G } from './globals.ts';
  * Import this module before creating materials.  Per-material options go in `material.userData.em`.
  */
 export interface EmOptions {
-  /** How strongly rain and snow act on this surface (0 = indoor/none). Default 1. */
-  wet?: number; snow?: number;
+  /** How strongly rain and snow act on this surface (0 = indoor/none): a number, or glsl if it differs from place to place. Default 1. */
+  wet?: number | string; snow?: number | string;
   /** Thin translucent sheets (leaves, petals, cloth): fraction of light passing through. Default 0. */
   translucency?: number;
+  /** Where the patches of thin snow hang (glsl, a vec3). Default: the place in the world. Whatever moves needs a place on itself, or it slides along under a pattern that stands still. */
+  snowAt?: string;
 }
 
 const C = THREE.ShaderChunk as unknown as Record<string, string>;
@@ -118,7 +120,7 @@ C.lights_physical_fragment = /* glsl */ `
 	vec3 emWorldPos = cameraPosition - vViewPosition * mat3( viewMatrix );
 	vec3 emGeoN = normalize( nonPerturbedNormal * mat3( viewMatrix ) );
 	vec4 emVisC = emVisCoeffs( emWorldPos + emGeoN * 0.6 );
-	emWeatherSurface( diffuseColor.rgb, roughnessFactor, metalnessFactor, emWorldPos, emGeoN, emVisC, EM_WET, EM_SNOW );
+	emWeatherSurface( diffuseColor.rgb, roughnessFactor, metalnessFactor, EM_SNOW_AT, emGeoN, emVisC, EM_WET, EM_SNOW );
 	vec3 emN = normalize( normal * mat3( viewMatrix ) );
 #endif
 ` + C.lights_physical_fragment;
@@ -171,8 +173,8 @@ export function injectCore(shader: THREE.WebGLProgramParametersWithUniforms, mat
   if ((shader as unknown as { shaderID?: string }).shaderID !== 'physical') return;
   const o: EmOptions = material.userData.em ?? {};
   Object.assign(shader.uniforms, G);
-  const f = (v: number) => v.toFixed(3);
-  const defs = `#define EM_CORE\n#define EM_SHADOW_TAPS ${shadowTaps}\n${movers ? '#define EM_MOVERS\n' : ''}#define EM_WET ${f(o.wet ?? 1)}\n#define EM_SNOW ${f(o.snow ?? 1)}\n${o.translucency ? `#define EM_TRANSLUCENT ${f(o.translucency)}\n` : ''}`;
+  const f = (v: number | string) => (typeof v === 'number' ? v.toFixed(3) : v);
+  const defs = `#define EM_CORE\n#define EM_SHADOW_TAPS ${shadowTaps}\n${movers ? '#define EM_MOVERS\n' : ''}#define EM_WET ${f(o.wet ?? 1)}\n#define EM_SNOW ${f(o.snow ?? 1)}\n#define EM_SNOW_AT ${o.snowAt ?? 'emWorldPos'}\n${o.translucency ? `#define EM_TRANSLUCENT ${f(o.translucency)}\n` : ''}`;
   shader.vertexShader = defs + EM_SHARED + EM_LENS_VERTEX + shader.vertexShader;
   shader.fragmentShader = defs + EM_SHARED + EM_LENS + shader.fragmentShader.replace('#include <common>', '#include <common>\n' + EM_PARS);
 }

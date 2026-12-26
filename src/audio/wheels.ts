@@ -1,8 +1,10 @@
 import type { EnvironmentState, SurfaceType } from '../core/types.ts';
+import type { Lie } from '../world/snow.ts';
 import type { Ear } from './birds.ts';
 import { Pool, put } from './chains.ts';
 import { BRICKS_AT, type Forge, IDLE, type Loop, TICKS } from './forge.ts';
 import { clamp, ease } from './scene.ts';
+import { crunch } from './steps.ts';
 
 /** One endless loop with its own tone and strength. */
 class Turn {
@@ -31,9 +33,9 @@ export class Bicycle {
   private on: { out: GainNode; hum: Turn; grit: Turn; soft: Turn; bricks: Turn; ticks: Turn[]; knocks: Pool<GainNode> } | null = null; private left = 1; private idle = 0; private v0 = 0; private push = 0;
   constructor(private ac: BaseAudioContext, private out: AudioNode, private forge: Forge, private random: () => number) {}
 
-  /** `pedalling` null: nobody told, so it is judged by the speed: without the feet it falls. */
-  update(dt: number, riding: boolean, v: number, pedalling: boolean | null, ground: SurfaceType, env: EnvironmentState): void {
-    if (!riding && !this.on) return; if (!riding) { this.quiet(dt); return; } const n = this.on ?? this.start(), q = GROUND[ground] ?? GROUND.concrete, s = clamp(v / 9, 0, 1), roll = ease(v, 0.1, 1.2) * (0.2 + 0.62 * s ** 1.1), hard = !q.soft, wet = hard ? ease(env.wetness, 0.3, 0.9) : 0, snow = ease(env.snowCover, 0.15, 0.5), dry = 1 - snow; this.idle = 0;
+  /** `pedalling` null: nobody told, so it is judged by the speed: without the feet it falls. `lie`: the snow under the tyres. */
+  update(dt: number, riding: boolean, v: number, pedalling: boolean | null, ground: SurfaceType, env: EnvironmentState, lie: Lie): void {
+    if (!riding && !this.on) return; if (!riding) { this.quiet(dt); return; } const n = this.on ?? this.start(), q = GROUND[ground] ?? GROUND.concrete, s = clamp(v / 9, 0, 1), roll = ease(v, 0.1, 1.2) * (0.2 + 0.62 * s ** 1.1), hard = !q.soft, wet = hard ? Math.max(ease(env.wetness, 0.3, 0.9), 0.5 * lie.damp) : 0, snow = ground === 'water' ? 0 : crunch(lie), dry = 1 - snow; this.idle = 0;
     this.push = clamp(this.push + ((v - this.v0) / Math.max(dt, 0.01) > -0.12 && v > 0.3 ? dt : -dt) * 4); this.v0 = v; const feet = pedalling ?? this.push > 0.5;
     n.hum.set(0.62 * roll * q.hum * (1 - 0.6 * snow), { hz: (600 + 330 * v) * (q.tone ?? 1) }); n.grit.set(0.3 * roll * (q.grit ?? 0) * dry * (1 - 0.6 * wet), { rate: 0.75 + 0.5 * s }); n.soft.set(roll * (0.62 * (q.soft ?? 0) * dry + 0.55 * wet + 0.85 * snow), { rate: 0.7 + 0.65 * s, hz: 2400 + 480 * v });
     n.bricks.set(0.55 * roll * (q.bricks ?? 0) * dry, { rate: clamp(v / BRICKS_AT, 0.2, 2.4), hz: 1500 + 350 * v });

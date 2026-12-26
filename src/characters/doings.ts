@@ -94,7 +94,7 @@ export abstract class Doing implements Leader {
   vanish(): void { const l = this.acts; this.acts = []; this.places = []; for (const q of l) if (q.a.alive && q.a.tour === this) { q.a.tour = null; this.h.release(q.a); } }
   /** That was it: they go their ways in twos and threes; whoever sits gets up first. */
   disband(): void {
-    const { sim } = this.h, l = this.acts.filter((q) => this.is(q)).map((q) => q.a); this.acts = []; this.places = []; this.rest = 90; for (const a of l) { a.tour = null; a.timed = false; a.goal = this.rnd() * 3; a.overOn = false; if (a.mode === 'stand') sim.play(a, sim.clips[a.gender].idle, 0.6); }
+    const { sim } = this.h, l = this.acts.filter((q) => this.is(q)).map((q) => q.a); this.acts = []; this.places = []; this.rest = 90; for (const a of l) { a.tour = null; a.timed = false; a.goal = this.rnd() * 3; a.overOn = false; a.umbrella &&= this.rnd() < 0.5; if (a.mode === 'stand') sim.play(a, sim.clips[a.gender].idle, 0.6); }
     const up = l.filter((a) => a.mode !== 'lawn'); for (let k = 0; k < up.length; ) { const n = Math.min(up.length - k, this.rnd() < 0.7 ? 2 : 3), m = up.slice(k, k + n); k += n; if (n > 1) { const g = new Group(); g.t = 2 + this.rnd() * 3; for (const a of m) { g.members.push(a); a.group = g; } } for (const a of m) sim.setOff(a, m[0]); }
   }
   private is(q: Act): boolean { return q.a.alive && q.a.tour === this && q.a.stay === q.stay; }

@@ -9,17 +9,20 @@ const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x), 
 export interface Stand { x: number; y: number; z: number; yaw: number; scale: number }
 /** Height of whatever one can stand on at x, z, searched from a little above y. */
 export type Ground = (x: number, z: number, y: number, /** Told which step it is, if it is one; otherwise its `y` is NaN. */ step?: Tread) => number;
+/** What a shoe leaves behind where it has come down: the middle of the sole in the world, where its toes point (0 = +Z, left positive), how the ground falls away before them, radians; half its length; how fast he goes, m/s; which foot; the first moment after a jump. */
+export interface Sole { x: number; y: number; z: number; yaw: number; slope: number; half: number; speed: number; left: boolean; hard: boolean }
 /** How the body has gone on since the last call: its turn to the left, and where the old place lies now, in its own frame. */
 export interface Moved { yaw: number; x: number; z: number }
 const SIDES: Side[] = ['left', 'right'], V = new Float32Array(3), Q = new Float32Array(4), Q1 = new Float32Array(4), TOE = new Float32Array(4), A = new Float32Array(6), HEEL = new Float32Array(6), BALL = new Float32Array(6), TIP = new Float32Array(6), LOW = new Float32Array(2), TO = new Float32Array(6), YAW = new Float32Array(2), ROLL = new Float32Array(2), PITCH = new Float32Array(2), /** How far the soles lie forward, with the slope of the ground. */ LIE = new Float32Array(2), SHAPE = [HEEL, BALL, TIP], BACK = new Float32Array(4);
 /** How far the shoe reaches behind the ankle and in front of it, and half its breadth, metres. */
-const SHOE = { m: [0.078, 0.218], f: [0.042, 0.222] } as const, BREADTH = 0.05, /** Places under it, from heel (0) to ball (1) and beyond. */ UNDER_SOLE = [0, 0.33, 0.66, 1, 1.3], /** So far behind the ball the height of a slope is taken. */ BEHIND = 0.147;
+export const SHOE = { m: [0.078, 0.218], f: [0.042, 0.222] } as const; const BREADTH = 0.05, /** Places under it, from heel (0) to ball (1) and beyond. */ UNDER_SOLE = [0, 0.33, 0.66, 1, 1.3], /** So far behind the ball the height of a slope is taken. */ BEHIND = 0.147;
 /** Points of the sole from its back end to the tip, and moments of a step at which it is made sure that they get past the edges. */
 const SOLE = [0, 0.17, 0.34, 0.5, 0.66, 0.84, 1], MOMENTS = 15;
 /** How far a foot may be from where the movement has it, metres, before it slides after all; and how far off one stands without setting a foot right: metres, radians. */
 const FAR = 0.3, OFF = 0.1, TWIST = 0.36;
 
 class Foot {
+  /** Its print has been made: it has not left the ground since. */ pressed = false;
   /** On the ground, or on its way; with a step of its own, not with one of the gait; lifted before the gait would have done it. */ down = true; own = false; early = false; /** How much of its way it has done, 0 … 1; phase or seconds still to go. */ u = 1; left = 0; dur = 0.3; /** Seconds on the ground. */ still = 9;
   /** Shift and turn against the movement: now, and when it left the ground. */ x = 0; z = 0; a = 0; x0 = 0; z0 = 0; a0 = 0; /** Where it should land, eased. */ tx = 0; tz = 0; ta = 0;
   /** Heel, ball and direction as they were shown last, in the frame of the body. */ hx = 0; hz = 0; bx = 0; bz = 0; d = 0; /** … and the tip of the shoe. */ px = 0; pz = 0; /** Seconds in the air. */ air = 0;
@@ -39,22 +42,25 @@ class Foot {
  * come down as far as the legs need it.  Everything happens in the frame of the body, so it also works in a moving bus.
  */
 export class Feet {
-  private feet = [new Foot(), new Foot()]; private drop = 0; private fall = 0; private w = 1; private fresh = true; private calm = 0; /** Called when a foot has made a step of its own. */ stepped: ((left: boolean) => void) | null = null;
+  private feet = [new Foot(), new Foot()]; private drop = 0; private fall = 0; private w = 1; private fresh = true; private calm = 0; /** Called when a foot has made a step of its own. */ stepped: ((left: boolean) => void) | null = null; private tell: ((s: Sole, on: boolean) => void) | null = null; private sole: Sole = { x: 0, y: 0, z: 0, yaw: 0, slope: 0, half: 0.15, speed: 0, left: true, hard: false }; /** Seconds since he came down from a jump. */ private fell = 9;
   /** Height about which the ground of a foot is looked for: his own, or on a flight that of the tread where he will be. */ private base = 0; /** Metres the foot that carries him lies behind where the stride has it: he has gained speed since he set it down, and takes the next steps a little quicker. */ lag = 0;
-  reset(): void { this.fresh = this.placed = true; this.last = NaN; }
+  reset(): void { this.fresh = this.placed = true; this.last = NaN; for (const f of this.feet) f.pressed = false; }
+  /** Called when a sole has come down (`on`) and when it leaves the ground; the object is used again. Of feet that stand there already it hears at once. */
+  get print(): ((s: Sole, on: boolean) => void) | null { return this.tell; }
+  set print(cb: ((s: Sole, on: boolean) => void) | null) { this.tell = cb; for (const f of this.feet) f.pressed = false; }
   /** A foot stands on a step, or is on its way over some. */
   get climbing(): boolean { for (const f of this.feet) if (f.plan || f.led || f.hold > 0) return true; return false; }
   /** He sits down or gets on a bicycle: what has been done for the feet is in the pose that fades out, at its place in the world. */
-  leave(): void { this.fresh = true; this.w = 0; this.drop = 0; }
+  leave(): void { this.fresh = true; this.w = 0; this.drop = 0; for (const f of this.feet) f.pressed = false; }
   /** He comes down: from this moment on his feet carry him, where they are. */
-  touch(): void { this.fresh = true; this.w = 1; }
+  touch(): void { this.fresh = true; this.w = 1; this.fell = 0; }
   /** The foot that is on its way over steps already, or else the one that is further behind: with it he should begin to walk. */
   get behind(): boolean { const [l, r] = this.feet; return !l.down && l.plan ? true : !r.down && r.plan ? false : l.hz < r.hz - 0.02 ? true : r.hz < l.hz - 0.02 ? false : l.still > r.still; }
 
   /** `p` has been solved into `l.sk`; `lean`: a turn of the whole body about the ground under it that is already in it. `turn`: radians per second to the left. `stop`: metres until he stands. `later`: metres he will go in the next t seconds. `aside`: how far to the left of where he faces (or of his back, when he walks backwards) he goes. */
   apply(p: Pose, l: Limbs, s: Stand, ground: Ground | null, on: boolean, g: Gait, m: Moved, turn: number, speed: number, stop: number, lean: ArrayLike<number>, dt: number, later = (t: number): number => speed * t, aside = 0): void {
     this.sx = Math.sin(aside); this.sz = Math.cos(aside); for (const f of this.feet) if (!Number.isFinite(f.ax + f.az + f.y + f.a + this.span + this.lag)) { this.fresh = true; this.span = this.lag = this.fall = this.sway[0] = this.sway[1] = 0; }   // should a number ever get lost, the feet begin again from the pose
-    this.w += ((on ? 1 : 0) - this.w) * (1 - Math.exp(-(on ? 14 : 18) * dt)); if (!on && this.w < 0.01) { this.w = 0; this.fresh = true; this.drop = 0; return; } const w = this.w;
+    this.w += ((on ? 1 : 0) - this.w) * (1 - Math.exp(-(on ? 14 : 18) * dt)); this.fell += dt; if (!on && this.w < 0.01) { this.w = 0; this.fresh = true; this.drop = 0; return; } const w = this.w;
     const { P, D, J } = l.sk, cs = Math.cos(s.yaw) * s.scale, sn = Math.sin(s.yaw) * s.scale, k = s.scale, F = this.feet; BACK[0] = -lean[0]; BACK[1] = -lean[1]; BACK[2] = -lean[2]; BACK[3] = lean[3];
     const look = (x: number, z: number, y = this.base, step?: Tread): number => (ground ? ground(s.x + cs * x + sn * z, s.z - sn * x + cs * z, y + 0.55, step) : s.y); this.base = s.y;
     if (on) this.level(p, l, lean); if (this.sway[0] || this.sway[1]) this.shift(p, P, this.sway[0] * w, this.sway[1] * w);
@@ -106,7 +112,7 @@ export class Feet {
         f.t = f.t0 + (f.t1 - f.t0) * soft(0.1, 0.8, f.u); if (f.own && f.u >= 1) { const d = Math.hypot(f.x0, f.z0), a = Math.abs(f.a0); this.land(f); if ((d > 0.07 || a > 0.3) && !gait && this.stepped) this.stepped(i === 0); }
       }
       const ca = Math.cos(f.a), sa = Math.sin(f.a), ux = HEEL[o] - A[o], uz = HEEL[o + 2] - A[o + 2], vx = BALL[o] - A[o], vz = BALL[o + 2] - A[o + 2], wx = TIP[o] - A[o], wz = TIP[o + 2] - A[o + 2]; f.px = A[o] + f.x + wx * ca + wz * sa; f.pz = A[o + 2] + f.z - wx * sa + wz * ca; f.hx = A[o] + f.x + ux * ca + uz * sa; f.hz = A[o + 2] + f.z - ux * sa + uz * ca; f.bx = A[o] + f.x + vx * ca + vz * sa; f.bz = A[o + 2] + f.z - vx * sa + vz * ca; f.d = YAW[i] + f.a; if (dt > 0) { f.vx = (A[o] + f.x - f.ax) / dt; f.vz = (A[o + 2] + f.z - f.az) / dt; if (!f.plan) { const h = f.y + this.over(i, k); f.vy = f.down ? 0 : (h - f.high) / dt; f.high = h; } } f.ax = A[o] + f.x; f.az = A[o + 2] + f.z; this.pitch(f, done / g.down, gait, dt);
-      f.c += clamp((f.down ? 1 : 0) - f.c, -dt / 0.08, dt / 0.06); if (f.down && ground && dt > 0 && (f.looks === 0 || f.still > f.looks * 0.4)) { f.looks++; f.y1 = this.rest(f, f.hx, f.hz, f.bx, f.bz, look, s, k); f.t1 = this.slope; } if (f.down && dt > 0) { const e = 1 - Math.exp(-22 * dt); f.y += (f.y1 - f.y) * e; f.t += (f.t1 - f.t) * e; }
+      f.c += clamp((f.down ? 1 : 0) - f.c, -dt / 0.08, dt / 0.06); if (f.down && ground && dt > 0 && (f.looks === 0 || f.still > f.looks * 0.4)) { f.looks++; f.y1 = this.rest(f, f.hx, f.hz, f.bx, f.bz, look, s, k); f.t1 = this.slope; } if (f.down && dt > 0) { const e = 1 - Math.exp(-22 * dt); f.y += (f.y1 - f.y) * e; f.t += (f.t1 - f.t) * e; } if (dt > 0 && (on && f.down) !== f.pressed) this.press(i, s, l, speed);
       if (f.down && gait && q > 0.1) lag = Math.max(lag, -fwd * f.z); if (f.down && !gait) { if (ground && dt > 0 && f.still > 0.02 + 0.3 * f.sees) { f.sees++; this.settle(i, look, s, l.g); } const v = Math.max(Math.hypot(f.x - f.wx + this.sway[0], f.z - f.wz + this.sway[1]) / OFF, Math.abs(f.a) / TWIST); if (v > off) { off = v; far = i; } }
     }
     this.going = gait; this.lag = lag; if (dt > 0) this.measure(g, fwd, s, gait, dt); const low = this.low * w; if (low > 0.0005) { p.root[1] -= low; for (let b = 1; b < P.length; b += 3) P[b] -= low; }
@@ -136,6 +142,11 @@ export class Feet {
       }
       l.step(p, SIDES[i], x, y, z); l.orient(p, lg.c, Q); l.sk.solve(p, lg.c, lg.last); if (roll > 0.002) { l.orient(p, lg.last, TOE); l.sk.solve(p, lg.last, lg.last); }
     }
+  }
+  /** A sole has come down or leaves the ground: says where. It lands on its heel or on its ball, and that place is where the print has it, whatever the rest of the shoe still has to do. */
+  private press(i: number, s: Stand, l: Limbs, speed: number): void {
+    const f = this.feet[i], q = this.sole, o = i * 3, [back, front] = SHOE[l.g], J = l.sk.J, g = l.leg[SIDES[i]], u = g.c * 3, v = g.last * 3, half = (front + back) / 2, b = soft(-0.012, 0.012, HEEL[o + 1] - BALL[o + 1]), dx = Math.sin(f.d), dz = Math.cos(f.d), mid = front - half, h = mid + 0.05, t = mid - 0.03 - Math.hypot(J[v] - J[u], J[v + 2] - J[u + 2]), x = (f.hx + dx * h) * (1 - b) + (f.bx + dx * t) * b, z = (f.hz + dz * h) * (1 - b) + (f.bz + dz * t) * b, cs = Math.cos(s.yaw) * s.scale, sn = Math.sin(s.yaw) * s.scale;
+    f.pressed = !f.pressed; if (!this.tell) return; q.x = s.x + cs * x + sn * z; q.y = f.y1; q.z = s.z - sn * x + cs * z; q.yaw = s.yaw + f.d; q.slope = f.t1; q.half = half * s.scale; q.speed = speed; q.left = i === 0; q.hard = this.fell < 0.12; this.tell(q, f.pressed);
   }
   private going = false; private thigh = [0, 0]; private slope = 0; private moved = 0; /** Height of the body in the picture before. */ private last = NaN; /** The way he goes, against where he faces: its sine and cosine. */ private sx = 0; private sz = 1;
   /** Where the foot of a stride comes down in t seconds, when the body goes `on` metres until then (→ SET: heel x, z, ball x, z, and the body x, z). */

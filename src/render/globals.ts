@@ -176,11 +176,11 @@ vec3 emAtmosphere( vec3 col, vec3 wp ) {
 	vec3 v = wp - cameraPosition; float d = length( v ), x = v.y * uEmHaze.y, s = max( dot( v, uEmSunDir ) / d, 0.0 ); s *= s; s *= s; // the haze thins out with height: its sum along the way is d exp( x ) sinh( x ) / x
 	return mix( uEmFogColor + uEmFogSun * ( s * 0.35 + s * s * s * 0.65 ), col, exp( uEmHaze.x * d * exp( x ) * ( 1.0 + x * x * ( 0.1667 + 0.0095 * x * x ) ) ) );
 }
-/** Rain darkens and polishes, snow settles on what faces up. nW is the world geometric normal. */
-void emWeatherSurface( inout vec3 albedo, inout float rough, inout float metal, vec3 wp, vec3 nW, vec4 vis, float wetScale, float snowScale ) {
+/** Rain darkens and polishes, snow settles on what faces up. nW is the world geometric normal; the patches of snow hang on "at": the place in the world, or for what moves the place on the thing itself. */
+void emWeatherSurface( inout vec3 albedo, inout float rough, inout float metal, vec3 at, vec3 nW, vec4 vis, float wetScale, float snowScale ) {
 	float open = emOpen( vis ), wet = uEmWeather.x * wetScale * ( 0.45 + 0.55 * clamp( nW.y * 1.5625 + 0.03, 0.0, 1.0 ) ) * ( 0.35 + 0.65 * open ), s = uEmWeather.z * snowScale;
 	albedo *= 1.0 - 0.48 * wet * clamp( rough * 2.27 - 0.92, 0.0, 1.0 ) * ( 1.0 - metal ); rough = mix( rough, 0.22 + 0.2 * rough, wet );
-	vec2 q = wp.xz * 2.1; float n = 0.5 + 0.25 * ( sin( q.x + 2.0 * sin( q.y * 0.7 ) ) + sin( q.y * 1.9 + 2.0 * sin( q.x * 0.8 ) ) ), k = clamp( s * 6.6 * clamp( nW.y * 2.08 - 0.65, 0.0, 1.0 ) * open - n * ( 1.7 - s ) - 0.12, 0.0, 1.0 );
+	vec2 q = at.xz * 2.1; float n = 0.5 + 0.25 * ( sin( q.x + 2.0 * sin( q.y * 0.7 ) ) + sin( q.y * 1.9 + 2.0 * sin( q.x * 0.8 ) ) ), k = clamp( s * 6.6 * clamp( nW.y * 2.08 - 0.65, 0.0, 1.0 ) * open - n * ( 1.7 - s ) - 0.12, 0.0, 1.0 );
 	albedo = mix( albedo, vec3( 0.86, 0.89, 0.94 ), k ); rough = mix( rough, 0.72, k ); metal *= 1.0 - k;
 }
 #endif

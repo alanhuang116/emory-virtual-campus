@@ -36,6 +36,12 @@ class Carry {
   }
 }
 
+/** Where in a cycle heel and ball of both feet touch down: left x, z, x, z, right x, z, x, z, from under the body (→ land), and where its hip is then: height, z (→ hip). */
+export function touchdown(anim: AnimSet, sk: Skeleton, clip: Clip, p: Pose, land: Float32Array, hip: Float32Array): void {
+  const v = new Float32Array(3), q = new Float32Array(3), J = sk.J;
+  for (let i = 0; i < 2; i++) { sample(anim, clip, i / 2, p); sk.solve(p); const h = anim.bone((i ? 'R ' : 'L ') + 'Thigh') * 3; hip[i * 2] = sk.P[h + 1]; hip[i * 2 + 1] = sk.P[h + 2]; const s = i ? 'R ' : 'L ', f = anim.bone(s + 'Foot'), t = anim.bone(s + 'Toe'); for (const [b, z, o] of [[f, -0.05, 0], [t, 0.03, 2]]) { v[0] = 0; v[1] = -J[b * 3 + 1]; v[2] = z; rotate(sk.D, b * 4, v, q); land[i * 4 + o] = sk.P[b * 3] + q[0]; land[i * 4 + o + 1] = sk.P[b * 3 + 2] + q[2]; } }
+}
+
 /** The stride of the visitor's own figure: which cycle, where in it, how far to the next footfall, and how he comes to a stand. */
 export class Gait {
   /** 0 … 1: the left heel lands at 0, the right one at 0.5. */ phase = PASS; /** Strides per second; negative while he walks backwards. */ rate = 0; /** How much of the pose is a gait, 0 … 1. */ w = 0; /** Metres per stride, and the share of it a foot stays on the ground. */ stride = 1; down = 0.6;
@@ -47,8 +53,7 @@ export class Gait {
   constructor(private anim: AnimSet, g: Gender, long = false) {
     const sk = new Skeleton(anim, g), p = new Pose(), v = new Float32Array(3), q = new Float32Array(3), J = sk.J;
     const cycle = (n: string): Cycle => {
-      const clip = anim.clip(g, n), land = new Float32Array(8), hip = new Float32Array(4);
-      for (let i = 0; i < 2; i++) { sample(anim, clip, i / 2, p); sk.solve(p); const h = anim.bone((i ? 'R ' : 'L ') + 'Thigh') * 3; hip[i * 2] = sk.P[h + 1]; hip[i * 2 + 1] = sk.P[h + 2]; const s = i ? 'R ' : 'L ', f = anim.bone(s + 'Foot'), t = anim.bone(s + 'Toe'); for (const [b, z, o] of [[f, -0.05, 0], [t, 0.03, 2]]) { v[0] = 0; v[1] = -J[b * 3 + 1]; v[2] = z; rotate(sk.D, b * 4, v, q); land[i * 4 + o] = sk.P[b * 3] + q[0]; land[i * 4 + o + 1] = sk.P[b * 3 + 2] + q[2]; } }
+      const clip = anim.clip(g, n), land = new Float32Array(8), hip = new Float32Array(4); touchdown(anim, sk, clip, p, land, hip);
       return { clip, speed: clip.speed, stride: clip.speed * clip.duration, land, hip };
     };
     this.walks = WALK.map(cycle); this.runs = RUN.map(cycle); if (long) { const [trot, jog, run, sprint] = this.runs; this.runs = [trot, jog, { ...run, speed: sprint.speed }]; } sample(anim, anim.clip(g, 'idle'), 0, p); sk.solve(p); for (let i = 0; i < 2; i++) { const b = anim.bone(i ? 'R Foot' : 'L Foot'); v[0] = 0; v[1] = -J[b * 3 + 1]; v[2] = -0.05; rotate(sk.D, b * 4, v, q); this.stand[i * 2] = sk.P[b * 3] + q[0]; this.stand[i * 2 + 1] = sk.P[b * 3 + 2] + q[2]; }

@@ -65,7 +65,7 @@ class Passenger {
  * visitor's body and eyes, and to the rest of the street. There is one shuttle, and only as long as somebody waits for it, sits in it, or sees it drive away.
  */
 export class ShuttleSystem implements GameSystem, Mount, Pastime {
-  readonly name = 'shuttle'; private ctx!: GameContext; private bus: Vehicle | null = null; private cabin: THREE.Object3D | null = null; private halts: Halt[] = []; /** @internal for the tests */ coach: Coach | null = null; /** @internal */ driver: Driver | null = null;
+  readonly name = 'shuttle'; readonly roof = true; private ctx!: GameContext; private bus: Vehicle | null = null; private cabin: THREE.Object3D | null = null; private halts: Halt[] = []; /** @internal for the tests */ coach: Coach | null = null; /** @internal */ driver: Driver | null = null;
   /** away: nowhere; coming: to the stop where he waits; here: stands with its doors; going: drives, with him or without. */ phase: 'away' | 'coming' | 'here' | 'going' = 'away';
   /** The stop where it halts next, the one he waits at, and whether he sits in it. */ private stop: Halt | null = null; private want: Halt | null = null; aboard = false; private leaving = false; private walking = false; private asked = false; private shut = false; private stood = 0; private rest = 0; private lone = 0; private open = false;
   readonly f = frame(); private acc = 0; private ran = false; private slow = 0; private list: { x: number; z: number; r: number }[] = []; private me = new Passenger(); private outside = false; private cut = false; private reach = 1; private kx = 0; private ky = 0; private own = false; private subject: Subject | null = null; private brake = false; private side = 0; private mix = 0;

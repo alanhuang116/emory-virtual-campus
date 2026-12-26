@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import type { GameContext, GameSystem, PlayerState } from '../core/types.ts';
+import type { Sole } from '../characters/feet.ts';
 import type { AvatarMoves, Move, MoveOptions, PlayerControl, Spot3 } from '../play/contracts.ts';
 import { G } from '../render/globals.ts';
 import { forest } from '../world/vegetation/woods.ts';
-import { CameraRig, SHOTS, type Shot, type Subject } from './camera.ts';
+import { CameraRig, SHOTS, upright, type Shot, type Subject } from './camera.ts';
 import { Crowns } from './crowns.ts';
 import type { Action, Input } from './input.ts';
 import { STEP } from '../world/query.ts';
 import { clamp, damp, Glide, GRAVITY, HEIGHT, inside, LEGS, Motor, RADIUS, smooth, SPEED, TICK, wrap, type Wish } from './motor.ts';
 import { Pilot } from './pilot.ts';
+import { Shelter } from './shelter.ts';
 import { Steer } from './steer.ts';
 export { SPEED } from './motor.ts';
 
@@ -25,9 +27,11 @@ export interface AvatarLike extends Partial<AvatarMoves> {
   object3D: THREE.Object3D;
   update(dt: number, s: AvatarState): void;
   onFoot?(cb: (left: boolean) => void): void;
+  /** Where each sole comes down, and when it leaves the ground: what lies there takes its print (src/world/prints.ts). */ onSole?(cb: ((s: Sole, on: boolean) => void) | null): void;
   /** Where he looks, radians from straight ahead; left and down positive. */ look?(yaw: number, pitch: number): void;
   /** Metres the pelvis travels while sitting down and getting up. */ readonly sitTravel?: { down: number; up: number };
-  /** He looks out of its eyes: only its shadow is drawn. A figure that knows this also dissolves by itself when the lens comes too close; any other is switched off. */ eyes?: boolean;
+  /** He looks out of its eyes: only its shadow is drawn. A figure that knows this also dissolves by itself when the lens comes too close; any other is switched off. */ eyes?: boolean; /** He sits in a vehicle, where no snow falls on him. */ roofed?: boolean;
+  /** An umbrella: 0 none, 1 closed in the hand, 2 over the head; how far it is open there, 0 … 1; and the one over the visitor's own eyes (the top of its shaft, +Y along it), or none. */ shelter?(c: 0 | 1 | 2, how: 'calm' | 'quick' | 'now'): void; readonly covered?: number; overhead?(m: THREE.Matrix4 | null): void;
 }
 
 /** A box around what travels with the visitor: where it is, its middle and half its size in its own frame, metres; `dry`: no rain falls inside. */
@@ -43,7 +47,7 @@ export interface Mount {
   /** The V key and the wheel, when it has views of its own; true: done. */ view?(): boolean;
   /** Metres per second as the avatar should show it, when that is not the speed over the ground: walking a bicycle backwards. */ pace?(): number;
   /** What his body does there, when it is not riding: sitting on a seat, walking along an aisle. */ mode?(): PlayerState['mode'];
-  /** What travels with him. */ readonly hull?: Hull | null;
+  /** What travels with him. */ readonly hull?: Hull | null; /** There is a roof over it. */ readonly roof?: boolean;
   /** The visitor goes elsewhere at once, through the map or a task. */ leave(): void;
 }
 
@@ -64,7 +68,7 @@ const SEEN = { right: grip(0.35, -0.3, -0.63, [-0.5, 0.12, -0.86], [-0.86, 0.02,
 /** The same hand drawn back to throw: across the body, to the left. */
 const BACK = grip(-0.23, -0.27, -0.74, [-0.95, 0.05, 0.15], [0.1, -0.3, 0.95]);
 /** The smoothing of edges compares every picture with the one before and takes the world for standing still. What moves along with the lens has to be named: this matrix brings it into a box of ±1. */
-const CARRIED = G as unknown as { uEmCarried?: THREE.IUniform<THREE.Matrix4>; uEmDry?: THREE.IUniform<number> }, NOTHING = new THREE.Matrix4().set(0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1), BODY: Hull = { at: new THREE.Matrix4(), mid: [0, 1.04, 0], half: [0.62, 1, 0.62], dry: false }, INTO = new THREE.Matrix4();
+const CARRIED = G as unknown as { uEmCarried?: THREE.IUniform<THREE.Matrix4>; uEmDry?: THREE.IUniform<number> }, NOTHING = new THREE.Matrix4().set(0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1), BODY: Hull = { at: new THREE.Matrix4(), mid: [0, 1.04, 0], half: [0.62, 1, 0.62], dry: false }, /** The same with an umbrella over it, seen from outside and out of his own eyes. */ UNDER: Hull = { at: new THREE.Matrix4(), mid: [0.04, 1.13, 0.14], half: [0.68, 1.09, 0.86], dry: true }, BRIM: Hull = { at: new THREE.Matrix4(), mid: [0, 0, 0], half: [0.62, 1.2, 0.62], dry: true }, INTO = new THREE.Matrix4();
 const HANGING = { right: grip(-0.3, 0.8, 0.06, [0, -1, 0], [1, 0, 0]), left: grip(0.3, 0.8, 0.06, [0, -1, 0], [-1, 0, 0]) };
 
 /**
@@ -82,10 +86,11 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   private seat: Sitting | null = null; private held = false; private onLeave: (() => void) | null = null; private pushT = 0; private armed = false; private facing: Spot3 | null = null; private faced = 0; private gestures: { t: number; at: number; hold?: () => boolean; moment?: () => void; done: () => void; told: boolean }[] = [];
   private aims = false; private drawnBack = 0; private dashing: { x: number; z: number; t: number } | null = null;
   private thing: THREE.Object3D | null = null; private side: 'left' | 'right' = 'right'; private m = new THREE.Matrix4(); private v = new THREE.Vector3(); private telling = false; private edged = -1e9; private fresh = false; private left = false; private stepped = 0; private gx = 0; private gp = 0; private sway = 0; /** Seconds in his own eyes, and whether two fingers have asked for a closer look. */ private eyes = 0; private peers = false;
+  private cover!: Shelter; /** Something goes on that takes both hands, a game with a disc: no umbrella. */ busy = false; /** The umbrella over his own eyes: how far it is tipped back, how high the eyes are to it; null: none to be seen. */ private brim: { back: number; y: number; t: number } | null = null;
 
   constructor(private input: Input) { input.onAction((a) => this.act(a)); }
   async init(ctx: GameContext): Promise<void> {
-    this.ctx = ctx; const m = this.motor = new Motor(ctx.world); this.pilot = new Pilot(m); const r = this.rig = new CameraRig(ctx.camera, ctx.world), { events, player: p } = ctx, q = matchMedia('(prefers-reduced-motion: reduce)'); r.calm = q.matches; q.addEventListener('change', () => { r.calm = q.matches; }); void forest(ctx.assets).then((t) => { r.crowns = new Crowns(t, ctx.world); }, () => undefined); // without the list of trees the lens is among leaves now and then, that is all
+    this.ctx = ctx; const m = this.motor = new Motor(ctx.world); this.pilot = new Pilot(m); this.cover = new Shelter(ctx.world); const r = this.rig = new CameraRig(ctx.camera, ctx.world), { events, player: p } = ctx, q = matchMedia('(prefers-reduced-motion: reduce)'); r.calm = q.matches; q.addEventListener('change', () => { r.calm = q.matches; }); void forest(ctx.assets).then((t) => { r.crowns = new Crowns(t, ctx.world); }, () => undefined); // without the list of trees the lens is among leaves now and then, that is all
     m.onJump = () => events.emit('player:jump', { position: p.position }); m.onLand = (impact) => { events.emit('player:land', { surface: m.surface(), impact, position: p.position }); r.land(impact); if (impact > 7) this.input.rumble(clamp((impact - 6) / 8, 0, 0.8), 0.3, 130); }; m.onClimb = (height) => events.emit('player:climb', { height, position: p.position }); m.onEdge = () => this.edge();
     events.on('player:teleport', (e) => { if (!this.telling) this.put(e.x, e.z, e.heading); });
   }
@@ -107,7 +112,7 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   get facingYaw(): number { return this.motor.yaw; }
   toggleView(): void { if (!this.mount?.view?.()) this.rig.toggle(); }
 
-  setAvatar(a: AvatarLike): void { if (this.avatar) this.ctx.scene.remove(this.avatar.object3D); this.avatar = a; this.ctx.scene.add(a.object3D); a.onFoot?.((left) => this.step(left)); if (!this.mount) this.place(a); }
+  setAvatar(a: AvatarLike): void { if (this.avatar) this.ctx.scene.remove(this.avatar.object3D); this.avatar = a; this.ctx.scene.add(a.object3D); this.cover.reset(); this.brim = null; a.onFoot?.((left) => this.step(left)); if (!this.mount) this.place(a); }
   get figure(): AvatarLike | null { return this.avatar; }
   private act(a: Action): void {
     if (a === 'view') { this.toggleView(); return; } if (this.mount) { this.mount.action?.(a); return; }
@@ -144,7 +149,7 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   /** Place the player near a point: on walkable ground, outside walls. Heading in degrees; `y`: on the floor at about this height, where there are several. */
   teleport(x: number, z: number, heading?: number, y?: number): void { this.put(x, z, heading, y); const p = this.motor.pos; this.telling = true; try { this.ctx.events.emit('player:teleport', { x: p.x, z: p.z, heading }); } finally { this.telling = false; } }
   private put(x: number, z: number, heading?: number, from?: number): void {
-    const w = this.ctx.world, pos = this.v; this.input.touchLock(false); this.drop(); this.seat = null; this.autopilot = null; this.facing = null; this.dashing = null; this.aims = false; let ok = false; const e = this.motor.bounds; if (!inside(x, z, e)) { x = clamp(x, e[0] + 1, e[2] - 1); z = clamp(z, e[1] + 1, e[3] - 1); } // the map shows more than one can walk on: then to its edge
+    const w = this.ctx.world, pos = this.v; this.input.touchLock(false); this.cover.reset(); this.drop(); this.seat = null; this.autopilot = null; this.facing = null; this.dashing = null; this.aims = false; let ok = false; const e = this.motor.bounds; if (!inside(x, z, e)) { x = clamp(x, e[0] + 1, e[2] - 1); z = clamp(z, e[1] + 1, e[3] - 1); } // the map shows more than one can walk on: then to its edge
     search: for (let r = 0; r < 30; r += 1.2) for (let i = 0, n = Math.max(1, Math.round(r * 3)); i < n; i++) {
       const a = (i / n) * Math.PI * 2; pos.set(x + Math.sin(a) * r, 0, z + Math.cos(a) * r); const g = w.groundHeight(pos.x, pos.z), y = w.floorHeight(pos.x, pos.z, from === undefined ? g + 3 : from + 0.6); pos.y = from !== undefined && g > from + 0.6 ? y : Math.max(y, g);
       if (w.surfaceAt(pos.x, pos.z) === 'water' && pos.y - g < 0.3) continue; const bx = pos.x, bz = pos.z; w.resolveCapsule(pos, RADIUS + 0.05, HEIGHT); if (Math.hypot(pos.x - bx, pos.z - bz) < 0.02 && !w.raycast(BP.set(bx, pos.y + 1, bz), DOWN, 0.94)) { ok = true; break search; } // nor with his feet in a low wall or a bench
@@ -177,12 +182,18 @@ export class PlayerSystem implements GameSystem, PlayerControl {
       const q = p.position; if (Math.abs(q.x - this.drawn.x) + Math.abs(q.y - this.drawn.y) + Math.abs(q.z - this.drawn.z) > 1e-4) { this.motor.place(q.x, q.y, q.z); this.settle(); } // somebody else has moved him
       shot = this.seat && this.seat.phase === 2 ? this.resting(dt) : this.walking(dt); this.fill(dt); this.write(); if (a) this.place(a);
     }
-    this.off.multiplyScalar(Math.exp(-5 * dt)); if (a && seen) { this.gaze(a, dt); a.update(dt, this.state); if (!a.onFoot) this.steps(dt); }
-    if (this.cameraEnabled) { const s = this.subj, o = this.off; s.x += o.x; s.y += o.y; s.z += o.z; rig.update(dt, s, shot); s.x -= o.x; s.y -= o.y; s.z -= o.z; } if (a) { const close = this.cameraEnabled && rig.hidden, melts = a.eyes !== undefined; if (melts) a.eyes = close && rig.first; a.object3D.visible = seen && (melts || !close); } if (this.thing) this.hang(dt); this.wrap();
+    this.off.multiplyScalar(Math.exp(-5 * dt)); if (a?.shelter) { const c = this.cover; c.update(dt, this.ctx.env, p.position, p.velocity, !this.aims && !this.thing && !this.busy, !!this.mount); a.shelter(c.want, c.how); p.covered = a.covered ?? 0; } if (a && seen) { a.roofed = !!this.mount?.roof; this.gaze(a, dt); a.update(dt, this.state); if (!a.onFoot) this.steps(dt); }
+    if (this.cameraEnabled) { const s = this.subj, o = this.off; s.x += o.x; s.y += o.y; s.z += o.z; rig.update(dt, s, shot); s.x -= o.x; s.y -= o.y; s.z -= o.z; } if (a) { const close = this.cameraEnabled && rig.hidden, melts = a.eyes !== undefined; if (melts) a.eyes = close && rig.first; a.object3D.visible = seen && (melts || !close); } if (this.thing) this.hang(dt); this.shade(dt); this.wrap();
+  }
+  /** Out of his own eyes one sees the rim of his umbrella at the upper edge of the picture and no more, however wide the view is. It hangs behind the bobbing of the head a little, and when he looks up he tips it back. */
+  private shade(dt: number): void {
+    const a = this.avatar, r = this.rig, c = this.ctx.camera, k = a?.covered ?? 0; if (!a?.overhead) return; if (k < 0.02 || !this.cameraEnabled || !r.first || !r.hidden || this.mount) { if (this.brim) { this.brim = null; a.overhead(null); } return; }
+    const e = c.position, to = clamp(r.pitch, -0.12, 1.3), b = this.brim ??= { back: to, y: e.y, t: 0 }; b.t += dt; b.back = damp(b.back, to, 6, dt); b.y = clamp(damp(b.y, e.y, 7, dt), e.y - 0.05, e.y + 0.05); const rim = 0.48 * 0.9 * Math.tan((upright(r.fov, c.aspect) * DEG) / 2) + 0.2 + 0.4 * (1 - k), t = b.back + 0.012 * Math.sin(b.t * 1.3), s = Math.sin(r.yaw), z = -Math.cos(r.yaw), side = 0.015 * Math.sin(b.t * 1.7), up = BP.set(-s * Math.sin(t) - z * side, Math.cos(t), -z * Math.sin(t) + s * side).normalize(), ahead = BP2.set(s * Math.cos(t), Math.sin(t), z * Math.cos(t));
+    BS.crossVectors(up, ahead).normalize(); ahead.crossVectors(BS, up); this.m.makeBasis(BS, up, ahead).setPosition(e.x + up.x * rim - ahead.x * 0.05, b.y + up.y * rim - ahead.y * 0.05, e.z + up.z * rim - ahead.z * 0.05); a.overhead(this.m);
   }
   /** For the smoothing of edges and for the rain: the bicycle, the cabin or his own body, whatever goes along with the lens. */
   private wrap(): void {
-    const u = CARRIED.uEmCarried, o = this.avatar?.object3D; if (!u) return; let h = this.mount?.hull ?? null; if (!h && !this.mount && o?.visible && !this.avatar!.eyes) { h = BODY; h.at.compose(o.position, o.quaternion, o.scale); } if (CARRIED.uEmDry) CARRIED.uEmDry.value = h?.dry ? 1 : 0; if (!h) { u.value.copy(NOTHING); return; }
+    const u = CARRIED.uEmCarried, o = this.avatar?.object3D; if (!u) return; let h = this.mount?.hull ?? null; if (!h && !this.mount && o?.visible && !this.avatar!.eyes) { h = (this.avatar!.covered ?? 0) > 0.4 ? UNDER : BODY; h.at.compose(o.position, o.quaternion, o.scale); } else if (!h && this.brim) { const e = this.ctx.camera.position; h = BRIM; h.at.makeRotationY(Math.PI - this.rig.yaw).setPosition(e.x, Math.max(e.y - 0.55, this.bodyY + 1.24), e.z); } if (CARRIED.uEmDry) CARRIED.uEmDry.value = h?.dry ? 1 : 0; if (!h) { u.value.copy(NOTHING); return; }
     const [x, y, z] = h.mid, [a, b, c] = h.half; u.value.makeScale(1 / a, 1 / b, 1 / c).multiply(INTO.makeTranslation(-x, -y, -z)).multiply(INTO.copy(h.at).invert());
   }
 

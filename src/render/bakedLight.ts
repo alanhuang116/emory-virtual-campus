@@ -40,8 +40,18 @@ function fade(a: Uint8Array, [w, h, d]: [number, number, number]): Uint8Array {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let k = Math.min(edge(x, w), edge(y, h)); if (k === 1) { x = w - 1 - x; continue; } k *= k * (3 - 2 * k); for (let z = 0, o = (y * w + x) * 4; z < d; z++, o += w * h * 4) for (let c = 0; c < 4; c++) a[o + c] = open[c] + (a[o + c] - open[c]) * k + 0.5; }
   return a;
 }
+/** The open sky once more, for the processor (src/world/snow.ts): how much of it a level place sees, a byte for every cell of the lowest layers, which reach about 12 m over the ground. */
+export const overhead: { sky: Uint8Array | null; size: [number, number, number] } = { sky: null, size: [1, 1, 1] };
+const LAYERS = 6;
+function keep(a: Uint8Array, [w, h, d]: [number, number, number]): Uint8Array { const o = new Uint8Array(w * h * LAYERS); for (let i = 0, j = 0; i < o.length; i++, j += 4) { const v = a[j + 3] + a[j + 1] - 128; o[i] = v < 0 ? 0 : v > 255 ? 255 : v; } overhead.sky = o; overhead.size = [w, h, d]; return a; }
+/** Share of the sky over a level place, as `emOpen` in globals.ts knows it before its ramp (c.x + c.z of emVisCoeffs). `above`: metres over the ground. */
+export function skyOver(x: number, z: number, above: number): number {
+  const a = overhead.sky, [w, h] = overhead.size, b = G.uEmBounceBox.value; if (!a) return 1;
+  const u = Math.min(w - 1, Math.max(0, (x - b.x) * b.z * w - 0.5)), v = Math.min(h - 1, Math.max(0, (z - b.y) * b.w * h - 0.5)), l = Math.min(LAYERS - 1, Math.max(0, Math.log2(1 + Math.max(above, 0) / 6) * G.uEmVisGround.value.z * 11)), i = Math.min(w - 2, u | 0), j = Math.min(h - 2, v | 0), k = Math.min(LAYERS - 2, l | 0), f = u - i, g = v - j;
+  const at = (o: number): number => { o += j * w + i; const p = a[o] + (a[o + 1] - a[o]) * f, q = a[o + w] + (a[o + w + 1] - a[o + w]) * f; return p + (q - p) * g; }, p = at(k * w * h); return (p + (at((k + 1) * w * h) - p) * (l - k)) / 255;
+}
 function cube(b: ArrayBuffer, size: [number, number, number], step: [number, number]): THREE.Data3DTexture {
-  const t = new THREE.Data3DTexture(fade(volume(b, size, step), size), ...size); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return slim(t);
+  const t = new THREE.Data3DTexture(keep(fade(volume(b, size, step), size), size), ...size); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return slim(t);
 }
 /** The campus stands with the volume in half the resolution; this fetches the whole, once somebody wants a finer picture. */
 let finer: (() => Promise<void>) | null = null;

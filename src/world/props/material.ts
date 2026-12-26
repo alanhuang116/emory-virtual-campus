@@ -100,9 +100,11 @@ const VERT_NORMAL = /* glsl */ `
 const VERT_POS = /* glsl */ `
 	vec3 transformed = prP; vPrA = prA; vPrB = vec4( prB.xyz, prAo ); vPrC = prC; vPrU = vec4( prUv, prUv.x, 1.0 - prUv.y ); vPrL = vec4( prL, float( prF ) ); vPrB2 = 0.0; // KTX2 rows start at the top
 	#ifdef PROP_CLEAR
+		if ( ( aPiece.y & 0x80000000u ) != 0u ) vPrB2 = 1.0; // whoever drives has wiped the panes
 		if ( ( prF & 16384u ) != 0u && ( ( prI & 4u ) == 0u || uEmNight < 0.04 ) ) transformed = vec3( 0.0, - 9e3, 0.0 ); // lamps are off: a quad without area
 	#else
 		if ( ( prF & 1u ) != 0u ) { vPrA.rgb *= prTint; vPrB2 = ( prI & 32u ) != 0u ? 0.55 : 0.0; }
+		if ( prM == PROP_CABIN || prM == PROP_CABINTAN || prM == PROP_CABINSKIN ) vPrB2 = - 1.0; // behind closed windows
 		float night = uEmNight, lamps = ( prI & 4u ) != 0u ? 1.0 : 0.0, brake = ( prI & 8u ) != 0u ? 1.0 : 0.25 * lamps, on = ( prF & 258u ) != 0u ? 1.0 : 0.0; // letters and screens as the table says, all else dark
 		if ( prM == PROP_TAIL || prM == PROP_TAILBAR ) on = brake * ( 1.0 - 0.72 * night ); else if ( prM == PROP_HEAD ) on = lamps * ( 0.35 + 0.65 * night );
 		#ifndef PROP_SKIN
@@ -275,7 +277,7 @@ const FRAG_SKIN = /* glsl */ `
 		if ( ( prF & 576u ) == 576u ) {
 			vec2 g = abs( b.rg - 0.50196 ) * 0.0502, l = clamp( 0.5 - ( abs( vPrL.yy - vec2( 1.15, 0.425 ) ) - vec2( 0.019, 0.013 ) ) / w, 0.0, 1.0 ); float bus = float( ( prF >> 12u ) & 1u ), gd = min( g.x, g.y ), gap = clamp( ( 0.0028 + 0.5 * w - gd ) / w, 0.0, 1.0 ) * min( 1.0, 0.0075 / w ) * step( gd, 0.022 ), shine = 1.0 - smoothstep( 0.025, 0.06, t ), rear = step( 0.0, vPrL.z ), on = mix( vPrC.y, vPrC.x, rear ), am = clamp( 0.5 - ( b.b - 0.50196 ) * 0.0502 / w, 0.0, 1.0 ), turn = step( 0.01, vPrL.x * vPrC.w ) * step( vPrL.y, 2.5 ), lit = step( 0.75, abs( vPrC.w ) );
 			vec3 col = mix( mix( mix( diffuseColor.rgb, vec3( 0.0105, 0.0175, 0.118 ), bus * clamp( 0.5 - ( vPrL.y - 1.14 ) / w, 0.0, 1.0 ) ), vec3( 0.62, 0.32, 0.018 ), bus * max( l.x, l.y ) ), vec3( 0.0105, 0.0175, 0.118 ), bus * clamp( 0.5 - ( abs( vPrL.y - 2.475 ) - 0.017 ) / w, 0.0, 1.0 ) ); // shuttle: white, blue, gold lines
-			col = mix( col, vec3( 0.005 ), gap * 0.93 ); prKind = vec3( vPrA.a, vPrB2, 1.0 - gap );
+			col = mix( col, vec3( 0.005 ), gap * 0.93 ); prKind = vec3( vPrA.a, max( vPrB2, 0.0 ), 1.0 - gap );
 			col = mix( col, vec3( 0.005 + 0.31 * t * t ), c.z ); prKind = mix( prKind, vec3( mix( 0.55, 0.2, shine ), 0.0, shine ), c.z ); // tone 0 = glossy window surround, more = plastic, then bright bars
 			col = mix( col, vec3( 0.62 ), c.w ); prKind = mix( prKind, vec3( 0.16, 1.0, 0.0 ), c.w );
 			vec3 lens = mix( mix( vec3( 0.015, 0.016, 0.018 ), vec3( 0.62, 0.64, 0.67 ), t ), vec3( 0.30, 0.005, 0.007 ) * ( 0.10 + 1.15 * t ), rear ); lens = mix( lens, vec3( 0.55, 0.17, 0.012 ), am ); on = mix( on, mix( vPrC.y * 0.3, 1.0, lit ), turn * rear * ( 1.0 - bus ) ); // cars wink with the red lamp, the bus has amber ones
@@ -313,7 +315,7 @@ const VERT_SHADE = /* glsl */ `
 `;
 function vertex(shader: Shader, u: PropUniforms, lib: PropLibrary, only: string): void {
   Object.assign(shader.uniforms, G, u); const id = (n: string) => lib.mats.indexOf(n);
-  let v = `${only}#define PROP_LENS ${id('lensred')}\n#define PROP_TAIL ${id('taillamp')}\n#define PROP_HEAD ${id('headlamp')}\n#define PROP_TAILBAR ${id('tailbar')}\n` + shader.vertexShader; v = swap(v, '#include <common>', '#include <common>\n' + EM_SHARED + WIND + PULL + VARY);
+  let v = `${only}#define PROP_LENS ${id('lensred')}\n#define PROP_TAIL ${id('taillamp')}\n#define PROP_HEAD ${id('headlamp')}\n#define PROP_TAILBAR ${id('tailbar')}\n#define PROP_CABIN ${id('cabin')}\n#define PROP_CABINTAN ${id('cabintan')}\n#define PROP_CABINSKIN ${id('cabinskin')}\n` + shader.vertexShader; v = swap(v, '#include <common>', '#include <common>\n' + EM_SHARED + WIND + PULL + VARY);
   v = swap(v, '#include <beginnormal_vertex>', VERT_NORMAL); v = swap(v, '#include <begin_vertex>', VERT_POS); shader.vertexShader = v;
 }
 /**
@@ -321,8 +323,10 @@ function vertex(shader: Shader, u: PropUniforms, lib: PropLibrary, only: string)
  * solid, vehicle, thin: from `medium` upwards. lite: everything solid, vehicles too, in one call; film: everything that lets the ground show through. Both for the small tiers.
  */
 export function propMaterial(lib: PropLibrary, u: PropUniforms, kind: 'solid' | 'thin' | 'vehicle' | 'lite' | 'film'): THREE.MeshStandardMaterial {
-  const m = kind === 'vehicle' ? new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.03 }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 }); m.name = `props-${kind}`; m.userData.em = { wet: 1, snow: 1 };
+  const m = kind === 'vehicle' ? new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.03 }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 }); m.name = `props-${kind}`;
   const clear = kind === 'thin' || kind === 'film', small = kind === 'lite' || kind === 'film', skin = kind !== 'solid', cloth = kind === 'solid' || kind === 'lite'; if (clear) { m.transparent = true; m.depthWrite = false; m.premultipliedAlpha = true; }
+  // Cars and bicycles take their snow along. Neither rain nor snow falls into a cabin, and hardly any where the thing itself hides the sky.
+  const out = '( 1.0 - float( ( prF >> 13u ) & 1u ) )' + (clear ? '' : ' * step( - 0.5, vPrB2 )'); m.userData.em = { wet: out, snow: `${out} * smoothstep( 0.12, 0.45, vPrB.w )${clear ? ' * ( 1.0 - vPrB2 )' : ''}`, snowAt: 'vPrL.xyz' };
   m.onBeforeCompile = (s) => {
     injectCore(s, m); vertex(s, u, lib, clear ? '#define PROP_CLEAR\n' : kind === 'vehicle' ? '#define PROP_SKIN\n' : ''); if (clear) s.vertexShader = swap(s.vertexShader, '#include <project_vertex>', VERT_SHADE); if (kind !== 'lite') delete s.uniforms[skin ? 'uPropSigns' : 'uPropCars'];
     let f = (kind === 'lite' ? '' : skin ? '#define PROP_SKIN\n' : '') + (small ? '#define PROP_LITE\n' : '') + (clear ? '#define PROP_CLEAR\n' : '') + (cloth ? '#define PROP_CLOTH\n' : '') + `#define PROP_GLOSS ${kind === 'lite' ? '0.0' : '- 2.0'}\n` + s.fragmentShader; f = swap(f, '#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + VARY + FRAG);

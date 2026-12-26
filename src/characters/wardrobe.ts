@@ -3,7 +3,7 @@ import type { GameContext } from '../core/types.ts';
 import { fetchMaps, fetchPerson, type AvatarLibrary, type Maps, type PersonFiles } from './avatars.ts';
 import { decodeMesh, type MeshData, type PersonInfo } from './data.ts';
 import type { Agent, Sim } from './npc.ts';
-import { DrawList, makeMaterials, melt, MeshPool, PeopleMesh, PeopleTextures, spaceFor, type MeshSlot, type PeopleMaterials, type Room } from './people.ts';
+import { DrawList, furled, makeMaterials, melt, MeshPool, PeopleMesh, PeopleTextures, spaceFor, type MeshSlot, type PeopleMaterials, type Room } from './people.ts';
 import type { Poses } from './poses.ts';
 import type { Things } from './things.ts';
 
@@ -29,6 +29,8 @@ const SPARE = 4;
 const LEAST = 48, ABREAST = 3;
 /** Texture layers of what is carried: backpack, shoulder bag with phone and umbrella, things on the lawn; people come after them. Vertices and indices of the last (p/things.bin.gz) and of the second. */
 const LAYERS = [0, 1, 2] as const, OWN = LAYERS.length, ROOM = [6144 + 10500, 36864 + 40000] as const;
+/** So far on its way up the hand has the umbrella. */
+const OUT = 0.16;
 /** Metres within which a near version is fetched, and up to which it is used once it is there. */
 const FETCH = 10, USE = 15;
 /** Seconds without any download after one has failed (the loader itself tries four times), and until the same person is asked for again. */
@@ -184,7 +186,8 @@ export class Wardrobe {
   private push(l: DrawList, a: Agent, lod: number, f: Fine | null = null, gone = 1 - a.shade): void {
     const m = this.members[a.who], light = !f && lod < 2 ? m.slot : null, s = f ? f.slot! : light ?? m.far, i = Math.min(s.lods.length - 1, f && this.plan.rich ? lod : f || light ? 0 : Math.max(0, lod - 2)), S = f && this.near ? this.near : this.main; l.push(s.lods[i].opaque, a.row, f ? f.layer : light ? m.layer : m.farLayer, gone);
     if (a.bag && a.far < 90 && a.mode !== 'sit' && a.mode !== 'lawn' && !a.chair && (a.bag === 'backpack' ? S.pack : S.kit)) { const b = s.parts[a.bag]; if (b) l.push(b[Math.min(i, b.length - 1)].opaque, a.row, a.bag === 'backpack' ? LAYERS[0] : LAYERS[1], gone); }
-    const p = this.sim.prop(a); if (p && S.kit) { const k = S.kit.parts[a.gender === 'm' ? KIT_M[p] : KIT_F[p]]; if (k) l.push(k[lod].opaque, a.row, LAYERS[1], gone); }
+    const K = S.kit; if (!K) return; const w = a.gender === 'f', up = a.over === this.sim.clips[a.gender].umbrella ? a.ow : 0, p = this.sim.prop(a, up > 0), k = p && K.parts[(w ? KIT_F : KIT_M)[p]]; if (k) l.push(k[lod].opaque, a.row, LAYERS[1], gone);
+    if (up > OUT) { const u = K.parts[(w ? KIT_F : KIT_M).umbrella]; if (u) l.push(u[lod].opaque, a.row, LAYERS[1], gone, 0, 0, furled(w, THREE.MathUtils.smoothstep(up, 0.5, 1), (up - OUT) * 6)); }   // it comes out of the bag, and opens while the arm goes up
   }
   /** 0 … 1: how much of somebody is missing, because they come or go, or because they stand right at the lens and would fill the picture; those on the seats around the visitor only when he would look out of their heads. */
   private gone(a: Agent, eye: THREE.Vector3): number { if (a.far > 3) return 1 - a.shade; const top = a.y + (a.mode === 'sit' || a.chair ? 1.35 : a.mode === 'lawn' ? 0.8 : 1.75) * a.scale; return Math.max(1 - a.shade, melt(Math.hypot(a.x - eye.x, a.z - eye.z, Math.max(0, eye.y - top, a.y - eye.y)) + (a.carried ? 0.42 : 0))); }

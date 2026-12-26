@@ -181,7 +181,7 @@ const WEATHER = /* glsl */ `
 /** A stored normal more than 60 degrees away from its triangle is a mistake of the model (the under side of a tent with the normals of its top): there the triangle itself counts. */
 const TRUE_SIDE = '\n{ vec3 bFace = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ); float bLen = length( bFace ); if ( dot( bFace, normal ) < 0.5 * bLen ) { normal = bFace / bLen; nonPerturbedNormal = normal; } }';
 const CORE_MIRROR = 'iblRadiance = mix( emBounceRadiance( emWorldPos, emVisC ), iblRadiance, emOcc );', CORE_SUN = 'float emSun = emCloudShadow( emWorldPos );', CORE_SHADOW = 'emSunShadow( emWorldPos, emGeoN )', CORE_AMBIENT = 'emAmbientIrradiance( emWorldPos, emN, emVisC )', CORE_VIS = 'emVisCoeffs( emWorldPos + emGeoN * 0.6 )',
-  CORE_WEATHER = 'emWeatherSurface( diffuseColor.rgb, roughnessFactor, metalnessFactor, emWorldPos, emGeoN, emVisC, EM_WET, EM_SNOW );';
+  CORE_WEATHER = 'emWeatherSurface( diffuseColor.rgb, roughnessFactor, metalnessFactor, EM_SNOW_AT, emGeoN, emVisC, EM_WET, EM_SNOW );';
 /** Paste one of three's chunks (as patched by render/shaderCore.ts) with some lines replaced. */
 function swap(fragment: string, chunk: string, lines: [from: string, to: string][], after = ''): string {
   let c = (THREE.ShaderChunk as unknown as Record<string, string>)[chunk];

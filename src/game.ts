@@ -17,6 +17,7 @@ import type { PlayDeps, PlaySystem } from './play/play.ts';
 import type { Casting } from './play/riders.ts';
 import type { ShuttleDeps } from './play/shuttle.ts';
 import type { Sim } from './characters/npc.ts';
+import type { PrintDeps } from './world/prints.ts';
 import type { Visitor } from './world/props/crossings.ts';
 import type { OnFoot, Traffic } from './world/props/traffic.ts';
 import { getLang } from './ui/i18n.ts';
@@ -113,6 +114,7 @@ export class Game {
     try { const { ShuttleSystem } = await part(() => import('./play/shuttle.ts')), shuttle = new ShuttleSystem({ player, interact, props: systems.props as unknown as ShuttleDeps['props'], crowd: crowd as unknown as ShuttleDeps['crowd'] }); await shuttle.init(this.engine.ctx); this.engine.add(shuttle); this.rides = () => shuttle.aboard; this.cars = () => shuttle.heard; if (this.audio) this.audio.cars = this.cars; out.push(shuttle); } catch (e) { console.error('shuttle', e); }
     try { const { traffic } = (systems.props ?? {}) as unknown as { traffic?: Traffic }, cast = crowd as unknown as Casting | undefined; if (traffic && cast?.sim) { const { RidersSystem } = await part(() => import('./play/riders.ts')), riders = new RidersSystem(traffic, cast); await riders.init(this.engine.ctx); this.engine.add(riders); } } catch (e) { console.error('riders', e); }
     try { const { WayOut } = await part(() => import('./play/wayout.ts')), way = new WayOut({ player, interact }); await way.init(this.engine.ctx); this.engine.add(way); } catch (e) { console.error('way out', e); }
+    try { const { Prints } = await part(() => import('./world/prints.ts')), prints = new Prints({ player, crowd: crowd as unknown as PrintDeps['crowd'], bike: this.bike as unknown as PrintDeps['bike'] }); await prints.init(this.engine.ctx); this.engine.add(prints); } catch (e) { console.error('prints', e); }
     return out;
   }
 

@@ -1,5 +1,6 @@
 import type { GameContext, GameSystem, QualitySettings } from '../core/types.ts';
 import type { AudioBus, UiSound } from '../ui/host.ts';
+import { Lie, snowUnder } from '../world/snow.ts';
 import { Bank, MUTE, type Pack } from './bank.ts';
 import { Bed } from './bed.ts';
 import { Birds, type Ear } from './birds.ts';
@@ -24,7 +25,7 @@ const UI: Record<UiSound, number> = { tick: 0.8, open: 0.9, close: 0.85, page: 0
 const service = (): Promise<unknown> | null => { const m = /Chrome\//.test(navigator.userAgent) ? navigator.mediaDevices : undefined; return m?.enumerateDevices ? Promise.race([m.enumerateDevices().catch(() => null), new Promise((f) => setTimeout(f, 2500))]) : null; };
 
 /** The nodes that exist once sound may play. */
-interface Desk { ac: BaseAudioContext; master: GainNode; bus: Record<Exclude<AudioBus, 'master'>, GainNode>; veil: BiquadFilterNode; duck: GainNode; beds: Record<'leaves' | 'air' | 'rainLeaves' | 'rainHard' | 'crickets' | 'chorus' | 'cicadas' | 'traffic' | 'murmur' | 'brook', Bed>; steps: Steps; birds: Birds; spots: Spots; bike: Bicycle; street: Street; cabin: Cabin; /** One gain for every sound of the interface. */ taps: Map<UiSound, GainNode> }
+interface Desk { ac: BaseAudioContext; master: GainNode; bus: Record<Exclude<AudioBus, 'master'>, GainNode>; veil: BiquadFilterNode; duck: GainNode; beds: Record<'leaves' | 'air' | 'rainLeaves' | 'rainHard' | 'brolly' | 'crickets' | 'chorus' | 'cicadas' | 'traffic' | 'murmur' | 'brook', Bed>; steps: Steps; birds: Birds; spots: Spots; bike: Bicycle; street: Street; cabin: Cabin; /** One gain for every sound of the interface. */ taps: Map<UiSound, GainNode> }
 
 /**
  * Everything one hears. Layers follow `ctx.env` and the place where the camera is; nothing sounds before the visitor has touched something, nothing sounds
@@ -47,12 +48,16 @@ export class AudioSystem implements GameSystem {
 
   async init(ctx: GameContext): Promise<void> {
     this.ctx = ctx; this.bank = new Bank((p) => ctx.assets.url(p), () => ctx.quality.tier === 'mini' || ctx.quality.tier === 'low'); this.music = new Music(ctx, () => this.random()); const on = ctx.events;
-    this.off.push(on.on('player:step', (e) => this.desk?.steps.step(e.surface, e.speed, e.left)), on.on('player:jump', () => this.desk?.steps.jump()), on.on('player:land', (e) => this.desk?.steps.land(e.surface, e.impact)),
+    this.off.push(on.on('player:step', (e) => this.desk?.steps.step(e.surface, e.speed, e.left, this.under(e.position, 0.26, 0.12, 0.03, e.left ? -0.09 : 0.09))), on.on('player:jump', () => this.desk?.steps.jump()), on.on('player:land', (e) => this.desk?.steps.land(e.surface, e.impact, this.under(e.position, 0.07, 0.12, 0.12, 0))),
       ...this.things(on), on.on('env:thunder', (e) => this.thunder(e.distance)), on.on('player:teleport', () => { this.slow = 0; this.desk?.birds.clear(); this.desk?.street.clear(); }), on.on('ui:mode', (e) => this.veil(e.mode === 'map' || e.mode === 'panel')));
     // One gesture anywhere on the page is what browsers ask for; it stays registered because phones may interrupt sound at any time.
     const wake = () => this.wake(); for (const k of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(k, wake, { capture: true, passive: true }); document.addEventListener('visibilitychange', () => this.hidden()); this.off.push(() => { for (const k of ['pointerdown', 'keydown', 'touchend'] as const) removeEventListener(k, wake, { capture: true }); });
     void this.place.load(ctx.assets, ctx.world).catch((e) => console.warn('sound: trees', e)); void this.bank.load('taps').then(() => this.bank.load('steps')).then(() => Promise.all([this.bank.load('wind'), this.bank.load('birds'), this.bank.load('town')])).then(() => this.bank.load('things')); const s = service(); if (s) { this.coming = true; void s.then(() => { this.coming = false; if (this.wanted) this.wake(); }); } if ((navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) this.wake();
   }
+
+  /** The snow that lies before the visitor's feet: `ahead` of the body and `side` metres to the right, over a length and a breadth of so many metres either way. */
+  private under(p: { x: number; y: number; z: number }, ahead: number, long: number, wide: number, side: number): Lie { const { world, player } = this.ctx, h = (player.heading * Math.PI) / 180, x = Math.sin(h), z = -Math.cos(h); return snowUnder(world, p.x + x * ahead - z * side, p.y, p.z + z * ahead + x * side, x * long, z * long, wide, this.lie); }
+  private lie = new Lie();
 
   /** Single things that happen: on the bicycle, with the disc, among the animals, at the shuttle. */
   private things(on: GameContext['events']): (() => void)[] {
@@ -80,7 +85,7 @@ export class AudioSystem implements GameSystem {
     master.connect(limit).connect(trim).connect(ac.destination); master.gain.value = 0; master.gain.setTargetAtTime(this.gain('master'), ac.currentTime, 0.6);
     const veil = ac.createBiquadFilter(), duck = node(); veil.type = 'lowpass'; veil.Q.value = 0.2; veil.frequency.value = 19000; veil.connect(duck).connect(master); const bus = { nature: node(), people: node(), steps: node(), ui: node(), music: node() }; bus.nature.connect(veil); bus.people.connect(veil); bus.steps.connect(master); bus.ui.connect(master); bus.music.connect(master); if (ac instanceof AudioContext) { this.music?.attach(ac, bus.music); ac.addEventListener('statechange', () => { if (ac.state === 'running') this.rise(); }); } for (const k of ['nature', 'people', 'steps', 'ui', 'music'] as const) bus[k].gain.value = this.gain(k);
     const n = bus.nature, bed = (o: AudioNode, boost: number, width: number, rate = 1) => new Bed(ac, o, boost, width, rate);
-    const beds = { leaves: bed(n, 1.05, 0.85), air: bed(n, 0.72, 0.6), rainLeaves: bed(n, 0.82, 0.9), rainHard: bed(n, 0.6, 0.9), crickets: bed(n, 0.6, 0.9), chorus: bed(n, 0.56, 0.95), cicadas: bed(n, 0.7, 0.8), traffic: bed(bus.people, 1, 0.7), murmur: bed(bus.people, 1, 0.8), brook: bed(n, 1, 0.45) };
+    const beds = { leaves: bed(n, 1.05, 0.85), air: bed(n, 0.72, 0.6), rainLeaves: bed(n, 0.82, 0.9), rainHard: bed(n, 0.6, 0.9), brolly: bed(n, 0.62, 0.45, 0.68), crickets: bed(n, 0.6, 0.9), chorus: bed(n, 0.56, 0.95), cicadas: bed(n, 0.7, 0.8), traffic: bed(bus.people, 1, 0.7), murmur: bed(bus.people, 1, 0.8), brook: bed(n, 1, 0.45) };
     const rnd = () => this.random(); this.desk = { ac, master, bus, veil, duck, beds, steps: new Steps(ac, bus.steps, this.bank, this.ctx.env, rnd), birds: new Birds(ac, bus.nature, this.bank, this.place, rnd), spots: new Spots(ac, this.bank, this.ear, rnd), bike: new Bicycle(ac, bus.steps, this.forge, rnd), street: new Street(ac, bus.people, this.forge, rnd), cabin: new Cabin(ac, bus.people, this.forge), taps: new Map() }; this.desk.birds.hrtf = this.ctx.quality.tier !== 'low'; this.t = this.slow = 0;
   }
   private gain(b: AudioBus): number { return (this.volume[b] / NEUTRAL[b]) ** 2; }
@@ -103,10 +108,10 @@ export class AudioSystem implements GameSystem {
     e.x = m[12]; e.y = m[13]; e.z = m[14]; e.rx = m[0]; e.ry = m[1]; e.rz = m[2]; e.fx = -m[8]; e.fy = -m[9]; e.fz = -m[10]; this.slow -= step;
     if (this.slow <= 0) { this.slow = 0.5; this.place.update(e.x, e.z); this.up = Math.max(0, e.y - (world?.groundHeight(e.x, e.z) ?? e.y - 1.7)); d.steps.litter = 0.7 * span(env.dayOfYear, 285, 308, 338, 360) * this.place.leaf; this.fetch(); }
     const q = this.now = mix(env, this.place, this.up, Math.hypot(player.velocity.x, player.velocity.z), this.crowd ? clamp(this.crowd()) : null), b = d.beds, k = this.bank, r = this.random, side = (x: number, z: number) => { const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz) + 4; return clamp(((dx * e.rx + dz * e.rz) / l) * 0.6, -0.6, 0.6); }, o = { dt: step, random: r };
-    b.leaves.set(k.loop('leaves'), q.leaves, { ...o, hz: q.leavesTone, seconds: 0.8 }); b.air.set(k.loop('air'), q.air, { ...o, seconds: 0.7 }); b.rainLeaves.set(k.loop('rain-leaves'), q.rainLeaves, { ...o, seconds: 1.5 }); b.rainHard.set(k.loop('rain-hard'), q.rainHard, { ...o, seconds: 1.5 });
+    b.leaves.set(k.loop('leaves'), q.leaves, { ...o, hz: q.leavesTone, seconds: 0.8 }); b.air.set(k.loop('air'), q.air, { ...o, seconds: 0.7 }); b.rainLeaves.set(k.loop('rain-leaves'), q.rainLeaves, { ...o, seconds: 1.5 }); b.rainHard.set(k.loop('rain-hard'), q.rainHard, { ...o, seconds: 1.5 }); b.brolly.set(k.loop('rain-leaves'), 0.7 * Math.max(0, env.rain) ** 0.6 * (player.covered ?? 0), { ...o, hz: 2400, seconds: 0.4 });   // drops on taut cloth, close over the ears: softer and lower than on leaves
     b.crickets.set(k.loop('crickets'), q.crickets, { ...o, seconds: 3 }); b.chorus.set(k.loop('chorus'), q.chorus, { ...o, seconds: 3 }); b.cicadas.set(k.loop('cicadas'), q.cicadas, { ...o, seconds: 4 }); b.murmur.set(k.loop('murmur'), q.murmur, { ...o, seconds: 2.5 });
     b.traffic.set(k.loop('traffic'), q.traffic, { ...o, seconds: 1.5, hz: q.trafficTone, side: side(this.place.roadX, this.place.roadZ) }); b.brook.set(k.loop('brook'), q.brook, { ...o, seconds: 1, side: side(this.place.creekX, this.place.creekZ) }); d.birds.update(step, q.birds, env.dayOfYear, env.sunElevation, env.hour < 12, e);
-    const v = Math.hypot(player.velocity.x, player.velocity.z), ride = player.mode === 'ride', p = player.position; d.bike.update(step, ride, this.bike?.speed ?? v, this.bike?.pedalling ?? null, ride ? (world?.surfaceAt(p.x, p.z) ?? 'concrete') : 'concrete', env); d.cabin.update(step, v); if (this.cars) d.street.update(step, this.cars(), e, env);
+    const v = Math.hypot(player.velocity.x, player.velocity.z), ride = player.mode === 'ride', p = player.position; d.bike.update(step, ride, this.bike?.speed ?? v, this.bike?.pedalling ?? null, ride ? (world?.surfaceAt(p.x, p.z) ?? 'concrete') : 'concrete', env, ride ? this.under(p, 0, 0.5 + 0.05 * v, 0.02, 0) : this.lie); d.cabin.update(step, v); if (this.cars) d.street.update(step, this.cars(), e, env);
   }
   /** Sounds of the night, of summer days and of bad weather are fetched when they are first needed. */
   private fetch(): void {

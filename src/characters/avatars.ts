@@ -2,11 +2,12 @@ import { Treads } from './treads.ts';
 import * as THREE from 'three';
 import type { AssetLoader, EnvironmentState, QualitySettings, WorldQuery } from '../core/types.ts';
 import type { AvatarMoves, Move, MoveOptions, Spot3 } from '../play/contracts.ts';
+import { rodOf, type Cover } from './brolly.ts';
 import { dressed, weather } from './clothes.ts';
-import { AnimSet, Container, decodeMesh, kept, Transcoder, type FileSet, type MeshData, type Mips, type PeopleManifest, type PersonHead, type PersonInfo, type Outfit, type Tint } from './data.ts';
-import type { Ground } from './feet.ts';
-import { DrawList, fabric, makeMaterials, melt, MeshPool, PeopleMesh, PeopleTextures, setTint, type MeshSlot, type PeopleMaterials, type Style } from './people.ts';
-import { BAG_SLOT, FACE_OFFSET, pack, PoseTable } from './poses.ts';
+import { AnimSet, BONE_COUNT, Container, decodeMesh, kept, Transcoder, type FileSet, type MeshData, type Mips, type PeopleManifest, type PersonHead, type PersonInfo, type Outfit, type Tint } from './data.ts';
+import type { Ground, Sole } from './feet.ts';
+import { DrawList, fabric, makeMaterials, melt, MeshPool, PeopleMesh, PeopleTextures, setRod, setTint, type MeshSlot, type PeopleMaterials, type Style } from './people.ts';
+import { BAG_SLOT, FACE_OFFSET, pack, PoseTable, ROW_FLOATS } from './poses.ts';
 import { PlayerAnimator, type Held, type MoveState, type Place } from './playerAnimator.ts';
 import type { Bike, Riding } from './rider.ts';
 
@@ -54,7 +55,7 @@ export class AvatarLibrary {
   /** The library of this page; the crowd and the avatar picker use the same one, so movements and decoders are loaded once. */
   static shared(renderer: THREE.WebGLRenderer, assets: AssetLoader, quality: QualitySettings): Promise<AvatarLibrary> {
     let p = AvatarLibrary.one.get(renderer); if (p) return p; const l = new AvatarLibrary(renderer, assets, quality);
-    p = Promise.all([assets.json<PeopleManifest>('characters/people.json'), AnimSet.load(assets), assets.json<{ ramps: number[][] }>('characters/treads.json').catch(() => null)]).then(([m, a, t]) => { l.treads = Treads.from(t); l.people = m.people; const faces = new Map<string, number>(); for (const p of m.people) { const who = p.of ?? p.id; if (!faces.has(who)) faces.set(who, faces.size); p.face = faces.get(who)!; } l.near = m.near; l.bags = m.bags; l.anim = a; return l; }); AvatarLibrary.one.set(renderer, p); p.catch(() => AvatarLibrary.one.delete(renderer)); return p;
+    p = Promise.all([assets.json<PeopleManifest>('characters/people.json'), AnimSet.load(assets), assets.json<{ ramps: number[][] }>('characters/treads.json').catch(() => null)]).then(([m, a, t]) => { l.treads = Treads.from(t); l.people = m.people; const faces = new Map<string, number>(); for (const p of m.people) { const who = p.of ?? p.id; if (!faces.has(who)) faces.set(who, faces.size); p.face = faces.get(who)!; } l.near = m.near; l.bags = m.bags; l.anim = a; setRod(false, rodOf(a, 'm')); setRod(true, rodOf(a, 'f')); return l; }); AvatarLibrary.one.set(renderer, p); p.catch(() => AvatarLibrary.one.delete(renderer)); return p;
   }
   /** Everyone the player may pick: id, name in both languages, portrait image URL. */
   list(): { id: string; label: { en: string; zh: string }; portrait: string; gender: 'm' | 'f' }[] {
@@ -108,17 +109,17 @@ class Figure {
 export class PlayerAvatar implements AvatarMoves {
   readonly object3D = new THREE.Group(); private body = new THREE.Group(); readonly animator: PlayerAnimator; readonly info: PersonInfo; /** The same person in what they wear now, and in what they are to wear as soon as it has been loaded; the colour of what they carry. */ private worn: PersonInfo; private wish: PersonInfo; private bag: string | undefined;
   private pose: PoseTable; private row: Float32Array; private figure: Figure; private fine = false; /** Settled when the finest version this machine can use is there. */ finest: Promise<void> = Promise.resolve();
-  private tool: DrawList; private toolMesh: PeopleMesh | null = null; private toolSlot: MeshSlot | null = null; private toolBin: { dispose(): void }[] = []; private shown: Held = null;
+  private tool: DrawList; private toolMesh: PeopleMesh | null = null; private toolSlot: MeshSlot | null = null; private toolBin: { dispose(): void }[] = []; /** What is drawn of the kit: 1 a phone, 2 the umbrella in his hand, 4 the one over the visitor's own eyes; and how far it is folded. */ private shown = 0; private fold = 0; private own = false;
   private p0 = new THREE.Vector3(1e9, 0, 0); private q0 = new THREE.Quaternion(); private p1 = new THREE.Vector3(); private q1 = new THREE.Quaternion(); private s1 = new THREE.Vector3(1, 1, 1); private inv = new THREE.Matrix4(); private v = new THREE.Vector3(); private place: Place;
   constructor(private renderer: THREE.WebGLRenderer, private library: AvatarLibrary, f: FigureFiles, outfit: Outfit, own = f.info) {
-    this.info = own; this.worn = this.wish = f.info; this.bag = outfit.bag; this.object3D.name = `avatar-${f.info.id}`; this.pose = new PoseTable(renderer, 1); this.row = this.pose.nums; this.tool = new DrawList(renderer, 2000); this.animator = new PlayerAnimator(library.anim, f.info.gender, !!f.info.skirt); this.figure = this.show(f); this.wear(outfit); this.object3D.add(this.body); library.styled.add(this); this.restyle();
+    this.info = own; this.worn = this.wish = f.info; this.bag = outfit.bag; this.object3D.name = `avatar-${f.info.id}`; this.pose = new PoseTable(renderer, 2); this.row = this.pose.nums; this.tool = new DrawList(renderer, 2000); this.animator = new PlayerAnimator(library.anim, f.info.gender, !!f.info.skirt); this.figure = this.show(f); this.wear(outfit); this.object3D.add(this.body); library.styled.add(this); this.restyle();
     this.place = { stand: { x: 0, y: 0, z: 0, yaw: 0, scale: 1 }, ground: null, up: [0, 1, 0], movedQ: new Float32Array([0, 0, 0, 1]), movedT: [0, 0, 0], aim: (w, o) => { const a = this.v.set(w.x, w.y, w.z).applyMatrix4(this.inv); o[0] = a.x; o[1] = a.y; o[2] = a.z; } }; this.update(0, { speed: 0, grounded: true, verticalSpeed: 0, mode: 'walk', turnRate: 0 });
   }
   update(dt: number, s: MoveState): void {
     const a = this.animator, o = this.object3D, w = this.place, { p0, q0, p1, q1, s1 } = this; o.updateWorldMatrix(true, false); o.matrixWorld.decompose(p1, q1, s1); this.inv.copy(o.matrixWorld).invert(); const k = s1.y, world = this.library.world; if (p0.x === 1e9) { p0.copy(p1); q0.copy(q1); }
     const c = w.movedQ as Float32Array, t = this.v.copy(p0).sub(p1).divideScalar(k); q0.premultiply(q1.conjugate()); c[0] = q0.x; c[1] = q0.y; c[2] = q0.z; c[3] = q0.w; t.applyQuaternion(q1); w.movedT[0] = t.x; w.movedT[1] = t.y; w.movedT[2] = t.z; t.set(0, 1, 0).applyQuaternion(q1); w.up[0] = t.x; w.up[1] = t.y; w.up[2] = t.z; q1.conjugate(); p0.copy(p1); q0.copy(q1);
     const g = w.stand; g.x = p1.x; g.y = p1.y; g.z = p1.z; g.scale = k; g.yaw = Math.atan2(2 * (q1.w * q1.y + q1.x * q1.z), 1 - 2 * (q1.x * q1.x + q1.y * q1.y)); w.ground = world ? this.library.ground : null;
-    a.update(dt, s, w); pack(a.skeleton, this.pose.shorts); this.row.set(a.mien, FACE_OFFSET); this.pose.send(0, 1); const h: Held = a.moves.phone ? 'phone' : a.held; if (h !== this.shown) this.grab(h);
+    if (this.roofed !== this.under) { this.under = this.roofed; this.pose.place(0, 0, 0, 0, 0, 1, this.under); } a.update(dt, s, w); pack(a.skeleton, this.pose.shorts); this.row.set(a.mien, FACE_OFFSET); this.pose.send(0, 1); this.grab();
   }
   // ---- what the game asks for: call these before `update` in a frame, `ride` last ------------------------------------------------------------
   /** Radians from straight ahead, left and down positive; stays until the next call. */
@@ -135,20 +136,37 @@ export class PlayerAvatar implements AvatarMoves {
   /** Lips and hands for as long as a line takes to say. */
   speak(seconds: number): void { this.animator.talking = seconds; }
   /** An umbrella over the head, a phone to read; null: empty hands. */
-  hold(what: Held): void { this.animator.held = what; }
-  private carry(): void { const k = this.toolSlot?.parts[(this.shown === 'umbrella' ? 'umbrella_' : 'phone_text_') + this.info.gender]; this.tool.reset(); if (k && this.shown && this.gone < 32) this.tool.push(k[0].opaque, 0, 0, this.gone / 32); this.tool.commit(); if (this.toolMesh) this.toolMesh.visible = this.tool.count > 0; }
-  private grab(h: Held): void {
-    this.shown = h; if (!h || this.toolSlot) { this.carry(); return; } if (this.toolBin.length) return; this.toolBin.push(this.tool);
+  hold(what: Held | 'umbrella'): void { this.animator.held = what === 'phone' ? what : null; this.animator.brolly.settle(what === 'umbrella' ? 2 : 0); }
+  /** The umbrella: 0 none, 1 closed in the hand, 2 over the head. He takes it out and opens it as one does; in a hurry (`quick`), or he has had it for a while (`now`). Until its model has been loaded his hand stays down. */
+  shelter(c: Cover, how: 'calm' | 'quick' | 'now' = 'calm'): void { const u = this.animator.brolly; if (c && !this.toolSlot) { this.fetch(); return; } u.quick = how === 'quick'; if (how === 'now') u.settle(c); else u.want = c; }
+  /** How far it is open over his head, 0 … 1. */
+  get covered(): number { const u = this.animator.brolly; return u.up > 0.5 ? u.open : 0; }
+  /** The umbrella over the visitor's own eyes: the top of its shaft in the world, +Y along the shaft; null: not to be seen. */
+  overhead(m: THREE.Matrix4 | null): void {
+    if (!m) { if (this.own) { this.own = false; this.grab(); } return; } const r = this.animator.brolly.rod, n = this.pose.nums, o = ROW_FLOATS, t = (BONE_COUNT + BAG_SLOT) * 4, [X, Y, Z] = AXES;
+    MADE.makeBasis(X.fromArray(r.rib), Y.fromArray(r.up), Z.crossVectors(X, Y)).transpose(); STANDS.copy(this.inv).multiply(m).decompose(X, TURNS, Z); TURNS.setFromRotationMatrix(STANDS.makeRotationFromQuaternion(TURNS).multiply(MADE)); Y.multiplyScalar(r.length).add(Z.fromArray(r.grip)).applyQuaternion(TURNS); X.sub(Y);   // its mesh lies in the hand of somebody else: from there to here
+    TURNS.toArray(n, o); X.toArray(n, o + 4); for (let i = 0; i < 4; i++) n[o + 8 + i] = n[t + i]; this.pose.send(1, 1); this.own = true; this.grab();
+  }
+  private carry(): void {
+    const k = this.toolSlot?.parts, g = this.info.gender, t = this.tool, w = this.shown, s = this.gone / 32, m = this.toolMesh; t.reset(); if (k && w & 1 && s < 1) t.push(k[`phone_text_${g}`][0].opaque, 0, 0, s); if (k && w & 2 && s < 1) t.push(k[`umbrella_${g}`][0].opaque, 0, 0, s, 0, 0, this.fold);
+    if (k && w & 4) t.push(k[`umbrella_${g}`][0].opaque, 1, 0, 0, 1, 0, this.fold); t.commit(); if (m) { m.use(t); m.visible = t.count > 0; }
+  }
+  /** What the hands hold now. */
+  private grab(): void { const a = this.animator, u = a.brolly, w = (a.moves.phone || a.held ? 1 : 0) | (u.seen ? 2 : 0) | (this.own ? 4 : 0), f = w & 6 ? u.fold : 0; if (w === this.shown && f === this.fold) return; this.shown = w; this.fold = f; if (w && !this.toolSlot) this.fetch(); else this.carry(); }
+  private fetch(): void {
+    if (this.toolBin.length) return; this.toolBin.push(this.tool);
     void this.library.kit().then((f) => {
       const r = this.renderer, tc = this.library.transcoder, p = new MeshPool(r, f.mesh.vertices, f.mesh.index.length), t = new PeopleTextures(r, tc, { color: f.color.width, normal: f.normal.width, data: f.data.width, hair: 4, layers: 1, hairLayers: 1, anisotropy: this.library.sharp }), m = makeMaterials(tc, t, p, this.pose.texture, this.library.style); t.color.set(0, f.color); t.normal.set(0, f.normal); t.data.set(0, f.data);
       this.library.styled.add(m); this.toolSlot = p.add(f.mesh); this.toolBin.push(p, t, m, { dispose: () => { this.library.styled.delete(m); } }); this.toolMesh = new PeopleMesh(p, m.opaque, m.opaqueDepth, this.tool); this.toolMesh.castShadow = this.toolMesh.receiveShadow = true; this.body.add(this.toolMesh); this.carry();
     }).catch((e) => { this.toolBin.length = 0; console.warn('kit', e); });
   }
   onFoot(cb: (left: boolean) => void): void { this.animator.onFoot = cb; }
+  /** Told where each of the soles comes down, and when it leaves the ground. */
+  onSole(cb: ((s: Sole, on: boolean) => void) | null): void { this.animator.onSole = cb; }
   wear(outfit: Outfit): void { dress(this.row, 0, { tints: { ...this.worn.tints, ...(outfit.bag ? this.library.bags.backpack : undefined) } }, outfit); this.pose.send(0, 1); }
   /** Force a level of detail, 0 or 1 (test pages). */
   debugLod(l: number): void { this.forced = l; this.lists(); }
-  private forced = -1; /** 0 … 1 in 32 steps: how much of the figure is missing. */ private gone = 0; /** The visitor looks out of its eyes: only its shadow is drawn. */ eyes = false;
+  private forced = -1; /** 0 … 1 in 32 steps: how much of the figure is missing. */ private gone = 0; /** The visitor looks out of its eyes: only its shadow is drawn. */ eyes = false; /** It sits in a vehicle, where no snow falls on it. */ roofed = false; private under = false;
   private lists(): void { this.figure.lists(this.fine, this.forced >= 0 ? this.forced : this.library.rich ? 0 : 1, this.gone / 32); if (this.shown) this.carry(); }
   private show(f: FigureFiles): Figure { const g = new Figure(this.renderer, this.library, f, this.pose.texture, (c) => this.near(c)); this.body.add(g.body); this.fine = f.fine; this.animator.jaws = g.slot.jaw; return g; }
   /** Another way to draw people, or more power than before. */
@@ -173,3 +191,4 @@ export class PlayerAvatar implements AvatarMoves {
 /** Metres from a point to the line a–b. */
 function far(p: THREE.Vector3, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number { const x = bx - ax, y = by - ay, z = bz - az, t = Math.min(1, Math.max(0, ((p.x - ax) * x + (p.y - ay) * y + (p.z - az) * z) / (x * x + y * y + z * z || 1))); return Math.hypot(p.x - ax - x * t, p.y - ay - y * t, p.z - az - z * t); }
 const HAND = { at: new Float32Array(3), x: new Float32Array(3), y: new Float32Array(3), z: new Float32Array(3) };
+const MADE = new THREE.Matrix4(), STANDS = new THREE.Matrix4(), TURNS = new THREE.Quaternion(), AXES = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];

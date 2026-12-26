@@ -59,7 +59,8 @@ export class PoseTable {
     this.rows = new RowTexture(renderer, POSE_WIDTH, count); this.bits = new Uint32Array(ROW_FLOATS * count); this.nums = new Float32Array(this.bits.buffer); this.shorts = new Int16Array(this.bits.buffer); for (let r = 0; r < count; r++) this.place(r, 0, 0, 0, 0, 1);
   }
   get texture(): THREE.Texture { return this.rows.texture; }
-  place(row: number, x: number, y: number, z: number, yaw: number, size: number): void { const o = row * ROW_FLOATS + BONE_COUNT * 4, d = this.nums, t = yaw / (2 * Math.PI); d[o] = x; d[o + 1] = y; d[o + 2] = z; this.bits[o + 3] = (((t - Math.floor(t)) * 65536) & 65535) | ((size * SIZE) << 16); }
+  /** `roofed`: in a vehicle, where no snow settles on anybody. */
+  place(row: number, x: number, y: number, z: number, yaw: number, size: number, roofed = false): void { const o = row * ROW_FLOATS + BONE_COUNT * 4, d = this.nums, t = yaw / (2 * Math.PI); d[o] = x; d[o + 1] = y; d[o + 2] = z; this.bits[o + 3] = (((t - Math.floor(t)) * 65536) & 65535) | ((size * SIZE) << 16) | (roofed ? 0x80000000 : 0); }
   /** Sends rows to the graphics card. */
   send(from: number, count: number): void { if (count > 0) this.rows.write(from, count, from ? this.bits.subarray(from * ROW_FLOATS) : this.bits); }
   dispose(): void { this.rows.dispose(); }
@@ -91,7 +92,7 @@ export class Poses extends PoseTable {
   fit(c: Chair, g: Gender, size: number): void { const t = this.tools, k = this.anim.clip(g, 'sit'); c.fit(g === 'f' ? t.lf : t.lm, sampleAt(this.anim, k.start + 0.5 * (k.frames - 1), t.a), size); }
   /** The matrix that carries one bone's rest-pose points into the world, from the pose that was solved last. */
   private bone(row: number, bone: number): THREE.Matrix4 {
-    const o = row * ROW_FLOATS, s = this.shorts, i = (o + bone * 4) * 2, k = o + BONE_COUNT * 4, d = this.nums, w = this.bits[k + 3], size = (w >>> 16) / SIZE; this.m.compose(this.v.set(s[i + 4] / SHIFT, s[i + 5] / SHIFT, s[i + 6] / SHIFT), this.q.set(s[i], s[i + 1], s[i + 2], s[i + 3]).normalize(), this.one);
+    const o = row * ROW_FLOATS, s = this.shorts, i = (o + bone * 4) * 2, k = o + BONE_COUNT * 4, d = this.nums, w = this.bits[k + 3], size = ((w >>> 16) & 32767) / SIZE; this.m.compose(this.v.set(s[i + 4] / SHIFT, s[i + 5] / SHIFT, s[i + 6] / SHIFT), this.q.set(s[i], s[i + 1], s[i + 2], s[i + 3]).normalize(), this.one);
     return this.m.premultiply(this.n.makeRotationY(((w & 65535) / 65536) * 2 * Math.PI).scale(this.v.set(size, size, size)).setPosition(d[k], d[k + 1], d[k + 2]));
   }
   hand(row: number, g: Gender, side: 'left' | 'right', out: THREE.Matrix4): THREE.Matrix4 { return out.multiplyMatrices(this.bone(row, this.anim.bone(side === 'left' ? 'L Hand' : 'R Hand')), (this.frames[g + side] ??= palm(this.anim, g, side))); }
