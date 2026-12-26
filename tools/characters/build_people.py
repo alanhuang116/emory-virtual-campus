@@ -17,6 +17,7 @@ from knitwear import Cap, cloth as knitted
 
 A = 2048            # atlas size; the crowd uses it at half size
 SLOT = {'none': 0, 'top': 1, 'bottom': 2, 'shoes': 3, 'hair': 4, 'accent': 5}
+PALE = 0.15   # as bright (in linear light) as skin: where such cloth ends, the texture filter mixes it with what is beside it, and a brighter one would show as a pale rim round sleeves, necks and caps, the wider the farther away
 KIND = {'cloth': 0, 'skin': 1, 'eye': 2, 'mouth': 3, 'hair': 4, 'shoe': 5, 'card': 6, 'lash': 7, 'glass': 8}
 BLINK = 0.62        # radians the shared lid bone turns for a closed eye
 # What a face can do, mixed from the scan's own shapes; stored as offsets per vertex, for the finest level of detail.
@@ -668,6 +669,7 @@ def build(p, debug=True):
         bt = np.maximum(bt, mk); lin = srgb2lin(maps['body_color'][mk > 0.6] / 255.); mean = lin.mean(0); lum = float(mean @ [0.2126, 0.7152, 0.0722]); tints[slot] = {'mean': mean.tolist(), 'lum': lum}
         # very dark cloth has almost no tonal steps left after compression: store it brighter and let the default tint bring it back down
         if lum < 0.05 and slot != 'shoes': tints[slot]['stored'] = 0.11; bt = np.where(mk > 0.02, np.clip((bt - 0.3) / 0.35, 0, 1), bt)
+        elif lum > 0.18 and p.get('of') and all(o.get(slot) for o in p.get('outfits', [])): tints[slot]['stored'] = PALE   # light cloth made to be dyed: stored darker, see PALE
     ht = np.clip(1 - hsk * 1.35, 0, 1) * (p.get('headgear') is None)   # a cap or a beanie keeps its own colour
     k = raster(head['uv'][(head['kind'] == KIND['mouth']) | (head['kind'] == KIND['eye'])] * S); ht[cv2.dilate(k, np.ones((9, 9), np.uint8)) > 0] = 0; hsk[k > 0] = 0
     if ht.any() and not p.get('scarf'):
@@ -703,7 +705,7 @@ def build(p, debug=True):
         own = p['hat'] if isinstance(p['hat'], str) else None; w_, h_ = 640, 205; c_, n_, r_ = knitted(w_, h_, 92, own or '#9a9da2'); a_, b_, c2, d_ = np.array([[0, 0], [w_, 0], [w_, h_], [0, h_]], float) / S   # in a colour of its own, or in that of the outfit
         for k, im in (('color', c_), ('normal', n_), ('data', np.dstack([r_, np.full((h_, w_), 0.0 if own else 1.0), np.zeros((h_, w_))]))): maps['wool_' + k] = np.zeros((S, S, 3), np.float32); maps['wool_' + k][:h_, :w_] = im
         packed = packed + [dict(role='wool', uv=np.array([[a_, b_, c2], [a_, c2, d_]]), lab=np.zeros(2, int), weight=np.array([0.9]), slot=np.full(2, SLOT['none' if own else 'accent']))]
-        if not own: m_ = srgb2lin(c_.reshape(-1, 3) / 255.).mean(0); tints['accent'] = {'mean': m_.tolist(), 'lum': float(m_ @ [0.2126, 0.7152, 0.0722])}
+        if not own: m_ = srgb2lin(c_.reshape(-1, 3) / 255.).mean(0); tints['accent'] = {'mean': m_.tolist(), 'lum': float(m_ @ [0.2126, 0.7152, 0.0722]), 'stored': PALE}
 
     # --- one atlas -------------------------------------------------------------------------------------------------------------------------
     polys, groups = [], []
