@@ -1,5 +1,6 @@
 import { EM_RIPPLES } from '../../sky/precipitation.ts';
 import { LAWN_ALBEDO, LAWN_GLSL } from '../lawn.ts';
+import { PINK } from './noise.ts';
 
 /**
  * Surface shader of the ground.  One function per kind of surface; each leaves its result in the gr* globals.
@@ -12,7 +13,7 @@ import { LAWN_ALBEDO, LAWN_GLSL } from '../lawn.ts';
  * On streets and lots (4, 5) uv = metres along and across the street, direction = how much traffic keeps to its lanes there (0 at junctions), seed = lane width in 2 cm (even), odd = one lane in the middle,
  * and the edge distance is that to the kerb.  On beds (6) the seed tells pine straw (0) from bark (255).
  * On setts (8) the seed tells granite setts (0) from large flags: 1 sandstone in three colours, 2 dark slate, 3 bluestone, 4 flagstones in many colours.
- * Flags: 1 coordinates follow a walk, 2 the edge meets lawn or soil, 4 upright kerb face, 8 has paving coordinates; on walks 16 * (0 new … 3 old) + 64 * (0 closed … 3 worn down to the stones).
+ * Flags: 1 coordinates follow a walk, 2 the edge meets lawn or soil, 4 upright kerb face, 8 has paving coordinates; on walks 16 * (0 new … 3 old) + 64 * (0 closed … 3 worn down to the stones), on bricks 16 basket weave, 32 set on end along a line.
  * Markings (tools/ground/markings.py) are thin pieces laid on the ground: code = 32 * kind + code of the surface below, uv = metres along and across the line, upper four flag bits = half its width in 2.5 cm (0 = filled shape), direction byte = age.
  * Kinds: 1 white, 2 yellow, 3 double yellow, 4 another paving inside the street, 5 green lane, 6 blue sports coating, 7 plate with domes for blind people.
  * Layers of the texture arrays (tools/ground/textures.py): colour relative to the layer mean, alpha = relief height; normals as (x, y) in r and a.
@@ -97,17 +98,14 @@ void grDry( float hollow ) {
 	float hold = 0.36 + 0.45 * ( 1.0 - smoothstep( 0.0, 0.55, grEdge ) ) + 0.6 * grCrack + ( 0.5 - clamp( grH, 0.0, 1.0 ) ) * 0.5 + hollow * 25.0 + ( grSlow.g - 0.5 ) * 1.4 + ( grFine.r - 0.5 ) * 0.9; if ( grSoft > 0.5 ) hold += 0.25;
 	grWet = smoothstep( 0.0, 0.12 + min( grFoot * 2.0, 0.3 ), uEmWeather.x * 1.15 - ( 1.0 - clamp( hold, 0.0, 1.0 ) ) * 0.95 * ( 1.0 - min( uEmWeather.w * 4.0, 1.0 ) ) ) * 0.95 / max( uEmWeather.x, 0.05 );
 }
-/** Thin snow follows the grain of what it falls on: in brick, soil and turf it fills the low places first, on asphalt and concrete it melts there first.  Feet print it, wheels clear it, bare ground beside it is wet. */
+/** Thin snow follows the grain of what it falls on: in brick, soil and turf it fills the low places first, on asphalt and concrete it melts there first.  Feet press it down along the ways, wheels clear it, bare ground beside it is wet.  Single prints: src/world/prints.ts. */
 void grWinter( float up ) {
 	float foot = sqrt( grFoot * min( length( grDx ), length( grDy ) ) ), l = max( log2( foot * 512.0 / 7.3 ), 0.0 ); vec4 f = textureLod( uGrNoise, grW / 7.3, l ), f2 = textureLod( uGrNoise, grW / 1.9, l + 1.94 ); // finer than elsewhere, or its border would smear at a flat view
-	float open = emOpen( emVisCoeffs( vGw + vec3( 0.0, 0.6, 0.0 ) ) ), n = f.r * 0.36 + f.g * 0.26 + f2.g * 0.18 + grSlow.g * 0.20, h = clamp( grH, 0.0, 1.0 ), step_ = 0.0, a = uEmWeather.z * 1.18 * smoothstep( 0.35, 0.90, up ) * open;
-	if ( ( grFlags & 1 ) != 0 && grDist < 24.0 ) for ( int i = 0; i < 3; i ++ ) { // three people have gone along the walk
-		float k = float( i ), u = vPat.x + k * 0.23, s = floor( u / 0.37 ); vec2 e = vec2( ( u - ( s + 0.5 ) * 0.37 ) / 0.145, ( vPat.y - ( k - 1.0 ) * 0.40 - ( grSlow.r - 0.5 ) * 0.8 - ( mod( s, 2.0 ) - 0.5 ) * 0.19 ) / ( 0.052 - 0.010 * smoothstep( 0.0, 0.05, u - ( s + 0.5 ) * 0.37 ) ) ); step_ = max( step_, 1.0 - smoothstep( 0.80, 1.05, length( e ) + ( grFine.g - 0.5 ) * 0.4 ) );
-	}
-	bool top = grCode == 1 || grCode == 4 || grCode == 5; float d = a * mix( 1.9, 0.60, grTrod ) - 0.28 - ( n - 0.5 ) * 1.6 - ( top ? 1.0 - h : h ) * 0.40 - step_ * 0.55 * smoothstep( 0.9, 0.3, grTrod ), soft = 0.03 + min( foot * 4.0, 0.30 ), k = smoothstep( - soft, soft, d ), thick = smoothstep( 0.0, 0.45, d ), pack = clamp( max( grTrod * 1.1 - thick * 0.3, step_ ), 0.0, 1.0 ), damp = ( 1.0 - k ) * smoothstep( 0.1, 0.5, a );
+	float open = emOpen( emVisCoeffs( vGw + vec3( 0.0, 0.6, 0.0 ) ) ), n = f.r * 0.36 + f.g * 0.26 + f2.g * 0.18 + grSlow.g * 0.20, h = clamp( grH, 0.0, 1.0 ), a = uEmWeather.z * 1.18 * smoothstep( 0.35, 0.90, up ) * open;
+	bool top = grCode == 1 || grCode == 4 || grCode == 5; float d = a * mix( 1.9, 0.60, grTrod ) - 0.28 - ( n - 0.5 ) * 1.6 - ( top ? 1.0 - h : h ) * 0.40, soft = 0.03 + min( foot * 4.0, 0.30 ), k = smoothstep( - soft, soft, d ), thick = smoothstep( 0.0, 0.45, d ), pack = clamp( grTrod * 1.1 - thick * 0.3, 0.0, 1.0 ), damp = ( 1.0 - k ) * smoothstep( 0.1, 0.5, a );
 	vec3 c = mix( vec3( 0.84, 0.87, 0.92 ), vec3( 0.56, 0.58, 0.62 ), pack * 0.75 ); if ( grCode == 4 || grCode == 5 ) c = mix( c, vec3( 0.34, 0.33, 0.32 ), 0.4 * grTrod );
 	grC = mix( grC * ( 1.0 - 0.36 * damp ), c * ( 0.94 + 0.12 * grFine.g ), k ); grRough = mix( mix( grRough, 0.5, damp * 0.6 ), 0.78, k ); grTilt = mix( grTilt, - vec3( grFine.b * 2.0 - 1.0, 0.0, grFine.a * 2.0 - 1.0 ) * mix( 0.25, 0.50, pack ), k );
-	grCavity = mix( grCavity, 1.0 - 0.20 * ( 1.0 - thick ) - 0.22 * step_, k ); grShade = mix( grShade, 1.0, k ); grGloss = mix( grGloss, 0.7, k ); grPool *= 1.0 - k; grWet *= 1.0 - k; grSnow = 0.0;
+	grCavity = mix( grCavity, 1.0 - 0.20 * ( 1.0 - thick ), k ); grShade = mix( grShade, 1.0, k ); grGloss = mix( grGloss, 0.7, k ); grPool *= 1.0 - k; grWet *= 1.0 - k; grSnow = 0.0;
 }
 void grStart() {
 	grHere(); grPx = dFdx( vPat ); grPy = dFdy( vPat ); grSide = length( vec2( grPx.y, grPy.y ) );
@@ -249,7 +247,7 @@ vec2 grTurn( vec2 w ) { float c = cos( grAng ), s = sin( grAng ); return vec2( w
 const float BW = 0.1016; // bricks are 4 x 8 inches
 /** Slabs of concrete, kerb stones, bricks, large flags and setts. First it finds out which stone covers p, how far its joints are and what it is made of; then one roll of the dice, one texture, one joint and one crack serve all of them. */
 void grStones( vec2 p, bool framed ) {
-	bool kerb = grCode == 14, slab = grCode == 1 || kerb, flag = grCode == 8, setts = flag && ( vMat.z < 0.5 || vMat.z > 4.5 ), brick = ! slab && ! flag, herr = brick && grCode != 2, clay = brick && grCode != 15, walk = ( grFlags & 1 ) != 0, face = ( grFlags & 4 ) != 0, tar = false;
+	bool kerb = grCode == 14, slab = grCode == 1 || kerb, flag = grCode == 8, setts = flag && ( vMat.z < 0.5 || vMat.z > 4.5 ), brick = ! slab && ! flag, clay = brick && grCode != 15, walk = ( grFlags & 1 ) != 0, face = ( grFlags & 4 ) != 0, tar = false; int lay = clay && grKind == 0 ? ( grFlags >> 4 ) & 3 : 0; bool herr = brick && grCode != 2 && lay == 0; // 1 basket weave, 2 bricks on end along a line
 	vec2 dx = grPx, dy = grPy, id = vec2( 0.0 ), at = p, gap = vec2( 9.0 ), wide = vec2( 0.0026 ); float seed = slab ? floor( vMat.z + 0.5 ) : 0.0, unit = 1.0, row = 0.75195, old = walk ? float( ( grFlags >> 4 ) & 3 ) * 0.333 : 0.333, open = walk ? float( grFlags >> 6 ) * 0.333 : 0.333;
 	if ( face ) { grSlow = grNoise( p + 17.0, 61.0 ); grFine = grNoise( p + 17.0, 7.3 ); } // of the face itself, or its stains would be stripes from top to bottom
 	if ( herr ) { const mat2 H = mat2( 0.70711, - 0.70711, 0.70711, 0.70711 ); p = H * p; dx = H * dx; dy = H * dy; } vec2 fw = abs( dx ) + abs( dy ) + 1e-5;
@@ -257,15 +255,15 @@ void grStones( vec2 p, bool framed ) {
 		float mid = mod( seed, 2.0 ), span = kerb || seed < 8.0 ? 3.0480 : ( seed - mid ) * 0.04; bool net = ! walk && ! kerb; vec2 s = vec2( span, net ? span : 1000.0 ), u = p / s; if ( ! net && ( mid < 0.5 || kerb ) ) u.y += 0.5;
 		id = floor( u ); u -= id; at = ( u - 0.5 ) * s; gap = s * 0.5 - abs( at ); tar = fract( ( id.x + floor( u.x + 0.5 ) ) * 0.25 ) < 0.1; if ( tar ) wide.x = 0.0060;
 	} else if ( ! setts ) { // the table of stones
-		unit = flag ? 0.3048 : BW; vec2 i = floor( p / unit ); vec4 b = floor( textureLod( uGrStones, vec3( fract( i / 64.0 ) * 0.125 + vec2( 0.0, flag ? 0.25 : herr ? 0.125 : 0.0 ) + 0.000977, 1.0 ), 0.0 ) * 255.0 + 0.5 );
-		id = i - b.xy; at = p - ( id + b.zw * 0.5 ) * unit; gap = b.zw * 0.5 * unit - abs( at ); wide = vec2( unit * 0.0148 + 0.0005 + ( grFine.g - 0.5 ) * 0.003 ); row = flag ? 0.75977 + vMat.z / 256.0 : clay ? 0.75586 : 0.75977;
+		unit = flag ? 0.3048 : BW; vec2 i = floor( p / unit ); vec4 b = floor( textureLod( uGrStones, vec3( ( lay > 0 ? fract( i / vec2( 64.0, 4.0 ) ) * vec2( 0.125, 0.0078125 ) + vec2( 0.0, 0.3828125 + 0.0078125 * float( lay ) ) : fract( i / 64.0 ) * 0.125 + vec2( 0.0, flag ? 0.25 : herr ? 0.125 : 0.0 ) ) + 0.000977, 1.0 ), 0.0 ) * 255.0 + 0.5 );
+		id = i - b.xy; at = p - ( id + b.zw * 0.5 ) * unit; gap = b.zw * 0.5 * unit - abs( at ); wide = vec2( unit * 0.0148 + 0.0005 + ( grFine.g - 0.5 ) * 0.003 ); row = flag ? 0.75977 + vMat.z / 256.0 : lay > 0 ? lay > 1 ? 0.81445 : 0.77930 : clay ? 0.75586 : 0.75977;
 	}
 	vec4 r = grDice( id + seed ); float mean = RAMP( 0.80, 3.0, max( fw.x, fw.y ) / unit ), d = min( gap.x, gap.y ), near = RAMP( 0.009, 0.0025, min( fw.x, fw.y ) ), side = 1.0 - clamp( grEdge / ( 0.04 + 0.25 * grFine.r ), 0.0, 1.0 ), moss = RAMP( 0.635, 1.175, grLitter + grFine.r * 0.75 );
 	vec2 l = clamp( ( wide - gap ) / fw + 0.55, 0.0, 1.0 ) * min( vec2( 1.0 ), 2.0 * wide / fw ); float joint = setts ? 0.0 : mix( max( l.x, l.y ), 0.045, mean ), crack = 0.0;
 	// the surface: broom strokes across the walk where the skin of the concrete is whole, sand and gravel where it is gone; fired clay; cut stone
 	bool fresh = slab && ! kerb && r.z > 0.965, worn = slab && ! fresh && ! face && grFine.r * 0.50 + grSlow.g * 0.22 + r.w * 0.28 - open * 0.42 - 0.06 * old < 0.36, swap = slab && ! face; vec3 how = brick ? vec3( L_CLAY, 1.25, 0.8 ) : setts ? vec3( L_SETTS, 0.5263, 1.0 ) : flag ? vec3( L_CONCRETE, 0.38, 1.3 ) : worn ? vec3( L_AGGREGATE, 0.62, 0.9 ) : vec3( L_CONCRETE, 0.5, 0.9 );
 	vec2 q = at; if ( swap ) { q = at.yx; dx = dx.yx; dy = dy.yx; } if ( ! setts ) q += r.xy * 7.0; vec4 x = grTex( how.x, q, dx, dy, how.y ); vec2 t = grBump( how.x, q, dx, dy, how.y ) * how.z; if ( swap ) t = t.yx; if ( face ) x.rgb = 0.7 + 0.3 * x.rgb;
-	vec3 amp = slab ? vec3( 0.50, 0.42, 0.26 ) : flag ? vec3( 0.24, 0.32, 0.0 ) : vec3( 0.0, 0.0, 0.14 ), c = slab ? mix( vec3( 0.318, 0.284, 0.250 ), vec3( 0.282, 0.246, 0.214 ), old ) : brick ? clay ? vec3( 0.349, 0.153, 0.113 ) : vec3( 0.40, 0.345, 0.29 ) : setts ? vec3( 0.30, 0.295, 0.285 ) : vMat.z < 1.5 ? vec3( 0.229, 0.219, 0.202 ) : vMat.z < 2.5 ? vec3( 0.124, 0.131, 0.135 ) : vMat.z < 3.5 ? vec3( 0.161, 0.170, 0.174 ) : vec3( 0.225, 0.185, 0.150 ), fill;
+	vec3 amp = slab ? vec3( 0.50, 0.42, 0.26 ) : flag ? vec3( 0.24, 0.32, 0.0 ) : vec3( 0.0, 0.0, 0.14 ), c = slab ? mix( vec3( 0.318, 0.284, 0.250 ), vec3( 0.282, 0.246, 0.214 ), old ) : brick ? lay > 0 ? vec3( ${PINK.join(', ')} ) : clay ? vec3( 0.349, 0.153, 0.113 ) : vec3( 0.40, 0.345, 0.29 ) : setts ? vec3( 0.30, 0.295, 0.285 ) : vMat.z < 1.5 ? vec3( 0.229, 0.219, 0.202 ) : vMat.z < 2.5 ? vec3( 0.124, 0.131, 0.135 ) : vMat.z < 3.5 ? vec3( 0.161, 0.170, 0.174 ) : vec3( 0.225, 0.185, 0.150 ), fill;
 	c *= mix( 1.0, grLum, brick ? 1.0 : 0.8 ) * x.rgb * ( 1.0 + dot( amp, vec3( grSlow.g, grFine.rg ) - 0.5 ) ) * ( 1.0 - side * vec3( 0.22, 0.25, 0.29 ) ); if ( ! setts ) c *= mix( textureLod( uGrStones, vec3( ( floor( r.z * 63.99 ) + 0.5 ) / 512.0, row * 0.5, 1.0 ), 0.0 ).rgb * 2.0, vec3( 1.0 ), mean ); // every stone has a colour of its own; dirty borders
 	float rough = mix( 0.62, 0.90, r.y ), keep = 1.0, lie = brick ? 0.045 : 0.016;
 	if ( slab ) {
@@ -287,7 +285,7 @@ void grStones( vec2 p, bool framed ) {
 void ground( inout vec3 albedo, vec3 N ) {
 	grStart(); bool framed = ! grWall && ( grFlags & 12 ) != 0; vec2 p = framed ? vPat : grW; if ( ! framed ) { grPx = grDx; grPy = grDy; } grStones( p, framed );
 	if ( ( grFlags & 2 ) != 0 && grEdge < 0.25 && grDist < 60.0 ) grOvergrow();
-	grTrod = grCode == 14 ? 0.05 : ( grFlags & 1 ) != 0 ? RAMP( 1.25, 0.35, abs( vPat.y + ( grSlow.r - 0.5 ) * 1.4 ) + ( grFine.r - 0.5 ) * 0.8 ) : RAMP( 0.30, 0.62, grSlow.r * 0.7 + grFine.r * 0.3 ) * 0.9; grFinish( N, 0.0 ); albedo = max( grC, 0.0 );
+	grTrod = grCode == 14 ? 0.05 : ( grFlags & 1 ) != 0 && ( grCode == 1 || grCode == 8 || grCode == 15 || ( grFlags & 32 ) == 0 ) ? RAMP( 1.25, 0.35, abs( vPat.y + ( grSlow.r - 0.5 ) * 1.4 ) + ( grFine.r - 0.5 ) * 0.8 ) : RAMP( 0.30, 0.62, grSlow.r * 0.7 + grFine.r * 0.3 ) * 0.9; grFinish( N, 0.0 ); albedo = max( grC, 0.0 );
 }`;
 
 // ================================================================ asphalt, sports surfaces and what is painted on them

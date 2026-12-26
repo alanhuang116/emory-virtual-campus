@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { EM_LENS_VERTEX, EM_PARS, G } from '../../render/globals.ts';
 import { lawnBlades, LAWN_ALBEDO, LAWN_GLSL } from '../lawn.ts';
+import { PINK } from './noise.ts';
 
 /**
  * One short program for all of the ground, near and far. For phones and old laptops (tiers mini and low): shader.ts has four long ones, which look closer.
@@ -80,8 +81,11 @@ void main() {
 	else if ( kind == SLAB ) { // slabs per metre along and across, shift across, how often one is cracked
 		bool walk = ( flags & 1 ) != 0; float mid = mod( seed, 2.0 ), span = code == 14 || seed < 8.0 ? 3.0480 : ( seed - mid ) * 0.04, old = walk ? float( ( flags >> 4 ) & 3 ) * 0.333 : 0.333; bool net = ! walk && code == 1;
 		vPar = vec4( 1.0 / span, net ? 1.0 / span : 0.001, net || mid > 0.5 && code == 1 ? 0.0 : 0.5, code == 14 || face ? - 1.0 : 0.30 + 0.5 * old ); vTone.rgb = mix( vTone.rgb, vec3( 0.282, 0.246, 0.214 ), old ); if ( face ) { vTone.rgb *= 0.82; vAmp.y += 0.24; vLook.y = 0.3; }
-	} else if ( kind == BRICK ) { bool run = code == 2, clay = code != 15; vPar = vec4( run ? 0.0 : 0.25, clay ? 0.75586 : 0.75977, clay ? 0.36 : 0.12, 0.0 ); if ( ! run ) at = vec2( at.x + at.y, at.y - at.x ) * 0.70711; at /= 0.1016; } // rows in the table of stones: pattern, colours; how much lime sits on it
-	else if ( kind == FLAGS ) { vPar = vec4( 0.5, 0.75977 + seed / 256.0, 0.0, 0.0 ); vTone.rgb = seed < 1.5 ? vec3( 0.229, 0.219, 0.202 ) : seed < 2.5 ? vec3( 0.124, 0.131, 0.135 ) : seed < 3.5 ? vec3( 0.161, 0.170, 0.174 ) : vec3( 0.225, 0.185, 0.150 ); at /= 0.3048; }
+	} else if ( kind == BRICK ) { // rows in the table of stones: pattern, colours; how much lime sits on it; after how many cells the pattern repeats
+		bool run = code == 2, clay = code != 15; int lay = clay && mark == 0 ? ( flags >> 4 ) & 3 : 0; vPar = vec4( run ? 0.0 : 0.25, clay ? 0.75586 : 0.75977, clay ? 0.36 : 0.12, 64.0 ); if ( ! run && lay == 0 ) at = vec2( at.x + at.y, at.y - at.x ) * 0.70711; at /= 0.1016;
+		if ( lay > 0 ) { vPar = vec4( 0.765625 + 0.015625 * float( lay ), lay > 1 ? 0.81445 : 0.77930, 0.36, 4.0 ); vTone.rgb = vec3( ${PINK.join(', ')} ); } // basket weave; bricks on end along a line
+	}
+	else if ( kind == FLAGS ) { vPar = vec4( 0.5, 0.75977 + seed / 256.0, 0.0, 64.0 ); vTone.rgb = seed < 1.5 ? vec3( 0.229, 0.219, 0.202 ) : seed < 2.5 ? vec3( 0.124, 0.131, 0.135 ) : seed < 3.5 ? vec3( 0.161, 0.170, 0.174 ) : vec3( 0.225, 0.185, 0.150 ); at /= 0.3048; }
 	else if ( kind == STREET ) { if ( ( flags & 8 ) == 0 || mark > 0 ) vPar = vec4( 0.294, code == 5 ? 1.0 : 0.0, 0.0, 3.4 ); else { float n = floor( uv.y / 64.0 + 0.5 ), wide = max( seed * 0.02, 2.0 ); at.y -= 64.0 * n; vPar = vec4( 1.0 / wide, n * 0.5, max( M.y, 1.0 ) / 255.0, wide ); } } // lanes per metre, half their number, how much traffic keeps to them, their width
 	else if ( kind == SPORT ) vPar.x = code == 9 ? 1.0 : 0.0;
 	vMat = vec4( float( kind ), float( ( flags & 7 ) + ( code == 4 || code == 5 || code == 14 ? 8 : 0 ) ), kind == SLAB ? seed : 0.0, mark == 0 || mark == 4 ? 0.0 : float( mark * 16 + ( flags >> 4 ) ) + min( aMat.y, 0.99 ) );
@@ -183,7 +187,7 @@ void main() {
 		} else if ( kind != SETTS ) { // stones: which one, how far to its joints
 			vec2 id, gap, wide = vec2( 0.0026 ); float mean = RAMP( 0.45, 1.7, max( fw.x, fw.y ) ), tint = 0.75195, side = 1.0 - clamp( edge / ( 0.04 + 0.25 * fine.r ), 0.0, 1.0 ); bool tar = false;
 			if ( kind == SLAB ) { vec2 u = p * vPar.xy + vec2( 0.0, vPar.z ); id = floor( u ); u -= id; gap = ( 0.5 - abs( u - 0.5 ) ) / vPar.xy; tar = fract( ( id.x + floor( u.x + 0.5 ) ) * 0.25 ) < 0.1; if ( tar ) wide.x = 0.0060; at = p.yx; } // every fourth joint is wider and filled with tar board
-			else { float unit = kind == BRICK ? 0.1016 : 0.3048; vec2 i = floor( p ); vec4 b = floor( textureLod( uGrPave, vec2( i.x / 64.0, fract( i.y / 64.0 ) * 0.25 + vPar.x ) + vec2( 0.0078, 0.00195 ), 0.0 ) * 255.0 + 0.5 ); id = i - b.xy; at = p - id - b.zw * 0.5; gap = ( b.zw * 0.5 - abs( at ) ) * unit; at *= unit; fw *= unit; tint = vPar.y; wide = vec2( unit * 0.0148 + 0.0005 + ( fine.g - 0.5 ) * 0.003 ); }
+			else { float unit = kind == BRICK ? 0.1016 : 0.3048, rows = vPar.w < 9.0 ? 4.0 : 64.0; vec2 i = floor( p ); vec4 b = floor( textureLod( uGrPave, vec2( i.x / 64.0, fract( i.y / rows ) * rows / 256.0 + vPar.x ) + vec2( 0.0078, 0.00195 ), 0.0 ) * 255.0 + 0.5 ); id = i - b.xy; at = p - id - b.zw * 0.5; gap = ( b.zw * 0.5 - abs( at ) ) * unit; at *= unit; fw *= unit; tint = vPar.y; wide = vec2( unit * 0.0148 + 0.0005 + ( fine.g - 0.5 ) * 0.003 ); }
 			dice = gDice( id + vMat.z ); at += dice.xy * 7.0; vec2 l = clamp( ( wide - gap ) / fw + 0.55, 0.0, 1.0 ) * min( vec2( 1.0 ), 2.0 * wide / fw ); joint = mix( max( l.x, l.y ), 0.045, mean ) * 0.88; float d = min( gap.x, gap.y );
 			f *= mix( textureLod( uGrPave, vec2( dice.z, tint ), 0.0 ).rgb * 2.0, vec3( 1.0 ), mean ) * ( 1.0 - side * vec3( 0.22, 0.25, 0.29 ) );
 			if ( kind == BRICK ) { // lime and grime; joints full of pale sand here, washed out there
@@ -229,7 +233,7 @@ void main() {
 	vec2 b = ( vGw.xz - uEmBounceBox.xy ) * uEmBounceBox.zw, e = min( b, 1.0 - b ); float inside = clamp( min( e.x, e.y ) * 50.0, 0.0, 1.0 ), mirror = 0.0; vec4 t = textureLod( uEmVisTex, vec3( b, min( 0.1375 * uEmVisGround.z, 1.0 ) * 0.91667 + 0.04167 ), 0.0 ), vis = mix( vec4( 0.5, 0.0, 0.5, 0.0 ), vec4( t.a, t.rgb - 0.50196 ), inside * uEmVisGround.w );
 	#ifdef GR_WEATHER
 	{	// rain: wet ground, a film in the low spots of the paving, puddles in the hollows; then it dries from the high spots on
-		float open = emOpen( vis ), soft = kind < SLAB || kind == FAR ? 1.0 : 0.0, trod = ( bits & 1 ) != 0 ? RAMP( 1.25, 0.35, abs( vPat.y + ( slow.r - 0.5 ) * 1.4 ) + ( fine.r - 0.5 ) * 0.8 ) : kind == STREET ? 0.95 + 0.40 * track - 0.6 * RAMP( 0.9, 0.2, edge ) : kind < SLAB ? wear * 0.6 : ( bits & 8 ) != 0 ? 0.05 : RAMP( 0.30, 0.62, slow.r * 0.7 + fine.r * 0.3 ) * 0.9; h = clamp( h, 0.0, 1.0 );
+		float open = emOpen( vis ), soft = kind < SLAB || kind == FAR ? 1.0 : 0.0, trod = ( bits & 1 ) != 0 && ! ( kind == BRICK && vPar.w < 9.0 ) ? RAMP( 1.25, 0.35, abs( vPat.y + ( slow.r - 0.5 ) * 1.4 ) + ( fine.r - 0.5 ) * 0.8 ) : kind == STREET ? 0.95 + 0.40 * track - 0.6 * RAMP( 0.9, 0.2, edge ) : kind < SLAB ? wear * 0.6 : ( bits & 8 ) != 0 ? 0.05 : RAMP( 0.30, 0.62, slow.r * 0.7 + fine.r * 0.3 ) * 0.9; h = clamp( h, 0.0, 1.0 );
 		if ( uEmWeather.x > 0.003 ) {
 			float hollow = kind == FAR ? 0.0 : vMix.w * 0.06375, hold = 0.36 + 0.45 * RAMP( 0.55, 0.0, edge ) + 0.6 * hole + ( 0.5 - h ) * 0.5 + hollow * 25.0 + ( slow.g - 0.5 ) * 1.4 + ( fine.r - 0.5 ) * 0.9 + 0.25 * soft, wet = clamp( ( uEmWeather.x * 1.15 - ( 1.0 - clamp( hold, 0.0, 1.0 ) ) * 0.95 * ( 1.0 - min( uEmWeather.w * 4.0, 1.0 ) ) ) / ( 0.12 + min( foot * 2.0, 0.3 ) ), 0.0, 1.0 ) * 0.95 * mix( 0.35, 1.0, open );
 			float pool = uEmWeather.y > 0.01 ? RAMP( 0.0, 0.0045, hollow - mix( 0.040, 0.0015, uEmWeather.y ) + ( fine.g - 0.5 ) * 0.006 + ( 0.5 - h ) * 0.003 ) * RAMP( 0.90, 0.985, N.y ) * ( 1.0 - forest ) * ( 1.0 - 0.25 * soft ) : 0.0, film = max( pool, ( 1.0 - soft ) * uEmWeather.x * RAMP( 0.50, 0.70, fine.g * 0.45 + slow.g * 0.35 + hole * 0.4 + ( 0.5 - h ) * 0.30 + 0.10 * uEmWeather.w ) * RAMP( 0.96, 0.995, N.y ) * 0.85 );

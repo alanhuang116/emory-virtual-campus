@@ -9,7 +9,7 @@ import numpy as np, shapely
 from shapely.geometry import Polygon, LineString, Point, box
 from shapely import affinity
 from shapely.ops import unary_union
-import village
+import dooley, village
 
 
 def ellipse(cx, cy, a, b, rot=0.0, n=72):
@@ -37,19 +37,13 @@ UNDERGROUND = {"way/167777685", "way/775044182", "way/171973383"}  # Longstreet-
 UNDERGROUND |= {"lidar/%d" % n for n in (5337, 5360, 5366, 5380, 5384, 5391, 5393, 5453, 5467, 5494, 5510, 5522, 5539, 5543, 5546, 5567, 5570, 5574, 5585, 5588, 5691)} | {"way/51286431", "lidar/5582"}  # 5582: the glass bridge over Lowergate Drive, 6 m above the street
 
 # Quadrangle Energy Plant: its model (tools/buildings/landmarks/quad_energy_plant.py) paves both courts on its roof, the raised walk to the Quad up to u = 66 and all walls.  The ground lies just below its floors and steps inside its walls.
-# u runs to the north-east along the Modern Languages Building, v to the north-west, as in the model; heights of the raised walk after the model, further on from the lidar.
+# u runs to the north-east along the Modern Languages Building, v to the north-west, as in the model; heights of the raised walk after the model; where it ends at the plaza of the skeleton sculpture dooley.py takes over.
 _q = lambda u, v: (round(-34 + .81004 * u - .58637 * v, 2), round(131 + .58637 * u + .81004 * v, 2)); _uv = lambda x, y: (.81004 * (x + 34) + .58637 * (y - 131), -.58637 * (x + 34) + .81004 * (y - 131)); _k = lambda p, q: _q(.9857 * p + .1685 * q, -.1685 * p + .9857 * q)
-_n = [(66.1, 3.15), (63, 2.11), (58.5, .91), (55.7, .01), (52.9, -.84), (49.6, -1.59), (47.8, -1.89), (45, -2.29), (40.85, -2.72)]; _o = [(41.0, -11.15), (44.5, -10.08), (48.5, -9.08), (51.5, -8.48), (55, -7.48), (58.5, -6.33), (62, -5.28), (65.7, -3.98), (67.2, -3.28), (68.2, -.85), (70.4, .35), (72.0, .85)]
+_n = [(66.1, 3.15), (63, 2.11), (58.5, .91), (55.7, .01), (52.9, -.84), (49.6, -1.59), (47.8, -1.89), (45, -2.29), (40.85, -2.72)]; _o = [(41.0, -11.15), (44.5, -10.08), (48.5, -9.08), (51.5, -8.48), (55, -7.48), (58.5, -6.33), (62, -5.28), (65.7, -3.98), (67.2, -3.28)]
 _w = lambda u: -3.67 - .1715 * (u + 32); _W = [(-23.9, _w(-23.9)), (-26.95, _w(-26.95)), (-27.05, _w(-27.05)), (-35.4, _w(-35.4)), (-39.1, _w(-39.1)), (-39.42, -4.1), (-39.7, -5.3), (-39.8, -6.4), (-39.7, -7.6), (-39.4, -8.9), (-38.95, -10.12), (-33.3, -10.12)]
 PLANT_COURT = Polygon([_q(*p) for p in [*_W[3:], (-33.3, -11.6), (-1.5, -11.6), (-.15, -9.95), (-.15, -7.15), (2.75, -7.15), (2.75, 9.0), (4.35, 9.0), (4.3, 11.0), (4.72, 13.5), (-3, 15), (-13.0, 15), (-13.0, 11.0), (-20, 11.0), (-24, 10.0), (-25.5, 0)]]).buffer(0)
 PLANT_TERRACE = Polygon([_q(*p) for p in [(2.75, -7.15), (27.25, -7.15), (27.25, -11.15), (41.0, -11.15), (40.85, -2.72), (41.0, 3.4), (42.0, 8.0), (30, 12.0), (18, 13.5)]] + [_k(12.2, 27.8), _k(2.3, 27.8)] + [_q(*p) for p in [(4.72, 13.5), (4.3, 11.0), (4.35, 9.0), (2.75, 9.0)]]).buffer(0)
-_far = [(18.9, 173), (19.6, 175.5), (14.2, 175.4), (12.6, 177.5), (12.3, 183.2)]; _near = [(24.5, 176.4), (24.6, 178.4), (26.2, 179.8), (29.8, 180.9), (26.5, 182.4)]
-PLANT_WALK = Polygon([_q(*p) for p in _o] + _near + _far[::-1] + [_q(*p) for p in _n]).buffer(0)
-
-
-def plant_walk(x, y):
-    u, v = _uv(np.asarray(x, float), np.asarray(y, float)); a = np.maximum(-3.87554 + .04675 * (u - 50) + .01626 * (v + 4) - .00005 * (u - 50) ** 2 + .00044 * (u - 50) * (v + 4), -4.365)
-    b = np.interp(u, [66, 68, 70, 72, 74, 76, 78, 82], [-3.0, -2.96, -2.93, -2.885, -2.86, -2.81, -2.72, -2.66]) + .012 * np.clip(v - 2, -4, 0); return a + (b - a) * np.clip(u - 65.5, 0, 1)
+PLANT_WALK = Polygon([_q(*p) for p in _o] + [(23.2, 171.2), *dooley.SOUTH[::-1]] + [_q(*p) for p in _n]).buffer(0)
 
 _ox = lambda a, o: (round(-270 + .6573 * a + .7536 * o, 2), round(-160 - .7536 * a + .6573 * o, 2))  # Oxford Road: metres along the line between its lanes from (-270, -160) to the south-east, and to the left of it
 PAINT = [
@@ -106,7 +100,8 @@ NOT_WALLS = [Polygon([(25.2, 182), (38.5, 182), (38.5, 174.6), (25.2, 177.2)]), 
              LineString([(-142.8, -297.4), (-139.8, -303.3)]).buffer(.45),  # terrace of the corner building in Emory Village: the true wall runs beside it (its modeller)
              Polygon([(-156, -97), (-149.3, -104), (-150, -105.2), (-157, -98.4)]),  # edge of a hole in the survey before Boisfeuillet Jones (its modeller, from the lidar)
              Polygon([(212.86, 81.73), (217.8, 71.68), (249.57, 87.29), (244.63, 97.34)]),  # machines in the yard of the hospital annex, taken for two low walls (lidar: the yard is level)
-             Polygon([(248.0, 90.4), (250.0, 92.4), (253.8, 91.0), (253.2, 89.9), (251.5, 89.4)])]  # end of the old line behind them
+             Polygon([(248.0, 90.4), (250.0, 92.4), (253.8, 91.0), (253.2, 89.9), (251.5, 89.4)]),  # end of the old line behind them
+             *dooley.NOT_WALLS]
 # Walls read from the lidar by hand: line with the higher side on its left, ground above and below at each corner.
 WALLS = [
     dict(what="retaining wall between the terrace of Cox Hall and Alabama Hall and the loading yard, on to the corner of Alabama Hall",
@@ -126,9 +121,9 @@ WALLS = [
     # the energy plant: the ground steps in the middle of the walls of its model
     dict(what="energy plant, wall towards Tarbutton Hall and the service drive", src="model", xy=[_q(*p) for p in _W], top=[-5.4] * 12, foot=[-11.05, -11.05, -7.65, -7.65, -10.5, -10.5, -10.5, -10.5, -10.5, -10.4, -10.0, -9.3]),
     dict(what="energy plant, end of the walk beside Tarbutton Hall above the light well", src="model", xy=[_q(-27.0, _w(-27.0) + .1), _q(-27.0, -1.6)], top=[-7.65] * 2, foot=[-11.05] * 2),
-    dict(what="energy plant and raised walk above the ravine", src="model", xy=[_q(*p) for p in [(-1.5, -11.2), (-.15, -9.95), (-.15, -7.15), (2.75, -7.15), (16.2, -7.15), (27.25, -7.15), (27.25, -11.15), *_o]] + _near[:3] + [(29.0, 180.6)],
-         top=[-5.4, -5.4, -5.4] + [-4.44] * 4 + [round(float(v), 2) for v in plant_walk(*np.array([_q(*p) for p in _o]).T)] + [-2.83, -2.75, -2.68, -2.62], foot=[-8.5, -8.5, -8.55, -8.6, -9.1, -9.15, -9.2, -8.6, -8.2, -7.95, -7.85, -7.76, -7.4, -7.1, -6.65, -6.45, -6.2, -5.9, -5.6, -5.0, -4.3, -4.0, -2.9]),
-    dict(what="raised walk above the yard of Anthropology", src="model", xy=[(12.3, 183.4)] + _far[-2::-1] + [_q(*p) for p in _n] + [_q(41.0, 3.5)], top=[-2.72, -2.85, -2.87, -2.93, -2.97] + [round(float(v), 2) for v in plant_walk(*np.array([_q(*p) for p in _n]).T)] + [-4.44], foot=[-4.0, -5.9, -6.3, -6.3, -6.1, -6.4, -6.5, -6.96, -7.5, -7.9, -8.05, -8.1, -8.1, -8.05, -8.05]),
+    dict(what="energy plant, raised walk and plaza of the skeleton sculpture above the ravine", src="model", xy=[_q(*p) for p in [(-1.5, -11.2), (-.15, -9.95), (-.15, -7.15), (2.75, -7.15), (16.2, -7.15), (27.25, -7.15), (27.25, -11.15), *_o]] + [p[:2] for p in dooley.STEP_EAST],
+         top=[-5.4, -5.4, -5.4] + [-4.44] * 4 + [round(float(v), 2) for v in dooley.level(*np.array([_q(*p) for p in _o]).T)] + [round(p[2], 2) for p in dooley.STEP_EAST], foot=[-8.5, -8.5, -8.55, -8.6, -9.1, -9.15, -9.2, -8.6, -8.2, -7.95, -7.85, -7.76, -7.4, -7.1, -6.65, -6.45] + [p[3] for p in dooley.STEP_EAST]),
+    dict(what="plaza of the skeleton sculpture and raised walk above the yard of Anthropology", src="model", xy=[p[:2] for p in dooley.STEP_WEST] + [_q(*p) for p in _n[1:]] + [_q(41.0, 3.5)], top=[round(p[2], 2) for p in dooley.STEP_WEST] + [round(float(v), 2) for v in dooley.level(*np.array([_q(*p) for p in _n[1:]]).T)] + [-4.44], foot=[p[3] for p in dooley.STEP_WEST] + [-6.5, -6.96, -7.5, -7.9, -8.05, -8.1, -8.1, -8.05, -8.05]),
     dict(what="end of the passage between Tarbutton Hall and Anthropology", src="model", xy=[_k(12.2, 27.8), _k(2.3, 27.8)], top=[-4.44] * 2, foot=[-7.9, -8.05]),
     dict(what="step between the two courts of the energy plant", src="model", xy=[_q(*p) for p in [(4.72, 13.5), (4.3, 11.0), (4.35, 9.0), (2.75, 9.0), (2.75, -7.15)]], top=[-4.44] * 5, foot=[-5.4] * 5),
     # measured in photographs by the modeller of the building: granite ashlar, thin light coping at 8.4, black railing
@@ -159,7 +154,7 @@ NO_BANK = {"footbridge to the towers terrace, west end"}
 # Levels that the measured grid cannot show, set by hand: (outline, height of the ground there in world Y or a function of x, y).  Soil inside planter walls, floors that meet a building.
 _e = np.array([-103.1, 31.0]); _s = np.array([-104.7, 25.4]); LEVELS = [
     (Polygon([(-103.1, 31.0), (-99.2, 25.6), (-102.0, 24.0), (-107.6, 27.0), (-107.1, 28.3)]), lambda x, y: -1.835 - .145 * np.clip(((np.c_[x, y] - _e) @ (_s - _e)) / ((_s - _e) @ (_s - _e)) - .15, 0, 1)),
-    (PLANT_COURT, -5.34), (PLANT_TERRACE, -4.365), (PLANT_WALK, plant_walk),
+    (PLANT_COURT, -5.34), (PLANT_TERRACE, -4.365), (PLANT_WALK, dooley.level), *dooley.LEVELS,
 ]
 # Water. The pond at the WaterHub was empty at the survey: in the photo of 2023 it is full; its level is a guess (3.4 m below 280: under the lower footbridge, a little above the foot of the far bank). The basin at (-22, 841) is dry grass in the photo.
 PONDS = [(Polygon([(-394.7, 860.6), (-392.2, 859.4), (-391.0, 855.1), (-389.0, 852.9), (-385.0, 851.1), (-381.7, 851.1), (-380.7, 849.6), (-380.5, 846.4), (-379.5, 842.4), (-379.5, 835.9), (-380.0, 834.1), (-379.7, 829.1), (-382.0, 821.9), (-385.7, 813.9), (-390.0, 808.1), (-393.2, 804.4), (-398.2, 799.4), (-402.7, 796.1), (-407.2, 791.6), (-410.7, 786.6), (-413.7, 781.6), (-420.2, 775.6), (-427.0, 767.1), (-429.2, 765.6), (-433.5, 763.9), (-437.7, 763.6), (-440.5, 764.4), (-460.5, 777.4), (-462.0, 779.4), (-460.5, 781.4), (-458.7, 781.6), (-451.7, 779.6), (-445.7, 776.9), (-439.7, 776.1), (-437.2, 776.6), (-434.2, 778.1), (-431.2, 780.4), (-426.0, 785.6), (-416.5, 796.6), (-411.5, 804.6), (-408.7, 811.9), (-408.5, 816.4), (-410.2, 821.1), (-414.2, 826.4), (-413.7, 828.6), (-410.2, 832.9), (-410.7, 842.6), (-409.0, 845.1), (-405.5, 846.1), (-398.0, 851.9), (-396.2, 854.6), (-396.5, 859.1)]), -3.4)]; LEVELS += PONDS; DRY = Polygon([(-45, 815), (0, 815), (0, 868), (-45, 868)])

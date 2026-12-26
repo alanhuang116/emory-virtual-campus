@@ -4,7 +4,7 @@ bake.mjs makes the tiles of the browser out of them; other tools read them throu
 A file: u32 length of a JSON text, the text {"sections": {name: {at, n, w}}, "soil": [first column, first row, columns, rows], "hollow": [the same]}, then the sections; `at` counts from the end of the text.
 Little-endian sections, each value split into byte planes and stored as differences where that helps gzip.  Order: the 8 x 8 tiles of 32 m (row by row from the south-west corner of the
 piece), then its 4 x 4 tiles of 64 m.  Per tile: vertices x, y in 1/256 m from the tile's south-west corner, distance to the nearest
-soft edge in cm (255 = far), kerb upstand in mm; faces with material code, flags (1 = outside the kerb: takes the upstand, 2 = blends into soft ground, 4 = under a building: coarse, 8 x kind of stone flags),
+soft edge in cm (255 = far), kerb upstand in mm; faces with material code, flags (1 = outside the kerb: takes the upstand, 2 = blends into soft ground, 4 = under a building: coarse, 8 x kind of stone flags; on bricks 8 = basket weave, 16 = set on end along a line),
 paving frame (0 none, n > 0 walk chain n, n < 0 fixed direction -(n+1)/250 quarter turns; on beds 0 pine straw, -1 bark, -2 pine straw in the sunk strip along a wall) and triangle count; kerb faces (x0 y0 x1 y1, h0 h1 mm).
 Walk chains that the piece uses: ci number, cn points, cw width in 5 cm, cv wear (age 0-3 + 4 x how far the skin has gone 0-3), cx, cy.
 soil, hollow: this piece of the maps of soil.py with a border of one cell, differences along the rows.

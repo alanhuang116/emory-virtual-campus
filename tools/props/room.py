@@ -2,8 +2,10 @@
 
 Footprints are the hulls of the models between 5 cm and 1.9 m above the ground.  Lines: every way of public/assets/world/nav.json that people take (`foot` = footway, sidewalk, crossing, steps, plaza;
 `lane` = path and road), the space in front of every door (`foot`), and the upright faces that the ground agent has cut into the ground for steps and retaining walls (`step`)."""
-import glob, gzip, json, os, pickle, struct
+import glob, gzip, json, os, pickle, struct, sys
 import numpy as np, shapely
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ground"))
+import dooley
 from scipy.spatial import cKDTree
 from shapely.geometry import Polygon
 from campus import ROOT, vec
@@ -36,8 +38,8 @@ def upright(S):
 
 
 def planted(L=[]):
-    """Beds that whoever modelled a building saw on photographs: (what, outline)."""
-    if not L: L += [(q["what"], Polygon(q["poly"]).buffer(0)) for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "work", "**", "*_terrain.json"), recursive=True)) for q in json.load(open(f, encoding="utf8")).get("planting", [])]
+    """Beds that whoever modelled a building or a place saw on photographs: (what, outline)."""
+    if not L: L += [(q["what"], Polygon(q["poly"]).buffer(0)) for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "work", "**", "*_terrain.json"), recursive=True)) for q in json.load(open(f, encoding="utf8")).get("planting", [])] + [("bed at the skeleton sculpture", g) for g in (dooley.BED_WEST, dooley.BED_EAST, dooley.ISLAND)]
     return L
 
 

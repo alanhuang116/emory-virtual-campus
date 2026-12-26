@@ -1,9 +1,12 @@
 """Facts read by eye for tools/props/place.py: from the October 2025 aerial photo, the lidar and photographs of the campus (looked at, not copied).
 Campus metres (x east, y north), headings 0 = north, 90 = east. Accuracy about half a metre where the aerial photo shows the thing."""
+import os, sys
 import numpy as np
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ground"))
+import dooley
 
 # Outdoor works and monuments: OpenStreetMap name -> model, heading, id shared with data/content/art.json, better place than the map's (lidar 2018, aerial 2025; third number: height of its base on a terrace) or None
-ART = {"Dooley Goes On Forever": ("statue_dooley", 215, "dooley-goes-on-forever", (18.6, 184.1)), "An American Dream": ("statue_dream", 8, "an-american-dream", (-254.0, 284.7)), "Tower One": ("art_tower", 145, "tower-one", (-131.45, -33.6)),
+ART = {"Dooley Goes On Forever": ("statue_dooley", 332, "dooley-goes-on-forever", (19.2, 184.9)), "An American Dream": ("statue_dream", 8, "an-american-dream", (-254.0, 284.7)), "Tower One": ("art_tower", 145, "tower-one", (-131.45, -33.6)),
        "Director's Chair": ("art_chair", 61, "directors-chair", (149.0, 14.3)), "Untitled installation": ("art_benchsteel", 150, "rittenberry-installation", None), "Construction #200": ("art_loop", 161, "construction-200", (245.0, -223.4)),
        "Robert W. Woodruff": ("statue_woodruff", 352, "robert-w-woodruff-statue", None), "Emory Bench": ("art_benchmarble", 84, "emory-bench", None), "Whisper Chair": ("art_whisper", 324, "whisper-chair", (-4.35, 141.35, -4.365)),
        "Gravity Research Foundation Monument": ("art_gravity", 323, "gravity-monument", None)}
@@ -25,7 +28,15 @@ def _plaza():
     return [("bench", *P(3.2, -3.7), 322.7), ("bench", *P(8.4, -3.7), 322.7), (("bin", dict(color="#10386e")), *P(5.5, -3.8), 322.7), (("bin", dict(color="#15171a")), *P(6.4, -3.8), 322.7), ("bench", *P(4.2, 3.7), 142.7), ("bench", *P(8.8, 3.7), 142.7)]
 
 
-FIXED = _plaza() + [
+def _dooley():
+    """Plaza of the skeleton sculpture (tools/ground/dooley.py has the places): bowls of terracotta, planted new for the warm months, a stand of stainless steel, the light behind the hedge, the black rack beside the bed with a few bicycles in it."""
+    D = dooley; x, y, h = D.RACK; a, n = (np.array([np.sin(np.radians(t)), np.cos(np.radians(t))]) for t in (h, h - 90)); V, Y = ("bowl_viola", dict(season="cool")), ("bowl_pansy", dict(color="#d9a900", season="cool"))
+    return [("bench", *D.BENCH), (("bin", dict(color="#123322")), *D.BINS["green"], 10), (("bin", dict(color="#10386e")), *D.BINS["blue"], 14), ("hoop_steel", *D.STAND[:2], D.STAND[2] - 90), *[("bollard", *p, 0) for p in D.BOLLARDS],
+            *[(k, *p, 47 * i) for i, (p, k) in enumerate(zip(D.BOWLS, (V, Y, V)))], *[(("bowl_summer", dict(season="warm")), *p, 80 + 111 * i) for i, p in enumerate(D.BOWLS)],
+            (("cobra", dict(scale=[.75, round(D.LIGHT[3] / 9.1, 2)])), *D.LIGHT[:3]), ("rack_wave", x, y, h - 90), *[((t, dict(color=c)), *(np.array([x, y]) + a * s + n * .57), h + 90 + e) for t, c, s, e in (("bike", "#6d1518", -.69, 2), ("bike_step", "#2f5d73", 0., -3), ("bike_trail", "#c8c9c4", .69, 1))]]
+
+
+FIXED = _plaza() + _dooley() + [
     (("sign_teal", dict(color="#0b3d48")), 280.81, 379.70, 88.7),                                                       # board at the porch of the health sciences administration building (centre/medicine/044)
     ("bench", 49.6, 186.6, 226), ("bench", 52.6, 183.2, 226), ("bench", 56.0, 179.2, 226),                            # along the brick walk to Cox Hall (aerial)
     (("bin", dict(color="#10386e")), -16.15, 294.45, 60), (("bin", dict(color="#15171a")), -16.6, 295.3, 60),   # McDonough Plaza: woodpec/094, its camera set right with the letters in the paving, which student-center/058 and 127 show as well
@@ -59,7 +70,7 @@ LIBRARY = [(86, 6), (98, 6), (108, 20), (114, 32), (113, 36), (98, 36), (88, 22)
 PECENTER = [(-80, 294), (-66, 294), (-66, 308), (-80, 308)]                          # arch of the Woodruff P. E. Center (063)
 SEEN_ALL = [QUAD, HOSPITAL, MODLANG, SCHWARTZ, GOIZUETA, HARRIS, GAMBRELL, LIBRARY, PECENTER]                                                           # nothing stands in these areas by rule: some sixty photographs with solved cameras show what there is
 PORCH = [(284, 379.5, 5.4), (284, 386, 5.4), (284, 392.5, 5.4), (284, 399, 5.4), (284, 403, 4.5)]    # lawn before the porch of the health sciences administration building: photographs show neither benches nor lamps
-NOLAMP = PORCH + [(-101, -244, 24), (-122, 47, 31), (-241, -177, 24), (-206, -138, 13), (190, 380, 22), (-126, -293, 15), (-146.5, -266, 9), (93, 66, 12), (-111.2, 0, 7)]                                         # no lamp posts by rule: the photographs show Haygood-Hopkins gate (its lantern hangs in the arch) and Lawley Fountain
+NOLAMP = PORCH + [(-101, -244, 24), (-122, 47, 31), (-241, -177, 24), (-206, -138, 13), (190, 380, 22), (-126, -293, 15), (-146.5, -266, 9), (93, 66, 12), (-111.2, 0, 7), (23.5, 172, 3), (12.7, 178.9, 5), (11.1, 197.4, 4)]                                         # no lamp posts by rule: the photographs show Haygood-Hopkins gate (its lantern hangs in the arch) and Lawley Fountain
 LAMP_AT = [("lamp", 195.5, 383.2, None), ("lamp", 207.2, 393.2, None), ("lamp", 277.02, 366.89, None)]    # beside the big stair behind Lawley Fountain (centre/whscab/001, medicine/037) and before the health sciences administration building: model, x, y, height of the foot where the building model makes the ground
 MODEL_RAILS = {1081976377, 1081976365, 1081976367}                                    # stairs whose handrails belong to a building model
 ROADLIGHT = [("Clifton Road", 40, (1, -1), "cobra"), ("North Decatur Road", 46, (1,), "cobra"), ("Haygood", 44, (1, -1), "cobra"), ("Michael Street", 40, (1,), "cobra"), ("Houston Mill", 48, (1,), "cobra"), ("Oxford Road", 48, (-1,), "cobra"), ("Gambrell", 40, (1,), "cobra"), ("Gatewood", 44, (1,), "cobra")]
@@ -136,7 +147,7 @@ CARTS = [(75.4, 122.0, 95), (-60.6, 104.0, 60), (150.6, 372.4, 90), (-245.0, 236
 
 # The plaza in front of the Pitts Theology Library, read from three film stills with solved cameras (tools/buildings/poses/theology.json)
 PICNIC = {(92, 413): (90.8, 411.2, 71, "photo"), (84, 409): (82.2, 410.05, 71, "photo")}                                                                 # picnic tables of the map before the south gable of Raoul Hall, as photograph dorms/095 shows them (its camera solved with the building): x, y, heading
-QUIET = PORCH + [(-227.3, -30.4, 3), (-122, 47, 31), (-109.8, 19.2, 5), (-14, 299, 17), (-4.1, 318.3, 3), (-3, 284, 9), (-241, -177, 24), (-206, -138, 13), (190.5, 384.5, 9)]                            # here the photographs show what there is: no furniture by rule, no racks of the map
+QUIET = PORCH + [(-227.3, -30.4, 3), (-122, 47, 31), (-109.8, 19.2, 5), (-14, 299, 17), (-4.1, 318.3, 3), (-3, 284, 9), (-241, -177, 24), (-206, -138, 13), (190.5, 384.5, 9), (19.5, 180.0, 9), (33.5, 178.9, 2.6), (11.4, 197.2, 2.5)]                            # here the photographs show what there is: no furniture by rule, no racks of the map
 _cam = {4: (-119.7, 34.6), 5: (-121.4, 32.7), 3: (-93.4, 40.7)}
 PITTS = dict(bollard=[(-125.0, 40.65), (-120.87, 43.6), (-114.76, 48.84), (-112.39, 50.57), (-111.6, 51.4), (-108.9, 53.2)],
              pot=[(x, y, float(np.degrees(np.arctan2(_cam[k][0] - x, _cam[k][1] - y)))) for x, y, k in ((-123.68, 41.5, 4), (-122.13, 42.6, 4), (-113.5, 49.7, 5), (-110.2, 52.15, 5), (-98.82, 60.66, 3))],
@@ -172,7 +183,7 @@ SEEN_BIN = [(-236.08, -42.34, _k), (-229.49, -42.57, _k), (12.5, 41.45, _g), (11
 IN_PAVING = [(-236.65, -188.77), (-129.62, -302.6)]                                       # beside.py leaves these where they are: a photograph shows the lamp in the pavement, in line with the pits of the trees; the bench stands on a terrace
 # lamps: x, y, model, colour of a banner, side it hangs on (heading from the post), height of the deck it stands on
 _navy, _teal, _gold, _red = "#0a2560", "#0e7f95", "#c98a12", "#b8431d"
-SEEN_LAMP = [(19.13, 39.13, "lamp_glass", _navy, 294), (36.8, 50.02, "lamp", _navy, 123), (39.6, 9.9, "lamp_glass"), (-66.6, -3.0, "lamp_glass"), (-77.1, -10.2, "lamp_glass"), (-89.4, -87.4, "lamp_glass"), (54.84, 25.37, "lamp", _teal, 144),                                                     # quadrangle
+SEEN_LAMP = [(19.13, 39.13, "lamp_glass", _navy, 294), (36.8, 50.02, "lamp", _navy, 123), (39.6, 9.9, "lamp_glass"), (-66.6, -3.0, "lamp_glass"), (-77.1, -10.2, "lamp_glass"), (-89.4, -87.4, "lamp_glass"), (54.84, 25.37, "lamp", _teal, 144), (51.5, 166.8, "lamp", _navy, 213),                                                     # quadrangle
              (3.71, 100.22, "lamp_glass"), (-4.27, 93.31, "lamp_glass"), (28.95, 79.72, "lamp_glass"), (-106.67, 56.39, "lamp", _gold, 148), (-120.71, 15.62, "lamp_glass"), (-175.96, -10.31, "lamp"),                                                              # back of Callaway, theology, White Hall
              (-213.1, -9.69, "lamp"), (-206.76, .73, "lamp"), (-199.77, -6.71, "lamp"), (-241.2, -28.75, "lamp"), (-228.21, -12.64, "lamp"), (-223.0, -28.3, "lamp"), (-189.34, -36.07, "lamp"), (-196.24, -40.73, "lamp"), (-194.39, -17.65, "lamp"), (-167.65, -61.15, "lamp"), (-238.1, -38.6, "lamp"),      # Atwood, mathematics
              (-133.4, -74.1, "lamp", _navy, 241), (28.42, -47.0, "lamp_glass"), (6.58, -51.43, "lamp_glass"), (30.94, -41.45, "lamp_glass"),                                                                         # administration, museum, Cox Hall
@@ -184,7 +195,7 @@ SEEN_LAMP = [(19.13, 39.13, "lamp_glass", _navy, 294), (36.8, 50.02, "lamp", _na
              (379.57, -140.72, "lamp"), (391.9, -140.5, "lamp"), (114.7, 41.0, "lamp"),                                                                                                                                 # law school, library
              (-160.0, -267.4, "lamp")]                                                                                                                                                                                  # brick square of the village (the four round the fountain belong to its model)                                                 # student center
 SEEN_HYDRANT = [(-52.85, 79.63), (-98.4, -82.3), (-196.8, -17.8), (10.8, 270.4)]
-GONE = {(77, 139), (-12, 115)}                                                        # bollards of the map: photographs show four of them before Cox Hall, see SINGLE, and three at Tull Plaza, which belong to the model of the footbridge
+GONE = {(77, 139), (-12, 115), (20, 172)}                                                        # bollards of the map: photographs show four of them before Cox Hall, see SINGLE, and three at Tull Plaza, which belong to the model of the footbridge
 SINGLE += [("bollard", 73.69, 136.64, 0), ("bollard", 75.47, 137.76, 0), ("bollard", 77.19, 138.88, 0), ("bollard", 78.93, 139.98, 0), ("pot_stone", 70.5, 139.0, 120), ("kiosk", 65.5, 110.9, 20), ("cpost", 1.9, 104.4, 0), ("cpost", .9, 99.6, 0)]      # before Cox Hall and at the back of Callaway
 SINGLE += [*[("bollard", x, y, 0) for x, y in ((159.16, 400.73), (159.78, 402.69), (160.15, 404.52), (107.33, 397.31), (109.19, 397.45), (110.93, 397.24))], ("bench", 115.0, 400.15, 272),                                               # Eagle Hall: passage and court (091, 094, 100)
            ("bench", 229.7, -218.7, 167), ("bench", 233.65, -217.75, 167), ("bench", 251.55, -213.5, 167), ("bench", 254.85, -212.7, 167), ("sign_ped", 243.8, -229.6, 75), ("sign_stop", 192.5, -144.5, 260),                         # Schwartz Center (006, 011, 031, 034)

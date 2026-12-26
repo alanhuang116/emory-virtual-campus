@@ -263,7 +263,8 @@ out = struct.pack('<III', len(S), len(Q), len(cell)) + cell.astype('<u2').tobyte
 fn = sys.argv[sys.argv.index('--to') + 1] if '--to' in sys.argv else os.path.join(A, 'vegetation', 'shrubs.bin.gz')
 with open(fn + '.tmp', 'wb') as fh:
     with gzip.GzipFile(fileobj=fh, mode='wb', compresslevel=9, mtime=0) as g: g.write(out)
-os.replace(fn + '.tmp', fn); say(len(S), 'shrubs', dict(zip(KINDS, np.bincount(S[:, 2].astype(int), minlength=7))), len(Q), 'clumps', os.path.getsize(fn) // 1024, 'KB')
+os.replace(fn + '.tmp', fn); import hedges; say(hedges.put(fn))  # what is known to grow in a bed takes the place of what was planted there by rule
+say(len(S), 'shrubs', dict(zip(KINDS, np.bincount(S[:, 2].astype(int), minlength=7))), len(Q), 'clumps', os.path.getsize(fn) // 1024, 'KB')
 
 if '--view' in sys.argv:
     k = sys.argv.index('--view'); x0, y0, x1, y1 = map(float, sys.argv[k + 1].split(',')); a, b = px([x0, x1], [y1, y0]); a, b = a.astype(int), b.astype(int); w = slice(b[0], b[1]), slice(a[0], a[1]); K = max(1, int(1800 / (a[1] - a[0]))); im = np.full((b[1] - b[0], a[1] - a[0], 3), 228, np.uint8)

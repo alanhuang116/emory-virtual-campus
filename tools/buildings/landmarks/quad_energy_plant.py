@@ -15,6 +15,8 @@ from shapely.ops import unary_union
 from kit import *
 from kit import mesh
 from kit.mesh import earcut2, prism_mesh
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ground"))
+import dooley
 
 LO, UP = -5.34, -4.365
 
@@ -64,7 +66,10 @@ SO = np.array([(41.0, -11.3), (44.5, -10.2), (48.5, -9.2), (51.5, -8.6), (55, -7
 _n, _s, _o = np.polyfit(NW[:, 0] - 53, NW[:, 1], 4), np.polyfit(SW[:, 0] - 55, SW[:, 1], 4), np.polyfit(SO[:, 0] - 54, SO[:, 1], 3)
 north, south, outer = (lambda u: np.polyval(_n, np.asarray(u) - 53)), (lambda u: np.polyval(_s, np.asarray(u) - 55)), (lambda u: np.polyval(_o, np.asarray(u) - 54))
 END = 66.0                                                 # here the model stops and the walk of the map goes on
+_low, _out, _n2 = dooley.along(dooley.LOW_END, 3), dooley.along(dooley.OUTER_END, 3), np.array(dooley.NORTH_END)
+def front(u): """Inner face of the south wall: the fitted curve, from u = 65.5 on the measured line to the big wall of the plaza."""; u = np.asarray(u, float); return np.where(u < 65.5, south(u) + .019 * np.clip(u - 64.5, 0, 1), np.interp(u, _low[:, 0], _low[:, 1]))
 def rise(u, v): """Height of the raised walk."""; u, v = np.asarray(u, float), np.asarray(v, float); return np.maximum(-3.87554 + .04675 * (u - 50) + .01626 * (v + 4) - .00005 * (u - 50) ** 2 + .00044 * (u - 50) * (v + 4), UP)
+def height(u, v): """Height of the raised walk and of the ground into which it goes over."""; u, v = np.asarray(u, float), np.asarray(v, float); return dooley.level(-34 + .81004 * u - .58637 * v, 131 + .58637 * u + .81004 * v)
 def slope(p): """Height of the ramp beside Tarbutton Hall: 1:12, landing, 1:12."""; return np.interp(p, [-11.7, -5.2, -3.0, 2.3], [LO, -4.80, -4.80, UP])
 
 
@@ -77,7 +82,7 @@ def floors():
            (-12.58, 8.20), (-22.0, 8.68), (-23.1, 9.15), (-24.3, 8.4), (-24.42, 7.73), *WING[1:4][::-1], (-24.0, float(SLOPE(-24.0)) - .25), *SW_IN]
     upper = Polygon(out).buffer(0).difference(unary_union(solids)); lower = Polygon(low).buffer(0).difference(unary_union([Polygon(WING), Polygon([(-19.42, 6.66), (-15.42, 6.46), (-15.33, 8.36), (-19.32, 8.56)])]))   # without the landing of Tarbutton's door
     band = lambda p0, p1, q0=0.0, q1=20.0: Polygon([pq(p0, q0), pq(p1, q0), pq(p1, q1), pq(p0, q1)]); way = Polygon([(-10.34, 8.95), (.2, 8.95), (.2, 9.13), (3.894, 9.13), pq(2.3, 11.6), pq(-2.1, 11.6), pq(-2.1, 11.2), pq(-11.7, 11.2)])
-    un, us = np.linspace(40.65, END, 19), np.linspace(39.8, END + .8, 20); walk = Polygon(np.vstack([np.c_[us, south(us)], np.c_[un, north(un)][::-1]])).buffer(0); start = Polygon([(41.42, south(41.42)), (45, -12), (80, -12), (80, 8), (41, 8), (40.97, north(40.97))]); return dict(upper=upper, lower=lower, ramp=[way.intersection(band(*p)) for p in ((-11.7, -5.2), (-5.2, -3.0), (-3.0, 2.3))], side=band(-5.2, -2.1, 11.2, 13.97), walk=walk.intersection(start.buffer(0)))
+    un, us = np.linspace(40.65, END, 19), np.linspace(39.8, END + .8, 20); walk = Polygon(np.vstack([np.c_[us, front(us)], np.c_[un, north(un)][::-1]])).buffer(0); start = Polygon([(41.42, south(41.42)), (45, -12), (80, -12), (80, 8), (41, 8), (40.97, north(40.97))]); return dict(upper=upper, lower=lower, ramp=[way.intersection(band(*p)) for p in ((-11.7, -5.2), (-5.2, -3.0), (-3.0, 2.3))], side=band(-5.2, -2.1, 11.2, 13.97), walk=walk.intersection(start.buffer(0)))
 
 
 # ================================================================ helpers
@@ -113,6 +118,9 @@ def wall_profile(h, t, below, *, joint=None, back=True, deep=None):
 
 
 def solid_ring(b, ring, z0, z1): b.collide(*prism_mesh(ring_of(Polygon(ring)), z0, z1))
+def _side(path):
+    """Directions to the right of a path, one per corner."""
+    d = np.gradient(np.asarray(path, float)[:, :2], axis=0); d /= np.hypot(*d.T)[:, None]; return np.c_[d[:, 1], -d[:, 0]]
 def strip_ring(path, t):
     """Plan of a wall of thickness t on the left of its front line."""
     q = np.asarray(path, float)[:, :2]; d = np.diff(q, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; n = np.c_[-d[:, 1], d[:, 0]]; m = np.vstack([n[:1], (n[:-1] + n[1:]), n[-1:]]); m[1:-1] /= np.maximum((m[1:-1] ** 2).sum(1), .4)[:, None] / 2; return np.vstack([q, (q + m * t)[::-1]])
@@ -372,7 +380,7 @@ def ravine(b):
 
 # ================================================================ raised walk to the north-east
 def causeway(b, F):
-    un, us = np.linspace(40.65, END, 19), np.linspace(39.8, 72.0, 24); N, Q = np.c_[un, north(un)], np.c_[us, south(us)]; corridor = F["walk"]; s0 = .62
+    un, us = np.r_[np.linspace(40.65, END, 19), _n2[1:, 0]], np.r_[np.linspace(39.8, 65.5, 19), _low[1:, 0]]; N, Q = np.c_[un, np.r_[north(un[:19]), _n2[1:, 1]]], np.c_[us, front(us)]; corridor = F["walk"]; s0 = .62
     mid = np.array([(u, (north(u) + south(u)) / 2) for u in np.linspace(40.9, 67, 60)]); L = np.r_[0, np.cumsum(np.hypot(*np.diff(mid, axis=0).T))]; at = lambda s: np.array([np.interp(s, L, mid[:, 0]), np.interp(s, L, mid[:, 1])])
     def across(s, half): o = at(s); t = at(s + .4) - at(s - .4) if s > .5 else at(1.0) - at(0.0); t /= np.hypot(*t); n = np.array([-t[1], t[0]]); return Polygon([o - t * half - n * 5, o + t * half - n * 5, o + t * half + n * 5, o - t * half + n * 5]), np.arctan2(t[1], t[0]), o
     bands = [across(s0 + 3.05 * k, .325)[0] for k in range(9)]; fields = [g for g in get_parts(corridor.difference(unary_union(bands))) if g.area > .05]
@@ -384,30 +392,23 @@ def causeway(b, F):
     b.paving.append(np.round(b.campus(ring_of(corridor.simplify(.05))), 2).tolist())
     p, q = np.array([40.97, float(north(40.97))]), np.array([41.42, float(south(41.42))]); zp, zq = float(rise(*p)), float(rise(*q)); b.quad((*p, zp - .3), (*q, zq - .3), (*q, zq), (*p, zp), FLAG, lod=MID)   # its first edge, a finger over the plaza
     # ---- north wall: free-standing, its outer face goes down to the garden of the Anthropology Building
-    z = rise(N[:, 0], N[:, 1]); wall(b, N, z + 1.0, 1.0, t=.33, joint=1.0, deep=.35, every=2.32); o = strip_ring(N, .33)[len(N):]; zo = np.interp(o[:, 0], N[:, 0], z); k = [0, 4, 8, 12, 16, len(o) - 1]; skirt(b, o[k], zo[k] - .2)
-    # ---- south wall, clipped hedge behind it, outer wall
-    zs = rise(us, south(us)); zs = np.where(us > END, rise(END, south(END)) + (us - END) * .012, zs); top = zs + .78 + .10 * np.clip((us - 68.5) / .02, 0, 1); wall(b, Q[::-1], top[::-1], .78, t=.30, joint=.78, deep=.35, every=2.32)
-    uo = np.linspace(41.0, 67.2, 15); O = np.c_[uo, outer(uo)]; zo = rise(uo, south(uo)); [b.sweep(np.c_[O, zo + .74], (Profile(0, -1.24).to(0, 0).to(-.25, 0).to(-.25, -.2), Profile(0, -1.24).to(0, 0).to(-.25, 0), Profile(0, -1.24).to(0, 0))[l], WALL, curve=30, lod=(l,), tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, .05, .35), caps=False) for l in ALL]; k = [0, 3, 6, 9, 12, 14]; skirt(b, O[k], zo[k] - .5, m=MOSS)
-    e = [(67.2, float(outer(67.2))), (68.1, float(south(68.1)) - .28)]; ze = float(rise(67.2, south(67.2))); b.sweep([(*e[0], ze + .74), (*e[1], ze + .74)], Profile(0, -1.24).to(0, 0).to(-.25, 0).to(-.25, -.2), WALL, min_out=(0, 0, 0), tol=(0, 0, 0), caps=True, lod=MID); b.sweep([(*e[0], ze + .74), (*e[1], ze + .74)], Profile(0, -1.24).to(0, 0), WALL, min_out=(0, 0, 0), tol=(0, 0, 0), caps=False, lod=FAR); skirt(b, e, [ze - .5, ze - .5], m=MOSS)
+    z = height(N[:, 0], N[:, 1]); wall(b, N, z + 1.0, 1.0, t=.33, joint=1.0, deep=.35, every=2.32); o = strip_ring(N, .33)[len(N):]; zo = np.interp(o[:, 0], N[:, 0], z); skirt(b, o, zo - .2)
+    # ---- south wall, clipped hedge behind it, outer wall; both end at the big wall of the plaza of the skeleton sculpture (quad_dooley_plaza.py)
+    zs = height(us, Q[:, 1]); wall(b, Q[::-1], zs[::-1] + .78, .78, t=.30, joint=.78, deep=.35, every=2.32)
+    uo = np.linspace(41.0, 67.2, 15); O = np.vstack([np.c_[uo, outer(uo)], _out[1:]]); zo = np.interp(O[:, 0], us, zs); [b.sweep(np.c_[O, zo + .74], (Profile(0, -1.24).to(0, 0).to(-.25, 0).to(-.25, -.2), Profile(0, -1.24).to(0, 0).to(-.25, 0), Profile(0, -1.24).to(0, 0))[l], WALL, curve=30, lod=(l,), tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, .05, .35), caps=False) for l in ALL]; skirt(b, O, zo - .5, m=MOSS)  # every corner of the wall above it: a chord would leave a slit
     wall(b, [(39.8, float(south(39.8))), (40.55, -11.0)], UP + .78, .78, t=.25, joint=.78, deep=.3); b.quad((40.55, -11.0, UP - .1), (41.0, -11.3, UP - .1), (41.0, -11.3, UP + .74), (40.55, -11.0, UP + .74), WALL)
     b.poly([(40.55, -11.0, UP + .74), (41.0, -11.3, UP + .74), (41.05, -11.0, UP + .74), (40.75, -10.8, UP + .74)], WALL)
-    k = us < 68.2; bed = Polygon(np.vstack([np.c_[us[k], south(us[k]) - .28], [e[1]], O[::-1] + [0, .22], [(40.75, -10.95)]])).buffer(0); flat(b, bed, lambda u, v: rise(np.minimum(u, 67.5), v) + .66, SOIL, collide=False, tol=.03)
-    for i, j in ((0, 3), (3, 6), (6, 9), (9, 12), (12, 14)): q = np.array([O[i], O[j], (O[j][0], south(O[j][0]) - .25), (O[i][0], south(O[i][0]) - .25)]); r = zo[[i, j, j, i]]; b.collide(*sides(q, r - 1.0, r + 1.5)); b.shadow(*prism_mesh(q, r - 1.0, r + .7))
+    a, e = np.array([69.72, -.76]), np.array([70.06, -1.08]); inner = O - .22 * _side(O); bed = Polygon(np.vstack([Q + .26 * _side(Q), [a, e], inner[:-1][::-1], [(40.75, -10.95)]])).buffer(0); flat(b, bed, lambda u, v: np.interp(u, us, zs) + .66, SOIL, collide=False, tol=.03)
+    for i, j in ((0, 3), (3, 6), (6, 9), (9, 12), (12, 14)): q = np.array([O[i], O[j], (O[j][0], front(O[j][0]) - .25), (O[i][0], front(O[i][0]) - .25)]); r = zo[[i, j, j, i]]; b.collide(*sides(q, r - 1.0, r + 1.5)); b.shadow(*prism_mesh(q, r - 1.0, r + .7))
+    q = np.vstack([O[[14, 17, 20, 23]], [(69.5, -.75)], [(u, float(front(u)) - .25) for u in (68.5, 67.2)]]); b.collide(*sides(q, -4.0, -1.5)); b.shadow(*prism_mesh(q[[0, 2, 3, 4, 6]], -4.0, -2.3))
     lamp = step_light()
     for u, sd in [(x, -1) for x in (45.4, 52.05, 58.95, 65.5)] + [(x, 1) for x in (41.8, 47.3, 53.6, 59.8)]:
-        y = float(south(u) if sd < 0 else north(u)); f = south if sd < 0 else north; r = np.degrees(np.arctan2(f(u + .2) - f(u - .2), .4)); b.put(lamp, u, y, float(rise(u, y)) + .40, rot=r + (180 if sd < 0 else 0))
+        y = float(front(u) if sd < 0 else north(u)); f = front if sd < 0 else north; r = np.degrees(np.arctan2(f(u + .2) - f(u - .2), .4)); b.put(lamp, u, y, float(rise(u, y)) + .40, rot=r + (180 if sd < 0 else 0))
 
 
 def banks(b):
-    """Where the walk of the map goes on, the drawn ground falls straight down beside it: 3 m on the south side, running out after 12 m, and round the pit in the north-west. Retaining walls along these edges; outside on the right hand."""
-    under = [(66.55, -1.674, -3.429, -6.3), (67.968, -1.03, -3.412, -6.2), (69.367, -.398, -3.295, -6.05), (70.731, .205, -3.279, -5.87), (72.117, .795, -3.262, -5.57)]   # below the end of the south wall, flush with it
-    for (x0, y0, t0, g0), (x1, y1, t1, g1) in zip(under, under[1:]): b.quad((x0, y0, g0 - .5), (x1, y1, g1 - .5), (x1, y1, t1), (x0, y0, t0), MOSS, lod=MID)
-    for (x0, y0), (x1, y1) in (((.281, 14.108), (-.113, 11.804)), ((-.1, 11.785), (4.304, 11.032))): b.quad((x0, y0, -4.86), (x1, y1, -4.86), (x1, y1, -4.41), (x0, y0, -4.41), WALL, lod=MID)   # foot of the wall where the bed beside it slopes down
-    for Q in ([(72.117, .795, -2.9, -5.57), (72.5, 1.22, -2.89, -5.44), (74.0, 2.50, -2.86, -4.78), (75.25, 3.98, -2.83, -4.32), (77.5, 4.15, -2.74, -3.84), (79.75, 3.33, -2.83, -3.12)],
-              [(69.5, 4.66, -2.94, -5.84), (67.5, 3.08, -2.97, -5.8), (66.5, 3.16, -2.99, -5.93), (65.9, 3.09, -3.0, -5.97)], [(66.0, 7.0, -2.94, -5.86), (69.25, 4.76, -2.94, -5.84), (69.5, 4.6, -2.94, -5.84)]):
-        for (x0, y0, t0, g0), (x1, y1, t1, g1) in zip(Q, Q[1:]):
-            b.quad((x0, y0, g0 - .5), (x1, y1, g1 - .5), (x1, y1, t1 + .02), (x0, y0, t0 + .02), MOSS, lod=MID); d = np.array([x1 - x0, y1 - y0]) / np.hypot(x1 - x0, y1 - y0); n = np.array([-d[1], d[0]]) * .22
-            b.quad((x0, y0, t0 + .02), (x1, y1, t1 + .02), (x1 + n[0], y1 + n[1], t1 + .02), (x0 + n[0], y0 + n[1], t0 + .02), WALL, lod=MID)
+    """Foot of the wall between the two courts where the bed beside it slopes down."""
+    for (x0, y0), (x1, y1) in (((.281, 14.108), (-.113, 11.804)), ((-.1, 11.785), (4.304, 11.032))): b.quad((x0, y0, -4.86), (x1, y1, -4.86), (x1, y1, -4.41), (x0, y0, -4.41), WALL, lod=MID)
 
 
 # ================================================================ passage to the street, covered stair of the Anthropology Building

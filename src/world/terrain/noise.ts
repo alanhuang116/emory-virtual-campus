@@ -54,9 +54,12 @@ export function crackTexture(): Uint8Array {
 
 /**
  * Which stone covers a cell, 64 x 256 texels to be read one by one. Rows 0, 64, 128: running bond and herringbone (cells of 4 inches), large flags (cells of one foot): cells back to the corner of the stone, its size in cells.
- * From row 192 on: 64 colours a row, half of the colour in relation to the mean, one of them for every stone: slabs of concrete, clay bricks, concrete pavers, sandstone in three colours, dark slate, bluestone, flagstones in many colours.
+ * From row 192 on: 64 colours a row, half of the colour in relation to the mean, one of them for every stone: slabs of concrete, clay bricks, concrete pavers, sandstone in three colours, dark slate, bluestone, flagstones in many colours, the pinkish bricks of the basket weave.
+ * Rows 200 and 204: basket weave (two bricks side by side fill a square, the next square is turned) and bricks set on end along a line; both repeat after four cells. Row 208: the grey bricks of such a line.
  */
 export const PAVE: [number, number] = [64, 256];
+/** Mean colour of the pinkish bricks that lie in basket weave (the plaza round the skeleton sculpture; a photograph beside concrete). */
+export const PINK: [number, number, number] = [0.195, 0.121, 0.114];
 export function paveTexture(): Uint8Array {
   const [W, H] = PAVE, out = new Uint8Array(W * H * 4); let s = 90125; const rnd = (): number => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x7fffffff; }, put = (x: number, y: number, v: number[]): void => { for (let c = 0; c < 4; c++) out[(y * W + (x % W)) * 4 + c] = v[c]; };
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { put(x, y, [(x - y) & 1, 0, 2, 1]); put(x, 64 + y, [[0, 0, 2, 1], [1, 0, 2, 1], [0, 1, 1, 2], [0, 0, 1, 2]][(x - y) & 3]); }
@@ -68,7 +71,9 @@ export function paveTexture(): Uint8Array {
     [[0.229, 0.219, 0.202], (a, b) => (a < 0.64 ? mix([0.135, 0.155, 0.163], [0.19, 0.205, 0.205], b) : a < 0.84 ? mix([0.4, 0.3, 0.195], [0.31, 0.235, 0.16], b) : mix([0.38, 0.345, 0.325], [0.3, 0.28, 0.28], b))],
     [[0.124, 0.131, 0.135], (a, b) => (a < 0.9 ? mix([0.085, 0.095, 0.104], [0.13, 0.14, 0.145], b) : [0.245, 0.227, 0.209])], [[0.161, 0.17, 0.174], (a, b) => (a < 0.85 ? mix([0.125, 0.145, 0.16], [0.18, 0.195, 0.2], b) : [0.21, 0.17, 0.14])],
     [[0.225, 0.185, 0.15], (a, b) => (a < 0.36 ? mix([0.2, 0.195, 0.15], [0.275, 0.255, 0.195], b) : a < 0.58 ? mix([0.3, 0.225, 0.145], [0.37, 0.285, 0.19], b) : a < 0.76 ? mix([0.19, 0.14, 0.112], [0.255, 0.195, 0.155], b) : a < 0.88 ? mix([0.255, 0.115, 0.068], [0.32, 0.165, 0.095], b) : mix([0.115, 0.092, 0.1], [0.17, 0.138, 0.142], b))],
+    [PINK, (a, b) => (a < 0.38 ? [1.05, 1, 0.98] : a < 0.62 ? [1.13, 0.95, 0.85] : a < 0.83 ? [0.94, 1.04, 1.08] : [0.78, 1.04, 1.17]).map((v, i) => v * PINK[i] * (0.88 + 0.24 * b))],
   ];
   rows.forEach(([mean, make], r) => { for (let x = 0; x < W; x++) { const v = make((x + 0.5) / W, rnd()); put(x, 192 + r, [...v.map((c, i) => Math.max(0, Math.min(255, Math.round((c / mean[i]) * 127.5)))), 255]); } });
+  for (let x = 0; x < W; x++) { for (let y = 0; y < 4; y++) { put(x, 200 + y, ((x >> 1) + (y >> 1)) & 1 ? [0, y & 1, 1, 2] : [x & 1, 0, 2, 1]); put(x, 204 + y, [0, (y + 1) & 1, 1, 2]); } const k = 0.88 + 0.24 * rnd(); put(x, 208, [...[0.83, 1.09, 1.21].map((v) => Math.round(v * k * 127.5)), 255]); }
   return out;
 }

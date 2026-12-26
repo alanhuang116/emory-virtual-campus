@@ -14,7 +14,7 @@ import { Wires } from './props/wires.ts';
 
 export interface PropSeat { x: number; y: number; z: number; heading: number; kind: string }
 type Bike = ReturnType<PropSpots['bikes']>[number]; type Sight = ReturnType<PropSpots['sights']>[number];
-const SQUARE = 1, SLOPE = 2, AUTUMN = 4, ROUND = 8, FAIR = 16;
+const SQUARE = 1, SLOPE = 2, AUTUMN = 4, ROUND = 8, FAIR = 16, COOL = 32, WARM = 64;
 /** A box nobody walks through, in the frame of its model: middle x, bottom, middle z, width, height, depth. */
 type Box = [number, number, number, number, number, number];
 /** How far a thing reaches from its middle, near the ground. */
@@ -37,13 +37,13 @@ const PANEL: Record<string, [number, number, number, number]> = { fence_tennis: 
 /** Street furniture, signs, works of art, parked and moving cars. Everything is drawn by a handful of instanced calls (see props/field.ts). */
 export class PropSystem implements GameSystem, PropSpots {
   readonly name = 'props'; private ctx!: GameContext; private lib!: PropLibrary; private places!: Places; private ground!: TerrainData; field!: PropField; traffic!: Traffic; private wires!: Wires; /** Everything placed, as objects: only while somebody works with it (`things`). */ private items: Placed[] | null = null;
-  private autumn: number[] = []; private leaves = false; private fair: Fair[] | null = null; private firm: Body[] = []; private mats: Mat[] = []; private look = 0; private dark = 0; private fresh = 0; private bikeList: Bike[] = []; private sightList: Sight[] = []; private size = new THREE.Vector2(); private q!: QualitySettings; private age = 0;
+  private seasonal: [number, number][] = []; private leaves = -1; private fair: Fair[] | null = null; private firm: Body[] = []; private mats: Mat[] = []; private look = 0; private dark = 0; private fresh = 0; private bikeList: Bike[] = []; private sightList: Sight[] = []; private size = new THREE.Vector2(); private q!: QualitySettings; private age = 0;
 
   async init(ctx: GameContext): Promise<void> {
     this.ctx = ctx; const a = ctx.assets, mini = ctx.quality.tier === 'mini', [lib, places, ground] = await Promise.all([loadLibrary(a, 0), loadPlaces(a), loadTerrain(a), mini ? null : this.paint(true)]);
     this.lib = lib; this.places = places; this.ground = ground; const f = (this.field = new PropField(lib, ctx.scene)), u = f.uniforms; u.uPropDetail.value = this.art.detail ?? plain(0x80808080, 6); u.uPropSigns.value = this.art.signs ?? plain(0); u.uPropCars.value = this.art.cars ?? plain(0x00ffffff, 2);
     f.set(this.things()); this.wires = new Wires(places, (x, z) => ground.height(x, z), u.uPropView); f.group.add(this.wires.mesh); this.traffic = new Traffic(ctx, f, lib, places, (x, z) => ground.height(x, z));
-    this.leaves = true; this.season(); this.index(); this.setQuality(ctx.quality); ctx.events.on('env:changed', () => { this.season(); this.outside(true); this.fresh = 2; }); ctx.events.on('player:teleport', () => { this.traffic.reset(); this.outside(true); }); // everybody has taken what he needs of the lanes and wires
+    this.season(); this.index(); this.setQuality(ctx.quality); ctx.events.on('env:changed', () => { this.season(); this.outside(true); this.fresh = 2; }); ctx.events.on('player:teleport', () => { this.traffic.reset(); this.outside(true); }); // everybody has taken what he needs of the lanes and wires
     const T = this.traffic, cars = T.push.bind(T); T.push = (p, r) => { const a = cars(p, r), b = this.push(p, r); return a || b; }; // whoever keeps out of the cars keeps out of what stands there for a while
     const p = this.places as Partial<Places>; delete p.road; delete p.lane; delete p.lanelift; delete p.wire;
   }
@@ -73,21 +73,21 @@ export class PropSystem implements GameSystem, PropSpots {
 
   private things(): Placed[] { return (this.items ??= this.build()); }
   private build(): Placed[] {
-    const p = this.places, n = p.n, rect = p.texts.map((t) => Math.max(0, this.lib.rects.indexOf(t || 'blank'))), type = p.types.map((t) => this.lib.index.get(t) ?? -1), out: Placed[] = [], { core, outer } = this.ground, fair: Fair[] | null = this.fair ? null : (this.fair = []); this.autumn = [];
+    const p = this.places, n = p.n, rect = p.texts.map((t) => Math.max(0, this.lib.rects.indexOf(t || 'blank'))), type = p.types.map((t) => this.lib.index.get(t) ?? -1), out: Placed[] = [], { core, outer } = this.ground, fair: Fair[] | null = this.fair ? null : (this.fair = []); this.seasonal = [];
     // `up` counts from the plain grid; the ground adds its steps to `core.height` some time during the start
     const plain = (x: number, z: number) => (core.contains(x, z) ? HeightGrid.prototype.height.call(core, x, z) : outer.height(x, z));
     for (let i = 0; i < n; i++) {
       const x = p.x[i] / 100, z = p.z[i] / 100, y = plain(x, z) + p.up[i] / 1000, heading = (p.heading[i] / 65535) * 360, h = (heading * Math.PI) / 180, fl = p.flags[i]; let tilt: [number, number] | undefined;
       if (fl & SQUARE) { const gx = (plain(x + 0.6, z) - plain(x - 0.6, z)) / 1.2, gz = (plain(x, z + 0.6) - plain(x, z - 0.6)) / 1.2, c = Math.cos(h), s = Math.sin(h), cap = (v: number) => Math.max(-0.35, Math.min(0.35, v)); tilt = [cap(gx * c + gz * s), cap(-gx * s + gz * c)]; } else if (fl & SLOPE) tilt = [p.slope[i] / 10000, p.slope2[i] / 10000];
-      if (fl & AUTUMN) this.autumn.push(i);
+      if (fl & (AUTUMN | COOL | WARM)) this.seasonal.push([i, fl]);
       if (fl & FAIR && fair) { const t = this.lib.types[Math.max(0, type[p.type[i]])], b = boxes(t); fair.push({ i, all: [i], x, z, yaw: -h, night: 0.12 + 0.5 * ((i * 0.618034) % 1), press: t.press ?? null, away: false, late: 0 }); if (b.length) this.firm.push({ node: null, i, x, y, z, c: Math.cos(h), s: Math.sin(h), boxes: b }); }
       out.push({ type: Math.max(0, type[p.type[i]]), x, y, z, heading, sx: p.sx[i] / 1000, sy: p.sy[i] / 1000, tilt, round: (fl & ROUND) > 0, roof: p.up[i] > 3000 && !!this.lib.types[Math.max(0, type[p.type[i]])].car, color: (p.color[i] << 16) | (p.color[n + i] << 8) | p.color[2 * n + i], bits: p.bits[i] | (tilt ? INST.TILT : 0), a: rect[p.a[i]], b: rect[p.b[i]] });
     }
     if (fair) { const lead = fair.filter((f) => f.press); this.fair = fair.filter((f) => { const l = f.press ? undefined : lead.find((q) => Math.hypot(q.x - f.x, q.z - f.z) < 1.9); l?.all.push(f.i); return !l; }); }
     return out;
   }
-  /** Leaf piles lie about in autumn only. */
-  private season(): void { const on = this.ctx.env.season === 'autumn'; if (on === this.leaves) return; this.leaves = on; for (const i of this.autumn) this.field.hide(i, !on); }
+  /** Leaf piles lie about in autumn only; pansies stand in the bowls from winter to spring, larger plants from summer to autumn. */
+  private season(): void { const s = this.ctx.env.season, now = s === 'autumn' ? AUTUMN | WARM : s === 'summer' ? WARM : COOL; if (now === this.leaves) return; this.leaves = now; for (const [i, when] of this.seasonal) this.field.hide(i, !(when & now)); }
   /** Blankets, laptops, the coffee cart: nobody leaves them out in the rain, in snow or at night, and no blanket lies on wet or wintry grass. They come and go where nobody looks; `now`: the visitor has changed the weather, the hour or the place, and everything changes at once. */
   private outside(now: boolean): void {
     const e = this.ctx.env, wet = e.weather === 'rain' || e.weather === 'storm' || e.weather === 'snow' || e.rain > 0.05 || e.snowfall > 0.05 || e.snowCover > 0.1; let laid = false;

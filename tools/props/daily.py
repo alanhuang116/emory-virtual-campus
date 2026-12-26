@@ -293,17 +293,17 @@ def pedestal(q):
     s = I["caststone"]; return join([B(.70, .07, .70, q, s, b=.008, foot=True), B(.60, .30, .60, q, s, (0, .07, 0), .006, foot=True)] + ([box(.66, .08, .66, .012 if q == 0 else 0, s, (0, .37, 0))]))
 
 
-def _bush(q, plants, seed):
-    """Planting of a pot: leaves and blossoms of several kinds, each (angle, width, reach, foot height, top height, how far it hangs over, blossom material, blossoms, leaves, optionally how high the blossoms stand over the leaves: 1 = 2 to 5 cm)."""
+def _bush(q, plants, seed, leaf="leaf", tilt=1.):
+    """Planting of a pot (leaf: material of the leaves; tilt: how far the blossoms look to the side): leaves and blossoms of several kinds, each (angle, width, reach, foot height, top height, how far it hangs over, blossom material, blossoms, leaves, optionally how high the blossoms stand over the leaves: 1 = 2 to 5 cm)."""
     g = np.random.default_rng(seed); P, M_, X = [], [], []; k = (1., 1.7, 2.7, 4.2)[q]; share = (1., .30, .11, .035)[q]; heads = []
     def put(c, n, s, mat, x, long=1., roll=None):
         n = n / np.linalg.norm(n); t = np.cross(n, [np.cos(c[0] * 91 + c[2] * 57), .13, np.sin(c[0] * 91 + c[2] * 57)]) if roll is None else np.cross(n, roll); t = t / max(np.linalg.norm(t), 1e-6); b = np.cross(n, t); return [c - t * s * long, c - b * s, c + t * s * long, c + b * s], mat, x
     out = []; fl = []
     for a0, wide, reach, y0, y1, hang, mat, nf, nl, *lift in plants:
-        for i in range(max(3, int(nl * share))):
-            a, d = np.radians(a0 + g.uniform(-wide, wide)), reach * g.random() ** .6; over = max(0., d - .46); y = y0 + (y1 - y0) * (1 - (d / reach) ** 2) * g.uniform(.55, 1.02) - hang * over * g.uniform(.4, 1.8); c = np.array([d * np.cos(a), y, d * np.sin(a)]); n = np.array([np.cos(a) * (.3 + d * 1.6) + g.normal() * .40, 1. - over * 2, np.sin(a) * (.3 + d * 1.6) + g.normal() * .40]); out.append(put(c, n, .0175 * k * g.uniform(.8, 1.3), I["leaf"], int(20 + 60 * g.random()), 1.9))
+        for i in range(max(3, int(nl * share)) if nl else 0):
+            a, d = np.radians(a0 + g.uniform(-wide, wide)), reach * g.random() ** .6; over = max(0., d - .46); y = y0 + (y1 - y0) * (1 - (d / reach) ** 2) * g.uniform(.55, 1.02) - hang * over * g.uniform(.4, 1.8); c = np.array([d * np.cos(a), y, d * np.sin(a)]); n = np.array([np.cos(a) * (.3 + d * 1.6) + g.normal() * .40, 1. - over * 2, np.sin(a) * (.3 + d * 1.6) + g.normal() * .40]); out.append(put(c, n, .0175 * k * g.uniform(.8, 1.3), I[leaf], int(20 + 60 * g.random()), 1.9))
         for i in range(max(2, int(nf * share * (1.6 if q else 1)))):
-            a, d = np.radians(a0 + g.uniform(-wide, wide) * .92), reach * (.18 + .86 * g.random() ** .55); over = max(0., d - .46); y = y0 + (y1 - y0) * (1 - (d / reach) ** 2) + (.035 * g.random() + .02) * (lift or [1.])[0] - hang * over * g.uniform(.5, 2.); c = np.array([d * np.cos(a), y, d * np.sin(a)]); n = np.array([np.cos(a) * (.35 + d * 1.5) + g.normal() * .25, .9 - over * 1.5, np.sin(a) * (.35 + d * 1.5) + g.normal() * .25]); n /= np.linalg.norm(n); s = .0235 * k * g.uniform(.85, 1.2); x = int(30 + 60 * g.random())
+            a, d = np.radians(a0 + g.uniform(-wide, wide) * .92), reach * (.18 + .86 * g.random() ** .55); over = max(0., d - .46); y = y0 + (y1 - y0) * (1 - (d / reach) ** 2) + (.035 * g.random() + .02) * (lift or [1.])[0] - hang * over * g.uniform(.5, 2.); c = np.array([d * np.cos(a), y, d * np.sin(a)]); n = np.array([np.cos(a) * (.35 + d * 1.5) * tilt + g.normal() * .25 * tilt, .9 - over * 1.5, np.sin(a) * (.35 + d * 1.5) * tilt + g.normal() * .25 * tilt]); n /= np.linalg.norm(n); s = .0235 * k * g.uniform(.85, 1.2); x = int(30 + 60 * g.random())
             if q == 0:
                 t = np.cross(n, [.3, .2, .9]); t /= np.linalg.norm(t); b = np.cross(n, t)
                 for w in (0., np.pi / 4): u, v = t * np.cos(w) + b * np.sin(w), b * np.cos(w) - t * np.sin(w); fl.append(([c - u * s, c - v * s * .92, c + u * s, c + v * s * .92], I[mat], x))
@@ -342,6 +342,71 @@ def pot_stone(q):
     green = shade(grid(lambda u, v: ((1 - v) * .53 * np.cos(-u * 2 * np.pi), .885 + .26 * (1 - (1 - v) ** 2) + .02 * np.sin(u * 37 + v * 9), (1 - v) * .53 * np.sin(-u * 2 * np.pi)), (14, 9, 6, 4)[q], (3, 2, 1, 1)[q], I["leaf"], uv=(2.6, .5)))
     b = _bush(q, [(340, 60, .62, .91, 1.42, .35, "petalorange", 46, 240), (278, 46, .60, .91, 1.30, .45, "petalyellow", 34, 170), (218, 46, .64, .90, 1.22, 1.35, "petalpink", 52, 200), (62, 66, .63, .91, 1.27, .7, "petalyellow", 16, 300)], 4)
     return join([m, green, b, _fountain(q, 105, .52, .60, (-.17, .95, .08), 5, (-.35, .1))])
+
+
+def _bowl(q):
+    """Low bowl of terracotta, 54 cm wide and 23 cm high, with two rolls round it; below the lower one it has grown green."""
+    pr = [(.165, 0), (.172, .008), (.176, .03), (.200, .062), (.226, .098), (.240, .124), (.250, .130), (.254, .139), (.250, .148), (.247, .152), (.254, .178), (.268, .186), (.274, .198), (.273, .214), (.264, .226), (.250, .229), (.240, .222), (.236, .200)]
+    lo, up = ((range(6), range(5, 18)), ((0, 2, 4, 5), (5, 7, 9, 10, 12, 14, 16, 17)), ((0, 4, 5), (5, 9, 12, 15, 17)), ((0, 5), (5, 13)))[q]; n = (30, 18, 10, 6)[q]
+    return shade(join([lathe([pr[i] for i in lo], n, I["terramoss"], cap=False), lathe([pr[i] for i in up], n, I["terracotta"], cap=False), lathe([(.238, .205), (0, .212)], (14, 8, 6, 4)[q], I["soil"], cap=False)]))
+
+
+def _pansies(q, kinds, seed):
+    """Bowl with low plants: soil and small dark leaves, over them the flowers, which look to the side more than upward.  kinds: angle, half the width, material, flowers, leaves."""
+    g = shade(grid(lambda u, v: ((1 - v) * .235 * np.cos(-u * 2 * np.pi), .212 + (.022 if q == 0 else .055) * (1 - (1 - v) ** 2) + .008 * np.sin(u * 37 + v * 9), (1 - v) * .235 * np.sin(-u * 2 * np.pi)), (12, 8, 6, 4)[q], (3, 2, 1, 1)[q], I["soil" if q == 0 else "leafdark"], uv=(1.4, .3)))
+    return join([_bowl(q), g, _bush(q, [(a, w, .255, .232, .318, .4, m, nf, nl, .9) for a, w, m, nf, nl in kinds], seed, "leafdark", 1.5)])
+
+
+@prop("bowl_pansy", (7, 20, 55, 130), post=(.27, .34), near=2, shade=1.25)
+def bowl_pansy(q):
+    """Bowl of terracotta with pansies, as in winter and spring; the instance colour is that of the flowers."""
+    return _pansies(q, [(a, 66, "petal", 27, 120) for a in (30, 150, 270)], 31)
+
+
+@prop("bowl_viola", (7, 20, 55, 130), post=(.27, .34), near=2, shade=1.25)
+def bowl_viola(q):
+    """The same bowl with pansies of a deep violet and of a dark wine red."""
+    return _pansies(q, [(20, 70, "petalviola", 17, 120), (75, 60, "petalmaroon", 12, 0), (150, 70, "petalviola", 16, 120), (215, 60, "petalmaroon", 12, 0), (270, 70, "petalviola", 15, 120)], 33)
+
+
+def _petals(c, n, s, long=1., roll=0., spin=None):
+    """Small four-cornered faces: middles c, directions n, half widths s (long times that in length); spin: direction the long axis keeps to. Front side toward n."""
+    n = n / np.linalg.norm(n, axis=1, keepdims=True); up = np.tile([0., 1., 0.], (len(n), 1)) if spin is None else spin; t = up - (up * n).sum(1, keepdims=True) * n; bad = np.linalg.norm(t, axis=1) < .05; t[bad] = np.cross(n[bad], [1., 0., 0.]); t /= np.linalg.norm(t, axis=1, keepdims=True)
+    b = np.cross(n, t); r = np.broadcast_to(roll, len(n))[:, None]; t, b = t * np.cos(r) + b * np.sin(r), b * np.cos(r) - t * np.sin(r); s = np.broadcast_to(s, len(n))[:, None]; return np.stack([c - t * s * long, c - b * s, c + t * s * long, c + b * s], 1)
+
+
+@prop("bowl_summer", (9, 26, 70, 160), post=(.42, .62), near=2, shade=1.35)
+def bowl_summer(q):
+    """The same bowl in summer and autumn: a loose bush of lantana with lilac heads, spikes of violet sage between them; it hangs over the rim and hides most of the bowl."""
+    g = np.random.default_rng(35); C_ = np.array([0., .30, 0.]); size = (1., 1.6, 2.6, 4.)[q]; pick = (1., .40, .115, .04)[q]
+    def shell(a, e):                                                                # distance of the surface from the middle in a direction: some lobes, no two sides alike
+        k = 1 + .10 * np.sin(2 * a + 1.3) + .08 * np.sin(3 * a - .7 + 2.1 * e) + .07 * np.sin(5 * a + 3 * e) + .05 * np.sin(9 * a - 5 * e + 2); return k / np.sqrt((np.cos(e) / .47) ** 2 + (np.sin(e) / (.33 + .06 * np.sin(a + .4))) ** 2) * np.where(e < 0, 1 - .15 * np.sin(-e), 1)
+    di = lambda a, e: np.c_[np.cos(e) * np.cos(a), np.sin(e), np.cos(e) * np.sin(a)]
+    parts = []
+    def add(P, out, mat, sway, both=False):                                          # light falls on the bush as a whole and a little on each leaf
+        m = Mesh(P, [[(0, 0), (.05, 0), (.05, .05), (0, .05)]] * len(P), mat, 0, 5.); m.X = np.repeat(sway[:, None], 4, 1).astype(np.int32); f = np.cross(P[:, 2] - P[:, 0], P[:, 3] - P[:, 1]); f /= np.maximum(np.linalg.norm(f, axis=1, keepdims=True), 1e-9)
+        n = f * .62 + out * .55 + [0., .16, 0.]; m.N = np.repeat((n / np.linalg.norm(n, axis=1, keepdims=True))[:, None], 4, 1); parts.append(m)
+        if both: h = m.flipped(); h.N = m.N[:, [1, 0, 3, 2]]; parts.append(h)
+    sw = lambda k: g.integers(20, 90, k); num = lambda k: max(3, int(round(k * pick)))
+    # inside: dark, seen between the leaves
+    nu, nv = ((18, 7), (12, 5), (8, 3), (6, 2))[q]; dome = shade(grid(lambda u, v: tuple(C_ + di(np.array([-u * 2 * np.pi]), np.array([-.72 + v * (.72 + np.pi / 2)]))[0] * shell(-u * 2 * np.pi, -.72 + v * (.72 + np.pi / 2)) * (.72 if q == 0 else .84)), nu, nv, I["leafshade" if q == 0 else "leafdark"], uv=(2.6, 1.))); parts.append(dome)
+    k = (430, 120, 0, 0)[q]; a, e = g.uniform(0, 2 * np.pi, k), np.arcsin(g.uniform(-.6, 1., k)); d = di(a, e)
+    if k: add(_petals(C_ + d * (shell(a, e) * g.uniform(.74, .88, k))[:, None], d + g.normal(0, .28, (k, 3)), .031 * (1., 1.7)[q] * g.uniform(.8, 1.2, k), 1.6, g.normal(0, .8, k)), d, np.where(g.random(k) < .8, I["leafdark"], I["leafmid"]), sw(k))
+    k = num(1350); a, e = g.uniform(0, 2 * np.pi, k), np.arcsin(g.uniform(-.55, 1., k)); d = di(a, e); r = shell(a, e) * (.80 + .24 * g.random(k) ** .7); n = d + g.normal(0, .42, (k, 3)) + [0, .30, 0]; mat = np.where(g.random(k) < .50, I["leafmid"], np.where(g.random(k) < .75, I["leafdark"], I["leaf"]))
+    add(_petals(C_ + d * r[:, None], n, .0152 * size * g.uniform(.75, 1.3, k), 1.75, g.normal(0, .7, k)), d, mat, sw(k))
+    if q < 2:                                                                        # shoots that stand out of the surface or hang over the rim
+        ks = (34, 14)[q]; a, e = g.uniform(0, 2 * np.pi, ks), np.arcsin(g.uniform(-.40, .95, ks)); d = di(a, e); o = C_ + d * (shell(a, e) * .90)[:, None]; go = d + [0, .45, 0] + g.normal(0, .25, (ks, 3)); go /= np.linalg.norm(go, axis=1, keepdims=True); L_ = g.uniform(.09, .17, ks); nn = (6, 3)[q]
+        for i in range(nn):
+            f = (i + .6) / nn; c = o + go * (L_ * f)[:, None] - np.c_[np.zeros(ks), .05 * f ** 2 * (1 - go[:, 1]), np.zeros(ks)]; side = np.cross(go, d + [.01, .02, .015]); side /= np.linalg.norm(side, axis=1, keepdims=True)
+            for s in (-1, 1): ln = side * s + go * .7; add(_petals(c + ln * .014 * size, d * .8 + [0, .5, 0] + g.normal(0, .3, (ks, 3)), .0105 * size * (1.1 - .4 * f), 1.8, 0., ln), d, np.where(g.random(ks) < .6, I["leafmid"], I["leaf"]), sw(ks), q == 0)
+    k = num(74) if q else 74; a, e = g.uniform(0, 2 * np.pi, k), np.arcsin(g.uniform(-.12, .97, k)); d = di(a, e); c = C_ + d * (shell(a, e) * g.uniform(1.0, 1.09, k))[:, None]; n = d + [0, .55, 0] + g.normal(0, .15, (k, 3)); s = .0215 * (1., 1.5, 2.3, 3.4)[q] * g.uniform(.8, 1.2, k); w = sw(k); m = np.where(g.random(k) < .86, I["petallilac"], I["petalpink"])
+    for w_ in (0., np.pi / 4) if q == 0 else (0.,): add(_petals(c, n, s, 1., w_), d, m, w, q > 0)
+    if q == 0: nn = n / np.linalg.norm(n, axis=1, keepdims=True); add(_petals(c + nn * .006, n, s * .55, 1., .4), d, np.full(k, I["petallilac"]), w)
+    k = (17, 11, 5, 2)[q]; a = np.r_[g.normal(1.5, .45, k - k // 3), g.normal(4.3, .4, k // 3)]; e = g.uniform(.45, 1.35, k); d = di(a, e); o = C_ + d * shell(a, e)[:, None]; go = d * .35 + [0, 1., 0] + g.normal(0, .10, (k, 3)); nn = (7, 2, 1, 1)[q]
+    for i in range(nn):
+        f = (i + .5) / nn; c = o + go * (.13 * f); h = g.uniform(0, 2 * np.pi, k); out = np.c_[np.cos(h), np.full(k, .3), np.sin(h)]; add(_petals(c + out * .006, out, (.0135 - .006 * f) * (1., 1.9, 3.2, 4.4)[q], (1.1, 2.4, 2., 2.)[q]), d, np.full(k, I["petalviolet"]), sw(k), True)
+        if q == 0: add(_petals(c - out * .006, -out, .0135 - .006 * f, 1.1), d, np.full(k, I["petalviola"]), sw(k), True)
+    return join([_bowl(q), *parts])
 
 
 @prop("tallgrass", (6, 18, 50, 130), near=1)

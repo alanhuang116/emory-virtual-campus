@@ -256,6 +256,23 @@ def bin_(q):
     return join(m)
 
 
+@prop("hoop_steel", (7, 20, 55, 120), box=(2.32, .98, .14), near=2)
+def hoop_steel(q):
+    """Bicycle stand of stainless steel: two long bows of tube, 1.73 m each, shifted against each other by .53 m; 9 cm apart at one end, they run together and touch where the first one comes down. Two flat bars lie across under them on the paving, screwed down at both ends."""
+    bow = [((-1.13, -.045), (.60, -.0245)), ((-.60, .045), (1.13, .0155))]; m = join([T(fillet([(a, .01, c), (a, .956, c), (b, .956, d), (b, .01, d)], .125, (8, 3, 1, 1)[q]), .0253, q, I["stainless"], 16, cap=False) for (a, c), (b, d) in bow])
+    if q > 1: return thin(m, .023)
+    foot = [L([(.046, 0), (.046, .006), (.0245, .008)], q, 12, I["stainless"]).move(*p) for p in ((-1.13, 0, -.045), (1.13, 0, .0155))]; bolt = [lathe([(.011, .010), (.011, .013), (0, .0135)], 6, I["rubber"]).move(s * .60, 0, e * .265) for s in (-1, 1) for e in (-1, 1)] if q == 0 else []
+    return join([m, *foot, *[B(.044, .011, .58, q, I["zinc"], (s * .60, 0, 0), .002) for s in (-1, 1)], *bolt])
+
+
+@prop("rack_wave", (7, 20, 55, 120), box=(2.6, 1.0, .12), near=2)
+def rack_wave(q):
+    """Bicycle rack of one thick black tube that goes up and down six times; its ends stand on two upright flat bars that lie across on the paving."""
+    H, lo, w, N, n = .97, .15, .23, 12, (7, 4, 2, 1)[q]; r = w / 2; x0 = -(N - 1) * r; p = [(x0, .05, 0)]
+    for i in range(N - 1): a = np.linspace(np.pi, 0, n + 1); s = 1 if i % 2 == 0 else -1; p += [(x0 + (i + .5) * w + r * np.cos(t), (H - r if s > 0 else lo + r) + s * r * np.sin(t), 0) for t in a]
+    m = T([*p, (-x0, .05, 0)], .030, q, I["black"], 10, cap=False); return join([m] + [B(.045, .085, .88, q, I["black"], (s * x0, 0, 0), .003) for s in (-1, 1)]) if q < 2 else thin(m, .027)
+
+
 @prop("hoop", (6, 18, 50, 110), box=(.62, .86, .06), near=2)
 def hoop(q): p = fillet([(-.30, 0, 0), (-.30, .86, 0), (.30, .86, 0), (.30, 0, 0)], .16, (7, 3, 1, 1)[q]); m = T(p, .024, q, I["black"], 10, cap=False); return join([m] + [L([(.05, 0), (.05, .008), (.026, .012)], 0, 10, I["black"]).move(s * .30, 0, 0) for s in (-1, 1)]) if q == 0 else (thin(m, .022) if q > 1 else m)
 

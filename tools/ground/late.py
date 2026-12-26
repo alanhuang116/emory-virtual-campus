@@ -6,7 +6,7 @@ import numpy as np, cv2, shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 from gcommon import *
-import edits, surface, wishes
+import dooley, edits, surface, wishes
 PAVED = ("concrete", "brick", "stone")
 # South Kilgo Circle before the triangular portal of the Carlos Museum: one clean line of the kerb (photograph Michael_C_Carlos_Museum: straight, parallel to the front near the portal; west of it where the survey has it)
 KERB = [(2.5, -62.75), (5, -61.25), (7.5, -60.0), (10, -58.98), (12.5, -58.17), (15, -57.5), (18, -56.95), (20.3, -56.5), (22.2, -55.95), (24.09, -55.1), (25.9, -54.0), (27.62, -52.93), (28.79, -52.27)]
@@ -60,6 +60,7 @@ def main():
         if q.get("open"): B = F["buildings"] = clean(B.difference(g))
         put(q["mat"], clean(g.difference(B)), q["what"], keep=True)
     g = Polygon([(368.3, 114.0), (369.0, 117.3), (373, 118.9), (380, 120.8), (386.5, 122.2), (396.8, 123.0), (397, 119.5), (388.9, 119.2), (380.9, 110.6), (381, 110.1), (370.9, 110.0), (368.3, 111.5)]).difference(unary_union([road, B])).buffer(0); put("concrete", g, "Clifton Tower, paving under the overhang and the skyway")
+    dooley.lay(F, lambda m, g, what: put(m, clean(g.difference(B)), what, keep=True))
     # ---- slivers: beds under .6 m2 or narrower than 25 cm, gaps of lawn in the paving narrower than 35 cm, stripes of one paving in another become what lies round them
     n = {}; todo = {m: [] for m in (*PAVED, "asphalt", None)}; [shapely.prepare(P[m]) for m in (*PAVED, "asphalt")]
     def round_(p, k=None):  # what lies round a sliver: the surface under most points of a line 5 cm outside it
@@ -102,7 +103,7 @@ def main():
     g = clean(ghosts(F["floors"])); F["floors"] = clean(clean(F["floors"].difference(g)).buffer(-.03, join_style="mitre").buffer(.03, join_style="mitre")); print("  floors that no model has any more:", round(g.area, 1), "m2 in", len(shapely.get_parts(g)), "places")
     F["road"] = clean(shapely.set_precision(road, 1 / 256)); F["patch"] = {k: clean(shapely.set_precision(g, 1 / 256)) for k, g in P.items()}; pickle.dump(F, open(f + ".tmp", "wb")); os.replace(f + ".tmp", f)
     # ---- the map of surfaces for feet, plants and props
-    at = os.path.join(STAGE, "world", "surface.bin.gz"); S = np.frombuffer(gzip.decompress(open(at if os.path.exists(at) else os.path.join(ROOT, "public", "assets", "world", "surface.bin.gz"), "rb").read()), np.uint8).reshape(2880, 2880).copy(); C = surface.CODE; name = dict(asphalt="street or parking asphalt", concrete="concrete walk", brick="brick paving", stone="stone paving", bed="planted bed, mulch")
+    at = os.path.join(STAGE, "world", "surface.bin.gz"); S = np.frombuffer(gzip.decompress(open(at if os.path.exists(at) else os.path.join(ROOT, "public", "assets", "world", "surface.bin.gz"), "rb").read()), np.uint8).reshape(2880, 2880).copy(); C = surface.CODE; name = dict(asphalt="street or parking asphalt", concrete="concrete walk", brick="brick paving", stone="stone paving", bed="planted bed, mulch", kerb="concrete walk")
     for m, g in done:
         k = fill_poly([g], .5) > 0
         if m is None and g.area > 20: S[k] = C["woodland floor, leaf litter"] if g.bounds[1] < -60 and g.bounds[0] > 10 else C["lawn"]

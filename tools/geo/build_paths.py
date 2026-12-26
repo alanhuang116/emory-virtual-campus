@@ -14,6 +14,13 @@ WIDTH = dict(motorway=22, trunk=16, primary=15, secondary=13.5, tertiary=9.5, te
 def rnd(c): return [[round(float(a), 2), round(float(b), 2)] for a, b in c]
 
 
+def dooley_plaza():
+    """The bricks round the skeleton sculpture, with the planted island in them (tools/ground/dooley.py)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools", "ground")); import dooley
+    g = dooley.BRICK.buffer(.3).buffer(-.3).simplify(.2); g = max(getattr(g, "geoms", [g]), key=lambda q: q.area)
+    return dict(id="dooley-plaza", kind="plaza", name=None, ring=rnd(g.exterior.coords[:-1]), holes=[rnd(h.coords[:-1]) for h in g.interiors])
+
+
 def main():
     d = osm.load(); B = json.load(open(os.path.join(ROOT, "data", "geo", "buildings.json"), encoding="utf8")); area = box(*CORE).buffer(60)
     # ---- walkway graph
@@ -81,6 +88,7 @@ def main():
             q = p.intersection(big)
             for g in getattr(q, "geoms", [q]):
                 if g.geom_type == "Polygon" and g.area > 15: s = g.simplify(.4); M["areas"].append(dict(id=i, kind=kind, name=t.get("name"), ring=rnd(s.exterior.coords[:-1]), holes=[rnd(h.coords[:-1]) for h in s.interiors]))
+    M["areas"].append(dooley_plaza())  # OpenStreetMap has a park there, without the paving
     for i, (refs, t) in d["ways"].items():
         h = t.get("highway"); rail = t.get("railway") == "rail"; st = t.get("waterway") in ("stream", "river")
         if not (h in FOOT | ROAD or rail or st) or t.get("area") == "yes": continue

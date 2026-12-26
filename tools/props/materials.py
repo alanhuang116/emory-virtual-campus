@@ -46,6 +46,8 @@ _M = [
     ("tintfabric", "#ffffff", .92, 0, "cloth", 7, "TINT"), ("tintmid", "#bcbcbc", .93, 0, "cloth", 7, "TINT"), ("tintdark", "#7c7c7c", .94, 0, "cloth", 7, "TINT"), ("woolcream", "#cfc6ae", .94, 0, "cloth", 7, ""), ("webbing", "#1d1e21", .80, 0, "cloth", 9, ""),
     ("foam", "#ffffff", .90, 0, "plastic", 7, "TINT"), ("pvcorange", "#dc5518", .50, 0, "plastic", 4, ""), ("ballwhite", "#e8e7e1", .42, 0, "plastic", 12, ""), ("ceramic", "#e2dfd6", .22, 0, None, 1, ""), ("drink", "#d8b24a", .10, 0, None, 1, ""),
     ("fruitred", "#96201a", .32, 0, None, 1, ""), ("fruitgreen", "#7f9437", .34, 0, None, 1, ""), ("fruitorange", "#d57a1f", .48, 0, "plastic", 14, ""), ("bread", "#b27f45", .90, 0, "concrete", 9, ""),
+    # bowls round the skeleton sculpture
+    ("terracotta", "#8d6551", .88, 0, "concrete", 2, "DUST"), ("petalviolet", "#4d2a80", .8, 0, None, 1, "FLEX"), ("terramoss", "#625741", .92, 0, "concrete", 2, "DUST"), ("petalviola", "#2b1b60", .8, 0, None, 1, "FLEX"), ("petalmaroon", "#340d29", .8, 0, None, 1, "FLEX"), ("leafdark", "#32482a", .7, 0, "cloth", 3, "FLEX"), ("leafmid", "#43602c", .75, 0, "cloth", 3, "FLEX"), ("leafshade", "#18220f", .95, 0, "cloth", 3, "FLEX"), ("petallilac", "#b58fc0", .8, 0, None, 1, "FLEX"), ("stainless", "#8c8e8c", .30, .95, None, 1, ""),
 ]
 NAMES = [m[0] for m in _M]; ID = {n: i for i, n in enumerate(NAMES)}
 ATLAS_IDS = {i for i, m in enumerate(_M) if {"ATLAS", "LINES"} & set(m[6].split())}
