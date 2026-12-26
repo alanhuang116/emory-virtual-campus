@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameContext, QualitySettings } from '../../core/types.ts';
 import { EM_PARS, G } from '../../render/globals.ts';
-import { LAWN_ALBEDO, LAWN_GLSL, lawnBlades, lawnPress } from '../lawn.ts';
+import { LAWN_ALBEDO, LAWN_GLSL, lawnBlades, lawnLaid, lawnPress } from '../lawn.ts';
 import { plainHeight } from '../cushion.ts';
 import type { Corners } from '../query.ts';
 import { CLOSE_FRAG, CLOSE_PASS, DEW_FRAG, KIND, ROWS } from './close.ts';
@@ -100,7 +100,7 @@ vec4 grNoise( vec2 p, float metres ) { return textureLod( tNoise, p / metres, 0.
 in vec2 vP; flat in vec4 vSeg; flat in float vR; layout( location = 0 ) out vec4 o0; layout( location = 1 ) out vec4 o1; layout( location = 2 ) out vec4 o2; layout( location = 3 ) out vec4 o3; layout( location = 4 ) out vec4 o4;
 void main() { o4 = vec4( 0.0 ); vec2 d = vSeg.zw - vSeg.xy, q = vP - vSeg.xy; float t = clamp( dot( q, d ) / max( dot( d, d ), 1e-6 ), 0.0, 1.0 ), r = length( q - d * t ) - vR; o0 = vec4( - 1e4, 0.0, 0.0, 0.0 ); o1 = vec4( 0.0 ); vec4 clouds = vec4( grNoise( vP, 61.0 ).rg, grNoise( vP, 7.3 ).rg ); o2 = vec4( ( 1.0 - smoothstep( 0.05, 0.20, r ) ) * 0.74, 0.0, min( lawnDrop( vP, 0.4, clouds, 0.0 ).a * 3.2 * exp( - max( r, 0.0 ) / 0.15 ) * ( 1.0 - smoothstep( 0.40, 0.55, r ) ), 0.85 ), 0.0 ); o3 = vec4( 0.0 ); }`;
 
-/** Blankets and the like (lawnPress): under them no blade stands and no leaf lies. Everything is multiplied with what comes out here. */
+/** Blankets and the like (lawnPress, lawnLaid): under them no blade stands and no leaf lies. Everything is multiplied with what comes out here. */
 const PRESS_VERT = /* glsl */ `
 uniform vec4 uWin; in vec2 aAt; in vec4 aPlace; in float aLong; out vec2 vQ; flat out vec2 vHalf;
 void main() { vHalf = vec2( aPlace.w, aLong ); vQ = aAt * ( vHalf + 0.08 ); float c = cos( aPlace.z ), s = sin( aPlace.z ); gl_Position = vec4( ( aPlace.xy + vec2( c * vQ.x + s * vQ.y, c * vQ.y - s * vQ.x ) - uWin.xy ) * uWin.z * 2.0 - 1.0, 0.0, 1.0 ); }`;
@@ -129,7 +129,7 @@ export class GroundWindow {
   private rt: THREE.WebGLRenderTarget | null = null; private cam = new THREE.OrthographicCamera(); private ground: THREE.BatchedMesh | null = null; private mat: THREE.ShaderMaterial; private stage = new THREE.Scene(); private flat: THREE.Mesh; private stands: THREE.Mesh; private segs = new THREE.InstancedBufferAttribute(new Float32Array(4 * 3000), 4); private radii = new THREE.InstancedBufferAttribute(new Float32Array(3000), 1);
   private clear = new THREE.Color(); private grey: THREE.DataTexture; private season = new THREE.Vector4(-1); private noise: THREE.Texture | null = null; private solid: unknown = null;
   private pre: THREE.WebGLRenderTarget | null = null; private heights: THREE.ShaderMaterial; private snow = 0;
-  private flats: THREE.Mesh; private laid = new Float32Array(lawnPress.at.length); private laidN = 0; private laidV = 0;
+  private flats: THREE.Mesh; private laid = new Float32Array(lawnPress.at.length + lawnLaid.at.length); private lies = new Float32Array(this.laid.length); private laidN = 0; private laidV = 0;
   private floors: THREE.Mesh; private slabs = new THREE.BufferAttribute(new Float32Array(9 * 4000), 3); private over: [THREE.ShaderMaterial, THREE.ShaderMaterial];
   constructor(private ctx: GameContext) {
     this.grey = new THREE.DataTexture(new Uint8Array([112, 128, 128, 128]), 1, 1); this.grey.needsUpdate = true; const uniforms = { ...G, ...lawnBlades, uWin: this.uCell, tNoise: { value: this.grey as THREE.Texture }, tMacro: { value: this.grey as THREE.Texture }, tHeight: { value: null as THREE.Texture | null } };
@@ -166,7 +166,7 @@ export class GroundWindow {
   /** Draw what the map lacks for a player at this place who asks up to radius metres away. All of it only after a jump, or when the heights have become too large for half precision. */
   update(x: number, z: number, radius: number): void {
     const { ctx, n, jobs } = this, u = this.size / n, w = ctx.world as unknown as Standing, m = (this.ground ??= (ctx.scene.getObjectByName('ground-near') as THREE.BatchedMesh | undefined) ?? null), s = G.uEmSeason.value, o = this.season, snow = G.uEmWeather.value.z, half = this.size / 2 - RIM * u, y = m ? w.groundHeight(x, z) : 0, rise = Math.abs(y - this.uWin.value.w);
-    const noise = (m?.userData.textures as { noise?: THREE.Texture } | undefined)?.noise ?? null, solid = w.solid ?? null; if (noise !== this.noise || solid !== this.solid) { this.noise = noise; this.solid = solid; this.fresh = true; } if (m) this.watch(m); if (lawnPress.version !== this.laidV) this.press();
+    const noise = (m?.userData.textures as { noise?: THREE.Texture } | undefined)?.noise ?? null, solid = w.solid ?? null; if (noise !== this.noise || solid !== this.solid) { this.noise = noise; this.solid = solid; this.fresh = true; } if (m) this.watch(m); if (lawnPress.version + lawnLaid.version !== this.laidV) this.press();
     this.still = x === this.last.x && z === this.last.z ? this.still + 1 : 0; this.last.set(x, 0, z); let dx = x / u - this.px - n / 2, dz = z / u - this.pz - n / 2;
     if (this.fresh || Math.max(Math.abs(dx), Math.abs(dz)) * u + radius > half || rise > 6 || (rise > 3 && this.still > 20)) {
       this.fresh = false; o.copy(s); this.snow = snow; this.px = Math.round((x / u - n / 2) / STEP) * STEP; this.pz = Math.round((z / u - n / 2) / STEP) * STEP; this.uWin.value.set(0, 0, 1 / this.size, y); jobs.length = 0; this.draw([this.px, this.pz, this.px + n, this.pz + n]); this.stats.full++;
@@ -192,9 +192,10 @@ export class GroundWindow {
   }
   /** Something has been laid on the grass or taken away: these places are drawn again, one a frame. */
   private press(): void {
-    const { laid: L, jobs } = this, { at: P, count } = lawnPress, u = this.size / this.n, old = L.slice(0, this.laidN * 5), same = (A: ArrayLike<number>, a: number, B: ArrayLike<number>, n: number): boolean => { for (let b = 0; b < n; b++) { let k = 0; while (k < 5 && A[a * 5 + k] === B[b * 5 + k]) k++; if (k === 5) return true; } return false; };
+    const { laid: L, lies: P, jobs } = this, a = lawnPress.count * 5, b = lawnLaid.count * 5, count = (a + b) / 5, u = this.size / this.n, old = L.slice(0, this.laidN * 5), same = (A: ArrayLike<number>, a: number, B: ArrayLike<number>, n: number): boolean => { for (let b = 0; b < n; b++) { let k = 0; while (k < 5 && A[a * 5 + k] === B[b * 5 + k]) k++; if (k === 5) return true; } return false; };
     const again = (A: ArrayLike<number>, i: number): void => { const x = A[i * 5], z = A[i * 5 + 1], r = Math.hypot(A[i * 5 + 3], A[i * 5 + 4]) + 0.1; jobs.push([Math.floor((x - r) / u), Math.floor((z - r) / u), Math.ceil((x + r) / u), Math.ceil((z + r) / u)]); };
-    if (!this.fresh) { for (let i = 0; i < this.laidN; i++) if (!same(old, i, P, count)) again(old, i); for (let i = 0; i < count; i++) if (!same(P, i, old, this.laidN)) again(P, i); } L.set(P.subarray(0, count * 5)); this.laidN = count; this.laidV = lawnPress.version; const g = this.flats.geometry as THREE.InstancedBufferGeometry; g.instanceCount = count; (g.getAttribute('aPlace') as THREE.InterleavedBufferAttribute).data.needsUpdate = true;
+    P.set(lawnPress.at.subarray(0, a)); P.set(lawnLaid.at.subarray(0, b), a);
+    if (!this.fresh) { for (let i = 0; i < this.laidN; i++) if (!same(old, i, P, count)) again(old, i); for (let i = 0; i < count; i++) if (!same(P, i, old, this.laidN)) again(P, i); } L.set(P.subarray(0, count * 5)); this.laidN = count; this.laidV = lawnPress.version + lawnLaid.version; const g = this.flats.geometry as THREE.InstancedBufferGeometry; g.instanceCount = count; (g.getAttribute('aPlace') as THREE.InterleavedBufferAttribute).data.needsUpdate = true;
   }
   /** One rectangle of the map: first the heights, a little more of them, then everything else. Where the repeat begins again it falls into pieces. */
   private draw(q: Rect): void {

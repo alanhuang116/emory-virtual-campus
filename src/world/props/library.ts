@@ -7,7 +7,7 @@ export interface PropType {
   n: string; lod: number[][]; d: number[]; lo: [number, number, number]; hi: [number, number, number];
   /** 0 no shadow, 1 only in the first cascade, 2 both near cascades. */ near?: number; /** 1 = also in the far cascades. */ proxy?: number;
   lamp?: [number, number, number, string]; seat?: string; seats?: [number, number, number, number][]; /** Vehicles one can ride in: cushions x, y, z and heading. */ eyes?: [number, number, number, number][];
-  post?: [number, number]; box?: [number, number, number]; solid?: [number, number, number, number, number, number][];
+  post?: [number, number]; box?: [number, number, number]; solid?: [number, number, number, number, number, number][]; /** Half width and half length of the grass that lies flat under it. */ press?: [number, number];
   /** The same levels without the wheels, for moving vehicles. */ body?: number[][]; /** z of the axles, half track, wheel radius. */ axles?: number[]; slope?: number; car?: number;
 }
 export interface PropLibrary {

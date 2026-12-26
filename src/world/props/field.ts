@@ -102,6 +102,8 @@ export class PropField {
   /** Take item i of the last `set` out of the scene or put it back. */
   hide(i: number, away: boolean): void { this.off[this.where[i]] = away ? 1 : 0; this.dirty = true; }
   isHidden(i: number): boolean { return this.off[this.where[i]] > 0; }
+  /** Could the visitor notice item i coming or going? Hidden or not. */
+  sees(i: number): boolean { const k = this.where[i], d = Math.hypot(this.px[k] - this.pos.x, this.py[k] - this.pos.y, this.pz[k] - this.pos.z); return d < 5 || (d < Math.min(90, this.pc[k] * this.scale) && this.inside(this.px[k], this.py[k], this.pz[k], this.pr[k] + 0.5)); }
 
   /** One library model as a scene object. `dispose` it when it is no longer needed. */
   node(type: string, colour = 0xffffff, bits = 0): PropNode {
