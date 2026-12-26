@@ -113,7 +113,7 @@ def planes(V):
 START = (-60., -30.)                                                                  # campus metres; where a visit begins
 def which(name, q, d, corners, quads, at, late=False):
     """The file of a level. 0: needed before the walk can begin, as coarse levels are, and a fine one if some thing of its kind stands so near the start that it shows. 1: second finest levels, and finest ones that are small. 2: the rest.
-    `late`: things that come with people or stand about in few places; only their coarsest level is worth waiting for."""
+    `late`: things that come with people or stand about in few places; only their coarsest level is worth waiting for.  What everyday.py puts near the start does not count: a blanket may be simple for the first seconds."""
     if q == len(d) - 1 or not late and (q >= 2 or q == 1 and corners < 700): return 0
     r = at.get(name, ()); lo = d[q - 1] if q else 0.; return 0 if any(lo - 14 < v < d[q] * 1.45 + 14 for v in r) else 1 if q or quads <= 10 * PIECE else 2
 
@@ -125,7 +125,7 @@ def main(only, dry=False):
         try: reg.update(__import__(mod).REG)
         except ImportError as e: print("without", mod, e)
     kv = hashlib.md5((inspect.getsource(kit) + inspect.getsource(MT) + inspect.getsource(bake) + inspect.getsource(shade_quad) + inspect.getsource(shade_ring) + inspect.getsource(beam_quad) + inspect.getsource(contact) + open(os.path.join(ROOT, ".cache", "props", "atlas.json")).read()).encode()).hexdigest(); allq = [[], [], []]; types = []; pieces = 0; stat = []; f = os.path.join(ROOT, *((".cache", "props", "props_dry.json") if dry else ("data", "geo", "props.json"))); at = {}
-    for p in json.load(open(f, encoding="utf8")) if os.path.exists(f) else []: at.setdefault(p["type"], []).append(np.hypot(p["x"] - START[0], p["y"] - START[1]) / max(1., (p.get("scale") or [1, 1])[1]))
+    for p in (p for p in json.load(open(f, encoding="utf8")) if p.get("rule") != "everyday") if os.path.exists(f) else (): at.setdefault(p["type"], []).append(np.hypot(p["x"] - START[0], p["y"] - START[1]) / max(1., (p.get("scale") or [1, 1])[1]))
     for name, d in reg.items():
         fsrc = d.get("version") or inspect.getsource(sys.modules[d["fn"].__module__]); key = hashlib.md5((kv + fsrc + repr({k: v for k, v in d.items() if not callable(v)})).encode()).hexdigest(); p = os.path.join(BAKED, name + ".pkl"); lv = None
         if os.path.exists(p) and name not in only: k, lv = pickle.load(open(p, "rb")); lv = lv if k == key else None

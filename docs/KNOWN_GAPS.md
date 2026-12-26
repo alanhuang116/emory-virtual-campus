@@ -98,6 +98,8 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * **Ordinary buildings** (offices, clinics, parking decks, houses) that are not modelled one by one get walls, windows and doors from rules: number of floors, use, year and the colours seen from the air. Their main entrances are where the map, a photograph or the footpaths show them.
 * **Colours** come from photographs taken in different light, compared with each other.
 * **Small things** such as bins, parked cars, bicycles, signs without position data and people stand where such things usually stand. So do card readers, cameras, taps and vents on the walls that no photograph shows.
+  So do garden chairs and picnic tables on the lawns, most tables with parasols, tubs with plants, scooters, newspaper boxes, boards before cafés and two coffee carts, and what people have put down for a while: blankets, bags, laptops, cups, a game of bean bags.
+  A campus has such things on any day; which of them, how many and where is our choice (`tools/props/everyday.py`). What nobody leaves outside goes in when it rains or snows and at night.
 * **Ground, walks and streets.** Heights follow the lidar, the outlines of walks, lawns, beds and streets follow the map and the aerial photo. These parts are guesses:
   * paving that lies under dense tree crowns or under roofs, among them the pavement under the overhang of Clifton Tower; the surface of loading yards; the site on Haygood Road, drawn as bare clay;
   * the flights of stairs that stand under trees, and on many stairs and garden walls the facing, the coping and the rails; which walks lead from the side doors to the next pavement, where neither map nor photo shows one;
