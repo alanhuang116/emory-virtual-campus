@@ -47,6 +47,7 @@ export class Agent {
   hurry = false; held = false; /** Somebody with a role in the game: the stage decides what they do. */ part: Part | null = null; /** Reaction to something the player did: which, and seconds until it shows. */ react = ''; reactIn = 0; aside = 0; asideTo = 1; /** Stepping closer or back in a conversation. */ step = 0;
   /** Goes up whenever this body begins a new life, so that a thing knows whether it is still theirs. */ stay = 0; nook: Nook | null = null; /** Normal of the ground (x, z) they sit or lie on. */ tiltX = 0; tiltZ = 0;
   readonly face = new Face(); greet = false; umbrella = false; act = 5; bag = ''; layer = 0; lod = 3; dressed = false; /** Sits in a vehicle: in nobody's way. */ carried = false; /** Distance to the camera, corrected for zoom. */ far = 1e9;
+  /** The vehicle they look at before they cross a street. */ heed: { x: number; y: number; z: number } | null = null;
 }
 export class Group { /** Seconds for which they walk one behind the other because somebody has to pass. */ file = 0; members: Agent[] = []; x = 0; z = 0; speaker = 0; t = 0; life = 1e9; kind: Mode = 'walk' }
 /** One of them is talking to the visitor: the others stay. */
@@ -60,6 +61,8 @@ export class Sim {
   readonly agents: Agent[]; /** Those who are there, always in the same order; whoever comes joins at the next step, and somebody who has just left may still be in it. */ here: readonly Agent[] = []; private stale = true; graph: WalkGraph | null = null; world!: WorldQuery; seats: Seat[] = []; readonly taken = new Map<Seat, Agent>(); alive = 0; readonly clips: Record<Gender, Clips>; /** Who has just been put into the world. */ readonly newest: Agent[] = []; private head = new Int32Array(4096).fill(-1); private link: Int32Array; private seed = 20260; private probe = new THREE.Vector3();
   px = 0; py = 0; pz = 0; pvx = 0; pvz = 0; /** The player rides a bicycle, or passes fast enough to turn heads. */ riding = false; hustle = false; private frame = 0; time = 0; private outX = 0; private outZ = 0; private side = 0; private slowTo = 1; private sx = 0; private sz = 0; /** How much faster than usual people walk in this weather. */ private haste = 1; storm = false; private wet = false; /** Blankets, bags and books. */ things: Things | null = null; /** Those who are out in a wheelchair. */ wheels: Wheels | null = null; /** The steps of the stairs, and those whose feet are put on them. */ treads: Treads | null = null; climbs: Climbs | null = null; private flight: Ahead = { way: 0, steps: 0, deep: 0, grade: 0 }; /** Seconds per metre of distance after which a new step can be told from the old one. */ patience = 0.0015;
 
+  /** Knows the streets: how fast somebody may go who comes to a kerb or is on the road. Set by the game. */ kerb: { heed(a: Agent, want: number): number; street(x: number, z: number, more: number): boolean; toward(x: number, z: number): number } | null = null;
+
   constructor(anim: AnimSet, max: number, private hooks: SimHooks) {
     this.agents = Array.from({ length: max }, () => new Agent()); this.link = new Int32Array(max); const get = (g: Gender) => Object.fromEntries(CLIPS.map((n) => [n, anim.clip(g, n)])) as Clips; this.clips = { m: get('m'), f: get('f') }; for (const a of this.agents) { a.a = a.b = this.clips.m.idle; a.gait = this.clips.m.walk; }
   }
@@ -70,7 +73,7 @@ export class Sim {
 
   // ---- appearing and leaving ------------------------------------------------------------------------------------------------------------
   blank(a: Agent): void {
-    a.alive = true; a.speed = 0; a.group = null; a.seat = null; a.rising = false; a.mix = 1; a.queue = null; a.over = null; a.ow = 0; a.overOn = false; a.back = false; a.held = false; a.za = a.zb = 0; a.look = a.lookP = a.twist = a.wantLook = a.wantLookP = 0; a.dodge = 0; a.unseen = 0; a.goal = 0; a.pause = 0; a.brink = false; a.shuffle = 0; a.talking = 0; a.slow = 1; a.part = null; a.react = ''; a.aside = 0; a.step = 0; a.shade = 1; a.gone = false; a.lag = this.rnd() * 0.04; a.moved = true; a.tour = null; a.timed = false; a.slant = 0; a.chair = null; a.waits = false; a.late = false; a.hurry = a.carried = false; a.right = a.behind = 0; a.stay++; a.nook = null; a.tiltX = a.tiltZ = 0; a.tread = a.grade = a.wish = 0; a.ease = 1;
+    a.alive = true; a.speed = 0; a.group = null; a.seat = null; a.rising = false; a.mix = 1; a.queue = null; a.over = null; a.ow = 0; a.overOn = false; a.back = false; a.held = false; a.za = a.zb = 0; a.look = a.lookP = a.twist = a.wantLook = a.wantLookP = 0; a.dodge = 0; a.unseen = 0; a.goal = 0; a.pause = 0; a.brink = false; a.shuffle = 0; a.talking = 0; a.slow = 1; a.part = null; a.react = ''; a.aside = 0; a.step = 0; a.shade = 1; a.gone = false; a.lag = this.rnd() * 0.04; a.moved = true; a.tour = null; a.timed = false; a.slant = 0; a.chair = null; a.waits = false; a.late = false; a.hurry = a.carried = false; a.right = a.behind = 0; a.stay++; a.nook = null; a.tiltX = a.tiltZ = 0; a.tread = a.grade = a.wish = 0; a.ease = 1; a.heed = null;
     a.glanceWait = this.rnd() * 3; a.glance = 0; a.blinkT = this.rnd() * 4; a.mood = this.rnd(); a.act = 4 + this.rnd() * 10; a.lane = 0.55 + this.rnd() * 0.45; a.bag = ''; a.umbrella = this.rnd() < 0.5; this.alive++; this.stale = true; this.newest.push(a);
   }
   remove(a: Agent): void {
@@ -123,9 +126,9 @@ export class Sim {
   private join(g: Group | null, a: Agent, kind: Mode, x: number, z: number, life: number): Group { if (!g) { g = new Group(); g.kind = kind; g.x = x; g.z = z; g.life = life; g.t = this.rnd(); } g.members.push(a); a.group = g; return g; }
   /** People at a shuttle stop, in a loose row along the kerb, looking at the road. `heading`: towards it. */
   spawnWaiting(x: number, z: number, heading: number, n: number): number {
-    const yaw = Math.PI - (heading * Math.PI) / 180, fx = Math.sin(yaw), fz = Math.cos(yaw); let done = 0;
+    const yaw = (this.kerb?.toward(x, z) || 0) || Math.PI - (heading * Math.PI) / 180, fx = Math.sin(yaw), fz = Math.cos(yaw); let done = 0;
     for (let i = 0; i < n; i++) {
-      const o = (this.rnd() - 0.5) * 5.5, b = 0.5 + this.rnd() * 1.3, px = x - fz * o - fx * b, pz = z + fx * o - fz * b; if (!this.clear(px, pz, 0.45) || this.crowded(px, pz, 0.75)) continue; const a = this.free(); if (!a) break; this.blank(a); if (!this.hooks.dress(a, px, pz)) { this.remove(a); break; }
+      const o = (this.rnd() - 0.5) * 5.5, b = 0.5 + this.rnd() * 1.3, px = x - fz * o - fx * b, pz = z + fx * o - fz * b; if (this.kerb?.street(px, pz, 0.3) || !this.clear(px, pz, 0.45) || this.crowded(px, pz, 0.75)) continue; const a = this.free(); if (!a) break; this.blank(a); if (!this.hooks.dress(a, px, pz)) { this.remove(a); break; }
       a.runner = false; a.mode = 'stand'; a.waits = true; a.umbrella ||= this.wet; a.pace = 1.3; a.goal = 80 + this.rnd() * 260; this.put(a, px, pz); a.yaw = yaw + (this.rnd() - 0.5) * 1.1; const c = this.clips[a.gender], r = this.rnd(); this.snap(a, r < 0.5 ? c.text : r < 0.58 ? c.call : r < 0.75 ? c.folded : r < 0.88 ? c.wait : c.idle); done++;
     }
     return done;
@@ -170,7 +173,7 @@ export class Sim {
   private plots: { x: number; z: number; r: number; by: Leader | null }[] = [];
   /** A round place where somebody plays: nobody settles down there, and those who stand or sit there leave. r = 0 gives it back. `by`: they are close together there, so nobody walks through either. */
   keepFree(x: number, z: number, r: number, by: Leader | null = null): void { const l = this.plots, i = l.findIndex((p) => p.by === by && Math.hypot(p.x - x, p.z - z) < 1); if (i >= 0) l.splice(i, 1); if (r <= 0) return; l.push({ x, z, r, by }); for (const a of this.agents) if (a.alive && !a.held && (a.mode === 'stand' || a.mode === 'lawn') && this.kept(a.x, a.z, 0.5)) this.soon(a, 3); }
-  kept(x: number, z: number, more: number, shut = false): boolean { for (const p of this.plots) if ((!shut || p.by) && (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + more) ** 2) return true; return false; }
+  kept(x: number, z: number, more: number, shut = false): boolean { if (!shut && this.kerb?.street(x, z, more)) return true; for (const p of this.plots) if ((!shut || p.by) && (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + more) ** 2) return true; return false; }
   /** Whoever comes along such a place goes round it, on the side on which they are anyway: where to head for (`outX`, `outZ`) instead of tx, tz. */
   private skirt(a: Agent, tx: number, tz: number): void {
     this.outX = tx; this.outZ = tz; for (const p of this.plots) {
@@ -268,7 +271,7 @@ export class Sim {
         const n = g.start(a.edge, a.dir), fx = g.ux[a.edge] * a.dir, fz = g.uz[a.edge] * a.dir, end = g.ends[g.end(a.edge, a.dir)], leaves = end && want > 0 && a.unseen > 0.3; a.s = (a.x - g.nx[n]) * fx + (a.z - g.nz[n]) * fz; straight = !!leaves; if (a.s < g.len[a.edge] - 5 || a.s < (leaves ? g.len[a.edge] - 0.3 : this.bend(a, look))) break;
         if (leaves) { this.fade(a); return; } const nx = a.next; if (a.chair && Math.abs(nx) - 1 === a.edge) this.wheels!.back(a); a.edge = Math.abs(nx) - 1; a.dir = Math.sign(nx); a.next = this.onward(a.edge, a.dir, a);
       }
-      this.point(a, Math.max(0, a.s) + look, straight); tx = this.outX; tz = this.outZ;
+      this.point(a, Math.max(0, a.s) + look, straight); tx = this.outX; tz = this.outZ; if (this.kerb && a.dist < 200) want = this.kerb.heed(a, want);
     }
     if (this.plots.length && !a.chair) { this.skirt(a, tx, tz); tx = this.outX; tz = this.outZ; } this.steer(a, tx, tz, want, dt);
   }
@@ -392,6 +395,7 @@ export class Sim {
     if (a.part || a.tour) { const w = a.part ? a.part.watching() : a.tour!.watching(a); if (w) { const d = Math.max(0.5, Math.hypot(w.x - a.x, w.z - a.z)); look = clamp(to(w.x, w.z), -1.25, 1.25); pitch = clamp(Math.atan2(a.y + (a.mode === 'sit' ? 1.16 : a.mode === 'lawn' ? 0.78 : 1.6) * a.scale - w.y, d), -0.55, 0.6); fast = 6; } }
     const c = this.clips[a.gender], page = a.mode === 'lawn' && (a.b === c.read || a.b === c.crossread || a.b === c.crosstype) && a.talking <= 0 && Math.sin(a.act * 0.43 + a.mood * 40) < (a.group ? 0.45 : 0.86); let down = 0; if (page && !(a.part && a.part.watching())) { look = Math.sin(a.act * 1.3 + a.mood * 9) * 0.05; pitch = a.b === c.read ? 0.30 : 0.42; down = 0.26; fast = 3.2; }
     const p = this.prop(a); if (p === 'phone_text') { look = a.mode === 'walk' ? -0.12 : -0.05; pitch = a.b === this.clips[a.gender].text ? 0.06 : 0.46; }
+    if (a.heed && a.mode === 'walk') { const w = a.heed; look = clamp(to(w.x, w.z), -1.3, 1.3); pitch = clamp(Math.atan2(a.y + eyes - w.y, Math.max(1, Math.hypot(w.x - a.x, w.z - a.z))), -0.3, 0.3); fast = 6; }
     a.glanceWait -= dt; if (a.glance > 0) a.glance -= dt; else if (a.glanceWait <= 0 && pd < (this.hustle ? 9 : 5.5) && Math.abs(pr) < (this.hustle ? 1.9 : 1.35) && Math.abs(this.py - a.y) < 2) { if (this.rnd() < (p === 'phone_text' ? 0.25 : this.hustle ? 0.95 : 0.7)) a.glance = 0.7 + this.rnd() * 1.6; a.glanceWait = a.glance + 2.5 + this.rnd() * 7; }
     if (a.held || a.glance > 0) { look = clamp(pr, -1.2, 1.2); pitch = clamp(Math.atan2(a.y + eyes - (this.py + 1.62), Math.max(0.6, pd)), -0.5, 0.5); fast = a.held ? 10 : 7; if (a.mode === 'sit' || a.mode === 'lawn') pitch = clamp(Math.atan2(a.y + (a.mode === 'sit' ? 1.16 : 0.78) - (this.py + 1.62), Math.max(0.6, pd)), -0.6, 0.4); }
     const low = a.mode === 'sit' || a.mode === 'lawn' || a.chair !== null, aim = a.held ? pr : a.part && a.talking > 0 ? look : 0, most = a.chair ? 0.4 * a.chair.free : !low || a.b === c.prone || a.b === c.read ? 0 : a.b === c.crossread || a.b === c.crosstype ? 0.16 : 0.6, twist = clamp(aim * 0.42, -most, most); a.twist = damp(a.twist, twist, 3.2, dt); if (low) look = clamp((a.held ? pr : look) - a.twist, -1.2, 1.2);

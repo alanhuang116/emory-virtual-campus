@@ -36,9 +36,10 @@ const CELL = 32, MAXLOD = 4, /** Whatever stands closer than this (m) is drawn, 
 const BUDGET: Record<string, number> = { mini: 9000, low: 20000, medium: 52000, high: 90000, ultra: 170000 };
 
 /** Moving objects are drawn from their own matrix list; the traffic fills it every frame. */
-export interface Mover { type: number; slot: number; x: number; y: number; z: number; r: number; /** Its matrix is needed in this picture. */ drawn?: boolean }
-/** Matrix slots of row 0: the traffic counts up from 0, single objects count down from the end. */
-export const SLOTS = 512;
+export interface Mover { type: number; slot: number; x: number; y: number; z: number; r: number; /** Its matrix is needed in this picture. */ drawn?: boolean; /** The finest model only up to here (m), whatever the quality: a bus has thirty thousand faces. */ fine?: number }
+/** Matrix slots: the traffic counts up from 0, single objects count down from the end. They fill the first rows of the texture with the places. */
+export const SLOTS = 1024;
+const ROW = 8192, /** Rows of 2048 texels, four of them to a slot. */ TOP = (SLOTS * 16) / ROW;
 
 /** A library model as an ordinary scene object: put it anywhere in the scene and move it; it is drawn by the shared draws of PropField, with their materials and shadows. */
 export class PropNode extends THREE.Object3D {
@@ -49,7 +50,7 @@ export class PropNode extends THREE.Object3D {
 /** All placed props: picks what is near and in view, chooses levels of detail and feeds a handful of instanced draws. */
 export class PropField {
   readonly uniforms: PropUniforms; private lite = false; private dressed: { full: [THREE.Material, THREE.Material, THREE.Material] | null; lite: [THREE.Material, THREE.Material] | null } = { full: null, lite: null }; private fresh = false; readonly group = new THREE.Group(); movers: Mover[] = []; moverCount = 0; /** Triangles in the last main list. */ tris = 0;
-  /** 16 floats per mover slot: three matrix rows (world), then colour (linear rgb) and bits. Written every frame for everything in `movers`. */ dyn = new Float32Array(SLOTS * 16); private head = { start: 0, count: 0 }; private tail = { start: 0, count: 0 }; private live: PropNode[] = []; private freed: number[] = []; private liveNow = 0; private was = new Float32Array(16); /** The instance texture that the GPU already holds completely. */ private loaded: THREE.Texture | null = null;
+  /** 16 floats per mover slot: three matrix rows (world), then colour (linear rgb) and bits. Written every frame for everything in `movers`. */ dyn = new Float32Array(SLOTS * 16); /** What goes to the card: one part for each row, three.js sends no more than a row at once. */ private parts = Array.from({ length: TOP * 2 }, () => ({ start: 0, count: 0 })); private live: PropNode[] = []; private freed: number[] = []; private liveNow = 0; private was = new Float32Array(16); /** The instance texture that the GPU already holds completely. */ private loaded: THREE.Texture | null = null;
   private solid: PieceList; private thin: PieceList; private veh: PieceList; private lists: PieceList[]; private near: [PieceList, PieceList]; private far: PieceList; /** Shadows of what moves. */ private moves: PieceList; private only: [OnlyFor, OnlyFor] = [new OnlyFor(), new OnlyFor()]; /** Is there a third map, for what is far away? */ private wide = false;
   private n = 0; private px = new Float32Array(0); private py = new Float32Array(0); private pz = new Float32Array(0); private pr = new Float32Array(0); private ph = new Float32Array(0); private pc = new Float32Array(0); private pt = new Uint16Array(0); private off = new Uint8Array(0); /** 1 = on a high deck. */ private top = new Uint8Array(0); /** Place of item i of the last `set` in the sorted lists. */ private where = new Int32Array(0);
   private cells: { x: number; y: number; z: number; r: number; from: number; to: number }[] = []; /** Those from which something may be seen within the next steps. */ private round: PropField['cells'] = []; private roundAt = new THREE.Vector3(1e9, 0, 0);
@@ -87,12 +88,12 @@ export class PropField {
 
   set(items: Placed[]): void {
     const key = (p: Placed) => (Math.floor(p.x / CELL) + 512) * 1024 + (Math.floor(p.z / CELL) + 512), cull = (p: Placed) => Math.max(ALWAYS / FLOOR, this.lodDist[p.type * MAXLOD + this.lods[p.type] - 1]) * Math.max(1, p.sy ?? 1);
-    const s = items.map((p, i) => ({ p, i, k: key(p), c: cull(p) })).sort((a, b) => a.k - b.k || b.c - a.c), n = (this.n = s.length), rows = 1 + Math.max(1, Math.ceil((n * 2) / 2048)), u = new Uint32Array(2048 * rows * 4), f = new Float32Array(u.buffer); /* row 0 belongs to the movers */
+    const s = items.map((p, i) => ({ p, i, k: key(p), c: cull(p) })).sort((a, b) => a.k - b.k || b.c - a.c), n = (this.n = s.length), rows = TOP + Math.max(1, Math.ceil((n * 2) / 2048)), u = new Uint32Array(2048 * rows * 4), f = new Float32Array(u.buffer); /* the first rows belong to the movers */
     this.px = new Float32Array(n); this.py = new Float32Array(n); this.pz = new Float32Array(n); this.pr = new Float32Array(n); this.ph = new Float32Array(n); this.pc = new Float32Array(n); this.pt = new Uint16Array(n); this.off = new Uint8Array(n); this.top = new Uint8Array(n); this.where = new Int32Array(n); this.cells = []; let cell: PropField['cells'][number] | null = null, last = NaN;
     const sn = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 32767) & 65535, half = THREE.DataUtils.toHalfFloat;
     s.forEach(({ p, i: from, k, c }, i) => {
       this.where[from] = i;
-      const o = 8192 + i * 8, sx = p.sx ?? 1, sy = p.sy ?? 1, t = p.type, tl = p.tilt ?? [0, 0]; f[o] = p.x; f[o + 1] = p.y; f[o + 2] = p.z; f[o + 3] = (p.heading * Math.PI) / 180; u[o + 4] = sn(tl[0]) | (sn(tl[1]) << 16); u[o + 5] = half(p.round ? -sx : sx) | (half(sy) << 16); // the sign tells the shader which of the two serves for the depth
+      const o = TOP * ROW + i * 8, sx = p.sx ?? 1, sy = p.sy ?? 1, t = p.type, tl = p.tilt ?? [0, 0]; f[o] = p.x; f[o + 1] = p.y; f[o + 2] = p.z; f[o + 3] = (p.heading * Math.PI) / 180; u[o + 4] = sn(tl[0]) | (sn(tl[1]) << 16); u[o + 5] = half(p.round ? -sx : sx) | (half(sy) << 16); // the sign tells the shader which of the two serves for the depth
       const col = p.color ?? 0xffffff; u[o + 6] = ((col >> 16) & 255) | (((col >> 8) & 255) << 8) | ((col & 255) << 16) | ((p.bits ?? 0) << 24); u[o + 7] = (p.a ?? 0) | ((p.b ?? 0) << 8) | ((Math.imul(i + 1, 40503) & 65535) << 16);
       const r = this.radius[t] * Math.max(sx, sy); this.px[i] = p.x; this.py[i] = p.y + this.mid[t] * sy; this.pz[i] = p.z; this.pr[i] = r; this.ph[i] = this.high[t] * sy; this.pc[i] = c; this.pt[i] = t; this.top[i] = p.roof ? 1 : 0;
       if (k !== last || !cell) { cell = { x: (Math.floor(p.x / CELL) + 0.5) * CELL, y: p.y, z: (Math.floor(p.z / CELL) + 0.5) * CELL, r: 0, from: i, to: i }; this.cells.push(cell); last = k; } cell.to = i + 1; cell.r = Math.max(cell.r, Math.hypot(p.x - cell.x, this.py[i] - cell.y, p.z - cell.z) + r);
@@ -125,7 +126,7 @@ export class PropField {
       for (let k = 0; k < 16; k++) if (was[k] !== D[o + k]) { low = Math.min(low, n.slot); break; }
     }
     if (!t || (!this.fresh && !high && low === SLOTS)) return;
-    if (t === this.loaded) { const { head: h, tail: z } = this; h.count = high * 16; z.start = low * 16; z.count = (SLOTS - low) * 16; if (h.count) t.updateRanges.push(h); if (z.count) t.updateRanges.push(z); }
+    if (t === this.loaded) for (let i = 0; i < TOP * 2; i++) { const p = this.parts[i], row = i >> 1, a = Math.max(row * ROW, i & 1 ? low * 16 : 0), e = Math.min((row + 1) * ROW, i & 1 ? SLOTS * 16 : Math.min(low, high) * 16); if (e > a) { p.start = a; p.count = e - a; t.updateRanges.push(p); } }
     this.fresh = false; t.needsUpdate = true; r.initTexture(t);
   }
 
@@ -172,7 +173,7 @@ export class PropField {
     for (let i = 0; i < this.moverCount; i++) this.moverIn(this.movers[i]); for (const n of this.live) if (n.shown) this.moverIn(n.mover, Math.max(1, this.scale));
     for (let i = 0; i < 3; i++) L[i].commit(all ? 0 : this.stat[i]);
   }
-  private moverIn(m: Mover, k = this.scale): void { const l = this.level(m.type, Math.hypot(m.x - this.pos.x, m.y - this.pos.y, m.z - this.pos.z), k); m.drawn = l >= 0 && this.inside(m.x, m.y, m.z, m.r); if (m.drawn) this.add(m.type, l, (0x80000000 | m.slot) >>> 0); }
+  private moverIn(m: Mover, k = this.scale): void { const d = Math.hypot(m.x - this.pos.x, m.y - this.pos.y, m.z - this.pos.z); let l = this.level(m.type, d, k); if (!l && m.fine && d > m.fine) l = 1; m.drawn = l >= 0 && this.inside(m.x, m.y, m.z, m.r); if (m.drawn) this.add(m.type, l, (0x80000000 | m.slot) >>> 0); }
   private castOne(list: PieceList, t: number, lod: number, inst: number): void { const k = (t * MAXLOD + Math.min(lod, this.lods[t] - 1)) * 3; if (this.lodCount[k]) list.push(this.lodStart[k], this.lodCount[k], inst); if (this.lodCount[k + 2]) list.push(this.lodStart[k + 2], this.lodCount[k + 2], inst); }
   private castMover(m: Mover, at: THREE.Vector3, lod: number): void { const d = Math.hypot(m.x - at.x, m.z - at.z) - m.r, close = d < 14 ? 1 : 2; if (d < (this.lite ? 36 : 60) && this.castNear[m.type] >= close) { m.drawn = true; this.castOne(this.moves, m.type, lod + close, (0x80000000 | m.slot) >>> 0); } }
   /** Standing things whose outline, seen from the sun, falls into a square of this half width round x, y, z, and whose shadow reaches that far. The square is a little too large, so that the list serves while the visitor takes some steps; small devices also keep the map itself for a while. */

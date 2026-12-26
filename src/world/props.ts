@@ -8,7 +8,7 @@ import { loadLibrary, stack, type PropLibrary } from './props/library.ts';
 import { INST } from './props/material.ts';
 import { loadPlaces, type Places } from './props/places.ts';
 import { makeBicycle, makeDisc, makeShuttle, type CampusShuttle, type CityBicycle } from './props/rides.ts';
-import { Traffic, type Obstacle } from './props/traffic.ts';
+import { Traffic, type Obstacle, type OnFoot } from './props/traffic.ts';
 import { Wires } from './props/wires.ts';
 
 export interface PropSeat { x: number; y: number; z: number; heading: number; kind: string }
@@ -84,8 +84,8 @@ export class PropSystem implements GameSystem, PropSpots {
   }
 
   // ---- what others ask -------------------------------------------------------------------------------------------------------------
-  /** Somebody within r metres of x, z? The cars stop for them. */
-  setPedestrianQuery(fn: ((x: number, z: number, r: number) => boolean) | null): void { this.traffic.people = fn; }
+  /** Those who are about on foot. The cars stop for them, and they learn from `traffic.crossings` when they may cross. */
+  setPeople(f: OnFoot | null): void { this.traffic.meet(f); }
   /** Things on the street the traffic must wait for. The array is read live. */
   setObstacles(list: Obstacle[]): void { this.traffic.obstacles = list; }
 

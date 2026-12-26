@@ -70,12 +70,13 @@ export class WalkGraph {
     this.out = new Int8Array(E);
   }
   /**
-   * Finds the branches from which there is no way on but back: they end at a door, at a wall, or somewhere in the grass. Nobody turns into them, so nobody has to vanish or to turn on the spot at their end, and whoever is there comes out.
-   * To be called when all ways are known (after `stairs`).
+   * Finds the branches from which there is no way on but back: they end at a door, at a wall, somewhere in the grass, or in the middle of a street. Nobody turns into them, so nobody has to vanish or to turn on the spot at their end, and whoever is there comes out.
+   * To be called when all ways are known (after `stairs`), and again when more of them were shut.
    */
-  prune(): void {
-    const N = this.ends.length, E = this.count, left = new Int32Array(N), stack: number[] = [], on = (e: number): boolean => this.taste[e] > 0 && !this.out[e]; for (let e = 0; e < E; e++) if (on(e)) { left[this.a[e]]++; left[this.b[e]]++; } for (let n = 0; n < N; n++) if (left[n] === 1) stack.push(n);
-    while (stack.length) { const n = stack.pop()!; if (left[n] !== 1) continue; for (let i = this.first[n]; i < this.first[n + 1]; i++) { const e = this.adj[i]; if (!on(e)) continue; const back = this.a[e] === n ? 1 : -1, m = this.end(e, back); this.out[e] = back; this.load[e] *= BLIND; left[n] = 0; if (--left[m] === 1) stack.push(m); break; } }
+  private readonly gone: number[] = []; prune(): void {
+    const N = this.ends.length, E = this.count, left = new Int32Array(N), stack: number[] = [], gone = this.gone, on = (e: number): boolean => this.taste[e] > 0 && !this.out[e]; for (let e = 0; e < E; e++) if (on(e)) { left[this.a[e]]++; left[this.b[e]]++; } for (let n = 0; n < N; n++) if (left[n] === 1) stack.push(n);
+    while (stack.length) { const n = stack.pop()!; if (left[n] !== 1) continue; for (let i = this.first[n]; i < this.first[n + 1]; i++) { const e = this.adj[i]; if (!on(e)) continue; const back = this.a[e] === n ? 1 : -1, m = this.end(e, back); this.out[e] = back; this.load[e] *= BLIND; left[n] = 0; gone.push(e); if (--left[m] === 1) stack.push(m); break; } }
+    for (let i = gone.length - 1; i >= 0; i--) { const e = gone[i], n = this.start(e, this.out[e]); if (left[this.end(e, this.out[e])] > 0) left[n] = 1; else this.taste[e] = this.load[e] = 0; } // no way back either, but over a street: a piece of pavement on its own
   }
   cell(x: number, z: number): number { return cellOf(x, z); }
   private flat: Float32Array | null = null; /** Set by `lane`: metres right of the middle of a way, from … to. */ lo = 0; hi = 0;
@@ -130,7 +131,7 @@ export class WalkGraph {
    */
   route(x0: number, z0: number, x1: number, z1: number, reach = 90): Float32Array | null {
     const e0 = this.nearest(x0, z0, reach), e1 = this.nearest(x1, z1, reach); if (e0 < 0 || e1 < 0) return null; const on = (e: number, x: number, z: number): number => Math.max(0, Math.min(this.len[e], (x - this.nx[this.a[e]]) * this.ux[e] + (z - this.nz[this.a[e]]) * this.uz[e])), t0 = on(e0, x0, z0), t1 = on(e1, x1, z1);
-    const N = this.nx.length, F = (this.far ??= new Float32Array(N)), from = (this.via ??= new Int32Array(N)), heap: number[] = [], key: number[] = []; F.fill(1e9); from.fill(-1); const cost = (e: number): number => (this.road[e] ? 2.6 : this.steps[e] ? 1.35 : 1) * (this.taste[e] > 0 || this.door[e] ? 1 : 6), out: number[] = [x0, z0];
+    const N = this.nx.length, F = (this.far ??= new Float32Array(N)), from = (this.via ??= new Int32Array(N)), heap: number[] = [], key: number[] = []; F.fill(1e9); from.fill(-1); const cost = (e: number): number => (this.road[e] ? 2.6 : this.steps[e] ? 1.35 : 1) * (this.taste[e] > 0 || this.door[e] || this.road[e] ? 1 : 6), out: number[] = [x0, z0];
     if (e0 !== e1) {
       const push = (n: number, d: number, by: number): void => { if (d >= F[n]) return; F[n] = d; from[n] = by; const k = d + Math.hypot(this.nx[n] - x1, this.nz[n] - z1); let i = heap.length; heap.push(n); key.push(k); while (i > 0) { const u = (i - 1) >> 1; if (key[u] <= k) break; heap[i] = heap[u]; key[i] = key[u]; i = u; } heap[i] = n; key[i] = k; };
       const pop = (): number => { const top = heap[0], n = heap.pop()!, k = key.pop()!; if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && key[c + 1] < key[c]) c++; if (key[c] >= k) break; heap[i] = heap[c]; key[i] = key[c]; i = c; } heap[i] = n; key[i] = k; } return top; };

@@ -42,11 +42,16 @@ export class Town {
     this.eye = v.clone(); this.from = v.clone(); this.dir = v.clone(); const g = graph; for (const [key, l] of g.cells) { const x = (Math.floor(key / 4096) - 2048 + 0.5) * CELL, z = ((key % 4096) - 2048 + 0.5) * CELL; if (l.some((e) => !g.road[e])) this.cells.set(key, { key, x, z, load: 0, view: 1, grass: -1, seats: [], lit: [], stop: null, late: 0.18, raw: 0, want: 0, have: 0, plan: 0, open: false }); }
     const door = (x: number, z: number): void => { const key = g.cell(x, z), l = this.steps.get(key); if (l) l.push([x, z]); else this.steps.set(key, [[x, z]]); }, wall = (x: number, z: number): boolean => { for (let k = 0; k < 9; k++) if (sim.indoors(x + (k ? Math.cos(k * 0.785) * 1.6 : 0), z + (k ? Math.sin(k * 0.785) * 1.6 : 0))) return true; return false; };
     for (const d of life.doors) door(d[0], d[1]); for (let n = 0; n < g.ends.length; n++) if (g.ends[n] === 1 && wall(g.nx[n], g.nz[n])) door(g.nx[n], g.nz[n]);   // and where a way ends at a wall, for there would be one
-    for (let e = 0; e < g.count; e++) { if (g.road[e]) continue; const n = Math.max(1, Math.ceil(g.len[e] / 6)); for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * g.len[e], x = g.nx[g.a[e]] + g.ux[e] * s, z = g.nz[g.a[e]] + g.uz[e] * s, c = this.cells.get(g.cell(x, z)); if (c && !this.porch(x, z)) c.load += (g.load[e] * g.len[e]) / n; } }
+    this.weigh();
     for (const c of [...this.cells.values()]) if (c.load > 8) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = c.x + i * CELL, z = c.z + j * CELL, key = g.cell(x, z); if (!this.cells.has(key)) this.cells.set(key, { key, x, z, load: 0, view: 1, grass: -1, seats: [], lit: [], stop: null, late: 0, raw: 0, want: 0, have: 0, plan: 0, open: true }); }
     for (let e = 0; e < g.count; e++) this.under.push(this.cells.get(g.cell((g.nx[g.a[e]] + g.nx[g.b[e]]) / 2, (g.nz[g.a[e]] + g.nz[g.b[e]]) / 2)) ?? null);
     for (const s of life.stops) { const c = this.cells.get(g.cell(s[0], s[1])); if (c) c.stop = s; }
     for (const s of life.spots) { const l: Cell[] = []; for (const c of this.cells.values()) { const d = Math.hypot(c.x - s.x, c.z - s.z); if (d < s.r + 8) l.push(c); if (s.share[1] >= 0.1) c.late = Math.max(c.late, 1 - smooth(s.r, s.r * 2.2, d) * 0.82); } this.spotCells.push(l); }
+  }
+  /** How many people each cell likes to have, from the ways in it: again when some of them were shut. */
+  weigh(): void {
+    const g = this.graph; for (const c of this.cells.values()) c.load = 0;
+    for (let e = 0; e < g.count; e++) { if (g.road[e]) continue; const n = Math.max(1, Math.ceil(g.len[e] / 6)); for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * g.len[e], x = g.nx[g.a[e]] + g.ux[e] * s, z = g.nz[g.a[e]] + g.uz[e] * s, c = this.cells.get(g.cell(x, z)); if (c && !this.porch(x, z)) c.load += (g.load[e] * g.len[e]) / n; } }
   }
   addSeats(l: readonly Seat[]): void { const L = this.life.lamps ?? []; for (const s of l) { const c = this.cells.get(this.graph.cell(s.x, s.z)); if (!c) continue; c.seats.push(s); if (L.some((q) => (q[0] - s.x) ** 2 + (q[1] - s.z) ** 2 < 56)) { c.lit.push(s); this.sim.lit.add(s); } } }
   /** Is a door so near that somebody who appears here seems to come out of it? */
@@ -124,7 +129,7 @@ export class Town {
   private place(c: Cell, k: Doing, open: boolean, quick: boolean): number {
     const s = this.sim, g = this.graph, rnd = s.rnd, r = rush(this.ctx.env.hour), at = this.at, near = quick ? EAGER_NEAR : SIGHT; s.newest.length = 0; let n = 0, how: 0 | 1 | 2 = 0;
     const w = k === 'walk' && s.wheels?.due ? this.roll(c, open, quick) : null; if (w) { n = w.n; how = w.how; } else if (k === 'walk') {
-      if (!g.within(c.key, rnd, at, (x, z) => this.doorstep(x, z))) return 0; how = this.may(g.nx[g.a[at.e]] + g.ux[at.e] * at.s, g.nz[g.a[at.e]] + g.uz[at.e] * at.s, open, near); if (how) { const q = rnd(), dir = g.out[at.e] || (rnd() < 0.5 ? 1 : -1); n = s.spawnWalkers(at.e, q < 0.46 ? 1 : q < 0.78 ? 2 : q < 0.92 ? 3 : q < 0.98 ? 4 : 5, dir, dir > 0 ? at.s : g.len[at.e] - at.s, r > 0.5); }
+      if (!g.within(c.key, rnd, at, (x, z) => this.doorstep(x, z) || !!s.kerb?.street(x, z, 1.2))) return 0; how = this.may(g.nx[g.a[at.e]] + g.ux[at.e] * at.s, g.nz[g.a[at.e]] + g.uz[at.e] * at.s, open, near); if (how) { const q = rnd(), dir = g.out[at.e] || (rnd() < 0.5 ? 1 : -1); n = s.spawnWalkers(at.e, q < 0.46 ? 1 : q < 0.78 ? 2 : q < 0.92 ? 3 : q < 0.98 ? 4 : 5, dir, dir > 0 ? at.s : g.len[at.e] - at.s, r > 0.5); }
     } else if (k === 'stand') {
       if (c.stop && rnd() < 0.7) { how = this.may(c.stop[0], c.stop[1], open, near); if (how) n = s.spawnWaiting(c.stop[0], c.stop[1], c.stop[2], 1 + Math.floor(rnd() * 4)); }
       else { if (!g.within(c.key, rnd, at, this.porch)) return 0; how = this.may(g.nx[g.a[at.e]] + g.ux[at.e] * at.s, g.nz[g.a[at.e]] + g.uz[at.e] * at.s, open, near); if (how) { const q = rnd(); n = s.spawnStanding(at.e, q < 0.24 ? 1 : q < 0.56 ? 2 : q < 0.82 ? 3 : q < 0.95 ? 4 : 5, at.s); } }

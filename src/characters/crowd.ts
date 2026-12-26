@@ -178,6 +178,8 @@ export class CrowdSystem implements GameSystem, Stage {
   // ---- for the game ---------------------------------------------------------------------------------------------------------------------------
   /** Places to sit. Heading in degrees, like everywhere: 0 looks north. */
   addSeats(l: readonly Seat[]): void { this.sim?.addSeats(l); this.town?.addSeats(l); }
+  /** Some of the ways were shut: who goes where is thought over again. */
+  settle(): void { this.sim?.graph?.prune(); this.town?.weigh(); }
   /** A round place where somebody plays: nobody settles down there, and those who stand or sit there leave. r = 0 gives it back. */
   keepFree(x: number, z: number, r: number): void { this.sim?.keepFree(x, z, r); }
   seatTaken(s: Seat): boolean { return !!this.sim && this.sim.seatTaken(s, false); }

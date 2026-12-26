@@ -35,14 +35,14 @@ void propPull() {
 	vec3 n = vec3( vec2( float( v.w & 4095u ), float( ( v.w >> 12u ) & 4095u ) ) / 2047.5 - 1.0, 0.0 ); n.z = 1.0 - abs( n.x ) - abs( n.y ); { float t = max( - n.z, 0.0 ); n.x += n.x >= 0.0 ? - t : t; n.y += n.y >= 0.0 ? - t : t; }
 	prUv = ( prF & 514u ) != 0u ? vec2( float( v.z & 65535u ), float( v.z >> 16u ) ) / 65535.0 : vec2( ivec2( int( v.z << 16u ) >> 16, int( v.z ) >> 16 ) ) / 1024.0;
 	if ( ( aPiece.y & 0x80000000u ) != 0u ) {
-		int k = int( aPiece.y & 0xffffu ) * 4; vec4 a = uintBitsToFloat( texelFetch( uPropInst, ivec2( k, 0 ), 0 ) ), b = uintBitsToFloat( texelFetch( uPropInst, ivec2( k + 1, 0 ), 0 ) ), c = uintBitsToFloat( texelFetch( uPropInst, ivec2( k + 2, 0 ), 0 ) ), d = uintBitsToFloat( texelFetch( uPropInst, ivec2( k + 3, 0 ), 0 ) );
+		int k = int( aPiece.y & 0xffffu ) * 4; ivec2 at = ivec2( k & 2047, k >> 11 ); vec4 a = uintBitsToFloat( texelFetch( uPropInst, at, 0 ) ), b = uintBitsToFloat( texelFetch( uPropInst, at + ivec2( 1, 0 ), 0 ) ), c = uintBitsToFloat( texelFetch( uPropInst, at + ivec2( 2, 0 ), 0 ) ), d = uintBitsToFloat( texelFetch( uPropInst, at + ivec2( 3, 0 ), 0 ) );
 		prI = uint( d.w ); prTint = d.rgb; prSeed = 0.37;
 		#ifdef PROP_CLEAR
 			if ( ( prF & 16384u ) != 0u ) { float u = prUv.y / 12.5; p.y += 0.02 * u * ( ( 2.0 - u ) * float( int( prI << 16u ) >> 24 ) + ( u - 1.0 ) * float( int( prI << 8u ) >> 24 ) ); } // light on the road follows its rises and dips
 		#endif
 		vec4 q = vec4( p, 1.0 ); prP = vec3( dot( a, q ), dot( b, q ), dot( c, q ) ); prN = n * mat3( a.xyz, b.xyz, c.xyz );
 	} else {
-		int k = int( aPiece.y ) * 2; ivec2 at = ivec2( k & 2047, ( k >> 11 ) + 1 ); uvec4 a = texelFetch( uPropInst, at, 0 ), b = texelFetch( uPropInst, at + ivec2( 1, 0 ), 0 ); float h = uintBitsToFloat( a.w );
+		int k = int( aPiece.y ) * 2; ivec2 at = ivec2( k & 2047, ( k >> 11 ) + 2 ); uvec4 a = texelFetch( uPropInst, at, 0 ), b = texelFetch( uPropInst, at + ivec2( 1, 0 ), 0 ); float h = uintBitsToFloat( a.w );
 		vec3 sc = unpackHalf2x16( b.y ).xyy; sc.xz = sc.x < 0.0 ? - sc.xx : sc.xz; prTint = vec3( float( b.z & 255u ), float( ( b.z >> 8u ) & 255u ), float( ( b.z >> 16u ) & 255u ) ) / 255.0; prTint *= prTint; prI = b.z >> 24u; prSeed = float( b.w >> 16u ) / 65535.0; p *= sc; n /= sc;
 		#if ! defined( PROP_CLEAR ) && ! defined( PROP_SKIN )
 			if ( ( prF & 2u ) != 0u && ex >= 254u ) { vec4 r = texelFetch( uPropMat, ivec2( int( ex == 255u ? b.w & 255u : ( b.w >> 8u ) & 255u ), 3 ), 0 ); prUv = mix( r.xy, r.zw, prUv ); }
@@ -80,8 +80,8 @@ attribute uvec2 aPiece;
 vec3 propPlace() {
 	uint vi = ( aPiece.x & 63u ) * 64u + uint( gl_VertexID ); uvec4 v = texelFetch( uPropVert, ivec2( int( vi ), int( aPiece.x >> 6u ) ), 0 );
 	vec3 p = vec3( ivec3( int( v.x << 16u ) >> 16, int( v.x ) >> 16, int( v.y << 16u ) >> 16 ) ) * 0.001;
-	vec3 to; if ( ( aPiece.y & 0x80000000u ) != 0u ) { int k = int( aPiece.y & 0xffffu ) * 4; vec4 q = vec4( p, 1.0 ); to = vec3( dot( uintBitsToFloat( texelFetch( uPropInst, ivec2( k, 0 ), 0 ) ), q ), dot( uintBitsToFloat( texelFetch( uPropInst, ivec2( k + 1, 0 ), 0 ) ), q ), dot( uintBitsToFloat( texelFetch( uPropInst, ivec2( k + 2, 0 ), 0 ) ), q ) ); }
-	else { int k = int( aPiece.y ) * 2; ivec2 at = ivec2( k & 2047, ( k >> 11 ) + 1 ); uvec4 a = texelFetch( uPropInst, at, 0 ), b = texelFetch( uPropInst, at + ivec2( 1, 0 ), 0 ); float h = uintBitsToFloat( a.w ); uint i = b.z >> 24u; vec3 sc = unpackHalf2x16( b.y ).xyy; p *= vec3( abs( sc.x ), sc.y, sc.x < 0.0 ? - sc.x : sc.z );
+	vec3 to; if ( ( aPiece.y & 0x80000000u ) != 0u ) { int k = int( aPiece.y & 0xffffu ) * 4; ivec2 at = ivec2( k & 2047, k >> 11 ); vec4 q = vec4( p, 1.0 ); to = vec3( dot( uintBitsToFloat( texelFetch( uPropInst, at, 0 ) ), q ), dot( uintBitsToFloat( texelFetch( uPropInst, at + ivec2( 1, 0 ), 0 ) ), q ), dot( uintBitsToFloat( texelFetch( uPropInst, at + ivec2( 2, 0 ), 0 ) ), q ) ); }
+	else { int k = int( aPiece.y ) * 2; ivec2 at = ivec2( k & 2047, ( k >> 11 ) + 2 ); uvec4 a = texelFetch( uPropInst, at, 0 ), b = texelFetch( uPropInst, at + ivec2( 1, 0 ), 0 ); float h = uintBitsToFloat( a.w ); uint i = b.z >> 24u; vec3 sc = unpackHalf2x16( b.y ).xyy; p *= vec3( abs( sc.x ), sc.y, sc.x < 0.0 ? - sc.x : sc.z );
 	if ( ( i & 2u ) != 0u ) {
 		h = atan( uEmWind.x, - uEmWind.y ) - 1.5708;
 		if ( ( uint( texelFetch( uPropMat, ivec2( int( ( v.y >> 16u ) & 255u ), 1 ), 0 ).w ) & 8u ) != 0u ) { float prSeed = float( b.w >> 16u ) / 65535.0, prX = float( v.w >> 24u ) / 255.0, w = PROP_WIND; FLAG_HANG }
