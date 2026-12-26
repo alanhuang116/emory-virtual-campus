@@ -144,7 +144,7 @@ export class Game {
   async avatars(): Promise<AvatarOption[]> { return (await this.library?.list()) ?? []; }
   async setAvatar(id: string): Promise<void> { if (!this.library || id === this.avatar) return; this.avatar = id; try { const a = await this.library.create(id, this.engine.ctx.env); if (this.avatar === id) { this.campus.player.setAvatar(a); this.engine.ctx.player.avatar = id; this.clothe(); } } catch (e) { console.error('avatar', e); } }
   /** The visitor's figure wears what suits the weather: a warm coat in winter and in snow, a rain jacket in the rain. */
-  private clothe(): void { const l = this.library, a = this.campus.player.figure as (AvatarLike & { redress?(info: unknown): Promise<void> }) | null; if (l?.today && a?.redress && this.engine.ctx.player.avatar === this.avatar) void a.redress(l.today(this.avatar, this.engine.ctx.env)); }
+  private clothe(): void { const l = this.library, a = this.campus.player.figure as (AvatarLike & { info?: { id: string }; redress?(info: unknown): Promise<void> }) | null; if (l?.today && a?.redress && a.info?.id === this.avatar /* not a figure that somebody else has given him */) void a.redress(l.today(this.avatar, this.engine.ctx.env)); }
   interactable(): Interactable | null { return this.campus.interact.interactable(); }
   private talk(id: number): void { this.crowd?.startTalk(id); }
   say: ((who: Text | string, line: Text | string) => void) | null = null;

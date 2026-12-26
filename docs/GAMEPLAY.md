@@ -86,7 +86,7 @@ door belong only to the route of the visitor, and ways that end at a wall are no
 * *When it changes.* As evening comes or rain begins, people change where nobody looks. When the visitor chooses another season, those in the picture fade over to other clothes within some seconds, while the trees change as well; whoever finds nothing to wear yet stays away until it is there. The passengers and drivers of shuttles and cars do the same.
 * *The visitor's own figure* puts on a coat in winter and in snow and a rain jacket in the rain (all but one of the 27 to choose from), and takes them off again.
 * *Who is there.* Nobody meets the same face twice within 26 m, whatever it wears; where people play or practise together 14 m will do, in other clothes.
-* *What it costs.* Only what the weather asks for is downloaded: about 50 KB for a person far away, another 180 for one who comes near.
+* *What it costs.* Only what the weather asks for is downloaded: about 50 KB for a person far away, another 170 for one who comes near.
 
 **What they do together** (`src/characters/doings.ts`, `pastimes.ts`). Two throw a football and friends look on. Some stand in a ring and kick a ball from one to the next; whoever stands with them for a while gets it too, and whoever runs into it sends it off. Yoga on mats in the morning, a fitness class
 on the soccer field, dancers who rehearse beside a loudspeaker, couples who dance salsa, a class that sits on the grass around a teacher with a flip chart, student groups at their tables before the Student Center where passers-by stop for a while, friends who take a picture of each other.
