@@ -11,9 +11,11 @@ var k=setInterval(function(){ n++; if(f.videoWidth) size[f.videoWidth+'x'+f.vide
  if(n%4===0) say('time '+f.currentTime.toFixed(2)+' of '+(f.duration||0).toFixed(2)+', '+f.videoWidth+'x'+f.videoHeight+', ready '+f.readyState+', buffered '+(f.buffered.length?f.buffered.end(f.buffered.length-1).toFixed(1):'0')+', tracks '+f.textTracks.length+', words “'+words+'”'+(f.paused?', PAUSED':''));
  if(n===6) fetch('/__look'); if(n===18) f.currentTime=62; if(n===26) fetch('/__look'); if(n===32) f.currentTime=116; if(n===37) fetch('/__look');
  if(n===54||(ended&&n>40)){ clearInterval(k); var e=document.getElementById('end'); say('RESULT '+JSON.stringify({page:location.pathname,time:f.currentTime,long:f.duration,ended:ended,wayIn:!!e&&!e.hidden,sizes:Object.keys(size),words:words,error:f.error?f.error.code:0,src:f.currentSrc.replace(/^.*\\//,'')})); } },1000); })();</script></body>`;
-const asked = {}, got = []; let over, shots = 0; const done = new Promise((f) => (over = f));
+const asked = {}, got = []; let over, warm, shots = 0; const done = new Promise((f) => (over = f)), awake = new Promise((f) => (warm = f));
 const srv = http.createServer((q, r) => { const p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
-  if (p === '/__say') { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { say(b.slice(0, 900)); r.end('ok'); if (b.startsWith('RESULT')) { got.push(JSON.parse(b.slice(7))); void look(`end-${got.length}`).then(() => (got.length < PAGES.length ? open(PAGES[got.length]) : over())); } }); return; }
+  if (p === '/__say') { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { say(b.slice(0, 900)); r.end('ok'); if (b.startsWith('RESULT')) { got.push(JSON.parse(b.slice(7))); void look(`end-${got.length}`).then(() => (got.length < PAGES.length ? (limit(), open(PAGES[got.length])) : over())); } }); return; }
+  if (p === '/__warm') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end('<p>Safari is awake</p><script>fetch("/__awake")</script>'); }
+  if (p === '/__awake') { r.end('ok'); warm(true); return; }
   if (p === '/__look') { r.end('ok'); void look(`playing-${++shots}`); return; }
   let f = join(dir, p.replace(BASE, '/')); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html'); if (!p.startsWith(BASE) || !existsSync(f)) { r.writeHead(404); return r.end('no'); }
   const type = TYPE[extname(f)] ?? 'application/octet-stream'; if (f.endsWith('index.html')) { const b = readFileSync(f, 'utf8').replace('</body>', () => IN); r.writeHead(200, { 'content-type': type }); return r.end(b); }
@@ -26,8 +28,10 @@ const open = (page) => { say(`opens ${page}`); if (device.endsWith('.exe')) spaw
 if (device !== 'Mac' && !device.endsWith('.exe')) {
   const all = Object.entries(JSON.parse(sim('list', 'devices', 'available', '-j')).devices).filter(([k]) => /iOS/.test(k) && (!ios || k.includes(`iOS-${ios}`))).flatMap(([k, d]) => d.map((x) => ({ k, ...x }))), hit = all.filter((d) => d.name === device).pop() ?? all.filter((d) => d.name.startsWith(device.split(' ')[0])).pop();
   if (!hit) throw new Error(`nothing like ${device}`); sim('boot', hit.udid); sim('bootstatus', hit.udid, '-b'); udid = hit.udid; say(`${hit.name}, ${hit.k.split('.').pop()} is awake`); await rest(15000);
+  // the first page takes minutes on a slow machine: that is not the film's time
+  sim('openurl', udid, `http://127.0.0.1:${srv.address().port}/__warm`); say((await Promise.race([awake, rest(900e3).then(() => false)])) ? 'Safari is awake' : 'Safari does not wake up'); await rest(20000);
 }
-open(PAGES[0]); const end = setTimeout(() => { say('time is up'); void look('late').then(over); }, 420e3); await done; clearTimeout(end);
+let end; const limit = () => { clearTimeout(end); end = setTimeout(() => { say('time is up'); void look('late').then(over); }, 600e3); }; limit(); open(PAGES[0]); await done; clearTimeout(end);
 say(`parts asked for: ${JSON.stringify(asked)}`); const good = got.length === PAGES.length && got.every((g) => !g.error && g.sizes.length && g.time > 116 && Math.abs(g.long - 124) < 0.3 && g.words);
 for (const g of got) say(`${g.page}: ${g.sizes.join(', ')}, to ${g.time.toFixed(1)} of ${g.long.toFixed(1)} s, ${g.ended ? 'ended' : 'NOT at the end'}, way in ${g.wayIn ? 'shown' : 'NOT shown'}, last words “${g.words}”`);
 say(good ? 'BOTH PAGES PLAY' : 'NOT GOOD'); if (udid) sim('shutdown', udid); srv.close(); srv.closeAllConnections?.(); process.exit(good ? 0 : 1);

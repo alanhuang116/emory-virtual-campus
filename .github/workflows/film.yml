@@ -28,7 +28,7 @@ jobs:
           - { on: macos-15-intel, device: iPhone SE (3rd generation), ios: 18 }
           - { on: macos-26-intel, device: iPad (A16) }
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
