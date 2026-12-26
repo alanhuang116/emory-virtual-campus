@@ -29,7 +29,7 @@ export interface Car {
   spin: number; steer: number; /** Seconds that an unseen car has not been moved yet. */ late: number; x: number; y: number; z: number; fx: number; fz: number; r: number; g: number; b: number; metal: number; pitch: number; on: boolean; wait: number; /** Of a shuttle's doors, 0 … 1. */ open: number; /** So many people sit in it who are really there: it has its exact place in every picture. */ crew: number; /** Goes up whenever it begins a new life somewhere else. */ stay: number; /** Metres to the visitor. */ far: number;
 }
 /** The shuttles on the streets are the one that can be boarded: leaves of the doors [hinge x, z, front leaf 1 or rear leaf -1, width], the steering wheel and how far it leans (props/rides.ts). */
-const LEAVES = [[1.262, -4.85, 1, 1], [1.262, -3.85, -1, 1], [1.268, -0.65, 1, 1.16], [1.268, 0.51, -1, 1.16]], STEP = 0.376, HELM = [-0.66, 1.1, -4.615], LEAN = 0.44;
+const LEAVES = [[1.262, -4.85, 1, 1], [1.262, -3.85, -1, 1], [1.268, -0.65, 1, 1.16], [1.268, 0.51, -1, 1.16]], STEP = 0.376, HELM = [-0.66, 1.1, -4.585], LEAN = 0.44;
 
 const PAINT: [number, number, number][] = [[0.60, 0.61, 0.60], [0.60, 0.61, 0.60], [0.012, 0.013, 0.015], [0.012, 0.013, 0.015], [0.10, 0.105, 0.11], [0.10, 0.105, 0.11], [0.33, 0.34, 0.35], [0.33, 0.34, 0.35], [0.018, 0.045, 0.13], [0.22, 0.012, 0.014], [0.03, 0.055, 0.06], [0.17, 0.155, 0.13]];
 const COUNT: Record<QualityTier, number> = { mini: 5, low: 13, medium: 26, high: 44, ultra: 66 }, REACH: Record<QualityTier, number> = { mini: 120, low: 240, medium: 320, high: 400, ultra: 460 };
@@ -44,7 +44,7 @@ const ACC = 1.5, BRK = 2.3, HARD = 8;
 export class Traffic {
   readonly lanes: Lane[] = []; private cars: Car[] = []; private kinds: Kind[] = []; private bus: Kind | null = null; private total: number[] = []; private sum = 0; private want = 0; private reach = 320; private rnd = mulberry(7919); private hit = { x: 0, y: 0, z: 0, i: 0 };
   /** Set by the game; without it only the player is seen. */ private foot: OnFoot | null = null; /** Where people cross. */ readonly crossings: Crossings; private folk = new Float32Array(4 * 48); private folkN = 0; /** Metres at the beginning of a lane that stay free, because people cross there; and where one waits at its end, before the stripes. */ private keep = new Float32Array(0); private line = new Float32Array(0);
-  /** Other moving things on the street, e.g. the shuttle the player rides in. */ obstacles: Obstacle[] = []; enabled = true; private fine = 8; private leaf = [-1, -1]; private helm = -1;
+  /** Other moving things on the street, e.g. the shuttle the player rides in. */ obstacles: Obstacle[] = []; enabled = true; private fine = 8; private leaf = [-1, -1]; private helm = -1; /** The seats of a shuttle: x, top of the cushion, z, heading. */ readonly cushions: readonly (readonly [number, number, number, number])[];
   private planes = new THREE.Frustum(); private m = new THREE.Matrix4(); private ball = new THREE.Sphere(); private hourSeen = -1;
 
   constructor(private ctx: GameContext, private field: PropField, lib: PropLibrary, p: Places, private height: (x: number, z: number) => number) {
@@ -65,7 +65,7 @@ export class Traffic {
     for (const l of this.lanes) { this.sum += l.kind || l.len < 25 ? 0 : l.len * WEIGHT[l.rank]; this.total.push(this.sum); }
     const share: Record<string, number> = { sedan: 0.3, csuv: 0.37, ev: 0.17, pickup: 0.16, bus: 0 };
     for (const [name, q] of Object.entries(share)) { const plain = lib.index.get(`${name}:body`), body = name === 'bus' ? lib.index.get('shuttle') ?? plain : plain, wheel = lib.index.get(`${name}:wheel`); if (plain === undefined || body === undefined || wheel === undefined) continue; const t = lib.types[plain], [zf, zr, half, r] = t.axles!, L = t.box![2], k: Kind = { name, body, wheel, zf, zr, half, r, len: L, nose: L / 2 + zf, share: q, reach: Math.hypot(L / 2, t.box![1]) }; if (name === 'bus') this.bus = k; else this.kinds.push(k); if (body !== plain) { this.leaf = [lib.index.get('shuttle_door') ?? -1, lib.index.get('shuttle_doorb') ?? -1]; this.helm = lib.index.get('shuttle_helm') ?? -1; } }
-    this.crossings = new Crossings(this.lanes, (g) => this.cycle(g)); this.meet(null);
+    this.cushions = (this.bus && lib.types[this.bus.body].eyes) ?? []; this.crossings = new Crossings(this.lanes, (g) => this.cycle(g)); this.meet(null);
   }
   /** The people are there: whom to brake for, and which footways lead over the streets. */
   meet(f: OnFoot | null): void {
@@ -83,7 +83,8 @@ export class Traffic {
   get list(): readonly Car[] { return this.cars; }
   /** How busy the streets are now, 0 … 1. */
   get busy(): number { return BUSY[Math.floor(this.ctx.env.hour) % 24]; }
-  /** A point of a vehicle's own frame (−Z ahead, +X to the right) in the world, as it was drawn last. */
+  /** Where everything was drawn last: three rows of four numbers and one of colours from `slot · 16` on. In a vehicle's own frame −Z is ahead and +X to the right. */
+  get drawn(): Float32Array { return this.field.dyn; }
   point(c: Car, x: number, y: number, z: number, out: { x: number; y: number; z: number }): void { const D = this.field.dyn, o = c.slot * 16; out.x = D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3]; out.y = D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7]; out.z = D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]; }
 
   /** Seconds since the lights of a group turned green, 0 … 60: the same clock as `propSignal` in material.ts. */

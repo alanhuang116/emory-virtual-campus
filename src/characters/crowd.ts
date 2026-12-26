@@ -12,7 +12,7 @@ import { Outlines, type MapFile } from './outlines.ts';
 import { pastimes } from './pastimes.ts';
 import { nextGrain } from './people.ts';
 import { FACE_OFFSET, Poses, ROW_FLOATS } from './poses.ts';
-import { Part, yawOf, type PartHost } from './stage.ts';
+import { Part, yawOf, type Helm, type PartHost, type Ride } from './stage.ts';
 import { Things } from './things.ts';
 import { Tour } from './tour.ts';
 import { busy, Town, type LifeFile } from './town.ts';
@@ -26,8 +26,8 @@ const TIER: Record<QualityTier, Tier> = {
   mini: { rich: false, lod: [0, 4.5, 14], full: 0, late: 2, wheels: 0, stairs: [1, 9], cast: 18, near: 4, first: [5, 0] }, low: { rich: false, lod: [0, 7, 20], full: 0, late: 1.5, wheels: 1, stairs: [2, 14], cast: 40, near: 6, first: [10, 0] }, medium: { rich: true, lod: [4.4, 13, 36], full: 3, late: 1, wheels: 1, stairs: [2, 18], cast: 64, near: 6, first: [17, 4] },
   high: { rich: true, lod: [8, 24, 62], full: 8, late: 1, wheels: 2, stairs: [4, 26], cast: 72, near: 8, first: [17, 4] }, ultra: { rich: true, lod: [13, 36, 95], full: 8, late: 1, wheels: 2, stairs: [6, 34], cast: 72, near: 8, first: [18, 5] },
 };
-/** Rows: the largest crowd, and those who come on top of it: people with a part, a tour, and all who play, dance or learn together (BESIDES). */
-const MAX = 620, BESIDES = 166;
+/** Rows: the largest crowd, and those who come on top of it: people with a part, a tour, all who play, dance or learn together, and all who sit in vehicles (BESIDES). */
+const MAX = 692, BESIDES = 238;
 /** So many bodies may wear one face, as long as they are far apart. */
 const TWINS = 9;
 /** Seconds in which everybody changes for another season. */
@@ -38,8 +38,10 @@ export interface NearPerson { id: number; distance: number; x: number; z: number
 
 export { busy };
 
+/** What is asked of somebody on a seat of a vehicle: `staff`: nobody who studies; `look`: a uniform; `most`: no bigger than this; `legs`: there is room to stretch them. */
+interface Fare { staff?: boolean; look?: Outfit; most?: number; legs?: boolean }
 /** Makes a model of the props that can be moved, and takes it back. */
-export interface ThingMaker { thing(type: string, colour?: number): THREE.Object3D; release(o: THREE.Object3D): void }
+export interface ThingMaker { thing(type: string, colour?: number): THREE.Object3D; release(o: THREE.Object3D): void; /** What lies about on the lawns: x, z and how far it reaches. */ about?(): readonly (readonly [number, number, number])[] }
 
 /** The people of campus: passers-by who live on their own, and actors who do as the game asks. */
 export class CrowdSystem implements GameSystem, Stage {
@@ -56,7 +58,7 @@ export class CrowdSystem implements GameSystem, Stage {
     this.poses = new Poses(renderer, lib.anim, MAX); const s = (this.sim = new Sim(lib.anim, MAX, { visible: (x, y, z, r) => this.inView(x, y, z, r), dress: (a, x, z, as, gender) => this.dressUp(a, x, z, null, as, gender), vanish: (a) => this.release(a) })); s.agents.forEach((a, i) => { a.row = i; }); s.world = ctx.world; s.treads = lib.treads; s.climbs = new Climbs(lib.anim, lib.ground, ctx.world); [s.climbs.most, s.climbs.reach] = T.stairs; this.things = s.things = new Things(this.poses, () => this.ctx.world); s.wheels = new Wheels(s); s.wheels.fit = (a, c) => { this.poses.fit(c, a.gender, a.scale); }; const plans = new Outlines(map); s.indoors = (x, z) => plans.inside(x, z, 0.8);
     this.host = { sim: s, anim: lib.anim, route: (x0, z0, x1, z1) => this.route(x0, z0, x1, z1), handOf: (a, side, out) => { this.now(a); return this.poses.hand(a.row, a.gender, side, out); }, headOf: (a, out) => { this.now(a); return this.poses.eyes(a.row, a.gender, out); }, letGo: (p) => this.letGo(p) };
     if (nav) { const g = (s.graph = new WalkGraph(nav, life.quiet, life.doors, life.links)); g.floors(life.floors); g.level(life.wheels); g.stairs(life.stairs); g.prune(); this.town = new Town(s, g, life, ctx, { hidden: (x, y, z) => this.hidden(x, y, z), inView: (x, y, z, r) => this.inView(x, y, z, r), release: (a) => this.release(a) }, this.v); const t = this.town; if (life.tour.length > 1) this.tour = new Tour({ sim: s, world: () => this.ctx.world, route: (x0, z0, x1, z1) => this.route(x0, z0, x1, z1), may: (x, z) => t.may(x, z, t.fresh || (this.chosen && this.turning)), guide: (x, z, heading) => this.guide(x, z, heading), release: (a) => this.release(a) }, life.tour);
-      const D: DoingsHost = { sim: s, anim: lib.anim, scene: ctx.scene, world: () => this.ctx.world, may: (x, z, open) => t.may(x, z, open || t.fresh), release: (a) => this.release(a), load: async (f) => lib.anim.add(await AnimSet.late(assets, `characters/doings/${f}.bin.gz`)), need: (as, n) => this.need(as, n), thing: (type, colour) => { try { return this.props?.thing(type, colour) ?? null; } catch { return null; } }, drop: (o) => this.props?.release(o), press: (l) => this.things.lay(l), sound: (how, at, power) => ctx.events.emit('ball:hit', { how, position: at, power: Math.min(1, power) }) }, d = (this.doings = new Doings(D, pastimes(D))); ctx.events.on('ui:mode', (e) => { d.covered = this.covered = e.mode !== 'play' && e.mode !== 'photo'; }); }
+      const D: DoingsHost = { sim: s, anim: lib.anim, scene: ctx.scene, world: () => this.ctx.world, may: (x, z, open) => t.may(x, z, open || t.fresh), release: (a) => this.release(a), load: async (f) => lib.anim.add(await AnimSet.late(assets, `characters/doings/${f}.bin.gz`)), need: (as, n) => this.need(as, n), thing: (type, colour) => { try { return this.props?.thing(type, colour) ?? null; } catch { return null; } }, drop: (o) => this.props?.release(o), press: (l) => this.things.lay(l), sound: (how, at, power) => ctx.events.emit('ball:hit', { how, position: at, power: Math.min(1, power) }), hand: (a, out) => { this.now(a); return this.poses.hand(a.row, a.gender, 'right', out); } }, d = (this.doings = new Doings(D, pastimes(D))); ctx.events.on('ui:mode', (e) => { d.covered = this.covered = e.mode !== 'play' && e.mode !== 'photo'; }); }
     const has = await kept(assets), here = (p: PersonInfo): boolean => has(`characters/p/${p.id}.far.bin.gz`), off = navigator.onLine === false; for (const p of lib.people) this.dice.set(p, Math.random() * 0.8 + (here(p) ? (off ? 9 : 0.5) : 0)); this.air = weather(ctx.env); const order = this.order(T);
     this.wardrobe = this.outfit(new Wardrobe(ctx, lib, s, this.poses, T, order), order); await this.wardrobe.open(0, off ? order.filter(here).length || 1 : undefined); this.arrived();
     ctx.events.on('player:teleport', () => { this.town?.renew(); }); this.ready = true;
@@ -107,13 +109,13 @@ export class CrowdSystem implements GameSystem, Stage {
   private turn(): void {
     const ready = !this.few && (this.able >= this.wardrobe.least * 0.6 || this.clock > this.sudden + 3); if (ready && !this.renewed) { this.renewed = true; if (this.chosen) { this.doings?.renew(); this.tour?.renew(); } }
     for (const a of this.sim.agents) {
-      if (!a.alive || a.part || a.held || a.gone) continue; if (!a.dressed) { if (this.become(a, null) && a.unseen <= 0) a.shade = 0; continue; } const m = this.members[a.who], bare = this.air.wet && this.chosen && !m.info.rain && !a.umbrella && !a.chair && this.tired[a.row] < this.sudden; if (this.fits(m.info, this.task(a)) > 0 && !bare) continue;
-      if (a.unseen <= 0.1) { if (ready && this.chosen) this.dissolve(a); } else if (!(ready && this.become(a, m)) && !a.chair && !a.tour) { m.count--; a.dressed = false; }
+      const ride = this.fares.get(a); if (!a.alive || (a.part && !ride) || a.held || a.gone) continue; if (!a.dressed) { if (this.become(a, null) && a.unseen <= 0) a.shade = 0; continue; } const m = this.members[a.who], bare = this.air.wet && this.chosen && !m.info.rain && !a.umbrella && !a.chair && !ride && this.tired[a.row] < this.sudden; if (this.fits(m.info, this.task(a)) > 0 && !bare) continue;
+      if (a.unseen <= 0.1) { if (ready && this.chosen) this.dissolve(a); } else if (ride) { if (ready) this.reseat(a, ride); } else if (!(ready && this.become(a, m)) && !a.chair && !a.tour) { m.count--; a.dressed = false; }
     }
   }
   /** Every frame: they fade away in a third of a second; then somebody else is there, or they in other clothes, and comes into sight (the simulation sees to that). */
-  private fade(dt: number): void { for (const a of this.fading) { if (!a.alive || !a.dressed || a.gone || a.held || (a.part && !this.roles.has(a))) { this.fading.delete(a); continue; } a.shade = a.unseen > 0.1 ? 0 : a.shade - 4.1 * dt; if (a.shade > 0) continue; a.shade = 0; this.fading.delete(a); this.swap(a); } }
-  private swap(a: Agent): void { const r = this.roles.get(a); let ok = true; if (r) this.costume(a, r.spec, r.info, r.look); else ok = this.become(a, this.members[a.who]); this.tired[a.row] = this.clock + (ok ? 5 : this.turning ? 1.5 : 20); }
+  private fade(dt: number): void { for (const a of this.fading) { if (!a.alive || !a.dressed || a.gone || a.held || (a.part && !this.roles.has(a) && !this.fares.has(a))) { this.fading.delete(a); continue; } a.shade = a.unseen > 0.1 ? 0 : a.shade - 4.1 * dt; if (a.shade > 0) continue; a.shade = 0; this.fading.delete(a); this.swap(a); } }
+  private swap(a: Agent): void { const r = this.roles.get(a), ride = this.fares.get(a); let ok = true; if (r) this.costume(a, r.spec, r.info, r.look); else if (ride) ok = this.reseat(a, ride); else ok = this.become(a, this.members[a.who]); this.tired[a.row] = this.clock + (ok ? 5 : this.turning ? 1.5 : 20); }
 
   // ---- who is it, and what do they wear -----------------------------------------------------------------------------------------------------
   /** What each of them was dressed as, and in which of the outfits of that person. */ private as: (Wear | undefined)[] = []; /** For what they have to be dressed as long as they do it. */ private task(a: Agent): Wear | undefined { return a.tour || a.runner ? this.as[a.row] : undefined; } private suit = new Uint8Array(MAX);
@@ -154,7 +156,7 @@ export class CrowdSystem implements GameSystem, Stage {
   }
   private counted = new Set<number>(); private chances: [PersonInfo, number][] | null = null; private get byChance(): [PersonInfo, number][] { return (this.chances ??= [...this.dice].sort((a, b) => b[1] - a[1])); }
   /** The things of the campus: whoever does something out of doors puts down what belongs to it. */
-  connect(p: ThingMaker): void { this.props = p; }
+  connect(p: ThingMaker): void { this.props = p; for (const [x, z, r] of p.about?.() ?? []) this.sim?.keepFree(x, z, r); }
   private release(a: Agent): void { if (a.part) return; if (a.dressed) { this.members[a.who].count--; a.dressed = false; } this.sim.remove(a); this.heldFor.delete(a.row); }
 
   // ---- how many, and where --------------------------------------------------------------------------------------------------------------------
@@ -176,7 +178,7 @@ export class CrowdSystem implements GameSystem, Stage {
     const L = this.sim.present(); if (!L.length) return;
     const free = (a: Agent): number => (a.held || a.part || a.tour || a.gone || a.runner || a.chair ? -1 : a.unseen > 0.3 ? 1000 : a.far > 48 ? a.far : -1), p = this.ctx.player, own = this.library.info(p.avatar).face, who = (a: Agent): boolean => this.members[a.who].info.face === own && (p.position.x - a.x) ** 2 + (p.position.z - a.z) ** 2 < 55 * 55;
     for (let n = Math.ceil(L.length / 30); n > 0; n--) {   // once round in three seconds
-      const a = L[(this.twin = (this.twin + 1) % L.length)]; if (!a.alive || a.part) continue; if (!a.dressed) { if (this.become(a, null)) { if (a.unseen <= 0) a.shade = 0; } else if (a.unseen > 1) this.release(a); continue; } const m = this.members[a.who], f = m.info.face;
+      const a = L[(this.twin = (this.twin + 1) % L.length)], ride = this.fares.get(a); if (ride && a.alive && a.dressed && !a.gone && !(this.fits(this.members[a.who].info) > 0)) { if (a.unseen > 0.3) this.reseat(a, ride); else if (a.far > 90) this.dissolve(a); } if (!a.alive || a.part) continue; if (!a.dressed) { if (this.become(a, null)) { if (a.unseen <= 0) a.shade = 0; } else if (a.unseen > 1) this.release(a); continue; } const m = this.members[a.who], f = m.info.face;
       if (m.leaving || !this.fits(m.info, this.task(a)) || (this.air.wet && !m.info.rain && !a.umbrella) || who(a)) {   // not dressed for this weather: nobody changes before the visitor's eyes, unless they are so far away that they fade over
         if (a.held || a.gone) continue; if (a.unseen > 0.3) { if (a.runner && !a.tour) this.release(a); else this.become(a, m); } else if (free(a) > 90) this.dissolve(a); continue;
       }
@@ -197,7 +199,7 @@ export class CrowdSystem implements GameSystem, Stage {
     for (const [id, t] of this.heldFor) { const a = s.agents[id]; if (t + dt > 40 || a.dist > 5.5) this.endTalk(id); else this.heldFor.set(id, a.talking > 0 ? 0 : t + dt); }
     const top = this.rank(camera.position); let full = Math.min(T.full, W.plan.rich ? 99 : 0), near = Math.min(quality.crowd.near, W.plan.rich ? 99 : W.plan.near);
     for (const a of this.live) {
-      const seen = this.inView(a.x, a.y, a.z, 1.3), m = a.dressed ? this.members[a.who] : null, best = m ? W.best(m) : 2; let l = a.far < T.lod[0] ? 0 : a.far < T.lod[1] ? 1 : a.far < T.lod[2] ? 2 : 3; if (l === a.lod + 1 && a.far < T.lod[a.lod] * 1.07) l = a.lod; if (l === 0 && (full <= 0 || best > 0)) l = 1; if (l < 2 && (near <= 0 || best > 1)) l = 2;
+      const seen = this.inView(a.x, a.y, a.z, 1.3), m = a.dressed ? this.members[a.who] : null, best = m ? W.best(m) : 2; let l = a.far < T.lod[0] ? 0 : a.far < T.lod[1] ? 1 : a.far < T.lod[2] ? 2 : 3; if (l === a.lod + 1 && a.far < T.lod[a.lod] * 1.07) l = a.lod; if (l === 0 && (full <= 0 || best > 0)) l = 1; if (l < 2 && (near <= 0 || best > 1 || (a.carried && a.far > 11))) l = 2; /* behind a pane */
       if (seen) { a.unseen = 0; if (l === 0) full--; if (l <= 1) near--; } else if (a.part) a.unseen += dt; a.lod = l; if (a.far < SPEAKS) this.mien(a, dt, m?.fine?.slot?.jaw);
     }
     const w = s.wheels!; w.most = this.things.light?.parts.chair ? T.wheels : 0; w.tidy(); this.things.chairs(w.out, camera.position); this.things.update(dt, camera.position); W.live = this.live; W.frame = this.frame; W.zoom = this.zoom; W.ready(); this.pose(top, pixel); this.stats.alive = s.alive; this.stats.drawn = W.stats.drawn; this.stats.triangles = W.stats.triangles; this.stats.ms += (performance.now() - t0 - this.stats.ms) * 0.05;
@@ -280,6 +282,30 @@ export class CrowdSystem implements GameSystem, Stage {
     const info = this.somebody(spec); s.blank(a); a.dressed = false; a.gender = info.gender; const part = new Part(spec.id, a, this.host, spec.role ?? info.role); a.part = part; this.parts.set(spec.id, part); a.umbrella = true; a.yaw = yawOf(spec.heading ?? 180 - this.ctx.player.heading); s.put(a, spec.x, spec.z); a.floor = a.y; a.mode = spec.pose ?? 'stand'; a.pace = 1.4 * info.pace; const c = s.clips[a.gender]; a.gait = c.walk; s.snap(a, a.mode === 'sit' ? c.sit : a.mode === 'lawn' ? c.lawn : c.idle); if (a.mode === 'lawn') s.settle(a); else if (a.mode === 'sit') a.nook = { ground: null, rug: false, side: 1, back: false };
     part.face(null); part.position.set(a.x, a.y, a.z); this.roles.set(a, { spec, info, look }); this.wardrobe.want(info); this.costume(a, spec, info, look); return part;
   }
+  /** So many of them sit in vehicles: they are not missing on the ways. */
+  private riding(): number { let n = 0; for (const p of this.parts.values()) if (p.a.carried) n++; return n; }
+  /**
+   * Somebody on a seat of a vehicle: one of those who are loaded, whom one could meet today and nobody can see twice from there. `helm`: at the wheel; `staff`: nobody who studies;
+   * `most`: no bigger than this; `legs`: there is room to stretch them. Null when there is nobody left.
+   */
+  passenger(id: string, seat: Ride, helm: Helm | null, o: Fare = {}): Part | null {
+    const s = this.sim, a = this.ready ? s.free() : null, who = a && this.rider(seat.x, seat.z, o); if (!a || !who) return null; s.blank(a); a.dressed = false; this.wear(a, who, s.rnd, false, this.livery(o, who.info)); a.scale = Math.min(a.scale, o.most ?? 1.02); a.pace = 1.3;
+    const part = new Part(id, a, this.host, who.info.role); a.part = part; this.parts.set(id, part); this.fares.set(a, o); s.put(a, seat.x, seat.z, seat.y); part.ride(seat, helm); if (!helm && !o.legs && a.gender === 'm') s.snap(a, s.clips.m.sit); return part;
+  }
+  /** Those on the seats of vehicles, and what was asked of them. */ private fares = new Map<Agent, Fare>();
+  /** Who could sit there. `now`: somebody has to take over from them, dressed for the weather, if possible they themselves. */
+  private rider(x: number, z: number, o: Fare, now: Agent | null = null): Member | null {
+    const M = this.members, own = this.library.info(this.ctx.player.avatar).face, face = now?.dressed ? M[now.who].info.face : -1, near = this.gap; near.fill(1e9); for (const q of this.sim.present()) if (q.alive && q.dressed && q !== now) { const f = M[q.who].info.face; near[f] = Math.min(near[f], (q.x - x) ** 2 + (q.z - z) ** 2); }
+    let best: Member | null = null, top = 0; for (const m of M) {
+      const p = m.info, fit = this.fits(p); if (m.leaving || p.runner || p.face === own || near[p.face] < APART * APART || (now && p.gender !== now.gender) || !(fit || (this.few && !now))) continue;
+      const w = Math.max(0.02, fit) * (p.face === face ? 50 : m.extra ? 0.15 : 1) * (p.role === 'student' ? (o.staff ? 0.001 : 1) : !o.staff ? 0.7 : p.zone ? 0.01 : p.role === 'staff' ? 1 : 0.1) * (p.zone ? this.home(p.zone, x, z) : 1), v = w > 0 ? Math.pow(this.sim.rnd(), 0.02 / w) : 0; if (v > top) { top = v; best = m; }
+    }
+    return best;
+  }
+  /** A uniform; a coat or a rain jacket over it is as dark as the trousers. */
+  private livery(o: Fare, p: PersonInfo): Outfit | undefined { return o.look && p.of && !p.sport ? { ...o.look, top: o.look.bottom } : o.look; }
+  /** They are not dressed for this weather any more: on the same seat sits, just as tall, somebody who is. */
+  private reseat(a: Agent, o: Fare): boolean { const m = this.rider(a.x, a.z, o, a); if (!m) return false; const h = a.scale; this.wear(a, m, this.sim.rnd, false, this.livery(o, m.info)); a.scale = h; return true; }
   /** A student in the blue of the university who shows visitors round: somebody who is already loaded. */
   private guide(x: number, z: number, heading: number): Part | null {
     const own = this.library.info(this.ctx.player.avatar).face, L = this.members.filter((m) => m.info.role === 'student' && !m.leaving && !(m.info.of && m.info.sport) && !m.info.runner && !m.info.zone && m.info.face !== own && this.fits(m.info) > 0.35); if (!L.length) return null; const m = L[Math.floor(this.sim.rnd() * L.length)]; return this.cast({ id: `tour-${this.frame}`, x, z, heading, role: 'student', person: m.info.id, bag: false }, { top: '#14377d' });
@@ -291,7 +317,7 @@ export class CrowdSystem implements GameSystem, Stage {
   noticed(what: 'wave' | 'cheer' | 'bell' | 'frisbee' | 'fall', at: Spot3): void { if (this.ready) this.sim.noticed(what, at.x, at.y, at.z); }
   /** They carry on where they were: in their group, on their seat, or on their way. */
   private letGo(p: Part): void {
-    const a = p.a, g = a.group, s = this.sim, off = a.carried || p.rode; a.carried = false; a.part = null; a.unseen = 0; this.parts.delete(p.id); this.roles.delete(a); if (off) { this.release(a); return; } if (a.mode === 'sit' || a.mode === 'lawn') { if (g?.kind !== a.mode) { if (g) s.leave(a); a.goal = 60; } return; }
+    const a = p.a, g = a.group, s = this.sim, off = a.carried || p.rode; a.carried = false; a.part = null; a.unseen = 0; this.parts.delete(p.id); this.roles.delete(a); this.fares.delete(a); if (off) { this.release(a); return; } if (a.mode === 'sit' || a.mode === 'lawn') { if (g?.kind !== a.mode) { if (g) s.leave(a); a.goal = 60; } return; }
     if (g && g.kind === 'stand') { a.mode = 'stand'; return; } if (g && g.kind !== 'walk') s.leave(a); a.mode = 'stand'; s.setOff(a, a.group ? a.group.members[0] : a);
   }
   /** The person a part is played by: the one asked for, otherwise always the same one for the same id, dressed for the weather and for what they do; for sport somebody who has something for it all the year round. Nobody plays two parts. */

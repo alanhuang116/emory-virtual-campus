@@ -25,11 +25,11 @@ export function makeBicycle(f: PropField, colour: number): CityBicycle {
 }
 
 /** Numbers of tools/props/shuttle.py: the leaves of the two doors [hinge x, z, +1 front leaf or -1 rear leaf, width / leaf width], and the steering wheel. */
-const LEAVES = [[1.262, -4.85, 1, 1], [1.262, -3.85, -1, 1], [1.268, -0.65, 1, 1.16], [1.268, 0.51, -1, 1.16]], DOORSTEP = 0.376, HELM = V(-0.66, 1.1, -4.615), LEAN = 0.44, EYE = 0.74;
+const LEAVES = [[1.262, -4.85, 1, 1], [1.262, -3.85, -1, 1], [1.268, -0.65, 1, 1.16], [1.268, 0.51, -1, 1.16]], DOORSTEP = 0.376, HELM = V(-0.66, 1.1, -4.585), LEAN = 0.44, EYE = 0.74;
 
 /** The shuttle of the contract, plus what is handy. Origin on the ground under the rear axle, front toward +Z, left is +X. */
 export interface CampusShuttle extends Shuttle {
-  /** `heading` of a seat counts clockwise like all headings of the game: 0 looks straight ahead, 270 to the left. */ seats: { eye: THREE.Vector3; heading: number }[];
+  /** `heading` of a seat counts clockwise like all headings of the game: 0 looks straight ahead, 270 to the left. */ seats: { eye: THREE.Vector3; heading: number }[]; /** The same seats in the frame of `cabin`: x, top of the cushion, z, heading. */ cushions: readonly (readonly [number, number, number, number])[];
   /** For a figure at the wheel, own frame: the seat under the hips, the middle of the steering wheel, its radius and how far it leans toward the driver (radians). */ driver: { seat: THREE.Vector3; helm: THREE.Vector3; rim: number; lean: number };
   /** Turns with the front wheels by itself. */ helm: THREE.Object3D; setBrake(on: boolean): void; /** The indicator winks: -1 left, 1 right, 0 off. */ setTurn(side: number): void;
 }
@@ -48,7 +48,7 @@ export function makeShuttle(f: PropField, height?: (x: number, z: number) => num
   body.updateMatrixWorld = function (force?: boolean) { place.call(body, force); if (lights && height) { body.bits = (body.bits & 255) | roadBits(rise(12.5), rise(25)); } }; // the light of the lamps lies on the road
   const setDoors = (open: number) => { const t = Math.min(1, Math.max(0, open)), e = t * t * (3 - 2 * t); doors.forEach((d, i) => { d.rotation.y = -Math.PI / 2 - LEAVES[i][2] * e * 1.52; }); }; setDoors(0); bits();
   const seats = (T[body.kind].eyes ?? []).map(([x, y, z, h]) => { const a = (h * Math.PI) / 180; return { eye: own(x + 0.1 * Math.sin(a), y + EYE, z - 0.1 * Math.cos(a)), heading: h }; });
-  return { object, wheels, steered, wheelRadius: r, wheelbase: zr - zf, doors, setDoors, seats, helm, driver: { seat: own(-0.66, 0.79, -4.13), helm: own(HELM.x, HELM.y, HELM.z), rim: 0.225, lean: LEAN }, setLights: (on) => { lights = on; bits(); }, setBrake: (on) => { brake = on; bits(); }, setTurn: (side) => { turning = side < 0 ? INST.LEFT : side > 0 ? INST.RIGHT : 0; bits(); } };
+  return { object, wheels, steered, wheelRadius: r, wheelbase: zr - zf, doors, setDoors, seats, cushions: T[body.kind].eyes ?? [], helm, driver: { seat: own(-0.66, 0.79, -4.13), helm: own(HELM.x, HELM.y, HELM.z), rim: 0.225, lean: LEAN }, setLights: (on) => { lights = on; bits(); }, setBrake: (on) => { brake = on; bits(); }, setTurn: (side) => { turning = side < 0 ? INST.LEFT : side > 0 ? INST.RIGHT : 0; bits(); } };
 }
 /** A flying disc, 27 cm, origin in its middle, +Y up. */
 export function makeDisc(f: PropField): THREE.Object3D { return f.node('disc'); }

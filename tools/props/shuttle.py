@@ -95,7 +95,7 @@ def beam(a, b, r, mat, n=6): return tube(fillet([(x, y, s - HALF) for x, y, s in
 def text(name, w, h, mat, ex=1.): r = V.rects()[name]; return quad((w / 2, 0, 0), (-w / 2, 0, 0), (-w / 2, h, 0), (w / 2, h, 0), I[mat], ((r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])))
 
 
-ROWS = [(-1, 3.20, 0), (-1, 3.98, 0), (-1, 4.76, 0), (-1, 5.54, 0), (-1, 6.30, 0), (1, 6.32, 0), (-1, 7.35, 1), (1, 7.35, 1), (-1, 8.13, 1), (1, 8.13, 1), (-1, 8.91, 1), (1, 8.91, 1)]; FLIP = (3.12, 3.58, 4.04); BENCH, BACK = 9.70, (-.92, -.46, 0., .46, .92)
+ROWS = [(-1, 3.20, 0), (-1, 3.98, 0), (-1, 4.76, 0), (-1, 5.54, 0), (-1, 6.30, 0), (1, 6.48, 0), (-1, 7.35, 1), (1, 7.35, 1), (-1, 8.13, 1), (1, 8.13, 1), (-1, 8.91, 1), (1, 8.91, 1)]; FLIP = (3.12, 3.58, 4.04); BENCH, BACK = 9.70, (-.92, -.46, 0., .46, .92)
 def eyes():
     """Where passengers sit: x, height of the cushion, z and heading (degrees clockwise from straight ahead); the ones with the best view first."""
     o = []
@@ -122,9 +122,9 @@ def cabin(q):
     # driver's place
     X = -.66; m += [slab([(-1.20, .16), (-.60, .075), (.60, .075), (1.13, .15), (1.13, .43), (.16, .46), (-.06, .58), (-.20, .66), (-1.20, .68)], FLOOR, 1.10, "busblack", .035 * (1 - K)), box(.52, .30, .46, .02 * (1 - K), I["busblack"], (X, FLOOR, 1.24 - HALF), foot=True), box(.48, .11, .48, .035 * (1 - K), I["busseat"], (X, FLOOR + .32, 1.22 - HALF)), box(.48, .66, .11, .040 * (1 - K), I["busseat"]).rx(-9).move(X, FLOOR + .42, 1.47 - HALF), box(.27, .19, .085, .030 * (1 - K), I["busseat"]).rx(-9).move(X, FLOOR + 1.09, 1.575 - HALF)]
     if q == 0:
-        m += [box(.60, .17, .24, .055, I["busblack"], S=60.).rx(14).move(X, 1.09, .47 - HALF), quad((X + .24, 1.128, .600 - HALF), (X - .24, 1.128, .600 - HALF), (X - .24, 1.225, .575 - HALF), (X + .24, 1.225, .575 - HALF), I["darkglass"]).flipped(), tube([(X, .82, .50 - HALF), (X, 1.085, .735 - HALF)], .038, 8, I["busblack"]), box(.20, .62, .74, .035, I["busblack"], (-1.10, FLOOR, 1.08 - HALF)), box(.13, .012, .30, .004, I["bussteel"], (-1.10, .978, 1.02 - HALF))]
+        m += [box(.60, .17, .24, .055, I["busblack"], S=60.).rx(14).move(X, 1.09, .40 - HALF), quad((X + .24, 1.128, .530 - HALF), (X - .24, 1.128, .530 - HALF), (X - .24, 1.225, .505 - HALF), (X + .24, 1.225, .505 - HALF), I["darkglass"]).flipped(), tube([(X, .82, .53 - HALF), (X, 1.085, .765 - HALF)], .038, 8, I["busblack"]), box(.20, .62, .74, .035, I["busblack"], (-1.10, FLOOR, 1.08 - HALF)), box(.13, .012, .30, .004, I["bussteel"], (-1.10, .978, 1.02 - HALF))]
         for i in range(8): m.append(box(.020, .010, .024, .003, I[("busyellow", "white", "white", "extinguisher")[i % 4]], (-1.135 + .035 * (i % 3), .990, .92 + .045 * (i // 3) + .02 * (i % 2) - HALF)))
-        for i, (x, y, r) in enumerate(((X - .13, 1.178, .040), (X + .02, 1.178, .040), (X + .14, 1.178, .026))): z = .588 - (y - 1.128) * .258 - HALF + .004; m.append(tube([(x + r * np.cos(a), y + r * np.sin(a), z - r * np.sin(a) * .258) for a in np.linspace(0, 2 * np.pi, 13)[:-1]], .0022, 3, I["white"], closed=True))
+        for i, (x, y, r) in enumerate(((X - .13, 1.178, .040), (X + .02, 1.178, .040), (X + .14, 1.178, .026))): z = .518 - (y - 1.128) * .258 - HALF + .004; m.append(tube([(x + r * np.cos(a), y + r * np.sin(a), z - r * np.sin(a) * .258) for a in np.linspace(0, 2 * np.pi, 13)[:-1]], .0022, 3, I["white"], closed=True))
         # partition behind the driver, mirror, roof hatches, lamp housing over the windscreen, extinguisher
         p = lambda x: x; m += [box(.90, .92, .035, .008, I["buswall"], (-.77, FLOOR, 1.70 - HALF)), beam([(-.325, FLOOR, 1.70), (-.325, 2.68, 1.70)], 0, .019, "busyellow", 8), beam([(-1.21, 2.06, 1.70), (-.325, 2.06, 1.70)], 0, .014, "busyellow"), beam([(-.325, 1.02, 1.70), (-.325, 1.02, 1.12), (-.40, 1.02, 1.00)], .10, .016, "busyellow")]
         g = [(-1.20, 1.285, 1.70), (-.345, 1.285, 1.70), (-.345, 2.045, 1.70), (-1.20, 2.045, 1.70)]; g = [(x, y, s - HALF) for x, y, s in g]; m += [quad(*g, I["glass"]), quad(*g, I["glass"]).flipped()]

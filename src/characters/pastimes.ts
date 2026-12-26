@@ -173,8 +173,8 @@ class Stall extends Doing {
   private readonly front: [number, number][] = [[0.15, 0.98], [-0.72, 1.08], [0.95, 1.12], [0.35, 1.85]];
   protected cast(n: number): Place[] { const l: Place[] = [{ x: 0.4, z: -0.78, yaw: 0, role: 1, must: true }]; if (n > 3) l.push({ x: -0.45, z: -0.84, yaw: 0, role: 1 }); for (let i = 0; l.length < n && i < 3; i++) l.push({ x: this.front[i][0], z: this.front[i][1], yaw: Math.PI + (this.rnd() - 0.5) * 0.3 }); return l; }
   protected override furnish(): void { this.put('clubtable', this.plan.colour ?? 0x14377d, 0, 0, 0); if (this.plan.most !== 3) this.put('popup', this.plan.colour ?? 0x14377d, 0, -0.35, 0); }
-  protected override enter(q: Act): void { q.late = 25 + this.rnd() * 70; }   // that long they stay
-  protected act(q: Act, dt: number): void { if (q.step === 1) { if (!this.go(q, dt, q.x, q.z, 1.25, 0.2)) return; q.step = 0; q.next = 0.5; } if (!q.role) { q.late -= dt; if (q.late < 0 && this.acts.length > this.few) { this.off(q); return; } } this.stand(q, dt, q.look ?? this.middle3, q.role ? ['host', 'talk3', 'idle', 'drink'] : ['listen', 'listen2', 'idle', 'folded', 'nod', 'talk3'], 10); }
+  protected override enter(q: Act): void { q.late = 25 + this.rnd() * 70; if (q.role) q.a.bag = ''; }   // that long they stay
+  protected act(q: Act, dt: number): void { if (q.step === 1) { if (!this.go(q, dt, q.x, q.z, 1.25, 0.2)) return; q.step = 0; q.next = 0.5; } if (!q.role) { q.late -= dt; if (q.late < 0 && this.acts.length > this.few) { this.off(q); return; } } this.stand(q, dt, q.look ?? this.middle3, q.role ? ['host', 'talk3', 'idle', 'folded'] : ['listen', 'listen2', 'idle', 'folded', 'nod', 'talk3'], 10); }
   private get middle3(): Spot3 { const [x, z] = this.at(0, 0); this.mid.x = x; this.mid.z = z; this.mid.y = this.acts[0].a.y + 1.5; return this.mid; } private mid: Spot3 = { x: 0, y: 0, z: 0 };
   /** That was interesting; on they go. */
   override get lack(): boolean { return false; }
@@ -184,6 +184,47 @@ class Stall extends Doing {
     const s = this.h.sim, l = this.near; l.length = 0; s.within(this.plan.x, this.plan.z, 15, (a) => { if (a.mode === 'walk' && !a.group && !a.runner && !a.late && !a.hurry && !a.chair && !a.part && !a.tour && !a.held && !a.gone && a.shade === 1 && a.over === null) l.push(a); }); const free = this.front.filter(([x, z]) => { const [X, Z] = this.at(x, z); return !this.acts.some((q) => Math.hypot(q.x - X, q.z - Z) < 0.6); }); if (!l.length || !free.length) return;
     const a = this.pick(l), [x, z] = this.at(...free[0]), q = this.join(a, x, z, 0); q.step = 1; q.late = 25 + this.rnd() * 60; a.goal = 1e6; this.wait = 12 + this.rnd() * 16;
   }
+}
+
+/**
+ * A coffee cart that stands there on dry days (tools/props/everyday.py, `carts`; the middle of the place is 1.3 m before it): somebody sells behind the counter, the others wait in line, and passers-by join them.
+ * Whoever has had their turn goes on with a cup in the hand, or first stands aside with others and drinks.
+ */
+class Cafe extends Doing {
+  readonly file = 'talk'; readonly few = 1; readonly many = 7; readonly room = 3; override readonly hardy = true; private wait = 3; private near: Agent[] = []; private mid: Spot3 = { x: 0, y: 0, z: 0 };
+  /** The line, from the counter on. */ private readonly line: [number, number][] = [[0.1, -0.3], [0.32, 0.55], [0.05, 1.36], [0.36, 2.16]]; /** Where they drink. */ private readonly aside: [number, number][] = [[-1.65, 0], [-2.35, 0.9], [-1.25, 1.1]];
+  protected cast(n: number): Place[] {
+    const l: Place[] = [{ x: 0.05, z: -2.08, yaw: 0, role: 1, must: true }], w = Math.min(n - 1, 1 + Math.floor(this.rnd() * 3)), d = Math.min(n - 1 - w, Math.floor(this.rnd() * 4)); for (let i = 0; i < w; i++) l.push({ x: this.line[i][0], z: this.line[i][1], yaw: Math.PI + (this.rnd() - 0.5) * 0.3 });
+    for (let i = 0; i < d; i++) { const [x, z] = this.aside[i]; l.push({ x, z, yaw: Math.atan2(-1.75 - x, 0.65 - z), role: 2 }); } return l;
+  }
+  protected override enter(q: Act): void { if (q.role === 2) { this.h.cups?.give(q.a); this.h.sim.snap(q.a, this.clip(q.a, 'drink')); q.late = 10 + this.rnd() * 55; q.next = 3 + this.rnd() * 8; } else q.late = 6 + this.rnd() * 12; if (q.role === 1) q.a.bag = ''; }
+  /** They come and go: nobody is missing but whoever sells. */
+  override get lack(): boolean { return false; }
+  override whole(): boolean { return super.whole() && this.acts.some((q) => q.role === 1); }
+  private row(): Act[] { return this.acts.filter((q) => !q.role); }
+  protected act(q: Act, dt: number): void {
+    if (q.role === 1) { const g = this.row()[0], busy = g !== undefined && !g.step; this.stand(q, dt, busy ? this.eyes(g.a, this.mid) : null, busy ? ['talk3', 'nod', 'idle', 'listen', 'talk'] : ['idle', 'wait', 'look', 'folded'], busy ? 5 : 9); return; }
+    if (q.step === 1) { if (!this.go(q, dt, q.x, q.z, 1.2, 0.14)) return; q.step = 0; q.next = 0.3; }
+    if (q.role === 2) { q.late -= dt; if (q.late < 0) { this.off(q); return; } this.stand(q, dt, this.friend(q), q.a.b.name === 'drink' ? ['drink', 'sip'] : ['drink'], 9); return; }
+    const l = this.row(), i = l.indexOf(q), [x, z] = this.at(...this.line[Math.min(i, 3)]); if (Math.hypot(x - q.x, z - q.z) > 0.2 && (q.own.y -= dt) < 0) { q.x = x; q.z = z; q.step = 1; return; }   // the line moves up, one after the other
+    if (i > 0) { q.own.y = 0.4 + this.rnd() * 0.7; const [cx, cz] = this.at(0, -1.3); q.own.x = cx; q.own.z = cz; this.stand(q, dt, { x: cx, y: q.a.y + 1.4, z: cz }, ['idle', 'wait', 'text', 'idle', 'folded', 'look'], 10); return; }
+    const s = this.acts.find((p) => p.role === 1); this.stand(q, dt, s ? this.eyes(s.a, q.own) : null, ['talk', 'idle', 'nod', 'listen'], 5); if ((q.late -= dt) > 0) return; this.h.cups?.give(q.a);
+    const free = this.aside.filter(([ax, az]) => { const [X, Z] = this.at(ax, az); return !this.acts.some((p) => p.role === 2 && Math.hypot(p.x - X, p.z - Z) < 0.5); }); if (!free.length || this.rnd() < 0.4) { this.off(q); return; } [q.x, q.z] = this.at(...free[0]); q.role = 2; q.step = 1; q.late = 20 + this.rnd() * 55; q.look = null;
+  }
+  /** With whom they drink. */
+  private friend(q: Act): Spot3 | null { const p = this.acts.filter((o) => o.role === 2 && o !== q && !o.step)[0]; return p ? this.eyes(p.a, q.own) : null; }
+  /** On they go. */
+  private off(q: Act): void { this.acts.splice(this.acts.indexOf(q), 1); q.a.tour = null; q.a.goal = 0; this.h.sim.setOff(q.a); }
+  override frame(dt: number): void {
+    const w = this.row(), first = w.length && !w[0].step ? w[0] : null; for (const q of this.acts) q.look = q.step ? null : q.role === 2 ? (q.a.b.name === 'sip' ? null : this.friend(q)) : q.role === 1 ? first && this.mid : q === first ? q.own : null;   // whoever sells and whoever buys look at each other
+    const two = this.acts.filter((q) => q === first || (first && q.role === 1)), drink = this.acts.filter((q) => q.role === 2 && !q.step && q.a.b.name === 'drink'); for (const l of [two, drink]) if (l.length > 1 && l.every((q) => q.a.talking <= 0) && this.rnd() < dt * 0.8) this.pick(l).a.talking = 1 + this.rnd() * 2.5;   // a few words
+    if ((this.wait -= dt) > 0) return; this.wait = 1.5; if (w.length >= this.line.length || this.acts.length >= Math.min(this.many, this.plan.most ?? 9)) return;   // does somebody come by who would like a coffee?
+    const s = this.h.sim, l = this.near, [X, Z] = this.at(...this.line[w.length]), { plan: p } = this, fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); l.length = 0;
+    s.within(p.x, p.z, 15, (a) => { if (a.mode === 'walk' && !a.group && !a.runner && !a.late && !a.hurry && !a.chair && !a.part && !a.tour && !a.held && !a.gone && a.shade === 1 && a.over === null && (a.x - p.x) * fx + (a.z - p.z) * fz > -0.4 && !this.h.cups?.has(a) && this.way(a, X, Z)) l.push(a); });
+    if (!l.length) return; const q = this.join(this.pick(l), X, Z, 0); q.step = 1; q.late = 7 + this.rnd() * 9; q.a.goal = 1e6; this.wait = 7 + this.rnd() * 14;
+  }
+  /** Can they walk straight there? */
+  private way(a: Agent, X: number, Z: number): boolean { const n = Math.ceil(Math.hypot(X - a.x, Z - a.z) / 0.5); for (let i = 1; i <= n; i++) if (!this.h.sim.room(a.x + ((X - a.x) * i) / n, a.z + ((Z - a.z) * i) / n, 0.3)) return false; return true; }
 }
 
 /** Friends take a picture: they stand together and laugh, and one of them holds the phone. */
@@ -220,6 +261,9 @@ export const PLANS: Plan[] = [
   { kind: 'kick', x: -85, z: -365, yaw: 0, from: 9.5, to: 19 },
   { kind: 'toss', x: -68, z: -345, yaw: 1.1, from: 11, to: 18.5, most: 4 },
   { kind: 'yoga', x: -46, z: -332, yaw: -1.2, from: 15.5, to: 18.6, colour: 3, most: 8 },
+  // the two coffee carts: Asbury Circle, McDonough Plaza
+  { kind: 'cafe', x: 37.57, z: -182.85, yaw: Math.PI - 52 * RAD, from: 7.5, to: 17 },
+  { kind: 'cafe', x: -6.7, z: -314.4, yaw: -Math.PI / 2, from: 7.5, to: 17 },
   // the soccer field, the Math & Science Center, the health sciences
   { kind: 'fit', x: -198, z: -200, yaw: 0, from: 7, to: 19 },
   { kind: 'kick', x: -198, z: -175, yaw: 0, from: 9.5, to: 19 },
@@ -228,5 +272,5 @@ export const PLANS: Plan[] = [
   { kind: 'kick', x: 222, z: -308, yaw: 0, from: 14.1, to: 18.5, most: 5 },
   { kind: 'photo', x: 242.5, z: -260, yaw: 0.6, from: 9.5, to: 18, most: 5 },
 ];
-const MAKE: Record<string, (h: DoingsHost, p: Plan) => Doing> = { toss: (h, p) => new Toss(h, p), kick: (h, p) => new Kickabout(h, p), yoga: (h, p) => new Drill(h, p, YOGA), fit: (h, p) => new Drill(h, p, FITNESS), crew: (h, p) => new Drill(h, p, CREW), salsa: (h, p) => new Salsa(h, p), class: (h, p) => new Lesson(h, p), stall: (h, p) => new Stall(h, p), photo: (h, p) => new Picture(h, p) };
+const MAKE: Record<string, (h: DoingsHost, p: Plan) => Doing> = { toss: (h, p) => new Toss(h, p), kick: (h, p) => new Kickabout(h, p), yoga: (h, p) => new Drill(h, p, YOGA), fit: (h, p) => new Drill(h, p, FITNESS), crew: (h, p) => new Drill(h, p, CREW), salsa: (h, p) => new Salsa(h, p), class: (h, p) => new Lesson(h, p), stall: (h, p) => new Stall(h, p), cafe: (h, p) => new Cafe(h, p), photo: (h, p) => new Picture(h, p) };
 export const pastimes = (h: DoingsHost, l: readonly Plan[] = PLANS): Doing[] => l.map((p) => MAKE[p.kind](h, p));

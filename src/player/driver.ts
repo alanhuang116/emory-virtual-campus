@@ -8,6 +8,7 @@ export interface Outlook {
   /** People near a point: x, z, vx, vz of each. */ around?(x: number, y: number, z: number, r: number, out: Float32Array): number;
   cars?(): readonly Car[]; /** This one will stand at its line: it has red, or a stop sign. */ yields?(o: Car): boolean; /** Seconds of the clock all traffic lights run by. */ clock(): number;
   /** Two stand and each waits for the other. True: this one has been taken off the street, because nobody was looking. */ wave?(o: Car): boolean;
+  /** Where people cross: metres it may go until it has to stand for them, with `room` metres to the one in front; endless when all is free. */ crossing?(c: Coach, room: number): number;
   /** The visitor, when he is on foot. */ visitor?(): { x: number; z: number; vx: number; vz: number } | null;
 }
 /** Metres between the bumper and a stop line, somebody on the road, and the car in front. */
@@ -25,10 +26,10 @@ const LOOK = 9, STEP = LOOK * TICK, FAR = 1e9;
  */
 export class Driver {
   /** Where the front axle shall stand to let people in or out; null: he drives on. */ halt: number | null = null; /** What he stands or brakes for. */ why = ''; /** The way across the junction ahead is his. */ go = false;
-  readonly folk = new Float32Array(4 * 48); private n = 0; private rule: Rule | null = null; private line = FAR; private gate = FAR; private person = FAR; private calm = 0; private lead = FAR; private leadV = 0; private stood = 0; private green = 0; private waited = 0; private stuck = 0; private push = 0; /** The car across his way. */ private who: Car | null = null; private wide = FAR; private over = 0; /** Before a sharp turn: to which side, positive right. Nobody shall come up beside him there. */ private turn = 0; private beside = false; private near: Car[] = []; private at = { s: 0, l: 0 }; private p = { x: 0, z: 0, tx: 0, tz: 0 };
+  readonly folk = new Float32Array(4 * 48); private n = 0; private rule: Rule | null = null; private line = FAR; private gate = FAR; private person = FAR; private cross = FAR; private calm = 0; private lead = FAR; private leadV = 0; private stood = 0; private green = 0; private waited = 0; private stuck = 0; private push = 0; /** The car across his way. */ private who: Car | null = null; private wide = FAR; private over = 0; /** Before a sharp turn: to which side, positive right. Nobody shall come up beside him there. */ private turn = 0; private beside = false; private near: Car[] = []; private at = { s: 0, l: 0 }; private p = { x: 0, z: 0, tx: 0, tz: 0 };
   constructor(readonly c: Coach, private eyes: Outlook) {}
   /** The vehicle was put somewhere: which line comes next? */
-  begin(): void { this.n = 0; this.halt = null; this.person = this.lead = FAR; this.calm = this.stuck = this.push = 0; this.who = null; this.wide = FAR; this.next(this.c.bumper - 0.5); this.look(); }
+  begin(): void { this.n = 0; this.halt = null; this.person = this.cross = this.lead = FAR; this.calm = this.stuck = this.push = 0; this.who = null; this.wide = FAR; this.next(this.c.bumper - 0.5); this.look(); }
   private next(from: number): void {
     const { p } = this, { route } = this.c; let d = FAR; this.rule = null; for (const r of route.rules) { const q = route.mod(r.s - from); if (q < d) { d = q; this.rule = r; } } this.line = this.rule ? from + d : FAR; this.turn = 0; if (this.rule) { route.at(this.line - 4, p); const { tx, tz } = p; route.at(this.line + Math.min(24, this.rule.len + 6), p); const a = Math.atan2(tx * p.tz - tz * p.tx, tx * p.tx + tz * p.tz); this.turn = Math.abs(a) > 0.7 ? Math.sign(a) : 0; }
      this.go = false; this.stood = this.green = this.waited = 0;
@@ -36,10 +37,10 @@ export class Driver {
 
   /** One tick. `free` false: the doors are open. */
   step(free: boolean): void {
-    if (this.n++ % LOOK === 0) this.look(); this.lead += this.leadV * TICK; const { c } = this, h = this.halt ?? FAR, w = Math.min(this.gate, this.person, this.lead, h); c.wall = w; c.step(free); if (c.v > 0.05 || !free || w === h) this.stuck = 0; else if (w === this.lead || this.waited > 0) this.stuck += TICK; // a red light is no reason
-    this.why = w > c.s + c.stopping + 8 ? '' : w === h ? 'halt' : w === this.gate ? 'line' : w === this.person ? 'person' : 'car';
+    if (this.n++ % LOOK === 0) this.look(); this.lead += this.leadV * TICK; const { c } = this, h = this.halt ?? FAR, w = Math.min(this.gate, this.person, this.cross, this.lead, h); c.wall = w; c.step(free); if (c.v > 0.05 || !free || w === h) this.stuck = 0; else if (w === this.lead || this.waited > 0) this.stuck += TICK; // a red light is no reason
+    this.why = w > c.s + c.stopping + 8 ? '' : w === h ? 'halt' : w === this.gate ? 'line' : w === this.person ? 'person' : w === this.cross ? 'crossing' : 'car';
   }
-  private look(): void { const { c } = this; c.route.fill(c.s, 14 + 2.2 * c.v, 3); this.lines(); this.people(); this.cars(); }
+  private look(): void { const { c } = this; c.route.fill(c.s, 14 + 2.2 * c.v, 3); this.lines(); this.people(); this.cars(); this.cross = c.s + (this.eyes.crossing?.(c, this.lead - c.s) ?? FAR); }
 
   // ---- lights and signs ----------------------------------------------------------------------------------------------------------------------
   private lines(): void {
@@ -91,6 +92,6 @@ export class Driver {
   claim(l: { x: number; z: number; r: number }[]): number {
     const { c, p } = this, route = c.route; let n = 0; const wait = c.v < 0.05 && this.stuck > 5, r = wait ? 0.7 : 1, put = (k: number): void => { const o = (l[n] ??= { x: 0, z: 0, r }); o.x = p.x + p.tx * k; o.z = p.z + p.tz * k; o.r = r; n++; }, END = HALF - 1.2; route.body(c.s, p); for (let k = -END; k < END + 0.1; k += END / 2) put(k); if (this.turn && !this.beside && this.line - c.bumper < 32) for (let k = -4; k < 3; k += 3) { put(k); const o = l[n - 1]; o.x -= p.tz * 3.2 * this.turn; o.z += p.tx * 3.2 * this.turn; }
     if (this.wide < FAR) { if (c.s - BUS.base - BUS.rear > this.over) this.wide = FAR; else if (!wait) for (let s = Math.max(c.s + 2, this.wide); s < this.over + HALF; s += 2.9) { route.body(s, p); put(END); put(-END); } } if (wait) return n; // two who wait for each other wait forever: one of them makes himself small
-    const end = Math.min(c.s + 2 + 1.7 * c.v, c.s + 15, this.gate, this.person, this.lead - 1.2, this.halt ?? FAR); for (let s = c.s + 1.6; s < end; s += 2.3) { route.body(s, p); put(END); } return n;
+    const end = Math.min(c.s + 2 + 1.7 * c.v, c.s + 15, this.gate, this.person, this.cross, this.lead - 1.2, this.halt ?? FAR); for (let s = c.s + 1.6; s < end; s += 2.3) { route.body(s, p); put(END); } return n;
   }
 }

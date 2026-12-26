@@ -356,16 +356,20 @@ def fittings(c, q):
     return m
 
 
+# Where the driver's hips are along the car, the floor under the cushions and how far the back rests lean (degrees), in the types that also drive; src/play/riders.ts sets people on these seats.
+FRONT = {"sedan": (2.31, .30, 16), "csuv": (2.29, .50, 12), "ev": (2.25, .40, 14), "pickup": (2.53, .70, 11)}
+
+
 def interior(c):
     """What shows through the glass: seats, dash, steering wheel."""
-    p = c.p; L = c.L; k = I["cabin"]; m = []; fl = p.get("floor", .40); s1, s2 = p["seats"]; g = np.array(p["gh"]); i = g[:, 1].argmax(); roof = lambda s: float(np.interp(s, g[:-2, 0], g[:-2, 1]))
+    p = c.p; L = c.L; k = I["cabin"]; m = []; s1, s2 = p["seats"]; hip, fl, tilt = FRONT.get(c.name, (s1 + .07, p.get("floor", .40), 14)); g = np.array(p["gh"]); i = g[:, 1].argmax(); roof = lambda s: float(np.interp(s, g[:-2, 0], g[:-2, 1])); si, co = np.sin(np.radians(tilt)), np.cos(np.radians(tilt))
     def seat(x, s, w=.50):
-        z = s - L / 2; tilt = 16; top = min(p.get("seattop", 1.36), roof(s + .44) - .13, roof(s + .30) - .11); h = min(.62, top - fl - .28); o = [box(w, .16, .50, 0, k, (x, fl + .02, z - .1), S=60.), box(w * .94, h, .14, .055, k, S=60.).rx(-tilt).move(x, fl + .10, z + .20)]
-        hr = top - (fl + .10 + h) + .03; return o + ([box(.24, min(.20, hr), .09, .03 if s == s1 else 0, k, S=60.).rx(-8).move(x, fl + .08 + h, z + .20 + h * .29)] if hr > .08 else [])
-    for x in (-.36, .36): m += seat(x, s1)
-    if s2: m += seat(-.36, s2, .56) + seat(.36, s2, .56)
-    d = p["ws"][0] - p.get("dash", .02); sf = float(np.interp(d + .035, g[:i + 1, 1], g[:i + 1, 0])) + p["gz"][0] * .9; w = float(c.ghw(d)) * 2 - .16; zf = sf - L / 2; sx = p.get("wheelx", -.37)
-    m += [box(w, .30, .50, 0, k, (0, d - .30, zf + .27), S=60.), tube([(sx + .180 * np.cos(a), d - .05 + .180 * np.sin(a) * .90, zf + .66 + .180 * np.sin(a) * .42) for a in np.linspace(0, 2 * np.pi, 12)[:-1]], .015, 4, k, closed=True), box(w, .02, L * .46, 0, I["under"], (0, fl - .12, 0))]
+        z = s - L / 2; back = z + .11 - .205 * si / co + .07 / co; top = min(p.get("seattop", 1.36), roof(s + .37) - .13, roof(s + .23) - .11); h = min(.70, (top - fl - .32) / co); o = [box(w, .16, .50, 0, k, (x, fl + .02, z - .15), S=60.), box(w * .94, h, .14, .055, k, S=60.).rx(tilt).move(x, fl + .10, back)]
+        y = fl + .115 + h * co; hr = top - y; return o + ([box(.24, min(.19, hr), .09, .03 if s == hip else 0, k, S=60.).rx(tilt - 5).move(x, y, back + h * si + .02)] if hr > .08 else [])
+    for x in (-.36, .36): m += seat(x, hip)
+    if s2: m += seat(-.36, s2 + .07, .56) + seat(.36, s2 + .07, .56)
+    d = p["ws"][0] - p.get("dash", .02); sf = float(np.interp(d + .035, g[:i + 1, 1], g[:i + 1, 0])) + p["gz"][0] * .9; w = float(c.ghw(d)) * 2 - .16; zf = sf - L / 2; zw = hip - .37 - L / 2; e = max(.2, min(.5, zw - zf - .13)); sx = p.get("wheelx", -.37); yw = max(d - .05, fl + .60)
+    m += [box(w, .30, e, 0, k, (0, d - .30, zf + .02 + e / 2), S=60.), tube([(sx + .180 * np.cos(a), yw + .180 * np.sin(a) * .90, zw - .180 * np.sin(a) * .42) for a in np.linspace(0, 2 * np.pi, 12)[:-1]], .015, 4, k, closed=True), box(w, .02, L * .46, 0, I["under"], (0, max(fl - .12, .25), 0))]
     return m
 
 
@@ -438,7 +442,7 @@ def register(name):
     def both(q):
         if name not in _M: _M[name] = meshes(name)
         return _M[name][1][q]
-    p = SPEC[name]; src = car_key(name) + hashlib.md5("".join(inspect.getsource(f) for f in (wheel, forged, mirror, fittings, interior, meshes, skin, uv_views, glassy)).encode() + open(os.path.join(ROOT, ".cache", "props", "cars.json"), "rb").read()).hexdigest() if os.path.exists(os.path.join(ROOT, ".cache", "props", "cars.json")) else "0"
+    p = SPEC[name]; src = car_key(name) + hashlib.md5("".join(inspect.getsource(f) for f in (wheel, forged, mirror, fittings, interior, meshes, skin, uv_views, glassy)).encode() + repr(FRONT).encode() + open(os.path.join(ROOT, ".cache", "props", "cars.json"), "rb").read()).hexdigest() if os.path.exists(os.path.join(ROOT, ".cache", "props", "cars.json")) else "0"
     REG[name] = dict(fn=lambda q: both(q)[0], extra=lambda q: both(q)[1], lods=(11, 30, 80, 420), near=2, proxy=1, shade=(p["W"] * .92, p["L"] * .98, .8), box=(p["W"], p["H"], p["L"]), car=1, axles=[p["ax"][0] - p["L"] / 2, p["ax"][1] - p["L"] / 2, p["W"] / 2 - p["tw"] / 2 - .022, p["R"]], version=src, ao=1.2)
     REG[name + ":wheel"] = dict(fn=lambda q: shade(wheel(q, p["R"], p["tw"], p.get("rim", p["R"] * .70), p.get("spokes", 5), style=p.get("wheel", 0))), lods=(11, 30, 80, 420), near=2, version=src, ao=.3, ground=False)
 

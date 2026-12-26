@@ -16,10 +16,11 @@ from shapely.ops import unary_union
 import shapely
 from campus import ROOT, Campus, along, head, length, photo, strokes, vec
 from roads import Net, at as station, campus_lanes, cum
-from room import LINE, Room, flat
+from room import LINE, Room, drawn_trees, flat, planted
 from pack_places import LID, Floors, lie
 from sitedata import *
 from beside import beside
+from everyday import everyday
 S = Campus(); ROOM = Room(S); FLOOR = Floors(S); RNG = np.random.default_rng(1836); OUT = []; GRID = {}; KIDS = {}; ATLAS = json.load(open(os.path.join(ROOT, ".cache", "props", "atlas.json")))
 SIZE = dict(lamp=.3, lamp_glass=.3, lamp_tall=.3, lamp_crook=.3, lamp_court=.3, table_pale=.6, sign_village=3., sign_teal=1.35, cobra=.3, cobra2=.3, bench=.95, bench_new=.95, bench_low=.95, bench_stone=.95, bench_white=1.3, bin=.42, hoop=.4, boa=.9, phone=.4, kiosk=1., directory=.5, sign_building=.9, sign_beige=.7, sign_way=.6, sign_street=.2, sign_stop=.3, sign_yield=.3, sign_ped=.4,
             sign_speed=.3, sign_permit=.2, sign_nopark=.2, sign_visitor=.3, sign_shuttle=.4, shelter=2.4, hydrant=.35, gate=.4, ticket=.4, planter=.6, table_round=.6, table_square=.6, table_teak=.7, table_x=.5, table_wicker=.6, table_picnic=1.1, upole=.3, pylon=.6, sigpole=.35, pedhead=.2, flagpole=.4, cpost=.06, padbox=1.1, mailbox=.4, repair=.5,
@@ -135,12 +136,6 @@ def osm_things():
 
 # ---- bicycles --------------------------------------------------------------------------------------------------------------------------
 BIKES = ["#1f2a36", "#6d1518", "#22242a", "#c8c9c4", "#2f5d73", "#3d4a2c", "#0f3f7a", "#8b8f93", "#b3541c", "#16181b", "#46307a", "#0d5b52"]
-def planted(L=[]):
-    """Beds that whoever modelled a building saw on photographs: (what, outline)."""
-    if not L: L += [(q["what"], Polygon(q["poly"]).buffer(0)) for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "work", "**", "*_terrain.json"), recursive=True)) for q in json.load(open(f, encoding="utf8")).get("planting", [])]
-    return L
-
-
 def bicycles():
     for (x, y), t in S.node("amenity", "bicycle_parking"):
         if any(np.hypot(x - u, y - v) < r for u, v, r in QUIET): continue
@@ -980,15 +975,6 @@ def daily():
     print("small things:", n)
 
 
-def drawn_trees():
-    """Feet of the trees as the game draws them (trees.bin.gz with the shifts and gaps of vegetation/placement.bin.gz)."""
-    A = os.path.join(ROOT, "public", "assets"); w = json.load(open(os.path.join(A, "world", "world.json"))); n = w["trees"]["count"]; c = w["trees"]["core"]; f = np.frombuffer(gzip.open(os.path.join(A, w["trees"]["file"])).read(), np.float32, 5 * n).reshape(5, n); X, Y = f[0].astype(float), -f[1].astype(float); keep = np.ones(n, bool); p = os.path.join(A, "vegetation", "placement.bin.gz")
-    if os.path.exists(p):
-        b = gzip.open(p).read()
-        if np.frombuffer(b, "<u4", 1)[0] == n: keep = np.frombuffer(b, np.uint8, n, 8) < 255; d = np.frombuffer(b, np.int8, 2 * c, 8 + 3 * n).reshape(2, c); X[:c] += d[0] / 10; Y[:c] -= d[1] / 10
-    return cKDTree(np.c_[X, Y][keep])
-
-
 def decks(share=.4):
     """Cars on the open top floors of the parking decks, as the building models list them (nearest to an even spread, in the order of the list). Nobody walks there."""
     g = np.random.default_rng(77); d = os.path.join(ROOT, ".cache", "buildings"); n = 0; M = [(m, p) for m, p in MODELS if CARBOX.get(m, (0, 0, 9))[2] < 4.95]
@@ -1006,7 +992,7 @@ def planters():
 
 
 def main():
-    osm_things(); plazas(); furniture(); bicycles(); cafes(); planters(); wires = [(a, b, "span") for a, b in signals()]; signs(); streets(); lamps(); banners(); wires += poles(); sport(); stairs(); lot_lights(); parking(); verge(); clutter(); daily(); decks(); offstreet(); aisles(); walls(); beside(S, ROOM, FLOOR, OUT, turn); aisles(0.); footings(); flush(); OUT[:] = [o for o in OUT if not o.get("_gone")]
+    osm_things(); plazas(); furniture(); bicycles(); cafes(); planters(); wires = [(a, b, "span") for a, b in signals()]; signs(); streets(); lamps(); banners(); wires += poles(); sport(); stairs(); lot_lights(); parking(); verge(); clutter(); daily(); decks(); offstreet(); aisles(); walls(); beside(S, ROOM, FLOOR, OUT, turn); aisles(0.); footings(); flush(); OUT[:] = [o for o in OUT if not o.get("_gone")]; everyday(S, ROOM, FLOOR, OUT)
     for o in OUT:
         for k, v in list(o.items()):
             if k[0] == "_" and k != "_gone": del o[k]

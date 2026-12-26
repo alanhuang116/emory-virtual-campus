@@ -463,12 +463,9 @@ def umbrella(q):
     for i in range(n):
         a, b = c[i], c[(i + 1) % n]
         def f(u, v, dy=0.): e = a * (1 - u) + b * u; k_ = r * v; y = y1 - (y1 - y0) * (.55 * v + .45 * v * v) - .028 * np.sin(np.pi * u) * v; return (e[0] * k_, y + dy, e[1] * k_)
-        g = grid(lambda u, v: f(u, 1 - v), sub, nv, k, uv=(1., 1.4), ex=lambda u, v: int(14 * (1 - v) ** 2)); d = grid(lambda u, v: f(1 - u, 1 - v, -.006), sub, nv, k, uv=(1., 1.4), ex=lambda u, v: int(14 * (1 - v) ** 2)); vl = lambda u, v, s: (lambda p: (p[0] * (1 + .01 * v), p[1] - .13 * (1 - v), p[2] * (1 + .01 * v)))(f(u, 1)); w = grid(lambda u, v: vl(u, v, 1), sub, 1, k, ex=lambda u, v: int(14 + 16 * (1 - v))); m += [g if g.P[..., 1].size else g, d, w, w.flipped()]
+        g = grid(lambda u, v: f(u, 1 - v, -.006), sub, nv, k, uv=(1., 1.4), ex=lambda u, v: int(14 * (1 - v) ** 2)); d = grid(lambda u, v: f(1 - u, 1 - v), sub, nv, k, uv=(1., 1.4), ex=lambda u, v: int(14 * (1 - v) ** 2)); vl = lambda u, v, s: (lambda p: (p[0] * (1 + .01 * v), p[1] - .13 * (1 - v), p[2] * (1 + .01 * v)))(f(u, 1)); w = grid(lambda u, v: vl(u, v, 1), sub, 1, k, ex=lambda u, v: int(14 + 16 * (1 - v))); m += [g if g.P[..., 1].size else g, d, w, w.flipped()]
         if q == 0: m.append(tube([(a[0] * r * v, y1 - (y1 - y0) * (.55 * v + .45 * v * v) - .015, a[1] * r * v) for v in (0.03, .35, .7, .98)], .006, 4, I["aluminium"], cap=False))
-    fix = []
-    for e in m:                                                                     # canopy faces: outside up
-        fix.append(e)
-    return join(fix)
+    return join(m)                                                                  # g is the lining and faces down, d the outside and faces up: the other way round both would be black in the shade
 
 
 @prop("flagpole", (25, 70, 160, 700), post=(.25, 14), near=1)

@@ -23,6 +23,8 @@ export const lawnBlades = { uLawnBlades: { value: new THREE.Vector4(0, 0.6, 1.65
  * Whoever changes them adds 1 to `version`; the map of the blades is then drawn again round every place that is new or gone.
  */
 export const lawnPress = { at: new Float32Array(5 * 160), count: 0, version: 0 };
+/** The same for mats and blankets among the things of the campus (src/world/props.ts). */
+export const lawnLaid = { at: new Float32Array(5 * 96), count: 0, version: 0 };
 
 export const LAWN_GLSL = /* glsl */ `
 #ifndef LAWN_GLSL

@@ -145,6 +145,7 @@ def cells():
     c = Cell(96, 32); c.text(48, 16, "NEWS", 28, "sans", 800, track=.04, maxw=86); C["news"] = c; c = Cell(64, 32); c.text(32, 16, "FDC", 27, "sans", 700, track=.04, maxw=56); C["fdc"] = c
     c = Cell(172, 30); c.text(86, 15, "FARMERS MARKET", 21, "sans", 800, maxw=160); C["market"] = c; c = Cell(172, 30); c.text(86, 9, "Tuesdays", 13, "sans", 600); c.text(86, 22, "McDonough Plaza", 13, "sans", 600); C["plaza"] = c
     c = Cell(230, 34); c.text(115, 17, "WELCOME", 44, "serif", track=.05, maxw=220); C["welcome"] = c; c = Cell(204, 34); c.text(102, 17, "CAMPUS", 44, "serif", track=.05, maxw=194); C["campus"] = c
+    c = Cell(120, 30); c.text(60, 15, "JOIN US", 29, "serif", track=.05, maxw=112); C["joinus"] = c; c = Cell(190, 30); c.text(95, 15, "COFFEE \u00b7 TEA", 29, "serif", track=.05, maxw=182); C["coffeetea"] = c
     c = Cell(16, 16); C["blank"] = c; c = Cell(16, 16); c.rect(-9, -9, 30, 30); C["full"] = c
     return C
 

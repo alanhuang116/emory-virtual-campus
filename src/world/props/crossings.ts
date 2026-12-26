@@ -135,6 +135,16 @@ export class Crossings {
     this.look(c); const t = (d + 2 * c.half + len) / Math.max(v, 1.8), k = this.need(c, o.p, half, t), brake = (v * v) / (2 * Math.max(0.15, d - STAND)), was = e.yields; let stop = k === 2 && (was || brake < 3.4 || this.soon < t); if (k === 1 && !(c.group >= 0 && this.cycle(c.group) < 29)) stop = was || brake < 2.6; // with a green light one drives, unless somebody is on the road
     e.yields = stop && brake < 6; if (e.yields && !was) this.stats.yields++; if (k && !stop && !e.late) { e.late = true; this.stats.late++; } if (stop && v < 0.1) { if ((e.wait += Math.min(dt, 0.2)) > 12 && this.now > c.hold + 6) c.hold = this.now + 5; } else if (!stop) e.wait = 0; return stop;
   }
+  /**
+   * For a vehicle with a line of its own (`l`: what `along` found on it), the shuttle the visitor rides in. `off`: metres from its bumper to a station of the line; `room`: metres until it stands behind the one in front.
+   * Metres it may go until it has to stand for people, 1e9 when all is free. Nobody stops on the stripes.
+   */
+  stand(l: readonly Over[], off: (s: number) => number, id: number, v: number, half: number, len: number, room: number, at: Spot, fx: number, fz: number): number {
+    let best = 1e9; for (const o of l) {
+      const d = off(o.s) - o.x.half; if (d < -2 * o.x.half - len - 1 || d > 60) continue; const stop = this.ask(o, id, d, v, half, len, at.x, at.y, at.z, fx, fz), left = Math.max(0, d - STAND);
+      if (left < best && (stop || (d > 0.3 && room < d + 2 * o.x.half + len + 1.2 && v * v < 4.6 * Math.max(0.1, left)))) best = left;
+    } return best;
+  }
   /** Is somebody on the road there who has this lane before him? */
   taken(o: Over, half: number): boolean { this.look(o.x); return this.need(o.x, o.p, half, 0) === 2; }
   static readonly STAND = STAND; /** So near the end of a lane the stripes belong to the junction: one stops before them. */ static readonly LAST = 14;

@@ -41,6 +41,8 @@ export class Route {
     for (let i = 0; i < n; i++) g[i] = world.groundHeight(p[i * 2], p[i * 2 + 1]); for (let i = 1; i < 2 * n; i++) g[i % n] = Math.max(g[i % n], g[(i - 1) % n] - 0.11 * step); for (let i = 2 * n; i-- > 0; ) g[i % n] = Math.max(g[i % n], g[(i + 1) % n] - 0.11 * step);
   }
   mod(s: number): number { return ((s % this.len) + this.len) % this.len; }
+  /** The whole round: x and z of a point every `step` metres, the first one once more at the end. */
+  get round(): Float32Array { const l = new Float32Array(this.p.length + 2); l.set(this.p); l[this.p.length] = this.p[0]; l[this.p.length + 1] = this.p[1]; return l; }
   /** Metres from station a on to station b, −len/2 … len/2. */
   ahead(a: number, b: number): number { const d = this.mod(b - a); return d > this.len / 2 ? d - this.len : d; }
   /** What the road allows at a station. */

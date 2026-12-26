@@ -98,6 +98,8 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * **Ordinary buildings** (offices, clinics, parking decks, houses) that are not modelled one by one get walls, windows and doors from rules: number of floors, use, year and the colours seen from the air. Their main entrances are where the map, a photograph or the footpaths show them.
 * **Colours** come from photographs taken in different light, compared with each other.
 * **Small things** such as bins, parked cars, bicycles, signs without position data and people stand where such things usually stand. So do card readers, cameras, taps and vents on the walls that no photograph shows.
+  So do garden chairs and picnic tables on the lawns, most tables with parasols, tubs with plants, scooters, newspaper boxes, boards before cafés and two coffee carts, and what people have put down for a while: blankets, bags, laptops, cups, a game of bean bags.
+  A campus has such things on any day; which of them, how many and where is our choice (`tools/props/everyday.py`). What nobody leaves outside goes in when it rains or snows and at night.
 * **Ground, walks and streets.** Heights follow the lidar, the outlines of walks, lawns, beds and streets follow the map and the aerial photo. These parts are guesses:
   * paving that lies under dense tree crowns or under roofs, among them the pavement under the overhang of Clifton Tower; the surface of loading yards; the site on Haygood Road, drawn as bare clay;
   * the flights of stairs that stand under trees, and on many stairs and garden walls the facing, the coping and the rails; which walks lead from the side doors to the next pavement, where neither map nor photo shows one;
@@ -112,8 +114,8 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 
 * All people, their names and what they say about themselves. No real person is shown.
 * What people wear. How warm it is on a day of each season is our estimate of ordinary weather in Atlanta, not a record, and so is who wears what at which temperature. The clothes were made out of those of the people library, so several people wear one cut in different colours. Nobody draws up a hood, and the woman with the headscarf has neither a coat nor a rain jacket: she carries an umbrella and is not met in snow.
-* What people do together out of doors: who plays, dances, practises or stands at a table, where exactly and at what hour. That such things happen on the Quad, on the fields and before the Student Center is known (sources in `docs/GAMEPLAY.md`, section 5); there is no timetable behind it.
-* The two shuttle lines. They drive real streets and stop at bus stops of the map, but they are not the lines or the timetable of Emory's shuttle.
+* What people do together out of doors: who plays, dances, practises, stands at a table or in line at a coffee cart, where exactly and at what hour. That such things happen on the Quad, on the fields and before the Student Center is known (sources in `docs/GAMEPLAY.md`, section 5); there is no timetable behind it.
+* The two shuttle lines. They drive real streets and stop at bus stops of the map, but they are not the lines or the timetable of Emory's shuttle. How many people sit in them follows the hour, not a count.
 * The weather you choose, and how full the campus is. The rhythm of the day follows class hours in general, not a timetable.
 
 ## Missing
@@ -122,6 +124,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * Beyond the detailed area (about 1.4 by 1.4 km around the Quad) there is only scenery: ground, trees and simple buildings. The Clairmont campus, Lullwater House and Oxford College are not included.
 * Building sites and changes after October 2025.
 * The openings through which Peavine Creek passes under Oxford Road and North Decatur Road: the creek bed ends there at closed walls. In the south, an upper link between an apartment house and its parking deck, which the lidar shows but no photograph we found.
+* At the stops nobody but the visitor gets on or off the shuttles. In the simplest two of the five picture qualities the cars drive without anybody inside.
 * Many animals that live in and around Atlanta: chipmunks, doves, woodpeckers, hummingbirds, turtles and others. Birds and squirrels do not keep to known nests or feeding places, and now and then one of them brushes a wall or a post.
 * 14 places beside and behind buildings can be entered by a jump or a step down and have no way out on foot; the game offers "Go back up" there. The largest are a court of Emory University Hospital below a flat roof (about 220 m²) and the sunken strip between the Psychology building and the Atwood Chemistry Center (about 90 m²); 10 of them are smaller than 20 m².
 * What carries a visitor is compared with what is drawn, every 12 cm wherever a visitor gets to (`tools/ground/floors.mjs`). On about 240 of 1.66 million square metres the shoes are still more than 3 cm in the floor or above it: the tops of parapets and balustrades, parts of the curved stair at the Oxford Road Building, small sloping slabs at the Business School, Thomas Hall and in the hospital lane (5 to 13 cm), a strip of lawn (up to 9 cm) and edges in the Peavine deck. In the court of Emory Clinic Building A, which is reached only by a fall of 3.6 m, no floor is drawn. Two parked cars can be stepped into.

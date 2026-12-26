@@ -10,7 +10,7 @@ import numpy as np
 from campus import ROOT, Campus, vec
 from roads import at, campus_lanes, cum
 OUT = os.path.join(ROOT, "public", "assets", "props"); CACHE = os.path.join(ROOT, ".cache", "props"); BOX = (-680, -540, 880, 1020)
-FLAG = dict(ground=1, slope=2, autumn=4, round=8)
+FLAG = dict(ground=1, slope=2, autumn=4, round=8, fair=16)                             # fair: only by day and in fair weather
 LID = dict(manhole=.345, grate=(.46, .21), handhole=(.26, .175))                      # radius or half sides of what lies flush in the ground
 PANEL = lambda t: t.startswith("fence") or t in ("chain", "rail", "gate")              # their first scale number is the length; with everything else it is the width and the depth
 
@@ -98,7 +98,7 @@ def main():
     planes = dict(type=g(lambda p: types.index(p["type"]), "u1"), x=g(lambda p: round(p["x"] * 100), "<i4"), z=g(lambda p: round(-p["y"] * 100), "<i4"), up=np.round((np.array([p.get("up", 0.) for p in A]) + up + steps) * 1000).astype("<i2"), heading=g(lambda p: round((p["heading"] % 360) / 360 * 65535), "<u2"),
                   sx=g(lambda p: round((p.get("scale") or [1, 1])[0] * 1000), "<u2"), sy=g(lambda p: round((p.get("scale") or [1, 1])[1] * 1000), "<u2"), color=np.array([col(p) for p in A], "u1").T.reshape(-1), bits=g(lambda p: p.get("bits", 0) | (32 if p.get("metal") else 0) | (16 if p.get("group") else 0), "u1"),
                   a=g(lambda p: texts.index(p.get("text", "") or ""), "u1"), b=g(lambda p: texts.index(p.get("text2", "") or ""), "u1"), slope=np.array([round((w[1] if w else p.get("slope", 0.)) * 10000) for p, w in zip(A, stand)], "<i2"), slope2=np.array([round((w[2] if w else 0.) * 10000) for w in stand], "<i2"),
-                  flags=np.array([(FLAG["slope"] if w or p.get("tilt") == 2 else FLAG["ground"] if p.get("tilt") == 1 else 0) | (FLAG["autumn"] if p.get("season") == "autumn" else 0) | (FLAG["round"] if not PANEL(p["type"]) and (p.get("scale") or [1, 1])[0] != (p.get("scale") or [1, 1])[1] else 0) for p, w in zip(A, stand)], "u1"))
+                  flags=np.array([(FLAG["slope"] if w or p.get("tilt") == 2 else FLAG["ground"] if p.get("tilt") == 1 else 0) | (FLAG["autumn"] if p.get("season") == "autumn" else 0) | (FLAG["fair"] if p.get("when") == "fair" else 0) | (FLAG["round"] if not PANEL(p["type"]) and (p.get("scale") or [1, 1])[0] != (p.get("scale") or [1, 1])[1] else 0) for p, w in zip(A, stand)], "u1"))
     kinds = ["span", "wood", "steel"]
     planes["wire"] = np.round(np.array([w[:4] for w in W]) * 100).astype("<i4").reshape(-1); planes["wirekind"] = np.array([kinds.index(w[4]) for w in W], "u1")
     # lanes
