@@ -9,27 +9,27 @@ export const QUALITY: Record<QualityTier, QualitySettings> = {
   mini: {
     tier: 'mini', minScale: 0.55, maxScale: 1, maxDpr: 2, pixels: 0.8e6, targetFps: 30, msaa: 0,
     shadows: { cascades: 1, mapSize: 1024, taps: 1 }, ao: 'off', bloom: false, clouds: 'flat', groundTexels: 512, anisotropy: 1,
-    grass: { radius: 0, density: 0 }, trees: { lod0: 8, lod1: 26 }, crowd: { near: 3, total: 18 }, particles: 0.2, textureScale: 0.5,
+    grass: { radius: 0, density: 0 }, trees: { lod0: 8, lod1: 26 }, crowd: { near: 3, total: 24 }, particles: 0.2, textureScale: 0.5,
   },
   low: {
     tier: 'low', minScale: 0.5, maxScale: 1, maxDpr: 2, pixels: 1.1e6, targetFps: 30, msaa: 0,
     shadows: { cascades: 2, mapSize: 1024, taps: 1 }, ao: 'off', bloom: false, clouds: 'flat', groundTexels: 512, anisotropy: 2,
-    grass: { radius: 0, density: 0 }, trees: { lod0: 14, lod1: 45 }, crowd: { near: 6, total: 40 }, particles: 0.35, textureScale: 0.5,
+    grass: { radius: 0, density: 0 }, trees: { lod0: 14, lod1: 45 }, crowd: { near: 6, total: 56 }, particles: 0.35, textureScale: 0.5,
   },
   medium: {
     tier: 'medium', minScale: 0.45, maxScale: 1, maxDpr: 2, pixels: 2.4e6 /* the whole screen of an ordinary laptop */, targetFps: 28, msaa: 0,
     shadows: { cascades: 2, mapSize: 1024, taps: 5 }, ao: 'half', bloom: true, clouds: 'flat', groundTexels: 1024, anisotropy: 4,
-    grass: { radius: 22, density: 0.5 }, trees: { lod0: 26, lod1: 75 }, crowd: { near: 12, total: 140 }, particles: 0.65, textureScale: 1,
+    grass: { radius: 22, density: 0.5 }, trees: { lod0: 26, lod1: 75 }, crowd: { near: 12, total: 190 }, particles: 0.65, textureScale: 1,
   },
   high: {
     tier: 'high', minScale: 0.5, maxScale: 1, maxDpr: 2, pixels: 3.8e6, targetFps: 36, msaa: 4,
     shadows: { cascades: 3, mapSize: 2048, taps: 5 }, ao: 'half', bloom: true, clouds: 'volumetric', groundTexels: 1024, anisotropy: 8,
-    grass: { radius: 38, density: 1 }, trees: { lod0: 45, lod1: 130 }, crowd: { near: 24, total: 240 }, particles: 1, textureScale: 1,
+    grass: { radius: 38, density: 1 }, trees: { lod0: 45, lod1: 130 }, crowd: { near: 24, total: 330 }, particles: 1, textureScale: 1,
   },
   ultra: {
     tier: 'ultra', minScale: 0.55, maxScale: 1, maxDpr: 2, pixels: 8.4e6, targetFps: 44, msaa: 4,
     shadows: { cascades: 3, mapSize: 4096, taps: 9 }, ao: 'full', bloom: true, clouds: 'volumetric', groundTexels: 2048, anisotropy: 16,
-    grass: { radius: 60, density: 1.6 }, trees: { lod0: 80, lod1: 220 }, crowd: { near: 40, total: 320 }, particles: 1.5, textureScale: 1,
+    grass: { radius: 60, density: 1.6 }, trees: { lod0: 80, lod1: 220 }, crowd: { near: 40, total: 440 }, particles: 1.5, textureScale: 1,
   },
 };
 

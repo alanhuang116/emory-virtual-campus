@@ -59,25 +59,28 @@ export class Town {
   /** `total`: how many people there should be in all. Works through cells for at most a few milliseconds a call. */
   update(dt: number, eye: THREE.Vector3, x: number, z: number, total: number): void {
     this.eye.copy(eye); this.age += dt; this.since += dt; this.target = total; const h = this.ctx.env.hour, step = Math.abs(h - this.hour); this.hour = h; if (step > 0.2 && step < 23.8) this.renew(); if (this.age > 1.5 || Math.hypot(x - this.x, z - this.z) > 8) { this.age = 0; this.plan(x, z, total); } if (this.fresh) { this.refill(); return; } this.look(6); if ((this.wait -= dt) > 0) return; const quick = this.since < EAGER; this.wait = quick ? 0.06 : total < 50 ? 0.25 : 0.1; this.tally(); this.leave(this.wait);
-    const lack = total - this.sim.alive; if (lack <= 0) this.full = true; else if (lack > this.slack) this.full = false; if (!this.full) for (let i = 0, n = 0; i < (quick ? 12 : lack > 25 ? 8 : 4) && n < 2; i++) if (this.arrive(false, quick)) n++;
+    const lack = total - this.crowd; if (lack <= 0) this.full = true; else if (lack > this.slack) this.full = false; if (!this.full) for (let i = 0, n = 0; i < (quick ? 12 : lack > 25 ? 8 : 4) && n < 2; i++) if (this.arrive(false, quick)) n++;
   }
   /** Everybody new: people beyond reach are let go, then places are filled for some milliseconds a frame until there are enough. */
   private refill(): void {
     const t0 = performance.now(); if (this.since >= 0) { this.since = -1e9; for (const a of this.sim.agents) if (a.alive && !a.held && !a.part && !a.tour && (!this.home(a) || (a.mode !== 'walk' && this.mix[a.mode] <= 0) || (a.seat && this.ctx.env.night > 0.35 && !this.sim.lit.has(a.seat)))) this.host.release(a); this.tally(); }
-    this.look(40); for (let i = 0; i < 400 && this.sim.alive < this.target; i++) { this.arrive(true); if (performance.now() - t0 > 6) break; } if (this.sim.alive >= this.target * 0.96 || ++this.tries > 40) { this.fresh = false; this.tries = 0; this.since = 0; }
+    this.look(40); for (let i = 0; i < 400 && this.crowd < this.target; i++) { this.arrive(true); if (performance.now() - t0 > 6) break; } if (this.crowd >= this.target * 0.96 || ++this.tries > 40) { this.fresh = false; this.tries = 0; this.since = 0; }
   }
   /** There are enough people. A few more or less than that are left alone, or somebody would come and go all the time. */ private full = false; private get slack(): number { return Math.max(2, 0.04 * this.target); }
+  /** Those who have a part, belong to the tour or do something together: they come on top. */ private busy = 0; private get crowd(): number { return this.sim.alive - this.busy; }
   private tries = 0; private hour = -99;
   renew(): void { this.fresh = true; this.since = 0; this.tries = 0; this.age = 1e9; }
   private home(a: Agent): boolean { const c = this.cells.get(this.graph.cell(a.x, a.z)); return !!c && c.plan === this.planned && c.want > 0.02; }
 
   private plan(x: number, z: number, total: number): void {
     const far = Math.hypot(x - this.x, z - this.z) > 8; this.x = x; this.z = z; this.planned++; const L = this.list, g = this.graph, h = this.ctx.env.hour, eve = h < 7.5 ? 1 : smooth(17.5, 19.5, h), n = Math.ceil((NEAR + 20) / CELL); L.length = 0; let sum = 0; this.habits(); if (far) this.looks = 0;
-    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const c = this.cells.get(g.cell(x + i * CELL, z + j * CELL)); if (!c) continue; const d = Math.hypot(c.x - x, c.z - z); if (d > NEAR + 17) continue; c.plan = this.planned; c.raw = (c.open ? (this.mix.lawn > 0 && c.grass > 0.6 ? 26 * c.grass * (this.sim.kept(c.x, c.z, -5) ? 0.12 : 1) : 0) : c.load) * (0.25 + 0.75 * c.view) * (0.55 + 0.9 * Math.exp(-(((d - 38) / 36) ** 2))) * (1 + (c.late - 1) * eve); c.want = 0; sum += c.raw; L.push(c); }
-    const near = 0.7 * total, most = (0.11 * total) / 140; let left = near; for (let k = 0; k < 2 && sum > 0 && left > 0.5; k++) { let next = 0, used = 0; for (const c of L) { if (c.raw <= 0) continue; const w = Math.min((c.raw / sum) * left, (c.open ? 45 : c.load) * most - c.want); if (w <= 0) continue; c.want += w; used += w; next += c.raw; } left -= used; sum = next; }   // no way is fuller than people would find pleasant
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const c = this.cells.get(g.cell(x + i * CELL, z + j * CELL)); if (!c) continue; const d = Math.hypot(c.x - x, c.z - z); if (d > NEAR + 17) continue; c.plan = this.planned; c.raw = (c.open ? (c.grass > 0.6 ? this.green(c) : 0) : c.load + 0.6 * this.green(c)) * (0.25 + 0.75 * c.view) * (0.4 + 1.7 * Math.exp(-(((d - 30) / 30) ** 2))) * (1 + (c.late - 1) * eve); c.want = 0; sum += c.raw; L.push(c); }
+    const near = 0.76 * total, most = (0.11 * total) / 140; let left = near; for (let k = 0; k < 2 && sum > 0 && left > 0.5; k++) { let next = 0, used = 0; for (const c of L) { if (c.raw <= 0) continue; const w = Math.min((c.raw / sum) * left, (c.open ? 45 : c.load + this.green(c)) * most - c.want); if (w <= 0) continue; c.want += w; used += w; next += c.raw; } left -= used; sum = next; }   // no way is fuller than people would find pleasant
     const S = this.life.spots, day = 1 - eve, night = smooth(22, 23.5, h) + (h < 6 ? 1 : 0), W = S.map((s) => (s.share[0] * day + (s.share[1] * (1 - night) + s.share[2] * night) * eve) * Math.exp(-(((s.x - x) ** 2 + (s.z - z) ** 2) / 170 ** 2))); let all = 0; for (let i = 0; i < S.length; i++) if (Math.hypot(S[i].x - x, S[i].z - z) < 430) all += W[i]; if (all <= 0) return;
     const rest = Math.min(total - (near - left), 0.45 * total); S.forEach((s, i) => { if (Math.hypot(s.x - x, s.z - z) >= 430) return; const l = this.spotCells[i]; let q = 0; for (const c of l) q += c.load; if (q <= 0) return; for (const c of l) { if (c.plan !== this.planned) { c.plan = this.planned; c.want = 0; L.push(c); } c.want += ((rest * W[i]) / all) * (c.load / q); } });
   }
+  /** What its grass adds to a cell, as if it were ways. */
+  private green(c: Cell): number { return this.mix.lawn > 0 && c.grass > 0.3 ? 26 * c.grass * (this.sim.kept(c.x, c.z, -5) ? 0.12 : 1) : 0; }
   /** What people do, for this weather and hour. */
   private habits(): void {
     const e = this.ctx.env, m = this.mix, r = rush(e.hour), dry = e.rain < 0.12 && e.snowfall < 0.2, warm = e.season !== 'winter' && e.snowCover < 0.05 && e.wetness < 0.3, dark = smooth(0.05, 0.6, e.night); m.sit = dry ? (0.2 - 0.14 * dark) * (1 - 0.4 * r) * (warm ? 1 : 0.4) : 0; m.lawn = dry && warm && e.night < 0.08 ? 0.17 * (1 - 0.4 * r) : 0; m.stand = (dry ? 0.17 : 0.06) * (1 - 0.25 * r); m.walk = 1 - m.sit - m.lawn - m.stand;
@@ -88,13 +91,13 @@ export class Town {
   }
   private turn = 0;
   private tally(): void {
-    const n = this.count, pull = this.graph.pull; for (const c of this.list) c.have = 0; n.walk = n.stand = n.sit = n.lawn = 0; for (const a of this.sim.present()) { if (!a.alive || a.gone) continue; if (!a.part) n[a.mode]++; const c = this.cells.get(this.graph.cell(a.x, a.z)); if (c) c.have++; } this.sum = 0; for (const c of this.list) this.sum += Math.max(0, c.want - c.have);
+    const n = this.count, pull = this.graph.pull; for (const c of this.list) c.have = 0; n.walk = n.stand = n.sit = n.lawn = this.busy = 0; for (const a of this.sim.present()) { if (!a.alive || a.gone) continue; if (a.part || a.tour) { this.busy++; continue; } n[a.mode]++; const c = this.cells.get(this.graph.cell(a.x, a.z)); if (c) c.have++; } this.sum = 0; for (const c of this.list) this.sum += Math.max(0, c.want - c.have);
     if ((this.turn = (this.turn + 1) % 8) === 0) for (let e = 0; e < pull.length; e++) { const c = this.under[e]; pull[e] = !c || c.plan !== this.planned ? 0.35 : clamp((c.want + 0.3) / (c.have + 0.3), 0.3, 4); }
   }
 
   // ---- leaving --------------------------------------------------------------------------------------------------------------------------------
   private leave(dt: number): void {
-    let over = this.sim.alive - this.target; if (over <= this.slack) over = 0; const R = NEAR * 1.12; for (const a of this.sim.present()) {
+    let over = this.crowd - this.target; if (over <= this.slack) over = 0; const R = NEAR * 1.12; for (const a of this.sim.present()) {
       if (!a.alive || a.held || a.part || a.tour || a.gone) continue; const d = Math.hypot(a.x - this.x, a.z - this.z), seen = this.host.inView(a.x, a.y, a.z, 1.5); a.unseen = seen ? 0 : a.unseen + dt; const c = this.cells.get(this.graph.cell(a.x, a.z)), wanted = !!c && c.plan === this.planned;
       if (a.goal < 0 && a.mode !== 'sit') { if (a.unseen > 0.4 || d > SIGHT || a.goal === -2) this.away(a); } else if ((!wanted || (d > R && c.want < 0.3)) && (a.unseen > 1 || d > R + 15)) this.away(a);
       else if (a.chair) continue; else if (over > 0 && ((a.unseen > 1.5 && d > 20) || d > 85)) { this.away(a); over -= a.group ? a.group.members.length : 1; } else if (wanted && c.have > c.want * 1.7 + 2.5 && ((a.unseen > 1.5 && d > 25) || d > 95) && this.sim.rnd() < 0.12) this.away(a);
