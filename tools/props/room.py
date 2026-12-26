@@ -2,11 +2,13 @@
 
 Footprints are the hulls of the models between 5 cm and 1.9 m above the ground.  Lines: every way of public/assets/world/nav.json that people take (`foot` = footway, sidewalk, crossing, steps, plaza;
 `lane` = path and road), the space in front of every door (`foot`), and the upright faces that the ground agent has cut into the ground for steps and retaining walls (`step`)."""
-import gzip, json, os, pickle, struct
+import glob, gzip, json, os, pickle, struct
 import numpy as np, shapely
+from scipy.spatial import cKDTree
+from shapely.geometry import Polygon
 from campus import ROOT, vec
 BAKED = os.path.join(ROOT, ".cache", "props", "baked"); PUB = os.path.join(ROOT, "public", "assets")
-FLAT = {"stall", "flowers", "tallgrass", "footing", "mulchring", "mulchbed", "manhole", "handhole", "grate", "leafpile", "paper_loose", "dash_blue", "plaque"}                # one walks over these
+FLAT = {"blanket", "yogamat", "beanbag", "stall", "flowers", "tallgrass", "footing", "mulchring", "mulchbed", "manhole", "handhole", "grate", "leafpile", "paper_loose", "dash_blue", "plaque"}                # one walks over these
 LINE = {"rail", "chain", "cpost", "fence_tennis", "fence_sub", "fence_low", "fence_screen", "fence_tgate", "fence_tgateb", "fence_picket", "tennisnet", "goal", "gate", "pier", "art_route"}          # belong where they are
 flat = lambda t: t in FLAT or t.startswith(("chalk_", "inlay_", "spray_"))
 CARS = {"csuv", "sedan", "lsuv", "ev", "hatch", "pickup", "minivan", "van", "cart", "bus"}
@@ -31,6 +33,21 @@ def upright(S):
         b = gzip.open(os.path.join(PUB, f)).read(); nv, ni = struct.unpack("<II", b[:8]); t = np.frombuffer(b, "<f4", nv * 3, 8).reshape(-1, 3).astype(float)[np.frombuffer(b, "<u4", ni, 8 + nv * 12).reshape(-1, 3)]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); l = np.linalg.norm(n, axis=1)
         t = t[(np.abs(n[:, 1]) < .5 * l) & (l > 1e-6) & (np.abs(t[:, :, [0, 2]].mean(1) - [100, -240]).max(1) < 720)]; g = S.height(t[:, :, 0].mean(1), -t[:, :, 2].mean(1)); o.append(t[(t[:, :, 1].max(1) - g > .35) & (t[:, :, 1].min(1) - g < 1.9)])
     return shapely.convex_hull(shapely.multipoints(np.concatenate(o)[:, :, [0, 2]] * [1, -1]))
+
+
+def planted(L=[]):
+    """Beds that whoever modelled a building saw on photographs: (what, outline)."""
+    if not L: L += [(q["what"], Polygon(q["poly"]).buffer(0)) for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "work", "**", "*_terrain.json"), recursive=True)) for q in json.load(open(f, encoding="utf8")).get("planting", [])]
+    return L
+
+
+def drawn_trees():
+    """Feet of the trees as the game draws them (trees.bin.gz with the shifts and gaps of vegetation/placement.bin.gz)."""
+    A = os.path.join(ROOT, "public", "assets"); w = json.load(open(os.path.join(A, "world", "world.json"))); n = w["trees"]["count"]; c = w["trees"]["core"]; f = np.frombuffer(gzip.open(os.path.join(A, w["trees"]["file"])).read(), np.float32, 5 * n).reshape(5, n); X, Y = f[0].astype(float), -f[1].astype(float); keep = np.ones(n, bool); p = os.path.join(A, "vegetation", "placement.bin.gz")
+    if os.path.exists(p):
+        b = gzip.open(p).read()
+        if np.frombuffer(b, "<u4", 1)[0] == n: keep = np.frombuffer(b, np.uint8, n, 8) < 255; d = np.frombuffer(b, np.int8, 2 * c, 8 + 3 * n).reshape(2, c); X[:c] += d[0] / 10; Y[:c] -= d[1] / 10
+    return cKDTree(np.c_[X, Y][keep])
 
 
 class Lines:

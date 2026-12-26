@@ -33,7 +33,7 @@ export class PieceList {
 }
 
 const CELL = 32, MAXLOD = 4, /** Whatever stands closer than this (m) is drawn, at every quality: a manhole may be small, but not appear before one's feet. */ ALWAYS = 26, /** No level is drawn over less than this share of its distance. */ FLOOR = 0.3;
-const BUDGET: Record<string, number> = { mini: 9000, low: 20000, medium: 52000, high: 90000, ultra: 170000 };
+const BUDGET: Record<string, number> = { mini: 17000, low: 28000, medium: 58000, high: 96000, ultra: 170000 };
 
 /** Moving objects are drawn from their own matrix list; the traffic fills it every frame. */
 export interface Mover { type: number; slot: number; x: number; y: number; z: number; r: number; /** Its matrix is needed in this picture. */ drawn?: boolean; /** The finest model only up to here (m), whatever the quality: a bus has thirty thousand faces. */ fine?: number }
@@ -103,6 +103,8 @@ export class PropField {
   /** Take item i of the last `set` out of the scene or put it back. */
   hide(i: number, away: boolean): void { this.off[this.where[i]] = away ? 1 : 0; this.dirty = true; }
   isHidden(i: number): boolean { return this.off[this.where[i]] > 0; }
+  /** Could the visitor notice item i coming or going? Hidden or not. */
+  sees(i: number): boolean { const k = this.where[i], d = Math.hypot(this.px[k] - this.pos.x, this.py[k] - this.pos.y, this.pz[k] - this.pos.z); return d < 5 || (d < Math.min(90, this.pc[k] * this.scale) && this.inside(this.px[k], this.py[k], this.pz[k], this.pr[k] + 0.5)); }
 
   /** One library model as a scene object. `dispose` it when it is no longer needed. */
   node(type: string, colour = 0xffffff, bits = 0): PropNode {

@@ -99,6 +99,9 @@ on the soccer field, dancers who rehearse beside a loudspeaker, couples who danc
 Grey squirrels on the lawns that sit up, run in bursts and climb the nearest trunk when you come close; robins and crows that peck and take off; pigeons at the plaza; a hawk high over the Quad on clear days; butterflies and bees at
 flower beds in summer; fireflies in June; crickets and tree frogs at night. All instanced, animated in the vertex shader or with a few bones, silent where nobody is.
 
+Things come and go as well. On a dry day blankets lie on the lawns, bags and laptops on tables and benches, and two coffee carts stand at McDonough Plaza and Asbury Circle; when it rains or snows and at night they are gone. They go in and come out where the visitor does not look,
+or at once when somebody changes the weather or the hour by hand (`"when": "fair"` in `data/geo/props.json`, `outside` in `src/world/props.ts`).
+
 ## 7. Who builds what
 
 | Part | Files | Owner |
@@ -113,6 +116,9 @@ flower beds in summer; fireflies in June; crickets and tree frogs at night. All 
 | `places.json`, `art.json`, dialogue, visit pages | `data/content/*` | content |
 
 Every hook is optional: the game keeps running without any neighbour's part.
+
+What an activity needs for a while comes from the same library as everything that stands on the campus: `props.thing(type, colour, solid)` makes one (a mat, a ball, a tent; `solid`: the visitor walks round it), `props.lay` puts it on the ground as it slopes there, `visible` hides it, `props.release` gives it back.
+`props.clear(x, z, r)` tells whether a piece of lawn is free, `props.placed(type)` where the placed ones are and whether they are out at the moment. The models are in `tools/props/lively.py`.
 
 ## 8. Rules
 

@@ -17,7 +17,7 @@ def step(name, last, *more):
 
 
 if __name__ == "__main__":
-    t = os.path.join(CACHE, "types.json"); model = [f for f in glob.glob(os.path.join(HERE, "*.py")) if os.path.basename(f) not in ("run.py", "place.py", "sitedata.py", "pack_places.py", "check.py", "overlay.py", "campus.py", "room.py", "roads.py")] + [os.path.join(CACHE, "atlas.json")]
+    t = os.path.join(CACHE, "types.json"); model = [f for f in glob.glob(os.path.join(HERE, "*.py")) if os.path.basename(f) not in ("run.py", "place.py", "everyday.py", "sitedata.py", "pack_places.py", "check.py", "overlay.py", "campus.py", "room.py", "roads.py")] + [os.path.join(CACHE, "atlas.json")]
     if not os.path.exists(t) or max(map(os.path.getmtime, model)) > os.path.getmtime(t): step("build_lib.py", 1, *DRY)
     step("place.py", 1, *DRY); step("pack_places.py", 1, *DRY)
     with ThreadPoolExecutor(2) as two: [r.result() for r in (two.submit(step, "build_lib.py", 1, *DRY), two.submit(step, "check.py", 40, *([os.path.join(CACHE, "props_dry.json")] if DRY else [])))]
