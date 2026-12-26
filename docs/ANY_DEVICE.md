@@ -10,9 +10,9 @@ device; what changes is how much of it is computed while one walks and how much 
 | No WebGL 2 or no WebAssembly, or hopelessly slow | very old PC, remote desktop, blocked graphics driver, phone of 2015 | **the campus in pictures**: views computed in advance with the full lighting, one steps from place to place; the first after 2 s |
 | `mini` | computers of 2012 and before; whatever is too slow for `medium` | the living campus, smallest version |
 | `low` | whatever has 3 GB of memory or less: a phone would close the page if it wanted more | the living campus |
-| `medium` | the few that are too slow for `high`: cheap phones (Galaxy A13, Moto E), the cheapest Chromebooks; whoever has told the browser to save data | the living campus: real lawn, 140 people, soft shadows, light between things |
-| `high` | **ordinary phones** (iPhone 11, Galaxy A52), tablets, laptops of 2015 to 2020 (Intel HD/UHD 600): light make | everything: denser lawn, 240 people, clouds with depth |
-| `ultra` | **ordinary laptops** (UHD 700, Iris Xe, Apple M1 and later) and **new phones** (iPhone 15, Galaxy S23): light make (below). Every graphics card: in full | everything at its finest, 320 people; a strong card draws two pixels for every point of an ordinary screen |
+| `medium` | the few that are too slow for `high`: cheap phones (Galaxy A13, Moto E), the cheapest Chromebooks; whoever has told the browser to save data | the living campus: real lawn, 190 people, soft shadows, light between things |
+| `high` | **ordinary phones** (iPhone 11, Galaxy A52), tablets, laptops of 2015 to 2020 (Intel HD/UHD 600): light make | everything: denser lawn, 330 people, clouds with depth |
+| `ultra` | **ordinary laptops** (UHD 700, Iris Xe, Apple M1 and later) and **new phones** (iPhone 15, Galaxy S23): light make (below). Every graphics card: in full | everything at its finest, 440 people; a strong card draws two pixels for every point of an ordinary screen |
 
 **The richest campus that still moves well** is the aim, and that is what everybody gets who changes nothing. Until 22 December 2026 sixty pictures a second came before everything else; since then the page begins one or two qualities higher, on phones as on
 computers, and since 23 December **nobody who chooses nothing sees less than `high`** unless the device really cannot carry it. Without a graphics card that means 30 to 60 pictures a second in place of 60, on laptops of 2015 a little less; with one it stays at 60. Whoever likes it
