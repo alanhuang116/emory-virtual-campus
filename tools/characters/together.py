@@ -100,8 +100,59 @@ class Floor:
     def back(self, p): return (T(self.Y) @ (p - self.at)[..., None])[..., 0]
 
 
+HEAD, NECK, KEEP = (0.05, 0.13), -0.15, 0.18   # the core of a head above its joint, how far down the neck goes, and how far from both two joined hands pass (m): hair, and half a hand
+
+
+def past(X, held, heads, arms, ring, keep=KEEP):
+    """The way X (f, 3) of two joined hands or of one, led past the heads.  Those who were recorded are of other sizes: a hand that went over a head there would go through it here.  Over it or beside it, whichever asks for less, gently before and after, and
+    no farther than the arms are long.  heads: [(joint, up)], arms: [(shoulder, length)]."""
+    n = len(X) - ring; X, e = X.copy(), np.zeros((n, 3))
+    def off(x, H, up, low): q = H + up * np.clip(dot(x - H, up), low, HEAD[1])[:, None]; r = np.linalg.norm(x - q, axis=1); return r - keep, (x - q) / (r[:, None] + 1e-9)
+    hit = np.nonzero((np.min([off(X[:n], H[:n], up[:n], HEAD[0])[0] for H, up in heads], 0) < 0) & (held[:n] > 0.3))[0]
+    for run in np.split(hit, np.nonzero(np.diff(hit) > 9)[0] + 1) if len(hit) else []:
+        f = np.arange(run[0] - 14, run[-1] + 15); f = f % n if ring else f[(f >= 0) & (f < n)]; m = len(f); far = np.abs((f[:, None] - run + n // 2) % n - n // 2).min(1); on = (far < 6) & (held[f] > 0.3); best = None
+        Z = np.zeros((m + 2, m)); i = np.arange(m); Z[i, i] = Z[i + 2, i] = 1; Z[i + 1, i] = -2; B = np.kron(np.eye(3), np.eye(m) + 10 * Z.T @ Z); most = [np.maximum(L, np.linalg.norm(X[f] - S[f], axis=1)) for S, L in arms]
+        for lift in (0, 0.25):   # from where it is, and from above
+            w = heads[1][1][f] * lift * np.exp(-far ** 2 / 12)[:, None]
+            for _ in range(60):
+                A, b, x = B.copy(), np.zeros(3 * m), X[f] + w
+                for N, g, k in [(N, dot(N, w) - g, on * (g < 0) * 4e4) for g, N in (off(x, H[f], up[f], NECK) for H, up in heads)] + [(u, dot(u, w) - (r - L), on * (r > L) * 1.5e3) for u, r, L in ((unit(x - S[f]), np.linalg.norm(x - S[f], axis=1), L) for (S, _), L in zip(arms, most))]:
+                    for c in range(3):
+                        b[c * m + i] += k * N[:, c] * g
+                        for q in range(3): A[c * m + i, q * m + i] += k * N[:, c] * N[:, q]
+                w = w + 0.6 * (np.linalg.solve(A, b).reshape(3, m).T - w)
+            cost = (w ** 2).sum() + 10 * ((Z @ w) ** 2).sum() + 50 * sum((np.minimum(off(X[f] + w, H[f], up[f], NECK)[0], 0) ** 2 * on).sum() for H, up in heads)
+            if best is None or cost < best[0] - 1e-3: best = cost, w
+        X[f] += best[1]
+    if ring: X[-1] = X[0]
+    return X
+
+
+def shrug(d, root, J, s, W):
+    """Whoever reaches as far as they can lifts the shoulder too."""
+    D, P = fk(d, root, J); a, f, h, c = [BI[f'{s} {n}'] for n in ('UpperArm', 'Forearm', 'Hand', 'Clavicle')]; L = np.linalg.norm(J[f] - J[a]) + np.linalg.norm(J[h] - J[f]); go = W - P[:, a]; r = np.linalg.norm(go, axis=1); d = d.copy()
+    x = r - 0.95 * L; x = 0.06 * np.tanh(np.maximum(x, 0) ** 2 / (np.abs(x) + 0.01) / 0.06); d[:, c] = T(D[:, PARENT[c]]) @ arc(P[:, a] - P[:, c], P[:, a] - P[:, c] + go * (x / r)[:, None]) @ D[:, c]; return d
+
+
+def out_of_hair(d, two, ring):
+    """What `hold` leaves: hands that hold nothing, and arms, go round the heads as well.  A hand may lie on the hair; an elbow turns about the line from shoulder to wrist until upper arm and forearm are clear."""
+    n = len(d[0]); Z = [fk(d[who], *two[who][1:3]) for who in (0, 1)]; heads = [(F.out(P[:, BI['Head']]), (F.Y @ D[:, BI['Head']])[..., 1]) for (D, P), (_, _, _, F) in zip(Z, two)]; turns = np.radians(np.arange(-75, 76, 5))
+    def bare(p, own): return np.min([np.linalg.norm(p - H - up * np.clip(dot(p - H, up), *HEAD)[..., None], axis=-1) + (0.03 if k == own else 0) for k, (H, up) in enumerate(heads)], 0)
+    for who in (0, 1):
+        _, root, J, F = two[who]
+        for s in 'LR':
+            a, f, h = [BI[f'{s} {b}'] for b in ('UpperArm', 'Forearm', 'Hand')]; L = np.linalg.norm(J[f] - J[a]) + np.linalg.norm(J[h] - J[f]); D, P = fk(d[who], root, J); c, _ = palm(D, P, J, s); c = F.out(c); go = past(c, np.ones(n), heads, [(F.out(P[:, a]), L + 0.07)], ring, 0.145) - c
+            if np.abs(go).max() > 1e-4: W = P[:, h] + F.back(c + go) - F.back(c); d[who] = reach(shrug(d[who], root, J, s, W), root, J, s, 'arm', W, end=D[:, h]); D, P = fk(d[who], root, J)
+            S, E, H = [F.out(P[:, b]) for b in (a, f, h)]; k = unit(H - S); room = np.array([np.min([bare(S + (B - S) * t, who) for t in (0.6, 0.8, 1)] + [bare(B + (H - B) * t, who) for t in (0.2, 0.4, 0.6, 0.8)], 0) for B in (S + (spin(k, np.full(n, x)) @ (E - S)[..., None])[..., 0] for x in turns)]); now = room[len(turns) // 2]
+            if now.min() > 0.15: continue
+            cost = np.maximum(0.16 - room, 0) * 40 + np.abs(turns)[:, None] * 0.35; x = turns[np.argmin(cost, 0)] * (now < 0.16); u = np.where(np.abs(x) > 0, 1.0, 0.0)
+            wide = np.array([x[np.arange(i - 2, i + 3) % n][np.argmax(np.abs(x[np.arange(i - 2, i + 3) % n]))] if u[np.arange(i - 2, i + 3) % n].any() else 0 for i in range(n)]); x = even(wide, 1.6, ring); x[-1] = x[0] if ring else x[-1]
+            R = spin((T(F.Y) @ k[..., None])[..., 0], x); p = PARENT[a]; Da, Df = R @ D[:, a], R @ D[:, f]; d[who] = d[who].copy(); d[who][:, a] = T(D[:, p]) @ Da; d[who][:, f] = T(Da) @ Df; d[who][:, h] = T(Df) @ D[:, h]
+    return d
+
+
 def hold(two, near, ring):
-    """two: [(d, root, J, Floor)] of a pair, near[(i, j)] (f): how surely hand i of the first (0 left, 1 right) holds hand j of the second. Returns both d.  The hands meet half way, palm on palm, and the fingers close."""
+    """two: [(d, root, J, Floor)] of a pair, near[(i, j)] (f): how surely hand i of the first (0 left, 1 right) holds hand j of the second. Returns both d.  The hands meet half way, palm on palm, never inside a head, and the fingers close."""
     d = [t[0].copy() for t in two]; n = len(d[0]); w = {k: v.copy() for k, v in near.items()}
     for k in w:   # a hand holds one other hand
         for q in w:
@@ -112,9 +163,11 @@ def hold(two, near, ring):
             if k.max() < 0.02: continue
             X = []
             for who, side in ((0, i), (1, j)): dd, root, J, F = d[who], *two[who][1:]; D, P = fk(dd, root, J); c, A = palm(D, P, J, 'LR'[side]); X.append((F.out(c), F.Y @ A, F, D, P, J, root))
-            mid = 0.5 * (X[0][0] + X[1][0]); z = unit(X[0][1][..., 2] - X[1][1][..., 2])
+            mid = 0.5 * (X[0][0] + X[1][0]); z = unit(X[0][1][..., 2] - X[1][1][..., 2]); arm = lambda J, s: sum(np.linalg.norm(J[BI[f'{s} {b}']] - J[BI[f'{s} {a}']]) for a, b in (('UpperArm', 'Forearm'), ('Forearm', 'Hand'))) + 0.85 * np.linalg.norm(palms(J, s)[0])
+            aside = past(mid, k, [(F.out(P[:, BI['Head']]), (F.Y @ D[:, BI['Head']])[..., 1]) for _, _, F, D, P, _, _ in X], [(F.out(P[:, BI[f"{'LR'[side]} UpperArm"]]), arm(J, 'LR'[side])) for (_, _, F, _, P, J, _), side in zip(X, (i, j))], ring) - mid
             for who, side, sg in ((0, i, 1), (1, j, -1)):
-                c, A, F, D, P, J, root = X[who]; s = 'LR'[side]; R = arc(A[..., 2], z * sg, k, 0.9); Dh = T(F.Y) @ (R @ F.Y @ D[:, BI[f'{s} Hand']]); o, _ = palms(J, s); goal = F.back(c + (mid - c) * k[:, None]); d[who] = reach(d[who], root, J, s, 'arm', goal - Dh @ o, end=Dh); grip[who][:, side] = np.maximum(grip[who][:, side], k)
+                c, A, F, D, P, J, root = X[who]; s = 'LR'[side]; R = arc(A[..., 2], z * sg, k, 0.9); Dh = T(F.Y) @ (R @ F.Y @ D[:, BI[f'{s} Hand']]); o, _ = palms(J, s); goal = F.back(c + (mid - c) * k[:, None] + aside * np.minimum(1, 2.5 * k)[:, None]) - Dh @ o; d[who] = reach(shrug(d[who], root, J, s, goal), root, J, s, 'arm', goal, end=Dh); grip[who][:, side] = np.maximum(grip[who][:, side], k)
+    d = out_of_hair(d, two, ring)
     for who in (0, 1):
         for side in (0, 1): k = grip[who][:, side]; fingers(d[who], two[who][2], 'LR'[side], 0.22 + 0.34 * k, 0.34 + 0.42 * k, 0.12 + 0.3 * k)
     return d

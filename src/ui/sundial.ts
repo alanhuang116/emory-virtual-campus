@@ -17,7 +17,7 @@ export function sunAltitude(hour: number, d: { noon: number; dec: number }): num
 export function atlantaNow(): { hour: number; season: Season } {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', month: 'numeric' }).formatToParts(new Date()).map((x) => [x.type, Number(x.value)])); const m = p.month; return { hour: p.hour + p.minute / 60, season: m < 3 || m === 12 ? 'winter' : m < 6 ? 'spring' : m < 9 ? 'summer' : 'autumn' };
 }
-function part(hour: number, alt: number, noon: number): Key { const am = ((hour - noon + 36) % 24) - 12 < 0; if (alt < -9) return 'part.night'; if (alt < -0.8) return am ? 'part.dawn' : 'part.dusk'; if (alt < 7) return 'part.golden'; const d = Math.abs(((hour - noon + 36) % 24) - 12); return d < 1.2 ? 'part.midday' : am ? 'part.morning' : 'part.afternoon'; }
+function part(hour: number, alt: number, noon: number): Key { const am = ((hour - noon + 36) % 24) - 12 < 0; if (alt < -9) return 'part.night'; if (alt < -0.8) return am ? 'part.dawn' : 'part.dusk'; if (alt < 7) return 'part.golden'; const d = Math.abs(((hour - noon + 36) % 24) - 12); return d < 1.2 || (am && hour >= 12) ? 'part.midday' : am ? 'part.morning' : 'part.afternoon'; }
 
 const R = 116, CX = 170, HY = 166, W = 340, H = 324;
 const mix = (a: number[], b: number[], k: number) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
