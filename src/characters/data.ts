@@ -8,7 +8,9 @@ export type Gender = 'm' | 'f';
 export interface Tint { mean: [number, number, number]; lum: number; stored?: number }
 export interface Outfit { top?: string; bottom?: string; shoes?: string; hair?: string; accent?: string; bag?: string }
 export interface PersonInfo {
-  id: string; gender: Gender; role: 'student' | 'faculty' | 'staff' | 'visitor'; label: { en: string; zh: string }; wear?: ('warm' | 'mild' | 'cool')[];
+  id: string; gender: Gender; role: 'student' | 'faculty' | 'staff' | 'visitor'; /** Of whoever a visitor can be. */ label?: { en: string; zh: string };
+  /** For which air these clothes are, see clothes.ts. */ wear?: ('warm' | 'mild' | 'cool' | 'cold')[]; /** The same person in other clothes: whose face it is; and a number for each face, the same in all their clothes. */ of?: string; face: number;
+  /** Made for the rain; worn for nothing else than this; what one can play or practise in them. */ rain?: boolean; only?: 'rain' | 'sport'; sport?: string[];
   outfits: Outfit[]; tints: Record<string, Tint>; hair: boolean; bags: string[]; player: boolean; /** Where they work, if it is not everywhere. */ zone?: string; /** Vertices and indices of the light and of the distant mesh. */ mesh: [number, number]; far: [number, number]; /** Sizes of the distant, the light and the near files. */ farBytes: number; bytes: number; nearBytes: number;
   /** Range of body height scale. */
   height: [number, number]; pace: number; runner?: boolean; /** A skirt or long tunic: not cross-legged on the grass. */ skirt?: boolean;

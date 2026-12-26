@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { GameSystem, QualityTier, Season, WeatherId, WorldQuery } from './core/types.ts';
+import type { EnvironmentState, GameSystem, QualityTier, Season, WeatherId, WorldQuery } from './core/types.ts';
 import { part } from './core/line.ts';
 import { Portions } from './core/pace.ts';
 import { createCampus, loadCollision, loadModules, type Campus } from './play/boot.ts';
@@ -32,7 +32,7 @@ const TEST = new URLSearchParams(location.search).has('test');
 const AUDIO = import.meta.glob('./audio/audio.ts') as Record<string, () => Promise<{ AudioSystem: new () => Audio }>>;
 /** Where the loading time goes: `performance.getEntriesByType('mark')`. */
 const mark = (stage: string): void => { performance.mark(`campus: ${stage}`); }, TAKEN = 'WebGL: the browser has taken the graphics system from the page';
-interface Library { world: WorldQuery | null; list(): AvatarOption[] | Promise<AvatarOption[]>; create(id: string): Promise<AvatarLike> }
+interface Library { world: WorldQuery | null; list(): AvatarOption[] | Promise<AvatarOption[]>; create(id: string, e?: EnvironmentState): Promise<AvatarLike>; today?(id: string, e: EnvironmentState): unknown }
 /** What the game asks of the crowd; the module may be missing. */
 interface Crowd extends GameSystem { library: Library; about(id: number): { doing: string } | null; nearest(p: THREE.Vector3, r: number): { id: number; distance: number; x: number; z: number } | null; seatTaken(s: Seat): boolean; around(x: number, z: number, r: number, out: number[]): number; addSeats(l: readonly Seat[]): void; pushOut(p: THREE.Vector3, r?: number): boolean; startTalk(id: number): string }
 
@@ -77,6 +77,7 @@ export class Game {
     const things = this.campus.systems.props as unknown as ThingMaker | undefined; if (things?.thing) (crowd as unknown as { connect?(p: ThingMaker): void } | undefined)?.connect?.(things); // whoever plays, practises or teaches out of doors needs something to do it with
     try { this.library = crowd?.library ?? (await (await part(() => import('./characters/avatars.ts'))).AvatarLibrary.shared(ctx.renderer, ctx.assets, ctx.quality)); } catch (e) { console.error('avatars', e); }
     if (this.library) this.library.world = ctx.world; // the visitor's feet need the ground also where the crowd is missing or still on its way
+    this.engine.events.on('env:changed', () => this.clothe());
     this.engine.events.on('player:edge', () => this.say?.('', { en: 'This is as far as the campus is modelled. Open the map to go somewhere else.', zh: '校园建模到此为止。可以打开地图，前往其他地方。' }));
   }
 
@@ -129,7 +130,9 @@ export class Game {
 
   // ---- for the interface ------------------------------------------------------------------------------------------
   async avatars(): Promise<AvatarOption[]> { return (await this.library?.list()) ?? []; }
-  async setAvatar(id: string): Promise<void> { if (!this.library || id === this.avatar) return; this.avatar = id; try { const a = await this.library.create(id); if (this.avatar === id) { this.campus.player.setAvatar(a); this.engine.ctx.player.avatar = id; } } catch (e) { console.error('avatar', e); } }
+  async setAvatar(id: string): Promise<void> { if (!this.library || id === this.avatar) return; this.avatar = id; try { const a = await this.library.create(id, this.engine.ctx.env); if (this.avatar === id) { this.campus.player.setAvatar(a); this.engine.ctx.player.avatar = id; this.clothe(); } } catch (e) { console.error('avatar', e); } }
+  /** The visitor's figure wears what suits the weather: a warm coat in winter and in snow, a rain jacket in the rain. */
+  private clothe(): void { const l = this.library, a = this.campus.player.figure as (AvatarLike & { redress?(info: unknown): Promise<void> }) | null; if (l?.today && a?.redress && this.engine.ctx.player.avatar === this.avatar) void a.redress(l.today(this.avatar, this.engine.ctx.env)); }
   interactable(): Interactable | null { return this.campus.interact.interactable(); }
   private talk(id: number): void { this.crowd?.startTalk(id); }
   say: ((who: Text | string, line: Text | string) => void) | null = null;

@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 RAW = os.path.join(ROOT, '.cache', 'raw', 'rocketbox')
 WORK = os.path.join(ROOT, '.cache', 'work', 'characters')
+WARDROBE = os.path.join(WORK, 'wardrobe')   # clothes made by tailor.py
 OUT = os.path.abspath(os.environ.get('CH_OUT') or os.path.join(ROOT, 'public', 'assets', 'characters'))   # CH_OUT: try things out in another folder, as encode.mjs does
 
 # The 38 bones everybody is skinned to. Order matters: a parent always comes before its children.
@@ -45,11 +46,17 @@ def reduce_bone(name):
     return 'Head'
 
 
+def people(path=None):
+    """Everybody in cast.json.  Whoever is somebody else in other clothes ("of") has the face, the hair, the figure and the skin from there, but nothing that is about the clothes ("dress"; encode.mjs does the same)."""
+    c = json.load(open(path or os.path.join(HERE, 'cast.json'), encoding='utf8')); at = {p['id']: p for p in c['people']}
+    return [{**{k: v for k, v in at[p['of']].items() if k not in c['dress']}, 'head': at[p['of']].get('head') or at[p['of']]['body'], **p} if 'of' in p else p for p in c['people']]
+
+
 def load_mesh(name):
-    d = np.load(os.path.join(WORK, 'mesh', name + '.npz'))
+    own = os.path.join(WARDROBE, name, 'body.npz'); own = own if os.path.exists(own) else None; d = np.load(own or os.path.join(WORK, 'mesh', name + '.npz'))
     m = {k: d[k] for k in d.files}
     m['bones'] = [str(b) for b in m['bones']]; m['mats'] = [str(x) for x in m['mats']]; m['morph_names'] = [str(x) for x in m['morph_names']]
-    m['name'] = name; m['tex'] = glob.glob(os.path.join(RAW, 'Avatars', '*', name, 'Textures'))[0]
+    m['name'] = name; m['tex'] = os.path.dirname(own) if own else glob.glob(os.path.join(RAW, 'Avatars', '*', name, 'Textures'))[0]
     return m
 
 
@@ -76,13 +83,14 @@ def islands(uv, tv, eps=1 / 8192):
     return l.ravel()
 
 
-def pack(polys, size=2048, cell=4, gutter=1, lo=0.3, hi=1.6, steps=9, seed=0):
+def pack(polys, size=2048, cell=4, gutter=1, lo=0.3, hi=1.6, steps=9, seed=0, turns=4):
     """Pack islands into a square atlas.
 
     polys: list of (n,3,2) triangles in 'wished' atlas pixels. Finds the largest common scale at which everything fits.
     Returns scale, [(rot, tx, ty, w0, h0)]: atlas = R(rot)·(scale·p − min) + t, rotation by rot·90° clockwise on screen.
     """
     import cv2
+    from scipy import fft
     G = size // cell
     order = np.argsort([-np.prod(np.ptp(p.reshape(-1, 2), axis=0)) for p in polys])
 
@@ -96,13 +104,13 @@ def pack(polys, size=2048, cell=4, gutter=1, lo=0.3, hi=1.6, steps=9, seed=0):
         return cv2.dilate(m, np.ones((2 * gutter + 1,) * 2, np.uint8)), (w, h)
 
     def attempt(s):
-        occ = np.zeros((G + 2 * gutter, G + 2 * gutter), np.float32); res = [None] * len(polys); F = 2 * G
+        occ = np.zeros((G + 2 * gutter, G + 2 * gutter), np.float32); res = [None] * len(polys); F = fft.next_fast_len(G + 2 * gutter, real=True)   # no larger: a piece that lies inside the sheet cannot wrap round
         for i in order:
-            best = None; fo = np.fft.rfft2(occ, (F, F))
-            for r in range(4):
+            best = None; fo = fft.rfft2(occ.astype(float), (F, F), workers=2)
+            for r in range(turns):
                 m, (w, h) = mask_of(polys[i], s, r); mh, mw = m.shape
                 if mh > occ.shape[0] or mw > occ.shape[1]: continue
-                c = np.fft.irfft2(fo * np.conj(np.fft.rfft2(m, (F, F))), (F, F))[:occ.shape[0] - mh + 1, :occ.shape[1] - mw + 1]
+                c = fft.irfft2(fo * np.conj(fft.rfft2(m.astype(float), (F, F), workers=2)), (F, F), workers=2)[:occ.shape[0] - mh + 1, :occ.shape[1] - mw + 1]
                 free = c < 0.5
                 if not free.any(): continue
                 yy, xx = np.nonzero(free); score = (yy + mh) * 1.0 + (xx + mw) * 0.35 + 0.15 * mh; j = np.argmin(score)

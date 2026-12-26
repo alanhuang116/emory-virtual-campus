@@ -1,7 +1,8 @@
 import { Treads } from './treads.ts';
 import * as THREE from 'three';
-import type { AssetLoader, QualitySettings, WorldQuery } from '../core/types.ts';
+import type { AssetLoader, EnvironmentState, QualitySettings, WorldQuery } from '../core/types.ts';
 import type { AvatarMoves, Move, MoveOptions, Spot3 } from '../play/contracts.ts';
+import { dressed, weather } from './clothes.ts';
 import { AnimSet, Container, decodeMesh, kept, Transcoder, type FileSet, type MeshData, type Mips, type PeopleManifest, type PersonHead, type PersonInfo, type Outfit, type Tint } from './data.ts';
 import type { Ground } from './feet.ts';
 import { DrawList, fabric, makeMaterials, melt, MeshPool, PeopleMesh, PeopleTextures, setTint, type MeshSlot, type PeopleMaterials, type Style } from './people.ts';
@@ -53,22 +54,24 @@ export class AvatarLibrary {
   /** The library of this page; the crowd and the avatar picker use the same one, so movements and decoders are loaded once. */
   static shared(renderer: THREE.WebGLRenderer, assets: AssetLoader, quality: QualitySettings): Promise<AvatarLibrary> {
     let p = AvatarLibrary.one.get(renderer); if (p) return p; const l = new AvatarLibrary(renderer, assets, quality);
-    p = Promise.all([assets.json<PeopleManifest>('characters/people.json'), AnimSet.load(assets), assets.json<{ ramps: number[][] }>('characters/treads.json').catch(() => null)]).then(([m, a, t]) => { l.treads = Treads.from(t); l.people = m.people; l.near = m.near; l.bags = m.bags; l.anim = a; return l; }); AvatarLibrary.one.set(renderer, p); p.catch(() => AvatarLibrary.one.delete(renderer)); return p;
+    p = Promise.all([assets.json<PeopleManifest>('characters/people.json'), AnimSet.load(assets), assets.json<{ ramps: number[][] }>('characters/treads.json').catch(() => null)]).then(([m, a, t]) => { l.treads = Treads.from(t); l.people = m.people; const faces = new Map<string, number>(); for (const p of m.people) { const who = p.of ?? p.id; if (!faces.has(who)) faces.set(who, faces.size); p.face = faces.get(who)!; } l.near = m.near; l.bags = m.bags; l.anim = a; return l; }); AvatarLibrary.one.set(renderer, p); p.catch(() => AvatarLibrary.one.delete(renderer)); return p;
   }
   /** Everyone the player may pick: id, name in both languages, portrait image URL. */
   list(): { id: string; label: { en: string; zh: string }; portrait: string; gender: 'm' | 'f' }[] {
-    return this.people.filter((p) => p.player).map((p) => ({ id: p.id, label: p.label, portrait: this.assets.url(`characters/portraits/${p.id}.webp`), gender: p.gender }));
+    return this.people.filter((p) => p.player).map((p) => ({ id: p.id, label: p.label!, portrait: this.assets.url(`characters/portraits/${p.id}.webp`), gender: p.gender }));
   }
   info(id: string): PersonInfo { return this.people.find((p) => p.id === id) ?? this.people[0]; }
-  /** A ready avatar for the player: this person in their first outfit, with a backpack if they carry one. Of those chosen before only the last one is kept. If they cannot be had, somebody the browser has kept from an earlier visit steps in. */
-  async create(id: string): Promise<PlayerAvatar> {
-    const get = (who: string): Promise<PlayerAvatar> => { let h = 0; for (const c of who) h = h * 31 + c.charCodeAt(0); return this.load(who, 0, BAG_COLOURS[h % BAG_COLOURS.length]); }, other = async (): Promise<string | undefined> => { const has = await kept(this.assets), file = (p: string): string => `characters/p/${p}.bin.gz`; return has(file(id)) ? undefined : this.people.find((p) => p.player && has(file(p.id)))?.id; };
+  /** Somebody a visitor may be, in what they wear in this weather: their own clothes, a warm coat or a rain jacket. */
+  today(id: string, e: EnvironmentState): PersonInfo { return dressed(this.info(id), this.people, weather(e)); }
+  /** A ready avatar for the player: this person in their first outfit, or as the weather asks for (`e`), with a backpack if they carry one. Of those chosen before only the last one is kept. If they cannot be had, somebody the browser has kept from an earlier visit steps in. */
+  async create(id: string, e?: EnvironmentState): Promise<PlayerAvatar> {
+    const get = async (who: string): Promise<PlayerAvatar> => { let h = 0; for (const c of who) h = h * 31 + c.charCodeAt(0); const bag = BAG_COLOURS[h % BAG_COLOURS.length], now = e ? this.today(who, e) : null; if (now && now.id !== who) try { return await this.load(who, 0, bag, now); } catch { /* their own clothes will do */ } return this.load(who, 0, bag); }, other = async (): Promise<string | undefined> => { const has = await kept(this.assets), file = (p: string): string => `characters/p/${p}.bin.gz`; return has(file(id)) ? undefined : this.people.find((p) => p.player && has(file(p.id)))?.id; };
     const spare = navigator.onLine === false ? await other() : undefined, a = await get(spare ?? id).catch(async (e) => { const o = await other(); if (!o) throw e; return get(o); }); for (const [k, p] of this.cache) void p.then((b) => { if (b === a || b.object3D.parent || this.cache.get(k) !== p) return; this.cache.delete(k); b.dispose(); }, () => {}); return a;
   }
   /** Loads once per person and outfit; the result can be handed to the player controller as it is. `bag`: colour of the backpack, or null for none. It comes with a light body; where there is power enough the fine one follows (`PlayerAvatar.finest`). */
-  load(id: string, outfit = 0, bag: string | null = BAG_COLOURS[0]): Promise<PlayerAvatar> {
+  load(id: string, outfit = 0, bag: string | null = BAG_COLOURS[0], now: PersonInfo | null = null): Promise<PlayerAvatar> {
     const key = `${id}:${outfit}:${bag}`; let p = this.cache.get(key);
-    if (!p) { const info = this.info(id), carried = bag !== null && info.bags.includes('backpack'); p = this.files(info, '', carried).then((f) => new PlayerAvatar(this.renderer, this, f, { ...info.outfits[outfit], bag: bag ?? undefined })); this.cache.set(key, p); p.catch(() => this.cache.delete(key)); }
+    if (!p) { const info = this.info(id), w = now ?? info, carried = bag !== null && w.bags.includes('backpack'); p = this.files(w, '', carried).then((f) => new PlayerAvatar(this.renderer, this, f, { ...w.outfits[now ? 0 : outfit], bag: bag ?? undefined }, info)); this.cache.set(key, p); p.catch(() => this.cache.delete(key)); }
     return p;
   }
   /** Everything for a figure: light ('') or fine ('.near'); the light one with a distant body, which is enough for its shadow. */
@@ -103,12 +106,12 @@ class Figure {
 
 /** One person under the player's control. `object3D` stands on its origin and faces +Z; it has to be in its place before `update`. Where it jumps (onto a seat, off a bicycle) the change is hidden. */
 export class PlayerAvatar implements AvatarMoves {
-  readonly object3D = new THREE.Group(); private body = new THREE.Group(); readonly animator: PlayerAnimator; readonly info: PersonInfo;
+  readonly object3D = new THREE.Group(); private body = new THREE.Group(); readonly animator: PlayerAnimator; readonly info: PersonInfo; /** The same person in what they wear now, and in what they are to wear as soon as it has been loaded; the colour of what they carry. */ private worn: PersonInfo; private wish: PersonInfo; private bag: string | undefined;
   private pose: PoseTable; private row: Float32Array; private figure: Figure; private fine = false; /** Settled when the finest version this machine can use is there. */ finest: Promise<void> = Promise.resolve();
   private tool: DrawList; private toolMesh: PeopleMesh | null = null; private toolSlot: MeshSlot | null = null; private toolBin: { dispose(): void }[] = []; private shown: Held = null;
   private p0 = new THREE.Vector3(1e9, 0, 0); private q0 = new THREE.Quaternion(); private p1 = new THREE.Vector3(); private q1 = new THREE.Quaternion(); private s1 = new THREE.Vector3(1, 1, 1); private inv = new THREE.Matrix4(); private v = new THREE.Vector3(); private place: Place;
-  constructor(private renderer: THREE.WebGLRenderer, private library: AvatarLibrary, f: FigureFiles, outfit: Outfit) {
-    this.info = f.info; this.object3D.name = `avatar-${f.info.id}`; this.pose = new PoseTable(renderer, 1); this.row = this.pose.nums; this.tool = new DrawList(renderer, 2000); this.animator = new PlayerAnimator(library.anim, f.info.gender, !!f.info.skirt); this.figure = this.show(f); this.wear(outfit); this.object3D.add(this.body); library.styled.add(this); this.restyle();
+  constructor(private renderer: THREE.WebGLRenderer, private library: AvatarLibrary, f: FigureFiles, outfit: Outfit, own = f.info) {
+    this.info = own; this.worn = this.wish = f.info; this.bag = outfit.bag; this.object3D.name = `avatar-${f.info.id}`; this.pose = new PoseTable(renderer, 1); this.row = this.pose.nums; this.tool = new DrawList(renderer, 2000); this.animator = new PlayerAnimator(library.anim, f.info.gender, !!f.info.skirt); this.figure = this.show(f); this.wear(outfit); this.object3D.add(this.body); library.styled.add(this); this.restyle();
     this.place = { stand: { x: 0, y: 0, z: 0, yaw: 0, scale: 1 }, ground: null, up: [0, 1, 0], movedQ: new Float32Array([0, 0, 0, 1]), movedT: [0, 0, 0], aim: (w, o) => { const a = this.v.set(w.x, w.y, w.z).applyMatrix4(this.inv); o[0] = a.x; o[1] = a.y; o[2] = a.z; } }; this.update(0, { speed: 0, grounded: true, verticalSpeed: 0, mode: 'walk', turnRate: 0 });
   }
   update(dt: number, s: MoveState): void {
@@ -142,7 +145,7 @@ export class PlayerAvatar implements AvatarMoves {
     }).catch((e) => { this.toolBin.length = 0; console.warn('kit', e); });
   }
   onFoot(cb: (left: boolean) => void): void { this.animator.onFoot = cb; }
-  wear(outfit: Outfit): void { dress(this.row, 0, { tints: { ...this.info.tints, ...(outfit.bag ? this.library.bags.backpack : undefined) } }, outfit); this.pose.send(0, 1); }
+  wear(outfit: Outfit): void { dress(this.row, 0, { tints: { ...this.worn.tints, ...(outfit.bag ? this.library.bags.backpack : undefined) } }, outfit); this.pose.send(0, 1); }
   /** Force a level of detail, 0 or 1 (test pages). */
   debugLod(l: number): void { this.forced = l; this.lists(); }
   private forced = -1; /** 0 … 1 in 32 steps: how much of the figure is missing. */ private gone = 0; /** The visitor looks out of its eyes: only its shadow is drawn. */ eyes = false;
@@ -150,7 +153,13 @@ export class PlayerAvatar implements AvatarMoves {
   private show(f: FigureFiles): Figure { const g = new Figure(this.renderer, this.library, f, this.pose.texture, (c) => this.near(c)); this.body.add(g.body); this.fine = f.fine; this.animator.jaws = g.slot.jaw; return g; }
   /** Another way to draw people, or more power than before. */
   restyle(): void {
-    this.lists(); if (this.library.rich && !this.fine && !this.waits) { this.waits = true; this.finest = this.library.files(this.info, '.near', this.figure.carried).then((f) => { if (this.closed) return; const old = this.figure; this.figure = this.show(f); this.lists(); old.dispose(); }).catch((e) => console.warn(`figure ${this.info.id}`, e)).finally(() => { this.waits = false; }); }
+    this.lists(); if (this.library.rich && !this.fine && !this.waits) { this.waits = true; const now = this.worn; this.finest = this.library.files(now, '.near', this.figure.carried).then((f) => { if (!this.closed && this.worn === now) this.swap(f); }).catch((e) => console.warn(`figure ${now.id}`, e)).finally(() => { this.waits = false; if (this.worn !== now && !this.closed) this.restyle(); }); }
+  }
+  private swap(f: FigureFiles): void { const old = this.figure; this.figure = this.show(f); this.lists(); old.dispose(); }
+  /** Other clothes of the same person, because the weather has changed: loaded first, as fine as the old ones, and then changed from one picture to the next. Everything else goes on: where they stand, and how they move. */
+  async redress(info: PersonInfo): Promise<void> {
+    if (this.closed || info === this.wish) return; this.wish = info; const fine = this.fine, bag = this.bag !== undefined && info.bags.includes('backpack');
+    try { const f = await this.library.files(info, fine ? '.near' : '', bag); if (this.closed || this.wish !== info) return; this.worn = info; this.swap(f); this.wear({ ...info.outfits[0], bag: this.bag }); this.restyle(); } catch (e) { if (this.wish === info) this.wish = this.worn; console.warn(`figure ${info.id}`, e); }
   }
   private waits = false; private closed = false;
   /** A wall may push the camera right against the figure: it dissolves instead of filling the picture. Measured from the lens to the line from the head over the hips to the feet. */

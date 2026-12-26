@@ -160,8 +160,8 @@ def props(meta, lods):
 
 def main():
     lods = {n: [np.array(l, int).reshape(-1, 3) for l in v] for n, v in json.load(open(os.path.join(WORK, 'bags', 'lods.json'))).items()}; bags = {'backpack': load_pack(os.path.join(WORK, 'bags', 'backpack', 'mesh.bin')), 'messenger': load_pack(os.path.join(WORK, 'bags', 'kit', 'messenger.bin'))}; a = Anim()
-    props(None, lods)
-    for c in json.load(open(os.path.join(HERE, 'cast.json'), encoding='utf8'))['people']:
+    if not sys.argv[1:]: props(None, lods)
+    for c in people():
         f = os.path.join(WORK, 'people', c['id'], 'mesh.bin')
         if (sys.argv[1:] and c['id'] not in sys.argv[1:]) or not os.path.exists(f): continue
         b = Body(load_pack(f)[1]); J = np.array(a.h['joints'][c['g']]); out = {}; note = []

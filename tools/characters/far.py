@@ -302,7 +302,7 @@ def _one(a):
 
 def main():
     ap = __import__('argparse').ArgumentParser(); ap.add_argument('ids', nargs='*'); ap.add_argument('--jobs', type=int, default=4); a = ap.parse_args()
-    cast = {p['id']: p for p in json.load(open(os.path.join(HERE, 'cast.json'), encoding='utf8'))['people']}; ids = a.ids or [i for i in cast if os.path.exists(os.path.join(WORK, 'people', i, 'mesh.bin'))]; jobs = [(i, {**cast[i].get('base', {}), **(cast[i].get('outfits') or [{}])[0]}) for i in ids]
+    cast = {p['id']: p for p in people()}; ids = a.ids or [i for i in cast if os.path.exists(os.path.join(WORK, 'people', i, 'mesh.bin'))]; jobs = [(i, {**cast[i].get('base', {}), **(cast[i].get('outfits') or [{}])[0]}) for i in ids]
     if len(ids) == 1 or a.jobs == 1: _init(); bad = [_one(j) for j in jobs]
     else:
         from multiprocessing import Pool
