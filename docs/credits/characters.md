@@ -6,7 +6,7 @@ The people in this game are invented. Nobody shown is a real member of Emory, an
 
 | File | What | Source and author | Licence | What we changed |
 |---|---|---|---|---|
-| `public/assets/characters/p/f*.bin.gz`, `m*.bin.gz`, `p*.bin.gz` | 64 people: bodies, clothes, hair, faces, skin and cloth textures | **Microsoft Rocketbox Avatar Library**, Mar Gonzalez-Franco, Eyal Ofek and others, © 2020 Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox | MIT, full text in `public/assets/characters/LICENSE-rocketbox.txt` | some heads put on other bodies; prints and brand marks painted out; textures cleaned, sharpened and made recolourable; new glasses; hair edges and eyes made anew; older faces and heavier or slighter bodies from the same scans; one mesh and one material per person, several levels of detail, for the distance a closed figure wrapped around the original and painted from it, a skeleton of 38 bones, long garments prepared so that they hang over the legs instead of moving with them (`tools/characters/build_people.py`, `glasses.py`, `far.py`, `encode.mjs`, `drape.mjs`) |
+| `public/assets/characters/p/f*.bin.gz`, `m*.bin.gz`, `p*.bin.gz` | 64 people in 156 sets of clothes: bodies, clothes, hair, faces, skin and cloth textures | **Microsoft Rocketbox Avatar Library**, Mar Gonzalez-Franco, Eyal Ofek and others, © 2020 Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox | MIT, full text in `public/assets/characters/LICENSE-rocketbox.txt` | some heads put on other bodies; prints and brand marks painted out; textures cleaned, sharpened and made recolourable; new glasses; hair edges and eyes made anew; older faces and heavier or slighter bodies from the same scans; one mesh and one material per person, several levels of detail, for the distance a closed figure wrapped around the original and painted from it, a skeleton of 38 bones, long garments prepared so that they hang over the legs instead of moving with them (`tools/characters/build_people.py`, `glasses.py`, `far.py`, `encode.mjs`, `drape.mjs`) |
 | `public/assets/characters/anim.bin.gz` | movements: walking, running, standing, talking, phoning, sitting, waving, nodding, laughing, clapping | motion capture of the same library | MIT, the same text | cut into loops, foot contacts and speeds measured, moved to our skeleton, compressed (`tools/characters/build_anim.py`, `retarget.py`) |
 | the same file | the legs while walking and running (joint curves of the thigh, knee, foot and pelvis at eight walking and three running speeds) | **R. K. Fukuchi, C. A. Fukuchi, M. Duarte**, "A public dataset of running biomechanics and the effects of running speed on lower extremity kinematics and kinetics", 2017, https://doi.org/10.6084/m9.figshare.4543435; **C. A. Fukuchi, R. K. Fukuchi, M. Duarte**, "A public dataset of overground and treadmill walking kinematics and kinetics in healthy individuals", 2018, https://doi.org/10.6084/m9.figshare.5722711 | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ | averaged over the young adults (24 walkers) and the runners (31), brought to our speeds and to the lengths of our figures (`tools/characters/gait.py`) |
 | the same file | jumping, landing, falling, climbing, sitting and lying on the grass, folded arms | **Mesh2Motion**, Scott Petrovic and contributors, https://github.com/Mesh2Motion/mesh2motion-app | CC0 1.0 | moved to our skeleton, cut, corrected |
@@ -25,7 +25,7 @@ Photographs of students and of campus life were only looked at for comparison, n
 
 ## The 64 people and the models they are made of
 
-The names are those of the Microsoft Rocketbox Avatar Library (MIT); 53 of its models are used. "Body" also stands for the clothes, "head" for face and hair.
+The names are those of the Microsoft Rocketbox Avatar Library (MIT); 59 of its models are used, those below and those of the next table together. "Body" also stands for the clothes, "head" for face and hair.
 
 | Person | Clothes as shown | Body | Head |
 |---|---|---|---|
@@ -93,6 +93,47 @@ The names are those of the Microsoft Rocketbox Avatar Library (MIT); 53 of its m
 | p28 | Shirt, khakis and glasses | Male_Adult_14 | Business_Male_04 |
 | p29 | Sweater and dark trousers | Male_Adult_02 | Business_Male_02 |
 | p30 | Light jacket and jeans | Female_Adult_05 | Sports_Female_02 |
+
+## What they wear in other weather and for sport
+
+92 more sets of clothes for the same people (`f12w` is `f12` in winter; w: cold, r: rain, y: sport on a warm day, t: sport on a cool one, s: soccer kit). Each garment is made from the models named here, by `tools/characters/tailor.py`: prints, stripes, emblems and lettering taken out, another cloth painted and embossed, down quilted, sleeves, tights and gloves drawn on. The knitted caps are our own (`knitwear.py`). No maker, club or team is shown.
+
+| Garment | What it is | Made from | Worn by |
+|---|---|---|---|
+| parka_f | Parka and dark trousers | Medical_Female_03 | f01w |
+| parka2_f | Parka, dark jeans, boots | Medical_Female_03, Female_Adult_14 | f15w, f36w |
+| parka_m | Parka and dark trousers | Medical_Male_02 | m04w, p05w |
+| parka2_m | Parka and jeans | Medical_Male_02, Male_Adult_13 | m12w, m28w |
+| rain_f | Rain jacket and jeans | Medical_Female_03, Female_Adult_01 | f03r, f08r, f15r, f34r, f35r, f36r, p15r |
+| rain_m | Rain jacket and jeans | Medical_Male_02, Male_Adult_17 | m06r, m12r, m16r, m21r, m23r, p03r, p05r, p28r |
+| rain2_f | Hooded rain jacket and boots | Female_Adult_04 | f01r, f09r, f12r, f31r, p27r |
+| rain2_m | Hooded rain jacket and jeans | Male_Adult_17 | m01r, m04r, m09r, m10r, m17r, m28r |
+| puffer_f | Down jacket, dark jeans, boots | Female_Adult_12, Female_Adult_14 | f12w, f35w |
+| puffer2_f | Light down jacket, trousers, boots | Female_Adult_04 | f03w, f34w |
+| puffer_m | Down jacket and jeans | Male_Adult_17 | m09w, m17w |
+| puffer2_m | Light down jacket and jeans | Male_Adult_10, Male_Adult_13 | m01w, m10w |
+| coat_f | Wool coat and dark trousers | Medical_Female_02 | f09w, p15w, p27w |
+| coat_m | Wool coat, shirt and tie | Medical_Male_03 | p03w, p28w |
+| coat2_m | Wool coat over a jumper | Medical_Male_03 | m23w |
+| shell_f | Softshell jacket and trousers | Security_Female_01 | f08w |
+| belt_f | Belted jacket, jeans, boots | Female_Adult_07 | f31w |
+| field_m | Field jacket and trousers | Military_Male_05 | m06w |
+| work_m | Canvas jacket and jeans | Construction_Male_05, Male_Adult_13 | m16w, m21w |
+| kit_m | Soccer kit | Sports_Male_02 | m16s, m21s |
+| kit2_m | Soccer kit | Sports_Male_03 | m10s, m12s |
+| kitc_m | Soccer kit over a base layer | Sports_Male_02 | m16t, m21t |
+| kitc2_m | Soccer kit over a base layer | Sports_Male_03 | m12t |
+| tee_m | T-shirt and running shorts | Sports_Male_02, Sports_Male_04 | m04y, m06y |
+| teec_m | Running shorts over tights | Sports_Male_02, Sports_Male_04 | m04t |
+| track_m | Track suit | Male_Adult_10 | m06t, m10t |
+| hood_m | Hoodie and track trousers | Male_Adult_20, Male_Adult_10 | m23t, m28t |
+| yoga_m | T-shirt and track trousers | Sports_Male_02, Male_Adult_10 | m01y, m12y, m16y, m23y, m28y |
+| kit_f | Soccer kit | Female_Adult_08, Female_Adult_12 | f08s, f12s, f31s, f35s |
+| kitc_f | Soccer kit over a base layer | Female_Adult_08, Female_Adult_12 | f08t, f31t, f35t |
+| tee_f | T-shirt and sport shorts | Female_Adult_17, Female_Adult_12 | f01y |
+| run_f | T-shirt and leggings | Female_Adult_17, Sports_Female_02 | f03y, f08y, f09y, f12y, f15y, f31y, f34y, f35y, f36y |
+| runc_f | Long-sleeved sport top and gloves | Female_Adult_17, Sports_Female_02 | f01t, f09t, f15t |
+| track_f | Zip hoodie and leggings | Female_Adult_12, Female_Adult_17, Sports_Female_02 | f12t |
 
 ## Published knowledge behind our own code
 

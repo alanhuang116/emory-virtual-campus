@@ -16,7 +16,7 @@ import type { Wheels } from './wheels.ts';
 export interface Seat { x: number; y: number; z: number; heading: number; kind?: string }
 export type Prop = '' | 'phone_text' | 'phone_call' | 'umbrella';
 /** For what somebody has to be dressed. */
-export type Wear = 'visitor' | 'guide' | 'teacher' | 'lawn' | 'chair' | 'soccer' | 'sport' | 'yoga' | 'dance';
+export type Wear = 'visitor' | 'guide' | 'teacher' | 'lawn' | 'chair' | 'soccer' | 'sport' | 'yoga' | 'dance' | 'run';
 /** What a group with its own plan (a campus tour) does with one of its people each time they are due. */
 export interface Leader { /** Where they stand together, while they do. */ middle: { x: number; z: number } | null; move(a: Agent, dt: number, env: EnvironmentState): void; watching(a: Agent): { x: number; y: number; z: number } | null }
 export type Mode = 'walk' | 'stand' | 'sit' | 'lawn';
@@ -97,11 +97,12 @@ export class Sim {
     const g = this.graph!, st = g.start(e, dir), fx = g.ux[e] * dir, fz = g.uz[e] * dir, w = g.room(e, dir, s), P = w < 1.9 ? FILE : w < 4.3 || n < 3 ? PAIRS : WIDE, pace = run ? 2.65 + this.rnd() * 0.4 : 1.22 + this.rnd() * 0.36; let grp: Group | null = null, done = 0, o0 = 0; const W = this.world, high = (b: number): number => { const B = clamp(b, Math.min(0.3, g.len[e] / 2), g.len[e]), x = g.nx[st] + fx * B, z = g.nz[st] + fz * B, k = g.deck(e, dir, B); return W.floorHeight(x, z, k === undefined ? W.groundHeight(x, z) + 2.2 : k + 0.9); };
     if (this.kept(g.nx[st] + fx * s, g.nz[st] + fz * s, 0.5, true)) return 0; let back = 0; for (let i = 0; i < n; i++) back = Math.max(back, P[i][1]); if (s < back) { const b = s - back, y = high(0); if (Math.abs(floorAt(W, g.nx[st] + fx * b, g.nz[st] + fz * b, y) - y) > 0.5) s = Math.min(back + 0.1, g.len[e]); }   // the last ones would stand before its beginning: behind a door nobody sees that, but not beyond the edge of a landing
     for (let i = 0; i < n; i++) {
-      const a = this.free(); if (!a) break; this.blank(a); if (n > 1) a.lane = 0.3 + a.lane * 0.4; if (i === 0) o0 = this.offset(w / 2, a.lane, n > 1 && w >= 1.9, n > 1, 0); const b = s - P[i][1], o = g.aisle(e, dir, b) ? clamp((g.lo + g.hi) / 2 + o0 + P[i][0], g.lo, g.hi) : o0 + P[i][0], mx = g.nx[st] + fx * b, mz = g.nz[st] + fz * b; let x = mx - fz * o, z = mz + fx * o; if (!this.hooks.dress(a, x, z, run ? 'sport' : undefined)) { this.remove(a); break; }
+      const a = this.free(); if (!a) break; this.blank(a); if (n > 1) a.lane = 0.3 + a.lane * 0.4; if (i === 0) o0 = this.offset(w / 2, a.lane, n > 1 && w >= 1.9, n > 1, 0); const b = s - P[i][1], o = g.aisle(e, dir, b) ? clamp((g.lo + g.hi) / 2 + o0 + P[i][0], g.lo, g.hi) : o0 + P[i][0], mx = g.nx[st] + fx * b, mz = g.nz[st] + fz * b; let x = mx - fz * o, z = mz + fx * o; if (!this.hooks.dress(a, x, z, run ? 'run' : undefined)) { this.remove(a); break; }
       if (n > 1) { grp ??= new Group(); grp.members.push(a); a.group = grp; grp.t = 2 + this.rnd() * 4; a.right = P[i][0]; a.behind = P[i][1]; a.runner = run; } a.pace = (a.runner && !run ? 2.45 + this.rnd() * 0.6 : n > 1 ? pace * 0.92 : pace) * (0.4 + 0.6 * a.scale); if (late && n === 1 && !a.runner && this.rnd() < 0.07) { a.late = true; a.pace = 2.3 + this.rnd() * 0.5; }
       const h = high(b); let y = floorAt(W, x, z, h); if (Math.abs(y - h) > 0.2 + 0.4 * Math.abs(o)) { x = mx; z = mz; y = h; }   // not on the wall beside the way, nor below it
       this.startWalk(a, e, dir, s); this.put(a, x, z, y); a.yaw = Math.atan2(fx, fz); a.speed = a.pace; if (a.late) a.hurry = true; this.snap(a, a.late ? this.clips[a.gender].jog : a.gait); if (this.rnd() < 0.2 && n === 1 && !a.runner && !a.late) this.usePhone(a, this.rnd() < 0.7); done++;
     }
+    if (run && done < 3) { for (const a of [...(grp?.members ?? [])]) this.hooks.vanish(a); return 0; }   // not enough people who are dressed for it
     this.lone(grp); return done;
   }
   /** Somebody in a wheelchair on one of the ways they can take, alone or with a friend beside them. */

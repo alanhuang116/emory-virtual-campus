@@ -31,7 +31,7 @@ const MAX = 620, BESIDES = 166;
 /** So many bodies may wear one face, as long as they are far apart. */
 const TWINS = 9;
 /** Metres within which nobody is met twice, whatever they wear; and the same for whoever takes part in something, if nobody else is there. Which share of the people who are loaded can play or practise something, on a day for it. */
-const APART = 26, CLOSER = 14, SPORTY = 0.25, PLAY: readonly Wear[] = ['yoga', 'sport', 'dance', 'soccer'], BOTH: readonly Gender[] = ['f', 'm'], NOBODY: LifeFile = { spots: [], quiet: [], doors: [], stops: [], tour: [] };
+const APART = 26, CLOSER = 14, SPORTY = 0.25, PLAY: readonly Wear[] = ['yoga', 'sport', 'dance', 'run', 'soccer'], BOTH: readonly Gender[] = ['f', 'm'], NOBODY: LifeFile = { spots: [], quiet: [], doors: [], stops: [], tour: [] };
 export interface NearPerson { id: number; distance: number; x: number; z: number; role: Role }
 
 export { busy };
@@ -54,13 +54,13 @@ export class CrowdSystem implements GameSystem, Stage {
     this.poses = new Poses(renderer, lib.anim, MAX); const s = (this.sim = new Sim(lib.anim, MAX, { visible: (x, y, z, r) => this.inView(x, y, z, r), dress: (a, x, z, as, gender) => this.dressUp(a, x, z, null, as, gender), vanish: (a) => this.release(a) })); s.agents.forEach((a, i) => { a.row = i; }); s.world = ctx.world; s.treads = lib.treads; s.climbs = new Climbs(lib.anim, lib.ground, ctx.world); [s.climbs.most, s.climbs.reach] = T.stairs; this.things = s.things = new Things(this.poses, () => this.ctx.world); s.wheels = new Wheels(s); s.wheels.fit = (a, c) => { this.poses.fit(c, a.gender, a.scale); }; const plans = new Outlines(map); s.indoors = (x, z) => plans.inside(x, z, 0.8);
     this.host = { sim: s, anim: lib.anim, route: (x0, z0, x1, z1) => this.route(x0, z0, x1, z1), handOf: (a, side, out) => { this.now(a); return this.poses.hand(a.row, a.gender, side, out); }, headOf: (a, out) => { this.now(a); return this.poses.eyes(a.row, a.gender, out); }, letGo: (p) => this.letGo(p) };
     if (nav) { const g = (s.graph = new WalkGraph(nav, life.quiet, life.doors, life.links)); g.floors(life.floors); g.level(life.wheels); g.stairs(life.stairs); g.prune(); this.town = new Town(s, g, life, ctx, { hidden: (x, y, z) => this.hidden(x, y, z), inView: (x, y, z, r) => this.inView(x, y, z, r), release: (a) => this.release(a) }, this.v); const t = this.town; if (life.tour.length > 1) this.tour = new Tour({ sim: s, world: () => this.ctx.world, route: (x0, z0, x1, z1) => this.route(x0, z0, x1, z1), may: (x, z) => t.may(x, z), guide: (x, z, heading) => this.guide(x, z, heading), release: (a) => this.release(a) }, life.tour);
-      const D: DoingsHost = { sim: s, anim: lib.anim, scene: ctx.scene, world: () => this.ctx.world, may: (x, z, open) => t.may(x, z, open || t.fresh), release: (a) => this.release(a), load: async (f) => lib.anim.add(await AnimSet.late(assets, `characters/doings/${f}.bin.gz`)), need: (as, n) => this.need(as, n), thing: (type, colour) => { try { return this.props?.thing(type, colour) ?? null; } catch { return null; } }, drop: (o) => this.props?.release(o), press: (l) => this.things.lay(l), sound: (how, at, power) => ctx.events.emit('ball:hit', { how, position: at, power: Math.min(1, power) }) }, d = (this.doings = new Doings(D, pastimes(D))); ctx.events.on('ui:mode', (e) => { d.covered = e.mode !== 'play' && e.mode !== 'photo'; }); }
+      const D: DoingsHost = { sim: s, anim: lib.anim, scene: ctx.scene, world: () => this.ctx.world, may: (x, z, open) => t.may(x, z, open || t.fresh), release: (a) => this.release(a), load: async (f) => lib.anim.add(await AnimSet.late(assets, `characters/doings/${f}.bin.gz`)), need: (as, n) => this.need(as, n), thing: (type, colour) => { try { return this.props?.thing(type, colour) ?? null; } catch { return null; } }, drop: (o) => this.props?.release(o), press: (l) => this.things.lay(l), sound: (how, at, power) => ctx.events.emit('ball:hit', { how, position: at, power: Math.min(1, power) }) }, d = (this.doings = new Doings(D, pastimes(D))); ctx.events.on('ui:mode', (e) => { d.covered = this.covered = e.mode !== 'play' && e.mode !== 'photo'; }); }
     const has = await kept(assets), here = (p: PersonInfo): boolean => has(`characters/p/${p.id}.far.bin.gz`), off = navigator.onLine === false; for (const p of lib.people) this.dice.set(p, Math.random() * 0.8 + (here(p) ? (off ? 9 : 0.5) : 0)); this.air = weather(ctx.env); const order = this.order(T);
     this.wardrobe = this.outfit(new Wardrobe(ctx, lib, s, this.poses, T, order), order); await this.wardrobe.open(0, off ? order.filter(here).length || 1 : undefined); this.arrived();
     ctx.events.on('player:teleport', () => { this.town?.renew(); }); this.ready = true;
   }
   /** Somebody new has come: a part may have waited for exactly this face. */
-  private arrived(): void { this.seen = this.wardrobe.arrivals; this.stats.people = this.members.length; for (const [a, r] of this.roles) if (!a.dressed || this.members[a.who].info !== r.info) this.costume(a, r.spec, r.info, r.look); }
+  private arrived(): void { this.seen = this.wardrobe.arrivals; this.stats.people = this.members.length; for (const [a, r] of this.roles) if (!a.dressed) this.costume(a, r.spec, r.info, r.look); }
   private outfit(w: Wardrobe, order: PersonInfo[]): Wardrobe { w.things = this.things; w.suits = (p) => this.fits(p) > 0 || this.plays(p); w.plans(order); return w; }
   /** Chance decides anew on every visit who is met first; rather somebody the browser already has, and without a connection only those. */ private dice = new Map<PersonInfo, number>();
   /**
@@ -79,7 +79,8 @@ export class CrowdSystem implements GameSystem, Stage {
   /** How likely somebody is met here who works in a certain part of campus: white coats and scrubs belong to the hospital and the clinics. */
   private home(zone: string, x: number, z: number): number { let k = 0; for (const [a, b, r] of this.zones[zone] ?? []) k = Math.max(k, 1 - THREE.MathUtils.smoothstep(Math.hypot(a - x, b - z), r, r + 70)); return 0.05 + 2.6 * k; }
   private zones: Record<string, number[][]> = {};
-  /** The weather as far as clothes are concerned. */ private air: Weather = { now: 17, day: 17, night: 11, wet: false, snow: false }; private day = ''; private felt = 0; /** So many people can be met out of doors now, dressed as they should be. */ private able = 0; private few = false; /** When the last season came from one moment to the next. */ private sudden = -99; private renewed = true;
+  /** The weather as far as clothes are concerned. */ private air: Weather = { now: 17, day: 17, night: 11, wet: false, snow: false }; private day = ''; private felt = 0; /** So many people can be met out of doors now, dressed as they should be. */ private able = 0; private few = false; /** When the last season came from one moment to the next, whether the groups have changed since, and whether the visitor has chosen it on a page: then everybody may change with it, otherwise only where nobody looks. */ private sudden = -99; private renewed = true; private chosen = false;
+  /** A page lies in front of the campus. */ private covered = true; /** Those who fade away and come back as somebody else, or in other clothes; and until when it is no use to try that again, because there was nobody else. */ private fading = new Set<Agent>(); private tired = new Float64Array(MAX); private dissolve(a: Agent): void { if (this.clock > this.tired[a.row]) this.fading.add(a); }
   /** 0 … 2: would somebody wear this now, and for this? 0: nobody would. */
   private fits(p: PersonInfo, as?: Wear): number { return suits(p, this.air.now, this.air, as); }
   private plays(p: PersonInfo): boolean { return !!p.sport && PLAY.some((as) => this.fits(p, as) > 0); }
@@ -89,23 +90,31 @@ export class CrowdSystem implements GameSystem, Stage {
   private change(): void {
     const W = this.wardrobe, w = (this.air = weather(this.ctx.env)), day = `${this.ctx.env.season} ${w.wet} ${w.snow} ${w.now > w.day - 3}`;
     if (day !== this.day) {
-      if (this.day && !w.snow && Math.abs(w.now - this.felt) > 7) { this.sudden = this.clock; this.renewed = false; } this.day = day; this.felt = w.now; W.plans(this.order());
+      if (this.day && !w.snow && Math.abs(w.now - this.felt) > 7) { this.sudden = this.clock; this.renewed = false; this.chosen = this.covered; } this.day = day; this.felt = w.now; W.plans(this.order());
       for (const r of this.roles.values()) if (!this.fits(r.info)) { const p = this.suited(r.info); if (p !== r.info) { r.info = p; W.want(p); } }
     }
     let n = 0, all = 0; for (const m of W.members) { if (m.leaving) continue; const f = this.fits(m.info) > 0; if (f && !m.info.runner) n++; if (!m.extra && (f || this.plays(m.info))) all++; } this.able = n; W.able = all; this.few = n < Math.min(9, W.plan.cast / 3);
-    for (const a of this.sim.here) if (a.dressed && (a.part || a.tour)) W.hold(this.members[a.who], 3); if (this.clock < this.sudden + 12) this.turn();
+    for (const a of this.sim.here) if (a.dressed && (a.part || a.tour)) W.hold(this.members[a.who], 3); for (const [a, r] of this.roles) this.redress(a, r.info); if (this.clock < this.sudden + 12) this.turn();
   }
-  /** Another season from one moment to the next, as the visitor has asked for: everybody changes where they are, as the trees do, as soon as there is enough to change into. Whoever cannot be seen goes without a body until then, which makes room for the new clothes. */
+  /** Somebody with a part has something better to wear in this weather: they change as soon as it is here and nobody looks. */
+  private redress(a: Agent, info: PersonInfo): void { if (!a.dressed || this.members[a.who].info === info) return; const m = this.members.find((q) => q.info === info && !q.leaving); if (!m) return; this.wardrobe.hold(m, 3); if (a.unseen > 0.3) this.swap(a); else if (this.covered) this.dissolve(a); }
+  /**
+   * Another season from one moment to the next: everybody changes where they are, as soon as there is enough to change into. Whoever cannot be seen goes without a body until then, which makes room for the new clothes.
+   * Those in the picture fade over to the new clothes while the leaves of the trees change as well, if the visitor has chosen the season; otherwise they keep what they wear until nobody looks (`mingle`).
+   */
   private turn(): void {
-    const ready = !this.few && (this.able >= this.wardrobe.least * 0.6 || this.clock > this.sudden + 3); if (ready && !this.renewed) { this.renewed = true; this.doings?.renew(); }
+    const ready = !this.few && (this.able >= this.wardrobe.least * 0.6 || this.clock > this.sudden + 3); if (ready && !this.renewed) { this.renewed = true; if (this.chosen) this.doings?.renew(); }
     for (const a of this.sim.agents) {
-      if (!a.alive || a.part || a.held || a.gone) continue; if (!a.dressed) { if (this.become(a, null) && a.unseen <= 0) a.shade = 0; continue; } const m = this.members[a.who]; if (this.fits(m.info, a.tour ? this.as[a.row] : undefined) > 0) continue;
-      if (!(ready && this.become(a, m)) && a.unseen > 0.1 && !a.chair && !a.tour) { m.count--; a.dressed = false; }
+      if (!a.alive || a.part || a.held || a.gone) continue; if (!a.dressed) { if (this.become(a, null) && a.unseen <= 0) a.shade = 0; continue; } const m = this.members[a.who]; if (this.fits(m.info, this.task(a)) > 0) continue;
+      if (a.unseen <= 0.1) { if (ready && this.chosen) this.dissolve(a); } else if (!(ready && this.become(a, m)) && !a.chair && !a.tour) { m.count--; a.dressed = false; }
     }
   }
+  /** Every frame: they fade away in a third of a second; then somebody else is there, or they in other clothes, and comes into sight (the simulation sees to that). */
+  private fade(dt: number): void { for (const a of this.fading) { if (!a.alive || !a.dressed || a.gone || a.held || (a.part && !this.roles.has(a))) { this.fading.delete(a); continue; } a.shade = a.unseen > 0.1 ? 0 : a.shade - 4.1 * dt; if (a.shade > 0) continue; a.shade = 0; this.fading.delete(a); this.swap(a); } }
+  private swap(a: Agent): void { const r = this.roles.get(a); if (r) this.costume(a, r.spec, r.info, r.look); else if (!this.become(a, this.members[a.who])) this.tired[a.row] = this.clock + 20; }
 
   // ---- who is it, and what do they wear -----------------------------------------------------------------------------------------------------
-  /** What each of them was dressed as, and in which of the outfits of that person. */ private as: (Wear | undefined)[] = []; private suit = new Uint8Array(MAX);
+  /** What each of them was dressed as, and in which of the outfits of that person. */ private as: (Wear | undefined)[] = []; /** For what they have to be dressed as long as they do it. */ private task(a: Agent): Wear | undefined { return a.tour || a.runner ? this.as[a.row] : undefined; } private suit = new Uint8Array(MAX);
   /**
    * Pick somebody for a place in the world: rarely seen, right for the weather and for what they are going to do there (`as`), and never within sight of their own twin, in whatever clothes, or of the visitor's figure.
    * Where people do something together a twin may be a little closer, if nobody else is there: in another outfit.
@@ -130,11 +139,11 @@ export class CrowdSystem implements GameSystem, Stage {
     a.posed = -1e9; dress(this.poses.nums, a.row * ROW_FLOATS, { tints: { ...p.tints, ...this.library.bags[a.bag === 'backpack' ? 'backpack' : 'kit'] } }, outfit, kit ? () => 0.5 : r);
   }
   /**
-   * So many different people who are dressed for something should be among those who are loaded, women and men, or only of one `gender`. Says how many there are; whoever is missing is sent for, and nobody else gets their places.
+   * So many different people who are dressed for something should be among those who are loaded, women and men, or only of one `gender`, besides those who are taking part in something already. Says how many there are; whoever is missing is sent for, and nobody else gets their places.
    * To be asked again and again, as long as somebody is missing.
    */
   need(as: Wear, n: number, gender?: Gender): number {
-    if (!this.ready) return 0; const W = this.wardrobe, seen = this.counted; let there = 0; seen.clear();
+    if (!this.ready) return 0; const W = this.wardrobe, seen = this.counted; let there = 0; seen.clear(); for (const a of this.sim.here) if (a.tour && a.dressed) seen.add(this.members[a.who].info.face);
     for (const g of BOTH) {
       if (gender && g !== gender) continue; let left = (gender ? n : Math.max(Math.ceil(n / 2), as === 'sport' && g === 'm' ? 2 : 1)) + 1; for (const m of W.members) if (m.info.gender === g && !m.leaving && !seen.has(m.info.face) && this.fits(m.info, as) > 0) { seen.add(m.info.face); there++; if (left-- > 0) W.hold(m); }
       if (left > 0) for (const [p] of this.byChance) if (p.gender === g && !seen.has(p.face) && this.fits(p, as) > 0) { seen.add(p.face); W.ask(p); if (--left <= 0) break; }
@@ -166,19 +175,23 @@ export class CrowdSystem implements GameSystem, Stage {
     const free = (a: Agent): number => (a.held || a.part || a.tour || a.gone || a.runner || a.chair ? -1 : a.unseen > 0.3 ? 1000 : a.far > 48 ? a.far : -1), p = this.ctx.player, own = this.library.info(p.avatar).face, who = (a: Agent): boolean => this.members[a.who].info.face === own && (p.position.x - a.x) ** 2 + (p.position.z - a.z) ** 2 < 55 * 55;
     for (let n = Math.ceil(L.length / 30); n > 0; n--) {   // once round in three seconds
       const a = L[(this.twin = (this.twin + 1) % L.length)]; if (!a.alive || a.part) continue; if (!a.dressed) { if (this.become(a, null)) { if (a.unseen <= 0) a.shade = 0; } else if (a.unseen > 1) this.release(a); continue; } const m = this.members[a.who], f = m.info.face;
-      if (m.leaving || !this.fits(m.info, a.tour ? this.as[a.row] : undefined) || (this.air.wet && !m.info.rain && !a.umbrella) || who(a)) { if (free(a) > 0) this.become(a, m); else if (a.runner && !a.tour && !a.held && a.unseen > 0.3) this.release(a); continue; }
-      for (const b of L) if (b !== a && b.alive && b.dressed && this.members[b.who].info.face === f && (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < (APART + 4) ** 2) { const x = free(a) > free(b) ? a : b; if (free(x) > 0) this.become(x, this.members[x.who]); break; }
+      if (m.leaving || !this.fits(m.info, this.task(a)) || (this.air.wet && !m.info.rain && !a.umbrella) || who(a)) {   // not dressed for this weather: nobody changes before the visitor's eyes, unless they are so far away that they fade over
+        if (a.held || a.gone) continue; if (a.unseen > 0.3) { if (a.runner && !a.tour) this.release(a); else this.become(a, m); } else if (free(a) > 90) this.dissolve(a); continue;
+      }
+      for (const b of L) if (b !== a && b.alive && b.dressed && this.members[b.who].info.face === f && (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < (APART + 4) ** 2) { const x = free(a) > free(b) ? a : b; if (free(x) > 0) this.other(x); break; }
     }
     if (this.members.length < 2) return; let m = this.members[0]; for (const q of this.members) if (q.count > m.count) m = q; if (m.count < 2 || m.count <= this.sim.alive / this.members.length + 1) return; const i = this.members.indexOf(m);
     for (const a of L) if (a.alive && a.dressed && a.who === i && a.unseen > 1.5 && free(a) > 0 && a.over === null) { this.become(a, m); return; }
   }
+  /** The same, seen or unseen: whoever is in the picture fades over. */
+  private other(a: Agent): void { if (a.unseen > 0.3) this.become(a, this.members[a.who]); else this.dissolve(a); }
   /** Somebody else, but not `not`, takes over where they are, dressed for the same. */
-  private become(a: Agent, not: Member | null): boolean { const g = a.gender, sc = a.scale, was = a.runner; if (!this.dressUp(a, a.x, a.z, not, a.chair ? 'chair' : a.tour ? this.as[a.row] : a.mode === 'lawn' ? 'lawn' : undefined, a.tour ? g : undefined)) return false; if (a.chair) this.sim.wheels!.fit(a, a.chair); if (a.gender !== g) this.sim.regender(a); a.pace *= a.scale / sc; if (a.runner !== was) a.runner = false; if (a.nook) this.sim.furnish(a); return true; }
+  private become(a: Agent, not: Member | null): boolean { const g = a.gender, sc = a.scale, was = a.runner, as = a.chair ? 'chair' : this.task(a) ?? (a.mode === 'lawn' ? 'lawn' : undefined); if (!this.dressUp(a, a.x, a.z, not, as, a.tour ? g : undefined)) return false; if (as === 'run') a.runner = true; if (a.chair) this.sim.wheels!.fit(a, a.chair); if (a.gender !== g) this.sim.regender(a); a.pace *= a.scale / sc; if (a.runner !== was) a.runner = false; if (a.nook) this.sim.furnish(a); return true; }
 
   // ---- one frame ------------------------------------------------------------------------------------------------------------------------------
   update(dt: number): void {
     if (!this.ready) return; const { camera, env, player, quality } = this.ctx, s = this.sim, W = this.wardrobe, T = TIER[quality.tier]; this.frame++; nextGrain(); this.clock += dt; W.reach = T.lod[1]; W.enough = T.cast; W.stream(dt); if (W.arrivals !== this.seen) this.arrived();
-    const t0 = performance.now(); camera.updateMatrixWorld(); this.m.multiplyMatrices(camera.projectionMatrix, this.m.copy(camera.matrixWorld).invert()); this.view.setFromProjectionMatrix(this.m); this.zoom = Math.tan((camera.fov * Math.PI) / 360) / 0.6; s.world = this.ctx.world; this.due += dt; if (this.frame % 3 === 0 || this.town?.fresh) { this.populate(this.due); this.due = 0; } const pixel = (s.patience = (1.1 * T.late) / Math.max(200, this.ctx.renderer.domElement.height)); s.step(dt, player, env); s.climbs!.tidy(); this.doings?.frame(dt);
+    const t0 = performance.now(); camera.updateMatrixWorld(); this.m.multiplyMatrices(camera.projectionMatrix, this.m.copy(camera.matrixWorld).invert()); this.view.setFromProjectionMatrix(this.m); this.zoom = Math.tan((camera.fov * Math.PI) / 360) / 0.6; s.world = this.ctx.world; this.due += dt; if (this.frame % 3 === 0 || this.town?.fresh) { this.populate(this.due); this.due = 0; } const pixel = (s.patience = (1.1 * T.late) / Math.max(200, this.ctx.renderer.domElement.height)); s.step(dt, player, env); if (this.fading.size) this.fade(dt); s.climbs!.tidy(); this.doings?.frame(dt);
     for (const [id, t] of this.heldFor) { const a = s.agents[id]; if (t + dt > 40 || a.dist > 5.5) this.endTalk(id); else this.heldFor.set(id, a.talking > 0 ? 0 : t + dt); }
     const top = this.rank(camera.position); let full = Math.min(T.full, W.plan.rich ? 99 : 0), near = Math.min(quality.crowd.near, W.plan.rich ? 99 : W.plan.near);
     for (const a of this.live) {
@@ -283,7 +296,7 @@ export class CrowdSystem implements GameSystem, Stage {
   private somebody(spec: CastSpec): PersonInfo {
     const all = this.library.people, named = spec.person ? all.find((p) => p.id === spec.person) : undefined; if (named) return named; const role = spec.role ?? 'student', l = all.filter((p) => p.role === role && !p.of && !p.runner && !p.zone).map((p) => this.suited(p)), ok = l.filter((p) => this.fits(p) > 0.35), k = ok.length ? ok : l.length ? l : all; return k[hash(spec.id) % k.length];
   }
-  private costume(a: Agent, spec: CastSpec, info: PersonInfo, look?: Outfit): void { const m = this.members.find((q) => q.info === info && !q.leaving); if (!m) return; const g = a.gender; let h = hash(spec.id + info.id); this.wear(a, m, () => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return h / 4294967296; }, spec.bag, look); a.pace = 1.4 * info.pace * (0.4 + 0.6 * a.scale); if (a.nook) this.sim.furnish(a); }
+  private costume(a: Agent, spec: CastSpec, info: PersonInfo, look?: Outfit): void { const m = this.members.find((q) => q.info === info && !q.leaving); if (!m) return; let h = hash(spec.id + (info.of ?? info.id)); this.wear(a, m, () => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return h / 4294967296; }, spec.bag, look); a.pace = 1.4 * info.pace * (0.4 + 0.6 * a.scale); if (a.nook) this.sim.furnish(a); }
   private route(x0: number, z0: number, x1: number, z1: number): Float32Array {
     const d = Math.hypot(x1 - x0, z1 - z0), line = Float32Array.of(x0, z0, x1, z1); if (d < 1 || (d < 40 && this.open(x0, z0, x1, z1, d))) return line; const r = this.sim.graph?.route(x0, z0, x1, z1); return r ? Float32Array.from(back(this.short(back(this.short([...r]))))) : line;
   }

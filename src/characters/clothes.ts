@@ -12,7 +12,7 @@ const RIGHT: Record<Air, readonly [number, number, number, number]> = { warm: [2
 /** A day in the middle of each season, roughly as it is in Atlanta; how much cooler the night is, and the rain; and a day with snow. */
 const DAY = { spring: 18, summer: 28, autumn: 17, winter: 5 } as const, NIGHT = 6, RAIN = 3, SNOW = -1;
 /** What people do for which they dress. */
-const PLAY: ReadonlySet<string | undefined> = new Set<Wear>(['soccer', 'sport', 'yoga', 'dance']);
+const PLAY: ReadonlySet<string | undefined> = new Set<Wear>(['soccer', 'sport', 'yoga', 'dance', 'run']);
 
 /** The weather as far as clothes are concerned: degrees now, at noon and at night. */
 export interface Weather { now: number; day: number; night: number; wet: boolean; snow: boolean }
@@ -25,7 +25,7 @@ const does = (a: Air, t: number): number => { const [lo, hi, below, above] = RIG
 
 /**
  * How likely somebody wears this at `t` degrees; 0: nobody would.  Without `as`, or as a visitor, a teacher and so on: what one goes about the campus in; whoever runs is dressed for running.
- * For a game, for yoga or for a dance: only what one can do that in.
+ * For a game, for yoga, for a dance or a run with friends: only what one can do that in.
  */
 export function suits(p: PersonInfo, t: number, w: Weather, as?: Wear): number {
   if (p.only === 'rain' && !w.wet) return 0; if (PLAY.has(as) ? !p.sport?.includes(as!) : p.only === 'sport' && !(p.runner && as === undefined && !w.wet)) return 0;

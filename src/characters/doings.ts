@@ -75,7 +75,7 @@ export abstract class Doing implements Leader {
   clear(): void { if (!this.ready) return; this.ready = false; this.h.sim.keepFree(this.plan.x, this.plan.z, 0, this); for (const o of this.things) { o.removeFromParent(); this.h.drop(o); } this.things.length = 0; this.flat.length = 0; }
   /** Is nobody else in the way of anybody? */
   private vacant(l: readonly (readonly number[])[]): boolean { let free = true; for (const [x, z] of l) this.h.sim.within(x, z, 0.7, (a) => { if (a.tour !== this) free = false; return !free; }); return free; }
-  private places: Place[] = []; /** Some are still missing. */ get lack(): boolean { return this.acts.length < this.places.length; }
+  private places: Place[] = []; get missing(): number { return this.places.length - this.acts.length; } /** Some are still missing. */ get lack(): boolean { return this.missing > 0; }
   /** `open`: the visitor has only just come, or something covers the campus; `fresh`: everybody else is being placed anew as well. */
   begin(n: number, open: boolean, fresh: boolean): boolean {
     const l = this.cast(clamp(n, this.few, this.many)), at = l.map((p) => this.at(p.x, p.z)); let fade = open && !fresh; for (const [x, z] of at) { const m = this.h.may(x, z, open); if (!m) return false; if (m === 2) fade = true; } if (!fresh && !this.vacant(at)) return false;
@@ -146,7 +146,7 @@ export class Doings {
       const ok = this.fine(d, e, 1), hid = open || r > 130 || this.h.may(d.plan.x, d.plan.z, false) === 1; if (d.ready && !d.people && hid && (r > CLEAR || (!ok && !this.fine(d, e, 2)))) d.clear(); if (!d.ready && ok && r < SET && hid && room >= d.few && !this.all.some((o) => o.ready && Math.hypot(o.plan.x - d.plan.x, o.plan.z - d.plan.z) < o.room + d.room)) d.set(); if (d.ready && ok && r < NEAR && d.rest < 0 && (d.lack || !d.people)) l.push({ d, r }); l2.push(...d.pressed);
     }
     const flat = l2.reduce((n, p) => n + p[0] * 1.37 + p[1] + 1e3, 0); if (flat !== this.pressed) { this.pressed = flat; this.h.press(l2); }
-    l.sort((p, q) => p.r - q.r); for (const { d } of l) { const left = room - there; if (d.people) { if (left > 0 && d.fill()) there++; continue; } if (left < d.few) continue; if (d.wear) this.h.need(d.wear, Math.min(d.clad, left)); if (!this.fetch(d.file)) continue; if (d.begin(Math.min(left, d.plan.most ?? d.many), open, fresh)) there += d.people; if (!open) break; }   // one a time
+    l.sort((p, q) => p.r - q.r); for (const { d } of l) { const left = room - there; if (d.people) { if (d.wear && left > 0) this.h.need(d.wear, Math.min(d.missing, left)); if (left > 0 && d.fill()) there++; continue; } if (left < d.few) continue; if (d.wear) this.h.need(d.wear, Math.min(d.clad, left)); if (!this.fetch(d.file)) continue; if (d.begin(Math.min(left, d.plan.most ?? d.many), open, fresh)) there += d.people; if (!open) break; }   // one a time
   }
   /** One file after the other, while the visitor is still looking round: whoever comes to such a place finds them there. */
   private ahead(): void { this.early = Infinity; for (const d of this.all) if (!this.files.has(d.file)) { this.fetch(d.file); this.early = this.clock + PAUSE; return; } }

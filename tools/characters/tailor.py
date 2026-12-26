@@ -115,7 +115,8 @@ def plain(c, on='top', like=None, tolL=30, tolC=12, keep=(), trim=(), wide=4, pa
     base = around(lin, good); Y, Yb = lin @ Y709, base @ Y709; r = np.log(np.maximum(Y, 1e-4) / np.maximum(Yb, 1e-4)); F = relief(c); i = np.nonzero(good.ravel())[0]; i = i[np.random.default_rng(1).integers(0, len(i), 60000)]
     X = np.concatenate([F, np.abs(F[..., :1]), np.abs(F[..., 1:2])], -1).reshape(-1, 7); A = np.column_stack([X[i], np.ones(len(i))]); y = np.clip(r.ravel()[i], -1, 0.8); w = np.linalg.solve(A.T @ A + np.eye(8) * 5, A.T @ y); fit = np.clip((X @ w[:7] + w[7]).reshape(S, S), -0.9, 0.5)
     soft = cv2.GaussianBlur(fit, (0, 0), 0.8); hi = np.clip(r - cv2.GaussianBlur(np.where(good, r, 0), (0, 0), 4) / np.maximum(cv2.GaussianBlur(good.astype(np.float32), (0, 0), 4), 0.05), -0.25, 0.25); g = grain(hi, shrunk(good, 3), bad)
-    new = base * np.exp(soft + g)[..., None]; k = cv2.GaussianBlur(grown(bad, 1).astype(np.float32), (0, 0), 1.4)[..., None] * reg[..., None]; lin = lin * (1 - k) + new * k
+    new = base * np.exp(soft + g)[..., None]; k = (cv2.GaussianBlur((grown(bad, 1) & reg).astype(np.float32), (0, 0), 1.4) / np.maximum(cv2.GaussianBlur(reg.astype(np.float32), (0, 0), 1.4), 0.05) * reg)[..., None]; lin = lin * (1 - k) + new * k
+    lin = np.where(reg[..., None], (lin @ Y709)[..., None], lin)   # grey: the dye asks for the brightness only, and at its edge the old colour would shine through
     c.color = np.clip(lin2srgb(np.clip(lin, 0, 1)) * 255 + 0.5, 0, 255).astype(np.uint8)
     calm(c, bad, patch, smudge); sp = around(c.specular.astype(np.float32), good); c.specular = np.clip(c.specular * (1 - k) + sp * k + 0.5, 0, 255).astype(np.uint8)
     c.dye = np.where(reg, 1.0, c.dye).astype(np.float32); c.moved(); print(f'   plain: {bad.sum() / max(reg.sum(), 1):.0%} of the cloth painted anew, r2 of the folds {1 - ((A @ w - y) ** 2).sum() / ((y - y.mean()) ** 2).sum():.2f}')
@@ -201,7 +202,7 @@ def bump(c, n, h, mask):
     n = n / np.maximum(n[..., 2:], 0.25); n = np.dstack([n[..., 0] - gx * mask, n[..., 1] + gy * mask, np.ones((S, S), np.float32)]); n /= np.linalg.norm(n, axis=-1, keepdims=True); c.normal = np.clip(n * 127.5 + 127.5 + 0.5, 0, 255).astype(np.uint8); keep = {k: v for k, v in c.cache.items() if k != 'relief'}; c.cache = keep
 
 
-def quilt(c, on='top', step=0.075, high=0.011, puff=0.012, hex=None, flat=0.7, fold=0.5, rough=0.55, style='rows', keep=(), arms=True, start=0.0, seam=0.0045, dark=0.42):
+def quilt(c, on='top', step=0.075, high=0.011, puff=0.012, hex=None, flat=0.7, fold=0.5, rough=0.55, style='rows', keep=(), arms=True, start=0.0, seam=0.0045, dark=0.42, ride=()):
     """Down held by seams.  The height comes from the place on the body, so the rows close round it and run round the sleeves."""
     reg = c.region(on) & ~(c.skin > 0.4)
     if keep: reg &= ~c.region(keep)
@@ -222,7 +223,7 @@ def quilt(c, on='top', step=0.075, high=0.011, puff=0.012, hex=None, flat=0.7, f
     if hex: g = cv2.GaussianBlur(np.random.default_rng(7).normal(0, 1, (S, S)).astype(np.float32), (0, 0), 0.9) * 1.8; new = srgb2lin(rgb(hex) / 255.)[None, None] * (folds(c, fold) * np.exp(0.025 * g))[..., None]
     else: new = lin
     lin = lin * (1 - m[..., None]) + new * shade[..., None] * m[..., None]; c.color = np.clip(lin2srgb(np.clip(lin, 0, 1)) * 255 + 0.5, 0, 255).astype(np.uint8); gloss(c, reg, rough); c.dye = np.where(reg, 1.0, c.dye).astype(np.float32)
-    if puff: swell(c, on, puff)
+    if puff: swell(c, on, puff, ride=ride)
 
 
 def line(c, a, b, wide=0.012, hex='#26272b', high=0.0025, dye=0.0, flat=1.0, teeth=True, rough=0.5):
@@ -237,14 +238,18 @@ def welded(c):
     k = np.round(c.pos.reshape(-1, 3) * 20000).astype(np.int64); _, inv = np.unique(k, axis=0, return_inverse=True); inv = inv.ravel(); n = inv.max() + 1; e = np.cross(c.pos[:, 1] - c.pos[:, 0], c.pos[:, 2] - c.pos[:, 0]); N = np.zeros((n, 3)); [np.add.at(N, inv.reshape(-1, 3)[:, i], e) for i in range(3)]; return inv.reshape(-1, 3), N / (np.linalg.norm(N, axis=1)[:, None] + 1e-12)
 
 
-def swell(c, on='top', puff=0.012, neck=(1.40, 1.46), hem=0.05, cuff=0.05, arms=0.75, ease=8):
-    """Thicker cloth: outwards, less towards the hem, the cuffs and the collar.  The direction is that of the body below, not that of every fold."""
+def swell(c, on='top', puff=0.012, neck=(1.40, 1.46), hem=0.05, cuff=0.05, arms=0.75, ease=8, ride=()):
+    """Thicker cloth: outwards, less towards the hem, the cuffs and the collar.  The direction is that of the body below, not that of every fold.  `ride`: the middles of small pieces that lie on it (cords) and go where it goes."""
     inv, N = welded(c); n = len(N); use = np.isin(c.slot, [SLOTS[on]] if isinstance(on, str) else [SLOTS[x] for x in on]); P = np.zeros((n, 3)); P[inv.ravel()] = c.pos.reshape(-1, 3); e = np.concatenate([inv[:, [0, 1]], inv[:, [1, 2]], inv[:, [2, 0]]]); e = np.concatenate([e, e[:, ::-1]]); deg = np.bincount(e[:, 0], minlength=n)[:, None]; D = N.copy()
     for _ in range(ease): m = np.zeros((n, 3)); np.add.at(m, e[:, 0], D[e[:, 1]]); D = 0.4 * D + 0.6 * m / np.maximum(deg, 1); D /= np.linalg.norm(D, axis=1)[:, None] + 1e-12
     W = np.zeros((n, c.W.shape[-1])); W[inv.ravel()] = c.W.reshape(-1, c.W.shape[-1]); ix = lambda *q: [i for i, b in enumerate(c.bones) if any(b.replace('Bip01 ', '').startswith(x) for x in q)]; arm = W[:, ix('L UpperArm', 'R UpperArm', 'L Forearm', 'R Forearm', 'L Hand', 'R Hand', 'L Finger', 'R Finger')].sum(1)
     v = np.zeros(n, bool); v[inv[use].ravel()] = True; low = P[v & (arm < 0.3), 1].min(); f = smooth(low, low + hem, P[:, 1]) * (1 - smooth(*neck, P[:, 1]) * (arm < 0.5)); f = np.where(arm > 0.5, arms, 1 - (1 - arms) * arm * 2 * (arm <= 0.5)) * f
     for q in 'LR': E, H = c.joint(f'{q} Forearm'), c.joint(f'{q} Hand'); d = H - E; l = np.linalg.norm(d); u = (P - E) @ d / l; mine = W[:, ix(f'{q} Forearm', f'{q} Hand', f'{q} Finger')].sum(1) > 0.5; f = np.where(mine, arms * (1 - smooth(l - cuff - 0.015, l - 0.015, u)), f)
-    edge = np.zeros(n, bool); other = np.zeros(n, bool); other[inv[~use].ravel()] = True; edge = v & other; f = np.where(v & ~edge, f, 0); move = D * (f * puff)[:, None]; c.pos = (P + move)[inv]; c.moved()
+    edge = np.zeros(n, bool); other = np.zeros(n, bool); other[inv[~use].ravel()] = True; edge = v & other; f = np.where(v & ~edge, f, 0); move = D * (f * puff)[:, None]
+    if len(ride):
+        from scipy.spatial import cKDTree
+        l, m = c.pieces(); r = np.zeros(n, bool); r[inv[np.isin(l, np.nonzero(np.any([(m[:, 0] >= q[0]) & (m[:, 0] <= q[2]) & (m[:, 1] >= q[1]) & (m[:, 1] <= q[3]) for q in ride], 0))[0])].ravel()] = True; u = v & ~r; d, i = cKDTree(P[u]).query(P[r], k=6); w = 1 / (d + 0.004); move[r] = (move[u][i] * w[..., None]).sum(1) / w.sum(1)[:, None] * 1.12; print(f'   {int(r.sum())} corners ride on it')
+    c.pos = (P + move)[inv]; c.moved()
     inv, N = welded(c); old = c.nrm / (np.linalg.norm(c.nrm, axis=-1, keepdims=True) + 1e-9); c.nrm = old   # the direction of the light on it hardly changes
 
 

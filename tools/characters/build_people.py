@@ -358,9 +358,10 @@ def bare(body, bsk, loop, inv):
     return go / (np.linalg.norm(go, axis=1)[:, None] + 1e-9), sk / np.maximum(n, 1)
 
 
-def seam(v, loop, inv, tv, rim, way, skin, body, bsk, reach=0.02, sink=0.003):
+def seam(v, loop, inv, tv, rim, way, skin, body, bsk, reach=0.02, sink=0.003, tuck=False):
     """The neck gets the corners of the collar it meets (where one edge has a corner and the other has not, a crack opens at the shoulder), and where skin meets skin two centimetres more
-    of it continue just under the chest. rim: 24 points along each edge of the body's loop. Returns the neck and that strip, corner by corner."""
+    of it continue just under the chest. rim: 24 points along each edge of the body's loop. Returns the neck and that strip, corner by corner.
+    tuck: the neck goes on under a shirt too, in the shade: a neckline that stands off by a hair's breadth would let the sky through where one looks along the skin."""
     from scipy.spatial import cKDTree
     ring = inv[loop]; nxt = dict(zip(ring.tolist(), np.roll(ring, -1).tolist())); w = inv[tv].reshape(-1, 3); E = [(3 * t + k, 3 * t + (k + 1) % 3) for t in range(len(w)) for k in range(3) if nxt.get(int(w[t, k])) == int(w[t, (k + 1) % 3])]; near = cKDTree(rim); n = len(rim) // 24
     g = {k: list(x) for k, x in v.items()}; T = np.arange(len(tv)).reshape(-1, 3).tolist(); last = {t: [t] for t in range(len(T))}; edges = []
@@ -377,11 +378,16 @@ def seam(v, loop, inv, tv, rim, way, skin, body, bsk, reach=0.02, sink=0.003):
     a = {k: np.array(x) for k, x in g.items()}; ix = np.array(T).reshape(-1); neck = {k: x[ix] for k, x in a.items()}
     uv = np.clip((body['uv'].mean(1) * bsk.shape[0]).astype(int), 0, bsk.shape[0] - 1); S = body['P'][body['tv'][bsk[uv[:, 1], uv[:, 0]] > 0.5]]; N = np.cross(S[:, 1] - S[:, 0], S[:, 2] - S[:, 0]); N /= np.linalg.norm(N, axis=1)[:, None] + 1e-12; h = np.array([(x, y, 6 - x - y) for x in range(7) for y in range(7 - x)]) / 6; cloud = (h @ S).reshape(-1, 3); own = np.repeat(np.arange(len(S)), len(h)); tree = cKDTree(cloud) if len(cloud) else None
     def tip(q): x = a['pos'][q]; i = near.query(x)[1]; y = x + way[i] * reach; e, k = tree.query(y); m = N[own[k]]; return y - m * ((y - cloud[k]) @ m) - m * sink, skin[i] > 0.5 and e < 0.009
+    if tuck:
+        F = body['P'][body['tv']]; F = F[(np.linalg.norm(F.mean(1)[:, None] - rim[::24], axis=2).min(1) < 0.09)]; M = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]); M /= np.linalg.norm(M, axis=1)[:, None] + 1e-12; mesh = (h @ F).reshape(-1, 3); whose = np.repeat(np.arange(len(F)), len(h)); fine = cKDTree(mesh)
+    def hem(q): x = a['pos'][q]; y = x + way[near.query(x)[1]] * 0.013; _, k = fine.query(y); m = M[whose[k]]; return y - m * ((y - mesh[k]) @ m) - m * 0.004
     ids, pos, und = [], [], []
-    for A, B in edges if tree is not None else []:
-        (x, sa), (y, sb) = tip(A), tip(B)
-        if not (sa and sb): continue
-        for q, z, u in ((B, a['pos'][B], 0), (A, a['pos'][A], 0), (A, x, 1), (B, a['pos'][B], 0), (A, x, 1), (B, y, 1)): ids.append(q); pos.append(z); und.append(u)
+    for A, B in edges if tree is not None or tuck else []:
+        (x, sa), (y, sb) = (tip(A), tip(B)) if tree is not None else ((0, False), (0, False)); u1 = 1
+        if not (sa and sb):
+            if not tuck: continue
+            x, y, u1 = hem(A), hem(B), 0
+        for q, z, u in ((B, a['pos'][B], 0), (A, a['pos'][A], 0), (A, x, u1), (B, a['pos'][B], 0), (A, x, u1), (B, y, u1)): ids.append(q); pos.append(z); und.append(u)
     if not ids: return neck, None
     o = {k: x[ids] for k, x in a.items()}; o['pos'] = np.array(pos); o['under'] = np.array(und, float); return neck, o
 
@@ -415,10 +421,46 @@ def nape(garment, body, head, sag=0.010, off=0.003):
         d, j = cKDTree(rim).query(np.append(q, skin[over(skin, q)[0]].mean(0)[2])); k = np.nonzero(np.linalg.norm(rim[:, :2] - q, axis=1) < 1e-6)[0]
         if len(k): o['pos'][i] = rim[k[0]]; w = tree.query_ball_point(rim[k[0]], 2e-5); o['nrm'][i] = garment['nrm'][w].mean(0); o['W'][i] = garment['W'][w].mean(0)
         else:
-            t, w = over(skin, q); g = min(1, d / 0.012); o['pos'][i] = [q[0], q[1], skin[t][:, 2] @ w - off * g]; w = 1 / (np.linalg.norm(rim[:, :2] - q, axis=1) ** 2 + 1e-9); w /= w.sum(); o['W'][i] = w @ np.array([garment['W'][tree.query_ball_point(x_, 2e-5)].mean(0) for x_ in rim])
+            t, w = over(skin, q); g = min(1, d / 0.007); o['pos'][i] = [q[0], q[1], skin[t][:, 2] @ w - off * g]; w = 1 / (np.linalg.norm(rim[:, :2] - q, axis=1) ** 2 + 1e-9); w /= w.sum(); o['W'][i] = w @ np.array([garment['W'][tree.query_ball_point(x_, 2e-5)].mean(0) for x_ in rim])
         t, w = over(cloth, (q[0], 2 * low - q[1] - 0.003)); w = np.clip(w, 0, 1); o['uv'][i] = w / w.sum() @ garment['uv'][3 * t:3 * t + 3]
     N = np.zeros((n, 3)); fn = np.cross(o['pos'][T[:, 1]] - o['pos'][T[:, 0]], o['pos'][T[:, 2]] - o['pos'][T[:, 0]]); [np.add.at(N, T[:, k], fn) for k in range(3)]; N /= np.linalg.norm(N, axis=1)[:, None] + 1e-12; free = np.linalg.norm(o['nrm'], axis=1) < 1e-6; o['nrm'][free] = N[free]; o['nrm'] /= np.linalg.norm(o['nrm'], axis=1)[:, None]
     o['slot'][:] = SLOT['top']; o['kind'][:] = KIND['cloth']; return {k: v[T.reshape(-1)] for k, v in o.items()}, poly
+
+
+def below(neck, piece, poly, tol=0.003, room=0.005, clear=0.0008):
+    """What was there before `nape` put in its cloth: hair under it goes, the skin keeps clear of it, and hair that hangs over it stays as it is. neck: corner by corner."""
+    x = neck['pos'].copy(); a, b, c = np.moveaxis(piece['pos'].reshape(-1, 3, 3), 1, 0); d = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1]); k = np.abs(d) > 1e-9; a, b, c, d = a[k], b[k], c[k], d[k]; top = piece['pos'][:, 2].max() + 0.03
+    at = np.array([cv2.pointPolygonTest(poly, (float(q[0]), float(q[1])), True) if q[2] < top else -9 for q in x]); z = np.full(len(x), 9.0)   # how far inside its outline, and where the cloth is there
+    for i in np.nonzero(at > -0.0015)[0]:
+        q = x[i]; u = ((q[0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (q[1] - a[:, 1])) / d; v = ((b[:, 0] - a[:, 0]) * (q[1] - a[:, 1]) - (q[0] - a[:, 0]) * (b[:, 1] - a[:, 1])) / d
+        j = int(np.argmin(np.maximum(np.maximum(-u, -v), u + v - 1))); w = np.clip([1 - u[j] - v[j], u[j], v[j]], 0, 1); z[i] = w @ [a[j, 2], b[j, 2], c[j, 2]] / w.sum()
+    under = (at > -0.0015) & (x[:, 2] > z - tol); gone = under.reshape(-1, 3).all(1) & (neck['kind'].reshape(-1, 3)[:, 0] == KIND['hair'])
+    t = np.clip(at / 0.006, 0, 1); want = z + room * t * t * (3 - 2 * t); move = under & (at > 0) & (x[:, 2] < want); x[move, 2] = want[move]
+    # its triangles may still come through between their corners, at the new neckline above all: look on a grid of half a millimetre and push back what is in front, no more than is needed
+    lo, hi = piece['pos'][:, :2].min(0), piece['pos'][:, :2].max(0); st = 0.0005; W, H = np.ceil((hi - lo) / st).astype(int) + 1; X, Y = np.meshgrid(lo[0] + np.arange(W) * st, lo[1] + np.arange(H) * st); Z = np.full((H, W), np.nan)
+    def spots(t):   # the grid points a triangle covers, and where in it they are
+        i0, i1 = np.clip(np.ceil((t[:, 0].min() - lo[0]) / st), 0, W).astype(int), np.clip(np.floor((t[:, 0].max() - lo[0]) / st) + 1, 0, W).astype(int); j0, j1 = np.clip(np.ceil((t[:, 1].min() - lo[1]) / st), 0, H).astype(int), np.clip(np.floor((t[:, 1].max() - lo[1]) / st) + 1, 0, H).astype(int)
+        d_ = (t[1, 0] - t[0, 0]) * (t[2, 1] - t[0, 1]) - (t[2, 0] - t[0, 0]) * (t[1, 1] - t[0, 1])
+        if i1 <= i0 or j1 <= j0 or d_ > -1e-10: return None   # it looks forwards
+        px, py = X[j0:j1, i0:i1], Y[j0:j1, i0:i1]; u = ((px - t[0, 0]) * (t[2, 1] - t[0, 1]) - (t[2, 0] - t[0, 0]) * (py - t[0, 1])) / d_; v = ((t[1, 0] - t[0, 0]) * (py - t[0, 1]) - (px - t[0, 0]) * (t[1, 1] - t[0, 1])) / d_; k = (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6); jj, ii = np.nonzero(k); return jj + j0, ii + i0, np.stack([1 - u - v, u, v], -1)[k]
+    for t in piece['pos'].reshape(-1, 3, 3):
+        q = spots(t)
+        if q is not None: Z[q[0], q[1]] = q[2] @ t[:, 2]
+    from scipy.spatial import cKDTree
+    g_ = ~np.isnan(Z); edge = Z[g_][cKDTree(np.stack([X[g_], Y[g_]], 1)).query(x[:, :2])[1]]; hair = np.repeat(neck['kind'].reshape(-1, 3)[:, 0] == KIND['hair'], 3); hangs = (hair & np.where(at > -0.0015, ~under, x[:, 2] < edge - 0.004)).reshape(-1, 3).any(1)
+    _, who = np.unique(np.round(x * 50000).astype(np.int64), axis=0, return_inverse=True); who = who.ravel(); rows = []
+    for i, t in enumerate(x.reshape(-1, 3, 3)):
+        if gone[i] or hangs[i] or t[:, 2].min() > top or (q := spots(t)) is None: continue
+        z_ = Z[q[0], q[1]]; k = ~np.isnan(z_); rows.append((np.repeat(who[3 * i:3 * i + 3][None], k.sum(), 0), q[2][k], z_[k]))
+    if rows:
+        I, B_, C = (np.concatenate(r) for r in zip(*rows)); zv = np.zeros(who.max() + 1); zv[who] = x[:, 2]; z0 = zv.copy()
+        for _ in range(300):
+            lack = C + clear - (B_ * zv[I]).sum(1); k = lack > 0.00005
+            if not k.any(): break
+            step = (lack[k] / (B_[k] ** 2).sum(1))[:, None] * B_[k]; up = np.zeros(len(zv)); np.maximum.at(up, I[k].ravel(), step.ravel()); zv += 0.7 * up
+        far = zv - z0; x[:, 2] += far[who]; print(f'   nape: the neck goes in by at most {far.max() * 1000:.1f} mm where it came through')
+    neck = {**neck, 'pos': x}
+    return {k: v[np.repeat(~gone, 3)] for k, v in neck.items()}, (int(gone.sum()), int(move.sum()))
 
 
 def refine(vt, tri, grp, budget):
@@ -735,11 +777,13 @@ def build(p, debug=True):
             from scipy.spatial import cKDTree
             tree = cKDTree(V[0]['pos']); wl = np.array([V[0]['W'][k].mean(0) if k else np.zeros(len(BONES)) for k in tree.query_ball_point(rim[::24], 2e-5)]); f = np.tile(np.arange(24) / 24, len(wl))[:, None]; wl = np.repeat(wl, 24, 0) * (1 - f) + np.repeat(np.roll(wl, -1, 0), 24, 0) * f
             d, i = cKDTree(rim).query(V[-1]['pos']); t = np.clip(1 - d / 0.05, 0, 1)[:, None]; t = np.where(d[:, None] < 0.002, 1, t * t * (3 - 2 * t)) * (wl[i].sum(1)[:, None] > 0.5); V[-1]['W'] = V[-1]['W'] * (1 - t) + wl[i] * t
-            V[-1], t_ = seam(V[-1], *loop_of(tv.reshape(-1, 3), q['P']), tv, rim, way, bald, body, bsk)
+            V[-1], t_ = seam(V[-1], *loop_of(tv.reshape(-1, 3), q['P']), tv, rim, way, bald, body, bsk, tuck=bool(p.get('of')))
             if t_ is not None: V.append(t_)
             if p.get('nape'):
-                piece, poly = nape(V[0], body, head); V.append(piece); x = V[1]['pos'].reshape(-1, 3, 3); hid = np.array([q[0, 2] < piece['pos'][:, 2].max() + 0.02 and all(cv2.pointPolygonTest(poly, (float(w[0]), float(w[1])), True) > -0.0015 for w in q) for q in x]) & (V[1]['kind'].reshape(-1, 3)[:, 0] == KIND['hair'])
-                V[1] = {k: v[np.repeat(~hid, 3)] for k, v in V[1].items()}; print(f'   nape: {len(piece["pos"]) // 3} triangles of cloth, {int(hid.sum())} of the neck below it are gone')
+                piece, poly = nape(V[0], body, head); V.append(piece); V[1], n_ = below(V[1], piece, poly)
+                if t_ is not None:   # where the new cloth is sewn on, nothing shows from below
+                    sewn = np.array([all(q[2] < piece['pos'][:, 2].max() + 0.02 and cv2.pointPolygonTest(poly, (float(q[0]), float(q[1])), True) > -0.002 for q in e_) for e_ in t_['pos'].reshape(-1, 6, 3)[:, :2]]); V[2] = {k: v[np.repeat(~sewn, 6)] for k, v in t_.items()}
+                print(f'   nape: {len(piece["pos"]) // 3} triangles of cloth, {n_[0]} below it are gone, {n_[1]} corners moved in')
             necks = sum(len(x['pos']) for x in V[1:])
     if plastic is not None:
         hd = parts[1]['lab'] == np.bincount(parts[1]['lab']).argmax(); hv, hu = parts[1]['tv'][hd].ravel(), np.clip(parts[1]['auv'][hd].reshape(-1, 2) * A, 0, A - 1).astype(int); hn_ = np.zeros((len(HP), 2)); np.add.at(hn_, hv, np.stack([dat[hu[:, 1], hu[:, 0], 2], np.ones(len(hv))], 1)); hi_ = np.unique(hv); gp, gn_, gt = glasses(p['glasses'], eyeL, eyeR, HP[hi_], hn_[hi_, 0] / hn_[hi_, 1]); gt = gt.reshape(-1); W_ = np.zeros((len(gt), len(BONES))); W_[:, BI['Head']] = 1
