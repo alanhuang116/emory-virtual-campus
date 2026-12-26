@@ -14,6 +14,8 @@ device; what changes is how much of it is computed while one walks and how much 
 | `high` | **ordinary phones** (iPhone 11, Galaxy A52), tablets, laptops of 2015 to 2020 (Intel HD/UHD 600): light make | everything: denser lawn, 330 people, clouds with depth |
 | `ultra` | **ordinary laptops** (UHD 700, Iris Xe, Apple M1 and later) and **new phones** (iPhone 15, Galaxy S23): light make (below). Every graphics card: in full | everything at its finest, 440 people; a strong card draws two pixels for every point of an ordinary screen |
 
+The numbers of people are those of a quick processor. A slow one gets fewer, down to 45 of 100 (`crowded()` in `src/core/quality.ts`): people are what keeps it busiest, and the picture stays as fine as it is.
+
 **The richest campus that still moves well** is the aim, and that is what everybody gets who changes nothing. Until 22 December 2026 sixty pictures a second came before everything else; since then the page begins one or two qualities higher, on phones as on
 computers, and since 23 December **nobody who chooses nothing sees less than `high`** unless the device really cannot carry it. Without a graphics card that means 30 to 60 pictures a second in place of 60, on laptops of 2015 a little less; with one it stays at 60. Whoever likes it
 smoother or finer chooses one of the five in the settings.
