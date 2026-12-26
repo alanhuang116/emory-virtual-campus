@@ -118,9 +118,11 @@ export class Things {
     }
     this.stats.on = n; if (this.hi >= this.lo) { this.poses.send(this.poses.people + this.lo, this.hi - this.lo + 1); this.lo = THING_ROWS; this.hi = -1; } if (this.changed && this.light) this.press();
   }
+  /** What others have laid on the lawn: x, z, turn, half width, half length. */ private extra: number[][] = [];
+  lay(l: number[][]): void { this.extra = l; this.changed = true; }
   /** Tells the grass where it lies flat. */
   private press(): void {
-    this.changed = false; const P = lawnPress, d = P.at; P.count = 0; for (const t of this.all) { if (!t.on || !t.kind.press || t.lap || P.count * 5 + 5 > d.length) continue; if (t.kind.r < 1 && t.by[0].nook?.rug) continue; const o = P.count++ * 5, [w, l] = t.kind.press, mid = t.name === 'book' ? l : 0; d[o] = t.x + Math.sin(t.yaw) * mid; d[o + 1] = t.z + Math.cos(t.yaw) * mid; d[o + 2] = t.yaw; d[o + 3] = w; d[o + 4] = l; } P.version++;
+    this.changed = false; const P = lawnPress, d = P.at; P.count = 0; for (const t of this.all) { if (!t.on || !t.kind.press || t.lap || P.count * 5 + 5 > d.length) continue; if (t.kind.r < 1 && t.by[0].nook?.rug) continue; const o = P.count++ * 5, [w, l] = t.kind.press, mid = t.name === 'book' ? l : 0; d[o] = t.x + Math.sin(t.yaw) * mid; d[o + 1] = t.z + Math.cos(t.yaw) * mid; d[o + 2] = t.yaw; d[o + 3] = w; d[o + 4] = l; } for (const e of this.extra) if (P.count * 5 + 5 <= d.length) d.set(e, P.count++ * 5); P.version++;
   }
   /** `near`: the finer pictures, for whatever lies within a few steps of the lens; null: there are none. Layers: backpack, shoulder bag, things. */
   draw(far: DrawList, near: DrawList | null, cam: THREE.Frustum, eye: THREE.Vector3, zoom: number, layers: readonly number[]): void {

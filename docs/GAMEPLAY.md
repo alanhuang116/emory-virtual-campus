@@ -77,6 +77,16 @@ Groups fall silent and greet when you join. At class changes the walkways fill. 
 **Where they come from.** Along the walks, from somewhere the visitor cannot see, and they leave the same way (`src/characters/town.ts`). The buildings have no rooms, so nobody comes out of a door or goes into one: whoever appears does so at least 14 m from the next door, the last metres from a walk to a
 door belong only to the route of the visitor, and ways that end at a wall are no ways for a stroll. Nobody appears or vanishes in plain view within 90 m; friends come and go together, so one of them in sight is enough for all to stay. How many people came, how far from the visitor and how near to a door was counted at twelve places.
 
+**What they do together** (`src/characters/doings.ts`, `pastimes.ts`). Two throw a football and friends look on. Some stand in a ring and kick a ball from one to the next; whoever stands with them for a while gets it too, and whoever runs into it sends it off. Yoga on mats in the morning, a fitness class
+on the soccer field, dancers who rehearse beside a loudspeaker, couples who dance salsa, a class that sits on the grass around a teacher with a flip chart, student groups at their tables before the Student Center where passers-by stop for a while, friends who take a picture of each other.
+
+* *Movements.* Every one was played by somebody once and recorded; nothing is keyframed. Those who dance or throw together were recorded together, so their hands really meet and the ball leaves one pair of hands and arrives in the other. A clock drives them, so nobody falls out of step however seldom somebody far away is looked at.
+* *Where.* Twenty-odd places (`PLANS`), each level, off the ways and looked at one by one: the Quad and its terrace, the lawn of the library, Asbury Circle, the walk before the Student Center, McDonough Field, the soccer field, the trees beside the Math & Science Center, the lawn of the School of Medicine. Passers-by go round them.
+* *When.* By daylight, in dry weather, the hours such places are used; some of it also on a dry winter day. When it begins to rain they leave, in twos and threes. They and their things are there before anybody can see the place, and go when nobody looks.
+* *What we know.* That students read on blankets, play frisbee and football on the Quad ([Emory Wheel](https://emorywheel.com/?p=19746)), that classes outdoors belong there ([Emory Quadrangle](https://rsvp.emory.edu/quadrangle/index.html)), that student groups have tables at the Student Center ([tabling](https://studentcenter.emory.edu/reservations/tabling.html)), and that Asbury Circle is where the campus meets
+  ([Wonderful Wednesday](https://lead.emory.edu/programs-and-events/traditions.html)). Which group is there at which hour is invented; none has a name and none is announced (section 3).
+* *What it costs.* Up to 30 % of the people who are there anyway, never additional ones; the movements are 1.1 MB in six files, fetched one after the other once the visitor looks round.
+
 ## 6. Life
 
 Grey squirrels on the lawns that sit up, run in bursts and climb the nearest trunk when you come close; robins and crows that peck and take off; pigeons at the plaza; a hawk high over the Quad on clear days; butterflies and bees at

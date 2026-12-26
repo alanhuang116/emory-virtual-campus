@@ -12,6 +12,7 @@ import type { AvatarLike } from './player/player.ts';
 import type { PlayerControl, PropSpots } from './play/contracts.ts';
 import type { BikeDeps } from './play/bike.ts';
 import type { FrisbeeDeps } from './play/frisbee.ts';
+import type { ThingMaker } from './characters/crowd.ts';
 import type { PlayDeps, PlaySystem } from './play/play.ts';
 import type { ShuttleDeps } from './play/shuttle.ts';
 import { getLang } from './ui/i18n.ts';
@@ -73,6 +74,7 @@ export class Game {
     player.people = (p, r) => { const a = crowd?.pushOut(p, r) ?? false, b = traffic?.push?.(p, r) ?? false; return a || b; };
     if (crowd) { const near: number[] = []; (this.campus.systems.props as unknown as { setPedestrianQuery?(f: (x: number, z: number, r: number) => boolean): void } | undefined)?.setPedestrianQuery?.((x, z, r) => crowd.around(x, z, r, near) > 0); } // cars brake for people
     if (crowd) { const life = this.campus.systems.life as unknown as { people?: unknown } | undefined; if (life) life.people = (x: number, y: number, z: number, r: number, out: Float32Array) => (crowd as unknown as { around(x: number, y: number, z: number, r: number, out: Float32Array): number }).around(x, y, z, r, out); } // birds and squirrels give way to everybody
+    const things = this.campus.systems.props as unknown as ThingMaker | undefined; if (things?.thing) (crowd as unknown as { connect?(p: ThingMaker): void } | undefined)?.connect?.(things); // whoever plays, practises or teaches out of doors needs something to do it with
     try { this.library = crowd?.library ?? (await (await part(() => import('./characters/avatars.ts'))).AvatarLibrary.shared(ctx.renderer, ctx.assets, ctx.quality)); } catch (e) { console.error('avatars', e); }
     if (this.library) this.library.world = ctx.world; // the visitor's feet need the ground also where the crowd is missing or still on its way
     this.engine.events.on('player:edge', () => this.say?.('', { en: 'This is as far as the campus is modelled. Open the map to go somewhere else.', zh: '校园建模到此为止。可以打开地图，前往其他地方。' }));

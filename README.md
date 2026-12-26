@@ -25,7 +25,8 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 * Walk, run and jump, sit on benches and lawns, or look through your own eyes.
 * Take a bicycle from any rack, or ride the campus shuttle: 13 stops on two lines along the real streets.
 * Talk with students, professors and staff, wave to them, and ask for the way.
-* Throw a frisbee with students on the Quad.
+* Throw a frisbee with students on the Quad, or get a ball passed by those who kick one about.
+* Come across what goes on out of doors: football, yoga in the morning, a class on the grass, dancers who rehearse, student groups at their tables.
 * Read what 55 buildings and places are and what is behind the entrances of 32 of them, with links to the sources. Look closely at 14 works of outdoor art.
 * Find your way with the map, the small map and the compass; dots on the ground lead to the door you choose. Four suggested walks, none of them compulsory.
 * Change the time of day, the season and the weather: sun, clouds, rain, thunderstorm, fog, snow.
@@ -95,7 +96,7 @@ GitHub Pages allows about 100 GB of traffic a month, roughly 2,000 first visits.
 * Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The files derived from it (`public/assets/world/map.json`, `names.json`, `nav.json`, outlines of buildings and paths) are available under the same licence.
 * Ground, building heights and trees: U.S. Geological Survey, 3D Elevation Program (public domain).
 * Aerial photographs: U.S. Department of Agriculture, National Agriculture Imagery Program (public domain).
-* People: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), changed. They walk and run by joint movements measured on 24 walkers and 31 runners: Fukuchi, Fukuchi and Duarte, [walking](https://doi.org/10.6084/m9.figshare.5722711), [running](https://doi.org/10.6084/m9.figshare.4543435), CC BY 4.0.
+* People: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), changed. They walk and run by joint movements measured on 24 walkers and 31 runners: Fukuchi, Fukuchi and Duarte, [walking](https://doi.org/10.6084/m9.figshare.5722711), [running](https://doi.org/10.6084/m9.figshare.4543435), CC BY 4.0. What they do together outdoors was recorded from people as well, most of it by the [Carnegie Mellon University Graphics Lab](http://mocap.cs.cmu.edu): the data used in this project was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217.
 * Textures, sounds, music and fonts: listed one by one in [docs/credits](docs/credits), all CC0, public domain, CC BY or SIL Open Font License.
 * Photographs of Emory were used to measure and compare. None of them is contained in the game or in this repository.
 

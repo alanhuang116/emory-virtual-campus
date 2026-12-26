@@ -72,6 +72,7 @@ export interface GameEvents {
   'ride:on': { x: number; z: number }; 'ride:off': { x: number; z: number }; 'ride:bell': { x: number; z: number }; 'ride:brake': { strength: number }; /** Kerb, landing of a hop, 0…1. */ 'ride:bump': { strength: number; position: THREE.Vector3 };
   /** Pulling oneself up a ledge. */ 'player:climb': { height: number; position: THREE.Vector3 };
   'disc:throw': { position: THREE.Vector3; power: number }; 'disc:catch': { position: THREE.Vector3; by: 'player' | 'npc'; row: number }; 'disc:land': { position: THREE.Vector3 };
+  /** A ball is kicked or caught, or comes down on the grass; how hard, 0…1. */ 'ball:hit': { how: 'kick' | 'catch' | 'bounce'; position: { x: number; y: number; z: number }; power: number };
   'shuttle:doors': { open: boolean; position: THREE.Vector3 }; 'shuttle:drive': { on: boolean };
   /** Something small and alive took fright or called. */
   'life:call': { kind: 'squirrel' | 'robin' | 'cardinal' | 'jay' | 'dove' | 'crow' | 'pigeon' | 'hawk'; what: 'chatter' | 'song' | 'flutter' | 'rustle'; position: THREE.Vector3 };
