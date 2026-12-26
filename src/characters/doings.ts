@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { EnvironmentState, WorldQuery } from '../core/types.ts';
 import type { Spot3 } from '../play/contracts.ts';
 import { floorAt } from './climb.ts';
+import { Cups } from './cups.ts';
 import type { AnimSet, Clip, Gender } from './data.ts';
 import { Group, type Agent, type Leader, type Sim, type Wear } from './npc.ts';
 import { planeAt } from './things.ts';
@@ -20,6 +21,7 @@ export interface DoingsHost {
   /** A model of the props as a thing that can be moved, front toward -Z; null: there is none. */ thing(type: string, colour?: number): THREE.Object3D | null; drop(o: THREE.Object3D): void;
   /** The grass lies flat under these: x, z, turn, half width, half length. */ press(l: number[][]): void;
   /** A ball is kicked, caught, or comes down: 0 … 1, how hard. */ sound(how: 'kick' | 'catch' | 'bounce', at: Spot3, power: number): void;
+  /** Their right palm in the world: origin in its middle, +X to the thumb, +Y along the fingers. */ hand(a: Agent, out: THREE.Matrix4): THREE.Matrix4; /** Paper cups in the hands of some. */ cups?: Cups;
 }
 /** Where something goes on, where its front looks (radians, the yaw of somebody who looks there), and between which hours. */
 export interface Plan { kind: string; x: number; z: number; yaw: number; from: number; to: number; /** At most so many people, if not as many as usual. */ most?: number; colour?: number }
@@ -131,7 +133,8 @@ export abstract class Doing implements Leader {
 
 export class Doings {
   readonly all: Doing[]; private wait = 0; private files = new Map<string, 0 | 1 | 2>(); private clock = 0; private pressed = 0; /** Something covers the campus: nobody sees who comes. */ covered = true; /** Until then the visitor has only just come. */ private until = 0; /** Everybody was being placed anew a moment ago. */ private anew = false; /** When the next file is fetched ahead; never: somebody saves data. */ private early = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData ? Infinity : EARLY;
-  constructor(private h: DoingsHost, all: Doing[]) { this.all = all; }
+  readonly cups: Cups; private wet = false;
+  constructor(private h: DoingsHost, all: Doing[]) { this.all = all; this.cups = h.cups = new Cups(h); }
   /** Is it over, for now? `k`: more than 1 for what has begun: that ends later than it could begin. */
   private fine(d: Doing, e: EnvironmentState, k: number): boolean {
     const p = d.plan, late = (k - 1) * 0.6; return e.hour > p.from && e.hour < p.to + late && e.rain < 0.1 * k && e.snowfall < 0.08 * k && e.wetness < 0.3 * k && e.snowCover < 0.08 * k && e.night < 0.12 * k && e.weather !== 'storm' && (d.hardy || e.season !== 'winter');
@@ -141,7 +144,7 @@ export class Doings {
   get people(): number { let n = 0; for (const d of this.all) n += d.people; return n; }
   /** x, z: where the visitor is; `room`: so many people may take part in all; `fresh`: the whole campus is being filled anew. */
   update(dt: number, e: EnvironmentState, x: number, z: number, room: number, fresh: boolean): void {
-    this.clock += dt; if (this.clock > this.early) this.ahead(); if (fresh) { this.until = this.clock + 2.5; if (!this.anew) for (const d of this.all) d.rest = Math.min(0, d.rest); } this.anew = fresh; if ((this.wait -= dt) > 0 && !fresh) return; this.wait = LOOK; const open = fresh || this.covered || this.clock < this.until; const l: { d: Doing; r: number }[] = []; const l2: number[][] = []; let there = 0; for (const d of this.all) {
+    this.cups.update(dt, e, room, this.files.get('talk') === 2); this.wet = e.rain > 0.08 || e.snowfall > 0.08; this.clock += dt; if (this.clock > this.early) this.ahead(); if (fresh) { this.until = this.clock + 2.5; if (!this.anew) for (const d of this.all) d.rest = Math.min(0, d.rest); } this.anew = fresh; if ((this.wait -= dt) > 0 && !fresh) return; this.wait = LOOK; const open = fresh || this.covered || this.clock < this.until; const l: { d: Doing; r: number }[] = []; const l2: number[][] = []; let there = 0; for (const d of this.all) {
       const r = Math.hypot(d.plan.x - x, d.plan.z - z); d.rest -= LOOK; if (d.people) { if (!d.whole() || !this.fine(d, e, 2)) { if (r > 110 || fresh) d.vanish(); else d.disband(); } else if (r > FAR || (room < 1 && fresh)) d.vanish(); there += d.people; }
       const ok = this.fine(d, e, 1), hid = open || r > 130 || this.h.may(d.plan.x, d.plan.z, false) === 1; if (d.ready && !d.people && hid && (r > CLEAR || (!ok && !this.fine(d, e, 2)))) d.clear(); if (!d.ready && ok && r < SET && hid && room >= d.few && !this.all.some((o) => o.ready && Math.hypot(o.plan.x - d.plan.x, o.plan.z - d.plan.z) < o.room + d.room)) d.set(); if (d.ready && ok && r < NEAR && d.rest < 0 && (d.lack || !d.people)) l.push({ d, r }); l2.push(...d.pressed);
     }
@@ -150,8 +153,8 @@ export class Doings {
   }
   /** One file after the other, while the visitor is still looking round: whoever comes to such a place finds them there. */
   private ahead(): void { this.early = Infinity; for (const d of this.all) if (!this.files.has(d.file)) { this.fetch(d.file); this.early = this.clock + PAUSE; return; } }
-  frame(dt: number): void { for (const d of this.all) if (d.people) d.frame(dt); }
+  frame(dt: number): void { for (const d of this.all) if (d.people) d.frame(dt); this.cups.frame(this.wet); }
   /** Another season, as from one moment to the next: they are all somebody else, dressed for it. */
   renew(): void { for (const d of this.all) if (d.people) { d.vanish(); d.rest = 0; } this.until = this.clock + 2.5; this.wait = 0; }
-  dispose(): void { for (const d of this.all) { d.vanish(); d.clear(); } }
+  dispose(): void { for (const d of this.all) { d.vanish(); d.clear(); } this.cups.dispose(); }
 }

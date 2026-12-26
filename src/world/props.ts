@@ -153,6 +153,11 @@ export class PropSystem implements GameSystem, PropSpots {
     const p = this.places, k = p.types.indexOf(type), o: ReturnType<PropSystem['placed']> = [], f = this.field, kept = this.items; if (k < 0) return o; const all = this.things();
     for (let i = 0; i < p.n; i++) if (p.type[i] === k) { const { x, y, z, heading } = all[i]; o.push({ x, y, z, heading, get out() { return !f.isHidden(i); } }); } this.items = kept; return o;
   }
+  /** What lies on the ground until it rains or gets dark, a blanket with all that is on it, a cooler, the coffee carts: x, z and how far it reaches from there. Nobody else settles down on it. */
+  about(): [number, number, number][] {
+    const p = this.places, size = (i: number): number => reach(this.lib.types[Math.max(0, this.lib.index.get(p.types[p.type[i]]) ?? -1)]) * (p.sx[i] / 1000);
+    return (this.fair ?? []).filter((f) => p.up[f.i] < 300).map((f) => [f.x, f.z, f.all.reduce((r, i) => Math.max(r, Math.hypot(p.x[i] / 100 - f.x, p.z[i] / 100 - f.z) + size(i)), 0)]);
+  }
   /** Does nothing that is placed stand or lie within r metres of x, z? Blankets and whatever is away at the moment count as well. For who looks for a lawn to play on. */
   clear(x: number, z: number, r: number): boolean {
     const p = this.places; for (let i = 0; i < p.n; i++) { const d = Math.hypot(p.x[i] / 100 - x, p.z[i] / 100 - z); if (d < r + 6 && d < r + reach(this.lib.types[Math.max(0, this.lib.index.get(p.types[p.type[i]]) ?? -1)]) * (p.sx[i] / 1000)) return false; } return true;

@@ -170,14 +170,14 @@ export class Sim {
   }
   /** Direction from here to the nearest way. */
   private toWay(x: number, z: number): number { const g = this.graph, e = g ? g.nearest(x, z, 60) : -1; if (!g || e < 0) return this.rnd() * TAU; const s = clamp((x - g.nx[g.a[e]]) * g.ux[e] + (z - g.nz[g.a[e]]) * g.uz[e], 0, g.len[e]); return Math.atan2(g.nx[g.a[e]] + g.ux[e] * s - x, g.nz[g.a[e]] + g.uz[e] * s - z); }
-  private plots: { x: number; z: number; r: number; by: Leader | null }[] = [];
+  private plots: { x: number; z: number; r: number; by: Leader | null }[] = []; /** The same, but whoever comes by may walk through. */ private quiet: { x: number; z: number; r: number; by: Leader | null }[] = [];
   /** A round place where somebody plays: nobody settles down there, and those who stand or sit there leave. r = 0 gives it back. `by`: they are close together there, so nobody walks through either. */
-  keepFree(x: number, z: number, r: number, by: Leader | null = null): void { const l = this.plots, i = l.findIndex((p) => p.by === by && Math.hypot(p.x - x, p.z - z) < 1); if (i >= 0) l.splice(i, 1); if (r <= 0) return; l.push({ x, z, r, by }); for (const a of this.agents) if (a.alive && !a.held && (a.mode === 'stand' || a.mode === 'lawn') && this.kept(a.x, a.z, 0.5)) this.soon(a, 3); }
-  kept(x: number, z: number, more: number, shut = false): boolean { if (!shut && this.kerb?.street(x, z, more)) return true; for (const p of this.plots) if ((!shut || p.by) && (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + more) ** 2) return true; return false; }
+  keepFree(x: number, z: number, r: number, by: Leader | null = null): void { const l = by ? this.plots : this.quiet, i = l.findIndex((p) => p.by === by && Math.hypot(p.x - x, p.z - z) < 1); if (i >= 0) l.splice(i, 1); if (r <= 0) return; l.push({ x, z, r, by }); for (const a of this.agents) if (a.alive && !a.held && (a.mode === 'stand' || a.mode === 'lawn') && this.kept(a.x, a.z, 0.5)) this.soon(a, 3); }
+  kept(x: number, z: number, more: number, shut = false): boolean { if (!shut && this.kerb?.street(x, z, more)) return true; for (const l of shut ? [this.plots] : [this.plots, this.quiet]) for (const p of l) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + more) ** 2) return true; return false; }
   /** Whoever comes along such a place goes round it, on the side on which they are anyway: where to head for (`outX`, `outZ`) instead of tx, tz. */
   private skirt(a: Agent, tx: number, tz: number): void {
     this.outX = tx; this.outZ = tz; for (const p of this.plots) {
-      if (!p.by) continue; const dx = p.x - a.x, dz = p.z - a.z, R = p.r + 0.4, d = Math.hypot(dx, dz); if (d > R + 5) continue; const hx = this.outX - a.x, hz = this.outZ - a.z, l = Math.hypot(hx, hz) || 0.01, off = (dz * hx - dx * hz) / l; if (dx * hx + dz * hz < 0 || Math.abs(off) > R) continue;
+      const dx = p.x - a.x, dz = p.z - a.z, R = p.r + 0.4, d = Math.hypot(dx, dz); if (d > R + 5) continue; const hx = this.outX - a.x, hz = this.outZ - a.z, l = Math.hypot(hx, hz) || 0.01, off = (dz * hx - dx * hz) / l; if (dx * hx + dz * hz < 0 || Math.abs(off) > R) continue;
       const turn = d > R ? Math.asin(R / d) : (2 - d / R) * Math.PI * 0.5, now = Math.atan2(hx, hz), yaw = now + wrap(Math.atan2(dx, dz) + (off > 0 ? turn : -turn) - now) * soft(clamp((R + 5 - d) / 3, 0, 1)); this.outX = a.x + Math.sin(yaw) * l; this.outZ = a.z + Math.cos(yaw) * l;
     }
   }
@@ -380,7 +380,7 @@ export class Sim {
   }
   private respond(a: Agent): void {
     const c = this.clips[a.gender], w = a.react; a.react = ''; a.reactIn = 0; if (!a.alive || a.held) return; a.glance = w === 'wave' ? 2.4 : w === 'look' ? 1.1 : 1.8; a.glanceWait = a.glance + 3; if (a.part || this.prop(a) === 'umbrella' || a.runner || (a.chair && a.chair.free < 0.6)) return;
-    if (w === 'wave') { a.once = true; this.overlay(a, c.wave, Mask.RightArm); } else if (w === 'cheer' && this.rnd() < 0.6) { a.once = true; this.overlay(a, c.laugh, Mask.Upper); }
+    if (w === 'wave') { if (a.over?.name === 'drink') return; a.once = true; this.overlay(a, c.wave, Mask.RightArm); } else if (w === 'cheer' && this.rnd() < 0.6) { a.once = true; this.overlay(a, c.laugh, Mask.Upper); }
   }
 
   /** Conversations: one speaks, the others listen, now and then somebody laughs. */

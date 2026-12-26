@@ -36,7 +36,7 @@ export interface NearPerson { id: number; distance: number; x: number; z: number
 export { busy };
 
 /** Makes a model of the props that can be moved, and takes it back. */
-export interface ThingMaker { thing(type: string, colour?: number): THREE.Object3D; release(o: THREE.Object3D): void }
+export interface ThingMaker { thing(type: string, colour?: number): THREE.Object3D; release(o: THREE.Object3D): void; /** What lies about on the lawns: x, z and how far it reaches. */ about?(): readonly (readonly [number, number, number])[] }
 
 /** The people of campus: passers-by who live on their own, and actors who do as the game asks. */
 export class CrowdSystem implements GameSystem, Stage {
@@ -53,7 +53,7 @@ export class CrowdSystem implements GameSystem, Stage {
     this.poses = new Poses(renderer, lib.anim, MAX); const s = (this.sim = new Sim(lib.anim, MAX, { visible: (x, y, z, r) => this.inView(x, y, z, r), dress: (a, x, z, as, gender) => this.dressUp(a, x, z, null, as, gender), vanish: (a) => this.release(a) })); s.agents.forEach((a, i) => { a.row = i; }); s.world = ctx.world; s.treads = lib.treads; s.climbs = new Climbs(lib.anim, lib.ground, ctx.world); [s.climbs.most, s.climbs.reach] = T.stairs; this.things = s.things = new Things(this.poses, () => this.ctx.world); s.wheels = new Wheels(s); s.wheels.fit = (a, c) => { this.poses.fit(c, a.gender, a.scale); }; const plans = new Outlines(map); s.indoors = (x, z) => plans.inside(x, z, 0.8);
     this.host = { sim: s, anim: lib.anim, route: (x0, z0, x1, z1) => this.route(x0, z0, x1, z1), handOf: (a, side, out) => { this.now(a); return this.poses.hand(a.row, a.gender, side, out); }, headOf: (a, out) => { this.now(a); return this.poses.eyes(a.row, a.gender, out); }, letGo: (p) => this.letGo(p) };
     if (nav) { const g = (s.graph = new WalkGraph(nav, life.quiet, life.doors, life.links)); g.floors(life.floors); g.level(life.wheels); g.stairs(life.stairs); g.prune(); this.town = new Town(s, g, life, ctx, { hidden: (x, y, z) => this.hidden(x, y, z), inView: (x, y, z, r) => this.inView(x, y, z, r), release: (a) => this.release(a) }, this.v); const t = this.town; if (life.tour.length > 1) this.tour = new Tour({ sim: s, world: () => this.ctx.world, route: (x0, z0, x1, z1) => this.route(x0, z0, x1, z1), may: (x, z) => t.may(x, z), guide: (x, z, heading) => this.guide(x, z, heading), release: (a) => this.release(a) }, life.tour);
-      const D: DoingsHost = { sim: s, anim: lib.anim, scene: ctx.scene, world: () => this.ctx.world, may: (x, z, open) => t.may(x, z, open || t.fresh), release: (a) => this.release(a), load: async (f) => lib.anim.add(await AnimSet.late(assets, `characters/doings/${f}.bin.gz`)), need: (as, n) => this.need(as, n), thing: (type, colour) => { try { return this.props?.thing(type, colour) ?? null; } catch { return null; } }, drop: (o) => this.props?.release(o), press: (l) => this.things.lay(l), sound: (how, at, power) => ctx.events.emit('ball:hit', { how, position: at, power: Math.min(1, power) }) }, d = (this.doings = new Doings(D, pastimes(D))); ctx.events.on('ui:mode', (e) => { d.covered = e.mode !== 'play' && e.mode !== 'photo'; }); }
+      const D: DoingsHost = { sim: s, anim: lib.anim, scene: ctx.scene, world: () => this.ctx.world, may: (x, z, open) => t.may(x, z, open || t.fresh), release: (a) => this.release(a), load: async (f) => lib.anim.add(await AnimSet.late(assets, `characters/doings/${f}.bin.gz`)), need: (as, n) => this.need(as, n), thing: (type, colour) => { try { return this.props?.thing(type, colour) ?? null; } catch { return null; } }, drop: (o) => this.props?.release(o), press: (l) => this.things.lay(l), sound: (how, at, power) => ctx.events.emit('ball:hit', { how, position: at, power: Math.min(1, power) }), hand: (a, out) => { this.now(a); return this.poses.hand(a.row, a.gender, 'right', out); } }, d = (this.doings = new Doings(D, pastimes(D))); ctx.events.on('ui:mode', (e) => { d.covered = e.mode !== 'play' && e.mode !== 'photo'; }); }
     const has = await kept(assets), here = (p: PersonInfo): boolean => has(`characters/p/${p.id}.far.bin.gz`), cast = this.castOrder(lib.people, here).slice(0, T.cast);
     this.wardrobe = new Wardrobe(ctx, lib, s, this.poses, T, cast); this.wardrobe.things = this.things; await this.wardrobe.open(0, navigator.onLine === false ? cast.filter(here).length || 1 : undefined); this.arrived();
     ctx.events.on('player:teleport', () => { this.town?.renew(); }); ctx.events.on('env:changed', () => { this.season = -1; }); this.ready = true;
@@ -103,7 +103,7 @@ export class CrowdSystem implements GameSystem, Stage {
   /** So many people dressed for something should be among those who are loaded. */
   private need(_as: Wear, _n: number): void { /* see wardrobe.ts */ }
   /** The things of the campus: whoever does something out of doors puts down what belongs to it. */
-  connect(p: ThingMaker): void { this.props = p; }
+  connect(p: ThingMaker): void { this.props = p; for (const [x, z, r] of p.about?.() ?? []) this.sim?.keepFree(x, z, r); }
   private release(a: Agent): void { if (a.part) return; if (a.dressed) { this.members[a.who].count--; a.dressed = false; } this.sim.remove(a); this.heldFor.delete(a.row); }
 
   // ---- how many, and where --------------------------------------------------------------------------------------------------------------------
