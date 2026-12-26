@@ -19,8 +19,8 @@ const visit = async (name, keep) => {
   }
   const film = await page.evaluate(() => { const e = document.querySelector('.start .film'); return !!e && !e.hidden; }), online = name !== 'no connection'; if (film !== online) fail.push(`${name}: the film is ${film ? '' : 'not '}offered`);
   if (name === 'second visit') try {
-    await page.reload({ waitUntil: 'commit' }); await page.click('.start .film', { timeout: 30000 }); await page.waitForURL('**/year/2k/', { timeout: 15000 }); const title = await page.title(), worker = await page.evaluate(() => !!navigator.serviceWorker?.controller); if (!/^A Year in One Day/.test(title)) fail.push(`the film: “${title}”`);
-    await page.locator('a[href="../../"]:visible').first().click({ timeout: 15000 }); await page.waitForSelector('.em-ui[data-screen=start] .start .go', { timeout: 30000 }); console.log(`  the film and back: “${title}”${worker ? ', past the worker' : ''}, then ${page.url().replace(base, '')}`);
+    await page.reload({ waitUntil: 'commit' }); await page.click('.start .film', { timeout: 30000 }); await page.waitForURL('**/year/', { timeout: 15000 }); const title = await page.title(), worker = await page.evaluate(() => !!navigator.serviceWorker?.controller); if (!/^A Year in One Day/.test(title)) fail.push(`the film: “${title}”`);
+    await page.locator('a[href="../"]:visible').first().click({ timeout: 15000 }); await page.waitForSelector('.em-ui[data-screen=start] .start .go', { timeout: 30000 }); console.log(`  the film and back: “${title}”${worker ? ', past the worker' : ''}, then ${page.url().replace(base, '')}`);
   } catch (e) { fail.push(`the film and back: ${String(e).split('\n')[0]}`); }
   await page.close();
 };
