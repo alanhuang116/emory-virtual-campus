@@ -111,6 +111,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 ## Invented
 
 * All people, their names and what they say about themselves. No real person is shown.
+* What people do together out of doors: who plays, dances, practises or stands at a table, where exactly and at what hour. That such things happen on the Quad, on the fields and before the Student Center is known (sources in `docs/GAMEPLAY.md`, section 5); there is no timetable behind it.
 * The two shuttle lines. They drive real streets and stop at bus stops of the map, but they are not the lines or the timetable of Emory's shuttle.
 * The weather you choose, and how full the campus is. The rhythm of the day follows class hours in general, not a timetable.
 

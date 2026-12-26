@@ -68,9 +68,10 @@ def curl(J, s, first, second, thumb):
     return {'Index1': rot(k, first), 'Index2': rot(k, second), 'Mid1': rot(k, first + 0.08), 'Mid2': rot(k, second + 0.06), 'Thumb1': rot(t, thumb), 'Thumb2': rot(t, thumb * 0.8)}
 
 
-def load_cmu(name, J, hinge, cut=None, room=None, fps=30, fingers=(0.22, 0.34, 0.12)):
+def load_cmu(name, J, hinge, cut=None, room=None, fps=30, fingers=(0.22, 0.34, 0.12), fit=False):
     """Model-space turns D (f, bones, 3, 3) and pelvis positions (f, 3) for our skeleton with the rest joints J; `hinge`: the axes of elbows and knees (poses.hinges), `cut`: first and last frame (30 Hz).
-    `room`: the place (x, z, metres) and the heading (degrees) in the room that become the origin; without it the middle of the way and the mean heading.  Two who were recorded together find each other by it."""
+    `room`: the place (x, z, metres) and the heading (degrees) in the room that become the origin; without it the middle of the way and the mean heading.  Two who were recorded together find each other by it.
+    `fit`: the floor grows with the legs, so that whoever has hands and feet on the ground keeps them where they were."""
     R, P, hz = world(name); n = int((len(P['Hips']) - 2) * fps / hz) + 1; at = 1 + np.round(np.arange(n) * hz / fps).astype(int); D = np.zeros((n, len(BONES), 3, 3)); sigma = hz / fps / 2.2
     now = {b: calm(r[1:], sigma)[at - 1] for b, r in R.items()}; rest = {b: r[0] for b, r in R.items()}; place = lambda b: P[b][at]; j = lambda b: J[BI[b]]
     D[:, BI['Pelvis']] = now['Hips'] @ rest['Hips'].T
@@ -88,10 +89,18 @@ def load_cmu(name, J, hinge, cut=None, room=None, fps=30, fingers=(0.22, 0.34, 0
         t = 2 * np.arctan2(np.stack([rel[:, 2, 1] - rel[:, 1, 2], rel[:, 0, 2] - rel[:, 2, 0], rel[:, 1, 0] - rel[:, 0, 1]], 1) @ w, 1 + np.trace(rel, axis1=1, axis2=2)); t = np.where(t < -2.6, t + 2 * np.pi, t) if np.median(t) > 0 else np.where(t > 2.6, t - 2 * np.pi, t); t = np.clip(t, -1.9, 2.2); K = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]]); q = t * 0.6; D[:, i] = D[:, i] @ (np.eye(3) + np.sin(q)[:, None, None] * K + (1 - np.cos(q))[:, None, None] * K @ K); D[:, BI[f'{S} Hand']] = D[:, i] @ bound(np.swapaxes(D[:, i], 1, 2) @ H, 1.1)
         for b, r in curl(J, S, *fingers).items(): up = PARENT[BI[f'{S} {b}']]; D[:, BI[f'{S} {b}']] = D[:, up] @ r
         D[:, BI[f'{S} Foot']] = now[side + 'Foot'] @ rest[side + 'Foot'].T; D[:, BI[f'{S} Toe']] = now[side + 'ToeBase'] @ rest[side + 'ToeBase'].T
-    hips = lambda i: 0.5 * (P['LeftUpLeg'][i] + P['RightUpLeg'][i]); long = lambda i: P['LeftUpLeg'][0, 1] - P['LeftFoot'][0, 1]; k = (J[BI['L Thigh']][1] - J[BI['L Foot']][1]) / long(0); h = hips(at); root = np.stack([h[:, 0], h[:, 1] * k, h[:, 2]], 1)
+    hips = lambda i: 0.5 * (P['LeftUpLeg'][i] + P['RightUpLeg'][i]); long = lambda i: P['LeftUpLeg'][0, 1] - P['LeftFoot'][0, 1]; k = (J[BI['L Thigh']][1] - J[BI['L Foot']][1]) / long(0); h = hips(at); wide = k if fit else 1; root = np.stack([h[:, 0] * wide, h[:, 1] * k, h[:, 2] * wide], 1)
     lo, hi = cut or (0, n - 1); D, root = D[lo:hi + 1], root[lo:hi + 1]
     if room is None: f = D[:, BI['Pelvis'], :, 2].mean(0); room = [round(float(0.5 * (root[:, 0].min() + root[:, 0].max())), 3), round(float(0.5 * (root[:, 2].min() + root[:, 2].max())), 3), round(float(np.degrees(np.arctan2(f[0], f[2]))), 1)]
     a = -np.radians(room[2]); Y = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]]); return Y @ D, (root - [room[0], 0, room[1]]) @ Y.T, room
+
+
+def on_hands(name, J, room, fps=30, cut=None):
+    """What feet and hands of somebody recorded do on the ground, as together.lean() wants it, for a clip loaded with `fit`: places of ankles and wrists, how surely they stand there, how far the arms are stretched."""
+    R, P, hz = world(name); n = int((len(P['Hips']) - 2) * fps / hz) + 1; at = 1 + np.round(np.arange(n) * hz / fps).astype(int); k = (J[BI['L Thigh']][1] - J[BI['L Foot']][1]) / (P['LeftUpLeg'][0, 1] - P['LeftFoot'][0, 1]); a = -np.radians(room[2]); Y = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]]); lo, hi = cut or (0, n - 1); feet, hands, stretch = {}, {}, {}; on = lambda h, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((b - h) / (b - a), 0, 1)); here = lambda p: (p * k - [room[0], 0, room[1]]) @ Y.T
+    for S, side in (('L', 'Left'), ('R', 'Right')):
+        arm, elbow, wrist, foot, toe = [P[side + b][at][lo:hi + 1] for b in ('Arm', 'ForeArm', 'Hand', 'Foot', 'ToeBase')]; hands[S] = (here(wrist), on(wrist[:, 1] * k, 0.13, 0.24)); feet[S] = (here(foot), on(np.minimum(foot[:, 1] - 0.04, toe[:, 1]) * k, 0.07, 0.17), on(foot[:, 1] * k, 0.055, 0.085)); stretch[S] = np.linalg.norm(wrist - arm, axis=1) / (np.linalg.norm(elbow - arm, axis=1) + np.linalg.norm(wrist - elbow, axis=1))
+    return feet, hands, stretch
 
 
 if __name__ == '__main__':

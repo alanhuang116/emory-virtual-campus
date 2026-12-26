@@ -64,6 +64,7 @@ export interface Clip {
   speed: number; right: number; /** Share of the cycle each foot stays on the ground. */ down?: number;
   /** Pelvis offset along the facing direction at the first and last frame. */
   travel: [number, number];
+  /** Of somebody who was recorded together with others or a ball: where their axes lay (x, z, degrees). */ room?: [number, number, number]; /** Where they go in it: x, z, heading ten times a second. */ path?: number[]; /** The foot meets a ball: second, x, z, direction, speed (m/s). */ kick?: number[]; /** Where the ball of two of them is, for each frame: place, long axis, and whose it is (0 … 1). */ track?: number[];
 }
 export const BONE_COUNT = 38;
 
@@ -73,18 +74,24 @@ export class AnimSet {
   /** frames × (38 quaternions + pelvis position), as stored; whoever wants to see it as a texture has to make one. */
   frames: Int16Array; frameCount: number; readonly channels: number; readonly qScale: number; readonly pScale: number;
 
-  constructor(buf: ArrayBuffer) {
+  /** `gently`: the movements themselves are unpacked by `late`. */
+  constructor(buf: ArrayBuffer, gently = false) {
     const n = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { bones: string[]; parent: number[]; joints: Record<Gender, number[][]>; quant: number; pos: number; frames: number; channels: number; step: number[]; blink: number; clips: (Partial<Clip> & { name: string; g: Gender; kind: Clip['kind']; start: number; frames: number; fps: number })[] };
     this.bones = h.bones; this.parent = Int8Array.from(h.parent); this.joints = { m: Float32Array.from(h.joints.m.flat()), f: Float32Array.from(h.joints.f.flat()) }; this.blink = h.blink;
     this.frameCount = h.frames; this.channels = h.channels; this.qScale = 1 / h.quant; this.pScale = 1 / h.pos;
-    const F = h.frames, C = h.channels, use = h.step.flatMap((s, k) => (s ? [k] : [])), N = use.length, lo = new Uint8Array(buf, 4 + n, F * N), hi = new Uint8Array(buf, 4 + n + F * N, F * N), out = new Int16Array(F * C), Q = h.quant * h.quant;
-    use.forEach((k, j) => {   // channel by channel, inside each clip: the change of the change from frame to frame, zigzag
-      const st = h.step[k]; for (const c of h.clips) { let v = 0, s = 0; for (let i = 0, o = j * F + c.start, p = c.start * C + k; i < c.frames; i++, o++, p += C) { const z = lo[o] | (hi[o] << 8), e = (z >>> 1) ^ -(z & 1); if (i) { s += e; v += s; } else v = e; out[p] = v * st; } }
-    });
-    for (let f = 0; f < F; f++) for (let o = f * C, e = o + BONE_COUNT * 4; o < e; o += 4) out[o + 3] = Math.sqrt(Math.max(0, Q - out[o] * out[o] - out[o + 1] * out[o + 1] - out[o + 2] * out[o + 2]));   // w is positive and follows from the others
-    this.frames = out;
+    this.frames = new Int16Array(h.frames * h.channels); this.work = this.unpack(h, buf, 4 + n); if (!gently) while (!this.work.next().done);
     this.clips = h.clips.map((c) => ({ speed: 0, right: 0.5, travel: [0, 0], ...c, duration: (c.frames - 1) / c.fps } as Clip)); for (const c of this.clips) this.byName.set(c.g + c.name, c);
   }
+  private work: Generator<void>;
+  private *unpack(h: { frames: number; channels: number; step: number[]; quant: number; clips: { start: number; frames: number }[] }, buf: ArrayBuffer, at: number): Generator<void> {
+    const F = h.frames, C = h.channels, use = h.step.flatMap((s, k) => (s ? [k] : [])), N = use.length, lo = new Uint8Array(buf, at, F * N), hi = new Uint8Array(buf, at + F * N, F * N), out = this.frames, Q = h.quant * h.quant;
+    for (let j = 0; j < N; j++) {   // channel by channel, inside each clip: the change of the change from frame to frame, zigzag
+      const k = use[j], st = h.step[k]; for (const c of h.clips) { let v = 0, s = 0; for (let i = 0, o = j * F + c.start, p = c.start * C + k; i < c.frames; i++, o++, p += C) { const z = lo[o] | (hi[o] << 8), e = (z >>> 1) ^ -(z & 1); if (i) { s += e; v += s; } else v = e; out[p] = v * st; } } yield;
+    }
+    for (let f = 0; f < F; f++) { for (let o = f * C, e = o + BONE_COUNT * 4; o < e; o += 4) out[o + 3] = Math.sqrt(Math.max(0, Q - out[o] * out[o] - out[o + 1] * out[o + 1] - out[o + 2] * out[o + 2])); if ((f & 255) === 255) yield; }   // w is positive and follows from the others
+  }
+  /** A file for later: unpacked a little at a time, so that no picture has to wait for it. */
+  static async late(assets: AssetLoader, f: string): Promise<AnimSet> { const a = new AnimSet(await assets.bytes(f), true); for (;;) { const t = performance.now(); let r = a.work.next(); while (!r.done && performance.now() - t < 2) r = a.work.next(); if (r.done) return a; await new Promise((ok) => setTimeout(ok, 15)); } }
   /** Movements that came later, from a file of the same kind: from now on they are here as well. */
   add(o: AnimSet): void {
     if (o.channels !== this.channels || o.pScale !== this.pScale) throw new Error('movements of another kind'); const f = new Int16Array(this.frames.length + o.frames.length); f.set(this.frames); f.set(o.frames, this.frames.length); for (const c of o.clips) { const d = { ...c, start: c.start + this.frameCount }; this.clips.push(d); this.byName.set(d.g + d.name, d); } this.frames = f; this.frameCount += o.frameCount;
