@@ -26,8 +26,8 @@ const TIER: Record<QualityTier, Tier> = {
   mini: { rich: false, lod: [0, 4.5, 14], full: 0, late: 2, wheels: 0, stairs: [1, 9], cast: 18, near: 4, first: [5, 0] }, low: { rich: false, lod: [0, 7, 20], full: 0, late: 1.5, wheels: 1, stairs: [2, 14], cast: 40, near: 6, first: [10, 0] }, medium: { rich: true, lod: [4.4, 13, 36], full: 3, late: 1, wheels: 1, stairs: [2, 18], cast: 64, near: 6, first: [17, 4] },
   high: { rich: true, lod: [8, 24, 62], full: 8, late: 1, wheels: 2, stairs: [4, 26], cast: 72, near: 8, first: [17, 4] }, ultra: { rich: true, lod: [13, 36, 95], full: 8, late: 1, wheels: 2, stairs: [6, 34], cast: 72, near: 8, first: [18, 5] },
 };
-/** Rows: the largest crowd plus people with a part. */
-const MAX = 352;
+/** Rows: the largest crowd, and those who come on top of it: people with a part, a tour, and all who play, dance or learn together (BESIDES). */
+const MAX = 620, BESIDES = 166;
 /** So many bodies may wear one face, as long as they are far apart. */
 const TWINS = 9;
 /** Metres within which nobody is met twice, whatever they wear; and the same for whoever takes part in something, if nobody else is there. Which share of the people who are loaded can play or practise something, on a day for it. */
@@ -158,7 +158,7 @@ export class CrowdSystem implements GameSystem, Stage {
   private populate(dt: number): void {
     const { camera, player, world } = this.ctx, cp = camera.position, far = cp.distanceTo(player.position) > 25, town = this.town; if (!town) return;
     if (far) { camera.getWorldDirection(this.d); const h = cp.y - world.groundHeight(cp.x, cp.z), k = Math.min(110, 8 + Math.max(0, h) * 1.6) / (Math.hypot(this.d.x, this.d.z) || 1); this.v.set(cp.x + this.d.x * k, 0, cp.z + this.d.z * k); this.eye.copy(cp); } else { this.v.copy(player.position).setY(0); this.eye.copy(player.position); this.eye.y += 1.65; }   // a camera away from the player: people belong where it looks
-    if (this.v.distanceTo(this.centre) > 60) town.renew(); this.centre.copy(this.v); const now = (this.wait -= dt) < 0 || town.fresh; if (now) { this.wait = 0.1; this.change(); this.target = Math.round(Math.min(this.crowdSize(), (this.clock < this.sudden + 12 ? this.members.length : this.able) * TWINS + this.parts.size, MAX - 24)); } this.tour?.update(dt, this.ctx.env, this.v.x, this.v.z, this.target < 24 ? 0 : Math.max(4, Math.min(10, Math.round(this.target * 0.08))), town.fresh); this.doings?.update(dt, this.ctx.env, this.v.x, this.v.z, Math.floor(this.target * 0.3), town.fresh); town.update(dt, this.eye, this.v.x, this.v.z, this.target); if (now) this.mingle();
+    if (this.v.distanceTo(this.centre) > 60) town.renew(); this.centre.copy(this.v); const now = (this.wait -= dt) < 0 || town.fresh; if (now) { this.wait = 0.1; this.change(); this.target = Math.round(Math.min(this.crowdSize(), (this.clock < this.sudden + 12 ? this.members.length : this.able) * TWINS, MAX - BESIDES)); } this.tour?.update(dt, this.ctx.env, this.v.x, this.v.z, this.target < 24 ? 0 : Math.max(4, Math.min(10, Math.round(this.target * 0.08))), town.fresh); this.doings?.update(dt, this.ctx.env, this.v.x, this.v.z, Math.floor(this.target * 0.3), town.fresh); town.update(dt, this.eye, this.v.x, this.v.z, this.target); if (now) this.mingle();
   }
   /** People wander, so two copies of one person can come within sight of each other: the one nobody is looking at (or who is far away) becomes somebody else. New faces are handed out the same way. */
   private mingle(): void {
@@ -219,6 +219,8 @@ export class CrowdSystem implements GameSystem, Stage {
   // ---- for the game ---------------------------------------------------------------------------------------------------------------------------
   /** Places to sit. Heading in degrees, like everywhere: 0 looks north. */
   addSeats(l: readonly Seat[]): void { this.sim?.addSeats(l); this.town?.addSeats(l); }
+  /** Some of the ways were shut: who goes where is thought over again. */
+  settle(): void { this.sim?.graph?.prune(); this.town?.weigh(); }
   /** A round place where somebody plays: nobody settles down there, and those who stand or sit there leave. r = 0 gives it back. */
   keepFree(x: number, z: number, r: number): void { this.sim?.keepFree(x, z, r); }
   seatTaken(s: Seat): boolean { return !!this.sim && this.sim.seatTaken(s, false); }
