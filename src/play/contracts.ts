@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { Shoe } from '../player/astride.ts';
 import type { Text } from '../ui/host.ts';
 
 /**
@@ -111,7 +112,7 @@ export interface AvatarMoves {
    * plane to the centre of a pedal. `now.crank` is the rotation.x of the cranks object: 0 = right pedal straight ahead, growing while riding forward. Call before `update`
    * in the same frame, with PlayerState.mode 'ride' (a foot goes down below 0.4 m/s). null: off the bicycle.
    */
-  ride(b: { seat: THREE.Vector3; bars: [THREE.Vector3, THREE.Vector3]; crank: THREE.Vector3; crankLength: number; stance: number } | null, now?: { crank: number; lean: number; steer: number; coasting: boolean }): void;
+  ride(b: { seat: THREE.Vector3; bars: [THREE.Vector3, THREE.Vector3]; crank: THREE.Vector3; crankLength: number; stance: number } | null, now?: { crank: number; lean: number; steer: number; coasting: boolean; /** Left and right shoe on the ground beside it (src/player/astride.ts). */ feet?: readonly [Shoe, Shoe] }): void;
   /** World transform of a hand, for a disc or a phone; same frame as `Actor.hand`. */
   hand(side: 'left' | 'right', out: THREE.Matrix4): THREE.Matrix4;
 }

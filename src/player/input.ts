@@ -13,7 +13,7 @@ const LEGS = /^(Key[WASD]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/, WAYS =
 
 export class Input {
   /** Strafe and forward, −1…1. */
-  moveX = 0; moveY = 0; /** Shift, W tapped twice and kept down, the right trigger, the stick pressed or a thumb beyond its ring: go fast, on foot and on the bicycle. */ sprint = false; /** C: he strolls. */ walk = false; /** What the legs are asked for: 0…1 of a walk, and beyond that 0…1 of a run. The first seven tenths of a stick are the walk, its rim is the run; a key is a whole walk. */ pace = 0; run = 0; /** E is down: hold to aim a throw. */ useHeld = false; /** 0…1, the left trigger or S. */ brake = 0; /** The right mouse button or the right stick pressed: look closer. */ near = false;
+  moveX = 0; moveY = 0; /** Shift, W tapped twice and kept down, the right trigger, the stick pressed or a thumb beyond its ring: run. On the bicycle it does nothing, whoever pedals there goes fast. */ sprint = false; /** C: he strolls. */ walk = false; /** What the legs are asked for: 0…1 of a walk, and beyond that 0…1 of a run. The first seven tenths of a stick are the walk, its rim is the run; a key is a whole walk. */ pace = 0; run = 0; /** E is down: hold to aim a throw. */ useHeld = false; /** 0…1, the left trigger or S. */ brake = 0; /** The right mouse button or the right stick pressed: look closer. */ near = false;
   /** Radians turned since the last read; wheel clicks since the last read. */
   lookX = 0; lookY = 0; zoom = 0;
   sensitivity = 1; invertY = false; enabled = false; locked = false; jumpHeld = false;

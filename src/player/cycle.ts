@@ -8,13 +8,14 @@ const TYRE: Record<SurfaceType, [number, number, number, number]> = {
   asphalt: [0.006, 0.8, 1, 0], concrete: [0.006, 0.78, 1, 0], track: [0.01, 0.75, 1, 0], metal: [0.007, 0.5, 1, 0], wood: [0.009, 0.6, 0.96, 0.001], brick: [0.009, 0.72, 0.96, 0.0015], stone: [0.01, 0.7, 0.94, 0.002],
   turf: [0.022, 0.6, 0.9, 0.002], gravel: [0.024, 0.5, 0.82, 0.004], dirt: [0.03, 0.52, 0.8, 0.008], grass: [0.042, 0.52, 0.75, 0.009], mulch: [0.07, 0.42, 0.56, 0.013], water: [0.2, 0.3, 0.4, 0],
 };
-export const CRUISE = 4, FAST = 8.5;
+/** Metres per second on a flat road, whoever just pedals on; and what he slows down to while the bars are turned all the way. */
+export const FAST = 8.5, ROUND = 4.4;
 /** Unevenness finer than the height map knows, −1…1: tufts and hollows between 35 cm and a metre. The same place is always the same, so the rear wheel follows the front one. */
 const hash = (i: number, j: number): number => { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2147483648 - 1; };
 const wave = (x: number, z: number): number => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b; };
 const tufts = (x: number, z: number): number => 0.62 * wave(x * 1.15, z * 1.15) + 0.38 * wave(x * 2.9 + 7.3, z * 2.9);
-/** Tightest circle at walking pace: 1.3 m. */
-const TIGHT = 0.77, BRAKE = 5.5;
+/** Tightest circle at walking pace: 1.3 m; and with his feet on the ground beside it, the bars turned as far as they go. */
+const TIGHT = 0.77, WALKED = 1.3, BRAKE = 5.5;
 /** A step up to this height is rolled over; more within 80 cm is a stair, a bank or a wall, and he stops before it. */
 const KERB = 0.21, STAIR = 0.28;
 /** What a wheel gets up on, the front one and the rear one when the front is up already; a drop he does not let a wheel down slowly, and one he never rides over. Only a hop takes him over an edge. */
@@ -25,7 +26,7 @@ const BIN = 0.4, FAR = 40, DOWN = new THREE.Vector3(0, -1, 0);
 
 /** What the rider wants in this tick. */
 export interface Ride {
-  /** −1…1, right positive. */ steer: number; /** 0…1 */ pedal: number; hard: boolean;
+  /** −1…1, right positive. */ steer: number; /** 0…1 */ pedal: number;
   /** 0…1; held at a standstill he pushes himself back. */ brake: number;
   /** Metres per second he will not exceed, for people ahead. */ limit: number; /** Curvature added to go round somebody. */ round: number;
   /** Metres per second at which he walks it along, astride; back is negative, 0: he rides. */ shove: number;
@@ -48,8 +49,8 @@ class Track {
 }
 
 /** Place and attitude of the frame: the point between the wheels on the ground, radians, right and nose-up positive; metres rolled. */
-export interface Attitude { x: number; y: number; z: number; yaw: number; pitch: number; lean: number; steer: number; gone: number }
-export const attitude = (): Attitude => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lean: 0, steer: 0, gone: 0 });
+export interface Attitude { x: number; y: number; z: number; yaw: number; pitch: number; lean: number; steer: number; gone: number; /** Metres the front wheel has rolled, which goes the longer way round. */ front: number }
+export const attitude = (): Attitude => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lean: 0, steer: 0, gone: 0, front: 0 });
 
 /**
  * A bicycle with its rider. It turns because it leans: the bend asked for builds up like a lean does, the faster the slower, and is never tighter than grip allows.
@@ -57,7 +58,7 @@ export const attitude = (): Attitude => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, l
  * before stairs, banks and walls it stops by itself.
  */
 export class Cycle {
-  /** Contact of the rear wheel. */ rx = 0; rz = 0; yaw = 0; /** Metres per second along the frame. */ v = 0; /** 1/m, right positive. */ bend = 0; lean = 0; steer = 0; yF = 0; yR = 0; /** Metres rolled. */ gone = 0;
+  /** Contact of the rear wheel. */ rx = 0; rz = 0; yaw = 0; /** Metres per second along the frame. */ v = 0; /** 1/m, right positive. */ bend = 0; lean = 0; steer = 0; yF = 0; yR = 0; /** Metres rolled, the rear wheel and the front one. */ gone = 0; front0 = 1000; /** He does not ride it, he walks it, a foot on the ground on either side. */ afoot = false; private held = false; /** How much he has been steering lately, 0 … 1: setting it straight costs him no speed, a bend does. */ private round = 0;
   onF = true; onR = true; pedalling = false; /** 0…1 now. */ braking = 0; /** Free way ahead, metres. */ block = 99; surface: SurfaceType = 'asphalt'; bounds: [number, number, number, number] = [-600, -940, 800, 460]; private edge = { x: 0, z: 0 };
   /** People near by: x, z, vx, vz each, and how many. */ folk = new Float32Array(0); folks = 0; /** Moves a point out of moving cars. */ push: ((p: THREE.Vector3, radius: number) => boolean) | null = null; onBump: (strength: number) => void = () => undefined; onEdge: () => void = () => undefined;
   private bendV = 0; private turn = 0; private vF = 0; private vR = 0; private gF = 0; private gR = 0; private back = 0; private down = 0; private hopT = -1; /** From the hop until both wheels are down again: the one way over an edge. */ private leapt = false; private n = 0; private t = 0; private grace = 0; /** How fast one gets on here, and how it shakes: both change within a metre or two, not at the edge of the lawn. */ private ease = 1; private rough = 0; /** The rider wants no shaking. */ calm = false;
@@ -68,7 +69,7 @@ export class Cycle {
 
   /** Put it down with its middle at x, z. `free`: metres it may roll before racks and walls count. */
   place(x: number, z: number, yaw: number, from: number, free = 0, lean = LEAN): void {
-    const s = Math.sin(yaw), c = -Math.cos(yaw), h = this.base / 2; this.rx = x - s * h; this.rz = z - c * h; this.yaw = yaw; this.v = this.bend = this.bendV = this.turn = this.vF = this.vR = this.back = this.braking = 0; this.hopT = -1; this.leapt = false; this.onF = this.onR = true; this.gone = 1000; this.grace = free;
+    const s = Math.sin(yaw), c = -Math.cos(yaw), h = this.base / 2; this.rx = x - s * h; this.rz = z - c * h; this.yaw = yaw; this.v = this.bend = this.bendV = this.turn = this.vF = this.vR = this.back = this.braking = 0; this.hopT = -1; this.leapt = this.afoot = this.held = false; this.round = 0; this.onF = this.onR = true; this.gone = this.front0 = 1000; this.grace = free;
     this.front.clear(); this.rear.clear(); this.bins.fill(-1); this.floor(x + s * h, z + c * h, from + 0.45); this.yF = this.gF = this.hit.y; this.floor(this.rx, this.rz, from + 0.45); this.yR = this.gR = this.hit.y;
     this.down = 1; this.ease = TYRE[this.world.surfaceAt(this.rx, this.rz)][2]; this.rough = 0; this.lean = lean; this.steer = 0; this.fill(this.now); this.fill(this.was); this.block = 99; this.feel.fill(99); this.kind.fill(0); this.side = 0;
   }
@@ -84,24 +85,24 @@ export class Cycle {
     const { base: L, radius: r } = this, dt = TICK; Object.assign(this.was, this.now); this.n++; this.t += dt; const sx = Math.sin(this.yaw), sz = -Math.cos(this.yaw), fx = this.rx + sx * L, fz = this.rz + sz * L; this.sense(fx, fz, sx, sz);
     const pitch = Math.atan2(this.yF - this.yR, L), air = this.air, env = this.env; this.surface = this.world.surfaceAt(this.rx, this.rz); const [drag, dry, pace, tuft] = TYRE[this.surface], near = Math.min(1, (0.6 + Math.abs(this.v)) * dt); this.ease += (pace - this.ease) * near; this.rough += ((this.calm || air ? 0 : tuft) - this.rough) * near; const grip = dry * (1 - 0.35 * env.wetness) * (1 - 0.55 * env.snowCover), firm = (this.firm = Math.min(BRAKE, grip * G * 0.8));
     // ---- along: legs, hill, air, tyres, brakes ----
-    let v = this.v; this.pedalling = w.pedal > 0.05 && w.brake < 0.05 && this.block > 0.55 && !air; const top = (w.hard ? FAST : CRUISE) * this.ease * Math.min(1, w.pedal), rel = v - (env.wind.x * sx + env.wind.z * sz);
-    if (w.shove && !air) { v += clamp(w.shove - v, -3 * dt, 3 * dt); this.braking = this.back = 0; this.pedalling = false; } else if (!air) {
+    let v = this.v; this.pedalling = w.pedal > 0.05 && w.brake < 0.05 && this.block > 0.55 && !air; this.round += (Math.abs(this.turn) - this.round) * Math.min(1, dt / 0.25); const top = Math.min(FAST * Math.min(1, w.pedal), FAST - (FAST - ROUND) * smooth(0.3, 0.9, this.round)) * this.ease, rel = v - (env.wind.x * sx + env.wind.z * sz);
+    if (w.shove) this.held = true; if (this.held && !air) { v += clamp(w.shove - v, -3 * dt, 3 * dt); this.braking = this.back = 0; this.pedalling = false; this.held = !!w.shove || (v !== 0 && w.pedal <= 0.05 && w.brake < 0.5); } /* whoever walks it also stops it, on a hill too */ else if (!air) {
       let a = -G * Math.sin(pitch) - AIR * rel * Math.abs(rel), b = w.brake * (v > 0 ? 1 : 0); if (v > 0.2) { // he minds the stairs, the people and his own speed
-        const need = (v * v) / (2 * Math.max(0.06, this.block - 0.3)); this.care = need > (this.care ? 0.4 : this.side ? 3.6 : 2.2) || this.block < 0.32; if (this.care) b = Math.max(b, (need + Math.max(0, -G * Math.sin(pitch))) / firm); if (v > w.limit) b = Math.max(b, clamp((v - w.limit) * 0.9, 0, 0.8)); const keep = (w.hard ? 12.5 : 9.5) * this.ease; if (v > keep && w.pedal > 0) b = Math.max(b, (v - keep) * 0.4);
+        const need = (v * v) / (2 * Math.max(0.06, this.block - 0.3)); this.care = need > (this.care ? 0.4 : this.side ? 3.6 : 2.2) || this.block < 0.32; if (this.care) b = Math.max(b, (need + Math.max(0, -G * Math.sin(pitch))) / firm); if (v > w.limit) b = Math.max(b, clamp((v - w.limit) * 0.9, 0, 0.8)); const keep = 12.5 * this.ease; if (v > keep && w.pedal > 0) b = Math.max(b, (v - keep) * 0.4); if (w.pedal > 0.05 && this.round > 0.3) b = Math.max(b, clamp((v - top - 0.3) * 0.3, 0, 0.5)); /* into a bend he takes some speed off, and rides on behind it */
       }
       const over = this.yR - this.yF > 0.42 && v >= 0; if (over) { b = 0; v = Math.max(v, 1.2); } // the front wheel is down over an edge: now the rear one has to follow
-      if (b > 0.05) this.pedalling = false; const watt = (w.hard ? 520 : 230) * (1 + 0.6 * (1 - smooth(1, 4.5, v))); if (this.pedalling && v < top) a += ((Math.min(w.hard ? 330 : 210, watt / Math.max(0.8, v)) + 0.85 * MASS * G * Math.max(0, Math.sin(pitch)) * (1 - smooth(0.8, 1.6, v))) * clamp((top - v) / 0.5, 0, 1)) / MASS; // on a bank he stands up in the pedals: he always gets going again
+      if (b > 0.05) this.pedalling = false; const watt = 520 * (1 + 0.6 * (1 - smooth(1, 4.5, v))); if (this.pedalling && v < top) a += ((Math.min(330, watt / Math.max(0.8, v)) + 0.85 * MASS * G * Math.max(0, Math.sin(pitch)) * (1 - smooth(0.8, 1.6, v))) * clamp((top - v) / 0.5, 0, 1)) / MASS; // on a bank he stands up in the pedals: he always gets going again
       this.braking = Math.min(1, b); const stop = firm * this.braking + (drag + 0.02 * env.snowCover) * G + (!this.pedalling && Math.abs(v) < 1.4 ? 0.5 : 0); v += a * dt; const k = stop * dt; v = Math.abs(v) <= k ? 0 : v - Math.sign(v) * k;
       if (!this.pedalling && this.back <= 0 && Math.abs(v) < 0.3) v = 0; // a foot on the ground holds him, also on a hill
-      this.back = w.brake > 0.5 && w.pedal <= 0.05 && this.v <= 0.06 ? this.back + dt : 0; if (this.back > 0.25) v = Math.max(-0.85, this.v - 2.5 * dt); /* also up a hill */ else if (this.back > 0 && this.v >= 0) v = 0; else if (this.v < 0 && this.back <= 0) v = Math.min(0, this.v + 3 * dt);
+      this.back = w.brake > 0.5 && w.pedal <= 0.05 && this.v <= 0.06 ? this.back + dt : 0; if (this.back > 0.25) v = Math.max(-0.85 / (1 + 0.31 * Math.abs(this.bend)), this.v - 2.5 * dt); /* also up a hill */ else if (this.back > 0 && this.v >= 0) v = 0; else if (this.v < 0 && this.back <= 0) v = Math.min(0, this.v + 3 * dt);
     }
     // ---- across: the lean comes first and brings the bend ----
-    this.turn += clamp(w.steer - this.turn, -5 * dt, 5 * dt); const s2 = Math.max(0.01, v * v), most = Math.min(TIGHT, Math.min(4.6, grip * G * 0.62) / s2), j = this.first, d = this.feel[j] + r; let past = 0; // as long as the visitor does not steer he goes round trunks and turns in along walls by himself
+    this.afoot = this.held || !!w.swing || this.back > 0 || v < 0; this.turn += clamp(w.steer - this.turn, -5 * dt, 5 * dt); const s2 = Math.max(0.01, v * v), most = Math.min(this.afoot ? WALKED : TIGHT, Math.min(4.6, grip * G * 0.62) / s2), j = this.first, d = this.feel[j] + r; let past = 0; // as long as the visitor does not steer he goes round trunks and turns in along walls by himself
     if (w.pedal > 0.05 && Math.abs(w.steer) < 0.2) past = this.kind[j] === 1 ? (this.side * 1.9) / Math.max(4, d * d) : this.kind[j] === 2 ? this.bow[j] / Math.max(0.8, d - 0.6) : 0; past += w.round; if (Math.abs(w.steer) > 0.05 || v < 0.5 || this.kind[j] === 2) this.astray = 0; else if (past) { if (!this.astray) this.aim = this.yaw; this.astray = 1; } else if (this.astray) { const e = wrap(this.aim - this.yaw); if (Math.abs(e) < 0.012 || Math.abs(e) > 1.2) this.astray = 0; else past = clamp((e * 2.4) / Math.max(1.5, v), -0.22, 0.22); } // and back to his own line behind it
     const want = clamp(this.turn * most + past, -most, most), om = 9 - 3.5 * smooth(2, 8, v);
     if (!air) { this.bendV += (om * om * (want - this.bend) - 1.9 * om * this.bendV) * dt; this.bend += this.bendV * dt; }
-    let rate = v * this.bend; const slow = 1 - Math.min(1, Math.abs(v) / 0.45); if (slow > 0 && !air && this.back <= 0 && !w.shove && !w.swing) rate += clamp(this.turn + Math.sign(past), -1, 1) * 0.85 * slow; // shuffles round on the spot
-    const px = this.rx, pz = this.rz, pa = this.yaw, m = pa + rate * dt * 0.5, go = v * Math.cos(pitch) * dt; this.yaw = wrap(this.yaw + rate * dt); this.rx += Math.sin(m) * go; this.rz -= Math.cos(m) * go; this.gone += v * dt; this.v = v; if (this.grace > 0) this.grace -= Math.abs(v) * dt;
+    let rate = v * this.bend; const slow = 1 - Math.min(1, Math.abs(v) / 0.45); if (slow > 0 && !air && !this.afoot && w.pedal > 0.05) rate += clamp(this.turn + Math.sign(past), -1, 1) * 0.85 * slow; // pushes off to that side
+    const px = this.rx, pz = this.rz, pa = this.yaw, m = pa + rate * dt * 0.5, go = v * Math.cos(pitch) * dt; this.yaw = wrap(this.yaw + rate * dt); this.rx += Math.sin(m) * go; this.rz -= Math.cos(m) * go; this.gone += v * dt; this.front0 += Math.sign(v) * Math.hypot(v, rate * L) * dt; this.v = v; if (this.grace > 0) this.grace -= Math.abs(v) * dt;
     if (w.swing && !air) { const h = L / 2, x = this.rx + Math.sin(this.yaw) * h, z = this.rz - Math.cos(this.yaw) * h; this.yaw = wrap(this.yaw + w.swing * dt); this.rx = x - Math.sin(this.yaw) * h; this.rz = z + Math.cos(this.yaw) * h; this.turn += (Math.sign(w.swing) - this.turn) * 5 * dt; this.look(); this.bins.fill(-1); this.feel.fill(99); this.kind.fill(0); this.side = this.astray = 0; } // nothing he knew of the way ahead holds any longer
     const mx = this.rx, mz = this.rz; this.collide(this.grace > 0, w.pedal > 0.05); if (mx !== this.rx || mz !== this.rz) { const real = ((this.rx - px) * Math.sin(m) - (this.rz - pz) * Math.cos(m)) / dt, d = this.v - Math.sign(this.v) * clamp(real * Math.sign(this.v), 0, Math.abs(this.v)); /* a push gives no speed */ if (Math.abs(d) > 0.25) this.v -= d * Math.min(1, 14 * dt); } // wheels and feet do not turn on the spot when he is held between two racks
     const e = this.edge; e.x = this.rx; e.z = this.rz; if (fence(e, px, pz, this.bounds)) { this.rx = e.x; this.rz = e.z; this.v *= 0.9; this.onEdge(); }
@@ -119,19 +120,19 @@ export class Cycle {
     } else if (y > gR + 0.012) this.onR = false; this.yR = y; this.gR = gR; if (this.leapt && this.hopT < 0 && this.onF && this.onR) this.leapt = false;
     if (bump > 0.9 && this.t > 0.18) { this.t = 0; this.v *= 1 - 0.05 * Math.min(2, bump); this.onBump(clamp((bump - 0.7) / 3.2, 0.05, 1)); }
     // ---- what is seen: the lean that carries the bend, a hint of the wobble at walking pace, a foot on the ground at rest ----
-    this.down += (((Math.abs(v) < 0.4 && this.back <= 0) || w.shove ? 1 : 0) - this.down) * 6 * dt; const wob = smooth(0.2, 0.7, Math.abs(v)) * (1 - smooth(1.2, 2.8, Math.abs(v))) * Math.sin(this.n * TICK * 7.2);
+    this.down += ((Math.abs(v) < 0.4 && !this.afoot ? 1 : 0) - this.down) * 6 * dt; const wob = this.afoot ? 0 : smooth(0.2, 0.7, Math.abs(v)) * (1 - smooth(1.2, 2.8, Math.abs(v))) * Math.sin(this.n * TICK * 7.2);
     const lean = Math.atan((v * v * (this.bend + 0.12 * this.bendV)) / G); this.lean += ((lean + 0.02 * wob) * (1 - this.down) + LEAN * this.down - this.lean) * 22 * dt;
-    const st = Math.atan(L * this.bend) - clamp(this.bendV * v * 0.012, -0.05, 0.05) + 0.05 * wob + this.turn * 0.55 * slow; this.steer += (clamp(st, -0.85, 0.85) - this.steer) * 20 * dt; this.fill(this.now);
+    const st = Math.atan(L * this.bend) - clamp(this.bendV * v * 0.012, -0.05, 0.05) + 0.05 * wob + this.turn * 0.55 * slow; this.steer += (clamp(st, -0.95, 0.95) - this.steer) * 20 * dt; this.fill(this.now);
   }
   /** Lifted round, the wheels stand where they never rolled: what is below them there, also on a bridge. */
   private look(): void { const L = this.base; this.front.clear(); this.rear.clear(); this.floor(this.rx + Math.sin(this.yaw) * L, this.rz - Math.cos(this.yaw) * L, this.yF + 0.45); this.front.put(this.gone, this.hit.y, this.hit.deck); this.floor(this.rx, this.rz, this.yR + 0.45); this.rear.put(this.gone, this.hit.y, this.hit.deck); }
   /** Height of the ground that carries the front wheel now, and the rear one. */
   private underF(): number { const L = this.base; return this.front.under(this.gone, this.radius, this.world.groundHeight(this.rx + Math.sin(this.yaw) * L, this.rz - Math.cos(this.yaw) * L)); }
   private underR(): number { return this.rear.under(this.gone, this.radius, this.world.groundHeight(this.rx, this.rz)); }
-  private fill(a: Attitude): void { const h = this.base / 2, s = Math.sin(this.yaw), c = -Math.cos(this.yaw); a.x = this.rx + s * h; a.z = this.rz + c * h; a.y = (this.yF + this.yR) / 2; a.yaw = this.yaw; a.pitch = Math.atan2(this.yF - this.yR, this.base); a.lean = this.lean; a.steer = this.steer; a.gone = this.gone; }
+  private fill(a: Attitude): void { const h = this.base / 2, s = Math.sin(this.yaw), c = -Math.cos(this.yaw); a.x = this.rx + s * h; a.z = this.rz + c * h; a.y = (this.yF + this.yR) / 2; a.yaw = this.yaw; a.pitch = Math.atan2(this.yF - this.yR, this.base); a.lean = this.lean; a.steer = this.steer; a.gone = this.gone; a.front = this.front0; }
   /** Between the last two ticks. */
   attitude(k: number, o: Attitude): Attitude {
-    const a = this.was, b = this.now, m = (x: number, y: number): number => x + (y - x) * k; o.x = m(a.x, b.x); o.y = m(a.y, b.y); o.z = m(a.z, b.z); o.yaw = wrap(a.yaw + wrap(b.yaw - a.yaw) * k); o.pitch = m(a.pitch, b.pitch); o.lean = m(a.lean, b.lean); o.steer = m(a.steer, b.steer); o.gone = m(a.gone, b.gone);
+    const a = this.was, b = this.now, m = (x: number, y: number): number => x + (y - x) * k; o.x = m(a.x, b.x); o.y = m(a.y, b.y); o.z = m(a.z, b.z); o.yaw = wrap(a.yaw + wrap(b.yaw - a.yaw) * k); o.pitch = m(a.pitch, b.pitch); o.lean = m(a.lean, b.lean); o.steer = m(a.steer, b.steer); o.gone = m(a.gone, b.gone); o.front = m(a.front, b.front);
     if (this.rough > 1e-4) { const h = this.base / 2, s = Math.sin(o.yaw) * h, c = -Math.cos(o.yaw) * h, f = tufts(o.x + s, o.z + c) * this.rough, r = tufts(o.x - s, o.z - c) * this.rough; o.y += (f + r) / 2; o.pitch += (f - r) / this.base; } return o; // only what is seen: the way he rides stays as it is
   }
 

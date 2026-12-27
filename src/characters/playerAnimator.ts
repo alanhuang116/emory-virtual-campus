@@ -3,7 +3,7 @@ import type { PlayerState } from '../core/types.ts';
 import type { Spot3 } from '../play/contracts.ts';
 import { Brolly } from './brolly.ts';
 import { BONE_COUNT, type AnimSet, type Clip, type Gender } from './data.ts';
-import { Feet, type Ground, type Moved, type Sole, type Stand } from './feet.ts';
+import { Feet, SHOE, type Ground, type Moved, type Sole, type Stand } from './feet.ts';
 import { Gait } from './gait.ts';
 import { Hop, type Trunk } from './hop.ts';
 import { Limbs, mul, rotate, type V3 } from './limbs.ts';
@@ -73,6 +73,12 @@ export class PlayerAnimator {
   get playing(): string | null { return this.act?.clip.name ?? null; }
 
   /** The pose just shown becomes the old one that fades out, at its place in the world. */
+  /** Whoever walks his bicycle leaves prints beside its track: the middle of a shoe lies a little behind the ball he stands on. */
+  private astride(speed: number, scale: number): void {
+    const { feet } = this.riding, tell = this.feet.print; if (!feet || !tell) return; const [back, front] = SHOE[this.g], { J } = this.skeleton, half = ((back + front) / 2) * scale; for (let i = 0; i < 2; i++) {
+      const f = feet[i]; if (!f.news) continue; const g = this.limbs.leg[i ? 'right' : 'left'], u = g.c * 3, v = g.last * 3, t = (Math.hypot(J[v] - J[u], J[v + 2] - J[u + 2]) - (front - back) / 2) * scale; tell({ x: f.wx - Math.sin(f.wyaw) * t, y: f.wy, z: f.wz - Math.cos(f.wyaw) * t, yaw: f.wyaw, slope: 0, half, speed, left: !i, hard: false }, f.news > 0);
+    }
+  }
   private capture(): void { this.from.copy(this.out); this.keep = 1; }
   private relocate(q: ArrayLike<number>, t: V3): void {
     const f = this.from; if (Math.hypot(t[0], t[1], t[2]) > 3) { this.keep = 0; return; } mul(q, 0, f.q.slice(0, 4), 0, f.q, 0); rotate(q, 0, f.root, f.root); for (let k = 0; k < 3; k++) f.root[k] += t[k];
@@ -113,7 +119,7 @@ export class PlayerAnimator {
     const r = this.rise; if (r) { r.t += dt * r.rate; if (moving) r.w -= dt / 0.35; else if (r.t > r.clip.duration - 0.3 * r.rate) r.w = Math.min(r.w, Math.max(0, (r.clip.duration - r.t) / (0.3 * r.rate))); if (r.w <= 0) this.rise = null; else { sample(C, r.clip, r.t, this.a, true); this.a.root[2] += r.z; blend(this.out, this.a, smooth(0, 1, r.w)); } }
     if (this.stage === 'sit') { const d = C.clip(G, 'sitdown'), t = (this.stageT * d.duration) / SIT_DOWN, k = smooth(d.duration * 0.78, d.duration, t); sample(C, d, t, this.out, true); if (k > 0) blend(this.out, sample(C, C.clip(G, 'sit'), Math.abs(((((this.stageT - SIT_DOWN) / 36 + 1) % 2) + 2) % 2 - 1), this.b), k); this.out.root[1] -= SEAT; }
     else if (this.stage === 'lawn') { const d = C.clip(G, 'rise'), t = this.stageT * 0.85, k = smooth(d.duration - 0.4, d.duration + 0.25, t); if (k < 1) sample(C, d, d.duration - t, this.out, true); if (k > 0) { sample(C, C.clip(G, 'lawn'), this.stageT, this.a, true); if (k >= 1) this.out.copy(this.a); else blend(this.out, this.a, k); } }
-    else if (this.stage === 'ride' && this.bike) { this.rider.advance(dt, s.speed, this.riding); this.rider.pose(this.out, this.bike, this.riding, at.up); }
+    else if (this.stage === 'ride' && this.bike) { this.rider.advance(dt, s.speed, this.riding); this.rider.pose(this.out, this.bike, this.riding, at.up); this.astride(s.speed, at.stand.scale); }
     if (s.climb || this.climbW > 0) { this.climbW = s.climb ? Math.min(1, this.climbW + dt / 0.12) : Math.max(0, this.climbW - dt / 0.25); if (s.climb) this.hoist(s.climb); }
 
     // --- what the hands hold and do ---
