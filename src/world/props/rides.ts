@@ -20,7 +20,7 @@ export function makeBicycle(f: PropField, colour: number): CityBicycle {
   part('cyc_frame', object); const rear = part('cyc_wheelr', object, 0, RADIUS, -HALF), cranks = part('cyc_cranks', object, BB.x, BB.y, BB.z), left = part('cyc_pedal', cranks, STANCE, 0, -CRANK), right = part('cyc_pedal', cranks, -STANCE, 0, CRANK), stand = part('cyc_stand', object, 0.036, 0.27, -0.17);
   const head = new THREE.Group(); head.position.copy(PIVOT); head.rotation.x = HEAD - Math.PI / 2; object.add(head); const steering = part('cyc_bars', head), into = new THREE.Matrix4().compose(PIVOT, head.quaternion, V(1, 1, 1)).invert(), hub = V(0, RADIUS, HALF).applyMatrix4(into), front = part('cyc_wheel', steering, hub.x, hub.y, hub.z);
   const bars: [THREE.Vector3, THREE.Vector3] = [V(0.309, 1.033, 0.172), V(-0.309, 1.033, 0.172)], grips = bars.map((b) => { const g = new THREE.Object3D(); g.position.copy(b).applyMatrix4(into); steering.add(g); return g; }) as [THREE.Object3D, THREE.Object3D];
-  const setStand = (down: boolean) => { stand.rotation.set(down ? 0.1 : 1.35, 0, down ? 0 : 0.32); }; setStand(false);
+  const setStand = (down: boolean) => { stand.rotation.set(down ? 0.1 : 1.55, 0, down ? 0 : -0.31); }; setStand(false); // folded away it lies beside the wheel, under the chain stay
   return { object, wheels: [front, rear], steering, cranks, pedals: [left, right], wheelRadius: RADIUS, wheelbase: HALF * 2, seat: V(0, 0.962, -0.3), bars, crank: BB.clone(), crankLength: CRANK, stance: STANCE, grips, setStand, setLights: (on) => { for (const p of parts) p.bits = on ? INST.LIGHTS : 0; } };
 }
 
