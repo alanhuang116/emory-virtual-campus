@@ -53,13 +53,13 @@ export class InteractSystem implements GameSystem {
 
   /** Lower is better: near, in front of the eyes, important. Whoever is walking has to head straight for a thing: to pass a bench or a person at arm's length is no reason to be
    *  asked about them. Standing still, anything in front will do. What is offered already is let go a little later than it was taken up, so the prompt never flickers. */
-  private weigh(x: number, z: number, reach: number, weight: number, own: boolean): number {
-    const dx = x - this.px, dz = z - this.pz, d = Math.hypot(dx, dz); this.d = d; this.side = Math.abs(dx * this.fz - dz * this.fx); if (d > (own ? reach * 1.12 : reach)) return Infinity; const face = d > 0.3 ? (dx * this.fx + dz * this.fz) / d : 1; if (face < (own ? this.keep : this.need) && d > 0.6) return Infinity; return d / reach + (1 - face) * 0.35 - weight - (own ? 0.16 : 0);
+  private weigh(x: number, z: number, reach: number, weight: number, own: boolean, beside = 0.6): number {
+    const dx = x - this.px, dz = z - this.pz, d = Math.hypot(dx, dz); this.d = d; this.side = Math.abs(dx * this.fz - dz * this.fx); if (d > (own ? reach * 1.12 : reach)) return Infinity; const face = d > 0.3 ? (dx * this.fx + dz * this.fz) / d : 1; if (face < (own ? this.keep : this.need) && d > beside) return Infinity; return d / reach + (1 - face) * 0.35 - weight - (own ? 0.16 : 0);
   }
   private d = 0; /** How far beside the line of sight it is, m. */ private side = 0; /** Cosine between the view and a thing to be offered it and to go on being offered it, and seconds it has to stay the best one: all by the visitor's own speed. */ private need = 0.2; private keep = -0.25; private stay = 0.1; private next: Seat | Usable | number | null = null; private nextT = 0;
   private take(kind: 1 | 2 | 3, s: number, own: boolean, id: number, seat: Seat | null, use: Usable | null): void { if (own) this.kept = true; if (s < this.bs) { this.bs = s; this.bk = kind; this.bd = this.d; this.bId = id; this.bSeat = seat; this.bUse = use; } }
   private tryUse(u: Usable, y: number): void {
-    if (Math.abs(u.y - y) > 1.8) return; const own = this.now?.kind === 'use' && this.now.usable === u, s = this.weigh(u.x, u.z, u.reach, u.weight ?? 0, own); if (s < Infinity && (own || s < this.bs) && u.label()) this.take(3, s, own, 0, null, u);
+    if (Math.abs(u.y - y) > 1.8) return; const own = this.now?.kind === 'use' && this.now.usable === u, s = this.weigh(u.x, u.z, u.reach, u.weight ?? 0, own, u.beside); if (s < Infinity && (own || s < this.bs) && u.label()) this.take(3, s, own, 0, null, u);
   }
 
   update(dt: number): void { this.wait -= dt; this.since += dt; if (this.wait > 0) return; this.wait = 0.1; this.look(); }

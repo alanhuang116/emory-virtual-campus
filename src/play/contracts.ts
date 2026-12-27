@@ -133,7 +133,7 @@ export interface PlayerControl {
 // ---- things that can be used ------------------------------------------------------------------------------------------------------
 
 /** One thing in reach. Collected by `InteractSystem`; the nearest one in front of the player wins. */
-export interface Usable { x: number; y: number; z: number; /** Metres. */ reach: number; /** Subtracted from the score: important things win. */ weight?: number; label(): Text | null; use(): void }
+export interface Usable { x: number; y: number; z: number; /** Metres. */ reach: number; /** Subtracted from the score: important things win. */ weight?: number; /** So near it is offered whichever way he looks, metres; 0.6 without it. */ beside?: number; label(): Text | null; use(): void }
 
 /** Positions that the props know and the game needs. `heading` is where the thing faces. */
 export interface PropSpots {

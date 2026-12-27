@@ -123,7 +123,7 @@ export class BikeSystem implements GameSystem, Mount, Pastime {
   }
   /** It stays where it is, on its stand. */
   leave(): void {
-    const m = this.cur, { interact } = this.deps; if (!m) return; const { park } = m; this.settle(m); this.cur = null; this.cycle = null; this.leaving = false; m.now.feet = undefined; interact.only = null; interact.refresh(); m.lights(false); m.use = { x: park.x, y: park.y, z: park.z, reach: 1.9, weight: 0.08, label: () => RIDE, use: () => this.mount(m, false) }; interact.add(m.use); this.tell('ride:off'); this.mark();
+    const m = this.cur, { interact } = this.deps; if (!m) return; const { park } = m; this.settle(m); this.cur = null; this.cycle = null; this.leaving = false; m.now.feet = undefined; interact.only = null; interact.refresh(); m.lights(false); m.use = { x: park.x, y: park.y, z: park.z, reach: 1.9, weight: 0.08, /* he has just got off and stands beside it */ beside: 1, label: () => RIDE, use: () => this.mount(m, false) }; interact.add(m.use); this.tell('ride:off'); this.mark();
   }
   /** No ground is quite level: it leans as far as the ground under the foot of the stand lets it. Beside a kerb he sets it over by a hand's breadth or two; where nothing helps, the leg goes down less far. */
   private settle(m: Machine): void {
