@@ -65,6 +65,14 @@ def raise_head(D, degrees):
     return D
 
 
+def nape(D, most=62, share=0.45):
+    """A neck bends in seven places, ours in two.  A recording puts nearly all of it into the lower one, and more than any neck can do: the throat of whoever looks up from the floor was drawn out like that of a swan.
+    So the head is turned against the chest by `most` degrees at the very most, gently approached, and the neck has its share of that."""
+    b = [BI[k] for k in ('Head', 'Jaw', 'Lid', 'REye', 'LEye')]; C, own = D[:, BI['Spine2']], T(D[:, b[:1]]) @ D[:, b]; H = T(C) @ D[:, b[0]]
+    w = np.stack([H[:, 2, 1] - H[:, 1, 2], H[:, 0, 2] - H[:, 2, 0], H[:, 1, 0] - H[:, 0, 1]], 1); s = np.linalg.norm(w, axis=1); a = np.arctan2(s, np.trace(H, axis1=1, axis2=2) - 1); w = w / (s[:, None] + 1e-9); q = np.radians(most) * np.tanh(a / np.radians(most)); o = np.zeros(len(D)); K = np.stack([o, -w[:, 2], w[:, 1], w[:, 2], o, -w[:, 0], -w[:, 1], w[:, 0], o], 1).reshape(-1, 3, 3); by = lambda q: np.eye(3) + np.sin(q)[:, None, None] * K + (1 - np.cos(q))[:, None, None] * K @ K
+    D[:, BI['Neck']] = C @ by(q * share); D[:, b] = (C @ by(q))[:, None] @ own; return D
+
+
 LIMB = {'arm': ('UpperArm', 'Forearm', 'Hand'), 'leg': ('Thigh', 'Calf', 'Foot')}
 
 

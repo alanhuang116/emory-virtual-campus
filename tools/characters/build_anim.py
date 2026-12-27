@@ -14,7 +14,7 @@ from gait import cycle
 from poses import ground, hinges
 from retarget import load_m2m
 from bvh import load_cmu, on_hands, world
-from together import Floor, ball, even, hold, lean, raise_head, round_trip, shut, ss
+from together import Floor, ball, even, hold, lean, nape, raise_head, round_trip, shut, ss
 
 QUANT = 16384       # quaternion scale (int16)
 POS = 8192          # pelvis position scale: 1/8192 m
@@ -128,6 +128,7 @@ def build(clips, J, S, bent):
                 else: D[:, BI[b]] = turned(SOURCE[b])
             root = P[:, ix['Pelvis']].copy(); truth = {b: P[:, ix[b]] for b in ('L Foot', 'R Foot', 'L Hand', 'R Hand', 'Head')} if h == g else None
             if h != g: root *= J[g][BI['Pelvis']][1] / J[h][BI['Pelvis']][1]
+        if room and c['late'] != 'salsa': D = nape(D)   # the couples have it as it was: their arms go round these heads
         if c.get('head'): D = raise_head(D, c['head'])
         if c.get('loop'): D, root = round_trip(D, root, c.get('fade', 10)) if c['loop'] == 'whole' else shut(D, root, *c['loop'], c.get('fade', 10)); truth = None
         d = D.copy()
