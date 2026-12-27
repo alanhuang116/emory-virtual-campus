@@ -35,6 +35,8 @@ const SHIN = 0.3;
 const LEDGE_MIN = 0.42, LEDGE_MAX = 1.32;
 /** Over the edge of a height he could not climb again nobody walks or runs by mistake: he stops this far from it or goes along it, and only a jump takes him over. */
 const BRINK = 1.35, KEEP = 0.22, /** and he brakes for it, m/s². */ HALT = 8;
+/** Seconds before he would run along a wall or an edge that he begins to turn aside for it, and how far ahead of him he looks for walls. */
+const EARLY = 0.3, AHEAD = 0.45;
 /** Ground steeper than this (cosine) cannot be climbed and carries nobody. */
 const STEEP = 0.66;
 const DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
@@ -72,6 +74,8 @@ export function fence(p: { x: number; z: number }, ox: number, oz: number, b: Bo
 export interface Wish { /** Unit direction. */ x: number; z: number; /** 0 stands still. */ speed: number; /** The body faces this way whatever the feet do (first person, a gesture, a seat); null: the way it goes. */ face: number | null; /** The jump key is still down. */ high: boolean; /** Nobody sees him go into his knees: he jumps at once. */ quick?: boolean; /** Where the lens looks, radians. */ view?: number; /** How sure he is of the way, 0 … 1. */ sure?: number }
 /** An edge near him: a point on it, the direction in which the ground falls away, ticks since it was felt (−1: none), whether the direction is measured or only the way he came, and where he stood. */
 interface Rim { x: number; z: number; nx: number; nz: number; age: number; sure: number; px: number; pz: number }
+/** A wall that he will graze, or goes along: its normal, where it stands along that, how high over his feet it was felt, ticks since then (−1: none). */
+interface Bar { nx: number; nz: number; at: number; h: number; age: number }
 export interface Climb { t: number; time: number; from: THREE.Vector3; to: THREE.Vector3; /** Height of the edge. */ edge: number; /** Unit direction over it. */ x: number; z: number; /** Metres from the body's middle to the edge at the start. */ ahead: number; /** Speed he keeps. */ keep: number }
 
 /** A walking, running, jumping body between the walls of the world. Knows nothing of cameras, keys or avatars. */
@@ -112,7 +116,7 @@ export class Motor {
 
   step(w: Wish): void {
     this.was.copy(this.pos); this.yawWas = this.yaw; this.tick++; this.face(w); if (this.climb) { this.slipped = true; this.pull(this.climb, w); return; }
-    const vx = this.vel.x, vz = this.vel.z; this.drive(w); const { vel: v, pos: p } = this;
+    const vx = this.vel.x, vz = this.vel.z; if (this.grounded) this.sense(); this.drive(w); const { vel: v, pos: p } = this;
     this.jumpWish -= TICK; this.coyote = this.grounded ? 0.1 : this.coyote - TICK;
     if (this.load > 0) { if ((this.load -= TICK) <= 1e-6 || !this.grounded) this.leap(); }
     else if (this.jumpWish > 0) { if (this.reach(w, LEDGE_MIN)) return; if (this.coyote > 0) this.gather(w); }
@@ -150,10 +154,12 @@ export class Motor {
     if (!this.grounded) { // some say over the direction, little over the speed
       this.bend = 0; if (w.speed <= 0) return; const s = Math.max(w.speed, now * 0.9); let ax = (w.x * s - v.x) * 2, az = (w.z * s - v.z) * 2; const l = Math.hypot(ax, az); if (l > 5.5) { ax *= 5.5 / l; az *= 5.5 / l; } v.x += ax * TICK; v.z += az * TICK; return;
     }
-    const ease = this.slow(w.speed); let s = Motor.at(w.speed, ease); if (s > 0) this.dodge(w, now); let wx = w.x, wz = w.z; if (this.roundT > 0) { this.roundT -= TICK; const c = 0.62, q = 0.78 * this.round; wx = w.x * c - w.z * q; wz = w.z * c + w.x * q; }
-    if (s > 0 && this.wall > 0) { this.wall--; const o = -(wx * this.wx + wz * this.wz); if (o > 0) { wx += 0.9 * o * this.wx; wz += 0.9 * o * this.wz; const l = Math.hypot(wx, wz); s *= l; wx /= l; wz /= l; } } // along a wall he goes as fast as that part of his wish allows, instead of rubbing against it
-    if (s > 0) for (const r of this.rims) if (r.age >= 0 && r.sure > 1 && wx * r.nx + wz * r.nz > 0) { const o = (wx * r.nx + wz * r.nz) * clamp((KEEP + 0.3 - this.off(r)) / 0.2, 0, 1); if (o <= 0) continue; wx -= o * r.nx; wz -= o * r.nz; const l = Math.hypot(wx, wz); s *= l; if (l > 1e-4) { wx /= l; wz /= l; } } // at an edge the wish leads along it
-    this.wish = s; this.bend = 0; if (s <= 0) { if (now > 0) { const k = Math.max(0, 1 - this.halt * brake(now) * TICK / now); v.x *= k; v.z *= k; } return; }
+    const ease = this.slow(w.speed); let s = Motor.at(w.speed, ease); if (s > 0) this.dodge(w, now); let wx = w.x, wz = w.z, free = 1; if (this.roundT > 0) { this.roundT -= TICK; const c = 0.62, q = 0.78 * this.round; wx = w.x * c - w.z * q; wz = w.z * c + w.x * q; }
+    if (s > 0 && this.wall > 0) { this.wall--; const o = -(wx * this.wx + wz * this.wz); if (o > 0) { const ax = wx + o * this.wx, az = wz + o * this.wz, a = Math.hypot(ax, az), k = Motor.aside(a); free = a * k; wx = ax * k - 0.1 * o * this.wx; wz = az * k - 0.1 * o * this.wz; const l = Math.hypot(wx, wz); s *= l; wx /= l; wz /= l; free /= l; } } // along a wall he goes as fast as that part of his wish allows, instead of rubbing against it; right before it he stands (and leans on it so little that he feels it is still there)
+    if (s > 0) for (const r of this.rims) if (r.age >= 0 && r.sure > 1 && wx * r.nx + wz * r.nz > 0) { const o = Math.min(wx * r.nx + wz * r.nz, Math.max((wx * r.nx + wz * r.nz) * clamp((KEEP + 0.3 - this.off(r)) / 0.2, 0, 1), this.early(wx * r.nx + wz * r.nz, s, this.off(r) - KEEP))); if (o <= 0) continue; wx -= o * r.nx; wz -= o * r.nz; const l = Math.hypot(wx, wz); s *= l * Motor.aside(l); if (l > 1e-4) { wx /= l; wz /= l; } } // at an edge the wish leads along it
+    if (s > 0) for (const b of this.bars) if (b.age >= 0) { const o = this.early(-(wx * b.nx + wz * b.nz), s, this.pos.x * b.nx + this.pos.z * b.nz - b.at - RADIUS); if (o <= 0) continue; wx += o * b.nx; wz += o * b.nz; const l = Math.hypot(wx, wz); s *= l; if (l > 1e-4) { wx /= l; wz /= l; } } // he does not run into a wall to be thrown aside by it: his way bends beside it
+    { const c = wx * w.x + wz * w.z, k = c > 0.97 ? 0 : smooth(0.24, 0.5, c * free) * smooth(0.1, 0.5, now), e = 1 - Math.exp(-TICK / 0.07); this.turnsX += ((wx - w.x) * k - this.turnsX) * e; this.turnsZ += ((wz - w.z) * k - this.turnsZ) * e; }
+    this.wish = s * free; this.bend = 0; if (s <= 0) { if (now > 0) { const k = Math.max(0, 1 - this.halt * brake(now) * TICK / now); v.x *= k; v.z *= k; } return; }
     const steep = smooth(0.25, 0.4, Math.abs(this.grade)); if (w.face === null && now < 1.6) s *= 1 - smooth(0.9 - 0.5 * steep, 1.9 - 0.9 * steep, Math.abs(wrap(Math.atan2(wx, -wz) - this.yaw))) * (1 - smooth(0.8, 1.6, now)); // turn round first, then go; on stairs all the more, and there nobody starts with a jerk
     const c = now > 0.01 ? (v.x * wx + v.z * wz) / now : 1, arc = smooth(0.4, 1, now) * smooth(-0.75, -0.2, c), ax = wx * s - v.x, az = wz * s - v.z, al = ax * wx + az * wz, lx = ax - al * wx, lz = az - al * wz, ll = Math.hypot(lx, lz);
     const go = al > 0 ? Math.min(10 * al, c < 0 ? brake(now) : push(now) * (1 - 0.6 * steep)) : Math.max((ease < 0.8 ? 9 : 4.5) * al, -Math.max(EASE, ease < 0.95 ? 1.3 * calm(now) : 0)), side = ll > 1e-6 ? Math.min(12 * ll, 15) / ll : 0; let x = v.x + (wx * go + lx * side) * TICK, z = v.z + (wz * go + lz * side) * TICK;
@@ -163,6 +169,24 @@ export class Motor {
     }
     v.x = x; v.z = z;
   }
+  /** So much of the share `into` of his wish that leads at a wall or over an edge, `left` metres from him, he gives up already, at the speed s: the more the nearer he is. Only of one that leads past it: who goes straight for a wall wants to go there. */
+  private early(into: number, s: number, left: number): number { return into <= 0 ? 0 : Math.max(0, into - (0.15 + Math.max(0, left) / EARLY) / s) * smooth(0.25, 0.5, Math.sqrt(Math.max(0, 1 - into * into))); }
+  /** The walls near him. */ private bars: [Bar, Bar] = [{ nx: 0, nz: 0, at: 0, h: 0, age: -1 }, { nx: 0, nz: 0, at: 0, h: 0, age: -1 }];
+  /** Metres to an upright in a direction from a point beside him, −1: there is none within `far`. */
+  private probe(x: number, z: number, y: number, dx: number, dz: number, far: number): number { const h = this.world.raycast(this.o.set(x, y, z), this.d.set(dx, 0, dz), far); return h && Math.abs(h.normal.y) < 0.6 ? h.distance : -1; }
+  /** What is he going to run into? By turns he feels for it at the height of his knees and of his chest, with two rays side by side: how it runs is where they meet it, so the posts of a railing are a railing. Then, is it still beside him? */
+  private sense(): void {
+    const p = this.pos, v = this.vel, now = Math.hypot(v.x, v.z), k = this.tick & 7, B = this.bars; if (k === 0 || k === 4) {
+      if (now < 0.7) return; const x = v.x / now, z = v.z / now, h = k ? 1 : STEP + 0.08, far = RADIUS + 0.15 + AHEAD * now, a = this.probe(p.x + z * 0.14, p.z - x * 0.14, p.y + h, x, z, far); if (a < 0) return; const b = this.probe(p.x - z * 0.14, p.z + x * 0.14, p.y + h, x, z, far); if (b < 0) return;
+      const m = Math.min(a, b), qx = p.x + x * (m - 0.12), qz = p.z + z * (m - 0.12), y = this.world.floorHeight(qx, qz, p.y + h); if (this.probe(qx, qz, y + STEP + 0.05, x, z, 0.3 + Math.abs(a - b)) < 0) return; /* only the next steps of a flight */
+      const c = (a - b) / 0.28, l = Math.hypot(1, c), nx = (-x + z * c) / l, nz = (-z - x * c) / l, o = B[0].age >= 0 && B[0].nx * nx + B[0].nz * nz > 0.9 ? B[0] : B[1].age >= 0 && B[1].nx * nx + B[1].nz * nz > 0.9 ? B[1] : B[0].age < 0 ? B[0] : B[1].age < 0 ? B[1] : B[0].age > B[1].age ? B[0] : B[1];
+      o.nx = nx; o.nz = nz; o.at = (p.x + z * 0.14 + x * a) * nx + (p.z - x * 0.14 + z * a) * nz; o.h = h; o.age = 0; return;
+    }
+    const b = B[k & 1]; if (b.age < 0 || (k !== 2 && k !== 7)) return; b.age += 8; const d = p.x * b.nx + p.z * b.nz - b.at, q = d > 0 && d < 2.5 ? this.probe(p.x, p.z, p.y + b.h, -b.nx, -b.nz, d + 0.2) : -1; if (q < 0) { if (b.age > 12 || d > 2.5) b.age = -1; } else { b.at += d - q; b.age = 0; }
+  }
+  /** The share of a way along a wall or an edge that he takes when this much of his wish leads along it: who has it right before him stands there, and does not creep along it sideways. */
+  private static aside(share: number): number { return smooth(0.2, 0.42, share); }
+  /** So much the way he takes differs from the one he wants, where a wall or an edge leads him: his body turns with it. */ private turnsX = 0; private turnsZ = 0;
   /** Nobody runs head-on into a tree and stays there: when a trunk or a lamp post stops him, he goes round it on the nearer side. */
   private dodge(w: Wish, now: number): void {
     if (this.roundT > 0 || now > 0.6 || this.tick % 8) return; const p = this.pos, h = this.world.raycast(this.o.set(p.x, p.y + 1, p.z), this.d.set(w.x, 0, w.z), RADIUS + 0.35); if (!h || h.surface !== 'wood') return;
@@ -171,7 +195,7 @@ export class Motor {
   /** The body turns to where it is going: with the way in a curve, a little ahead of it, and round on the spot only when it is slow enough for that. It takes a moment to begin with it. Right round there are two ways: it goes on to the side to which it turns already, or else with its back to the lens. */
   private face(w: Wish): void {
     const v = this.vel, s = Math.hypot(v.x, v.z); let to = this.yaw, with0 = 0;
-    if (this.climb) to = Math.atan2(this.climb.x, -this.climb.z); else if (w.face !== null) to = w.face; else if (w.speed > 0) { const k = s > 0.01 ? (3 * smooth(0.8, 2.6, s)) / s : 0; to = (v.x * w.x + v.z * w.z) < -0.5 * s && s > 1.6 ? Math.atan2(v.x, -v.z) : Math.atan2(w.x + v.x * k, -(w.z + v.z * k)); with0 = this.bend * smooth(0.8, 1.8, s); } else if (s > 0.6) to = Math.atan2(v.x, -v.z);
+    if (this.climb) to = Math.atan2(this.climb.x, -this.climb.z); else if (w.face !== null) to = w.face; else if (w.speed > 0) { const k = s > 0.01 ? (3 * smooth(0.8, 2.6, s)) / s : 0, wx = w.x + this.turnsX, wz = w.z + this.turnsZ; to = (v.x * wx + v.z * wz) < -0.5 * s && s > 1.6 ? Math.atan2(v.x, -v.z) : Math.atan2(wx + v.x * k, -(wz + v.z * k)); with0 = this.bend * smooth(0.8, 1.8, s); } else if (s > 0.6) to = Math.atan2(v.x, -v.z);
     const free = w.face === null && !this.climb, om = (free ? 10 : 13) - (free ? 1 : 3) * Math.min(1, s / SPEED.sprint), most = free ? (6.2 - 1.4 * smooth(0.5, 4, s)) * (1 - 0.35 * smooth(0.25, 0.4, Math.abs(this.grade))) /* on stairs it takes a step more */ : 8, gain = free ? 62 : 1e4; let e = wrap(to - this.yaw);
     if (free && Math.abs(e) > 2) { const f = e < 0 ? e + 2 * Math.PI : e - 2 * Math.PI, past = (a: number): number => { if (w.view === undefined) return 0; const s = Math.sign(a), c = s * (w.view + Math.PI - this.yaw), k = c - 2 * Math.PI * Math.floor(c / (2 * Math.PI)); return k > 0.3 && k < Math.abs(a) - 0.3 ? 0.9 : 0; }; if (Math.abs(f) - 0.35 * this.rate * Math.sign(f) + past(f) < Math.abs(e) - 0.35 * this.rate * Math.sign(e) + past(e)) e = f; }
     if (free) e *= w.sure ?? 1;
@@ -260,7 +284,7 @@ export class Motor {
   private side(x: number, z: number, far: number): number { const p = this.pos; for (let d = 0.1; d <= far; d += 0.1) { this.f = this.floor(p.x + x * d, p.z + z * d, p.y + STEP); if (Math.abs(this.f - p.y) < DROP) return Math.min(d, STRIDE - 0.01); } return STRIDE; }
 
   private rims: [Rim, Rim] = [{ x: 0, z: 0, nx: 0, nz: 0, age: -1, sure: 0, px: 0, pz: 0 }, { x: 0, z: 0, nx: 0, nz: 0, age: -1, sure: 0, px: 0, pz: 0 }]; private calm = 0;
-  private forget(): void { this.rims[0].age = this.rims[1].age = -1; }
+  private forget(): void { this.rims[0].age = this.rims[1].age = this.bars[0].age = this.bars[1].age = -1; }
   /** Metres from him to the line of an edge. */
   private off(r: Rim): number { return (r.x - this.pos.x) * r.nx + (r.z - this.pos.z) * r.nz; }
   /** Takes the part of a speed that leads over the edges he knows. */

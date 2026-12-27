@@ -7,8 +7,9 @@ const STRIDE = 0.075;
 export class Way {
   n = 0; readonly p = new Float32Array(64); readonly h = new Float32Array(64); /** The highest step on it, metres, how many there are, and where. */ edge = 0; steps = 0; private readonly cuts = new Float32Array(32);
   private put(p: number, h: number): void { if (this.n < this.p.length) { this.p[this.n] = p; this.h[this.n++] = h; } }
-  /** From `from` to `to` along the direction ux, uz, beginning at the height y. `k`: metres of the world in one unit of length here. */
-  read(look: Look, x: number, z: number, ux: number, uz: number, from: number, to: number, y: number, k: number): this {
+  /** From `from` to `to` along the direction ux, uz, beginning at the height y. `k`: metres of the world in one unit of length here. The way may be an arc: in the middle of its first `over` metres it lies `bend` metres to the right of the straight line. */
+  read(see: Look, x: number, z: number, ux: number, uz: number, from: number, to: number, y: number, k: number, bend = 0, over = 1): this {
+    const look: Look = bend ? (X, Z, Y) => { const t = Math.min(1, Math.max(0, ((X - x) * ux + (Z - z) * uz) / over)), b = 4 * bend * t * (1 - t); return see(X - uz * b, Z + ux * b, Y); } : see;
     this.n = this.edge = this.steps = 0; const m = Math.max(1, Math.min(26, Math.ceil((to - from) / STRIDE))), d = (to - from) / m; let a = look(x + ux * from, z + uz * from, y), p = from; this.put(p, a);
     for (let i = 1; i <= m; i++) {
       const q = from + d * i, b = look(x + ux * q, z + uz * q, a), up = Math.abs(b - a); if (up > 0.045 + d * k * 0.35) {   // more than a slope would rise: where does it break off?
