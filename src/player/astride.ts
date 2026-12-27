@@ -10,11 +10,11 @@ export interface Shoe {
 /** Where the balls of his feet stand beside the frame, clear of the pedals, and how far his toes point outward. */
 const ASIDE = 0.31, AHEAD = 0.02, OUT = 0.15;
 /** Seconds from the pedal to the ground, and back. */
-const DOWN = 0.27, UP = 0.26;
+const DOWN = 0.32, UP = 0.32;
 
 class Step implements Shoe {
   on = 0; x = 0; y = 0; z = 0; yaw = 0; tip = 0.05; air = 0; news = 0; wx = 0; wy = 0; wz = 0; wyaw = 0; /** It is wanted on the ground; so far from its new place it was when that changed on the way up, and how far down. */ down = false; ex = 0; ez = 0; ea = 0; e0 = 0;
-  /** How much of a step is done, 1: it stands; seconds it takes, and since it has come down. */ t = 1; dur = 0.3; since = 9; /** Where it was lifted. */ lx = 0; ly = 0; lz = 0; la = 0; /** How the ground goes by under its place, metres per second in the bicycle's frame; how far from that place it stands, and how far behind it. */ ux = 0; uz = 0; off = 0; late = 0;
+  /** How much of a step is done, 1: it stands; seconds it takes, and since it has come down. */ t = 1; dur = 0.3; since = 9; /** Where it was lifted. */ lx = 0; ly = 0; lz = 0; la = 0; /** How the ground goes by under its place, metres per second in the bicycle's frame; how far from that place it stands, and how far behind it. */ ux = 0; uz = 0; off = 0; late = 0; /** The bicycle comes round towards it, the pedal first: this one steps before the other. */ flees = false;
 }
 
 /**
@@ -39,7 +39,7 @@ export class Astride {
     else if (dt > 0) { const k = (1 - Math.exp(-dt / 0.06)) / dt, q = Math.exp(-dt / 0.06); this.vx = this.vx * q + (-c * dx - s * dz) * k; this.vz = this.vz * q + (s * dx - c * dz) * k; this.w = this.w * q + turned * k; }
     if (!how && F[0].on + F[1].on === 0) return;
 
-    let go = 0; for (let i = 0; i < 2; i++) { const f = F[i]; f.ux = this.vx + this.w * AHEAD; f.uz = this.vz - this.w * (i ? -ASIDE : ASIDE); go = Math.max(go, Math.hypot(f.ux, f.uz)); const X = f.wx - a.x, Z = f.wz - a.z, ox = -c * X - s * Z - (i ? -ASIDE : ASIDE), oz = s * X - c * Z - AHEAD, u = Math.hypot(f.ux, f.uz); f.off = Math.hypot(ox, oz); f.late = u > 0.05 ? -(ox * f.ux + oz * f.uz) / u : 0; }
+    let go = 0; for (let i = 0; i < 2; i++) { const f = F[i]; f.ux = this.vx + this.w * AHEAD; f.uz = this.vz - this.w * (i ? -ASIDE : ASIDE); go = Math.max(go, Math.hypot(f.ux, f.uz)); const X = f.wx - a.x, Z = f.wz - a.z, ox = -c * X - s * Z - (i ? -ASIDE : ASIDE), oz = s * X - c * Z - AHEAD, u = Math.hypot(f.ux, f.uz); f.off = Math.hypot(ox, oz); f.flees = (i ? -f.ux : f.ux) > 0.04 && ASIDE + (i ? -ox : ox) < 0.35; f.late = u > 0.05 ? -(ox * f.ux + oz * f.uz) / u : 0; }
     const moves = go > 0.07, walks = how === 2 || (how === 1 && moves), sw = 0.36 - 0.09 * smooth(0.3, 1.2, go), gap = 0.03 + 0.2 * (1 - smooth(0.1, 0.6, go)), lead = sw / 2 + gap; this.idle = walks && moves ? 0 : this.idle + dt; this.inv.copy(m).invert();
     for (let i = 0; i < 2; i++) {
       const f = F[i], b = F[1 - i], want = how === 0 ? false : how === 2 || i === 0 ? true : f.down && (walks || this.idle < 0.55 || F[0].t < 1 || F[0].on < 1 || F[0].off > 0.06), back = want && !f.down && f.on > 0; f.down = want; f.since += dt; let up = 0; f.air = 0; f.tip = 0.05;
@@ -49,7 +49,7 @@ export class Astride {
       } else if (!want && f.on > 0) { if (f.on === 1) f.news = -1; f.on = Math.max(0, f.on - dt / UP); f.t = 1; }
       else if (want) {
         const other = b.on === 1 && b.t >= 1; if (f.t >= 1 && other) {
-          const late = moves ? f.late > b.late && f.late > 0.2 * go * lead && Math.min(b.since, f.since) > gap * (1 - 0.8 * smooth(0.04, 0.16, f.late)) : f.off > 0.055 && b.since > 0.12 && this.idle > 0.06; if (late || (f.off > 0.36 && b.since > 0.02)) { f.t = 0; f.dur = moves ? sw : 0.32; f.lx = f.wx; f.ly = f.wy; f.lz = f.wz; f.la = f.wyaw; f.news = -1; }
+          const late = moves ? !b.flees && f.late > b.late && f.late > 0.2 * go * lead && Math.min(b.since, f.since) > gap * (1 - 0.8 * smooth(0.04, 0.16, f.late)) : f.off > 0.055 && b.since > 0.12 && this.idle > 0.06; if (late || ((f.off > 0.36 || f.flees) && b.since > 0.02)) { f.t = 0; f.dur = moves ? sw : 0.32; f.lx = f.wx; f.ly = f.wy; f.lz = f.wz; f.la = f.wyaw; f.news = -1; }
         }
         if (f.t < 1) { // it goes to where it will be wanted, and that place comes to meet it
           f.t = Math.min(1, f.t + dt / f.dur); this.aim(f, i, a, moves ? lead : 0, (1 - f.t) * f.dur); const e = smooth(0, 1, f.t), y = floor(o.x, o.z, a.y); f.wx = f.lx + (o.x - f.lx) * e; f.wz = f.lz + (o.z - f.lz) * e; f.wyaw = f.la + wrap(o.a - f.la) * e; f.wy = f.ly + (y - f.ly) * smooth(y > f.ly ? 0 : 0.5, y > f.ly ? 0.5 : 1, f.t);

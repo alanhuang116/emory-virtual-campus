@@ -8,8 +8,11 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const RADIUS = 0.345, HALF = 0.53, HEAD = (70.5 * Math.PI) / 180, RAKE = 0.05, CRANK = 0.17, STANCE = 0.135, BB = V(0, 0.285, -0.084);
 const AXIS = V(0, Math.sin(HEAD), -Math.cos(HEAD)), AHEAD = V(0, Math.cos(HEAD), Math.sin(HEAD)), PIVOT = V(0, RADIUS, HALF).addScaledVector(AHEAD, -RAKE).addScaledVector(AXIS, 0.4);
 
-/** The bicycle of the contract, plus what is handy: `grips` turn with the bars (their world positions are always right), `setStand` puts the kickstand down, `setLights` the lamps on. */
-export interface CityBicycle extends Bicycle { grips: [THREE.Object3D, THREE.Object3D]; setStand(down: boolean): void; setLights(on: boolean): void }
+/** The stand: its hinge, the axis askew in it, the turn from standing to folded, and the spot of its foot that meets the ground, seen from the hinge. */
+const STAND = V(0.04, 0.2655, -0.15), HINGE = V(0.9755, 0.1569, -0.1546).normalize(), SWING = (104.1 * Math.PI) / 180, FOOT = V(0.0971, -0.2562, 0.018);
+
+/** The bicycle of the contract, plus what is handy: `grips` turn with the bars (their world positions are always right), `setStand` turns the kickstand (0 folded under the chain stay … 1 down), `foot` tells where its foot then is, `setLights` puts the lamps on. */
+export interface CityBicycle extends Bicycle { grips: [THREE.Object3D, THREE.Object3D]; setStand(down: number): void; foot(down: number, out: THREE.Vector3): THREE.Vector3; setLights(on: boolean): void }
 
 /**
  * Hierarchy: object → frame, rear wheel, cranks → pedals, stand, and a tilted `head` → steering → bars with fork, front wheel, grips.
@@ -17,11 +20,11 @@ export interface CityBicycle extends Bicycle { grips: [THREE.Object3D, THREE.Obj
  */
 export function makeBicycle(f: PropField, colour: number): CityBicycle {
   const object = new THREE.Group(), parts: PropNode[] = [], part = (type: string, to: THREE.Object3D, x = 0, y = 0, z = 0) => { const n = f.node(type, colour); n.position.set(x, y, z); parts.push(n); to.add(n); return n; }; object.name = 'bicycle';
-  part('cyc_frame', object); const rear = part('cyc_wheelr', object, 0, RADIUS, -HALF), cranks = part('cyc_cranks', object, BB.x, BB.y, BB.z), left = part('cyc_pedal', cranks, STANCE, 0, -CRANK), right = part('cyc_pedal', cranks, -STANCE, 0, CRANK), stand = part('cyc_stand', object, 0.036, 0.27, -0.17);
+  part('cyc_frame', object); const rear = part('cyc_wheelr', object, 0, RADIUS, -HALF), cranks = part('cyc_cranks', object, BB.x, BB.y, BB.z), left = part('cyc_pedal', cranks, STANCE, 0, -CRANK), right = part('cyc_pedal', cranks, -STANCE, 0, CRANK), stand = part('cyc_stand', object, STAND.x, STAND.y, STAND.z);
   const head = new THREE.Group(); head.position.copy(PIVOT); head.rotation.x = HEAD - Math.PI / 2; object.add(head); const steering = part('cyc_bars', head), into = new THREE.Matrix4().compose(PIVOT, head.quaternion, V(1, 1, 1)).invert(), hub = V(0, RADIUS, HALF).applyMatrix4(into), front = part('cyc_wheel', steering, hub.x, hub.y, hub.z);
   const bars: [THREE.Vector3, THREE.Vector3] = [V(0.309, 1.033, 0.172), V(-0.309, 1.033, 0.172)], grips = bars.map((b) => { const g = new THREE.Object3D(); g.position.copy(b).applyMatrix4(into); steering.add(g); return g; }) as [THREE.Object3D, THREE.Object3D];
-  const setStand = (down: boolean) => { stand.rotation.set(down ? 0.1 : 1.55, 0, down ? 0 : -0.31); }; setStand(false); // folded away it lies beside the wheel, under the chain stay
-  return { object, wheels: [front, rear], steering, cranks, pedals: [left, right], wheelRadius: RADIUS, wheelbase: HALF * 2, seat: V(0, 0.962, -0.3), bars, crank: BB.clone(), crankLength: CRANK, stance: STANCE, grips, setStand, setLights: (on) => { for (const p of parts) p.bits = on ? INST.LIGHTS : 0; } };
+  const setStand = (down: number) => { stand.quaternion.setFromAxisAngle(HINGE, SWING * (1 - down)); }, foot = (down: number, out: THREE.Vector3) => out.copy(FOOT).applyAxisAngle(HINGE, SWING * (1 - down)).add(STAND); setStand(0);
+  return { object, wheels: [front, rear], steering, cranks, pedals: [left, right], wheelRadius: RADIUS, wheelbase: HALF * 2, seat: V(0, 0.962, -0.3), bars, crank: BB.clone(), crankLength: CRANK, stance: STANCE, grips, setStand, foot, setLights: (on) => { for (const p of parts) p.bits = on ? INST.LIGHTS : 0; } };
 }
 
 /** Numbers of tools/props/shuttle.py: the leaves of the two doors [hinge x, z, +1 front leaf or -1 rear leaf, width / leaf width], and the steering wheel. */

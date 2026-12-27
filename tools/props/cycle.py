@@ -73,6 +73,29 @@ def saddle(d, mat, top=SEAT):
     return join(m)
 
 
+# The stand: plates above and below both chain stays with a bolt through them, under them a cast body, and in that the leg turns about an axis a little askew. Down it stands out to the left and a little ahead, against its stop;
+# folded, SWING degrees further, it lies along the left chain stay, inside the crank and clear of the heel. src/world/props/rides.ts has the same numbers.
+STAND = np.array([.040, .2655, -.150]); LEG = np.array([.105, -.2529, .018]); HINGE = np.array([.9755, .1569, -.1546]) / np.linalg.norm([.9755, .1569, -.1546]); SWING = 104.1
+
+
+def mount(d):
+    """What holds the stand and stays with the frame."""
+    al = I["aluminium"]; b = .004 if d == 0 else 0; on = lambda m, y: m.rx(8.1).move(0, y, STAND[2])
+    m = [on(box(.070, .0045, .036, 0, al), .2781), on(box(.044, .0265, .034, b, al, (.007, 0, 0)), .2520), tube([STAND - HINGE * .016, STAND - HINGE * .0065], .0122, P(d, 12, 7), al)]
+    if d == 0: m += [on(box(.052, .0035, .028, 0, al), .3055), on(lathe([(.0078, 0), (.0078, .0050), (.0066, .0058), (0, .0058)], 6, I["steel"], cap=False), .3088)]
+    return join(m)
+
+
+def stand(d):
+    """The leg, as it stands; origin on the hinge."""
+    n = P(d, 10, 6, 4, 3); al = I["aluminium"]; m = [tube([(0, 0, 0), LEG * .08, LEG * .90], [.0086, .0082, .0070], n, al), tube([LEG * .885, LEG * .905, LEG * .985, LEG], [.0090, .0105, .0105, .0086], n, I["trim"])] if d < 2 else [tube([(0, 0, 0), LEG * .90], .0078, n, al), tube([LEG * .89, LEG], .0105, n, I["trim"])]
+    if d < 2: m += [tube([HINGE * -.0062, HINGE * .0095], .0118, P(d, 12, 7), al)] + ([tube([HINGE * .0095, HINGE * .0135], .0070, 6, I["steel"])] if d == 0 else [])
+    return join(m)
+
+
+def folded(d): c, s = np.cos(np.radians(SWING)), np.sin(np.radians(SWING)); x, y, z = HINGE; K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]]); return stand(d).tf(np.eye(3) + s * K + (1 - c) * K @ K).move(*STAND)
+
+
 def frame(d, style="city"):
     pt = I["bikepaint"]; al = I["aluminium"]; k = I["trim"]; n = 12; m = []; R = RAD[style]; hub = lambda x: (x, .345, ZR); q = P(d, 1., 1., 1.1, 1.3, 1.5)
     stop, h0, h1 = (.50, .402, .555) if style == "city" else (.44, .402, .575) if style == "step" else (.42, .43, .55)
@@ -107,7 +130,8 @@ def frame(d, style="city"):
         m += [box(.072, .034, .026, .006 if d == 0 else 0, k, (0, h - .040, -.752)), box(.062, .024, .003, .001 if d == 0 else 0, I["taillamp"], (0, h - .035, -.766))] if d < 3 else []
     elif d < 2: m += [box(.018, .05, .03, .004 if d == 0 else 0, k, (-.052, .235, ZR - .012)), turn([(.004, -.005), (.018, -.004), (.018, .004), (.004, .005)], P(d, 11, 7), k).move(-.050, .228, ZR + .012), box(.05, .02, .012, .003, I["taillamp"], (0, .84, -.285))]
     if d < 2 and style != "trail": cal(m, (0, .345 + .352, ZR), np.array([0, 1., 0]), d, back=True) if False else m.extend([arm((s * .022, .742, ZR + .163), (s * .017, .655, ZR + .150), .007, .006, .009, d, al) for s in (-1, 1)] + [box(.010, .012, .048, .002 if d == 0 else 0, I["bikerubber"], (s * .0165, .645, ZR + .130)) for s in (-1, 1)] + [rod((-.026, .735, ZR + .170), (.026, .735, ZR + .170), .007, 8, al)])
-    if d == 0: m += [wire([ax(.545, .012, -.021), st(.468, -.018) * [1, 1, 1] + [0, .004, .30], st(.468, -.019) + [0, 0, .05], (-.012, .775, -.29), (-.004, .752, -.362)], d), wire([ax(.455, .020, .022), (.020, .52, .13), (.018, .305, -.04), (.030, .262, -.12), (.058, .322, -.40), (.068, .345, ZR + .01)], d)]
+    if d == 0: m += [wire([ax(.545, .012, -.021), st(.468, -.018) * [1, 1, 1] + [0, .004, .30], st(.468, -.019) + [0, 0, .05], (-.012, .775, -.29), (-.004, .752, -.362)], d), wire([ax(.455, .020, .022), (.020, .52, .13), (.020, .345, -.022), (.023, .3105, -.078), (.030, .3045, -.120), (.040, .3070, -.170), (.0606, .3356, -.360), (.068, .345, ZR + .01)], d)]
+    if d < 2 and style != "trail": m.append(mount(d))
     return join(m)
 
 
@@ -178,10 +202,6 @@ def pedal(d):
     return join(m)
 
 
-STAND = np.array([.036, .270, -.170])
-def stand(d): return join([tube([(0, 0, 0), (.030, -.045, -.004), (.090, -.225, -.010), (.104, -.262, -.012)], [.0085, .0080, .0070, .0070], P(d, 9, 6, 4, 3), I["aluminium"]), tube([(.102, -.255, -.011), (.109, -.270, -.012)], .0115, P(d, 9, 6, 4, 3), I["trim"])] + ([box(.05, .012, .04, .003 if d == 0 else 0, I["aluminium"], (-.012, .004, .01))] if d < 2 else []))   # hangs down at rest
-
-
 def lock(d):
     """U-lock through the frame and round the rack bar."""
     p = fillet([(-.055, 0, 0), (-.055, .21, 0), (.055, .21, 0), (.055, 0, 0)], .05, P(d, 5, 3, 1)); return join([tb(p, .0075, d, I["trim"], 8), rod((-.085, 0, 0), (.085, 0, 0), .014, P(d, 10, 6, 4), I["trim"])])
@@ -191,7 +211,7 @@ def parked(style, turned, dist, **kw):
     def f(q):
         d = q + 1; R = RAD[style]; lift = R - .345; fr = front(d, style); c, s = np.cos(np.radians(turned)), np.sin(np.radians(turned)); fw = wheel(d, style, False).move(*(P0 + FW * .05)); loc = steer(join([fr, fw])).ry(turned); fr = loc.rx(-(90 - 70.5)).move(*PIVOT)
         m = [frame(d, style), fr, wheel(d, style, True).rx(17).move(0, .345, ZR), cranks(d, style).rx(-62).move(*BB)] + [pedal(d).move(sg * STANCE, 0, 0).move(0, *(np.array([[np.cos(np.radians(-62)), -np.sin(np.radians(-62))], [np.sin(np.radians(-62)), np.cos(np.radians(-62))]]) @ np.array([0, -sg * CR]))).move(*BB) for sg in (-1, 1)]
-        if d < 4: m.append(stand(d).move(*STAND) if style != "trail" else lock(d).ry(90).rx(8).move(.0, .40, -.17))
+        if d < 4: m.append(folded(d) if style != "trail" else lock(d).ry(90).rx(8).move(.0, .40, -.17))
         if style == "step" and d < 3: m.append(lock(d).rz(0).move(0, .52, -.335) if False else None)
         return join(m).move(0, lift, 0).ry(180)
     REG[style_name(style)] = dict(fn=f, lods=dist, near=2, shade=(.5, 1.7), **kw)
