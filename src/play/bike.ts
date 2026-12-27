@@ -33,7 +33,7 @@ class Machine {
   private goal = NaN; private rate = 0; private gear = 0; private hub = new THREE.Matrix4(); private rest: THREE.Vector3[]; private lit = false;
   constructor(readonly m: Bicycle & { setStand?(down: boolean): void; setLights?(on: boolean): void }, readonly rack: Rack) {
     const o = m.object; o.position.set(0, 0, 0); o.rotation.set(0, 0, 0, 'YXZ'); m.steering.rotation.y = 0; o.updateMatrixWorld(true); this.hub.copy(m.steering.matrixWorld); const inv = this.hub.clone().invert(); this.rest = m.bars.map((b) => b.clone().applyMatrix4(inv));
-    this.fit = { seat: m.seat, bars: [m.bars[0].clone(), m.bars[1].clone()] as [THREE.Vector3, THREE.Vector3], crank: m.crank, crankLength: m.crankLength, stance: m.stance };
+    this.fit = { seat: m.seat, bars: [m.bars[0].clone(), m.bars[1].clone()] as [THREE.Vector3, THREE.Vector3], rest: m.bars, crank: m.crank, crankLength: m.crankLength, stance: m.stance };
   }
   /** Feet and chain: a cadence that suits the speed; when he coasts the pedals come level and stay there. */
   spin(v: number, pedalling: boolean, dt: number): void {
