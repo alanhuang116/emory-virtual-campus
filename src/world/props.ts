@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { drop, setAnisotropy, slim } from '../core/slim.ts';
 import type { GameContext, GameSystem, QualitySettings } from '../core/types.ts';
 import type { PropSpots } from '../play/contracts.ts';
+import { Flags } from './flags.ts';
 import { HeightGrid, loadTerrain, type TerrainData } from './terrainData.ts';
 import { lawnLaid } from './lawn.ts';
 import { PropField, type Placed, type PropNode } from './props/field.ts';
@@ -36,13 +37,14 @@ const PANEL: Record<string, [number, number, number, number]> = { fence_tennis: 
 
 /** Street furniture, signs, works of art, parked and moving cars. Everything is drawn by a handful of instanced calls (see props/field.ts). */
 export class PropSystem implements GameSystem, PropSpots {
-  readonly name = 'props'; private ctx!: GameContext; private lib!: PropLibrary; private places!: Places; private ground!: TerrainData; field!: PropField; traffic!: Traffic; private wires!: Wires; /** Everything placed, as objects: only while somebody works with it (`things`). */ private items: Placed[] | null = null;
+  readonly name = 'props'; private ctx!: GameContext; private lib!: PropLibrary; private places!: Places; private ground!: TerrainData; field!: PropField; traffic!: Traffic; private wires!: Wires; private flags: Flags | null = null; /** Everything placed, as objects: only while somebody works with it (`things`). */ private items: Placed[] | null = null;
   private seasonal: [number, number][] = []; private leaves = -1; private fair: Fair[] | null = null; private firm: Body[] = []; private mats: Mat[] = []; private look = 0; private dark = 0; private fresh = 0; private bikeList: Bike[] = []; private sightList: Sight[] = []; private size = new THREE.Vector2(); private q!: QualitySettings; private age = 0;
 
   async init(ctx: GameContext): Promise<void> {
     this.ctx = ctx; const a = ctx.assets, mini = ctx.quality.tier === 'mini', [lib, places, ground] = await Promise.all([loadLibrary(a, 0), loadPlaces(a), loadTerrain(a), mini ? null : this.paint(true)]);
     this.lib = lib; this.places = places; this.ground = ground; const f = (this.field = new PropField(lib, ctx.scene)), u = f.uniforms; u.uPropDetail.value = this.art.detail ?? plain(0x80808080, 6); u.uPropSigns.value = this.art.signs ?? plain(0); u.uPropCars.value = this.art.cars ?? plain(0x00ffffff, 2);
     f.set(this.things()); this.wires = new Wires(places, (x, z) => ground.height(x, z), u.uPropView); f.group.add(this.wires.mesh); this.traffic = new Traffic(ctx, f, lib, places, (x, z) => ground.height(x, z));
+    const poles = this.placed('flagpole'), stiff = (away: boolean): void => { for (const t of ['flag_us', 'flag_blue']) { const k = places.types.indexOf(t); for (let i = 0; i < places.n; i++) if (places.type[i] === k) f.hide(i, away); } }; if (poles.length) { this.flags = new Flags(ctx, poles, u.uPropView, () => stiff(false)); f.group.add(this.flags.group); stiff(true); } // the flags of the library are boards that sway: only for want of better ones
     this.season(); this.index(); this.setQuality(ctx.quality); ctx.events.on('env:changed', () => { this.season(); this.outside(true); this.fresh = 2; }); ctx.events.on('player:teleport', () => { this.traffic.reset(); this.outside(true); }); // everybody has taken what he needs of the lanes and wires
     const T = this.traffic, cars = T.push.bind(T); T.push = (p, r) => { const a = cars(p, r), b = this.push(p, r); return a || b; }; // whoever keeps out of the cars keeps out of what stands there for a while
     const p = this.places as Partial<Places>; delete p.road; delete p.lane; delete p.lanelift; delete p.wire;
@@ -117,9 +119,9 @@ export class PropSystem implements GameSystem, PropSpots {
     for (const s of p.sights) { const t = items[s.i]; this.sightList.push({ id: s.id, kind: s.kind, x: t.x, y: t.y, z: t.z, heading: deg(s.i), height: this.lib.types[t.type].hi[1] * (t.sy ?? 1) }); }
   }
 
-  setQuality(q: QualitySettings): void { this.q = q; for (const t of Object.values(this.art)) setAnisotropy(this.ctx.renderer, t, this.steep); this.field.setQuality(q); this.traffic.setQuality(q.tier); this.wires.mesh.visible = q.tier !== 'low' && q.tier !== 'mini'; }
+  setQuality(q: QualitySettings): void { this.q = q; for (const t of Object.values(this.art)) setAnisotropy(this.ctx.renderer, t, this.steep); this.field.setQuality(q); this.traffic.setQuality(q.tier); this.flags?.setQuality(q); this.wires.mesh.visible = q.tier !== 'low' && q.tier !== 'mini'; }
   update(dt: number): void {
-    const { camera, renderer } = this.ctx; if (this.age < 3) this.age += dt; else if (!this.busy && this.done < (this.fine ? 2 : 1)) { this.items = null; void this.refine(this.fine ? 2 : 1); } renderer.getDrawingBufferSize(this.size); camera.updateMatrixWorld(); this.traffic.update(dt); this.field.update(camera, this.ctx.player.position.lengthSq() > 0 ? this.ctx.player.position : camera.position, this.size.y);
+    const { camera, renderer } = this.ctx; if (this.age < 3) this.age += dt; else if (!this.busy && this.done < (this.fine ? 2 : 1)) { this.items = null; void this.refine(this.fine ? 2 : 1); } renderer.getDrawingBufferSize(this.size); camera.updateMatrixWorld(); this.traffic.update(dt); this.flags?.update(dt); this.field.update(camera, this.ctx.player.position.lengthSq() > 0 ? this.ctx.player.position : camera.position, this.size.y);
     if (this.mats.length) this.laid(); if ((this.look -= dt) < 0) { const n = this.ctx.env.night; this.look = 0.5; this.outside(this.age < 3 || this.fresh-- > 0 || Math.abs(n - this.dark) > 0.04); this.dark = n; }
   }
 
