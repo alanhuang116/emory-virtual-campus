@@ -13,6 +13,7 @@ import type { PlayerControl, PropSpots } from './play/contracts.ts';
 import type { BikeDeps } from './play/bike.ts';
 import type { FrisbeeDeps } from './play/frisbee.ts';
 import type { ThingMaker } from './characters/crowd.ts';
+import type { Lander } from './play/landing.ts';
 import type { PlayDeps, PlaySystem } from './play/play.ts';
 import type { Casting } from './play/riders.ts';
 import type { ShuttleDeps } from './play/shuttle.ts';
@@ -106,6 +107,7 @@ export class Game {
     } catch (e) { console.error('gameplay', e); this.engine.add(interact); return undefined; }
   }
 
+  /** Finds the place for whoever is set down from the map. */ lander: Lander | null = null;
   /** What one can do on campus besides walking. Each is a system of its own; one that fails is left out. */
   private async activities(): Promise<NonNullable<PlayDeps['activities']>> {
     const { interact, player, systems } = this.campus, crowd = this.crowd, out: NonNullable<PlayDeps['activities']>[number][] = [];
@@ -113,6 +115,7 @@ export class Game {
     try { const { FrisbeeSystem } = await part(() => import('./play/frisbee.ts')), frisbee = new FrisbeeSystem({ player, interact, props: systems.props as unknown as FrisbeeDeps['props'], crowd: crowd as unknown as FrisbeeDeps['crowd'] }); await frisbee.init(this.engine.ctx); this.engine.add(frisbee); out.push(frisbee); } catch (e) { console.error('frisbee', e); }
     try { const { ShuttleSystem } = await part(() => import('./play/shuttle.ts')), shuttle = new ShuttleSystem({ player, interact, props: systems.props as unknown as ShuttleDeps['props'], crowd: crowd as unknown as ShuttleDeps['crowd'] }); await shuttle.init(this.engine.ctx); this.engine.add(shuttle); this.rides = () => shuttle.aboard; this.cars = () => shuttle.heard; if (this.audio) this.audio.cars = this.cars; out.push(shuttle); } catch (e) { console.error('shuttle', e); }
     try { const { traffic } = (systems.props ?? {}) as unknown as { traffic?: Traffic }, cast = crowd as unknown as Casting | undefined; if (traffic && cast?.sim) { const { RidersSystem } = await part(() => import('./play/riders.ts')), riders = new RidersSystem(traffic, cast); await riders.init(this.engine.ctx); this.engine.add(riders); } } catch (e) { console.error('riders', e); }
+    try { const { Lander } = await part(() => import('./play/landing.ts')); this.lander = new Lander(this.engine.ctx.world, () => player.bounds, () => player.rig.crowns, (x, z, r) => (systems.vegetation as unknown as { bushes?(x: number, z: number, r: number): number[] } | undefined)?.bushes?.(x, z, r) ?? []); } catch (e) { console.error('landing', e); }
     try { const { WayOut } = await part(() => import('./play/wayout.ts')), way = new WayOut({ player, interact }); await way.init(this.engine.ctx); this.engine.add(way); } catch (e) { console.error('way out', e); }
     try { const { Prints } = await part(() => import('./world/prints.ts')), prints = new Prints({ player, crowd: crowd as unknown as PrintDeps['crowd'], bike: this.bike as unknown as PrintDeps['bike'] }); await prints.init(this.engine.ctx); this.engine.add(prints); } catch (e) { console.error('prints', e); }
     return out;

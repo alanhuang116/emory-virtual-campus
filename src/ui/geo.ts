@@ -69,7 +69,7 @@ export class Atlas {
   spot(p: Place): Spot { return { id: p.id, name: p.name, x: p.x, y: p.y, building: this.outline.get(p.id) ?? null }; }
   spotOf(b: Building): Spot { return b.place ? this.spot(b.place) : { id: b.id, name: { en: b.name ?? '', zh: b.name ?? '' }, x: b.cx, y: b.cy, building: b }; }
   /** Where to set somebody down to see a place: on a walkway, outside every wall, far enough back to take the front in, with nothing in between. */
-  vantage(s: Spot, graph: WalkGraph): { x: number; y: number; heading: number } | null {
+  vantage(s: Spot, graph: WalkGraph): { x: number; y: number; /** What is looked at. */ at: [number, number] } | null {
     const own = s.building, box = own?.box, reach = box ? Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 + 45 : 45, cx = own ? own.cx : s.x, cy = own ? own.cy : s.y; let best: { x: number; y: number } | null = null, low = Infinity;
     const near = this.buildings.filter((b) => b.box[2] > cx - reach - 30 && b.box[0] < cx + reach + 30 && b.box[3] > cy - reach - 30 && b.box[1] < cy + reach + 30);
     const blocked = (x0: number, y0: number, x1: number, y1: number) => near.some((b) => b !== own && crosses(b.ring, x0, y0, x1, y1));
@@ -80,7 +80,7 @@ export class Atlas {
     const home = best ? null : own ?? near.find((b) => inside(b.ring, s.x, s.y)); if (home) { // no walkway anywhere near: before the wall that looks to the nearest street, never inside the house
       const way = graph.snap(s.x, -s.y); for (let i = 0; i < 48; i++) { const a = (i / 24) * Math.PI, dx = Math.sin(a), dy = Math.cos(a); let d = 0; while (d < 160 && distanceTo(home.ring, home.cx + dx * d, home.cy + dy * d) < 12) d += 2; const x = home.cx + dx * d, y = home.cy + dy * d, score = way ? Math.hypot(x - way.x, y + way.z) : d; if (score < low && !near.some((b) => b !== home && distanceTo(b.ring, x, y) < 3)) { low = score; best = { x, y }; } }
     }
-    if (!best) return null; const b = best as { x: number; y: number }, far = own && inside(own.ring, s.x, s.y) ? [cx, cy] : [s.x, s.y]; return { ...b, heading: (Math.atan2(far[0] - b.x, far[1] - b.y) * 180) / Math.PI };
+    if (!best) return null; return { ...(best as { x: number; y: number }), at: own && inside(own.ring, s.x, s.y) ? [cx, cy] : [s.x, s.y] };
   }
   /** Metres from a point to the walls of a place's building (0 inside), or to its point. */
   distance(p: Place, x: number, y: number): number {

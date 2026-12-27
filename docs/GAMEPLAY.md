@@ -3,9 +3,10 @@
 **Decision of the owner, 22 December 2026:** no welcome task, no tasks at all, nothing the visitor has to do. They open the page and walk wherever they like; a few key hints at the start are enough.
 **And of 23 December 2026:** the very first visit begins with the shortest lesson possible: how to walk, `Q`, `V`, and the whole of it can be skipped.
 **And of 25 December 2026:** before the first step everybody is told which picture quality he has, that `ultra` is the best way to see the campus, and to go down step by step should it stutter. Whoever has `ultra` already hears nothing of it.
+**And of 26 December 2026:** the lesson also shows the map, and says that it teleports. Whoever points at a spot on the map is asked whether he wants to be there, and then he is. A roof refuses, water leads to its shore, and nobody is set down in an odd place.
 
 So the rule for everything here is: **the campus never asks, it only answers.** It plays like a calm open-world game without quests: you always know where you are and how to get
-somewhere, and within a minute's walk there is something that reacts when *you* touch it. (The lesson and the card about the quality are the two exceptions, both on the first visit only.) What does not exist: tasks, journal, tracker, stamps, ranks, records, collections, quizzes,
+somewhere, and within a minute's walk there is something that reacts when *you* touch it. (The exceptions: the lesson and the card about the quality, both on the first visit only, and the question on the map, which nobody hears who has not pointed at a spot himself.) What does not exist: tasks, journal, tracker, stamps, ranks, records, collections, quizzes,
 offers, people who call the visitor over, notices that celebrate something, glowing pillars, coins, cartoon icons.
 
 Types shared by all modules: `src/play/contracts.ts`. If a type is missing something you need, tell main; do not work around it in private.
@@ -16,8 +17,8 @@ Types shared by all modules: `src/play/contracts.ts`. If a type is missing somet
 2. Whoever comes for the first time and does not have `ultra` finds one card in between (`src/ui/finest.ts`): his present quality as five bars, and three ways out of it: **Choose Ultra** (one touch, the campus is made ready behind the last picture and the lesson waits for that), **Keep** what he has (also `Esc`, `B`), **Open Settings**.
    It asks once: an answer is noted in his browser (`emory-campus.finest`), and whoever closes the page without one finds it again. On later visits it is one line for nine seconds, and only while the page chooses by itself and has not chosen `ultra`; whoever has picked a lighter one himself is left in peace. Where a quality of his own choice falls below
    some 25 pictures a second, one line, once, says where to go down a step. What the device cannot hold at all is taken back: docs/ANY_DEVICE.md, "How the page chooses", 6.
-3. On the very first visit a small plate near the lower edge teaches three things, one after the other (`src/ui/lesson.ts`): **walk** (`W A S D` or the arrow keys; the keys light up under the fingers), **a gesture** (`Q`), **through whose eyes one looks** (`V`).
-   Each is learned by doing it, in any order, and the yellow rule on top of the plate shows in three parts how far it has come: about ten seconds for whoever follows it. `Enter` ends all of it at once (`B` on a controller, *Skip* under the thumb), what nobody
+3. On the very first visit a small plate near the lower edge teaches four things, one after the other (`src/ui/lesson.ts`): **walk** (`W A S D` or the arrow keys; the keys light up under the fingers), **a gesture** (`Q`), **through whose eyes one looks** (`V`), **the map** (`M`), of which it says at once that it also teleports.
+   Each is learned by doing it, in any order, and the yellow rule on top of the plate shows in four parts how far it has come: about ten seconds for whoever follows it. `Enter` ends all of it at once (`B` on a controller, *Skip* under the thumb), what nobody
    tries goes by itself, nothing is held back meanwhile, and it does not come back on later visits. `H` shows every key at any time; a line of keys then stands on the picture for half a minute. On touch the two thumb areas are drawn faintly, and the button that is meant is yellow.
 4. That is all. No camera is taken away, no one stops the visitor, nothing else opens by itself.
 
@@ -52,7 +53,15 @@ The same tool leads the students past the low walls, hedges, posts and benches b
 again; snowfall fills them within a quarter of an hour, and they go when it melts. One measure says how much snow lies at a place, for the prints and for the sound alike: steps and tyres crunch only where there is some, not on ground that cars, a roof or an evergreen have kept bare. The soles are four of our own making, not those of the shoes one sees. Hats, shoulders and backpacks turn white while it snows and are
 clear again a minute after the last flake; it lies on cars, buses and bicycles as long as on the ground, but not in a cabin, and whoever drives has wiped the panes.
 
-**Big map** (`M`): search, filters for places, food, bicycles, shuttle stops, art, step-free ways; for every place *Show me the way* and *Go there now*. Places the visitor has been to carry a small tick, nothing more.
+**Big map** (`M`): search, filters for places, food, bicycles, shuttle stops, art, step-free ways; for every place *Show me the way* and *Teleport there*. Places the visitor has been to carry a small tick, nothing more.
+A click, a tap or `Enter` on any spot sets a pin and asks **Teleport here?**, with what the ground there is called and how far it is on foot (`src/ui/there.ts`). One more touch and he stands there; a click elsewhere moves the pin, `Esc` takes it away. The card stays on the part of the map that can be seen, moves the map a little where there is no room for it, and whatever button it would cover steps aside.
+
+**Where one comes to stand** (`src/ui/arrival.ts` for what the map knows, `src/play/landing.ts` for what the campus knows):
+
+- A roof is refused, in words, and so is everything beyond the campus. The sign of a place or its name leads to the walkway in front of it, with the eyes on the building.
+- Water leads to the nearest shore, a roadway or a railway to the pavement beside it, a bridge onto the bridge. Among the unnamed houses at the edge of the campus nobody lands in a private garden, but on the pavement before it.
+- From the spot itself outwards in rings, the first place wins that is level, has room for the shoulders, is no planted bed, shrub, stair or closed yard, and from which one can walk away. Then the best view is looked for: free in front, no wall, trunk, rail or low crown between the camera and the visitor. It takes about a millisecond.
+- 900 random points of the map: none ended in water, in a house, in a bed, on a roadway or on the rails.
 **Suggested walks** are a list on the map page: choosing one draws the route and the stops; leaving it costs nothing.
 
 ## 3. Things that answer

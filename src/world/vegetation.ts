@@ -99,6 +99,8 @@ export class VegetationSystem implements GameSystem {
   /** Positions of trunks in the core area for collision: [x, z, radius, …]. */
   trunks(): Float32Array { return Float32Array.from(this.posts); }
 
+  /** The shrubs round a place: x, y, z, height and radius of each. */
+  bushes(x: number, z: number, r: number): number[] { return this.field?.bushes(x - r, z - r, x + r, z + r) ?? []; }
   /** Plant shrubs, hedges and ground covers. Heights and radii in metres; what is left out is chosen by kind. */
   addShrubs(list: readonly ShrubSpec[]): void { this.field.add(list.map((s) => this.shrub(s))); }
   private shrub(s: ShrubSpec): Plant {

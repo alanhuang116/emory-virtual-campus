@@ -1,4 +1,5 @@
 import type { GameContext } from '../core/types.ts';
+import type { Arrival } from './arrival.ts';
 import type { Cartographer } from './cartography.ts';
 import type { Content, Place } from './content.ts';
 import type { Atlas, Spot } from './geo.ts';
@@ -28,6 +29,10 @@ export interface App {
   guideTo(to: Spot, walk?: boolean): void;
   /** Set the player down in front of it. */
   goTo(to: Spot): void;
+  /** Set him down at this very spot (arrival.ts). */
+  travel(to: Arrival): void;
+  /** What people call the ground at this spot; campus metres. */
+  spotName(x: number, y: number): string;
   /** Show the way from stop to stop; `there` begins at the first one instead of from here. */
   startWalk(id: string, there: boolean): void;
   sound(s: UiSound): void; toast(text: string): void;

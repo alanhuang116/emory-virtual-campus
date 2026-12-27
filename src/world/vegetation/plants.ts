@@ -97,6 +97,8 @@ export class PlantField {
   }
   /** Numbers of the trees in a box, without the shrubs. */
   within(x0: number, z0: number, x1: number, z1: number): Uint32Array { const t = this.tab, M = this.kit.models, out: number[] = [], a = (x0 + 1700) * 16, b = (x1 + 1700) * 16, c = (z0 + 2300) * 16, d = (z1 + 2300) * 16; for (let i = 0, o = 0; i < this.count; i++, o += 4) { const x = t[o] & 65535, z = t[o] >>> 16; if (x >= a && x <= b && z >= c && z <= d && M[t[o + 1] >>> 24].kind === 'tree') out.push(i); } return Uint32Array.from(out); }
+  /** The shrubs in a box, without what only covers the ground: x, y, z, height and radius of each. */
+  bushes(x0: number, z0: number, x1: number, z1: number): number[] { const t = this.tab, M = this.kit.models, out: number[] = [], a = (x0 + 1700) * 16, b = (x1 + 1700) * 16, c = (z0 + 2300) * 16, d = (z1 + 2300) * 16; for (let i = 0, o = 0; i < this.count; i++, o += 4) { const x = t[o] & 65535, z = t[o] >>> 16; if (x < a || x > b || z < c || z > d) continue; const m = M[t[o + 1] >>> 24]; if (m.kind !== 'shrub') continue; const n = this.one, k = this.read(i); out.push(n[k], n[k + 1], n[k + 2], n[k + 8], m.rc * n[k + 4]); } return out; }
   /** The same plants in the order of their rank. */
   private ranked(ids: Uint32Array): Uint32Array { const at = this.steps.fill(0), k = this.rank, out = new Uint32Array(ids.length); for (let i = 0; i < ids.length; i++) at[k[ids[i]] + 1]++; for (let i = 1; i < 257; i++) at[i] += at[i - 1]; for (let i = 0; i < ids.length; i++) out[at[k[ids[i]]]++] = ids[i]; return out; }
   /** Where a list in the order of rank ends, when only this share of it is wanted. */

@@ -19,7 +19,7 @@ import type { View } from './views/view.ts';
  * The page. A picture of the campus is up already (src/views/first.ts, which has called this file); now comes the interface, and the 3D world, a separate chunk, is built behind both and takes the picture's place.
  * Until the world exists the interface talks to stand-ins that remember what was asked.
  */
-let game: Game | null = null; /** The visitor has chosen another place than the start before the campus stood. */ let away: [x: number, z: number, heading?: number] | null = null, stands = false; /** The browser has taken the graphics system from the page. */ let lost = false; /** He was on the campus a moment ago, in this tab, and is on his way back there. */ let here: Here | null = left;
+let game: Game | null = null; /** The visitor has chosen another place than the start before the campus stood. */ let away: [x: number, z: number, heading?: number, y?: number] | null = null, stands = false; /** The browser has taken the graphics system from the page. */ let lost = false; /** He was on the campus a moment ago, in this tab, and is on his way back there. */ let here: Here | null = left;
 const q = new URLSearchParams(location.search), app = document.getElementById('app')!, saved = loadSettings();
 const asked = { sensitivity: saved.sensitivity, invertY: saved.invertY, fov: saved.fov, tier: (q.get('quality') as QualityTier | null) ?? saved.quality, volume: { ...saved.volume } };
 if (q.has('test')) { // for tools that cannot listen from outside (tools/safari.mjs)
@@ -34,7 +34,8 @@ function ease(): void { ui.ease(asked.tier as QualityTier); asked.tier = given =
 const need = (): Game => { if (!game) throw new Error('the campus is still loading'); return game; };
 
 const host: UIHost = {
-  avatars: () => need().avatars(), setAvatar: (id) => void game?.setAvatar(id), teleport: (x, z, h) => { if (stands) game!.campus.player.teleport(x, z, h); else away = [x, z, h]; },
+  avatars: () => need().avatars(), setAvatar: (id) => void game?.setAvatar(id), teleport: (x, z, h, y) => { if (stands) game!.campus.player.teleport(x, z, h, y); else away = [x, z, h, y]; },
+  land: (w) => (stands ? game?.lander?.find(w) : undefined), get bounds() { return game?.campus.player.bounds; },
   sky: { setTime: (h) => game?.sky?.setTime(h), setSeason: (s) => game?.sky?.setSeason(s), setWeather: (w, s) => game?.sky?.setWeather(w, s), get timeScale() { return game?.sky?.timeScale ?? 1; }, set timeScale(v) { if (game?.sky) game.sky.timeScale = v; } },
   quality: { get tier() { return game?.engine.tier ?? guessTier(device.speed?.name ?? ''); }, set: (t) => { asked.tier = t; if (steady) { given = t; void game!.engine.setTier(t); } } },
   capture: () => need().engine.capture(), interactable: () => game?.interactable() ?? null, setPaused: (on) => { if (game) game.engine.paused = on; },
@@ -105,7 +106,7 @@ async function takeOver(g: Game, usual: Light | null): Promise<void> {
   const proof = async (): Promise<void> => { await g.seen(3); if (!(await g.shows())) throw new Error('WebGL: the campus is drawn, but nothing is to be seen'); }, measure = async (): Promise<void> => { await g.measure(spare()); if (engine.hopeless && spare()) { engine.stop(); throw new Error(SLOW); } if (await suit(g)) await g.measure(); steady = true; }; // then he gets the pictures: nobody fades into black, or into a picture that moves twice a second
   if (here) { g.stand(null, here.yaw, here.pitch); stands = true; g.covered = true; engine.start(); await proof(); await measure(); if (here) { g.covered = false; ui.ready(); await cover!.fade(ui.reduced ? 0.2 : 0.6); return; } stands = false; } // and if he has turned to the start page meanwhile:
   if (usual) { g.stand(); await g.light(usual, true); } const v = view;
-  if (!v || away) { g.stand(); if (away) player.teleport(...away); g.covered = !!v; stands = true; engine.start(); await proof(); await measure(); g.covered = false; ui.ready(); await v?.fade(0.5); return; }
+  if (!v || away) { g.stand(); stands = true; if (away) { const [x, z, heading, up] = away, a = ui.landing({ x, y: -z, heading, up }); player.teleport(a.x, -a.y, a.heading, a.up); } g.covered = !!v; engine.start(); await proof(); await measure(); g.covered = false; ui.ready(); await v?.fade(0.5); return; }
   const stand = (): void => g.stand(v.pose, v.pose.yaw, v.pose.pitch); let at = v.at; g.covered = true; stand();
   engine.onFrame((dt) => {
     if (over) return; if (!led) { player.yaw = v.pose.yaw; player.pitch = v.pose.pitch; return; }

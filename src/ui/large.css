@@ -72,6 +72,8 @@
 .em-ui.huge .detail .acts .btn { flex-basis: 100%; } .em-ui.huge .detail .acts .main { font-size: min(.92rem, 5.6 * var(--u)); }
 .em-ui.huge .walk { padding-inline: var(--m); } .em-ui.huge .walk::before { left: var(--m); right: var(--m); } .em-ui.huge .walk b { font-size: min(1.62rem, 8.4 * var(--u)); } .em-ui.huge .stop { gap: .5rem; } .em-ui.huge .num { width: 34px; height: 34px; font-size: min(.88rem, 19px); } .em-ui.huge .stop-text { padding-left: calc(34px + .5rem); }
 .em-ui.huge .map-tools { right: calc(10px + var(--cover, 0px) + var(--sr)); top: 10px; } .em-ui.huge .map-tools button { width: 46px; height: 46px; } .em-ui.huge .map-tools .ico { width: 24px; height: 24px; }
+.em-ui.huge.huge .map-tip { left: 6px; right: calc(64px + var(--cover, 0px) + var(--sr)); bottom: calc(32px + var(--sb)); width: auto; max-width: none; margin: 0; gap: 8px; padding: 5px 10px 6px 8px; font-size: min(1rem, 4.9 * var(--u)); line-height: 1.25; } .em-ui.huge .map-tip .ico { width: 24px; height: 24px; } .em-ui.huge.huge.tall .map-tip { bottom: 32px; }
+.em-ui.huge .th-acts { gap: 8px; } .em-ui.huge .th-acts .btn { padding-inline: min(1.1rem, 3 * var(--u)); }
 .em-ui.huge .map-layers { left: 10px; top: 10px; } .em-ui.huge.huge.huge .map-layers button { min-height: 46px; padding: 0 9px; } .em-ui.huge.huge .map-layers button span { display: none; } .em-ui.huge .map-layers .ico { width: 28px; height: 28px; padding: 3px; }
 .em-ui.huge .map-note { left: 10px; top: 64px; max-width: calc(100% - 76px); font-size: min(var(--small), 19px); } .em-ui.huge .map-data { left: 4px; bottom: 4px; max-width: calc(100% - 8px); padding: 0 6px; font-size: min(.82rem, 4.2 * var(--u)); } .em-ui.huge.flat .map-data { bottom: calc(4px + var(--sb)); }
 

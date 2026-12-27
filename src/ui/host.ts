@@ -22,8 +22,12 @@ export interface UIHost {
   avatars(): AvatarOption[] | Promise<AvatarOption[]>;
   setAvatar(id: string): void;
 
-  /** Put the player on walkable ground near (x, z) in world units, facing `heading` degrees (0 north, 90 east). */
-  teleport(x: number, z: number, heading?: number): void;
+  /** Put the player on walkable ground near (x, z) in world units, facing `heading` degrees (0 north, 90 east); `y`: on the floor at about this height, where there are several. */
+  teleport(x: number, z: number, heading?: number, y?: number): void;
+  /** Optional: the place where somebody comes to stand who has pointed at the map; null: there is none, undefined: nobody knows yet. */
+  land?(w: Landing): Landed | null | undefined;
+  /** Optional: where the walkable campus ends, x and z from, x and z to. */
+  readonly bounds?: readonly [number, number, number, number];
 
   /** Hour, season, weather and the speed of time. The SkySystem itself fits. */
   sky: SkyControl;
@@ -75,6 +79,12 @@ export interface UIHost {
   audio?: { play(sound: UiSound): void; setVolume(bus: AudioBus, value: number): void; /** The piece of music one hears just now; the menu names it. */ piece?(): { title: string; author: string; source: string } | null };
 }
 
+/** What is asked of a place where somebody is set down. World units. */
+export interface Landing {
+  x: number; z: number; /** On the floor at about this height, where there are several. */ y?: number; /** Metres that it may lie away from there. */ reach: number; /** What the map knows of it: not on a street, not in a house. */ fits?: (x: number, z: number) => boolean;
+  /** Points of the walkways round there, x and z: he has to get to one of them. */ ways: ArrayLike<number>; /** What there is to see from there: radians (0 north, positive to the right), and how much it is worth. */ sights: readonly (readonly [number, number])[]; /** What he is to look at, if that is certain: x and z. */ at?: readonly [number, number]; /** It is a small thing: he stands a little turned, or he would hide it. */ beside?: boolean;
+}
+export interface Landed { x: number; y: number; z: number; /** Degrees. */ heading: number; /** How good a place it is, 0 to 1. */ good: number }
 export interface Text { en: string; zh: string }
 export interface AvatarOption { id: string; label: string | Text; /** Image URL (data URLs are fine) or something drawable. Upright, about 3:4. */ portrait: string | HTMLCanvasElement | ImageBitmap }
 export interface SkyControl {

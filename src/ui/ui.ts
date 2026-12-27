@@ -10,6 +10,7 @@ import { device, lower } from '../core/quality.ts';
 import type { GameContext, GameEvents, GameSystem, QualitySettings, QualityTier, Season } from '../core/types.ts';
 import { Doors, front } from '../play/doors.ts';
 import type { App, PageId } from './app.ts';
+import { again, before, type Arrival } from './arrival.ts';
 import { ask } from './ask.ts';
 import { Book, langSwitch, markLang } from './book.ts';
 import { Cartographer } from './cartography.ts';
@@ -221,7 +222,7 @@ export class UISystem implements GameSystem, App {
     const root = document.documentElement; if (!this.touch || window.innerWidth >= 1000 || document.fullscreenElement || !root.requestFullscreen) return;
     if (navigator.userActivation && !navigator.userActivation.isActive) addEventListener('pointerup', () => this.wide(), { once: true }); else void root.requestFullscreen().catch(() => undefined);
   }
-  /** The very first time: three things and no more (lesson.ts), which one key ends; in pictures there is only a line of keys to show. */
+  /** The very first time: four things and no more (lesson.ts), which one key ends; in pictures there is only a line of keys to show. */
   private teach(): void { if ((this.untaught = this.turning)) return; if (this.pictures) { if (!read('taught', false)) this.help(); } else if (this.hud && this.hud.help !== 'off' && !read('lesson', false)) this.hud.lesson.start(); }
   /** The keys, or where the thumbs go. Once they have been seen or used they stay away, also on the next visit; asking for help brings them back. */
   private help(): void { if (this.hud?.lesson.active) return; if (this.pictures && this.touch) { if (this.tip && this.hud) this.known = this.hud.toast(pick(this.tip), 'locate', 9000, true); write('taught', true); return; } this.hud?.teach(this.pictures); this.pad?.teach(() => write('taught', true)); }
@@ -264,7 +265,7 @@ export class UISystem implements GameSystem, App {
   private act(a: UIAction): void {
     if (this.stopped || (this.pictures && /^(time|photo|gesture|jump)$/.test(a))) return; if (a === 'namesOff') { this.hud?.names.hold(false); return; } const now = performance.now(); if (this.acted.a === a && now - this.acted.t < 60) return; this.acted = { a, t: now }; if (this.screen === 'start' && !this.book) return; const on = this.screen;
     if (a === 'pause') { if (on === 'play') this.openMenu(); else if (on === 'menu') this.show('play'); else if (!this.book?.back()) this.close(); }
-    else if (a === 'map') { if (this.book?.current === 'map') this.close(); else if (this.started) { this.hud?.done('map'); this.openPage('map'); } } else if (a === 'help') { if (this.book?.current === 'help') this.close(); else this.openPage('help'); }
+    else if (a === 'map') { if (this.book?.current === 'map') this.close(); else if (this.started) { this.hud?.done('map'); this.hud?.lesson.did('map'); this.openPage('map'); } } else if (a === 'help') { if (this.book?.current === 'help') this.close(); else this.openPage('help'); }
     else if (!this.started || on === 'book') return; else if (a === 'time') { if (on === 'sky') this.close(); else this.openSky(); } else if (a === 'photo') { if (this.photo) this.show('play'); else this.openPhoto(); }
     else if (on === 'play' && this.hud) this.walking(a, this.hud);
   }
@@ -303,7 +304,11 @@ export class UISystem implements GameSystem, App {
   private lead(to: Spot): boolean { const g = this.goal(to); if (this.guide.start(g, this.settings.stepFree) || (this.settings.stepFree && this.guide.start(g, false))) return true; this.toast(t('map.noroute')); return false; }
   /** Key G: off the bicycle first, then the route. */
   private stop(route = false): void { if (!route && this.host.play?.quit()) return; if (this.guide.active || this.walk) this.sound('close'); this.leaveWalk(); this.guide.stop(); }
-  goTo(to: Spot): void { const v = this.graph && this.atlas?.vantage(to, this.graph), p = v || { x: to.x, y: to.y, heading: undefined }; if (this.guide.target?.id === to.id) this.guide.stop(); this.host.teleport(p.x, -p.y, p.heading); this.enter(); }
+  goTo(to: Spot): void { if (this.guide.target?.id === to.id) this.guide.stop(); this.travel((this.atlas && before(this, to)) ?? to); }
+  travel(to: Arrival): void { this.host.teleport(to.x, -to.y, to.heading, to.up); this.enter(); }
+  /** A place that was chosen before the campus stood, now that it can say where there is room. */
+  landing(to: Arrival): Arrival { return this.atlas ? again(this, to) : to; }
+  spotName(x: number, y: number): string { return this.where?.at(x, y) ?? ''; }
   private spot(id: string): Spot | null { const p = this.place(id); return p && this.atlas ? this.atlas.spot(p) : null; }
   startWalk(id: string, there: boolean): void {
     const w = this.content.walks.find((x) => x.id === id), p = this.ctx?.player.position, first = w && this.spot(w.stops[0].placeId); if (!w || !p || !first) return; this.leaveWalk(); this.guide.stop(); const near = Math.hypot(first.x - p.x, first.y + p.z) < 40;
