@@ -103,6 +103,8 @@ export class Motor {
   /** Radians per second the body turns. */
   get turning(): number { return this.turned; }
   place(x: number, y: number, z: number, yaw = this.yaw): void { this.pos.set(x, y, z); this.was.copy(this.pos); this.safe.copy(this.pos); this.firm0.copy(this.firm.copy(this.pos)); this.firmT = 0; this.slipped = this.steep = false; this.base = y; this.yaw = this.yawWas = yaw; this.vel.set(0, 0, 0); this.grounded = true; this.climb = null; this.held = false; this.wall = 0; this.forget(); this.grade = this.grade0 = this.roundT = this.rate = this.wish = this.gain = this.aside = this.bend = this.airTime = this.jumpWish = this.recover = this.turned = this.load = this.legs = 0; this.effort = 1; }
+  /** He is in the air over the place where he stood and comes down so fast, m/s. This is said anew in every frame; from the next step on he falls by himself. */
+  hover(y: number, falls: number): void { this.pos.y = this.base = y; this.was.copy(this.pos); this.vel.set(0, -falls, 0); this.grounded = false; this.airTime = 0.2; }
   /** Remembered for a moment, so that a key pressed just before the landing still counts. */
   jump(): void { this.jumpWish = 0.18; }
   /** A step or two aside while going on, −1 left, 1 right: round somebody who stands in the way. */

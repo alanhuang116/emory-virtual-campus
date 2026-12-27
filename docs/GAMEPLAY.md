@@ -3,7 +3,7 @@
 **Decision of the owner, 22 December 2026:** no welcome task, no tasks at all, nothing the visitor has to do. They open the page and walk wherever they like; a few key hints at the start are enough.
 **And of 23 December 2026:** the very first visit begins with the shortest lesson possible: how to walk, `Q`, `V`, and the whole of it can be skipped.
 **And of 25 December 2026:** before the first step everybody is told which picture quality he has, that `ultra` is the best way to see the campus, and to go down step by step should it stutter. Whoever has `ultra` already hears nothing of it.
-**And of 26 December 2026:** the lesson also shows the map, and says that it teleports. Whoever points at a spot on the map is asked whether he wants to be there, and then he is. A roof refuses, water leads to its shore, and nobody is set down in an odd place.
+**And of 26 December 2026:** the lesson also shows the map, and says that it teleports. Whoever points at a spot on the map is asked whether he wants to be there, and then he flies down to it out of the map. A roof refuses, water leads to its shore, and nobody is set down in an odd place.
 
 So the rule for everything here is: **the campus never asks, it only answers.** It plays like a calm open-world game without quests: you always know where you are and how to get
 somewhere, and within a minute's walk there is something that reacts when *you* touch it. (The exceptions: the lesson and the card about the quality, both on the first visit only, and the question on the map, which nobody hears who has not pointed at a spot himself.) What does not exist: tasks, journal, tracker, stamps, ranks, records, collections, quizzes,
@@ -54,14 +54,24 @@ again; snowfall fills them within a quarter of an hour, and they go when it melt
 clear again a minute after the last flake; it lies on cars, buses and bicycles as long as on the ground, but not in a cabin, and whoever drives has wiped the panes.
 
 **Big map** (`M`): search, filters for places, food, bicycles, shuttle stops, art, step-free ways; for every place *Show me the way* and *Teleport there*. Places the visitor has been to carry a small tick, nothing more.
-A click, a tap or `Enter` on any spot sets a pin and asks **Teleport here?**, with what the ground there is called and how far it is on foot (`src/ui/there.ts`). One more touch and he stands there; a click elsewhere moves the pin, `Esc` takes it away. The card stays on the part of the map that can be seen, moves the map a little where there is no room for it, and whatever button it would cover steps aside.
+A click, a tap or `Enter` on any spot sets a pin and asks **Teleport here?**, with what the ground there is called and how far it is on foot (`src/ui/there.ts`). One more touch and he is on his way; a click elsewhere moves the pin, `Esc` takes it away. The card stays on the part of the map that can be seen, moves the map a little where there is no room for it, and whatever button it would cover steps aside.
 
 **Where one comes to stand** (`src/ui/arrival.ts` for what the map knows, `src/play/landing.ts` for what the campus knows):
 
 - A roof is refused, in words, and so is everything beyond the campus. The sign of a place or its name leads to the walkway in front of it, with the eyes on the building.
 - Water leads to the nearest shore, a roadway or a railway to the pavement beside it, a bridge onto the bridge. Among the unnamed houses at the edge of the campus nobody lands in a private garden, but on the pavement before it.
 - From the spot itself outwards in rings, the first place wins that is level, has room for the shoulders, is no planted bed, shrub, stair or closed yard, and from which one can walk away. Then the best view is looked for: free in front, no wall, trunk, rail or low crown between the camera and the visitor. It takes about a millisecond.
+- Nobody comes down among people who stand or sit together, nor with one of them before the lens; and whoever walks is not put within seven metres of the place in that moment.
 - 900 random points of the map: none ended in water, in a house, in a bed, on a roadway or on the rails.
+
+**The way down** takes a little over two seconds and has no cut in it:
+
+- The page slides away, the lettering goes, and the map itself plunges toward the pin and turns until up is where he will look (`src/ui/dive.ts`). The browser does this part by itself, so it stays smooth while a slow telephone is busy with the new place.
+- When the place has been drawn, the campus lies under the map, seen from the same point: every roof, path and crown under its own picture. The map melts away over it, and the lens comes down in one curve to where it belongs, behind his shoulder or into his eyes (`src/player/descent.ts`). It takes a way without walls; where there is only a roof or the deck of a bridge above the place, it is dark for that moment.
+- The pin leaves a ring of Emory Yellow on the ground (`src/ui/landring.ts`). It keeps its size on the screen, closes round the place, and runs out over the ground when his feet touch it. He comes down with the lens, arms out, and takes it up with his knees.
+- One hears it: three rising notes, the wind, the feet on what lies there, two warm notes. A telephone gives a short tap at the beginning and at the end, a controller a short rumble.
+- Any key, finger or stick makes it short; the second half of a double click does not. `Esc`, the map key or a telephone that is turned end it at once, and he stands there. Whoever has asked his system for less motion stands there without all this.
+
 **Suggested walks** are a list on the map page: choosing one draws the route and the stops; leaving it costs nothing.
 
 ## 3. Things that answer

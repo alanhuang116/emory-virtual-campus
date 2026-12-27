@@ -2,6 +2,7 @@ import type { Season } from '../core/types.ts';
 import { EXTENT, type Cartographer, type View } from './cartography.ts';
 import type { Place } from './content.ts';
 import { group } from './content.ts';
+import type { Lifted } from './dive.ts';
 import { brush, clamp, h, lerp } from './dom.ts';
 import type { Atlas, Building } from './geo.ts';
 import { inside } from './geo.ts';
@@ -31,6 +32,11 @@ export class MapView {
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(this.el);
   }
   dispose(): void { this.ro.disconnect(); cancelAnimationFrame(this.raf); clearTimeout(this.settle); for (const c of [this.base, this.top, this.store]) if (c) c.width = c.height = 0; this.store = null; this.w = 0; } // the memory comes back now, not some time
+  /** Hands over what is painted, for the way down to a place (dive.ts). The map is empty afterwards and has to go. */
+  lift(): Lifted | null {
+    const { store: ground, stored: st, top: signs, view } = this; if (!ground || !st || this.w < 2) return null; const { left, top, width, height } = this.el.getBoundingClientRect(); cancelAnimationFrame(this.raf); this.ro.disconnect(); this.store = this.stored = null; this.top = h('canvas'); this.raf = -1;
+    return { ground, view: st.v, w: st.w, h: st.h, signs, box: { left, top, width, height }, seen: { ...view } };
+  }
   /** Pixels at the right edge that an open page covers: what is shown keeps to the rest. */
   private cover = 0; private again: (() => void) | null = null;
   setCover(px: number, keep: { x: number; y: number } | null = null): void { px = px > this.w * 0.8 ? 0 : px; if (px === this.cover) return; this.cover = px; if (this.again) this.again(); else if (keep) this.flyTo(keep.x, keep.y, this.view.scale); else this.redraw(); }

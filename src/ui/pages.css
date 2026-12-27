@@ -109,6 +109,20 @@
 .em-ui .map-data a { color: inherit; text-decoration-color: rgb(12 35 64 / .35); text-underline-offset: .28em; pointer-events: auto; } .em-ui .map-data a:hover { color: var(--link); } .em-ui .map-data span::before { content: ' · '; }
 .em-ui .map-data { position: absolute; left: .8rem; bottom: calc(.65rem + var(--sb)); max-width: min(60%, calc(100% - var(--cover, 0px) - 1.6rem)); padding: .12rem .55rem; font-size: .82rem; color: var(--ink2); background: rgb(255 255 255 / .84); pointer-events: none; }
 
+/* ---- the way down out of the map (dive.ts) ----
+   The map lies under the page that is leaving, and over the campus. Its pictures are moved as they are; nothing in here is painted twice. */
+.em-ui .dive { position: absolute; inset: 0; z-index: 8; overflow: hidden; background: #d9dbd4; contain: strict; pointer-events: none; transition: opacity .38s cubic-bezier(.45, 0, .6, 1); } .em-ui .dive.quick { transition-duration: .18s; } .em-ui .dive.rises { animation: em-fade .2s; } .em-ui .dive.melts { opacity: 0; }
+.em-ui .dv-sheet { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; } .em-ui .dv-sheet canvas { position: absolute; max-width: none; }
+.em-ui .dv-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; } .em-ui .dv-pin > * { position: absolute; left: 0; top: 0; }
+.em-ui .dv-pin .th-pin { animation: dv-press .3s ease-out; transition: transform .3s cubic-bezier(.4, 0, 1, 1), opacity .24s; } .em-ui .melts .dv-pin .th-pin { transform: translateY(-1.6rem) scale(.8); opacity: 0; } @keyframes dv-press { 0% { transform: none; } 35% { transform: scale(1.14, .82); } 70% { transform: scale(.97, 1.05); } 100% { transform: none; } }
+.em-ui .dv-ring, .em-ui .dv-wave { width: 2.5rem; height: 2.5rem; margin: -1.25rem 0 0 -1.25rem; border: .2rem solid var(--yellow); border-radius: 50%; } .em-ui .dv-ring { animation: dv-ring .9s ease-in-out infinite alternate; } .em-ui .dv-ring::after { content: ''; position: absolute; inset: -.32rem; border: 1.5px solid var(--blue); border-radius: 50%; } .em-ui .dv-wave { border-color: var(--blue); animation: dv-wave .55s ease-out both; }
+@keyframes dv-ring { from { transform: scale(.86); } to { transform: scale(1.06); } } @keyframes dv-wave { from { transform: scale(.4); opacity: .95; } to { transform: scale(2.6); opacity: 0; } }
+/* The book slides off it: the bar up, the list to its side (on a phone held upright: down), what lay on the map fades. */
+.em-ui .book.leaving { background: none; animation: none; pointer-events: none; } .em-ui .leaving .bk-body, .em-ui .leaving .map-stage { background: none; } .em-ui .leaving .map-view, .em-ui .leaving .there > :not(.th-card) { visibility: hidden; } .em-ui .leaving .map-stage > :not(.map-view) { opacity: 0; }
+.em-ui .leaving .bk-bar { transform: translateY(-105%); } .em-ui .leaving .side { transform: translateX(-102%); } .em-ui .leaving .sheet { transform: translateX(calc(100% + 2.4rem)); } .em-ui.tall .leaving :is(.side, .sheet) { transform: translateY(102%); } .em-ui .leaving :is(.bk-bar, .side, .sheet) { animation: none; transition: transform .4s cubic-bezier(.5, 0, .85, .5); } .em-ui .leaving .pg:not(.split) { opacity: 0; transition: opacity .2s; }
+/* Until he has landed nothing stands before the picture; fingers and keys work all the same. */
+.em-ui.flying[data-screen] > :is(.hud, .touch, .card.card) { opacity: 0; transition: none; } .em-ui.flying > :is(.hud, .card) * { pointer-events: none !important; }
+
 /* ---- a place ---- */
 .em-ui .sheet { --in: 2.4rem; --il: var(--in); position: absolute; right: 0; top: 0; bottom: 0; z-index: 5; display: flex; flex-direction: column; width: var(--sheet); background: #fff; pointer-events: auto; animation: em-sheet .42s var(--ease); } .em-ui .sheet::before { content: ''; position: absolute; right: 100%; top: 0; bottom: 0; width: 2.4rem; background: var(--edge-left) 0 0 / 100% 100% no-repeat; pointer-events: none; }
 @keyframes em-sheet { from { transform: translateX(100%); } }

@@ -10,11 +10,12 @@ import { device, lower } from '../core/quality.ts';
 import type { GameContext, GameEvents, GameSystem, QualitySettings, QualityTier, Season } from '../core/types.ts';
 import { Doors, front } from '../play/doors.ts';
 import type { App, PageId } from './app.ts';
-import { again, before, type Arrival } from './arrival.ts';
+import { again, before, roofs, type Arrival } from './arrival.ts';
 import { ask } from './ask.ts';
 import { Book, langSwitch, markLang } from './book.ts';
 import { Cartographer } from './cartography.ts';
 import { loadContent, NOTHING, type Content, type Place, type Walk } from './content.ts';
+import { Dive } from './dive.ts';
 import { h, quietly, retranslate, trap, turn } from './dom.ts';
 import { Atlas, type Spot } from './geo.ts';
 import { WalkGraph, type NavFile } from './graph.ts';
@@ -25,6 +26,7 @@ import { FinestCard } from './finest.ts';
 import { Hud, sky } from './hud.ts';
 import { clock, getLang, heading, pick, setLang, setUnits, t, type Lang } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
+import type { LandRing } from './landring.ts';
 import { keyboard, recap } from './keycaps.ts';
 import { MapView } from './mapview.ts';
 import { Menu, type MenuItem, musicRow } from './menu.ts';
@@ -72,6 +74,7 @@ export class UISystem implements GameSystem, App {
   private near: Place | null = null; private front: Place | null = null; private it: Interactable | null = null; private named = new Set<string>(); private hush = false; private walk: { w: Walk; at: number } | null = null;
   private slow = 0; private slower = 0; private last = 0; private acted = { a: '', t: 0 }; private played = 0; private expected = 0; private asked = 0; /** Show the keys once more when the help page closes. */ private again = false; private gone = 0; private seen = { x: 1e9, y: 1e9, a: 0 };
 
+  /** On his way down to a place that he has chosen on the map (dive.ts); his feet have not touched the ground yet. */ private dive: Dive | null = null; private aloft = false; private ring: LandRing | null = null;
   /** He is a visitor and not a tool: he may be told that there is a finer quality (finest.ts). */ tells = false; private finest: FinestCard | null = null; private freeFinest: () => void = () => undefined; /** He knew it from an earlier visit. */ private knew = false; /** He has set off, but has not been out on the campus yet. */ private leaves = false; /** He was out there a moment ago, in this tab. */ private returns = false;
   /** Another quality is being made ready, and the picture stands still: the lesson waits for that. */ private turning = false; private untaught = false; /** The qualities of his own choice of which he has heard that they are too much here. */ private heavy = new Set<QualityTier>();
   /** There is a picture of the campus behind this page (src/views). Until the living campus stands the visitor may go into it (true) and come back to the start page (false). */
@@ -101,7 +104,7 @@ export class UISystem implements GameSystem, App {
     addEventListener('resize', () => { this.pad?.release(); this.fit(false); }); new ResizeObserver(() => this.fit(false)).observe(this.el); // an iPhone that is turned may tell too early, and with the old numbers
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pad?.release(); }); // turned round, or put into the pocket, with a thumb still on the glass
     // Hands change: a finger brings the thumb controls, a mouse that moves or a key that walks sends them away again.
-    addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; this.glass = performance.now(); if (!this.thumbs) this.hands(true, this.built && this.screen === 'play' && !(e.target as Element | null)?.closest?.('.em-ui') ? e : null); }, true);
+    addEventListener('pointerdown', (e) => { this.dive?.hurry(); if (e.pointerType === 'mouse') return; this.glass = performance.now(); if (!this.thumbs) this.hands(true, this.built && this.screen === 'play' && !(e.target as Element | null)?.closest?.('.em-ui') ? e : null); }, true);
     addEventListener('pointermove', (e) => { if (this.thumbs && !FORCED && e.pointerType === 'mouse' && performance.now() - this.glass > 1000 && Math.abs(e.movementX) + Math.abs(e.movementY) > 3) this.hands(false); }, { passive: true });
     for (const n of ['contextmenu', 'gesturestart', 'dragstart']) this.el.addEventListener(n, (e) => { if (n === 'gesturestart' || !(e.target as Element | null)?.closest?.('a, input, .prose')) e.preventDefault(); });
     this.el.addEventListener('scroll', (e) => { if (e.target === this.el) this.el.scrollTo(0, 0); }); // before Safari 16 there is no overflow: clip, and whatever brings something inside a page into view also moves all of this
@@ -124,10 +127,10 @@ export class UISystem implements GameSystem, App {
     const play = () => this.host.play, mini = (this.mini = new MiniMap(atlas, this.carto, this.guide, play)); mini.season = ctx.env.season;
     const hud = (this.hud = new Hud({ ctx, atlas, content: this.content, mini, guide: this.guide, where: this.where, play, sound: (s) => this.sound(s), open: (id) => this.openPlace(id), reduced: () => this.reduced, taught: () => write('taught', true), learnt: () => write('lesson', true), frame: (a, b) => this.host.controls.frame?.(a, b), device: () => this.host.controls.device, hands: { eyes: this.host.controls, use: () => this.act('use'), hold: (on) => this.host.controls.touchUse?.(on), leave: () => { if (!this.host.play?.quit()) this.act('use'); }, end: () => this.stop(true), map: () => this.act('map') } })); hud.el.inert = true; this.el.prepend(hud.el); this.hands(this.thumbs);
     this.guide.onArrive = (to) => this.arrived(to.id, to.name); this.guide.onChange = () => { const g = this.guide.target, k = this.walk; if (!g) this.host.autopilot?.(null); else if (k && k.w.stops[k.at]?.placeId !== g.id) this.leaveWalk(); /* somebody asked for another way */ };
-    const on = ctx.events; on.on('poi:open', (e) => this.openPlace(e.id)); on.on('npc:talk', (e) => { if (!this.host.play?.talk()) this.say('', e.line); }); on.on('env:changed', (e) => this.season(e.season)); on.on('quality:busy', (e) => this.adjusting(e.on)); on.on('quality:strained', (e) => this.strained(e.tier)); on.on('player:teleport', () => { this.near = this.front = null; this.seen.x = 1e9; this.slower = 0.6; this.hud?.setArrival(null); });
+    const on = ctx.events; on.on('poi:open', (e) => this.openPlace(e.id)); on.on('npc:talk', (e) => { if (!this.host.play?.talk()) this.say('', e.line); }); on.on('env:changed', (e) => this.season(e.season)); on.on('quality:busy', (e) => this.adjusting(e.on)); on.on('quality:strained', (e) => this.strained(e.tier)); on.on('player:teleport', () => { this.near = this.front = null; this.seen.x = 1e9; this.slower = 0.6; this.hud?.setArrival(null); }); on.on('player:land', () => { if (this.dive?.metres != null) this.touchdown(); });
     await Promise.race([this.fonts(), new Promise((ok) => setTimeout(ok, 2500))]); hud.resize(); hud.language(); hud.rehearse(); if (this.book?.current === 'map') this.book.open('map'); void this.people(); void this.shades();
   }
-  private later(): void { const { ctx } = this; if (ctx && this.opts.drawGuide !== false && !this.pictures) void part(() => import('./guidetrail.ts')).then((m) => { this.trail = new m.GuideTrail(ctx, this.guide); }, (e: unknown) => console.warn('guide trail', e)); }
+  private later(): void { const { ctx } = this; if (ctx && this.opts.drawGuide !== false && !this.pictures) void part(() => import('./guidetrail.ts')).then((m) => { this.trail = new m.GuideTrail(ctx, this.guide); }, (e: unknown) => console.warn('guide trail', e)); if (ctx && this.host.fly && !this.pictures) void part(() => import('./landring.ts')).then((m) => { this.ring = new m.LandRing(ctx); }, (e: unknown) => console.warn('landing ring', e)); }
   /** Shading and trees for the round map: it is complete without them, only plainer. What the big map needs beyond that comes when it is opened. */
   private async shades(): Promise<void> {
     const { atlas, carto, ctx } = this; if (!atlas || !carto || !ctx || this.shading) return; this.shading = true; const drawn = () => { this.mini?.repaint(); if (!this.started) this.hud?.rehearse(); this.book?.repaint(); }; await carto.shade(); drawn(); await atlas.loadTrees(ctx.assets, this.pictures); this.shading = false; drawn(); if (this.book?.current === 'map') void carto.open(ctx.env.season, drawn);
@@ -176,7 +179,7 @@ export class UISystem implements GameSystem, App {
   /** A small device: the maps take less memory, and the round one is drawn less often. */
   private get lean(): boolean { const q = this.host.quality.tier; return q === 'mini' || q === 'low'; }
   /** What size the screen is, in letters. */
-  private fit(anew = true): void { const w = this.el.clientWidth || innerWidth, h = this.el.clientHeight || innerHeight, r = rem(), now = `${w} ${h} ${r} ${devicePixelRatio}`; if (!anew && now === this.box) return; this.box = now; sized(this.el, w, h, r); this.fresh(); this.sky?.resize(); }
+  private fit(anew = true): void { const w = this.el.clientWidth || innerWidth, h = this.el.clientHeight || innerHeight, r = rem(), now = `${w} ${h} ${r} ${devicePixelRatio}`; if (!anew && now === this.box) return; this.box = now; if (this.dive?.turned(w, h)) this.landed(true); sized(this.el, w, h, r); this.fresh(); this.sky?.resize(); }
   /** Size for which all this was last laid out. */ private box = '';
   /** The instruments anew, in another size or language. Behind the start page they are painted at once, so that the first step has nothing left to draw. */
   private fresh(): void { this.hud?.resize(); if (!this.started) this.hud?.rehearse(); }
@@ -189,8 +192,8 @@ export class UISystem implements GameSystem, App {
 
   // ---- screens ----------------------------------------------------------------------------------------------------
   private show(to: Screen): void {
-    const was = this.screen; this.screen = to; this.el.dataset.screen = to === 'play' && !this.built ? 'look' : to; if (!this.built && (was === 'play') !== (to === 'play')) { if (to !== 'play') this.start.returning(false); this.early?.(to === 'play'); } if (to !== 'menu') { this.menu?.close(); this.menu = null; }
-    if (to !== 'finest' && this.finest) { this.freeFinest(); this.finest.el.remove(); this.finest = null; write('finest', true); } if (to !== 'book' && this.book) { this.book.dispose(); this.book = null; this.host.setPaused(false); } if (to !== 'sheet' && this.sheet) { this.freeSheet(); this.sheet.remove(); this.sheet = null; }
+    const was = this.screen; this.screen = to; this.el.dataset.screen = to === 'play' && !this.built ? 'look' : to; if (!this.built && (was === 'play') !== (to === 'play')) { if (to !== 'play') this.start.returning(false); this.early?.(to === 'play'); } if (to !== 'menu') { this.menu?.close(); this.menu = null; } if (to !== 'play' && this.dive) this.landed(true);
+    if (to !== 'finest' && this.finest) { this.freeFinest(); this.finest.el.remove(); this.finest = null; write('finest', true); } if (to !== 'book' && this.book) { if (this.dive) this.book.leave(); else this.book.dispose(); this.book = null; this.host.setPaused(false); } if (to !== 'sheet' && this.sheet) { this.freeSheet(); this.sheet.remove(); this.sheet = null; }
     if (to !== 'sky' && this.sky) { const el = this.sky.el; this.sky = null; this.freeSky(); el.inert = true; el.classList.add('out'); setTimeout(() => el.remove(), 260); } if (to !== 'photo' && to !== 'sky' && this.photo) { this.freePhoto(); this.photo.dispose(); this.photo = null; this.host.photo.exit(); }
     // A page that is only invisible still costs a phone a millisecond in every frame, and its pictures memory.
     this.start.el.inert = to !== 'start'; clearTimeout(this.gone); if (to !== 'start') this.gone = window.setTimeout(() => { this.start.el.hidden = true; }, 500); else if (this.start.el.hidden) { this.start.el.hidden = false; this.start.el.querySelector('.face[aria-checked=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
@@ -200,8 +203,9 @@ export class UISystem implements GameSystem, App {
   /** Out onto the campus. The first time ever a line of keys helps; the place where one starts needs no introduction, its name stands under the round map. */
   private begin(chosen = false): void {
     if (!this.built) { this.chosen ||= chosen; this.show(this.early ? 'play' : 'start'); this.wide(); return; } chosen ||= this.chosen; const first = !this.started; this.started = true; this.sound('start'); if (!first) { this.show('play'); return; }
-    this.leaves = true; this.hush = !chosen; this.knew = read('finest', null) === true; if (this.tells && !this.pictures && this.host.quality.tier !== 'ultra' && read('finest', null) === null) this.offer(); else this.show('play'); this.wide();
+    this.leaves = true; this.hush = !chosen; this.knew = read('finest', null) === true; if (this.offers) this.offer(); else this.show('play'); this.wide();
   }
+  private get offers(): boolean { return this.tells && !this.pictures && this.host.quality.tier !== 'ultra' && read('finest', null) === null; }
   /** Before his first step, if he sees the campus in less than its finest quality and has never been told that there is one: which one he has, and the finest at one touch. Whatever he does then, he will not be asked again. */
   private offer(): void {
     this.show('finest'); const f = (this.finest = new FinestCard(this.host.quality.tier, { keep: () => this.show('play'), settings: () => this.openPage('settings'), take: () => {
@@ -258,7 +262,7 @@ export class UISystem implements GameSystem, App {
 
   // ---- keys -------------------------------------------------------------------------------------------------------
   /** From the game's input while walking. */
-  action(a: UIAction): void { this.act(a); }
+  action(a: UIAction): void { this.dive?.hurry(); this.act(a); }
   /** The browser took the mouse back (Escape, or another window). */
   lockLost(): void { if (this.screen === 'play' && performance.now() - this.played > 400) this.act('pause'); }
   /** The same key may arrive from the game's input and from the page; the second one is dropped. */
@@ -267,7 +271,7 @@ export class UISystem implements GameSystem, App {
     if (a === 'pause') { if (on === 'play') this.openMenu(); else if (on === 'menu') this.show('play'); else if (!this.book?.back()) this.close(); }
     else if (a === 'map') { if (this.book?.current === 'map') this.close(); else if (this.started) { this.hud?.done('map'); this.hud?.lesson.did('map'); this.openPage('map'); } } else if (a === 'help') { if (this.book?.current === 'help') this.close(); else this.openPage('help'); }
     else if (!this.started || on === 'book') return; else if (a === 'time') { if (on === 'sky') this.close(); else this.openSky(); } else if (a === 'photo') { if (this.photo) this.show('play'); else this.openPhoto(); }
-    else if (on === 'play' && this.hud) this.walking(a, this.hud);
+    else if (on === 'play' && this.hud && !this.dive) this.walking(a, this.hud);
   }
   /** What a key means while walking: first the conversation, then the gestures, then the names, then whatever is in reach. */
   private walking(a: UIAction, hud: Hud): void {
@@ -277,11 +281,11 @@ export class UISystem implements GameSystem, App {
     if (a === 'gesture') { hud.names.hide(); hud.gestures.toggle(); if (hud.gestures.open) hud.lesson.did('act'); } else if (a === 'names') { hud.gestures.close(); hud.names.hold(true); } else if (a === 'range') { this.mini?.cycle(this.reduced); this.sound('tick'); } else if (a === 'use') { if (f) this.openPlace(f.id); else this.use(); } else if (a === 'guide') { if (f && this.atlas) this.guideTo(this.atlas.spot(f)); else this.stop(); }
   }
   /** Enter, a click or a tap: yes to what is on the screen. */
-  private confirm(): void { const hud = this.hud; if (!hud || this.screen !== 'play') return; if (hud.talk.open) hud.talk.choose(); else if (hud.gestures.open) hud.gestures.choose(); else this.pass(); }
+  private confirm(): void { const hud = this.hud; if (!hud || this.dive || this.screen !== 'play') return; if (hud.talk.open) hud.talk.choose(); else if (hud.gestures.open) hud.gestures.choose(); else this.pass(); }
   /** Something said in passing has been read. */
   private pass(): boolean { const p = this.host.play; if (!p?.talk()?.aside) return false; p.choose(0); return true; }
   private key(e: KeyboardEvent): void {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const el = e.target as HTMLElement | null, typing = !!el && /^(input|textarea|select)$/i.test(el.tagName) && !/range|checkbox/.test((el as HTMLInputElement).type);
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; if (e.key !== 'Shift') this.dive?.hurry(); const el = e.target as HTMLElement | null, typing = !!el && /^(input|textarea|select)$/i.test(el.tagName) && !/range|checkbox/.test((el as HTMLInputElement).type);
     if (e.key === 'Escape') { if (!e.defaultPrevented) this.act('pause'); return; } if (typing || this.screen === 'finest') return; if (this.screen === 'start') { this.setOff(e); return; }
     if (this.thumbs && !FORCED && this.screen === 'play' && /^(Key[WASDEQNMVGTPZBCH]|Arrow|Space|Shift)/.test(e.code)) this.hands(false);
     if (this.screen === 'play') { if (e.key === 'Enter') { if (this.hud?.lesson.open) this.hud.lesson.skip(); else this.confirm(); } else if (this.hud?.gestures.open && /^Digit[56]$/.test(e.code)) this.hud.gestures.choose(Number(e.code[5]) - 1); return; } const a = ({ KeyM: 'map', KeyT: 'time', KeyP: 'photo', KeyH: 'help' } as Record<string, UIAction>)[e.code]; if (a) { e.preventDefault(); this.act(a); }
@@ -305,7 +309,27 @@ export class UISystem implements GameSystem, App {
   /** Key G: off the bicycle first, then the route. */
   private stop(route = false): void { if (!route && this.host.play?.quit()) return; if (this.guide.active || this.walk) this.sound('close'); this.leaveWalk(); this.guide.stop(); }
   goTo(to: Spot): void { if (this.guide.target?.id === to.id) this.guide.stop(); this.travel((this.atlas && before(this, to)) ?? to); }
-  travel(to: Arrival): void { this.host.teleport(to.x, -to.y, to.heading, to.up); this.enter(); }
+  travel(to: Arrival): void {
+    if (this.dive) this.landed(true); const d = this.above(to); if (!d) { this.host.teleport(to.x, -to.y, to.heading, to.up); this.enter(); return; }
+    this.dive = d; this.aloft = true; this.el.classList.add('flying'); this.el.append(d.el); this.sound('dive'); this.buzz(14, 0.2, 0.3, 60); this.enter(); d.start();
+  }
+  /** The way down to it out of the map, if this is the moment for it: the campus stands, and he does not mind things that move. */
+  private above(to: Arrival): Dive | null {
+    const { ctx, carto } = this; if (!ctx || !carto || !this.atlas || !this.host.fly || !this.built || this.reduced || this.pictures || this.photo || !Dive.can || (!this.started && this.offers)) return null;
+    try { return new Dive(this.host, to, carto, ctx.env.season, roofs(this, to.x, to.y), [this.el.clientWidth, this.el.clientHeight], this.book?.lift() ?? null); } catch (e) { console.warn('dive', e); return null; }
+  }
+  /** On his way down, in every frame after the lens has its place. */
+  private down(d: Dive): void {
+    const seen = d.metres !== null, p = this.ctx!.player.position, w = this.ctx!.world; d.update(); if (!seen && d.metres !== null) this.ring?.lay(p.x, w.floorHeight(p.x, p.z, p.y + 0.3), p.z); this.slower = 1; if (d.over) this.landed();
+  }
+  /** His feet are on the ground: the ring runs out, one hears it, and a telephone or a controller lets the hands feel it. */
+  private touchdown(): void { if (!this.aloft) return; this.aloft = false; this.ring?.land(); this.sound('arrive'); this.buzz(22, 0.4, 0.3, 150); }
+  /** The lens is behind him: the instruments come back, and the place says its name. `cut`: something else came in between. */
+  private landed(cut = false): void {
+    const { dive: d, hud } = this; if (!d) return; this.dive = null; this.el.classList.remove('flying'); if (cut) { d.end(); this.aloft = false; this.ring?.hide(); return; } this.touchdown(); this.seen.x = 1e9; this.slower = 0.25; this.watch(); if (hud && this.near && !this.card.open && hud.arriving?.id !== this.near.id) hud.setArrival(this.near);
+  }
+  /** Something to feel, for thumbs on a glass (ms) or for hands on a controller (0…1 each, ms). */
+  private buzz(glass: number, strong: number, weak: number, ms: number): void { if (this.touch) navigator.vibrate?.(glass); else this.host.controls.rumble?.(strong, weak, ms); }
   /** A place that was chosen before the campus stood, now that it can say where there is room. */
   landing(to: Arrival): Arrival { return this.atlas ? again(this, to) : to; }
   spotName(x: number, y: number): string { return this.where?.at(x, y) ?? ''; }
@@ -349,7 +373,7 @@ export class UISystem implements GameSystem, App {
 
   // ---- every frame --------------------------------------------------------------------------------------------------
   update(dt: number): void {
-    const { ctx, hud } = this; if (!ctx || !hud || this.screen === 'book') return; const now = performance.now() / 1000, real = Math.min(0.1, now - this.last); this.last = now; this.sky?.update(real); if (!this.started) return; if (this.screen !== 'photo') this.guide.update(dt); this.trail?.update(dt, this.screen !== 'photo', hud.sign.stands); if (this.screen !== 'play') return;
+    const { ctx, hud } = this; if (!ctx || !hud || this.screen === 'book') return; const now = performance.now() / 1000, real = Math.min(0.1, now - this.last); this.last = now; this.sky?.update(real); if (!this.started) return; if (this.dive) this.down(this.dive); this.ring?.update(dt, this.dive?.metres ?? null); if (this.screen !== 'photo') this.guide.update(dt); this.trail?.update(dt, this.screen !== 'photo', hud.sign.stands); if (this.screen !== 'play') return;
     this.slow -= real; if (this.slow <= 0) { this.slow = 0.1; this.it = this.host.interactable(); if (this.thumbs && !FORCED && this.host.controls.device === 'pad') this.hands(false); } this.slower -= real; if (this.slower <= 0) { this.slower = 0.25; this.watch(); }
     hud.update(real, now, this.it, this.front, this.pictures || document.pointerLockElement !== null, this.card.open ? this.card.place : null);
   }

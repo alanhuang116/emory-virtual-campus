@@ -47,6 +47,10 @@ export function before(app: App, s: Spot): Arrival | null {
 }
 /** The same place once more, now that the campus stands and knows where there is room. */
 export function again(app: App, a: Arrival): Arrival { return stand(app, a.x, a.y, REACH, ground(app, a.x, a.y).fits, a.heading === undefined ? undefined : ahead(a.x, a.y, a.heading)) ?? a; }
+/** How high the houses reach round a place, for the lens that comes down there: asked for a spot (world units) it gives the height of the roof over it, −Infinity where there is none. The house in whose arcade he stands is left out. */
+export function roofs(app: App, x: number, y: number): (x: number, z: number) => number {
+  const w = app.ctx!.world, near = app.atlas!.buildings.filter((b) => about(b, x, y, 140) && !within(b, x, y)).map((b) => ({ b, top: w.groundHeight(b.cx, -b.cy) + b.h })); return (u, z) => { let top = -Infinity; for (const n of near) if (n.top > top && within(n.b, u, -z)) top = n.top; return top; };
+}
 /** A point straight before him. */
 const ahead = (x: number, y: number, heading: number): P2 => { const r = (heading * Math.PI) / 180; return [x + Math.sin(r) * 30, y + Math.cos(r) * 30]; };
 

@@ -1,5 +1,6 @@
 import type { App, Page, PageId } from './app.ts';
 import { brand } from './brand.ts';
+import type { Lifted } from './dive.ts';
 import { h, trap, tx } from './dom.ts';
 import { getLang, t, type Key, type Lang } from './i18n.ts';
 import { creditsPage } from './creditspage.ts';
@@ -36,5 +37,9 @@ export class Book {
   retell(): void { markLang(this.el); if (this.current) this.open(this.current, this.page?.state?.()); }
   repaint(): void { this.page?.paint?.(); }
   back(): boolean { return this.page?.back?.() ?? false; }
+  /** The map as it is painted, if it is open: whoever takes it lets the book `leave`. */
+  lift(): Lifted | null { return this.page?.lift?.() ?? null; }
+  /** Like `dispose`, but the bar and the list slide off the picture that lies under them by now. */
+  leave(): void { const { el } = this; this.page?.dispose?.(); this.page = null; this.current = null; this.free(); el.inert = true; el.classList.add('leaving'); setTimeout(() => el.remove(), 460); }
   dispose(): void { this.page?.dispose?.(); this.page = null; this.current = null; this.free(); this.el.remove(); }
 }

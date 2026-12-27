@@ -35,7 +35,7 @@ const need = (): Game => { if (!game) throw new Error('the campus is still loadi
 
 const host: UIHost = {
   avatars: () => need().avatars(), setAvatar: (id) => void game?.setAvatar(id), teleport: (x, z, h, y) => { if (stands) game!.campus.player.teleport(x, z, h, y); else away = [x, z, h, y]; },
-  land: (w) => (stands ? game?.lander?.find(w) : undefined), get bounds() { return game?.campus.player.bounds; },
+  fly: (x, z, h, y, look, roof) => (stands ? game!.fly(x, z, h, y, look, roof) : null), land: (w) => (stands ? game?.lander?.find(w) : undefined), get bounds() { return game?.campus.player.bounds; },
   sky: { setTime: (h) => game?.sky?.setTime(h), setSeason: (s) => game?.sky?.setSeason(s), setWeather: (w, s) => game?.sky?.setWeather(w, s), get timeScale() { return game?.sky?.timeScale ?? 1; }, set timeScale(v) { if (game?.sky) game.sky.timeScale = v; } },
   quality: { get tier() { return game?.engine.tier ?? guessTier(device.speed?.name ?? ''); }, set: (t) => { asked.tier = t; if (steady) { given = t; void game!.engine.setTier(t); } } },
   capture: () => need().engine.capture(), interactable: () => game?.interactable() ?? null, setPaused: (on) => { if (game) game.engine.paused = on; },
@@ -45,7 +45,7 @@ const host: UIHost = {
     get fov() { return asked.fov; }, set fov(v) { asked.fov = v; if (game) game.campus.player.baseFov = v; },
     touchMove: (x, y, s) => game?.campus.input.touchMove(x, y, s), touchLook: (dx, dy) => game?.campus.input.touchLook(dx, dy), jump: () => game?.campus.input.fire('jump'), bell: () => game?.campus.input.fire('bell'), view: () => game?.campus.input.fire('view'), touchUse: (on) => game?.campus.input.touchUse(on),
     touchJump: (on) => game?.campus.input.touchJump(on), touchLookEnd: () => game?.campus.input.touchLookEnd(), touchPinch: (k) => game?.campus.input.touchPinch(k), touchLock: (on, sprint) => game?.campus.input.touchLock(on, sprint),
-    get going() { return game?.campus.input.going ?? false; }, get device() { return game?.campus.input.device ?? 'mouse'; },
+    rumble: (a, b, ms) => game?.campus.input.rumble(a, b, ms), get going() { return game?.campus.input.going ?? false; }, get device() { return game?.campus.input.device ?? 'mouse'; },
     frame: (above, below) => { if (game) { const { rig } = game.campus.player; rig.above = above; rig.cover = below; } },
   },
   photo: { enter() {}, exit() {}, get fov() { return game?.free.fov ?? 50; }, set fov(v) { if (game) game.free.fov = v; } }, // Game follows the 'ui:mode' event

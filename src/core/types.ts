@@ -60,6 +60,7 @@ export interface PlayerState {
   position: THREE.Vector3; velocity: THREE.Vector3; heading: number;
   mode: 'walk' | 'run' | 'sprint' | 'air' | 'sit' | 'lawn' | 'ride'; grounded: boolean; avatar: string;
   /** 0 … 1: how far the umbrella over his head is open. */ covered?: number;
+  /** He comes down from high above (src/player/descent.ts): here the lens will be in a moment, and for this place the ground is made ready. */ soon?: THREE.Vector3 | null;
 }
 
 export interface GameEvents {

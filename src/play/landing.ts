@@ -26,12 +26,12 @@ interface Try { x: number; y: number; z: number; v: number }
 
 /**
  * Finds a good place for somebody who is set down on the campus: level ground with room around him and nothing over his head, not among shrubs or low boughs, not on a wall, on steps or
- * in the water, not in a gap between two houses, and one from which he gets on: a closed court or the far side of a fence is none. There he looks where something is to be seen, and the
+ * in the water, not among people who stand together, not in a gap between two houses, and one from which he gets on: a closed court or the far side of a fence is none. There he looks where something is to be seen, and the
  * lens behind him has room as well, with no leaves, hedge, post or wall between the two.
  */
 export class Lander {
   private flood: Flood; private p = new THREE.Vector3(); private o = new THREE.Vector3(); private d = new THREE.Vector3(); /** Shrubs round there: x, y, z, height, radius. */ private low: number[] = [];
-  constructor(private world: WorldQuery, private bounds: () => Bounds, private crowns: () => Crowns | null, private bushes: (x: number, z: number, r: number) => number[]) { this.flood = new Flood(world); }
+  constructor(private world: WorldQuery, private bounds: () => Bounds, private crowns: () => Crowns | null, private bushes: (x: number, z: number, r: number) => number[], /** Whether somebody stands or sits there. */ private folk: (x: number, z: number, r: number) => boolean = () => false) { this.flood = new Flood(world); }
 
   /** Null: there is no such place within reach. */
   find(w: Landing): Landed | null {
@@ -49,7 +49,7 @@ export class Lander {
   /** The places at so many metres where one stands well. */
   private ring(w: Landing, r: number, to: Try[]): void {
     for (let i = 0, n = Math.max(1, Math.round(r * 5)); i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + r, x = w.x + Math.sin(a) * r, z = w.z + Math.cos(a) * r; if (!inside(x, z, this.bounds()) || (w.fits && !w.fits(x, z))) continue; const y = this.level(x, z, w.y); if (y === null || this.shrub(x, y, z)) continue; const k = this.room(x, y, z); if (k >= 0) to.push({ x, y, z, v: r + ROOMS[k][1] });
+      const a = (i / n) * Math.PI * 2 + r, x = w.x + Math.sin(a) * r, z = w.z + Math.cos(a) * r; if (!inside(x, z, this.bounds()) || (w.fits && !w.fits(x, z))) continue; const y = this.level(x, z, w.y); if (y === null || this.shrub(x, y, z) || this.folk(x, z, 1.7)) continue; const k = this.room(x, y, z); if (k >= 0) to.push({ x, y, z, v: r + ROOMS[k][1] });
     }
   }
   /** The points of the walkways round there, each at its height. */
@@ -76,7 +76,7 @@ export class Lander {
     let k = Math.min((w.raycast(o, d, dist + 0.3, true)?.distance ?? 99) - 0.3, dist); k = Math.min(k, this.crowns()?.free(o, d, dist) ?? dist) / dist; if (k <= 0.1) return 0; const tree = this.crowns();
     const far = k * dist; p.copy(o).addScaledVector(d, far); const ly = p.y, lx = p.x, lz = p.z; // from his knees to the lens
     let hid = w.raycast(o.set(q.x, q.y + 0.45, q.z), d.set(lx - q.x, ly - q.y - 0.45, lz - q.z).normalize(), far - 0.2, true) ? 0.4 : 0; for (let i = 0; i < low.length; i += 5) { const t = (low[i] - q.x) * -s + (low[i + 2] - q.z) * c, e = Math.abs((low[i] - q.x) * c + (low[i + 2] - q.z) * s), r = low[i + 4]; if (t < 0.2 || t > far + r + 0.2 || e > r + 0.3) continue; const over = low[i + 1] + low[i + 3] - (q.y + 0.45 + ((ly - q.y - 0.45) * Math.min(t, far)) / far); if (over > 0) hid = Math.max(hid, t > far - r - 0.5 ? 0.85 : Math.min(0.7, 0.25 + over)); }
-    let see = 0, near = 7; for (const u of ACROSS) { const mid = Math.abs(u) < INNER, far = mid ? 7 : 2, e = w.raycast(o.set(lx, ly, lz), d.set(Math.sin(a + u), -rise * 0.4, -Math.cos(a + u)).normalize(), far, mid)?.distance ?? far; if (mid) see += e / 7 / 5; near = Math.min(near, mid ? e : e * 1.6); } return k * (1 - hid) * (0.25 + 0.75 * see) * Math.min(1, 0.6 + near / 7.5) /* a trunk close before the lens takes a third of the picture */ * (tree?.among(lx, ly, lz) ? 0.35 : 1);
+    let see = 0, near = 7; for (const u of ACROSS) { const mid = Math.abs(u) < INNER, far = mid ? 7 : 2, e = w.raycast(o.set(lx, ly, lz), d.set(Math.sin(a + u), -rise * 0.4, -Math.cos(a + u)).normalize(), far, mid)?.distance ?? far; if (mid) see += e / 7 / 5; near = Math.min(near, mid ? e : e * 1.6); } return k * (1 - hid) * (0.25 + 0.75 * see) * Math.min(1, 0.6 + near / 7.5) /* a trunk close before the lens takes a third of the picture */ * (tree?.among(lx, ly, lz) ? 0.35 : 1) * (this.folk(lx, lz, 0.9) || this.folk((q.x + lx) / 2, (q.z + lz) / 2, 0.8) ? 0.3 : 1) * (w.raycast(o.set(lx, ly, lz), UP, 9) ? 0.5 : 1) /* a deck over it, which it would have to pass on its way down */;
   }
   /** Whether it is open round there, 0 to 1: a gap between two houses is not. */
   private open(q: Try): number { let n = 0; for (let i = 0; i < 12; i++) if (this.free(q, (i / 6) * Math.PI, 5, 1.1) >= 5) n++; return Math.min(1, n / 7); }

@@ -7,7 +7,7 @@ import { FreeCamera } from './play/freecam.ts';
 import type { Seat } from './play/interact.ts';
 import { SPAWN } from './play/places.ts';
 import { SHOTS } from './player/camera.ts';
-import type { AudioBus, AvatarOption, Interactable, SkyControl, Text, UiSound } from './ui/host.ts';
+import type { Above, AudioBus, AvatarOption, Flight, Interactable, SkyControl, Text, UiSound } from './ui/host.ts';
 import type { AvatarLike } from './player/player.ts';
 import type { PlayerControl, PropSpots } from './play/contracts.ts';
 import type { BikeDeps } from './play/bike.ts';
@@ -30,7 +30,7 @@ interface Sky extends GameSystem, SkyControl { setWeather(id: WeatherId, seconds
 export interface Light { hour: number; day: number; weather: WeatherId; timeScale: number }
 /** A car or a shuttle on the street, as the ear needs it. */
 interface Passing { x: number; z: number; v: number; on: boolean; k: { name: string } }
-interface Audio extends GameSystem { play(s: UiSound): void; setVolume(b: AudioBus, v: number): void; /** Music steps back while somebody speaks. */ talking(on: boolean): void; cars: (() => readonly Passing[]) | null; bike: { readonly speed: number; readonly pedalling: boolean } | null; crowd: (() => number) | null; piece(): { title: string; author: string; source: string } | null }
+interface Audio extends GameSystem { play(s: UiSound): void; setVolume(b: AudioBus, v: number): void; /** Music steps back while somebody speaks. */ talking(on: boolean): void; cars: (() => readonly Passing[]) | null; bike: { readonly speed: number; readonly pedalling: boolean } | null; crowd: (() => number) | null; rush: (() => number) | null; piece(): { title: string; author: string; source: string } | null }
 /** Automated checks run without pointer lock: a locked headless Chrome reads the real mouse of whoever sits at the machine. */
 /** About how many bytes a texture sends to the graphics card. */
 const weight = (t: THREE.Texture): number => { const m = (t.mipmaps as { data?: ArrayBufferView | null }[] | null)?.reduce((s, l) => s + (l.data?.byteLength ?? 0), 0) ?? 0, i = t.image as { data?: ArrayBufferView | null; width?: number; height?: number; depth?: number } | null; return m || i?.data?.byteLength || (i?.width ?? 0) * (i?.height ?? 0) * (i?.depth ?? 1) * 4; };
@@ -40,7 +40,7 @@ const AUDIO = import.meta.glob('./audio/audio.ts') as Record<string, () => Promi
 const mark = (stage: string): void => { performance.mark(`campus: ${stage}`); }, TAKEN = 'WebGL: the browser has taken the graphics system from the page';
 interface Library { world: WorldQuery | null; list(): AvatarOption[] | Promise<AvatarOption[]>; create(id: string, e?: EnvironmentState): Promise<AvatarLike>; today?(id: string, e: EnvironmentState): unknown }
 /** What the game asks of the crowd; the module may be missing. */
-interface Crowd extends GameSystem { library: Library; about(id: number): { doing: string } | null; nearest(p: THREE.Vector3, r: number): { id: number; distance: number; x: number; z: number } | null; seatTaken(s: Seat): boolean; around(x: number, z: number, r: number, out: number[]): number; addSeats(l: readonly Seat[]): void; pushOut(p: THREE.Vector3, r?: number): boolean; startTalk(id: number): string }
+interface Crowd extends GameSystem { library: Library; about(id: number): { doing: string } | null; nearest(p: THREE.Vector3, r: number): { id: number; distance: number; x: number; z: number } | null; seatTaken(s: Seat): boolean; stays?(x: number, z: number, r: number): boolean; around(x: number, z: number, r: number, out: number[]): number; addSeats(l: readonly Seat[]): void; pushOut(p: THREE.Vector3, r?: number): boolean; startTalk(id: number): string }
 
 /** The campus as a running game: owns the camera between the player and photo mode. The interface talks to this through `UIHost`. */
 export class Game {
@@ -64,7 +64,7 @@ export class Game {
   /** What passes and who stands near is heard as it is, not as it might be. */
   private listen(a: Audio): void {
     const cars = (this.campus.systems.props as unknown as { traffic?: { list?: readonly Passing[] } } | undefined)?.traffic, crowd = this.crowd, near: number[] = []; let murmur = 0, at = 0;
-    a.cars = this.cars ?? (cars?.list ? () => cars.list! : null); a.bike = this.bike;
+    a.cars = this.cars ?? (cars?.list ? () => cars.list! : null); a.bike = this.bike; a.rush = () => this.campus.player.falling?.rush ?? 0;
     if (crowd) a.crowd = () => { const now = performance.now(), p = this.engine.ctx.player.position; if (now - at > 250) { at = now; murmur += (Math.min(1, crowd.around(p.x, p.z, 18, near) / 22) - murmur) * 0.4; } return murmur; };
   }
   private bike: Audio['bike'] = null; /** Traffic and the shuttle one can ride in. */ private cars: Audio['cars'] = null;
@@ -115,7 +115,7 @@ export class Game {
     try { const { FrisbeeSystem } = await part(() => import('./play/frisbee.ts')), frisbee = new FrisbeeSystem({ player, interact, props: systems.props as unknown as FrisbeeDeps['props'], crowd: crowd as unknown as FrisbeeDeps['crowd'] }); await frisbee.init(this.engine.ctx); this.engine.add(frisbee); out.push(frisbee); } catch (e) { console.error('frisbee', e); }
     try { const { ShuttleSystem } = await part(() => import('./play/shuttle.ts')), shuttle = new ShuttleSystem({ player, interact, props: systems.props as unknown as ShuttleDeps['props'], crowd: crowd as unknown as ShuttleDeps['crowd'] }); await shuttle.init(this.engine.ctx); this.engine.add(shuttle); this.rides = () => shuttle.aboard; this.cars = () => shuttle.heard; if (this.audio) this.audio.cars = this.cars; out.push(shuttle); } catch (e) { console.error('shuttle', e); }
     try { const { traffic } = (systems.props ?? {}) as unknown as { traffic?: Traffic }, cast = crowd as unknown as Casting | undefined; if (traffic && cast?.sim) { const { RidersSystem } = await part(() => import('./play/riders.ts')), riders = new RidersSystem(traffic, cast); await riders.init(this.engine.ctx); this.engine.add(riders); } } catch (e) { console.error('riders', e); }
-    try { const { Lander } = await part(() => import('./play/landing.ts')); this.lander = new Lander(this.engine.ctx.world, () => player.bounds, () => player.rig.crowns, (x, z, r) => (systems.vegetation as unknown as { bushes?(x: number, z: number, r: number): number[] } | undefined)?.bushes?.(x, z, r) ?? []); } catch (e) { console.error('landing', e); }
+    try { const { Lander } = await part(() => import('./play/landing.ts')); this.lander = new Lander(this.engine.ctx.world, () => player.bounds, () => player.rig.crowns, (x, z, r) => (systems.vegetation as unknown as { bushes?(x: number, z: number, r: number): number[] } | undefined)?.bushes?.(x, z, r) ?? [], (x, z, r) => this.crowd?.stays?.(x, z, r) ?? false); } catch (e) { console.error('landing', e); }
     try { const { WayOut } = await part(() => import('./play/wayout.ts')), way = new WayOut({ player, interact }); await way.init(this.engine.ctx); this.engine.add(way); } catch (e) { console.error('way out', e); }
     try { const { Prints } = await part(() => import('./world/prints.ts')), prints = new Prints({ player, crowd: crowd as unknown as PrintDeps['crowd'], bike: this.bike as unknown as PrintDeps['bike'] }); await prints.init(this.engine.ctx); this.engine.add(prints); } catch (e) { console.error('prints', e); }
     return out;
@@ -132,15 +132,20 @@ export class Game {
   /** After a jump across the campus the picture stays dark until the ground of the new place lies there: at most four seconds, on a slow line. If it takes more than a moment, a small picture of the place comes first. */
   private arrive(): void {
     this.jumpCut(); this.bridge?.drop(); const n = ++this.jumps, ground = (this.campus.systems.terrain as unknown as { near?: { settled(): Promise<void> } } | undefined)?.near; if (!this.started || !ground) return; const { x, z } = this.engine.ctx.player.position;
-    this.hold = performance.now() + 4000; this.bridge?.show(x, z); requestAnimationFrame(() => requestAnimationFrame(() => void ground.settled().then(() => { if (n === this.jumps && this.hold > 0) this.open(); })));
+    this.hold = performance.now() + 4000; if (!this.covered) this.bridge?.show(x, z); requestAnimationFrame(() => requestAnimationFrame(() => void ground.settled().then(() => { if (n === this.jumps && this.hold > 0) this.open(); })));
   }
   /** Nobody sees the campus yet, because a picture of it stands in front: then it need not come out of the darkness. */ covered = false;
   /** The new place can be seen: out of the darkness, or through the picture. */
   private open(): void { this.hold = 0; this.jumpCut(); if (this.bridge?.leave() || this.covered) this.cut = 0; }
+  /** To a place that he has chosen on the map, and down to it from high above. While the map still covers everything he is put there, and the lens looks down on the campus just as the map does (`look`); once the place has been drawn it can take over. */
+  fly(x: number, z: number, heading: number | undefined, y: number | undefined, look: () => Above, roof?: (x: number, z: number) => number): Flight | null {
+    const { player } = this.campus; if (!this.started || this.free.active) return null; this.covered = true; player.teleport(x, z, heading, y); const d = player.descend(look, roof), seen = (): boolean => this.hold <= 0 && this.drawn > 2, down = (): void => { this.covered = false; d.down(); };
+    return { lens: d.lens, get ready() { return seen(); }, get over() { return d.over; }, get hasty() { return d.hasty; }, down, hurry: () => d.hurry(), end: () => { if (!d.over) { this.covered = false; player.arrive(); this.jumpCut(); } } };
+  }
 
   private frame(dt: number): void {
     const { camera, focus, ctx, post } = this.engine;
-    if (this.free.active) this.free.update(dt); if (this.hold > 0) { if (performance.now() > this.hold) this.open(); } else this.cut = Math.max(0, this.cut - dt); this.bridge?.frame(); post.fade = 1 - this.cut / 0.28; this.drawn = post.fade < 1 ? 0 : this.drawn + 1;
+    const down = this.campus.player.falling; if (down) this.engine.rest(0.5); if (this.free.active) this.free.update(dt); if (this.hold > 0) { if (performance.now() > this.hold) this.open(); } else this.cut = Math.max(0, this.cut - dt); this.bridge?.frame(); post.fade = 1 - this.cut / 0.28; this.drawn = post.fade < 1 ? 0 : this.drawn + 1; if (down) post.fade *= 1 - down.dark; // through a roof
     if (this.started && !this.free.active) focus.copy(ctx.player.position);
     else { const h = camera.position.y - ctx.world.groundHeight(camera.position.x, camera.position.z); camera.getWorldDirection(this.dir); const l = Math.hypot(this.dir.x, this.dir.z) || 1, k = Math.min(140, 6 + h * 1.6) / l; focus.set(camera.position.x + this.dir.x * k, 0, camera.position.z + this.dir.z * k); focus.y = ctx.world.groundHeight(focus.x, focus.z); }
   }

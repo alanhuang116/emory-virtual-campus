@@ -26,6 +26,11 @@ export interface UIHost {
   teleport(x: number, z: number, heading?: number, y?: number): void;
   /** Optional: the place where somebody comes to stand who has pointed at the map; null: there is none, undefined: nobody knows yet. */
   land?(w: Landing): Landed | null | undefined;
+  /**
+   * Optional: like `teleport`, but he comes down there from high above. `look` is asked in every frame what the map shows at that moment, and the lens looks straight down on just that until `down` is called: so a map that lies over
+   * the campus can fade away in the meantime. `roof`: how high the house reaches that stands over a spot (world units), −Infinity where none does: the lens goes round it. Null: not now.
+   */
+  fly?(x: number, z: number, heading: number | undefined, y: number | undefined, look: () => Above, roof: (x: number, z: number) => number): Flight | null;
   /** Optional: where the walkable campus ends, x and z from, x and z to. */
   readonly bounds?: readonly [number, number, number, number];
 
@@ -60,6 +65,8 @@ export interface UIHost {
     touchUse?(on: boolean): void;
     /** Optional, for thumbs: button held or let go; the finger that turned the view has left; factor between two fingers; keep walking (or running) without a finger. */
     touchJump?(on: boolean): void; touchLookEnd?(): void; touchPinch?(k: number): void; touchLock?(on: boolean, sprint?: boolean): void; readonly going?: boolean;
+    /** Optional: a short buzz in the hands, 0…1 each, for so many ms. */
+    rumble?(strong: number, weak: number, ms: number): void;
     /** What was touched last. */
     readonly device?: 'mouse' | 'pad' | 'touch';
     /** Shares of the picture's height that the panel of a conversation covers from above and from below (0…1): the face stands clear between them. 0, 0 when it closes. */
@@ -79,6 +86,14 @@ export interface UIHost {
   audio?: { play(sound: UiSound): void; setVolume(bus: AudioBus, value: number): void; /** The piece of music one hears just now; the menu names it. */ piece?(): { title: string; author: string; source: string } | null };
 }
 
+/** What a map shows of the campus: the middle of the window (world units), metres from its upper to its lower edge, and what is up there (radians, 0 north, positive to the right). */
+export interface Above { x: number; z: number; metres: number; yaw: number }
+export interface Flight {
+  /** What of the campus the window shows in this frame. `steep` 1: from straight above, as a map does; 0: no longer so. */ readonly lens: Readonly<Above> & { readonly steep: number };
+  /** The place lies there and has been drawn: from now on it can be seen. */ readonly ready: boolean; /** He has landed, or something else has come in between. */ readonly over: boolean;
+  /** He has pressed something meanwhile, and does not want to wait. */ readonly hasty: boolean;
+  /** The lens comes down by itself. */ down(): void; /** Faster. */ hurry(): void; /** At once: he stands there. */ end(): void;
+}
 /** What is asked of a place where somebody is set down. World units. */
 export interface Landing {
   x: number; z: number; /** On the floor at about this height, where there are several. */ y?: number; /** Metres that it may lie away from there. */ reach: number; /** What the map knows of it: not on a street, not in a house. */ fits?: (x: number, z: number) => boolean;
@@ -105,5 +120,5 @@ export interface Interactable {
   use(): void;
 }
 export type AudioBus = 'master' | 'nature' | 'people' | 'steps' | 'ui' | 'music';
-export type UiSound = 'tick' | 'open' | 'close' | 'page' | 'select' | 'arrive' | 'shutter' | 'start';
+export type UiSound = 'tick' | 'open' | 'close' | 'page' | 'select' | 'arrive' | 'shutter' | 'start' | 'dive';
 export type { Action as UIAction } from '../player/input.ts';

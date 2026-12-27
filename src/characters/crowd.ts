@@ -173,7 +173,7 @@ export class CrowdSystem implements GameSystem, Stage {
   private populate(dt: number): void {
     const { camera, player, world } = this.ctx, cp = camera.position, far = cp.distanceTo(player.position) > 25, town = this.town; if (!town) return;
     if (far) { camera.getWorldDirection(this.d); const h = cp.y - world.groundHeight(cp.x, cp.z), k = Math.min(110, 8 + Math.max(0, h) * 1.6) / (Math.hypot(this.d.x, this.d.z) || 1); this.v.set(cp.x + this.d.x * k, 0, cp.z + this.d.z * k); this.eye.copy(cp); } else { this.v.copy(player.position).setY(0); this.eye.copy(player.position); this.eye.y += 1.65; }   // a camera away from the player: people belong where it looks
-    if (this.v.distanceTo(this.centre) > 60) town.renew(); this.centre.copy(this.v); const now = (this.wait -= dt) < 0 || town.fresh; if (now) { this.wait = 0.1; this.change(); this.target = Math.round(Math.min(this.crowdSize(), (this.turning ? this.members.length : this.able) * TWINS, MAX - BESIDES)); } this.tour?.update(dt, this.ctx.env, this.v.x, this.v.z, this.target < 24 ? 0 : Math.max(4, Math.min(10, Math.round(this.target * 0.08))), town.fresh); this.doings?.update(dt, this.ctx.env, this.v.x, this.v.z, Math.floor(this.target * 0.3), town.fresh); town.update(dt, this.eye, this.v.x, this.v.z, this.target); if (now) this.mingle();
+    town.land = player.soon ? player.position : null; if (this.v.distanceTo(this.centre) > 60) town.renew(); this.centre.copy(this.v); const now = (this.wait -= dt) < 0 || town.fresh; if (now) { this.wait = 0.1; this.change(); this.target = Math.round(Math.min(this.crowdSize(), (this.turning ? this.members.length : this.able) * TWINS, MAX - BESIDES)); } this.tour?.update(dt, this.ctx.env, this.v.x, this.v.z, this.target < 24 ? 0 : Math.max(4, Math.min(10, Math.round(this.target * 0.08))), town.fresh); this.doings?.update(dt, this.ctx.env, this.v.x, this.v.z, Math.floor(this.target * 0.3), town.fresh); town.update(dt, this.eye, this.v.x, this.v.z, this.target); if (now) this.mingle();
   }
   /** People wander, so two copies of one person can come within sight of each other: the one nobody is looking at (or who is far away) becomes somebody else. New faces are handed out the same way. */
   private mingle(): void {
@@ -245,6 +245,8 @@ export class CrowdSystem implements GameSystem, Stage {
   /** A round place where somebody plays: nobody settles down there, and those who stand or sit there leave. r = 0 gives it back. */
   keepFree(x: number, z: number, r: number): void { this.sim?.keepFree(x, z, r); }
   seatTaken(s: Seat): boolean { return !!this.sim && this.sim.seatTaken(s, false); }
+  /** Whether somebody stands, sits or lies there, and does not just walk past. */
+  stays(x: number, z: number, r: number): boolean { let n = false; this.sim?.within(x, z, r, (a) => { if (a.mode !== 'walk') n = true; }); return n; }
   /** Somebody of the crowd to talk to; people with a part belong to whoever cast them. The result is reused between calls. */
   nearest(pos: THREE.Vector3, radius: number): NearPerson | null {
     if (!this.ready) return null; this.found = null; this.foundAt = radius * radius; this.foundX = pos.x; this.foundY = pos.y; this.foundZ = pos.z; this.sim.within(pos.x, pos.z, radius, this.closer); const best = this.found as Agent | null; if (!best) return null; const n = this.near; n.id = best.row; n.distance = Math.sqrt(this.foundAt); n.x = best.x; n.z = best.z; n.role = this.members[best.who].info.role; return n;

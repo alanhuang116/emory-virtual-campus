@@ -5,6 +5,8 @@ import type { Guide } from './guide.ts';
 import { rem } from './sizes.ts';
 
 const N = 72, GAP = 1.15, FIRST = 1.6;
+/** How bright a sign on the ground is that gives its own light: just enough to be found at night, about as bright as sunlit stone by day. */
+export function glow({ env }: GameContext): number { return Math.max(0.16 + 0.3 * env.night, Math.min(1.5, (G.uEmSunColor.value.g * Math.max(0, env.lightDir.y) + G.uEmSH.value[0].y * 3) * 0.3)) / Math.max(0.35, env.exposure || 1); }
 
 /**
  * Where the page itself hangs no sign over the goal (goal.ts: on phones, and in a window as low as one) a small yellow flag stands there in the world, of the same size from everywhere, and faint while a building
@@ -59,12 +61,10 @@ void main() {
   }
   /** `wanted`: a photograph shows the campus, not the way through it. `goal`: where the flag stands, if one is needed. */
   update(dt: number, wanted = true, goal: { x: number; y: number; z: number } | null = null): void {
-    const on = this.guide.active && wanted, light = this.light(); this.flag.update(dt, on ? goal : null); this.show += ((on ? 1 : 0) - this.show) * Math.min(1, dt * 5); if (!on && this.show < 0.02) { this.mesh.visible = false; this.version = -1; return; } this.mesh.visible = true;
+    const on = this.guide.active && wanted, light = glow(this.ctx); this.flag.update(dt, on ? goal : null); this.show += ((on ? 1 : 0) - this.show) * Math.min(1, dt * 5); if (!on && this.show < 0.02) { this.mesh.visible = false; this.version = -1; return; } this.mesh.visible = true;
     const u = this.mat.uniforms; u.uAt.value = this.guide.at; u.uShow.value = this.show; u.uLevel.value = light;
     if (!on) return; const base = Math.floor(this.guide.at / GAP); if (this.version === this.guide.version && base === this.from) return; this.version = this.guide.version; this.from = base; this.lay();
   }
-  /** Self-lit just enough to be found at night, about as bright as sunlit stone by day. */
-  private light(): number { const { env } = this.ctx; return Math.max(0.16 + 0.3 * env.night, Math.min(1.5, (G.uEmSunColor.value.g * Math.max(0, env.lightDir.y) + G.uEmSH.value[0].y * 3) * 0.3)) / Math.max(0.35, env.exposure || 1); }
   /** Only on a new step of the route, at most one disc is new then, but all are set again: 72 ground queries, about 0.05 ms. */
   private lay(): void {
     const w = this.ctx.world, a = this.mesh.geometry.getAttribute('along') as THREE.InstancedBufferAttribute, y0 = this.ctx.player.position.y; let y = y0, n = 0;

@@ -4,6 +4,7 @@ import type { Cartographer } from './cartography.ts';
 import type { Content, Place } from './content.ts';
 import type { Atlas, Spot } from './geo.ts';
 import type { WalkGraph } from './graph.ts';
+import type { Lifted } from './dive.ts';
 import type { Guide, Target } from './guide.ts';
 import type { UIHost, UiSound } from './host.ts';
 import type { Settings } from './store.ts';
@@ -47,6 +48,8 @@ export interface Page {
   back?: () => boolean;
   /** Draw again, because the map has become richer (relief, trees). */
   paint?: () => void;
+  /** The painted map, for the way down to a place; the page goes afterwards. */
+  lift?: () => Lifted | null;
   /** Argument that would reopen the page as it is now (used when the language changes). */
   state?: () => string | undefined;
 }

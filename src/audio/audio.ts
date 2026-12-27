@@ -16,7 +16,7 @@ import { Bicycle, Cabin, Street, type Vehicle } from './wheels.ts';
 /** Volume settings that leave everything as it was mastered. */
 const NEUTRAL: Record<AudioBus, number> = { master: 0.8, nature: 0.8, people: 0.7, steps: 0.7, ui: 0.6, music: 0.5 };
 /** Loudness of the interface sounds, over the level they were mastered at. */
-const UI: Record<UiSound, number> = { tick: 0.8, open: 0.9, close: 0.85, page: 0.9, select: 0.9, arrive: 1, shutter: 0.9, start: 1 };
+const UI: Record<UiSound, number> = { tick: 0.8, open: 0.9, close: 0.85, page: 0.9, select: 0.9, arrive: 1, shutter: 0.9, start: 1, dive: 0.62 };
 
 /**
  * Chrome starts its sound service with the first context, and the page stands still for up to a fifth of a second meanwhile. Asked which devices there are it starts the service beside the page
@@ -25,7 +25,7 @@ const UI: Record<UiSound, number> = { tick: 0.8, open: 0.9, close: 0.85, page: 0
 const service = (): Promise<unknown> | null => { const m = /Chrome\//.test(navigator.userAgent) ? navigator.mediaDevices : undefined; return m?.enumerateDevices ? Promise.race([m.enumerateDevices().catch(() => null), new Promise((f) => setTimeout(f, 2500))]) : null; };
 
 /** The nodes that exist once sound may play. */
-interface Desk { ac: BaseAudioContext; master: GainNode; bus: Record<Exclude<AudioBus, 'master'>, GainNode>; veil: BiquadFilterNode; duck: GainNode; beds: Record<'leaves' | 'air' | 'rainLeaves' | 'rainHard' | 'brolly' | 'crickets' | 'chorus' | 'cicadas' | 'traffic' | 'murmur' | 'brook', Bed>; steps: Steps; birds: Birds; spots: Spots; bike: Bicycle; street: Street; cabin: Cabin; /** One gain for every sound of the interface. */ taps: Map<UiSound, GainNode> }
+interface Desk { ac: BaseAudioContext; master: GainNode; bus: Record<Exclude<AudioBus, 'master'>, GainNode>; veil: BiquadFilterNode; duck: GainNode; beds: Record<'leaves' | 'air' | 'rainLeaves' | 'rainHard' | 'brolly' | 'crickets' | 'chorus' | 'cicadas' | 'traffic' | 'murmur' | 'brook' | 'rush', Bed>; steps: Steps; birds: Birds; spots: Spots; bike: Bicycle; street: Street; cabin: Cabin; /** One gain for every sound of the interface. */ taps: Map<UiSound, GainNode> }
 
 /**
  * Everything one hears. Layers follow `ctx.env` and the place where the camera is; nothing sounds before the visitor has touched something, nothing sounds
@@ -40,6 +40,7 @@ export class AudioSystem implements GameSystem {
   bike: { readonly speed: number; readonly pedalling: boolean } | null = null;
   /** Cars and shuttles on the streets, each to be heard for itself as it passes. */
   cars: (() => readonly Vehicle[]) | null = null;
+  /** He comes down from high above: how fast, 0–1. */ rush: (() => number) | null = null;
   random: () => number = Math.random;
   /** Pieces of light music with pauses between them; `music.now` tells title and author. */ music: Music | null = null;
   /** What is being heard now, for tests. */
@@ -85,7 +86,7 @@ export class AudioSystem implements GameSystem {
     master.connect(limit).connect(trim).connect(ac.destination); master.gain.value = 0; master.gain.setTargetAtTime(this.gain('master'), ac.currentTime, 0.6);
     const veil = ac.createBiquadFilter(), duck = node(); veil.type = 'lowpass'; veil.Q.value = 0.2; veil.frequency.value = 19000; veil.connect(duck).connect(master); const bus = { nature: node(), people: node(), steps: node(), ui: node(), music: node() }; bus.nature.connect(veil); bus.people.connect(veil); bus.steps.connect(master); bus.ui.connect(master); bus.music.connect(master); if (ac instanceof AudioContext) { this.music?.attach(ac, bus.music); ac.addEventListener('statechange', () => { if (ac.state === 'running') this.rise(); }); } for (const k of ['nature', 'people', 'steps', 'ui', 'music'] as const) bus[k].gain.value = this.gain(k);
     const n = bus.nature, bed = (o: AudioNode, boost: number, width: number, rate = 1) => new Bed(ac, o, boost, width, rate);
-    const beds = { leaves: bed(n, 1.05, 0.85), air: bed(n, 0.72, 0.6), rainLeaves: bed(n, 0.82, 0.9), rainHard: bed(n, 0.6, 0.9), brolly: bed(n, 0.62, 0.45, 0.68), crickets: bed(n, 0.6, 0.9), chorus: bed(n, 0.56, 0.95), cicadas: bed(n, 0.7, 0.8), traffic: bed(bus.people, 1, 0.7), murmur: bed(bus.people, 1, 0.8), brook: bed(n, 1, 0.45) };
+    const beds = { leaves: bed(n, 1.05, 0.85), air: bed(n, 0.72, 0.6), rainLeaves: bed(n, 0.82, 0.9), rainHard: bed(n, 0.6, 0.9), brolly: bed(n, 0.62, 0.45, 0.68), crickets: bed(n, 0.6, 0.9), chorus: bed(n, 0.56, 0.95), cicadas: bed(n, 0.7, 0.8), traffic: bed(bus.people, 1, 0.7), murmur: bed(bus.people, 1, 0.8), brook: bed(n, 1, 0.45), rush: bed(bus.steps, 1, 0.75, 1.25) };
     const rnd = () => this.random(); this.desk = { ac, master, bus, veil, duck, beds, steps: new Steps(ac, bus.steps, this.bank, this.ctx.env, rnd), birds: new Birds(ac, bus.nature, this.bank, this.place, rnd), spots: new Spots(ac, this.bank, this.ear, rnd), bike: new Bicycle(ac, bus.steps, this.forge, rnd), street: new Street(ac, bus.people, this.forge, rnd), cabin: new Cabin(ac, bus.people, this.forge), taps: new Map() }; this.desk.birds.hrtf = this.ctx.quality.tier !== 'low'; this.t = this.slow = 0;
   }
   private gain(b: AudioBus): number { return (this.volume[b] / NEUTRAL[b]) ** 2; }
@@ -99,12 +100,13 @@ export class AudioSystem implements GameSystem {
   private veil(on: boolean): void { if (this.inside === on) return; this.inside = on; const d = this.desk; if (!d) return; const t = d.ac.currentTime; d.veil.frequency.setTargetAtTime(on ? 1700 : 19000, t, on ? 0.12 : 0.3); d.duck.gain.setTargetAtTime(on ? 0.5 : 1, t, 0.15); }
 
   play(s: UiSound): void {
-    const now = performance.now(); if (s === 'tick' && now - this.lastTick < 45) return; this.lastTick = now; this.wake(); const d = this.desk; if (!d) return; const l = s === 'page' ? ['page', 'page-2'] : [s], shot = this.bank.shot(l[Math.floor(this.random() * l.length)]) ?? this.bank.shot(s); if (!shot) return;
+    const now = performance.now(); if (s === 'tick' && now - this.lastTick < 45) return; this.lastTick = now; this.wake(); const d = this.desk; if (!d) return; const l = s === 'page' ? ['page', 'page-2'] : s === 'dive' ? ['start'] /* he sets off, and what is heard when he arrives answers it */ : [s], shot = this.bank.shot(l[Math.floor(this.random() * l.length)]) ?? this.bank.shot(s); if (!shot) return;
     let g = d.taps.get(s); if (!g) { d.taps.set(s, (g = d.ac.createGain())); g.gain.value = UI[s] ?? 1; g.connect(d.bus.ui); } shoot(d.ac, shot, s === 'arrive' || s === 'start' ? 1 : 0.97 + 0.06 * this.random(), g);
   }
 
   update(dt: number): void {
-    const d = this.desk; if (!d || (d.ac instanceof AudioContext && d.ac.state !== 'running')) return; this.t -= dt; if (this.t > 0) return; const step = 0.1 - Math.min(0, this.t); this.t = 0.1; const { camera, env, world, player } = this.ctx, m = camera.matrixWorld.elements, e = this.ear;
+    const d = this.desk; if (!d || (d.ac instanceof AudioContext && d.ac.state !== 'running')) return; const fast = this.rush?.() ?? 0; if (fast > 0 || d.beds.rush.on) d.beds.rush.set(this.bank.loop('air'), fast, { hz: 420 + 5600 * fast * fast, seconds: fast > 0.5 ? 0.3 : 0.55, dt, random: this.random }); // the air past his ears, by the frame: it is over in two seconds
+    this.t -= dt; if (this.t > 0) return; const step = 0.1 - Math.min(0, this.t); this.t = 0.1; const { camera, env, world, player } = this.ctx, m = camera.matrixWorld.elements, e = this.ear;
     e.x = m[12]; e.y = m[13]; e.z = m[14]; e.rx = m[0]; e.ry = m[1]; e.rz = m[2]; e.fx = -m[8]; e.fy = -m[9]; e.fz = -m[10]; this.slow -= step;
     if (this.slow <= 0) { this.slow = 0.5; this.place.update(e.x, e.z); this.up = Math.max(0, e.y - (world?.groundHeight(e.x, e.z) ?? e.y - 1.7)); d.steps.litter = 0.7 * span(env.dayOfYear, 285, 308, 338, 360) * this.place.leaf; this.fetch(); }
     const q = this.now = mix(env, this.place, this.up, Math.hypot(player.velocity.x, player.velocity.z), this.crowd ? clamp(this.crowd()) : null), b = d.beds, k = this.bank, r = this.random, side = (x: number, z: number) => { const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz) + 4; return clamp(((dx * e.rx + dz * e.rz) / l) * 0.6, -0.6, 0.6); }, o = { dt: step, random: r };

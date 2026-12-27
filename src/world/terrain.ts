@@ -64,7 +64,7 @@ export class TerrainSystem implements GameSystem {
   /** Loads the nearest piece that will soon be needed; false when there is none. */
   private async ahead(): Promise<boolean> { const p = this.ctx.camera.position, k = this.loading < 2 ? this.near.next(p.x, p.z, 80) : -1; if (k < 0) return false; await this.fetch(k); return true; }
   update(dt: number): void {
-    const now = performance.now(), eye = this.ctx.camera.position; if (this.rush > 0) this.rush--; this.near.update(eye, this.rush ? RUSH : STEADY); this.far.update(eye); this.caster.update(G.uEmSunDir.value.y); this.material.update(dt);
+    const now = performance.now(), eye = this.ctx.player.soon ?? this.ctx.camera.position; if (this.rush > 0) this.rush--; this.near.update(eye, this.rush ? RUSH : STEADY); this.far.update(eye); this.caster.update(G.uEmSunDir.value.y); this.material.update(dt);
     if (this.turned()) { this.calm = 0; void this.prepare(); } else this.calm += dt; this.wear();
     if (!this.start) this.start = now; else if (this.start > 0 && now - this.start > LATER * 1000) { this.start = -1; void this.rest(); } else if (this.start < 0 && !this.loading && this.material.uniforms.uGrFrame.value === 0) void this.ahead();
   }

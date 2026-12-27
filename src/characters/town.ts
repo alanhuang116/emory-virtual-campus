@@ -30,6 +30,8 @@ const EAGER = 12, EAGER_NEAR = 45;
 const SIGHT = 90;
 /** Metres around a door in which nobody appears who walks, or who stands: the houses have no inside, so nobody shall seem to come out of one. */
 const DOORSTEP = 14, PORCH = 7;
+/** Metres that are kept free round the place where the visitor comes down out of the map: whoever walks toward it has not reached it by then. */
+const CLEAR = 7;
 
 /**
  * Who is where.  Campus is divided into cells of 24 m; each gets a wanted number of people from the ways through it, how well the visitor sees it, the hour,
@@ -37,7 +39,7 @@ const DOORSTEP = 14, PORCH = 7;
  */
 export class Town {
   private cells = new Map<number, Cell>(); private list: Cell[] = []; private spotCells: Cell[][] = []; /** The doors in each cell. */ private steps = new Map<number, [number, number][]>(); /** The cell in which the middle of each way lies. */ private under: (Cell | null)[] = []; private planned = 0; private x = 1e9; private z = 1e9; private wait = 0; private age = 1e9; private looks = 0; private at = { e: 0, s: 0 }; private count: Record<Doing, number> = { walk: 0, stand: 0, sit: 0, lawn: 0 }; private mix: Record<Doing, number> = { walk: 1, stand: 0, sit: 0, lawn: 0 }; private sum = 0;
-  private eye: THREE.Vector3; private from: THREE.Vector3; private dir: THREE.Vector3; /** Fill everything at once, in view as well: the start, or somewhere else on campus. */ fresh = true; private since = 0; private target = 0;
+  private eye: THREE.Vector3; private from: THREE.Vector3; private dir: THREE.Vector3; /** Fill everything at once, in view as well: the start, or somewhere else on campus. */ fresh = true; private since = 0; private target = 0; /** There the visitor will stand in a moment. */ land: THREE.Vector3 | null = null;
   constructor(private sim: Sim, private graph: WalkGraph, private life: LifeFile, private ctx: GameContext, private host: TownHost, v: THREE.Vector3) {
     this.eye = v.clone(); this.from = v.clone(); this.dir = v.clone(); const g = graph; for (const [key, l] of g.cells) { const x = (Math.floor(key / 4096) - 2048 + 0.5) * CELL, z = ((key % 4096) - 2048 + 0.5) * CELL; if (l.some((e) => !g.road[e])) this.cells.set(key, { key, x, z, load: 0, view: 1, grass: -1, seats: [], lit: [], stop: null, late: 0.18, raw: 0, want: 0, have: 0, plan: 0, open: false }); }
     const door = (x: number, z: number): void => { const key = g.cell(x, z), l = this.steps.get(key); if (l) l.push([x, z]); else this.steps.set(key, [[x, z]]); }, wall = (x: number, z: number): boolean => { for (let k = 0; k < 9; k++) if (sim.indoors(x + (k ? Math.cos(k * 0.785) * 1.6 : 0), z + (k ? Math.sin(k * 0.785) * 1.6 : 0))) return true; return false; };
@@ -68,7 +70,7 @@ export class Town {
   }
   /** Everybody new: people beyond reach are let go, then places are filled for some milliseconds a frame until there are enough. */
   private refill(): void {
-    const t0 = performance.now(); if (this.since >= 0) { this.since = -1e9; for (const a of this.sim.agents) if (a.alive && !a.held && !a.part && !a.tour && (!this.home(a) || (a.mode !== 'walk' && this.mix[a.mode] <= 0) || (a.seat && this.ctx.env.night > 0.35 && !this.sim.lit.has(a.seat)))) this.host.release(a); this.tally(); }
+    const t0 = performance.now(); if (this.since >= 0) { this.since = -1e9; for (const a of this.sim.agents) if (a.alive && !a.held && !a.part && !a.tour && (!this.home(a) || (a.mode !== 'walk' && this.mix[a.mode] <= 0) || (a.seat && this.ctx.env.night > 0.35 && !this.sim.lit.has(a.seat)) || (a.mode !== 'sit' && this.landing(a.x, a.z)))) this.host.release(a); this.tally(); }
     this.look(40); for (let i = 0; i < 400 && this.crowd < this.target; i++) { this.arrive(true); if (performance.now() - t0 > 6) break; } if (this.crowd >= this.target * 0.96 || ++this.tries > 40) { this.fresh = false; this.tries = 0; this.since = 0; }
   }
   /** There are enough people. A few more or less than that are left alone, or somebody would come and go all the time. */ private full = false; private get slack(): number { return Math.max(2, 0.04 * this.target); }
@@ -119,8 +121,9 @@ export class Town {
     let doing: Doing = c.open ? 'lawn' : 'walk', top = -1e9; for (const k of KINDS) { if (this.mix[k] <= 0 || (c.open && k !== 'lawn') || (k === 'sit' && !this.benches(c).length) || (k === 'lawn' && this.lawn(c) < 0.3)) continue; const v = this.mix[k] * this.target - this.count[k] + rnd() * 4; if (v > top) { top = v; doing = k; } }
     const n = this.place(c, doing, open, quick); if (n) { c.have += n; this.count[doing] += n; this.sum = Math.max(0, this.sum - n); } return n > 0;
   }
+  private landing(x: number, z: number): boolean { const p = this.land; return !!p && (p.x - x) ** 2 + (p.z - z) ** 2 < CLEAR * CLEAR; }
   /** How far from the visitor, and how, somebody may appear at x, z: 0 not at all, 1 at once, 2 fading in. */
-  may(x: number, z: number, open = this.fresh, near = this.since < EAGER ? EAGER_NEAR : SIGHT): 0 | 1 | 2 { const p = this.eye, y = this.ctx.world.groundHeight(x, z), d = Math.hypot(x - p.x, y + 1 - p.y, z - p.z); if (open) return d > 4 ? 1 : 0; if (d < 12) return 0; if (this.host.hidden(x, y, z)) return 1; return d > near ? 2 : 0; }
+  may(x: number, z: number, open = this.fresh, near = this.since < EAGER ? EAGER_NEAR : SIGHT): 0 | 1 | 2 { if (this.landing(x, z)) return 0; const p = this.eye, y = this.ctx.world.groundHeight(x, z), d = Math.hypot(x - p.x, y + 1 - p.y, z - p.z); if (open) return d > 4 ? 1 : 0; if (d < 12) return 0; if (this.host.hidden(x, y, z)) return 1; return d > near ? 2 : 0; }
   /** Somebody in a wheelchair, if there is a way for them in this cell; not in the wet, and not at night. */
   private roll(c: Cell, open: boolean, quick: boolean): { n: number; how: 0 | 1 | 2 } | null {
     const s = this.sim, g = this.graph, e0 = this.ctx.env, rnd = s.rnd; if (e0.rain > 0.1 || e0.snowfall > 0.1 || e0.snowCover > 0.12 || e0.hour < 7.2 || e0.hour > 21.5) return null; const l = (g.cells.get(c.key) ?? []).filter((e) => g.len[e] > 4 && !g.out[e] && g.lane(e, 1)); if (!l.length) return null;

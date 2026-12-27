@@ -32,7 +32,7 @@ in someone else's file, say so in your final report (or message `main`), and wor
 | `src/world/vegetation*`, `tools/vegetation` | trees, shrubs, grass, seasons | `VegetationSystem` |
 | `src/world/props*`, `src/world/flags*`, `tools/props` | lamps, benches, signs, vehicles, railings; the two flags: cloth computed in a worker (`flags/cloth.ts`), drawn by `flags/look.ts` | `PropSystem` |
 | `src/characters`, `tools/characters` | avatars, animation, crowd, NPC behaviour | `CrowdSystem`, `AvatarLibrary` |
-| `src/player`, `src/play/bike.ts`, `frisbee.ts`, `shuttle.ts`, `src/world/life*` | controller, camera, input; bicycle, frisbee, shuttle; squirrels, birds | `PlayerSystem`, `LifeSystem` (owner: activities) |
+| `src/player`, `src/play/bike.ts`, `frisbee.ts`, `shuttle.ts`, `src/world/life*` | controller, camera, input, the way down out of the map (`descent.ts`; its first half is `src/ui/dive.ts`); bicycle, frisbee, shuttle; squirrels, birds | `PlayerSystem`, `LifeSystem` (owner: activities) |
 | `src/play` (the rest) | tasks, talk, markers, guided walks, photo tests, saving; contracts in `contracts.ts` | `PlaySystem` (owner: gameplay) |
 | `src/ui`, `src/audio` | HUD, map, panels, menus, sound | `UISystem`, `AudioSystem` |
 | `data/content` | places, facts, visitor info (EN + 中文) with sources | JSON |

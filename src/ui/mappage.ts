@@ -129,7 +129,7 @@ export function mapPage(app: App, arg?: string): Page {
   side.append(h('div', { class: 'side-head' }, h('div', { class: 'search' }, icon('search'), input, clear), walks ? tabs : '', chips), body); split.append(side, stage); turned.observe(split);
   return {
     el: split,
-    key: (e) => m.key(e), dispose: () => { turned.disconnect(); m.dispose(); app.carto?.close(); }, paint: () => m.refresh(), state: () => (mode === 'walks' ? `walk:${walks?.open() ?? ''}` : m.selected.mark?.id ?? m.selected.place?.id),
+    key: (e) => m.key(e), dispose: () => { turned.disconnect(); m.dispose(); app.carto?.close(); }, lift: () => m.lift(), paint: () => m.refresh(), state: () => (mode === 'walks' ? `walk:${walks?.open() ?? ''}` : m.selected.mark?.id ?? m.selected.place?.id),
     back: () => { if (there.open) { there.close(); quietly(m.el); return true; } if (sheet) { closeSheet(); return true; } if (mode === 'walks') return walks!.back(); if (chosen) { back(); return true; } return false; },
   };
 }

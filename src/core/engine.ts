@@ -19,6 +19,7 @@ class Governor {
   /** What a frame took the graphics unit then, at the size `at`; 0: nobody has looked yet. */ took = 0; at = 1;
   reset(scale: number, ceiling = scale): void { this.scale = scale; this.ceiling = ceiling; this.hold = 1.5; this.strained = this.calm = this.took = 0; this.odd = false; this.clear(); }
   private clear(): void { this.t = this.n = this.gpu = this.cpu = this.long = 0; this.short = 1e9; }
+  /** For so many seconds it only looks on. */ rest(s: number): void { if (this.hold < s) this.hold = s; this.clear(); }
   /**
    * Returns a new scale when it should change. `turn`: a picture never takes less, however fast the machine (one turn of the screen, or more when the system saves its battery). `exact`: the browser times the graphics card.
    * Where it does not, the number is a hint: while the pictures come in time the card cannot be overworked, and it never takes longer for a picture than there is between two of them.
@@ -196,6 +197,8 @@ export class Engine {
     try { root.children = [...lights, ...things]; scene.matrixWorldAutoUpdate = false; maps.render = () => {}; rehearsal.on = true; for (const o of things) { o.visible = true; o.frustumCulled = false; } post.render(1 / 60); }
     finally { rehearsal.on = false; maps.render = render; scene.matrixWorldAutoUpdate = true; root.children = children; things.forEach((o, i) => { [o.visible, o.frustumCulled] = was[i]; }); post.reset(); }
   }
+  /** What is shown now is no measure for this device: the resolution stays as it is for so many seconds. */
+  rest(seconds: number): void { this.gov.rest(seconds); }
   /** A picture now, however short a time ago the last one was drawn. */
   private draw(): void { const { capped } = this; this.capped = false; try { this.frame(performance.now()); } finally { this.capped = capped; } }
   /** The canvas holds the picture that has just been drawn. */ private fresh = false;
