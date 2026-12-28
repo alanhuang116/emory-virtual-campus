@@ -128,7 +128,7 @@ regular expressions that look behind, class fields that rely on being defined af
 
 LinkedIn, WeChat, Instagram and many others show a link in a browser of their own: on an iPhone the engine of Safari, with whatever rules the app lays down. On 28 December 2026 the film page stood still there (iPhone 17 Pro, LinkedIn): a crossed-out
 sign in place of the film, although the same film played when it was opened by itself. An app with a web view in Apple's simulator, tried with one setting after the other, gave that very picture only with a **rule that forbids media inside pages**
-(`WKContentRuleList`, resource type `media`). Strict mode, lockdown mode, films that may not start by themselves, a page that is loaded before it is shown: all of them play. That LinkedIn has such a rule is our conclusion; LinkedIn has not said so.
+(`WKContentRuleList`, resource type `media`). Strict mode, lockdown mode, films that may not start by themselves, a page that is loaded before it is shown: all of them play. That LinkedIn has such a rule is our conclusion; LinkedIn has not said so. With the ways below the film plays there again: tried by hand on that phone the same day.
 
 Under this rule, in iOS 26.5 and 27.2:
 
