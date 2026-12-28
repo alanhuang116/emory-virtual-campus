@@ -12,6 +12,8 @@ const LEVEL = 0.14, MEMORY = 'campus.music', FADE = 4, db = (v: number) => 10 **
  * Light music, now and then: a piece, then for a while the campus alone, then another piece. One file at a time is streamed through an audio element, and none
  * before the visitor walks on the campus; with its volume at 0 nothing is played and nothing is loaded. Runs on its own slow clock, because the map and the pages
  * stop the clock of the game. Nothing in here ever throws: a browser that refuses is asked again with the next gesture, a file that fails is passed over.
+ * An app that opens links in a browser of its own can forbid the address of every sound and film in a page (LinkedIn on the iPhone, as it seems): then the file
+ * is fetched here and written into the address itself (`data:`), which that rule lets pass. A `blob:` address or the file as an object do not pass.
  */
 export class Music {
   readonly pieces = LIST.pieces as Piece[];
@@ -20,7 +22,7 @@ export class Music {
   /** `rest` nothing plays, `start` waiting for the first sound, `play`, `leave` fading out before its end. */ state: 'rest' | 'start' | 'play' | 'leave' = 'rest';
   /** Seconds until the next step of the plan. */ left = 2.5;
   private ac: AudioContext | null = null; private el: HTMLAudioElement | null = null; private rise!: GainNode; private fall!: GainNode; private duck!: GainNode; private source: AudioNode | null = null; private piece: Piece | null = null;
-  private entered = false; private refused = false; private held = false; private page = false; private talk = false; private own = 0.5; private all = 0.8; private down = 99; private grace = 0; private after = 0; private fails = 0; private still = 0; private at = -1; private last = performance.now();
+  private entered = false; private refused = false; private held = false; private page = false; private talk = false; private own = 0.5; private all = 0.8; private down = 99; private grace = 0; private after = 0; private fails = 0; private still = 0; private at = -1; private turn = 0; private second = false; private last = performance.now();
   private bad = new Set<string>(); private heard: string[] = recall(); private off: (() => void)[] = [];
 
   constructor(private ctx: GameContext, private random: () => number = Math.random) {
@@ -34,7 +36,7 @@ export class Music {
     if (this.el) return;
     try {
       const el = new Audio(), g = () => ac.createGain(); el.preload = 'none'; this.source = ac.createMediaElementSource(el); this.rise = g(); this.fall = g(); this.duck = g(); this.duck.gain.value = LEVEL; this.source.connect(this.rise).connect(this.fall).connect(this.duck).connect(out);
-      el.addEventListener('playing', () => this.sounding()); el.addEventListener('ended', () => { if (this.state === 'rest') return; this.stop(); this.left = this.rest(); }); el.addEventListener('error', () => { if (this.state !== 'rest' && el.hasAttribute('src')) this.fail(); });
+      el.addEventListener('playing', () => this.sounding()); el.addEventListener('ended', () => { if (this.state === 'rest') return; this.stop(); this.left = this.rest(); }); el.addEventListener('error', () => { if (this.state !== 'rest' && el.hasAttribute('src')) this.wrong(); });
       const nav = navigator as Navigator & { audioSession?: { type: string } }; if (nav.audioSession) nav.audioSession.type = 'ambient'; // iPhone: obey the ring switch, leave other apps alone
       const key = (k: MediaSessionAction, f: () => void) => { try { navigator.mediaSession?.setActionHandler(k, f); } catch { /* not known here */ } }; key('pause', () => this.hold(true)); key('play', () => this.hold(false)); key('nexttrack', () => { if (this.state === 'play') this.leave(1); });
       this.ac = ac; this.el = el; this.balance();
@@ -84,8 +86,18 @@ export class Music {
   private begin(): void {
     const el = this.el!, t = this.ac!.currentTime, p = this.pick(this.dark()); if (!p) { this.bad.clear(); this.left = 300; return; }
     this.piece = p; this.state = 'start'; this.left = 20; this.still = 0; for (const [g, v] of [[this.rise.gain, 0], [this.fall.gain, 1]] as const) { g.cancelScheduledValues(0); g.setValueAtTime(v, t); }
-    el.src = this.ctx.assets.url(p.file); el.play().catch((e: unknown) => { if (this.piece !== p || this.state !== 'start') return; if ((e as Error)?.name === 'NotAllowedError') { this.stop(); this.refused = true; } else this.fail(); });
+    this.second = false; this.give(p);
   }
+  /** Give the element the piece and let it play: by its address, or the second time with the whole file in the address. */
+  private give(p: Piece): void {
+    const el = this.el!, url = this.ctx.assets.url(p.file), n = ++this.turn, waits = () => n === this.turn && this.state === 'start';
+    const lost = (e: unknown) => { if (!waits()) return; if ((e as Error)?.name === 'NotAllowedError') { this.stop(); this.refused = true; } else this.wrong(); };
+    if (!this.second) { el.src = url; el.play().catch(lost); return; }
+    el.removeAttribute('src'); // Safari rejects first and reports the error afterwards: what it still says about the address no longer counts
+    fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.blob(); }).then(written).then((s) => { if (!waits()) return; el.src = s; return el.play(); }).catch(lost);
+  }
+  /** The element has refused: a file that is not there, a line that has broken, or a rule against its address. */
+  private wrong(): void { if (this.state === 'start' && this.piece && !this.second && this.el!.error?.code === 4) { this.second = true; this.give(this.piece); } else this.fail(); }
   private sounding(): void {
     if (this.state !== 'start' || !this.piece) return; const p = this.piece; this.state = 'play'; this.fails = 0; this.lift(FADE); this.heard = [p.id, ...this.heard.filter((k) => k !== p.id)].slice(0, 20); try { localStorage.setItem(MEMORY, JSON.stringify(this.heard)); } catch { /* private window */ } this.tell(p);
   }
@@ -105,6 +117,8 @@ export class Music {
     if (p === this.now) return; this.now = p; try { if (navigator.mediaSession) navigator.mediaSession.metadata = p ? new MediaMetadata({ title: p.title, artist: p.author }) : null; this.onChange?.(p); } catch (e) { console.warn('music', e); }
   }
 }
+
+const written = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => no(r.error); r.readAsDataURL(b.slice(0, b.size, 'audio/mpeg')); });
 
 /** What was heard on earlier visits, newest first. */
 function recall(): string[] { try { const l = JSON.parse(localStorage.getItem(MEMORY) ?? '[]') as unknown; return Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } }
