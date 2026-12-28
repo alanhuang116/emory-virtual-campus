@@ -109,7 +109,7 @@
       var size = '2k', begunOnce = false, byHand = false, apple = false, alone = false, hls = null, tries = 0, wanted = false, better = false, faults = [], ready = false, asked = 0, outside = false, self = false, note = document.getElementById('note');
       if (!film.play) return; film.removeAttribute('controls'); play.hidden = false; if (/^zh/i.test(navigator.language || '')) try { film.textTracks[1].mode = 'showing'; } catch (e) {} /* whoever reads Chinese finds the Chinese subtitles on; the player switches both on and off */
       var one = film.getElementsByTagName('source')[0]; if (one) { film.removeChild(one); film.load(); } film.preload = 'metadata';
-      function go() { var p = film.play(); if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotAllowedError' && wanted && !outside) begun(); /* then he presses the button of the browser */ }); }
+      function go() { var p = film.play(); if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotAllowedError' && wanted && !outside) { bars(); faults.push('N'); help(); } /* then he presses the button of the browser; if that is refused too, there is the line under the film */ }); }
       function drop() { if (hls) { hls.destroy(); hls = window.__hls = null; } if (film.srcObject) film.srcObject = null; }
       // Another list, or the one file, from the same second on.
       function load(src) { var at = end.hidden ? film.currentTime || 0 : 0, on = wanted && (!film.paused || !begunOnce); asked = Date.now(); if (at && film.videoWidth) hold(); drop(); film.src = src; if (at) film.addEventListener('loadedmetadata', function once() { film.removeEventListener('loadedmetadata', once); try { film.currentTime = at; } catch (e) {} }); if (on) go(); }
@@ -181,7 +181,8 @@
       for (var i = 0; i < ways.length; i++) ways[i].onclick = function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); choose(this.getAttribute('data-size')); };
       film.addEventListener('error', function (e) { var who = e.target.tagName; if (who === 'TRACK') return; if (apple || film.getAttribute('src') === FILE) { if (who !== 'SOURCE') refused(); } else if (self && !begunOnce && !outside) { fault(); lost(); } }, true);
       // The browser's own controls come with the first picture that moves: before that they would only say that something is wrong while there is still another way.
-      function begun() { begunOnce = true; play.hidden = end.hidden = note.hidden = true; play.className = 'play'; film.setAttribute('controls', ''); }
+      function begun() { begunOnce = note.hidden = true; bars(); }
+      function bars() { play.hidden = end.hidden = true; play.className = 'play'; film.setAttribute('controls', ''); }
       function start() {
         if (outside) return; if (wanted && !note.hidden) { location.href = byItself(); return; } wanted = better = true; end.hidden = true; play.hidden = false; play.className = 'play busy'; if (ready && !hls && (!film.getAttribute('src') || (!film.readyState && Date.now() - asked > 1500))) load(apple ? (alone ? ONE : LISTS)[size] : FILE);
         setTimeout(function () { if (wanted && !outside && !play.hidden) help(); }, 9000); if (hls) { hls.config.maxBufferLength = 40; setTimeout(function () { if (hls && film.readyState < 3 && !film.currentTime) { drop(); pieces(1e6); go(); } }, 4500); } go(); film.focus();
