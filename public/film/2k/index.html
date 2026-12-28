@@ -105,7 +105,7 @@
     // The film comes in pieces of four seconds and in five sizes, so that it does not stop on a slow line: Safari plays the list of pieces itself, everybody else through hls.js. If neither works there is the one file.
     // “Quality” says how large the pieces may become. It changes while the film goes on.
     (function () {
-      var film = document.getElementById('film'), play = document.getElementById('play'), end = document.getElementById('end'), pick = document.getElementById('pick'), ways = pick.getElementsByTagName('a'), UP = '../../year/', HERE = '../../year/2k/', FILE = UP + 'a-year-in-one-day-1080p.mp4', LISTS = { '1080': HERE + 'film-1080.m3u8', '2k': HERE + 'v1/film.m3u8' }, ONE = { '1080': FILE, '2k': HERE + 'v1/1440.m3u8' }, OPEN = 'https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-720p.mp4';
+      var film = document.getElementById('film'), play = document.getElementById('play'), end = document.getElementById('end'), pick = document.getElementById('pick'), ways = pick.getElementsByTagName('a'), UP = '../../year/', HERE = '../../year/2k/', FILE = UP + 'a-year-in-one-day-1080p.mp4', LISTS = { '1080': HERE + 'film-1080.m3u8', '2k': HERE + 'v1/film.m3u8' }, ONE = { '1080': FILE, '2k': HERE + 'v1/1440.m3u8' }, REL = 'https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-';
       var size = '2k', begunOnce = false, byHand = false, apple = false, alone = false, hls = null, tries = 0, wanted = false, better = false, faults = [], ready = false, asked = 0, outside = false, self = false, note = document.getElementById('note');
       if (!film.play) return; film.removeAttribute('controls'); play.hidden = false; if (/^zh/i.test(navigator.language || '')) try { film.textTracks[1].mode = 'showing'; } catch (e) {} /* whoever reads Chinese finds the Chinese subtitles on; the player switches both on and off */
       var one = film.getElementsByTagName('source')[0]; if (one) { film.removeChild(one); film.load(); } film.preload = 'metadata';
@@ -127,10 +127,12 @@
         if (!apple || !(window.ManagedMediaSource || window.MediaSource)) return open(); apple = false; self = true; film.removeAttribute('src'); film.load(); pick.hidden = false; setInterval(fit, 1000); player(function () { if (outside) return; pieces(speed()); if (!outside) go(); });
       }
       function lost() { if (self) { faults.push('P'); open(); } else plain(); }
-      function help() { note.hidden = false; note.getElementsByTagName('small')[0].textContent = (self ? 'S' : apple ? 'A' : 'J') + (film.canPlayType('application/vnd.apple.mpegurl') || 'no') + (window.ManagedMediaSource ? 'M' : '') + ' ' + faults.slice(-6).join(' '); }
+      // The film by itself: 1080p in an ordinary file, or 720p on a slow line.
+      function byItself() { return REL + (speed() > 1.4e7 ? '1080p-phone.mp4' : '720p.mp4'); }
+      function help() { note.hidden = false; note.getElementsByTagName('a')[0].href = byItself(); note.getElementsByTagName('small')[0].textContent = (self ? 'S' : apple ? 'A' : 'J') + (film.canPlayType('application/vnd.apple.mpegurl') || 'no') + (window.ManagedMediaSource ? 'M' : '') + ' ' + faults.slice(-6).join(' '); }
       function open() {
-        var a = document.createElement('a'), now = !(film.played && film.played.length); outside = true; wanted = false; drop(); a.className = 'play'; a.href = OPEN; a.setAttribute('aria-label', play.getAttribute('aria-label')); a.innerHTML = '<i></i>'; help();
-        film.removeAttribute('controls'); film.removeAttribute('src'); film.load(); play.parentNode.insertBefore(a, play); play.hidden = true; if (now) location.href = OPEN;
+        var a = document.createElement('a'), now = !(film.played && film.played.length); outside = true; wanted = false; drop(); a.className = 'play'; a.href = byItself(); a.setAttribute('aria-label', play.getAttribute('aria-label')); a.innerHTML = '<i></i>'; help();
+        film.removeAttribute('controls'); film.removeAttribute('src'); film.load(); play.parentNode.insertBefore(a, play); play.hidden = true; if (now) location.href = a.href;
       }
       // The picture that stands, until the new pieces show theirs.
       function hold() {
@@ -171,7 +173,7 @@
       // The browser's own controls come with the first picture that moves: before that they would only say that something is wrong while there is still another way.
       function begun() { begunOnce = true; play.hidden = end.hidden = note.hidden = true; play.className = 'play'; film.setAttribute('controls', ''); }
       function start() {
-        if (outside) return; if (wanted && !note.hidden) { location.href = OPEN; return; } wanted = better = true; end.hidden = true; play.hidden = false; play.className = 'play busy'; if (ready && !hls && (!film.getAttribute('src') || (!film.readyState && Date.now() - asked > 1500))) load(apple ? (alone ? ONE : LISTS)[size] : FILE);
+        if (outside) return; if (wanted && !note.hidden) { location.href = byItself(); return; } wanted = better = true; end.hidden = true; play.hidden = false; play.className = 'play busy'; if (ready && !hls && (!film.getAttribute('src') || (!film.readyState && Date.now() - asked > 1500))) load(apple ? (alone ? ONE : LISTS)[size] : FILE);
         setTimeout(function () { if (wanted && !outside && !play.hidden) help(); }, 9000); if (hls) { hls.config.maxBufferLength = 40; setTimeout(function () { if (hls && film.readyState < 3 && !film.currentTime) { drop(); pieces(1e6); go(); } }, 4500); } go(); film.focus();
       }
       play.onclick = start; film.addEventListener('playing', begun);
