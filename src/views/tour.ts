@@ -87,8 +87,12 @@ export class Tour {
     await view.go(to, reach, () => { const n = after(); return !!n && !!this.loads.get(n)?.near && view.sees(to, view.heading); }, afoot); if (view.at !== to) return false;
     this.want = null; this.last = from; this.at = to; if (this.then === to || !(this.path.length || view.pressing > 0)) this.then = view.then = null; if (view.wants(to)) this.loads.delete(to); this.load(to); /* what was given up when he went on before */ this.arrive(); this.onArrive?.(to); this.trim(); this.next(); if (!this.path.length && view.pressing > 0) { if (view.fades) await new Promise((f) => setTimeout(f, 600)); /* or it would flicker */ if (view.pressing > 0) void this.step(1); } return true;
   }
-  /** Straight to any place, without going there. */
-  async jump(to: Stop, yaw?: number): Promise<boolean> { this.halt(); if (to === this.at) { if (yaw !== undefined) this.view.turnTo(yaw); return true; } const l = this.load(to); this.want = to; this.mark(); this.view.only(to); await l.soon.catch(() => undefined); if (this.want !== to) return false; if (yaw !== undefined && !this.view.moving) this.view.pose.yaw = wrap(yaw); return this.go(to, false, 0); }
+  /** Straight to any place, without going there. Also to the one he stands at, when its pictures were never asked for (`bare`) or have not arrived: whoever comes back to this page and was at the start would look into nothing. */
+  async jump(to: Stop, yaw?: number): Promise<boolean> {
+    this.halt(); const here = to === this.at; if (here && this.loads.has(to)) { if (yaw !== undefined) this.view.turnTo(yaw); return true; }
+    const l = this.load(to); let came = true; this.want = to; this.mark(); this.view.only(to); await l.soon.catch(() => { came = false; }); if (this.want !== to) return false; if (yaw !== undefined && !this.view.moving) this.view.pose.yaw = wrap(yaw); if (!here) return this.go(to, false, 0);
+    this.want = null; this.mark(); this.view.refresh(); if (came) this.next(); else this.words.missing(); return came;
+  }
   nearest(x: number, z: number): Stop { return this.stops.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); }
 
   /** Shortest way over the net. `along` (x, z, x, z, …): one that stays near this line. */
