@@ -3,7 +3,7 @@ import type { UIHost } from './host.ts';
 import { t, type Key } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
 import type { Step } from './lesson.ts';
-import { press, type Presses } from './press.ts';
+import { keep, press, type Presses } from './press.ts';
 
 const query = (q: string): boolean => typeof matchMedia === 'function' && matchMedia(q).matches;
 /** `?touch` in the address keeps the thumb controls on any machine. */
@@ -29,7 +29,7 @@ export class TouchPad {
     this.runs = round('run', 'touch.run', 'run', { tap: () => { this.always = !this.always; this.runs.setAttribute('aria-pressed', String(this.always)); if (this.goes.on) { host.controls.touchLock?.(true, this.always); this.at.run = this.always; this.dirty = true; } else this.push(); } }); this.runs.setAttribute('aria-pressed', 'false');
     this.row = h('div', { class: 'trow' }, host.controls.bell ? round('bell', 'touch.bell', 'bell', { down: () => host.controls.bell?.() }) : null, (this.eye = host.controls.view ? round('eye', 'hud.view', 'view', { tap: () => host.controls.view?.() }) : null), this.runs, round('jump', 'touch.jump', 'jump', host.controls.touchJump ? { down: () => host.controls.touchJump!(true), up: () => host.controls.touchJump!(false), click: () => host.controls.jump() } : { down: () => host.controls.jump() }));
     const f = this.field; f.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || !e.button) this.take(e); }); f.addEventListener('pointermove', (e) => this.slide(e)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) f.addEventListener(n, (e) => this.leave(e, n === 'pointerup'));
-    f.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }); // no magnifier, no page turned back from the edge, no click afterwards
+    keep(f); // also no magnifier, no page turned back from the edge, no click afterwards
   }
   /** Whether there is a figure that can wave: the campus in pictures has none, and the living one has it last of all. */
   set gestures(on: boolean) { this.wave.hidden = !on; }

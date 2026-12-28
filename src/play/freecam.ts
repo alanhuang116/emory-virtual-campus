@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { WorldQuery } from '../core/types.ts';
+import { keep } from '../ui/press.ts';
 
 /** Photo mode: a camera that flies where it is pointed but never through walls or into the ground, and stays near the player. */
 export class FreeCamera {
@@ -8,7 +9,7 @@ export class FreeCamera {
   constructor(private el: HTMLElement, private camera: THREE.PerspectiveCamera, private world: WorldQuery) {
     addEventListener('keydown', (e) => { if (!this.active || e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target as HTMLElement | null; if (t && /^(input|textarea|select)$/i.test(t.tagName ?? '') && !/range/.test((t as HTMLInputElement).type)) return; if (/^(Key[WASDQE]|Arrow|Shift|Space)/.test(e.code)) { this.keys.add(e.code); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); } });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
-    el.addEventListener('pointerdown', (e) => { if (!this.active || this.drag >= 0) return; this.drag = e.pointerId; this.lx = e.clientX; this.ly = e.clientY; try { el.setPointerCapture(e.pointerId); } catch { /* synthetic event */ } });
+    keep(el); el.addEventListener('pointerdown', (e) => { if (!this.active || this.drag >= 0) return; this.drag = e.pointerId; this.lx = e.clientX; this.ly = e.clientY; try { el.setPointerCapture(e.pointerId); } catch { /* synthetic event */ } });
     el.addEventListener('pointermove', (e) => { if (!this.active || e.pointerId !== this.drag) return; this.turn(e.clientX - this.lx, e.clientY - this.ly); this.lx = e.clientX; this.ly = e.clientY; });
     for (const n of ['pointerup', 'pointercancel'] as const) el.addEventListener(n, (e) => { if (e.pointerId === this.drag) this.drag = -1; });
   }

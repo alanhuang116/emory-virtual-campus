@@ -1,3 +1,4 @@
+import { keep } from '../ui/press.ts';
 import { lens, painter, sharp, type Painter, type Pose } from './paint.ts';
 import { fetchPano, type Place } from './pano.ts';
 
@@ -126,7 +127,7 @@ export class View {
   private get angle(): number { return clamp(upright(this.wish.fov, this.w / this.h) * this.zoom, 18, 100); }
   private listen(): void {
     const el = this.el, { signal } = this.stop, on = <K extends keyof WindowEventMap>(t: EventTarget, k: K, f: (e: WindowEventMap[K]) => void, o: AddEventListenerOptions = {}) => t.addEventListener(k, ((e: WindowEventMap[K]) => { if (!signal.aborted) f(e); }) as unknown as EventListener, { ...o, signal }); // browsers from before 2021 do not know the signal
-    on(window, 'resize', () => this.size()); on(el, 'contextmenu', (e) => e.preventDefault());
+    on(window, 'resize', () => this.size()); on(el, 'contextmenu', (e) => e.preventDefault()); keep(el);
     on(window, 'pagehide', (e) => { if (e.persisted || this.gone) return; this.parting = this.glimpse(); this.paint.leave?.(); }); // Firefox would keep the pictures of every visit on the graphics card. What he sees is taken down first, for whoever asks for it after that
     on(el, 'pointerdown', (e) => { if (e.button || this.led) return; try { el.setPointerCapture(e.pointerId); } catch { /* it was too short */ } this.hands.set(e.pointerId, [e.clientX, e.clientY]); this.vx = this.vy = 0; this.spread = this.gap(); this.moved = 0; this.settle(); el.classList.add('held'); clearTimeout(this.rests); if (e.pointerType !== 'mouse' && this.hands.size === 1) this.rests = window.setTimeout(() => { if (this.hands.size === 1 && this.moved < 9 && this.inside && !this.led) { this.moved = 9; this.onHold?.(); } }, 450); });
     on(el, 'pointerleave', () => this.onPointAway?.());

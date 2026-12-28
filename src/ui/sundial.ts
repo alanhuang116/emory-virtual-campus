@@ -4,6 +4,7 @@ import type { SkyControl } from './host.ts';
 import { clock, t, type Key } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
 import { kbd } from './keycaps.ts';
+import { keep } from './press.ts';
 
 const D = Math.PI / 180, LAT = 33.7908, LON = -84.3243;
 /** Sunrise, solar noon, sunset (Eastern clock) and declination for a day of the year. NOAA series, good to about a minute. */
@@ -54,7 +55,7 @@ export class SkyPanel {
   private set1(hh: number): void { this.want = ((hh % 24) + 24) % 24; this.refresh(true); }
   private input(): void {
     const el = this.dial as unknown as HTMLElement; const hour = (e: PointerEvent): { hh: number; r: number } => { const b = el.getBoundingClientRect(), k = W / b.width, x = (e.clientX - b.left) * k - CX, y = (e.clientY - b.top) * k - (HY - this.off); return { hh: sunDay(this.env().dayOfYear).noon + (Math.atan2(x, -y) / (2 * Math.PI)) * 24, r: Math.hypot(x, y) }; };
-    el.addEventListener('pointerdown', (e) => { const q = hour(e); if (Math.abs(q.r - R) > 40) return; el.setPointerCapture(e.pointerId); this.dragging = true; this.set1(Math.round(q.hh * 12) / 12); });
+    keep(el); el.addEventListener('pointerdown', (e) => { const q = hour(e); if (Math.abs(q.r - R) > 40) return; el.setPointerCapture(e.pointerId); this.dragging = true; this.set1(Math.round(q.hh * 12) / 12); });
     el.addEventListener('pointermove', (e) => { if (this.dragging) this.set1(Math.round(hour(e).hh * 12) / 12); }); const up = () => { if (this.dragging) { this.dragging = false; this.on.change(); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('keydown', (e) => { const d = sunDay(this.env().dayOfYear), now = this.want ?? this.env().hour, m: Record<string, number> = { ArrowRight: now + 0.25, ArrowUp: now + 0.25, ArrowLeft: now - 0.25, ArrowDown: now - 0.25, PageUp: now + 1, PageDown: now - 1, Home: d.rise, End: d.set }; if (e.key in m) { e.preventDefault(); e.stopPropagation(); this.set1(Math.round(m[e.key] * 60) / 60); } });
   }

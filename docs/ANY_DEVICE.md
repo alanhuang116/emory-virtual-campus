@@ -124,6 +124,35 @@ The build is made for Safari 14, Firefox 78, Chrome 87 and later (`build.target`
 in old Safari; files are unpacked by `src/core/inflate.ts` where the browser cannot (Safari before 16.4, so iPhones that stay at iOS 15). Not to be used without a way round: `scheduler`, `WeakRef`, `OffscreenCanvas` with WebGL, `Array.prototype.toSorted`,
 regular expressions that look behind, class fields that rely on being defined after the parent's constructor. `tools/browsers.mjs --driver DIR` runs the visit in an old engine.
 
+## Links opened inside another app
+
+LinkedIn, WeChat, Instagram and many others show a link in a browser of their own: on an iPhone the engine of Safari, with whatever rules the app lays down. On 28 December 2026 the film page stood still there (iPhone 17 Pro, LinkedIn): a crossed-out
+sign in place of the film, although the same film played when it was opened by itself. An app with a web view in Apple's simulator, tried with one setting after the other, gave that very picture only with a **rule that forbids media inside pages**
+(`WKContentRuleList`, resource type `media`). Strict mode, lockdown mode, films that may not start by themselves, a page that is loaded before it is shown: all of them play. That LinkedIn has such a rule is our conclusion; LinkedIn has not said so.
+
+Under this rule, in iOS 26.5 and 27.2:
+
+| What the element is given | |
+|---|---|
+| the address of a file, of a list of pieces, of a subtitle file, or `blob:` | refused at once, error 4 |
+| a file as an object (`srcObject = blob`) | says nothing and never begins |
+| a source as an object (`srcObject = new ManagedMediaSource()`), filled with pieces by hls.js | **plays** |
+| the whole file written into the address (`data:`) | **plays**, for sound and for subtitles |
+
+What a page fetches itself is not touched by it. So:
+
+* **The film pages** go through the ways one after the other, from the press on the button on: Safari's own list of pieces, the one file, pieces that the page fetches and hands over as an object, and last the film opened by itself. What was refused before
+  the press does not count. After nine seconds without a picture a line under the film leads to the file; the few signs behind it say what was refused, so that a screenshot is enough to find the reason.
+* **The music** (`src/audio/music.ts`), the only thing on the campus that plays through an element, takes its second way when the first is refused with error 4. `tools/audio/music-check.mjs --forbidden` plays a visit under such a rule. Steps, voices, birds and rain are unpacked by the page itself and never meet it.
+* Whatever is to play through `<video>` or `<audio>` in future has to be tried under such a rule as well.
+
+**The sheet.** LinkedIn shows the page in a sheet that a finger can pull down and away. Until 28 December a finger that moved down on the map, on the picture to look around in, on the dial of the day or in photo mode would have taken it along and in the end closed the visit. Tried
+with a real sheet and real fingers in the simulator (iOS 26.5): `touch-action: none` alone does not help, the sheet follows for 207 to 359 pixels; a touch that the page takes for itself (`preventDefault()` on `touchstart`) leaves it where it is. `keep()` in `src/ui/press.ts` does that
+for everything that the style sheet marks with `touch-action: none`, walking and every button for a thumb included. Such a touch makes no click and moves no focus, so those places listen to pointer events. Texts and lists that are longer than the screen stay with the browser.
+`tools/play/fingers.mjs` goes over every screen point by point and names what the page has left to the app.
+
+**What else is missing there.** A web view inside an app has no service worker: a second visit fetches again what the ordinary cache has not kept, and there is no visit without a line. Full screen, sharing and the lock screen's card for the music may be missing too; nothing depends on them.
+
 ## Shared values: one block for all programs
 
 Setting the same uniforms again for 40 to 80 programs in every frame took a slow phone a quarter of its script time. So (`src/render/share.ts`, `globals.ts`):
@@ -187,8 +216,9 @@ Nothing here replaces a real phone. Graphics cards of phones draw in tiles, shar
 | iPhone 17, iPhone SE with iOS 18, iPad in Apple's simulator | the whole visit in pictures | good |
 | Chrome and Firefox on Linux without a graphics card | start, places | good, but a picture and a half a second in Chrome: such a computer gets the pictures |
 
-What these machines cannot show: the virtual Macs with Apple processors draw no canvas at all, not even a plain 2D one, and reading one ends their graphics process (`safari.mjs --blind` therefore takes no pictures from inside). Apple's **simulator** ends the
-graphics process when a compressed texture is filled (an assertion in WebKit that is compiled for the simulator only), so the living campus cannot be tried there. **No real phone and no real iPad has been in our hands yet.**
+What these machines cannot show: the virtual Macs with Apple processors draw no canvas at all, not even a plain 2D one, and reading one ends their graphics process (`safari.mjs --blind` therefore takes no pictures from inside). Apple's **simulator** up to
+iOS 26 ends the graphics process when a compressed texture is filled (an assertion in WebKit that is compiled for the simulator only), so the living campus cannot be tried there. In the simulator of **iOS 27.2** it runs: on 28 December 2026 it was built and handed over in a web view
+inside an app, with the rule against media from above, without a fault, at `medium` and `low` on that slow virtual machine. **No real phone and no real iPad has been in our hands yet.**
 
 ## Tests before a release
 

@@ -8,6 +8,7 @@ import type { Atlas, Building } from './geo.ts';
 import { inside } from './geo.ts';
 import { dist, getLang, pick } from './i18n.ts';
 import { ICON, type IconName } from './icons.ts';
+import { keep } from './press.ts';
 import { rem } from './sizes.ts';
 import { areaName, short } from './where.ts';
 
@@ -74,9 +75,9 @@ export class MapView {
   private sx(x: number): number { return this.w / 2 + (x - this.view.x) * this.view.scale; } private sy(y: number): number { return this.hgt / 2 - (y - this.view.y) * this.view.scale; }
 
   private input(): void {
-    const el = this.el, pts = new Map<number, { x: number; y: number }>(); let moved = 0, last = 0, pinch = 0;
-    const at = (e: PointerEvent | WheelEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    el.addEventListener('pointerdown', (e) => { if (e.button) return; this.cross = false; el.setPointerCapture(e.pointerId); pts.set(e.pointerId, at(e)); moved = 0; this.fly = this.again = null; this.vel.x = this.vel.y = 0; pinch = 0; last = performance.now(); });
+    const el = this.el, pts = new Map<number, { x: number; y: number }>(); let moved = 0, last = 0, pinch = 0; keep(el);
+    const at = (e: MouseEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    el.addEventListener('pointerdown', (e) => { if (e.button) return; if (e.pointerType !== 'mouse' && document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); /* the keyboard of the phone goes */ this.cross = false; el.setPointerCapture(e.pointerId); pts.set(e.pointerId, at(e)); moved = 0; this.fly = this.again = null; this.vel.x = this.vel.y = 0; pinch = 0; last = performance.now(); });
     el.addEventListener('pointermove', (e) => {
       const q = at(e), p = pts.get(e.pointerId); if (!p) { const k = this.pickAt(q.x, q.y); if (k.place !== this.hover.place || k.building !== this.hover.building || k.mark !== this.hover.mark) { this.hover = k; el.style.cursor = k.place || k.mark || k.building?.name ? 'pointer' : k.building ? 'not-allowed' : ''; this.redraw(); } return; }
       if (pts.size === 2) { const o = [...pts.entries()].find(([id]) => id !== e.pointerId)![1], d = Math.hypot(q.x - o.x, q.y - o.y), mx = (q.x + o.x) / 2, my = (q.y + o.y) / 2; if (pinch) this.zoomAt(mx, my, d / pinch); pinch = d; moved = 99; }
@@ -86,7 +87,7 @@ export class MapView {
     const up = (e: PointerEvent) => { this.touched = performance.now(); if (!pts.delete(e.pointerId)) return; el.classList.remove('drag'); pinch = 0; if (e.type === 'pointerup' && moved < 5) { const q = at(e); this.vel.x = this.vel.y = 0; this.on.pick(this.pickAt(q.x, q.y), ...this.toMap(q.x, q.y)); } else if (performance.now() - last > 60 || this.reduced) this.vel.x = this.vel.y = 0; this.redraw(); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', () => { if (this.hover.place || this.hover.building || this.hover.mark) { this.hover = { place: null, building: null }; this.redraw(); } });
     el.addEventListener('wheel', (e) => { e.preventDefault(); const q = at(e); this.fly = this.again = null; this.zoomAt(q.x, q.y, Math.exp(-clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * 0.0016)); this.redraw(); }, { passive: false });
-    el.addEventListener('dblclick', (e) => { const r = el.getBoundingClientRect(), [x, y] = this.toMap(e.clientX - r.left, e.clientY - r.top); this.flyTo(x, y, this.view.scale * 1.9, 260); });
+    el.addEventListener('dblclick', (e) => { const q = at(e), [x, y] = this.toMap(q.x, q.y); this.flyTo(x, y, this.view.scale * 1.9, 260); }); // of a mouse: a finger has asked with its first tap whether to go there
     el.addEventListener('keydown', (e) => this.key(e)); el.addEventListener('em:pan', (e) => { const d = (e as CustomEvent<{ x: number; y: number }>).detail; if (document.activeElement !== el) el.focus({ preventScroll: true }); this.cross = true; this.fly = this.again = null; this.view.x += d.x / this.view.scale; this.view.y -= d.y / this.view.scale; this.limit(this.view); this.redraw(); }); // the right stick of a gamepad
     el.addEventListener('click', (e) => { if (!e.detail && performance.now() - this.touched > 800) this.middle(); }); // a controller, or somebody who has the page read to him
   }

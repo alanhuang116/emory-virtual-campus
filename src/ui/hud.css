@@ -26,7 +26,7 @@
 
 /* ---- where one is ---- */
 .em-ui .locator { position: absolute; left: calc(1.5rem + var(--sl)); bottom: calc(1.3rem + var(--sb)); display: grid; justify-items: start; gap: 1.1rem; }
-.em-ui .mini-round { position: relative; width: var(--mini, 12rem); height: var(--mini, 12rem); }
+.em-ui .mini-round { position: relative; width: var(--mini, 12rem); height: var(--mini, 12rem); touch-action: none; }
 .em-ui .mini-round::before { content: ''; position: absolute; inset: -9% -12% -15%; pointer-events: none; background: var(--shade-disc) 0 0 / 100% 100% no-repeat; } .em-ui .mini-disc { position: absolute; inset: calc(-.2rem - 1.5px); border: 1.5px solid var(--eagle); border-radius: 50%; background: #fff; }
 .em-ui .mini-face { position: absolute; display: block; pointer-events: none; }
 .em-ui .mini-range { position: absolute; left: 50%; bottom: 1.1rem; transform: translateX(-50%); padding: .1rem .6rem .14rem; font: 600 .9rem/1.3 var(--text); white-space: nowrap; background: rgb(var(--night) / .84); opacity: 0; transition: opacity .3s; } .em-ui .mini-range.on { opacity: 1; }
