@@ -110,13 +110,13 @@
       if (!film.play) return; film.removeAttribute('controls'); play.hidden = false; if (/^zh/i.test(navigator.language || '')) try { film.textTracks[1].mode = 'showing'; } catch (e) {} /* whoever reads Chinese finds the Chinese subtitles on; the player switches both on and off */
       var one = film.getElementsByTagName('source')[0]; if (one) { film.removeChild(one); film.load(); } film.preload = 'metadata';
       function go() { var p = film.play(); if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotAllowedError' && wanted && !outside) begun(); /* then he presses the button of the browser */ }); }
-      function drop() { if (hls) { hls.destroy(); hls = window.__hls = null; } }
+      function drop() { if (hls) { hls.destroy(); hls = window.__hls = null; } if (film.srcObject) film.srcObject = null; }
       // Another list, or the one file, from the same second on.
       function load(src) { var at = end.hidden ? film.currentTime || 0 : 0, on = wanted && (!film.paused || !begunOnce); asked = Date.now(); if (at && film.videoWidth) hold(); drop(); film.src = src; if (at) film.addEventListener('loadedmetadata', function once() { film.removeEventListener('loadedmetadata', once); try { film.currentTime = at; } catch (e) {} }); if (on) go(); }
       function plain() { pick.hidden = true; load(FILE); }
       // What the browser has said, in short, for the one who has to find out why: ~ before the button was pressed, the number of the error, the first words of its text.
       function fault() { var e = film.error; faults.push((wanted ? '' : '~') + (e ? e.code + (e.message || '').replace(/[^A-Za-z]+/g, '').slice(0, 6) : 0)); }
-      // Refused. Some apps open links in a browser of their own (LinkedIn on an iPhone) which may refuse every film while the page is loaded: that does not count, and the button begins anew. What is refused after that is tried as one file, then as pieces that the page fetches itself.
+      // Refused. Some apps open links in a browser of their own (LinkedIn on an iPhone) with a rule that forbids films inside pages, for good or only while the page is loaded: what is refused before the button is pressed does not count, and the button begins anew. What is refused after that is tried as one file, then as pieces that the page fetches itself.
       // If all that is refused, this browser plays nothing inside a page, but perhaps a film that is opened by itself.
       function refused() {
         if (outside) return; var file = film.getAttribute('src') === FILE; fault(); if (!wanted) { drop(); film.removeAttribute('src'); film.load(); if (apple) player(function () {}); } else if (file) own(); else plain();
@@ -156,7 +156,13 @@
         // Before the film is started: if the first piece came much faster than thought, begin again with sharper ones.
         h.on(H.Events.FRAG_BUFFERED, function (e, d) { var now = h.bandwidthEstimate * .9, n = top(h), was = d.frag ? d.frag.level : n; if (wanted || better || !(now > 0)) return; while (n > was && h.levels[n].maxBitrate > now) n--; if (n <= was) return; better = true; setTimeout(function () { if (wanted || hls !== h) return; drop(); pieces(now); }, 0); });
         h.on(H.Events.ERROR, function (e, d) { if (!d.fatal || hls !== h) return; if (tries++ > 4) return lost(); if (d.type === H.ErrorTypes.NETWORK_ERROR && d.details !== 'manifestLoadError' && d.details !== 'manifestParsingError') setTimeout(function () { if (hls === h) h.startLoad(); }, 400 * tries); else if (d.type === H.ErrorTypes.MEDIA_ERROR) { var second = film.currentTime || 0, on = wanted && !film.paused, line = h.bandwidthEstimate || 1.2e7; if (second && film.videoWidth) hold(); drop(); pieces(line, second); if (on) go(); } else lost(); });
-        h.loadSource(HERE + 'v1/film-js.m3u8'); h.attachMedia(film);
+        h.loadSource(HERE + 'v1/film-js.m3u8'); attach(h);
+      }
+      // LinkedIn's browser on an iPhone forbids every address of a film inside a page, also one that the page has made itself. Safari takes the source as an object too, without an address, and that plays there.
+      function attach(h) {
+        var M = window.ManagedMediaSource || window.MediaSource, m;
+        if (self) try { m = new M(); film.disableRemotePlayback = true; film.srcObject = m; return h.attachMedia({ media: film, mediaSource: m }); } catch (e) { try { film.srcObject = null; } catch (x) {} }
+        h.attachMedia(film);
       }
       // Safari chooses among the sizes of a list by itself: on iPhone and iPad well, on a Mac only what just fills the window, whatever is marked. So a Mac gets the marked size alone, and the whole list when the film has stood for four seconds (eight after a jump, or when somebody has marked the size by hand), because the line is too slow for it.
       if (/Apple/.test(navigator.vendor || '') && film.canPlayType('application/vnd.apple.mpegurl')) {
