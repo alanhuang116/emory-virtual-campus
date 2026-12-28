@@ -124,7 +124,11 @@
       // The player that fetches the pieces itself: the way of every browser but Safari, and in Safari the last one inside the page, for an app that keeps the system from fetching films.
       function player(then) { if (window.Hls) return then(); var s = document.createElement('script'); s.src = HERE + 'hls.light.min.js'; s.onload = s.onerror = then; document.head.appendChild(s); }
       function own() {
-        if (!apple || !(window.ManagedMediaSource || window.MediaSource)) return open(); apple = false; self = true; film.removeAttribute('src'); film.load(); pick.hidden = false; setInterval(fit, 1000); player(function () { if (outside) return; pieces(speed()); if (!outside) go(); });
+        if (!apple || !(window.ManagedMediaSource || window.MediaSource)) return open(); apple = false; self = true; film.removeAttribute('src'); film.load(); pick.hidden = false; setInterval(fit, 1000); words(); player(function () { if (outside) return; pieces(speed()); if (!outside) go(); });
+      }
+      // The rule that forbids films forbids their subtitles too: the page fetches them and hands them over as text.
+      function words() {
+        for (var t = film.getElementsByTagName('track'), i = 0; window.fetch && i < t.length; i++) (function (k) { if (k.readyState !== 2) fetch(k.src).then(function (r) { return r.text(); }).then(function (s) { if (/^﻿?WEBVTT/.test(s)) k.src = 'data:text/vtt;charset=utf-8,' + encodeURIComponent(s); }).catch(function () {}); })(t[i]);
       }
       function lost() { if (self) { faults.push('P'); open(); } else plain(); }
       // The film by itself: 1080p in an ordinary file, or 720p on a slow line.
