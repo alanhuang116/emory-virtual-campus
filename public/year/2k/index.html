@@ -106,7 +106,7 @@
     // “Quality” says how large the pieces may become. It changes while the film goes on.
     (function () {
       var film = document.getElementById('film'), play = document.getElementById('play'), end = document.getElementById('end'), pick = document.getElementById('pick'), ways = pick.getElementsByTagName('a'), UP = '../', HERE = '', FILE = UP + 'a-year-in-one-day-1080p.mp4', LISTS = { '1080': HERE + 'film-1080.m3u8', '2k': HERE + 'v1/film.m3u8' }, ONE = { '1080': FILE, '2k': HERE + 'v1/1440.m3u8' }, OPEN = 'https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-720p.mp4';
-      var size = '2k', begunOnce = false, byHand = false, apple = false, alone = false, hls = null, tries = 0, wanted = false, better = false, faults = [], ready = false, asked = 0, outside = false, note = document.getElementById('note');
+      var size = '2k', begunOnce = false, byHand = false, apple = false, alone = false, hls = null, tries = 0, wanted = false, better = false, faults = [], ready = false, asked = 0, outside = false, self = false, note = document.getElementById('note');
       if (!film.play) return; film.removeAttribute('controls'); play.hidden = false; if (/^zh/i.test(navigator.language || '')) try { film.textTracks[1].mode = 'showing'; } catch (e) {} /* whoever reads Chinese finds the Chinese subtitles on; the player switches both on and off */
       var one = film.getElementsByTagName('source')[0]; if (one) { film.removeChild(one); film.load(); } film.preload = 'metadata';
       function go() { var p = film.play(); if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotAllowedError' && wanted && !outside) begun(); /* then he presses the button of the browser */ }); }
@@ -116,12 +116,18 @@
       function plain() { pick.hidden = true; load(FILE); }
       // What the browser has said, in short, for the one who has to find out why: ~ before the button was pressed, the number of the error, the first words of its text.
       function fault() { var e = film.error; faults.push((wanted ? '' : '~') + (e ? e.code + (e.message || '').replace(/[^A-Za-z]+/g, '').slice(0, 6) : 0)); }
-      // Refused. Some apps open links in a browser of their own (LinkedIn on an iPhone) which loads the page before it shows it and refuses every film meanwhile: that does not count, and the button begins anew. What is refused after that is tried as one file.
-      // If that is refused as well, this browser plays nothing inside a page, but perhaps a film that is opened by itself.
+      // Refused. Some apps open links in a browser of their own (LinkedIn on an iPhone) which may refuse every film while the page is loaded: that does not count, and the button begins anew. What is refused after that is tried as one file, then as pieces that the page fetches itself.
+      // If all that is refused, this browser plays nothing inside a page, but perhaps a film that is opened by itself.
       function refused() {
-        if (outside) return; var file = film.getAttribute('src') === FILE; fault(); if (!wanted) { drop(); film.removeAttribute('src'); film.load(); } else if (file) open(); else plain();
+        if (outside) return; var file = film.getAttribute('src') === FILE; fault(); if (!wanted) { drop(); film.removeAttribute('src'); film.load(); if (apple) player(function () {}); } else if (file) own(); else plain();
       }
-      function help() { note.hidden = false; note.getElementsByTagName('small')[0].textContent = (apple ? 'A' : 'J') + (film.canPlayType('application/vnd.apple.mpegurl') || 'no') + (window.ManagedMediaSource ? 'M' : '') + ' ' + faults.slice(-6).join(' '); }
+      // The player that fetches the pieces itself: the way of every browser but Safari, and in Safari the last one inside the page, for an app that keeps the system from fetching films.
+      function player(then) { if (window.Hls) return then(); var s = document.createElement('script'); s.src = HERE + 'hls.light.min.js'; s.onload = s.onerror = then; document.head.appendChild(s); }
+      function own() {
+        if (!apple || !(window.ManagedMediaSource || window.MediaSource)) return open(); apple = false; self = true; film.removeAttribute('src'); film.load(); pick.hidden = false; setInterval(fit, 1000); player(function () { if (outside) return; pieces(speed()); if (!outside) go(); });
+      }
+      function lost() { if (self) { faults.push('P'); open(); } else plain(); }
+      function help() { note.hidden = false; note.getElementsByTagName('small')[0].textContent = (self ? 'S' : apple ? 'A' : 'J') + (film.canPlayType('application/vnd.apple.mpegurl') || 'no') + (window.ManagedMediaSource ? 'M' : '') + ' ' + faults.slice(-6).join(' '); }
       function open() {
         var a = document.createElement('a'), now = !(film.played && film.played.length); outside = true; wanted = false; drop(); a.className = 'play'; a.href = OPEN; a.setAttribute('aria-label', play.getAttribute('aria-label')); a.innerHTML = '<i></i>'; help();
         film.removeAttribute('controls'); film.removeAttribute('src'); film.load(); play.parentNode.insertBefore(a, play); play.hidden = true; if (now) location.href = OPEN;
@@ -141,13 +147,13 @@
       // From now on up to this size, without a stop: the piece that plays is played to its end.
       function fit(now) { if (!hls || !hls.levels || !hls.levels.length) return; var n = top(hls), was = hls.autoLevelCapping; if (n === was) return; hls.autoLevelCapping = n; if (wanted && (now || n > was)) hls.nextLevel = -1; }
       function pieces(bits, at) {
-        var H = window.Hls; if (!H || !H.isSupported()) return plain();
+        var H = window.Hls; if (!H || !H.isSupported()) return lost();
         if (navigator.connection && navigator.connection.saveData) { bits = Math.min(bits, 1.5e6); better = true; }
         var h = hls = window.__hls = new H({ autoStartLoad: false, testBandwidth: false, abrEwmaDefaultEstimate: bits, abrEwmaDefaultEstimateMax: 4e7, maxBufferLength: wanted ? 40 : 8, maxMaxBufferLength: 60, backBufferLength: 90 });
         h.on(H.Events.MANIFEST_PARSED, function () { var n = h.autoLevelCapping = top(h); while (n > 0 && h.levels[n].maxBitrate > bits) n--; h.startLevel = n; h.startLoad(at || -1); });
         // Before the film is started: if the first piece came much faster than thought, begin again with sharper ones.
         h.on(H.Events.FRAG_BUFFERED, function (e, d) { var now = h.bandwidthEstimate * .9, n = top(h), was = d.frag ? d.frag.level : n; if (wanted || better || !(now > 0)) return; while (n > was && h.levels[n].maxBitrate > now) n--; if (n <= was) return; better = true; setTimeout(function () { if (wanted || hls !== h) return; drop(); pieces(now); }, 0); });
-        h.on(H.Events.ERROR, function (e, d) { if (!d.fatal || hls !== h) return; if (tries++ > 4) return plain(); if (d.type === H.ErrorTypes.NETWORK_ERROR && d.details !== 'manifestLoadError' && d.details !== 'manifestParsingError') setTimeout(function () { if (hls === h) h.startLoad(); }, 400 * tries); else if (d.type === H.ErrorTypes.MEDIA_ERROR) { var second = film.currentTime || 0, on = wanted && !film.paused, line = h.bandwidthEstimate || 1.2e7; if (second && film.videoWidth) hold(); drop(); pieces(line, second); if (on) go(); } else plain(); });
+        h.on(H.Events.ERROR, function (e, d) { if (!d.fatal || hls !== h) return; if (tries++ > 4) return lost(); if (d.type === H.ErrorTypes.NETWORK_ERROR && d.details !== 'manifestLoadError' && d.details !== 'manifestParsingError') setTimeout(function () { if (hls === h) h.startLoad(); }, 400 * tries); else if (d.type === H.ErrorTypes.MEDIA_ERROR) { var second = film.currentTime || 0, on = wanted && !film.paused, line = h.bandwidthEstimate || 1.2e7; if (second && film.videoWidth) hold(); drop(); pieces(line, second); if (on) go(); } else lost(); });
         h.loadSource(HERE + 'v1/film-js.m3u8'); h.attachMedia(film);
       }
       // Safari chooses among the sizes of a list by itself: on iPhone and iPad well, on a Mac only what just fills the window, whatever is marked. So a Mac gets the marked size alone, and the whole list when the film has stood for four seconds (eight after a jump, or when somebody has marked the size by hand), because the line is too slow for it.
@@ -155,13 +161,13 @@
         apple = ready = true; alone = !(navigator.maxTouchPoints > 1); load((alone ? ONE : LISTS)[size]); var was = -1, stood = 0;
         setInterval(function () { if (!alone || !wanted || film.paused || film.currentTime !== was) { was = film.currentTime; stood = 0; } else if (++stood > (byHand || film.seeking ? 15 : 7)) { stood = 0; alone = false; load(LISTS[size]); } }, 500);
       }
-      else { var s = document.createElement('script'); s.src = HERE + 'hls.light.min.js'; s.onload = function () { ready = true; pieces(speed()); if (wanted) go(); }; s.onerror = function () { ready = true; plain(); if (wanted) go(); }; document.head.appendChild(s); setInterval(fit, 1000); }
+      else { player(function () { ready = true; pieces(speed()); if (wanted) go(); }); setInterval(fit, 1000); }
       function choose(q) {
         var same = q === size; if (same && byHand) return; size = q; byHand = true; for (var i = 0; i < ways.length; i++) if (ways[i].getAttribute('data-size') === q) ways[i].setAttribute('aria-current', 'true'); else ways[i].removeAttribute('aria-current');
         if (apple) { if (same) return; alone = !(navigator.maxTouchPoints > 1); load((alone ? ONE : LISTS)[q]); } else if (hls && !wanted) { drop(); better = false; pieces(speed()); } else fit(true);
       }
       for (var i = 0; i < ways.length; i++) ways[i].onclick = function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); choose(this.getAttribute('data-size')); };
-      film.addEventListener('error', function () { if (apple || film.getAttribute('src') === FILE) refused(); });
+      film.addEventListener('error', function (e) { var who = e.target.tagName; if (who === 'TRACK') return; if (apple || film.getAttribute('src') === FILE) { if (who !== 'SOURCE') refused(); } else if (self && !begunOnce && !outside) { fault(); lost(); } }, true);
       // The browser's own controls come with the first picture that moves: before that they would only say that something is wrong while there is still another way.
       function begun() { begunOnce = true; play.hidden = end.hidden = note.hidden = true; play.className = 'play'; film.setAttribute('controls', ''); }
       function start() {
