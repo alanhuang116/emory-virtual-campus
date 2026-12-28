@@ -35,6 +35,7 @@
     .still { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
     .bar { display: flex; flex-wrap: wrap; justify-content: space-between; width: 100%; max-width: 146vh; margin: 0 auto; padding: 5px 14px 6px; color: #fff; font-size: 14px; line-height: 1.4; }
     .bar p { display: flex; flex-wrap: wrap; align-items: center; margin: 0; } .bar span { margin-right: 6px; color: #b4bccb; } .bar a { display: inline-block; padding: 12px 10px 9px; color: #fff; border-bottom: 3px solid transparent; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; } .bar small { margin-left: 3px; color: #b4bccb; font-size: 12px; }
+    .bar .note { display: block; width: 100%; padding: 9px 0 0; } .bar .note small { display: block; margin: 0; opacity: .8; }
     .bar a:hover { text-decoration: underline; } .bar a[aria-current] { border-color: #F2A900; font-weight: 700; text-decoration: none; } .bar a:focus-visible { outline: 2px solid #F2A900; outline-offset: -2px; } .bar .pick { margin-right: 24px; } @media (max-width: 760px) { .bar { padding: 2px 10px 4px; font-size: 13px; } .bar span { min-width: 60px; } .bar a { padding: 13px 8px 9px; } .bar small { font-size: 11px; } }
     .play { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .play i { position: absolute; top: 62%; left: 50%; width: clamp(64px, 7.5vw, 116px); height: clamp(64px, 7.5vw, 116px); transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #fff; background: rgba(12, 35, 64, .5); transition: background .25s, border-color .25s; }
@@ -67,6 +68,7 @@
   </div>
   <div class="bar">
     <p class="pick" id="pick"><span>Quality</span><a href="./" data-size="1080" aria-current="true">1080p</a><a href="2k/" data-size="2k">2K</a></p>
+    <p class="note" id="note" hidden>In this app the film opens on its own page: tap the button. <small hidden></small></p>
     <p class="take"><span>Download</span><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-1080p-best.mp4">1080p <small>300 MB</small></a><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-2k-best.mp4">2K <small>432 MB</small></a><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-720p.mp4">720p <small>33 MB</small></a></p>
   </div></div>
   <main>
@@ -102,15 +104,20 @@
     // The film comes in pieces of four seconds and in five sizes, so that it does not stop on a slow line: Safari plays the list of pieces itself, everybody else through hls.js. If neither works there is the one file.
     // “Quality” says how large the pieces may become. It changes while the film goes on.
     (function () {
-      var film = document.getElementById('film'), play = document.getElementById('play'), end = document.getElementById('end'), pick = document.getElementById('pick'), ways = pick.getElementsByTagName('a'), UP = '', HERE = '2k/', FILE = UP + 'a-year-in-one-day-1080p.mp4', LISTS = { '1080': HERE + 'film-1080.m3u8', '2k': HERE + 'v1/film.m3u8' }, ONE = { '1080': FILE, '2k': HERE + 'v1/1440.m3u8' };
-      var size = '1080', byHand = false, apple = false, alone = false, hls = null, tries = 0, wanted = false, better = false;
+      var film = document.getElementById('film'), play = document.getElementById('play'), end = document.getElementById('end'), pick = document.getElementById('pick'), ways = pick.getElementsByTagName('a'), UP = '', HERE = '2k/', FILE = UP + 'a-year-in-one-day-1080p.mp4', LISTS = { '1080': HERE + 'film-1080.m3u8', '2k': HERE + 'v1/film.m3u8' }, ONE = { '1080': FILE, '2k': HERE + 'v1/1440.m3u8' }, OPEN = 'https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-720p.mp4';
+      var size = '1080', byHand = false, apple = false, alone = false, hls = null, tries = 0, wanted = false, better = false, faults = [], outside = false;
       if (!film.play) return; film.removeAttribute('controls'); play.hidden = false; if (/^zh/i.test(navigator.language || '')) try { film.textTracks[1].mode = 'showing'; } catch (e) {} /* whoever reads Chinese finds the Chinese subtitles on; the player switches both on and off */
       var one = film.getElementsByTagName('source')[0]; if (one) { film.removeChild(one); film.load(); } film.preload = 'metadata';
       function go() { var p = film.play(); if (p && p.catch) p.catch(function () {}); }
       function drop() { if (hls) { hls.destroy(); hls = window.__hls = null; } }
       // Another list, or the one file, from the same second on.
       function load(src) { var at = end.hidden ? film.currentTime || 0 : 0, on = wanted && !film.paused; if (at && film.videoWidth) hold(); drop(); film.src = src; if (at) film.addEventListener('loadedmetadata', function once() { film.removeEventListener('loadedmetadata', once); try { film.currentTime = at; } catch (e) {} }); if (on) go(); }
-      function plain() { if (film.getAttribute('src') === FILE) return; pick.hidden = true; load(FILE); }
+      function plain() { if (outside) return; var e = film.error; faults.push(e ? e.code + ' ' + (e.message || '') : 'no pieces'); if (film.getAttribute('src') === FILE) return open(); pick.hidden = true; load(FILE); }
+      // Some apps open links in a browser of their own that plays no film inside a page, however it comes (LinkedIn on an iPhone), but does play one that is opened by itself: there the button is the way to the film.
+      function open() {
+        var a = document.createElement('a'), note = document.getElementById('note'), now = wanted && !(film.played && film.played.length); outside = true; wanted = false; drop(); a.className = 'play'; a.href = OPEN; a.setAttribute('aria-label', play.getAttribute('aria-label')); a.innerHTML = '<i></i>';
+        film.removeAttribute('controls'); film.removeAttribute('src'); film.load(); play.parentNode.insertBefore(a, play); play.hidden = true; note.hidden = false; note.onclick = function () { note.getElementsByTagName('small')[0].hidden = false; }; /* what the browser has said, for whoever wants to know why */ note.getElementsByTagName('small')[0].textContent = [film.canPlayType('application/vnd.apple.mpegurl') || 'no lists'].concat(faults).join(' | ').slice(0, 160); if (now) location.href = OPEN;
+      }
       // The picture that stands, until the new pieces show theirs.
       function hold() {
         var c = document.createElement('canvas'), off = function () { film.removeEventListener('playing', off); film.removeEventListener('seeked', late); if (c.parentNode) c.parentNode.removeChild(c); }, late = function () { if (film.paused) setTimeout(off, 150); };
@@ -137,7 +144,7 @@
       }
       // Safari chooses among the sizes of a list by itself: on iPhone and iPad well, on a Mac only what just fills the window, whatever is marked. So a Mac gets the marked size alone, and the whole list when the film has stood for four seconds (eight after a jump, or when somebody has marked the size by hand), because the line is too slow for it.
       if (/Apple/.test(navigator.vendor || '') && film.canPlayType('application/vnd.apple.mpegurl')) {
-        apple = true; alone = !(navigator.maxTouchPoints > 1); film.src = (alone ? ONE : LISTS)[size]; film.addEventListener('error', plain); var was = -1, stood = 0;
+        apple = true; alone = !(navigator.maxTouchPoints > 1); film.src = (alone ? ONE : LISTS)[size]; var was = -1, stood = 0;
         setInterval(function () { if (!alone || !wanted || film.paused || film.currentTime !== was) { was = film.currentTime; stood = 0; } else if (++stood > (byHand || film.seeking ? 15 : 7)) { stood = 0; alone = false; load(LISTS[size]); } }, 500);
       }
       else { var s = document.createElement('script'); s.src = HERE + 'hls.light.min.js'; s.onload = function () { pieces(speed()); if (wanted) go(); }; s.onerror = plain; document.head.appendChild(s); setInterval(fit, 1000); }
@@ -146,8 +153,9 @@
         if (apple) { if (same) return; alone = !(navigator.maxTouchPoints > 1); load((alone ? ONE : LISTS)[q]); } else if (hls && !wanted) { drop(); better = false; pieces(speed()); } else fit(true);
       }
       for (var i = 0; i < ways.length; i++) ways[i].onclick = function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); choose(this.getAttribute('data-size')); };
+      film.addEventListener('error', function () { if (apple || film.getAttribute('src') === FILE) plain(); });
       function begun() { play.hidden = end.hidden = true; film.setAttribute('controls', ''); }
-      function start() { wanted = better = true; begun(); if (hls) { hls.config.maxBufferLength = 40; setTimeout(function () { if (hls && film.readyState < 3 && !film.currentTime) { drop(); pieces(1e6); go(); } }, 4500); } go(); film.focus(); }
+      function start() { if (outside) return; wanted = better = true; begun(); if (hls) { hls.config.maxBufferLength = 40; setTimeout(function () { if (hls && film.readyState < 3 && !film.currentTime) { drop(); pieces(1e6); go(); } }, 4500); } go(); film.focus(); }
       play.onclick = start; film.addEventListener('play', begun);
       var over = function () { if (!end.hidden) return; try { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); else if (film.webkitDisplayingFullscreen) film.webkitExitFullscreen(); } catch (e) {} film.removeAttribute('controls'); end.hidden = wanted = false; }; film.addEventListener('ended', over); setInterval(function () { if (film.ended) over(); }, 500); /* some players do not say that they have come to the end */
       film.addEventListener('timeupdate', function ahead() { if (film.currentTime > 30) { film.removeEventListener('timeupdate', ahead); new Image().src = UP + 'end.jpg'; } }); /* the picture that stays when the film is over */
