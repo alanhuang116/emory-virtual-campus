@@ -27,11 +27,11 @@ export class Where {
     this.lines = f.streets.map((s) => ({ name: named([{ name: s.n, pts: pairs(s.p) }])[0]?.name ?? { en: s.n, zh: s.n }, reach: s.w / 2 + 8, p: s.p, box: boxOf(s.p) }));
   }
   /** Campus metres. A lookup costs a few microseconds; ask when the player has moved a metre or two. */
-  at(x: number, y: number, near: Place | null = null): string {
+  at(x: number, y: number, near: Place | null = null, /** Who sees that far from above: metres beyond which nothing counts as near. */ far = Infinity): string {
     for (const a of this.areas) if (x >= a.box[0] && x <= a.box[2] && y >= a.box[1] && y <= a.box[3] && inside(a.ring, x, y)) return pick(a.name);
     let place: Text | null = null, d = 12; if (near && this.atlas.parts.has(near.id) && this.atlas.distance(near, x, y) < d) return t('where.at', { name: pick(short(near)) }); for (const p of this.atlas.ranked) { if (!this.atlas.parts.has(p.id) || Math.abs(p.x - x) > 160 || Math.abs(p.y - y) > 160) continue; const e = this.atlas.distance(p, x, y); if (e < d) { d = e; place = short(p); } } if (place) return t('where.at', { name: pick(place) });
     let street: Text | null = null; d = 1e9; for (const l of this.lines) { if (x < l.box[0] - l.reach || x > l.box[2] + l.reach || y < l.box[1] - l.reach || y > l.box[3] + l.reach) continue; const e = toLine(l.p, x, y); if (e < l.reach && e < d) { d = e; street = l.name; } } if (street) return pick(street);
-    d = 1e9; for (const p of this.atlas.ranked) { const e = Math.hypot(p.x - x, p.y - y); if (e < d) { d = e; place = short(p); } } return place ? t('where.near', { name: pick(place) }) : getLang() === 'zh' ? '埃默里大学' : 'Emory University';
+    d = 1e9; for (const p of this.atlas.ranked) { const e = Math.hypot(p.x - x, p.y - y); if (e < d) { d = e; place = short(p); } } if (d > far) return t('where.off'); return place ? t('where.near', { name: pick(place) }) : getLang() === 'zh' ? '埃默里大学' : 'Emory University';
   }
 }
 function toLine(p: number[], x: number, y: number): number { let d = 1e9; for (let i = 2; i < p.length; i += 2) { const ax = p[i - 2], ay = p[i - 1], dx = p[i] - ax, dy = p[i + 1] - ay, q = dx * dx + dy * dy, k = q ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / q)) : 0; d = Math.min(d, Math.hypot(ax + dx * k - x, ay + dy * k - y)); } return d; }

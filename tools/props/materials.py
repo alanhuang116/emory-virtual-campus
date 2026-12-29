@@ -48,6 +48,14 @@ _M = [
     ("fruitred", "#96201a", .32, 0, None, 1, ""), ("fruitgreen", "#7f9437", .34, 0, None, 1, ""), ("fruitorange", "#d57a1f", .48, 0, "plastic", 14, ""), ("bread", "#b27f45", .90, 0, "concrete", 9, ""),
     # bowls round the skeleton sculpture
     ("terracotta", "#8d6551", .88, 0, "concrete", 2, "DUST"), ("petalviolet", "#4d2a80", .8, 0, None, 1, "FLEX"), ("terramoss", "#625741", .92, 0, "concrete", 2, "DUST"), ("petalviola", "#2b1b60", .8, 0, None, 1, "FLEX"), ("petalmaroon", "#340d29", .8, 0, None, 1, "FLEX"), ("leafdark", "#32482a", .7, 0, "cloth", 3, "FLEX"), ("leafmid", "#43602c", .75, 0, "cloth", 3, "FLEX"), ("leafshade", "#18220f", .95, 0, "cloth", 3, "FLEX"), ("petallilac", "#b58fc0", .8, 0, None, 1, "FLEX"), ("stainless", "#8c8e8c", .30, .95, None, 1, ""),
+    # things held in the hand (tools/props/handheld.py); they are stored ten times too large, so tiles per metre count for ten centimetres here
+    ("uavshell", "#565858", .60, 0, "zinc", 3, ""), ("uavdark", "#262729", .56, 0, "zinc", 3, ""), ("uavpale", "#a4a6a6", .50, 0, "zinc", 3, ""), ("softrubber", "#18191a", .92, 0, "plastic", 4.6, ""), ("carbon", "#191a1c", .30, 0, "cloth", 1.05, ""),
+    ("coil", "#a9592a", .36, .85, None, 1, ""), ("anodised", "#9a9ea2", .27, .92, "coat", 1.2, ""), ("gunmetal", "#3c4044", .34, .85, "coat", 1.2, ""), ("ink", "#d6d8d5", .5, 0, None, 1, ""), ("inkdim", "#878b8d", .55, 0, None, 1, ""),
+    ("propblade", "#292b2d", .40, 0, None, 1, ""), ("proptip", "#c4c7c6", .42, 0, None, 1, ""), ("uavblur", "#33363a", .6, 0, None, 0., "GLASS CHALK"), ("lensviolet", "#2a1c50", .05, 0, None, 1, "GLASS COAT"), ("lensteal", "#0e3336", .05, 0, None, 1, "GLASS COAT"), ("smoke", "#101113", .08, 0, None, 1, "GLASS COAT"),
+    ("glowwhite", "#101316", .14, 0, None, 1, "TINT LAMP", "#e6f1ff", 6.), ("glowred", "#160808", .14, 0, None, 1, "TINT LAMP", "#ff2415", 6.), ("glowcyan", "#0b1518", .14, 0, None, 1, "TINT LAMP", "#58d2ff", 6.),
+    ("sisalblack", "#1d1c1a", .96, 0, "concrete", 2.2, ""), ("sisal", "#cfbd95", .94, 0, "concrete", 2.2, ""), ("sisalred", "#ab2418", .93, 0, "concrete", 2.2, ""), ("sisalgreen", "#12774a", .93, 0, "concrete", 2.2, ""), ("sisalcrack", "#8b7650", .97, 0, None, 1, ""),
+    ("flight", "#ffffff", .30, 0, None, 1, "TINT"), ("toy", "#ffffff", .30, 0, "zinc", 3, "TINT"), ("toywhite", "#e6e5e0", .36, 0, "zinc", 3, ""), ("bottleblue", "#2a9fc6", .12, 0, None, 1, "GLASS COAT"), ("soapwater", "#a7d9df", .06, 0, None, 1, ""),
+    ("fieldorange", "#c9561b", .52, 0, "zinc", 3, ""), ("lcd", "#98a38a", .20, 0, None, 1, ""), ("cork", "#96704a", .96, 0, "concrete", 6, ""), ("foamblue", "#1c315e", .93, 0, "plastic", 6, ""), ("slate", "#262b2d", .86, 0, "coat", 2, ""),
 ]
 NAMES = [m[0] for m in _M]; ID = {n: i for i, n in enumerate(NAMES)}
 ATLAS_IDS = {i for i, m in enumerate(_M) if {"ATLAS", "LINES"} & set(m[6].split())}

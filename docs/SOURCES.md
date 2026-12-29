@@ -30,8 +30,9 @@ Contents: [About the files](#about-the-files) · [Things that will change](#thin
 * `routes.json`: four suggested walks as ordered place ids. No distances or times: the program works them out.
 * `art.json`: 14 outdoor works of art with artist, year, material, position and what to look for. The positions are those of the models in the game
   (`data/geo/props.json`): from the lidar survey or the aerial of October 2025 where a work can be seen there, otherwise from OpenStreetMap.
-* `dialogue.json`: 408 lines for the people on campus. The people and their small talk are invented; what they say about Emory rests on the sources
-  of the place that the line belongs to. `src/play/talk.ts` reads the tags:
+* `dialogue.json`: 548 lines for the people on campus, and after them sixteen students with a first name and nine lines each. All of them and their small talk
+  are invented, the majors are real; what they say about Emory rests on the sources of the place that the line belongs to, or on [S221](#s221) to [S230](#s230).
+  `src/play/talk.ts` reads the tags:
   * What a line is for, one tag at most: `greeting`, `farewell`, `what` ("What is this building?", said in the order of the file), `like` ("What do you
     like here?"). Lines without such a tag answer "Any stories about this place?" when they have a `place:` tag, "What is it like to study here?"
     (or teach, work here, or "What brings you here?") when they are about studies or life and name who speaks, and "How is your day going?" otherwise.
@@ -42,6 +43,9 @@ Contents: [About the files](#about-the-files) · [Things that will change](#thin
     Lines without a speaker are also said by visitors.
   * `place:<id>`: only near that place. A bare place id: may be said anywhere, but is preferred there.
   * `do:<gesture>` goes with the line. All other tags name what it is about, so that two lines on the same subject do not follow each other.
+  * A student with a name is a record without `en`: `figure` is the face they always have (the beginning of the id in `src/characters/people.ts`), `cast` and `pitch` the
+    recorded voice, `lines` what only they say. Two more tags are used there: `major` answers "What do you study?", and a line with `more` waits until the one without it has been heard
+    ("you again", "What is your major like?").
 * The campus asks nothing of its visitors, so there are no tasks and no passport any more. `tasks.json` and `trail.json` are gone; what they told
   is now said by the people on the spot, and in the texts of the places.
 * Chinese names of buildings: Emory has no official Chinese names for most of them. The forms used here are translations or
@@ -795,3 +799,32 @@ Each entry: title, publisher, address, date opened, then the claims that rest on
    * `dialogue: thing-repair`: the Fixie, a free do-it-yourself workshop run by students, across from the Depot
 220. <a id="s220"></a>**S220** Map data for the Emory campus. OpenStreetMap contributors. <https://www.openstreetmap.org/#map=16/33.7920/-84.3235>. Accessed 21 December 2026.
    * `map names`: names, addresses and footprints compared with the current Emory pages (state of the project data)
+221. <a id="s221"></a>**S221** 20 ways Emory is building a greener future (April 2026). Emory News Center. <https://news.emory.edu/features/2026/04/20-ways-emory-building-greener-future>. Accessed 29 December 2026.
+   * `dialogue: green-01, green-03`: the WaterHub is a greenhouse in which plants clean waste water
+   * `dialogue: green-07`: battery-powered shuttles since 2025
+   * `dialogue: green-10`: a collection of what students leave behind when they move out, every spring
+   * `dialogue: green-11`: the farmers market, on Tuesdays in the academic year
+   * `dialogue: green-15`: green roofs on several buildings
+   * `dialogue: tree-09`: the educational gardens: who helps may take home what is ripe
+222. <a id="s222"></a>**S222** Biodiversity and Landscape. Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/initiatives/grounds/>. Accessed 29 December 2026.
+   * `dialogue: tree-01`: no net loss of forest canopy: for trees that are removed new ones are planted
+   * `dialogue: tree-10`: fallen leaves are composted and come back to the flower beds
+   * `dialogue: green-13`: the garden at Cox Bridge is part of the Rosalynn Carter Pollinator Trail
+   * `dialogue: mateo-5`: at least 175 species of wildlife in Lullwater
+223. <a id="s223"></a>**S223** Zero Landfill Waste. Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/programs/zero-landfill-waste/>. Accessed 29 December 2026.
+   * `dialogue: green-05, green-06`: five sorting bins in the large buildings; napkins and food go into the compost
+224. <a id="s224"></a>**S224** We Got Game (Emory Magazine, July 2026). Emory News Center. <https://news.emory.edu/features/2026/07/emag-we-got-game>. Accessed 29 December 2026.
+   * `dialogue: club-04`: twelve national titles of the women in swimming and diving
+225. <a id="s225"></a>**S225** Time on the clock (Winter 2019). Emory Magazine. <https://magazine.emory.edu/issues/2019/winter/emory-everywhere/time-on-the-clock/index.html>. Accessed 29 December 2026.
+   * `dialogue: club-03`: there is no football team, and a shirt in the bookstore says that it is undefeated
+226. <a id="s226"></a>**S226** Emory Experience. Emory University, Undergraduate Admission. <https://apply.emory.edu/community/index.html>. Accessed 29 December 2026.
+   * `dialogue: club-01`: more than 400 student organizations, Atlanta and Oxford together
+227. <a id="s227"></a>**S227** Incentives Fund Awards. Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/incentives-fund-awards/>. Accessed 29 December 2026.
+   * `dialogue: tree-12`: native plants for bees, butterflies and hummingbirds at the entrance of the Woodruff Library
+228. <a id="s228"></a>**S228** Replanting follows tree removal in campus construction projects (September 2012). Emory News Center. <https://news.emory.edu/stories/2012/09/er_planned_tree_removal_replanting/campus.html>. Accessed 29 December 2026.
+   * `dialogue: tree-02, tree-07`: tulip trees and beeches are among the trees of the campus
+229. <a id="s229"></a>**S229** The Trees in the Forest (Emory Magazine, November 2019). Emory News Center. <https://news.emory.edu/features/2019/11/emag-trees-in-the-forest/>. Accessed 29 December 2026.
+   * `dialogue: tree-03`: loblolly pines all over the campus
+   * `dialogue: tree-04`: the old white magnolias at Baker Woodland
+230. <a id="s230"></a>**S230** Majors and Minors. Oxford College of Emory University. <https://oxford.emory.edu/academics/major-minor/index.html>. Accessed 29 December 2026.
+   * `dialogue: the sixteen students with a name`: the names of their majors

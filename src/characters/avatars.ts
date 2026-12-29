@@ -1,7 +1,7 @@
 import { Treads } from './treads.ts';
 import * as THREE from 'three';
 import type { AssetLoader, EnvironmentState, QualitySettings, WorldQuery } from '../core/types.ts';
-import type { AvatarMoves, Move, MoveOptions, Spot3 } from '../play/contracts.ts';
+import type { AvatarMoves, Handling, Move, MoveOptions, Spot3 } from '../play/contracts.ts';
 import { rodOf, type Cover } from './brolly.ts';
 import { dressed, weather } from './clothes.ts';
 import { AnimSet, BONE_COUNT, Container, decodeMesh, kept, Transcoder, type FileSet, type MeshData, type Mips, type PeopleManifest, type PersonHead, type PersonInfo, type Outfit, type Tint } from './data.ts';
@@ -33,8 +33,8 @@ export async function fetchMaps(assets: AssetLoader, tc: Transcoder, id: string,
   return { file: c, color, normal, data, hair, tints: c.head.tints };
 }
 export async function fetchPerson(assets: AssetLoader, tc: Transcoder, info: PersonInfo, set: FileSet): Promise<PersonFiles> {
-  const maps = fetchMaps(assets, tc, info.id, set), f = `characters/p/${info.id}.mesh.bin.gz`; if (set !== '.near') { const m = await maps; return { ...m, info, mesh: await decodeMesh(m.file) }; }
-  const [m, mesh] = await Promise.all([maps, assets.bytes(f).then((b) => decodeMesh(new Container<PersonHead>(b, f)))]); return { ...m, info, mesh };
+  const maps = fetchMaps(assets, tc, info.id, set), f = `characters/p/${info.id}.mesh.bin.gz`; if (set !== '.near') { const m = await maps; return { ...m, info, mesh: await decodeMesh(m.file, set ? undefined : info.gender) }; }
+  const [m, mesh] = await Promise.all([maps, assets.bytes(f).then((b) => decodeMesh(new Container<PersonHead>(b, f), info.gender))]); return { ...m, info, mesh };
 }
 
 /** Only the mesh of a file, without its pictures. */
@@ -133,14 +133,17 @@ export class PlayerAvatar implements AvatarMoves {
     const { at, y, z, x } = HAND; this.animator.limbs.palmAt(side, at, y, z); x[0] = y[1] * z[2] - y[2] * z[1]; x[1] = y[2] * z[0] - y[0] * z[2]; x[2] = y[0] * z[1] - y[1] * z[0]; this.body.updateWorldMatrix(true, false);
     return out.set(x[0], y[0], z[0], at[0], x[1], y[1], z[1], at[1], x[2], y[2], z[2], at[2], 0, 0, 0, 1).premultiply(this.body.matrixWorld);
   }
+  use(h: Handling | null): void { this.animator.moves.use(h); }
+  frame(of: 'body' | 'chest' | 'head', out: THREE.Matrix4): THREE.Matrix4 { const P = this.animator.skeleton.P, o = of === 'chest' ? 9 : 15; this.body.updateWorldMatrix(true, false); if (of === 'body') return out.copy(this.body.matrixWorld); return out.makeTranslation(P[o], P[o + 1], P[o + 2]).premultiply(this.body.matrixWorld); }
   /** Lips and hands for as long as a line takes to say. */
   speak(seconds: number): void { this.animator.talking = seconds; }
   /** An umbrella over the head, a phone to read; null: empty hands. */
   hold(what: Held | 'umbrella'): void { this.animator.held = what === 'phone' ? what : null; this.animator.brolly.settle(what === 'umbrella' ? 2 : 0); }
   /** The umbrella: 0 none, 1 closed in the hand, 2 over the head. He takes it out and opens it as one does; in a hurry (`quick`), or he has had it for a while (`now`). Until its model has been loaded his hand stays down. */
-  shelter(c: Cover, how: 'calm' | 'quick' | 'now' = 'calm'): void { const u = this.animator.brolly; if (c && !this.toolSlot) { this.fetch(); return; } u.quick = how === 'quick'; if (how === 'now') u.settle(c); else u.want = c; }
+  shelter(c: Cover, how: 'calm' | 'brisk' | 'quick' | 'now' = 'calm'): void { const u = this.animator.brolly; if (c && !this.toolSlot) { this.fetch(); return; } u.tempo = how === 'quick' ? 3.5 : how === 'brisk' ? 1.5 : 1; if (how === 'now') u.settle(c); else u.want = c; }
   /** How far it is open over his head, 0 … 1. */
   get covered(): number { const u = this.animator.brolly; return u.up > 0.5 ? u.open : 0; }
+  get umbrella(): number { return this.animator.brolly.out; }
   /** The umbrella over the visitor's own eyes: the top of its shaft in the world, +Y along the shaft; null: not to be seen. */
   overhead(m: THREE.Matrix4 | null): void {
     if (!m) { if (this.own) { this.own = false; this.grab(); } return; } const r = this.animator.brolly.rod, n = this.pose.nums, o = ROW_FLOATS, t = (BONE_COUNT + BAG_SLOT) * 4, [X, Y, Z] = AXES;

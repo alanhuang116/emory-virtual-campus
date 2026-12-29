@@ -79,6 +79,8 @@ export interface GameEvents {
   /** Pulling oneself up a ledge. */ 'player:climb': { height: number; position: THREE.Vector3 };
   'disc:throw': { position: THREE.Vector3; power: number }; 'disc:catch': { position: THREE.Vector3; by: 'player' | 'npc'; row: number }; 'disc:land': { position: THREE.Vector3 };
   /** A ball is kicked or caught, or comes down on the grass; how hard, 0…1. */ 'ball:hit': { how: 'kick' | 'catch' | 'bounce'; position: { x: number; y: number; z: number }; power: number };
+  /** A small sound of a game, made on the spot: `make` puts it together (`at` in the time of `ac`) and says how many seconds it lasts. Without a position it is in his own hands; `near`: metres at which it is as loud as it was made. */ 'play:sound': { make?(ac: BaseAudioContext, out: AudioNode, at: number): number; position?: { x: number; y: number; z: number } | null; gain?: number; near?: number; /** A recording that is there already instead, and how fast it runs. */ sample?: string; rate?: number };
+  /** The visitor's drone: blades start, it leaves the hand, its picture comes, the laser goes round, and the picture comes back; it turns home, it is on the palm, the blades stand. */ 'drone:moment': { what: 'spin' | 'lift' | 'link' | 'scan' | 'clear' | 'home' | 'touch' | 'still'; position: THREE.Vector3 };
   'shuttle:doors': { open: boolean; position: THREE.Vector3 }; 'shuttle:drive': { on: boolean };
   /** Something small and alive took fright or called. */
   'life:call': { kind: 'squirrel' | 'robin' | 'cardinal' | 'jay' | 'dove' | 'crow' | 'pigeon' | 'hawk'; what: 'chatter' | 'song' | 'flutter' | 'rustle'; position: THREE.Vector3 };
@@ -112,7 +114,7 @@ export interface GameContext {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   quality: QualitySettings; env: EnvironmentState; world: WorldQuery; player: PlayerState;
   assets: AssetLoader; events: EventBus;
-  time: { now: number; dt: number; frame: number };
+  time: { now: number; dt: number; frame: number; /** So many times as fast as it is everything goes on, while somebody is in a hurry; left out: as fast as it is. Whoever sets it takes it away again. */ haste?: number };
 }
 
 /** One module of the game. The engine calls init once, then update every frame in registration order. */

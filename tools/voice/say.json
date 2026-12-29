@@ -1,0 +1,57 @@
+{
+  "about": "What the voice reads where that is not what stands on the screen. `words` holds for a word wherever it stands, `lines` for one whole line. Figures need no entry: lines.mjs writes them out. After a change run lines.mjs and record.py again; only the lines that read differently are spoken anew.",
+  "en": {
+    "words": {
+      "AMUC": "A-muck",
+      "PAIS": "P-A-I-S",
+      "HSRB I and II": "H-S-R-B One and Two",
+      "HOK": "H-O-K",
+      "LEED": "Leed",
+      "WoodPEC": "Wood-peck",
+      "MARTA": "Marta",
+      "NCAA Division III": "N-C-double-A Division Three",
+      "CSX": "C-S-X",
+      "fMRI": "F-M-R-I",
+      "Oxford Road NE": "Oxford Road Northeast",
+      "H2O Innovation": "H-two-O Innovation",
+      "Duda|Paine": "Duda Paine",
+      "emory.tripshot.com": "emory dot tripshot dot com",
+      "Jr.": "Junior",
+      "911": "nine one one",
+      "Goizueta": "Goy-swetta",
+      "Boisfeuillet": "Bofuhlay",
+      "Egleston": "Eggleston",
+      "(visitors)": "(for visitors)"
+    },
+    "lines": {}
+  },
+  "zh": {
+    "words": {
+      "AMUC": "A-muck",
+      "PAIS": "P-A-I-S",
+      "LEED": "Leed",
+      "WoodPEC": "Wood-peck",
+      "MARTA": "Marta",
+      "H2O Innovation": "H-two-O Innovation",
+      "emory.tripshot.com": "emory 点 tripshot 点 com",
+      "201 Dowman Drive": "Dowman Drive 二零一号",
+      "1390 Oxford Road NE": "Oxford Road Northeast 一三九零号",
+      "29 Eagle Row": " Eagle Row 二十九号",
+      "911": "九幺幺",
+      "（EmoryCard）": "",
+      "（fMRI）": "",
+      "（chancellor）": "",
+      "（Kendrick Lamar）": "",
+      "（Goodrich C. White）": "",
+      "（Decatur）": "",
+      "（Fishburne Lane）": "",
+      "（Fishburne Drive）": "",
+      "（Dobbs Common Table）": "",
+      "（Source Route）": "",
+      "（The Stores）": "",
+      "（访客）": "，访客停车",
+      "–": "·"
+    },
+    "lines": {}
+  }
+}

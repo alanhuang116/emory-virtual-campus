@@ -266,8 +266,8 @@ export class CrowdSystem implements GameSystem, Stage {
   }
   private ids: number[] = []; private idN = 0; private list = (a: Agent): void => { this.ids[this.idN++] = a.row; };
   /** What somebody is doing and who is with them, themselves first. Whoever greets somebody in a wheelchair gets the answer from them and not from their friend. */
-  about(id: number): { doing: 'walk' | 'run' | 'stand' | 'sit' | 'lawn'; phone: boolean; with: readonly number[] } | null {
-    const a = this.sim?.agents[id]; if (!a?.alive || !a.dressed) return null; const l = [id]; if (a.group && !a.chair) for (const m of a.group.members) if (m !== a) l.push(m.row); return { doing: a.mode === 'walk' ? (a.runner || a.hurry ? 'run' : 'walk') : a.mode, phone: this.sim.prop(a).startsWith('phone'), with: l };
+  about(id: number): { doing: 'walk' | 'run' | 'stand' | 'sit' | 'lawn'; phone: boolean; with: readonly number[]; who: string } | null {
+    const a = this.sim?.agents[id]; if (!a?.alive || !a.dressed) return null; const l = [id]; if (a.group && !a.chair) for (const m of a.group.members) if (m !== a) l.push(m.row); return { doing: a.mode === 'walk' ? (a.runner || a.hurry ? 'run' : 'walk') : a.mode, phone: this.sim.prop(a).startsWith('phone'), with: l, who: this.members[a.who].info.id };
   }
   /** They stop, turn to the player and say something (`npc:talk`). Calling it again makes them say the next thing. */
   startTalk(id: number): string {

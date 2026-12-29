@@ -1,5 +1,6 @@
 import type { Air, QualityTier, Season, WeatherId } from '../core/types.ts';
 import type { Play } from '../play/contracts.ts';
+import type { Sight } from '../play/drone/sight.ts';
 
 /**
  * What the interface needs from the rest of the game. Main implements this once and passes it to `new UISystem(host)`.
@@ -81,6 +82,9 @@ export interface UIHost {
 
   /** Optional: markers, conversations, gestures, activities (docs/GAMEPLAY.md). The interface is complete without it. */
   play?: Play;
+
+  /** Optional: the drone, live. Without it nothing is shown of it. */
+  readonly drone?: Sight | undefined;
 
   /** Optional: the AudioSystem. */
   audio?: { play(sound: UiSound): void; setVolume(bus: AudioBus, value: number): void; /** The piece of music one hears just now; the menu names it. */ piece?(): { title: string; author: string; source: string } | null };

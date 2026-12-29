@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -45,6 +45,12 @@ function fileList(): Plugin {
   return { name: 'file-list', apply: 'build', enforce: 'post', generateBundle(_o, bundle) { this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify([...Object.keys(bundle).filter((f) => !/\.(html|map)$/.test(f)), ...more]) }); } };
 }
 
+/** The recorded voices (tools/voice) are not part of the project: some six thousand files, made by a machine, kept with a release. Here they come from where they were made: in `public/` every build would copy them all. */
+function voiceFiles(): Plugin {
+  const root = resolve(__dirname, process.env.VOICE_DIR || '.cache/voice/site'), give = (server: { middlewares: ViteDevServer['middlewares'] }): void => { server.middlewares.use('/voice', (q, r) => { const f = /^\/([\w-]+\/[\w-]+\.mp3|index\.\w+\.bin)(\?|$)/.exec(q.url ?? '')?.[1], p = f && join(root, f); if (!p || !existsSync(p)) { r.statusCode = 404; r.end(); return; } r.setHeader('Content-Type', p.endsWith('.mp3') ? 'audio/mpeg' : 'application/octet-stream'); r.end(readFileSync(p)); }); };
+  return { name: 'voice-files', configureServer: give, configurePreviewServer: give };
+}
+
 /** The public address stands in index.html for link previews. SITE=https://… builds the same campus for another address. The list of sources goes along as plain text, for the credits. */
 const PUBLISHED = 'https://alanhuang116.github.io/emory-virtual-campus/', SITE = process.env.SITE ? process.env.SITE.replace(/\/*$/, '/') : PUBLISHED;
 function siteAddress(): Plugin {
@@ -53,7 +59,7 @@ function siteAddress(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [assetList(), firstPicture(), fileList(), siteAddress()],
+  plugins: [assetList(), firstPicture(), fileList(), siteAddress(), voiceFiles()],
   cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
   assetsInclude: ['**/*.glsl'],
   build: {

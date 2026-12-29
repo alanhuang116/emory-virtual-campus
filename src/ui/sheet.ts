@@ -1,9 +1,11 @@
+import { chapters } from '../audio/voices.ts';
 import type { App } from './app.ts';
 import type { Link, Place } from './content.ts';
 import { group, groupKey } from './content.ts';
 import { h } from './dom.ts';
 import { getLang, heading, pick, t } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
+import { listen } from './listen.ts';
 import { press } from './press.ts';
 
 /** Telephone numbers stay on one line, and a phone can dial them. */
@@ -49,9 +51,10 @@ export function placeSheet(app: App, p: Place, onMap: boolean, close: () => void
   const tip = p.visitorTip ? section('place.tip', 'tip', prose(pick(p.visitorTip))) : null;
   const spot = () => app.atlas?.spot(p) ?? { id: p.id, name: p.name, x: p.x, y: p.y, building: null };
   const btn = (cls: string, ic: IconName, label: string, go: () => void) => h('button', { type: 'button', class: cls, onclick: go }, icon(ic), h('span', null, label));
+  const ear = listen(app, `place/${p.id}`, (l) => chapters(p, l), 'btn');
   const title = h('h2', { id: 'sheet-title', tabindex: '-1' }, heading(p.name)), strip = h('div', { class: 'sh-strip bar', 'aria-hidden': 'true' }, h('span', null, heading(p.name))), scroll = h('div', { class: 'sh-scroll', tabindex: '-1' },
     h('header', { class: 'sh-head bar' }, category(p), title, englishName(p)),
-    h('div', { class: 'sh-body' }, pick(p.summary) ? h('p', { class: 'lede' }, pick(p.summary)) : null, h('div', { class: 'prose' }, prose(pick(p.about))), entry(p), facts, tip, p.link ? h('p', { class: 'official' }, outLink(t('place.official'), p.link)) : null, sourceList(p.sources)));
+    h('div', { class: 'sh-body' }, ear?.el, pick(p.summary) ? h('p', { class: 'lede' }, pick(p.summary)) : null, h('div', { class: 'prose' }, prose(pick(p.about))), entry(p), facts, tip, p.link ? h('p', { class: 'official' }, outLink(t('place.official'), p.link)) : null, sourceList(p.sources)));
   const cross = h('button', { type: 'button', class: 'x sh-x', 'aria-label': t('close') }, icon('close')); press(cross, { tap: close }); // the sheet may still be sliding in: then the finger is on the cross when it comes down, but not when it goes up, and no click would come of it
   const sheet = h('article', { class: `sheet${onMap ? ' on-map' : ''}`, role: 'dialog', 'aria-labelledby': 'sheet-title' },
     cross, strip, scroll,

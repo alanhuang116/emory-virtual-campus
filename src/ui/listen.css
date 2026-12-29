@@ -1,0 +1,11 @@
+/* The button beside a text that can be heard (src/ui/listen.ts). While the guide reads, a yellow rule grows under it. */
+.em-ui .listen { position: relative; white-space: nowrap; } .em-ui .listen > i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--yellow); transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s linear; }
+.em-ui .listen[data-mood=still] > i { transition: none; } .em-ui.reduced .listen > i { transition: none; } .em-ui .listen kbd { margin-left: .35em; } .em-ui .listen[data-mood=speaks] .ico { fill: currentColor; }
+/* On a page it is a button like the others, blue as long as it is heard; so wide that it keeps its size whatever it says. */
+.em-ui .btn.listen { min-width: 12.5rem; } .em-ui .btn.listen > i { left: -2px; right: -2px; bottom: -2px; height: .24rem; } .em-ui .btn.listen[data-mood=speaks] { color: #fff; background: var(--blue); }
+.em-ui .btn.listen:is([data-mood=none], [data-mood=off]) { color: var(--ink2); border-color: var(--line2); }
+/* Under a text it is a line of words, and the rule takes the place of the underline. */
+.em-ui .link.listen { font-weight: 600; } .em-ui .link.listen:not([data-mood=still]) { text-decoration-color: transparent; } .em-ui .link.listen:is([data-mood=none], [data-mood=off]) { color: var(--ink2); } .em-ui .detail > .link.listen { margin-top: .5rem; }
+/* On the card at a stop of a walk it stands in the last line, on a phone beside the word that opens the rest. */
+.em-ui .card-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 0 1.4rem .75rem; } .em-ui .card-foot .listen { min-height: 2.4rem; text-decoration: none; }
+.em-ui .news .card-foot { padding: 0; } .em-ui .news .card-foot .listen { min-height: 46px; margin-left: auto; padding: 0 14px; touch-action: none; } .em-ui .news .card-foot .listen.held { background: var(--mist); } .em-ui .news .card-foot .listen > i { left: 14px; right: 14px; }

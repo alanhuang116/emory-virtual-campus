@@ -48,6 +48,7 @@ const host: UIHost = {
     rumble: (a, b, ms) => game?.campus.input.rumble(a, b, ms), get going() { return game?.campus.input.going ?? false; }, get device() { return game?.campus.input.device ?? 'mouse'; },
     frame: (above, below) => { if (game) { const { rig } = game.campus.player; rig.above = above; rig.cover = below; } },
   },
+  get drone() { return game?.drone?.sight; },
   photo: { enter() {}, exit() {}, get fov() { return game?.free.fov ?? 50; }, set fov(v) { if (game) game.free.fov = v; } }, // Game follows the 'ui:mode' event
   autopilot: (p) => game?.autopilot(p),
   audio: { play: (s) => game?.audio?.play(s), setVolume: (b, v) => { asked.volume[b] = v; game?.audio?.setVolume(b, v); }, piece: () => game?.audio?.piece() ?? null },

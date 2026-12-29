@@ -103,6 +103,7 @@ const VERT_POS = /* glsl */ `
 		if ( ( aPiece.y & 0x80000000u ) != 0u ) vPrB2 = 1.0; // whoever drives has wiped the panes
 		if ( ( prF & 16384u ) != 0u && ( ( prI & 4u ) == 0u || uEmNight < 0.04 ) ) transformed = vec3( 0.0, - 9e3, 0.0 ); // lamps are off: a quad without area
 	#else
+		if ( ( prF & 257u ) == 257u ) vPrC.rgb *= prTint; // a lamp whose strength the game sets
 		if ( ( prF & 1u ) != 0u ) { vPrA.rgb *= prTint; vPrB2 = ( prI & 32u ) != 0u ? 0.55 : 0.0; }
 		if ( prM == PROP_CABIN || prM == PROP_CABINTAN || prM == PROP_CABINSKIN ) vPrB2 = - 1.0; // behind closed windows
 		float night = uEmNight, lamps = ( prI & 4u ) != 0u ? 1.0 : 0.0, brake = ( prI & 8u ) != 0u ? 1.0 : 0.25 * lamps, on = ( prF & 258u ) != 0u ? 1.0 : 0.0; // letters and screens as the table says, all else dark

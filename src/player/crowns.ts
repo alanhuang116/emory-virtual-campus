@@ -19,6 +19,21 @@ export class Crowns {
     for (let j = j0; j <= j1; j++) for (let q = first[j * NX + i0], e = first[j * NX + i1 + 1]; q < e; q++) { const i = list[q], r = f.r[i], dx = (x - f.x[i]) / r, dz = (z - f.z[i]) / r, e = dx * dx + dz * dz; if (e >= 1) continue; const low = (f.base[i] / 255) * f.h[i], up = y - this.foot(i); if (up < f.h[i] && up > low - (f.green[i] ? 2 : 1) * HANG + (f.h[i] - low) * 0.2 * e * Math.sqrt(e)) return true; }
     return false;
   }
+  /** How deep a ball lies in the crowns round it, and which way is out of them (`n`): 0 where there are no leaves. For whatever flies. */
+  out(p: THREE.Vector3, ball: number, n: THREE.Vector3): number {
+    const { f, list, first } = this, i0 = column(p.x - CELL), i1 = column(p.x + CELL), j0 = row(p.z - CELL), j1 = row(p.z + CELL); let deep = 0; n.set(0, 0, 0);
+    for (let j = j0; j <= j1; j++) for (let q = first[j * NX + i0], e = first[j * NX + i1 + 1]; q < e; q++) {
+      const i = list[q], R = f.r[i] * SMALL + ball, dx = p.x - f.x[i], dz = p.z - f.z[i]; if (dx * dx + dz * dz >= R * R) continue; const low = (f.base[i] / 255) * f.h[i], all = f.h[i] - low, dy = p.y - this.foot(i) - low - all * WIDE, H = Math.max(0.3, all * (dy < 0 ? WIDE : 1 - WIDE)) + ball, d = (dx * dx + dz * dz) / (R * R) + (dy * dy) / (H * H); if (d >= 1) continue;
+      const gx = dx / (R * R), gy = dy / (H * H), gz = dz / (R * R), g = Math.max(1e-4, Math.hypot(gx, gy, gz)), far = Math.min(3, (1 - d) / (2 * g)); n.x += (gx / g) * far; n.y += (gy / g) * far; n.z += (gz / g) * far; if (far > deep) deep = far;
+    }
+    const l = n.length(); if (l < 1e-5) { if (deep > 0) n.set(0, 1, 0); return deep; } n.multiplyScalar(1 / l); return deep;
+  }
+  /** The highest leaf over this place; −Infinity where there is none. */
+  top(x: number, z: number): number {
+    const { f, list, first } = this, i0 = column(x - CELL), i1 = column(x + CELL), j0 = row(z - CELL), j1 = row(z + CELL); let y = -Infinity;
+    for (let j = j0; j <= j1; j++) for (let q = first[j * NX + i0], e = first[j * NX + i1 + 1]; q < e; q++) { const i = list[q], dx = (x - f.x[i]) / f.r[i], dz = (z - f.z[i]) / f.r[i], d = dx * dx + dz * dz; if (d < 1) { const low = (f.base[i] / 255) * f.h[i]; y = Math.max(y, this.foot(i) + low + (f.h[i] - low) * (WIDE + (1 - WIDE) * Math.sqrt(1 - d))); } }
+    return y;
+  }
   private foot(i: number): number { const { f, y } = this; if (y[i] !== y[i]) y[i] = this.world.groundHeight(f.x[i], f.z[i]) + (f.lift.get(i) ?? 0); return y[i]; }
   /** How far the boom may reach from `o` along `d`, `max` metres at most, before leaves hide what it looks at. Whoever stands among leaves himself sees them as he must. */
   free(o: THREE.Vector3, d: THREE.Vector3, max: number): number {

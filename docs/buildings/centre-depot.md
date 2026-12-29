@@ -1,51 +1,58 @@
 # The Depot (old railway station)
 
-Emory building 3220. A small one-storey brick railway station (about 1916, year unchecked) between Eagle Row and the railway line, today a coffee shop: big brown hipped roof with very deep eaves on wooden brackets, brick walls, dark green doors, an open porch with a raised wooden deck at the west end. Seen from the road by everybody who walks to the Clairmont shuttle stop or to the residence halls.
+Emory building 3220, OSM way/51303656. A small one-storey brick railway station (about 1916) between Eagle Row and the railway line, today a coffee shop: big brown hipped roof with very deep eaves on wooden brackets, dark red brick, green doors, teal windows, a bay to the road, a smaller one to the track, an open porch with a raised wooden deck at the west end. Seen from the road by everybody who walks to the Clairmont shuttle stop or to the residence halls.
 
-Marks: **[S]** seen, **[M]** measured (roof: lidar +-0.05 m; walls, windows and doors: photos 009 and 007, both solved at 0.5-0.9 px and combined, +-0.05 to 0.1 m), **[I]** inferred. NAVD88 (game Y = height - 280); x east, y north. The house is turned by 0.7 degrees: the south eave runs from y 490.55 in the west to 490.1 in the east.
+Model: `tools/buildings/landmarks/centre_depot.py`. Marks: **[M]** measured on eleven photographs that were solved together (`tools/buildings/poses/depot.json`: 1 to 2 px, the two old ones 2 to 7 px of 3000; brick courses then come out at 70.4 mm; +-0.04 to 0.12 m), roof plane also against the lidar of 2018 (median 0.03 m); **[S]** seen; **[I]** inferred.
 
-| Item | value |
+**Frame** (used in every number below): x along the road to the east, y from the road to the railway, origin = south-west corner of the gutter = campus (103.544, 490.876), turned by -0.7 degrees; heights z = NAVD88 - 280 (z 4.16 = 284.16 m). Campus: xc = 103.544 + .99993 x + .01222 y, yc = 490.876 - .01222 x + .99993 y.
+
+| Item | value [M] |
 |---|---|
-| Eaves | x 103.1..142.1, y 490.1..501.85 (east end), ..502.7 (west end); **286.9** south, 287.15-287.3 north; west end sagging by 0.1 |
-| Roof | hip, **23.9 degrees**, ridge **289.75** from x 109.3 to 136.0 at y 496.4 |
-| Brick building | south wall y **492.0**, north wall y 500.0, west wall x **111.0**, east wall x **140.2**; so the eaves hang out 1.9 m on the south, east and north |
-| Bay to the road | x 126.15..135.6, face y **490.57** (1.45 m forward, almost flush with the gutter) |
-| Porch | x 103.6..111, open on three sides, under the same roof |
-| Floor | **284.1** (deck, west part and freight room), about 283.55 at the south-east door |
-| Ground | road side 283.4-283.6, east 283.3-283.5, track side 283.2-283.5, track bed 283.6 |
+| Roof, outer lip of the gutter | x 0..38.24, y 0..11.63; hip, 24.0 degrees (z = 7.095 + .4456 x distance from that line); ridge 9.684 from x 5.8 to 32.4 |
+| Gutter and fascia | gutter 6.893..7.034, 115 mm deep, straps every 0.92 m; fascia down to 6.80 |
+| Brick walls | x 7.832..36.445, y 1.888..9.694: eaves hang out 1.89 m south, 1.94 m north, 1.80 m east |
+| Bay to the road | x 22.062..31.457, face y 0.35 |
+| Bay to the track | x 25.12..28.76 (3.64 m), face y 10.845 |
+| Porch posts (0.195 m square) | x 1.85 at y 1.90, 5.76, 9.62; x 4.77 at y 1.90 and 9.62 |
+| Floors | deck and freight room 4.16; landing at the steps 3.60; coffee room, main door 3.47 |
+| Ground | road side 3.4 (x -5), 3.6 (x 20), 3.8 (x 38), 4.1 (x 48); track side 3.27..3.73 |
 
 ## Walls
-Dark red brick in common bond with light mortar, lighter red where the sun reaches it. **Belt of cream sandstone** 284.15-284.30, 5 cm out, on all sides, slanted top; brick below it to the ground. Above the windows a band of standing bricks (soldier course) 286.2-286.45.
+Dark red brick, courses 70.4 mm, stretchers 214 mm, light mortar. **Belt of cream stone** 4.154..4.319, 5 cm out, vertical face 13 cm, sloped top, joints about every 1.25 m: on the bay, the recess (stops at the door), the east end and the north side as far west as x 21.3; none on the freight part and the west wall. Brick below it goes to the ground, no plinth. Flat arches of standing bricks, two high, over all openings.
 
 **South side** (road), from the west:
-- Wall of the freight part y 492.0: **double freight door** x 116.3..119.0, 284.1..286.3, dark green boards with X braces; single green door x 124.6..125.6 beside the bay. Black gooseneck or globe lamps at x 113.1, 118.3, 125.1, height 286.4. A round sign of 1.25 m hangs at x 109 (285.7-286.95).
-- **Bay**: four pairs of narrow windows, each 0.65 x 1.05 m, head 286.14, sill 285.1: x 126.9/127.8, 129.05/130.0, 131.2/132.15, 133.4/134.3 (left edges); teal-green sash, one bar; one cream stone sill 0.13 m thick under each pair. Brown square down pipe at x 128.4.
-- **Recess east of the bay** x 135.6..140.2: **entrance**, dark green door with glass and side light, x 137.2..138.7, 283.55..285.7, transom to 285.95; brick corner pier x 139.3..140.2; steel post and pipe before it (x 139.6). Black round sign of 1 m hangs from the bracket at the bay's corner (leave it plain). Small bronze plate on the wall.
+- Freight door x 13.28..15.31, z 4.16..6.38: two leaves of upright boards, grey-green, with "/\" braces and a dark post 0.2 m between them. In front of it a green counter x 12.7..15.05, 0.36 m deep, 0.94 high, "\/" braces, grey wooden top.
+- Green side door x 21.0..21.93, head 6.22, foot 3.62.
+- **Bay**: four pairs of windows, first left edge x 22.601, pairs every 2.245 m; each 0.664 wide, 0.264 apart, z 5.167..6.235, one over one, frames 4 to 5 cm behind the brick; one stone sill per pair 5.002..5.167; soldier course above along the whole front; brown wooden crown 6.66..6.92 under the eaves. Brown square downpipe x 24.5.
+- **Recess** x 31.457..36.445 with the **entrance**: opening x 33.12..34.72, head 6.225, frame 3 to 4.5 cm behind the brick. Leaf x 33.49..34.45, top 5.54, glass x 33.64..34.29, z 4.525..5.385, two panels below; narrow side lights; transom bar 5.54..5.67, four panes above to 6.14; bronze latch plate on the right. Bronze plate x 32.27, z 4.95; notice x 36.2, z 4.86.
+- **Round sign** across the walk: centre (33.55, 1.12, 6.40), diameter 1.22, 0.19 thick, black faces, on two flat black straps. Today it carries name and mark of the coffee company; in the model THE DEPOT COFFEE.
 
-**East end** x 140.2: two sash windows, 1.0 x 1.75 m, 286.15..284.4, **4 x 4 panes**, dark green frame, segmental brick arch above: y 493.3..494.3 and 497.6..498.6. Between them the old station board 1.9 x 0.5 m, cream with dark letters **EMORY UNIVERSITY, GA** (286.25-286.75).
+**East end**: windows y 3.071..4.281 and 7.319..8.531, z 4.319..6.189, 4 x (2+2) panes, teal, sill of green wood on the belt. Station board painted on the brick: cream field y 4.95..6.76, z 6.243..6.807, teal border one course wide, black letters **EMORY / UNIVERSITY.GA.** North-east corner: two gutter pipes into one downpipe y 8.76; grey meter cabinet y 9.04..9.58, z 4.30..4.94 with teal conduits, a white pipe.
 
-**West end** x 111.0, inside the porch: double green door y 495..497.2, head 286.25; the same station board above it.
+**West wall**, inside the porch: one wide sliding door of boards y 4.67..6.77, top 6.275, hung 5.5 cm in front of the brick on three iron straps with wheels (centre z 6.49); darker and bluer green than the freight door. Station board y 4.84..6.65, z 6.510..7.074. Round sign centre y 3.27, z 6.46, radius 0.675, rim with 24 rivets.
 
-**North side** (track) [I, from the interior photo 001]: from the east a window as on the east end, then a **telegraph bay** about 2.2 m wide and 0.9 m deep with a narrow window in each side, a door with transom, a further window, plain wall.
+**North side** (track) [M on the aerial of about 1960 and on k01, 1960s snapshot of the north-west corner]: from the east window x 34.35..35.56; double door with transom 31.82..33.40; window 29.71..30.95; **telegraph bay** with two windows 1.297 wide (centres x 26.188, 27.692) and one 0.62 wide in each cheek; single door with transom 23.46..24.46; window 21.30..22.50; freight door 13.38..15.37, z 4.16..6.38. Windows as on the east end. Whether today's doors are the old ones is not known [I]. Gravel reaches the wall; the platform of the 1960s is not seen on k01.
 
 ## Eaves, roof, porch
-- Open wooden **knee braces** (dark brown, 12 x 12 cm, one straight and one slanting piece, foot on a small stone corbel at 285.1) every 2.9 to 3.2 m on all sides, white ends of old pipes or lamp arms between them; dark brown board soffit, sloping like the roof; brown gutter 0.13 m.
-- Asphalt shingles, brown (#8A6B5E sun, #6A5349 shade), hips with darker cap shingles. On the north slope, x 115..121: long metal box, round steel exhaust hood and a small unit up to 290.4; two flat vents and two white pipes on the south slope (x 129, 131).
-- Porch posts: square timber 0.2 m with braces on two sides: x 104.6 at y 491.8, 496, 499.8; x 107.4 at y 491.7 (and at the north eave [I]).
+- **Brackets** in dark brown timber 0.14 m thick: wall post with a chamfered foot at 5.84, beam under the boards 1.5 m long, long brace (centre line z = 6.01 + .73 t, t = distance from the wall), a second brace from (0.05, 7.555) to (0.83, 6.39) that crosses it and ends in a wooden ball of 12 cm (not a lamp). South x 8.30, 10.4, 12.7, 15.7, 18.7, 31.535 (in the corner of the recess), 36.2; north 8.28, 10.5, 12.8, 15.7, 18.7, 20.95, 22.98, 31.38, 33.88, 36.2; east y 2.06, 4.48, 7.0, 9.48.
+- Soffit of brown boards 83 mm wide, parallel to the eaves, 0.345 below the covering. Conduit and black cable 0.33 m from the lip along the north and east eaves. Lamps with black shades under the south eave at x 9.3, 14.2, 20.4 (lit in 2009 and 2012).
+- Asphalt shingles, red-brown; caps on hips and ridge a little lighter and redder. South slope: two box vents (24.25, 2.05), (30.2, 2.0), short white pipes (26.9, 1.6), (12.9, 4.8). North slope: two low grey vents (23.3, 6.4), (29.35, 6.5), bright mushroom fans (25.9, 6.87) and (15.25, 9.05), kitchen exhaust: round fan (11.56, 6.98) up to 10.87, long metal box x 12.0..15.0 with a slanted hood to x 16.4, dark stack (16.4, 6.2), a white unit x 16.2..18.2, y 8.95..9.9 (only in the aerial of 2025).
+- **Porch**: ceiling of 73 mm boards at 7.76, beams 0.20 x 0.25, knee braces; one ceiling fan in the middle (4.80, 5.75, 6.90), one blade seen on k02; two small spot lights (7.10, 2.75) and (6.50, 3.38); cream globe with THE DEPOT at (1.17, 1.62, 6.25), diameter 0.68.
+- Round brown downpipes at the porch posts, x 8.15, 15.97, 36.1 on the south, x 8.15, 15.97, 24.72 on the north.
 
 ## Ground floor
-- **Deck**: wooden planks at 284.1 from x 103.6 round the west end and along the south wall to the bay (front edge y 490.6), side of stacked brown timbers 0.65 m high; steel **railing** with four thin bars, top 285.2, painted grey-brown. Steps of four risers down to the pavement at x 124.5..126; **ramp** at the west end from the brick crossing. Metal chairs and small tables on it.
-- **Main entrance** is the green door in the south-east recess, level with the pavement (283.55). A gently rising concrete path with handrail leads to it from the east, parallel to the road.
-- Pavement of the road runs 1.2 m in front of the bay; between them a planting bed (red salvia, blue sage, grasses). Black-green litter bins beside the door. East of the house bicycle racks (black hoops), herb garden with stones.
-- Service side: west yard with green transformer box (2.6 x 1.3 x 1.4 m, x about 101), yellow bollards, bin store. No door to the track without fence: chain-link fence 1.2 to 2 m along the line.
+- **Deck** 4.16: x -0.9..18.5, y -0.38..9.8 (north edge [I]), grey boards, sides of stacked timbers; steel rail with four bars outside the edge, top 5.27. Steps at its east end, x 18.5..19.6, 4 x 0.14, y -0.38..0.82, down to a landing 3.60 before the side door (x 19.4..21.35, pipe rail on its east side). **Ramp** along the west end from (y 8.25, 4.16) to (y -0.6, 3.43), x -2.23..-0.92 (width [I]). Metal chairs and small tables.
+- **Walk to the main door**: concrete, y 0.57..1.92, from the recess (3.45) level to x 36.6, then rising 1 : 15 to 3.90 at x 43.2, where a pad with bicycle racks (black hoops, x 43.3..46) begins; kerbs and brown pipe rails on both sides (y 0.54 and 1.99). Beside the flower bed, x 33.6..34.6, the pavement slopes down into the recess. Black-green litter bins at x 31.6..33.
+- Planting beds with kerbs in front of the bay and the deck (red salvia, blue sage, grasses); east of the house a herb garden with stones.
+- Service side: west yard with green transformer box (campus x 96..101, y 492..502), yellow bollards, bin store. Chain-link fence from the north-east corner along the line; no way to the track.
 
 ## Surroundings
-Railway: one track, 9 m north of the north wall, in a gentle curve, brown ballast. The road (Eagle Row) 9 m wide with double yellow line; Eagle Hall opposite. East of the house the beige concrete **footbridge** x 162.5..168.5 from Eagle Hall over road and track to the Whitehead building: deck 292.5-293.2, parapet 294.1, one flared round column beside the road, pinkish end piers with black lanterns [M: lidar; S: 007, 008].
+Railway: **two tracks** (010 of 2016, k01, k05), gentle curve, grey ballast. Eagle Row 9 m wide with double yellow line; Eagle Hall opposite. East of the house the beige concrete **footbridge** campus x 162.5..168.5 from Eagle Hall over road and track to the Whitehead building: deck 292.5-293.2, parapet 294.1, one flared round column beside the road, pinkish end piers with black lanterns.
 
-## Colours (sRGB)
-Brick #8E4B3E (sun #A95F4E, shade #4E2F2B), mortar #A89284, stone #D9CBB2, green #1E4A3B, sash #5C9386, timber #4B3A34, soffit #3A2D29, gutter #5A4D47, deck #8A6A4C. Kit: brick_red, limestone, wood_door (painted), roof_shingle_brown, siding or timber for the deck.
+## Colours
+Brick #8E4B3E (sun #A95F4E, shade #4E2F2B), mortar #A89284, stone #D9CBB2, doors #1E4A3B, windows #3F6E68, timber, soffit, downpipes #4B3A34, gutter #5A4D47, roof #8A6B5E in the sun. Kit: brick_red, cast_stone, paint_green (doors), paint_teal (windows), paver_sage as plain colour (board doors), copper_dark (timbers, boards, pipes), metal_taupe (gutter), roof_shingle_brown (the real one is redder: about [0.19, 0.142, 0.122]).
 
-## Notes
-- Photos: `.cache/ref/centre/depot/` 009 (from the south-east, best, about 2018), 007 and 008 (from the south-west, about 2012), 003 (from the footbridge), 002 (corner with door), 001, 004 (inside, north wall), h_2150gb5n56 (track side in 1960, tiny). Cameras `_geo/cam_de1.pkl` (009), `cam_de2.pkl` (007).
-- Blind: north side, only known from inside.
-- **Map check**: OSM and Emory draw the building about 1.5 m too far north and 0.5 m west; the outline is the **roof edge**, the brick walls stand 1.9 m inside and the west 8 m are an open porch. The 2025 aerial leans 1.6 m to the **east** at the eaves, not to the south-east.
+## Not known
+Wall between the freight door and the telegraph bay on the track side; north rail of the deck; number of blades of the fan and its lamp; furniture of 2026.
+
+Photographs: `.cache/ref/centre/depot/sources.txt`. The 2025 aerial leans 1.7 m to the east at the eaves. OSM and Emory draw the outline about 1.5 m too far north and 0.5 m west; it is the **roof edge**, not the walls.

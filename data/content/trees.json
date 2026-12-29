@@ -1,0 +1,194 @@
+{
+  "about": "Kinds of trees on the campus: names, a few facts with their sources (`from`), and what is written about them at Emory. Which kind a single tree is has not been surveyed; the campus gives each one a likely kind. `after2018`: trees that the laser survey of 2018 did not see; their heights are derived from the width of the crown in the photograph of October 2025 (`photo`) or taken from pictures (`hand`). Places in twentieths of a metre: x east, z south, one tree after the other.",
+  "kinds": {
+    "white_oak": {
+      "name": {"en":"White oak","zh":"白橡"}, "latin": "Quercus alba",
+      "facts": [
+        {"en":"Barrels are made of its wood. The boards are called staves, and so an old name for it is stave oak.","zh":"它的木头拿来做木桶。桶板英文叫 stave，所以它还有个老名字，叫“桶板橡”。","from":["fs_white_oak"]},
+        {"en":"More than 180 kinds of birds and mammals eat the acorns of oaks.","zh":"靠橡子填肚子的鸟兽，有一百八十多种。","from":["fs_white_oak"]},
+        {"en":"The lobes of its leaves, five to nine of them, are all round at the end.","zh":"看叶子就认得它：五到九个裂片，头都是圆的。","from":["nc_white_oak"]},
+        {"en":"The oldest on record reached 600 years, the tallest 46 meters.","zh":"有记录的白橡，最老的活了六百年，最高的长到 46 米。","from":["fs_white_oak"]}
+      ],
+      "campus": [
+        {"en":"A white oak older than the pavement of Clifton Road stood beside the hospital. Dr. Calhoun saved it from the saw in the 1940s. When it was gone, a young oak took its place in February 2012.","zh":"大学医院旁边原先有一棵白橡，克利夫顿路还没铺路面时它就在那儿了。上世纪四十年代，卡尔霍恩医生把它从锯子底下救了下来。它走了以后，2012 年 2 月，那里种上了一棵小橡树。","from":["emory_oak","emory_map"]}
+      ]
+    },
+    "willow_oak": {
+      "name": {"en":"Willow oak","zh":"柳叶栎"}, "latin": "Quercus phellos",
+      "facts": [
+        {"en":"An oak with the leaves of a willow: four or five inches long and only one wide.","zh":"明明是橡树，叶子却长成柳叶的样子：十来厘米长，只有两三厘米宽。","from":["nc_willow_oak"]},
+        {"en":"Cities like it. It gives good shade and does not mind being transplanted.","zh":"城里爱种它：树荫好，移栽也不闹脾气。","from":["fs_willow_oak"]},
+        {"en":"It bears acorns almost every year.","zh":"它差不多年年都结橡子。","from":["fs_willow_oak"]}
+      ],
+      "campus": []
+    },
+    "red_maple": {
+      "name": {"en":"Red maple","zh":"红花槭"}, "latin": "Acer rubrum",
+      "facts": [
+        {"en":"One of the first trees to flower in spring, weeks before its leaves come out.","zh":"春天它是最早开花的树之一，花开了好几个星期，叶子才出来。","from":["fs_red_maple"]},
+        {"en":"“Rubrum” is Latin for red. It means the flowers, and the leaves in the fall.","zh":"学名里的 rubrum 是拉丁文的“红”，说的是它的花，也是它的秋叶。","from":["nc_red_maple"]},
+        {"en":"It seldom lives longer than 150 years. For a tree that is not old.","zh":"它很少活过一百五十岁。在树里头，这不算长寿。","from":["fs_red_maple"]},
+        {"en":"Few trees of eastern North America are as common, or grow in as many places.","zh":"在北美东部，比它更常见、分布更广的树没有几种。","from":["fs_red_maple"]}
+      ],
+      "campus": []
+    },
+    "sugar_maple": {
+      "name": {"en":"Sugar maple","zh":"糖槭"}, "latin": "Acer saccharum",
+      "facts": [
+        {"en":"It takes about 32 gallons of its sap to make one gallon of syrup.","zh":"大约 32 升树汁，才熬得出 1 升枫糖浆。","from":["nc_sugar_maple"]},
+        {"en":"The leaf on the flag of Canada is its own.","zh":"加拿大国旗上的那片叶子，就是它的。","from":["nc_sugar_maple"]},
+        {"en":"It can live for 300 to 400 years. In Georgia it grows wild in only a few places.","zh":"它能活三四百年。在佐治亚，野生的只有零星几片。","from":["fs_sugar_maple"]}
+      ],
+      "campus": []
+    },
+    "tulip": {
+      "name": {"en":"Tulip tree","zh":"鹅掌楸"}, "latin": "Liriodendron tulipifera",
+      "facts": [
+        {"en":"Among the broadleaf trees of the eastern United States it is one of the tallest.","zh":"在美国东部的阔叶树里，它是最高的几种之一。","from":["fs_tulip"]},
+        {"en":"People here call it yellow poplar. It belongs to the magnolia family.","zh":"这里的人管它叫“黄杨树”（yellow-poplar），其实它是木兰家的。","from":["fs_tulip"]},
+        {"en":"Its flowers look like tulips, greenish yellow with a patch of orange at the foot of each petal.","zh":"它的花像郁金香，黄绿色，每片花瓣根上有一抹橙。","from":["nc_tulip"]}
+      ],
+      "campus": [
+        {"en":"A survey of 1986 names it beside beech and northern red oak: these three make the high canopy along the way into Lullwater.","zh":"1986 年的一份调查里写着：卢尔沃特入口那条路上，高处的树冠主要是山毛榉、鹅掌楸和北方红橡撑起来的。","from":["emory_1986"]},
+        {"en":"By 2013 oaks, redbuds, dogwoods and tulip trees had been planted again in front of the Law School.","zh":"2013 年前后，法学院门前补种了一批树，里头就有橡树、紫荆、四照花和鹅掌楸。","from":["emory_2013"]}
+      ]
+    },
+    "pine": {
+      "name": {"en":"Loblolly pine","zh":"火炬松"}, "latin": "Pinus taeda",
+      "facts": [
+        {"en":"Its needles come in bundles of three, six to ten inches long. Count them, and you know it.","zh":"松针三根一束，15 到 25 厘米长。捡一束数数，就知道是不是它。","from":["nc_pine"]},
+        {"en":"Seeds of this pine flew to the Moon with Apollo 14 and came back. What grew from them is called moon trees.","zh":"1971 年，这种松树的种子跟着阿波罗 14 号去了一趟月球又回来，种出来的树叫“月球树”。","from":["nasa"]}
+      ],
+      "campus": [
+        {"en":"Emory Magazine says that the loblolly pines here are straight as poles and stand about like lonely sentinels.","zh":"《埃默里杂志》说，校园里的火炬松直得像旗杆，东一棵西一棵，像孤零零的哨兵。","from":["emory_2019"]},
+        {"en":"Many pine woods of this land grew up on fields that nobody plowed any longer.","zh":"这一带的松林，不少是在撂荒的田里自己长起来的。","from":["emory_1986"]}
+      ]
+    },
+    "magnolia": {
+      "name": {"en":"Southern magnolia","zh":"荷花玉兰"}, "latin": "Magnolia grandiflora",
+      "facts": [
+        {"en":"Turn a leaf over: the other side is rusty brown and feels like felt.","zh":"把叶子翻过来看看：背面是铁锈色的，摸着像毛毡。","from":["nc_magnolia"]},
+        {"en":"Magnolias are older than bees. Beetles carry their pollen.","zh":"木兰出现得比蜜蜂还早，替它传粉的是甲虫。","from":["clemson"]},
+        {"en":"“Grandiflora” means large flowered.","zh":"学名里的 grandiflora，意思就是“大花的”。","from":["nc_magnolia"]}
+      ],
+      "campus": [
+        {"en":"Old magnolias with white flowers screen Baker Woodland; Emory Magazine wrote about them in 2019.","zh":"贝克林地外面有一排开白花的老玉兰挡着，2019 年的《埃默里杂志》写到过它们。","from":["emory_2019"]}
+      ]
+    },
+    "sweetgum": {
+      "name": {"en":"Sweetgum","zh":"北美枫香"}, "latin": "Liquidambar styraciflua",
+      "facts": [
+        {"en":"Its leaves are stars. In the fall they turn red, purple, yellow or orange.","zh":"叶子是星星的形状。到了秋天，红的、紫的、黄的、橙的都有。","from":["nc_gum"]},
+        {"en":"Where the bark is hurt a fragrant gum comes out. That is where the name is from.","zh":"树皮破了的地方会渗出带香味的树胶，名字就是这么来的。","from":["nc_gum"]},
+        {"en":"Those round, spiny things on the ground are its fruit. They are called gumballs.","zh":"地上那些带刺的小圆球是它的果实，英文叫 gumball。","from":["nc_gum"]}
+      ],
+      "campus": []
+    },
+    "beech": {
+      "name": {"en":"American beech","zh":"山毛榉"}, "latin": "Fagus grandifolia",
+      "facts": [
+        {"en":"Its light gray bark stays smooth however old the tree is.","zh":"树皮浅灰、光滑，多老也不起皱。","from":["nc_beech"]},
+        {"en":"In the fall its leaves turn golden bronze, and many of them stay on into the winter.","zh":"秋天叶子变成金铜色，好些到了冬天还挂在枝上。","from":["nc_beech"]},
+        {"en":"It can wait in deep shade for its turn, and may live for 300 to 400 years.","zh":"它耐得住浓荫，能活三四百年，有的是时间慢慢长。","from":["fs_beech"]}
+      ],
+      "campus": [
+        {"en":"A mature wood of beeches and oaks, 12 to 15 acres of it, stands beside the way into Lullwater. So says a survey of 1986.","zh":"1986 年的一份调查记着：卢尔沃特入口的路旁，有一片五六公顷大的成熟山毛榉橡树林。","from":["emory_1986"]}
+      ]
+    },
+    "dogwood": {
+      "name": {"en":"Flowering dogwood","zh":"大花四照花"}, "latin": "Cornus florida",
+      "facts": [
+        {"en":"What looks like four petals is not the flower. The flowers are the small ones in the middle.","zh":"看着像四片花瓣的，其实是苞片。真正的花是中间那一小簇。","from":["nc_dogwood"]},
+        {"en":"Its fallen leaves are full of calcium. They feed the soil.","zh":"它的落叶里钙多，烂在地上正好给土壤加餐。","from":["fs_dogwood"]}
+      ],
+      "campus": [
+        {"en":"Those who surveyed the woods of Emory in 1986 found plenty of dogwoods in the shade under the big trees.","zh":"1986 年，调查埃默里林地的人发现，大树底下的荫凉里有许多四照花。","from":["emory_1986"]}
+      ]
+    },
+    "crape": {
+      "name": {"en":"Crape myrtle","zh":"紫薇"}, "latin": "Lagerstroemia indica",
+      "facts": [
+        {"en":"Its petals are wrinkled like crepe paper, hence the name.","zh":"花瓣皱得像绉纸，英文名 crape myrtle 就是这么来的。","from":["nc_crape"]},
+        {"en":"It blooms from July to September.","zh":"它从七月一直开到九月，不怕热。","from":["nc_crape"]},
+        {"en":"It comes from Asia: from southern China, Japan, Indochina and the Himalayas.","zh":"它的老家在亚洲：中国南方、日本、中南半岛和喜马拉雅一带。","from":["nc_crape"]},
+        {"en":"Its bark peels off and shows brown and gray beneath.","zh":"树皮会一片片脱落，底下露出褐色和灰色。","from":["nc_crape"]}
+      ],
+      "campus": []
+    },
+    "cherry": {
+      "name": {"en":"Yoshino cherry","zh":"染井吉野樱"}, "latin": "Prunus × yedoensis",
+      "facts": [
+        {"en":"The flowers come before the leaves.","zh":"它先开花，后长叶。","from":["osu"]},
+        {"en":"It seems that all Yoshino cherries are offshoots of one single tree.","zh":"有研究认为，所有的染井吉野都是同一棵树的分身。","from":["osu"]},
+        {"en":"The cherries of Washington, D.C. are mostly of this kind.","zh":"华盛顿那边的樱花，种得最多的就是它。","from":["nc_cherry"]}
+      ],
+      "campus": []
+    },
+    "holly": {
+      "name": {"en":"American holly","zh":"美国冬青"}, "latin": "Ilex opaca",
+      "facts": [
+        {"en":"There are male trees and female ones. Only the female ones bear berries, and only if a male one stands near.","zh":"冬青分雄树和雌树。只有雌树结红果，附近还得有一棵雄的。","from":["nc_holly"]},
+        {"en":"Dyed black, its wood passes for ebony: on piano keys, violin pegs and fingerboards.","zh":"它的木头染黑了就能冒充乌木，做过钢琴键、小提琴的弦轴和指板。","from":["fs_holly"]}
+      ],
+      "campus": [
+        {"en":"It is native here, and there is plenty of it on campus: so says the sustainability map of the university.","zh":"学校的可持续地图上写着：这种冬青是本地树，校园里有很多。","from":["emory_map"]}
+      ]
+    },
+    "cedar": {
+      "name": {"en":"Eastern redcedar","zh":"北美圆柏"}, "latin": "Juniperus virginiana",
+      "facts": [
+        {"en":"Called a cedar, but it belongs to the cypress family.","zh":"英文名里有“雪松”两个字，其实它是柏树家的。","from":["nc_cedar"]},
+        {"en":"Its heartwood smells good. Chests for clothes are made of it.","zh":"它的心材有香味，常拿来做衣箱。","from":["nc_cedar"]},
+        {"en":"Those small blue berries are its cones, a quarter of an inch across.","zh":"那些蓝色的小浆果其实是球果，只有半厘米多一点。","from":["vt"]}
+      ],
+      "campus": []
+    }
+  },
+  "campus": [
+    {"en":"Since 1999 the rule here has been that the canopy must not shrink. Whoever takes a tree away has to plant others.","zh":"从 1999 年起，学校有条规矩：林冠不许变少。拿走一棵树，就得补种。","from":["emory_grounds"]},
+    {"en":"More than a thousand trees on campus are entered in a register of their own.","zh":"校园里有一千多棵树上过户口，登在专门的名册里。","from":["emory_grounds"]},
+    {"en":"In 2013 the university wrote that about 58 percent of the campus lay under trees.","zh":"学校在 2013 年写过：校园大约有 58% 在树荫底下。","from":["emory_2013"]},
+    {"en":"Some of the best preserved hardwood forests of the Piedmont stand on land of Emory. That is from a report of 1986.","zh":"1986 年的一份报告说，整个山麓地带保存得最好的阔叶林，有几片就在埃默里的地上。","from":["emory_1986"]}
+  ],
+  "sources": {
+    "fs_white_oak": {"title":"White oak","publisher":"USDA Forest Service, Silvics of North America","url":"https://research.fs.usda.gov/silvics/white-oak","accessed":"2026-12-28"},
+    "nc_white_oak": {"title":"Quercus alba","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/quercus-alba/","accessed":"2026-12-28"},
+    "fs_willow_oak": {"title":"Willow oak","publisher":"USDA Forest Service, Silvics of North America","url":"https://research.fs.usda.gov/silvics/willow-oak","accessed":"2026-12-28"},
+    "nc_willow_oak": {"title":"Quercus phellos","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/quercus-phellos/","accessed":"2026-12-28"},
+    "fs_red_maple": {"title":"Red maple","publisher":"USDA Forest Service, Silvics of North America","url":"https://research.fs.usda.gov/silvics/red-maple","accessed":"2026-12-28"},
+    "nc_red_maple": {"title":"Acer rubrum","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/acer-rubrum/","accessed":"2026-12-28"},
+    "fs_sugar_maple": {"title":"Sugar maple","publisher":"USDA Forest Service, Silvics of North America","url":"https://research.fs.usda.gov/silvics/sugar-maple","accessed":"2026-12-28"},
+    "nc_sugar_maple": {"title":"Acer saccharum","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/acer-saccharum/","accessed":"2026-12-28"},
+    "fs_tulip": {"title":"Yellow-poplar","publisher":"USDA Forest Service, Silvics of North America","url":"https://research.fs.usda.gov/silvics/yellow-poplar","accessed":"2026-12-28"},
+    "nc_tulip": {"title":"Liriodendron tulipifera","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/liriodendron-tulipifera/","accessed":"2026-12-28"},
+    "nc_pine": {"title":"Pinus taeda","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/pinus-taeda/","accessed":"2026-12-28"},
+    "nasa": {"title":"The “Moon Trees”","publisher":"NASA Space Science Data Coordinated Archive","url":"https://nssdc.gsfc.nasa.gov/planetary/lunar/moon_tree.html","accessed":"2026-12-28"},
+    "nc_magnolia": {"title":"Magnolia grandiflora","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/magnolia-grandiflora/","accessed":"2026-12-28"},
+    "clemson": {"title":"South Carolina native magnolias","publisher":"Clemson Cooperative Extension","url":"https://hgic.clemson.edu/south-carolina-native-magnolias/","accessed":"2026-12-28"},
+    "nc_gum": {"title":"Liquidambar styraciflua","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/liquidambar-styraciflua/","accessed":"2026-12-28"},
+    "fs_beech": {"title":"American beech","publisher":"USDA Forest Service, Silvics of North America","url":"https://research.fs.usda.gov/silvics/american-beech","accessed":"2026-12-28"},
+    "nc_beech": {"title":"Fagus grandifolia","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/fagus-grandifolia/","accessed":"2026-12-28"},
+    "fs_dogwood": {"title":"Flowering dogwood","publisher":"USDA Forest Service, Silvics of North America","url":"https://research.fs.usda.gov/silvics/flowering-dogwood","accessed":"2026-12-28"},
+    "nc_dogwood": {"title":"Cornus florida","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/cornus-florida/","accessed":"2026-12-28"},
+    "nc_crape": {"title":"Lagerstroemia indica","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/lagerstroemia-indica/","accessed":"2026-12-28"},
+    "osu": {"title":"Prunus × yedoensis","publisher":"Oregon State University, Landscape Plants","url":"https://landscapeplants.oregonstate.edu/plants/prunus-yedoensis","accessed":"2026-12-28"},
+    "nc_cherry": {"title":"Prunus x yedoensis","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/prunus-x-yedoensis/","accessed":"2026-12-28"},
+    "fs_holly": {"title":"American holly","publisher":"USDA Forest Service, Silvics of North America","url":"https://research.fs.usda.gov/silvics/american-holly","accessed":"2026-12-28"},
+    "nc_holly": {"title":"Ilex opaca","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/ilex-opaca/","accessed":"2026-12-28"},
+    "nc_cedar": {"title":"Juniperus virginiana","publisher":"NC State Extension, Plant Toolbox","url":"https://plants.ces.ncsu.edu/plants/juniperus-virginiana/","accessed":"2026-12-28"},
+    "vt": {"title":"Eastern redcedar","publisher":"Virginia Tech Dendrology","url":"https://dendro.cnre.vt.edu/dendrology/syllabus/factsheet.cfm?ID=97","accessed":"2026-12-28"},
+    "emory_map": {"title":"Interactive sustainability map","publisher":"Emory University, Office of Sustainability Initiatives","url":"https://sustainability.emory.edu/impact/interactive-map/","accessed":"2026-12-28"},
+    "emory_oak": {"title":"The Calhoun Oak (Emory Magazine, summer 2012)","publisher":"Emory University","url":"https://magazine.emory.edu/issues/2012/summer/of-note/oak/index.html","accessed":"2026-12-28"},
+    "emory_1986": {"title":"A report on the status of forested land of Emory University (W. H. Murdy and M. E. B. Carter, July 1986)","publisher":"Emory University, Office of Sustainability Initiatives","url":"https://sustainability.emory.edu/resources/a-report-on-the-status-of-forested-land-of-emory-university","accessed":"2026-12-28"},
+    "emory_2013": {"title":"Replanting trees on campus (Emory Report, March 2013)","publisher":"Emory News Center","url":"https://news.emory.edu/stories/2013/03/er_tree_replanting/campus.html","accessed":"2026-12-28"},
+    "emory_2019": {"title":"The trees in the forest (Emory Magazine, November 2019)","publisher":"Emory News Center","url":"https://news.emory.edu/features/2019/11/trees-forest","accessed":"2026-12-28"},
+    "emory_grounds": {"title":"Grounds","publisher":"Emory University, Office of Sustainability Initiatives","url":"https://sustainability.emory.edu/initiatives/grounds/","accessed":"2026-12-28"},
+    "fia": {"title":"National Core Field Guide, version 9.5 (September 2025), appendix 7: tolerance for total length","publisher":"USDA Forest Service, Forest Inventory and Analysis","url":"https://research.fs.usda.gov/sites/default/files/2026-04/v9-5_sep2025_fg_nfi_natl.pdf","accessed":"2026-12-28"},
+    "usgs": {"title":"Topographic data quality levels (3D Elevation Program)","publisher":"U.S. Geological Survey","url":"https://www.usgs.gov/3d-elevation-program/topographic-data-quality-levels-qls","accessed":"2026-12-28"},
+    "illinois": {"title":"Measuring tree height: the sine method (J. Hayek, 2020)","publisher":"University of Illinois Extension","url":"https://extension.illinois.edu/sites/default/files/sine-method_hayek_2020_0.pdf","accessed":"2026-12-28"}
+  },
+  "after2018": {
+    "photo": [-10912,-19170,-3096,-19174,13418,-19170,13476,-19180,-5714,-19114,-5706,-19060,764,-18840,714,-18802,-2796,-18804,-2726,-18802,-2814,-18862,3894,-18634,-11922,-18588,-12012,-18594,-3202,-18450,-2996,-18360,-3108,-18390,-3120,-18454,-3048,-18376,-7006,-18312,-7078,-18364,-6962,-18244,14636,-18156,14838,-18436,14688,-18238,14586,-18100,12372,-18262,3015,-18195,-2036,-18130,-2432,-18124,12350,-17980,5860,-17958,5864,-17878,-3126,-17776,16316,-17766,14210,-17574,14338,-17626,14166,-17638,5910,-17628,11010,-17592,-7965,-17505,-7926,-17542,12508,-17446,13714,-17404,14128,-17374,9868,-17166,9912,-17110,13784,-17166,13798,-17068,13796,-17024,15300,-17224,14466,-17224,-205,-16995,-116,-16996,-3364,-17004,-11502,-16884,-11692,-16924,-11446,-16834,-11564,-16858,-11400,-16798,-758,-16780,13554,-16744,-5190,-16572,-5284,-16506,10854,-16278,11244,-16336,13980,-16234,-10344,-16054,5418,-15732,5508,-15792,5568,-15856,10394,-15780,10342,-15844,9364,-15838,9454,-15802,12134,-15696,12200,-15610,12232,-15658,10110,-15468,10150,-15388,10194,-15580,10092,-15394,7080,-15516,9592,-15402,9536,-15454,9404,-15508,9612,-15340,-10896,-15314,-10852,-15204,-10852,-15432,-10824,-15496,-10950,-15334,-10825,-15245,-10248,-15406,5060,-15348,5166,-15382,-12372,-15318,-12396,-15370,10604,-15294,10574,-15150,10632,-15202,10530,-15100,10704,-15274,-12236,-15280,-10208,-15042,-10434,-15150,-10144,-14950,-10266,-15070,4868,-15138,4968,-15160,10000,-14970,10096,-14956,9936,-14998,2760,-14632,-8956,-14518,-9014,-14534,11734,-14376,11900,-14404,2656,-14416,-10332,-14274,-10408,-14316,-152,-14308,11885,-14175,-8326,-14176,1690,-13950,1714,-13864,1812,-13840,11954,-13500,11872,-13806,11908,-13728,11835,-13565,12024,-13456,-1344,-13866,-9298,-13774,6100,-13678,6114,-13726,-6796,-13684,-10604,-13584,-10690,-13572,-10556,-13504,1936,-13564,-9446,-13444,-7334,-13434,-7274,-13420,-10544,-13366,-6016,-13188,-6148,-13242,-6068,-13252,-6084,-13198,10302,-13128,-5768,-13168,-5786,-13072,-6860,-13198,8070,-13176,-8946,-13126,2404,-13054,-6400,-12988,-9168,-12930,972,-12916,4848,-12882,4824,-12832,124,-12832,6756,-12826,-9100,-12678,-9072,-12816,-9006,-12718,-5904,-12756,-5450,-12568,-5400,-12556,1338,-12312,1296,-12394,-3374,-12048,-3452,-12034,-3290,-11998,-7152,-12096,-7046,-12058,-7146,-12028,-10152,-12022,-4012,-11814,-3772,-11712,-4126,-11880,-3514,-11610,-3896,-11832,-4176,-11970,-3785,-11635,-4202,-11896,-3806,-11794,-4010,-11722,-12320,-11956,-7000,-11860,-2842,-11838,-2880,-11890,2812,-11818,-2622,-11782,5876,-11592,6040,-11412,6114,-11392,5928,-11512,-10028,-11584,-2330,-11490,-3150,-11472,-3242,-11434,-3182,-11410,-660,-11340,-738,-11224,9345,-11045,9426,-11148,9426,-11064,9455,-11035,-2500,-11034,-2490,-11092,-2284,-11028,-2184,-10974,-2392,-11062,-2335,-10965,-2180,-11038,352,-11010,402,-10960,9188,-10794,9126,-10786,-7002,-10770,-6756,-10720,7764,-10608,7934,-10636,7856,-10618,7986,-10612,8350,-10594,9744,-10524,9876,-10526,9834,-10516,9696,-10480,11476,-10316,11374,-10334,11568,-10438,11414,-10324,5996,-10454,6528,-10434,6460,-10432,13094,-10086,13192,-10326,12580,-10158,12440,-10164,12706,-10092,13128,-10254,12444,-10254,12784,-10084,12940,-10096,13018,-10048,13192,-10240,12886,-10084,-5414,-10372,-3535,-10245,9368,-10224,9356,-10078,9364,-10106,-7146,-10162,9614,-10014,9650,-10122,9694,-10192,15662,-10140,-12000,-10026,-9968,-10006,15036,-9986,4928,-9934,13992,-9930,14064,-9886,13620,-9928,-12256,-9756,-12146,-9804,-12166,-9726,-7170,-9856,14416,-9776,-5322,-9724,15072,-9654,15154,-9610,15462,-9600,15386,-9612,15584,-9528,15526,-9556,15654,-9520,12700,-9574,13920,-9570,13846,-9586,-3395,-9495,13132,-9486,16354,-9406,16308,-9394,-1965,-9345,-2024,-9344,14886,-9270,15212,-9192,15444,-9192,15352,-9184,15574,-9154,16226,-9034,15900,-9084,16126,-9056,16334,-9026,16034,-9076,15756,-9120,15674,-9120,16086,-9082,6168,-9042,8146,-9034,-7560,-8940,4302,-8904,9662,-8908,328,-8884,12300,-8616,12326,-8724,12404,-8752,12276,-8686,-12226,-8688,-12234,-8620,656,-8692,-7832,-8520,-7836,-8442,-7874,-8566,12070,-8530,12126,-8524,1066,-8484,-1640,-8380,-1696,-8394,12194,-8356,714,-8262,718,-8182,10034,-8276,3356,-8256,-1484,-8052,-960,-8088,-1166,-8116,-1116,-8086,-1302,-8116,-1530,-8104,710,-8074,262,-8058,10316,-7974,10408,-7948,10852,-7890,940,-7852,888,-7834,668,-7810,10506,-7752,10752,-7710,-12035,-7695,208,-7506,250,-7588,252,-7642,2380,-7642,-9478,-7624,498,-7476,472,-7552,-4008,-7422,834,-7438,-4602,-7332,-255,-7225,-225,-7035,-245,-7145,1638,-7194,1058,-7212,1208,-7258,1488,-7246,30,-7068,1148,-7080,-6302,-7012,-9790,-7008,-9860,-7012,1610,-7024,-4595,-6975,-12344,-6840,-12390,-6886,13218,-6874,-9856,-6886,11652,-6874,1320,-6708,1728,-6682,11270,-6516,11310,-6438,11416,-6418,11470,-6406,15640,-6496,3240,-6456,1314,-6342,1290,-6444,12466,-6372,12402,-6352,-1482,-6390,3460,-6360,3408,-6370,-1334,-6370,-12366,-6258,-12346,-6172,-12315,-6305,-1174,-6298,-812,-6292,-6562,-6190,-1168,-6108,7900,-5868,7868,-5932,-1160,-5944,106,-5658,84,-5736,146,-5538,90,-5794,-408,-5724,-9620,-5674,-638,-5640,-678,-5674,-1110,-5662,-864,-5610,1384,-5536,-12358,-5424,-12372,-5500,5130,-5496,6592,-5470,-366,-5460,1280,-5440,4954,-5440,-5900,-5380,-258,-5352,254,-5236,-8224,-5172,720,-5106,7832,-5086,-8286,-5092,5370,-5080,204,-5052,534,-5010,606,-4966,10354,-4876,10386,-4936,258,-4926,318,-4894,404,-4794,7782,-4782,5576,-4642,5790,-4554,5370,-4486,5650,-4504,408,-4302,472,-4282,334,-4330,-10574,-4282,2238,-4288,5780,-4224,-12380,-4140,-12356,-4210,-1738,-4098,-1740,-3978,-1782,-3852,-1832,-3762,-1722,-4192,-1662,-4036,422,-4176,10768,-4126,5602,-4054,-10710,-4030,-1298,-3970,-1416,-4018,-46,-3862,-8622,-3780,-8540,-3730,-9905,-3825,-1274,-3682,5982,-3742,5734,-3556,5772,-3640,-8682,-3460,-5810,-3370,15476,-3388,15650,-3144,15738,-3156,15594,-3124,10620,-3024,5886,-2908,-5390,-2866,-5324,-2836,1818,-2878,-3310,-2694,12446,-2580,12408,-2478,12555,-2625,12384,-2536,12516,-2644,-4294,-2574,-4392,-2586,-4486,-2602,-4206,-2518,-4248,-2488,-4344,-2626,-8360,-2454,-8390,-2322,-8346,-2242,-4080,-2470,594,-2418,585,-2345,654,-2434,12805,-2425,13494,-2268,13448,-2340,-8894,-2276,-10970,-2272,-11004,-2314,13230,-2298,-10650,-2250,-10662,-2308,-11244,-2226,-11220,-2170,-6554,-2164,12978,-2094,12928,-2122,10836,-1968,10848,-1884,12854,-1704,12860,-1810,11616,-1884,11692,-1894,-11184,-1770,-11118,-1768,-7104,-1750,-10780,-1698,13692,-1548,16152,-1540,-11180,-1204,-11176,-1078,-4126,-1032,-2860,-1018,2062,-942,2004,-982,-2776,-876,-2768,-778,-2672,-862,-2766,-964,-10662,-838,2915,-615,-10004,-574,94,-528,146,-466,108,-328,-6672,-526,14360,-444,14434,-496,-3934,-436,-3896,-484,-12396,-436,-9192,-360,-3734,-76,128,-160,-812,-34,-3974,78,12672,38,-6402,72,5936,312,5864,368,4104,248,-3972,312,3888,338,3948,374,-8858,548,-1020,572,-2546,678,-2526,740,1062,656,1152,638,-6564,686,-11060,870,-11094,768,-7376,888,-7326,932,-7266,992,-12346,882,8380,944,-3040,1038,-3042,974,-10128,1026,13174,1082,-7232,1146,-11306,1214,-9298,1290,-9218,1316,-9312,1226,10784,1488,10720,1398,10672,1266,10674,1590,10620,1250,10860,1502,14064,1268,13982,1464,13926,1484,-7692,1506,-10756,1514,9874,1556,9732,1662,11884,1634,-12396,1634,-12396,1754,-12396,1844,9892,1700,-238,1896,-212,1814,-1454,1832,-8445,1905,10582,1850,-9000,1940,-11828,1922,-1615,1885,10482,1964,-852,2208,-840,2144,-8406,2334,6552,2412,6710,2384,-11070,2480,11382,2490,-7792,2586,-1720,2544,15075,2615,15075,2655,14790,2586,14715,2605,-1892,2748,-8498,2708,-3570,2822,-8634,2836,-7902,2898,-7886,2834,7918,2988,7962,2936,1874,3050,-2068,3216,-2032,3438,-2038,3108,-1988,3336,-1986,3272,-5795,3105,-6752,3188,7584,3274,7675,3235,-9128,3254,-7750,3324,12965,3345,7422,3360,8265,3335,8224,3356,7564,3402,-11974,3416,7262,3444,14762,3458,-6096,3574,-6134,3516,-6324,3566,13316,3498,6446,3604,15760,3704,-7375,3775,-7305,3835,15626,3800,14835,4005,14885,3905,272,3948,360,4008,-1906,4176,-2018,4058,-386,4086,5716,4172,5676,4190,-935,4105,-10186,4140,-10194,4196,-10028,4184,13068,4206,14080,4196,13764,4230,7198,4286,4342,4320,4444,4356,4272,4322,-2128,4362,-2190,4388,15222,4364,16248,4352,-786,4376,7046,4452,7038,4520,6788,4476,4608,4550,-3804,4596,-3412,4686,-3715,4645,-3492,4704,-3312,4722,-3614,4688,-3855,4555,10045,4575,15368,4614,15246,4646,-1714,4740,-2776,4808,2786,4880,13790,4940,13834,4988,-9216,5078,-10620,5166,-10590,5108,-10656,5204,2082,5144,-696,5166,2610,5138,102,5186,-12,5216,16278,5198,1972,5220,-7020,5292,-7045,5325,-3684,5246,1290,5246,-9786,5346,1328,5370,-11260,5418,-11342,5376,-10670,5360,-12222,5418,-3528,5384,7022,5442,6946,5456,14094,5486,-8838,5564,-7960,5964,-8290,5754,-8182,5720,-8444,5696,-8366,5726,-8006,5870,-7884,5942,-8130,5738,-7956,5780,6202,5702,2286,5714,11352,5718,16316,5730,5592,5780,-10294,5886,13924,5900,6786,6016,-11065,6035,-10944,6086,-4596,6124,16294,6134,-8496,6462,2328,6524,6304,6506,16314,6642,16320,6546,16346,6726,-7922,6612,-6360,6596,-12392,6692,414,6902,-8420,6956,-4062,7178,-2760,7202,2138,7392,2140,7304,-10260,7314,6210,7310,10315,7325,4982,7322,5094,7358,5016,7442,9326,7376,14748,7446,8346,7506,8338,7586,8308,7634,8424,7472,11242,7578,11125,7575,11312,7622,-7358,7614,-7258,7572,-7412,7676,-7200,7562,3852,7562,4548,7634,-6108,7634,8224,7688,-8608,7748,-2912,7800,-10364,7832,-8678,7874,464,7986,356,7998,412,8060,4734,8016,4835,8055,-12356,8148,-12384,8238,-12350,8060,-6036,8178,4505,8135,-5850,8304,-9165,8325,-9084,8334,-9148,8360,1214,8364,1132,8360,7766,8382,7728,8324,-8634,8352,-5708,8402,14094,8474,13976,8390,14024,8432,-8710,8438,7936,8478,10364,8524,3896,8564,7900,8636,-3594,8672,-3636,8684,14982,8694,-3798,8756,-3834,8780,-5244,8790,7886,8886,7944,9054,7982,8942,7906,8792,7966,9170,-3956,8850,-4026,8886,-4096,8900,1624,8846,-4702,8898,-4552,8876,-4506,8840,-4596,8906,-4752,8846,-3406,8888,-3360,8918,-194,8942,-245,8865,-10906,8918,-10540,8964,-10596,8984,-6138,8970,15106,9050,15138,9098,-10326,9060,-10350,9008,-5478,9270,-5446,9372,-5486,9168,-5400,9546,-5406,9462,-11460,9192,11030,9402,10892,9462,11086,9522,11136,9330,11042,9282,11000,9494,11138,9422,10936,9374,10854,9392,-12388,9434,-12384,9380,-10032,9306,-9950,9344,-5008,9354,-4938,9350,1205,9485,-1702,9548,-1674,9488,-5862,9404,-11586,9498,-11546,9554,-11636,9398,-11604,9440,-5162,9428,-10264,9488,1075,9565],
+    "hand": [6392,-264,6396,-812,6397,-1174,6399,-1884,6389,-1696,6385,-1552,6389,-1352,6392,-990,6394,-630,6404,-456,6408,-90,6402,104,6413,288,6608,-1955,6583,-1873,6608,-1797,6573,-1600,6570,-1514,6498,-1334,6559,-842,6575,-742,6588,-655,6577,-560,6547,-386,6510,-120,6509,138,6583,294,6657,323,7142,385,7252,394,7348,393,7945,358,8039,345,-4334,-684,-4138,-856,5380,-7468,5460,-7476]
+  }
+}

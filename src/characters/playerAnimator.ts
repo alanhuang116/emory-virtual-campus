@@ -105,7 +105,7 @@ export class PlayerAnimator {
 
     // --- small things people do when they stand around ---
     const seen = Math.abs(this.lookYaw) + Math.abs(this.lookPitch) > 0.004 || !!this.moves.target; this.keen = damp(this.keen, seen ? 1 : 0, seen ? 5 : 2, dt); if (seen && this.act && AWAY.has(this.act.clip.name) && this.act.end > this.act.t) { this.act.end = this.act.t; this.act.fadeOut = 0.5; }
-    if (moving || !s.grounded || !onFoot || this.rise || this.moves.act || Math.abs(s.turnRate) > 0.4) { this.rest = 0; if (this.act && this.act.fadeOut > 0.2) { this.act.end = Math.min(this.act.end, this.act.t); this.act.fadeOut = 0.18; } }
+    if (moving || !s.grounded || !onFoot || this.rise || this.moves.act || this.moves.works || Math.abs(s.turnRate) > 0.4) { this.rest = 0; const soon = this.moves.works && !moving && s.grounded ? 0.4 : 0.18; if (this.act && this.act.fadeOut > soon + 0.02) { this.act.end = Math.min(this.act.end, this.act.t); this.act.fadeOut = soon; } }
     else if ((this.rest += dt) > this.nextVariation && !this.act && !this.held && !this.brolly.out) { const o = seen ? QUIET : LOOSE; this.play(o[Math.floor(this.rnd() * o.length)]); this.rest = 0; this.nextVariation = 9 + this.rnd() * 12; }
 
     const act = this.act;
@@ -130,7 +130,7 @@ export class PlayerAnimator {
 
     // --- lean, gaze, blinking ---
     const free = s.grounded ? 1 : 0.3, side = s.across ?? s.turnRate * v, quickly = smooth(2.4, 4.4, v), fore = 0.05 + 0.04 * quickly; this.leanPitch = damp(this.leanPitch, onFoot && !s.climb ? clamp((s.along ?? 0) * (back ? -0.012 : 0.012), -fore, fore) * free + clamp(this.hill * 0.12, -0.05, 0.08) : 0, 7, dt); this.leanRoll = damp(this.leanRoll, onFoot && !s.climb ? clamp(Math.atan(side / 9.81) * 0.35, -0.055, 0.055) * quickly * free : 0, 4, dt); /* somebody who walks stays upright in a curve, a runner leans into it, and that is hardly seen */ const own = 1 - smooth(0, 1, this.keep), lean = this.leanPitch * own, roll = this.leanRoll * own;   /* the pose that fades out has its lean and its gaze in it already */
-    let ly = this.lookYaw, lp = this.lookPitch, quick = 6; const eyes = M.target; if (eyes) { const o = this.aimed; at.aim(eyes, o); ly = Math.atan2(o[0], o[2]); lp = Math.atan2(1.55 - o[1], Math.max(0.5, Math.hypot(o[0], o[2]))); quick = 9; } const ty = clamp(ly - clamp(s.turnRate * (moving ? 0.1 : 0.08), -0.45, 0.45), -1.25, 1.25);
+    let ly = this.lookYaw, lp = this.lookPitch, quick = 6; const eyes = M.target; if (eyes) { const o = this.aimed, P = this.skeleton.P, h = this.B.Head * 3; at.aim(eyes, o); const x = o[0] - P[h], z = o[2] - P[h + 2]; ly = Math.atan2(x, Math.max(0.05, z)); lp = Math.atan2(P[h + 1] + 0.08 - o[1], Math.max(0.2, Math.hypot(x, z))); quick = 9; } /* from where his head was in the last picture, whether he stands or sits */ const ty = clamp(ly - clamp(s.turnRate * (moving ? 0.1 : 0.08), -0.45, 0.45), -1.25, 1.25);
     this.look[0] = damp(this.look[0], ty, quick, dt); this.look[1] = damp(this.look[1], clamp(lp, -0.6, 0.65), quick, dt);
     if ((this.eyeT -= dt) < 0) { this.eyeT = 0.6 + this.rnd() * 2.4; this.eye[0] = (this.rnd() - 0.5) * 0.24; this.eye[1] = (this.rnd() - 0.5) * 0.1; }
     if ((this.blinkT -= dt) < 0) { this.blinkT = 1.8 + this.rnd() * 4.5; this.blinkP = 1; } if (this.blinkP > 0) this.blinkP = Math.max(0, this.blinkP - dt / 0.17);

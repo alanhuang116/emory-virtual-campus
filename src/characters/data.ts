@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { retry } from '../core/line.ts'; import type { AssetLoader } from '../core/types.ts';
+import { fingers } from './fingers.ts';
 
 /** File formats of public/assets/characters (written by tools/characters). */
 
@@ -44,12 +45,12 @@ export class Container<H extends { chunks?: [number, number][] }> {
 export const FACE_BYTES = 48;
 let decoders = false;
 /** Unpacks a mesh on a worker, so that somebody arriving never costs a frame. */
-export async function decodeMesh(c: Container<PartHead>): Promise<MeshData> {
+export async function decodeMesh(c: Container<PartHead>, /** Whose hands these are, if it is a person seen from near. */ g?: Gender): Promise<MeshData> {
   if (!decoders) { decoders = true; try { MeshoptDecoder.useWorkers(1); } catch { /* without workers it is done here */ } }
   const h = c.head, n = h.vertices, get = (name: string, stride: number, count = n, mode = 'ATTRIBUTES'): Promise<Uint8Array> => MeshoptDecoder.decodeGltfBufferAsync(count, stride, c.chunk(h.streams[name]), mode);
   const [pos, nrm, uv, joints, weights, index, face] = await Promise.all([get('pos', 8), get('nrm', 4), get('uv', 4), get('joints', 4), get('weights', 4), get('index', 4, h.indices, 'TRIANGLES'), h.face ? get('face', FACE_BYTES, h.face.vertices) : null]);
   const m: MeshData = { position: new Uint16Array(pos.buffer), normal: new Int16Array(nrm.buffer), uv: new Uint16Array(uv.buffer), joints, weights, index: new Uint32Array(index.buffer), vertices: n, lods: h.lods, parts: h.parts ?? {}, far: h.far, face: h.face && face ? { ...h.face, data: face } : undefined };
-  if (!h.face && !h.far) soften(m); return m;
+  if (!h.face && !h.far) soften(m); if (g) fingers(m, g); return m;
 }
 /** A coarse body kept only some of the corners for which the light in its creases was worked out. One that lies under a collar would darken all skin around it, and the few of an eyeball lie behind the lids. */
 function soften(m: MeshData): void {
