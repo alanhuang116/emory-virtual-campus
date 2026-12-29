@@ -1,0 +1,54 @@
+/* The map on which one says where one thinks one is (pinmap.ts): the map, and beside it, on an upright telephone beneath it, the card with the question and afterwards the answer. */
+.em-ui .pins { display: flex; pointer-events: auto; overflow: hidden; --side: 23rem; --p: min(1rem, 5.4vw, 5.4vh); transform-origin: 50% 50%; }
+.em-ui .pins.grows, .em-ui .pins.leaves { pointer-events: none; will-change: transform; }
+.em-ui .pins > .map-stage { flex: 1 1 0; z-index: 0; }
+.em-ui .pins .map-view { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='46' viewBox='0 0 32 46'%3E%3Cpath d='M16 43C7 30.500 2.500 24 2.500 16a13.500 13.500 0 0 1 27 0c0 8-4.500 14.500-13.500 27Z' fill='%23002f6c' fill-opacity='.62' stroke='%23fff' stroke-width='2.400'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fff'/%3E%3C/svg%3E") 16 43, crosshair !important; }
+.em-ui .pins:is(.runs, .told) .map-view { cursor: grab !important; } .em-ui .pins .map-view.drag { cursor: grabbing !important; }
+.em-ui .pins.keyed .map-view { cursor: none !important; } .em-ui .pins .map-view.hush:focus-visible { outline-color: transparent; }
+
+/* ---- what lies on the map: nothing of it takes room, so names keep to their places ---- */
+.em-ui .pn-marks { position: absolute; left: 0; top: 0; z-index: 2; width: 0; height: 0; pointer-events: none; } .em-ui .pn-marks > * { position: absolute; left: 0; top: 0; }
+.em-ui .pn-shot { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+.em-ui .pn-pin { width: 0; height: 0; } .em-ui .pn-pin > * { position: absolute; }
+.em-ui .pn-pin svg { left: calc(-1.2 * var(--p)); top: calc(-3.22 * var(--p)); width: calc(2.4 * var(--p)); height: calc(3.3 * var(--p)); fill: var(--blue); stroke: #fff; stroke-width: 2.4; transform-origin: 50% 97%; rotate: var(--lean, 0deg); transition: rotate .2s; } .em-ui .pn-pin circle { fill: #fff; stroke: none; }
+.em-ui .pn-pin.truth svg { fill: var(--yellow); stroke: var(--eagle); stroke-width: 2; } .em-ui .pn-pin.truth circle { fill: var(--eagle); }
+.em-ui .pn-pin.ghost svg { fill-opacity: .62; } .em-ui .pn-shade { left: calc(-.62 * var(--p)); top: calc(-.2 * var(--p)); width: calc(1.24 * var(--p)); height: calc(.42 * var(--p)); border-radius: 50%; background: rgb(12 35 64 / .34); }
+.em-ui .pn-grip { left: -1.6rem; top: -3.7rem; width: 3.2rem; height: 3.4rem; border-radius: 50%; } .em-ui .pn-pin:is(.truth, .ghost) .pn-grip, .em-ui .pins:not(.pinned) .pn-grip, .em-ui .pins:is(.runs, .told) .pn-grip { display: none; }
+.em-ui .pn-pin.mine .pn-grip { pointer-events: auto; cursor: grab; touch-action: none; } .em-ui .pn-pin.up .pn-grip { cursor: grabbing; }
+.em-ui .pn-pin.up svg { transform: translateY(-.7rem) scale(1.1); transition: transform .12s; } .em-ui .pn-pin.up .pn-shade { transform: scale(.7); opacity: .7; }
+.em-ui .pn-line { width: 1px; height: 1px; fill: none; stroke-linecap: round; } .em-ui .pn-line .under { stroke: #fff; stroke-width: 7.5; stroke-opacity: .92; } .em-ui .pn-line .over { stroke: var(--blue); stroke-width: 3; }
+.em-ui .pn-far { padding: .22rem .6rem; font: 700 .95rem/1.3 var(--text); color: #fff; background: var(--blue); border: 2px solid #fff; border-radius: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---- the card ---- */
+.em-ui .pn-card { position: relative; z-index: 3; display: flex; flex-direction: column; flex: none; width: calc(var(--side) + var(--sr)); padding-right: var(--sr); background: #fff; border-left: 1px solid var(--line2); }
+.em-ui .pn-card .bar { display: flex; flex-direction: column-reverse; gap: .25rem; margin-right: calc(-1 * var(--sr)); padding: calc(1.5rem + var(--st)) calc(1.6rem + var(--sr)) 1.35rem 1.6rem; } .em-ui .pn-card h2 { font-size: 2.3rem; } .em-ui .pn-card .bar .cap { color: rgb(255 255 255 / .84); }
+.em-ui .pn-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 1.5rem 1.6rem 1rem; scrollbar-width: thin; touch-action: pan-y; }
+.em-ui .pn-ask { font-size: 1.08rem; line-height: 1.5; color: var(--ink2); } .em-ui .pn-ask b { display: block; margin-bottom: .2rem; font: 300 1.75rem/1.2 var(--display); color: var(--blue); }
+.em-ui .pn-told h3 { font-size: 1.9rem; line-height: 1.12; color: var(--blue); overflow-wrap: anywhere; } :lang(zh) .em-ui .pn-told h3 { font-size: 1.75rem; line-height: 1.3; }
+.em-ui .pn-figs { display: flex; flex-wrap: wrap; gap: .5rem 1.7rem; margin: 1.1rem 0 1rem; padding: .75rem 0 .8rem; border-block: 1px solid var(--line2); } .em-ui .pn-figs dt { font: 600 .8rem/1.4 var(--text); letter-spacing: .04em; color: var(--ink2); } :lang(zh) .em-ui .pn-figs dt { font-size: .9rem; } .em-ui .pn-figs dd { font: 300 1.8rem/1.15 var(--display); color: var(--ink); white-space: nowrap; } .em-ui .pn-figs .hot dd { color: var(--blue); font-weight: 400; }
+.em-ui .pn-word { font-weight: 600; color: var(--ink); } .em-ui .pn-line-about { margin-top: .45rem; font-size: var(--small); line-height: 1.6; color: var(--ink2); }
+.em-ui .pn-do { display: flex; flex-direction: column; gap: .7rem; padding: .9rem 1.6rem calc(1.4rem + var(--sb)); } .em-ui .pn-do .btn { width: 100%; } .em-ui .pn-do .main { min-height: 3.5rem; font-size: .95rem; } :lang(zh) .em-ui .pn-do .main { font-size: 1.15rem; }
+.em-ui .pn-yes { transition: opacity .18s, transform .18s; } .em-ui .pins:not(.pinned) .pn-yes { opacity: 0; transform: translateY(.5rem); visibility: hidden; } .em-ui .pn-do .btn:disabled { cursor: default; } .em-ui .pins.runs:not(.told) .pn-do .btn { opacity: .55; } .em-ui .pn-next[aria-busy=true] { opacity: .75; }
+.em-ui .pn-keys { display: flex; flex-wrap: wrap; gap: .35rem 1rem; padding: 0 1.6rem calc(1.2rem + var(--sb)); font-size: .84rem; color: var(--ink2); } .em-ui .pn-keys span { display: inline-flex; align-items: center; gap: .45em; white-space: nowrap; } .em-ui .pn-keys kbd { font-size: .76rem; border-color: var(--line2); } .em-ui .pn-keys:not([hidden]) { margin-top: -.4rem; }
+.em-ui .pins.told .pn-told > *, .em-ui .pins.told .pn-next { animation: pn-in .34s var(--ease) both; } .em-ui .pins.told .pn-told > :nth-child(2) { animation-delay: .06s; } .em-ui .pins.told .pn-told > :nth-child(n + 3) { animation-delay: .12s; } @keyframes pn-in { from { opacity: 0; transform: translateY(.6rem); } to { opacity: 1; transform: none; } }
+.em-ui.reduced .pins * { animation: none !important; transition: none !important; }
+
+/* A small window, and a telephone that lies: the card is narrower and says things closer together. */
+.em-ui.w78 .pins { --side: 20rem; }
+.em-ui.flat .pins { --side: 18.5rem; } .em-ui.flat .pn-card .bar { flex-direction: row; align-items: baseline; justify-content: space-between; gap: .6rem; padding: calc(.55rem + var(--st)) calc(1.1rem + var(--sr)) .5rem 1.1rem; border-bottom-width: 4px; } .em-ui.flat .pn-card h2 { font-size: 1.42rem; white-space: nowrap; } .em-ui.flat .pn-card .bar .cap { font-size: .74rem; letter-spacing: .03em; white-space: nowrap; } .em-ui.flat .pn-body { padding: .85rem 1.1rem .5rem; } .em-ui.flat .pn-ask { font-size: 1rem; line-height: 1.45; } .em-ui.flat .pn-ask b { font-size: 1.4rem; }
+.em-ui.flat .pn-told h3 { font-size: 1.4rem; } .em-ui.flat .pn-figs { margin: .55rem 0 .5rem; padding: .4rem 0; gap: .2rem 1.2rem; } .em-ui.flat .pn-figs dd { font-size: 1.35rem; } .em-ui.flat .pn-line-about { margin-top: .25rem; font-size: .88rem; line-height: 1.48; } .em-ui.flat .pn-do { gap: .5rem; padding: .5rem 1.1rem calc(.8rem + var(--sb)); } .em-ui.flat .pn-do .main { min-height: 3rem; } .em-ui.flat:not(.is-touch) .pn-keys { padding: 0 1.1rem calc(.7rem + var(--sb)); }
+
+/* A telephone that stands: the card is a strip under the map, as low as it can be while he looks for the place, and higher for the answer. */
+.em-ui.tall .pins { flex-direction: column; --side: 100%; } .em-ui.tall .pn-card { width: 100%; padding-right: 0; border-left: 0; } .em-ui.tall .pins.told .pn-card { max-height: 52%; }
+.em-ui.tall .pn-card .bar { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; padding: .55rem 1.1rem .5rem; border-bottom-width: 4px; } .em-ui.tall .pn-card h2 { font-size: 1.5rem; } .em-ui.tall .pn-card .bar .cap { white-space: nowrap; font-size: .82rem; letter-spacing: .04em; }
+.em-ui.tall .pn-body { padding: .7rem 1.1rem .1rem; } .em-ui.tall .pn-ask { min-height: 3em; font-size: 1rem; line-height: 1.5; } .em-ui.tall .pn-ask b { display: inline; font: 600 1rem/1.5 var(--text); color: var(--ink); }
+.em-ui.tall .pn-told h3 { font-size: 1.55rem; } .em-ui.tall .pn-figs { margin: .6rem 0 .6rem; padding: .45rem 0; gap: .2rem 1.6rem; } .em-ui.tall .pn-figs dd { font-size: 1.5rem; }
+.em-ui.tall .pn-do { flex-direction: row-reverse; padding: .6rem 1.1rem calc(.85rem + var(--sb)); } .em-ui.tall .pn-do .btn { flex: 1 1 0; padding-left: .5rem; padding-right: .5rem; } .em-ui.tall .pn-do .pn-yes { flex: 1.5 1 0; } .em-ui.tall .pn-do .main { min-height: 3.2rem; } .em-ui.tall .pins:not(.pinned) .pn-yes { display: none; } .em-ui.tall .pn-keys { display: none; }
+.em-ui.tall .pins > .map-stage .map-tools { top: calc(.9rem + var(--st)); right: .9rem; }
+
+/* Letters as large as some people need them, or a very small window: what stands round the words stops growing, so that the map keeps its room and no button leaves the page. */
+.em-ui.huge .pn-card h2 { font-size: min(1.5rem, 7.2 * var(--u)); white-space: nowrap; } .em-ui.huge .pn-card .bar .cap { font-size: min(.82rem, 3.9 * var(--u)); letter-spacing: .02em; } .em-ui.huge .pn-far { font-size: min(.95rem, 4.8 * var(--u)); }
+.em-ui.huge .pn-ask, .em-ui.huge.tall .pn-ask b { min-height: 0; font-size: min(1rem, 5.4 * var(--u)); } .em-ui.huge.flat .pn-ask b { font-size: min(1.4rem, 7 * var(--u)); } .em-ui.huge .pn-body { padding: .6rem var(--m) .2rem; }
+.em-ui.huge .pn-told h3 { font-size: min(1.5rem, 7.6 * var(--u)); } .em-ui.huge .pn-figs { margin: .4rem 0; padding: .3rem 0; gap: .2rem min(1.6rem, 6 * var(--u)); } .em-ui.huge .pn-figs dt { font-size: min(.8rem, 4.4 * var(--u)); } .em-ui.huge .pn-figs dd { font-size: min(1.5rem, 7.4 * var(--u)); } .em-ui.huge .pn-word, .em-ui.huge .pn-line-about { font-size: min(var(--small), 5.2 * var(--u)); }
+.em-ui.huge .pn-do { gap: 8px; padding: .4rem var(--m) calc(10px + var(--sb)); } .em-ui.huge .pn-do .btn { min-height: 48px; padding: 4px 8px; } .em-ui.huge .pn-do .main { min-height: 52px; font-size: min(.95rem, 4.8 * var(--u)); } :lang(zh) .em-ui.huge .pn-do .main { font-size: min(1.15rem, 5.6 * var(--u)); }
+.em-ui.huge.tall .pins.told .pn-card { max-height: 60%; } .em-ui.huge.flat .pins { --side: min(18.5rem, 54vw); }

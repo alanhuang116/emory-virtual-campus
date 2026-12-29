@@ -1,9 +1,11 @@
+import { titled } from '../audio/voices.ts';
 import type { App } from './app.ts';
 import type { Walk } from './content.ts';
 import { h } from './dom.ts';
 import { DOOR } from './graph.ts';
 import { dist, duration, getLang, pick, t, WALK_SPEED } from './i18n.ts';
 import { icon } from './icons.ts';
+import { listen } from './listen.ts';
 import { flat } from './mappage.ts';
 import type { MapView } from './mapview.ts';
 import { prose } from './sheet.ts';
@@ -34,7 +36,7 @@ export function walkList(app: App, m: MapView, body: HTMLElement): { list(): voi
     const title = h('h2', { tabindex: '-1' }, pick(w.title)), here = app.started;
     body.replaceChildren(h('div', { class: 'detail' }, h('button', { type: 'button', class: 'link', onclick: () => { list(); body.querySelector<HTMLElement>('.walk')?.focus(); } }, icon('prev'), t('walks.all')), title, w.summary ? h('p', { class: 'det-text' }, pick(w.summary)) : null, facts(app, w), l.steps ? h('p', { class: 'note' }, icon('steps'), t('map.steps', { n: l.steps })) : null,
       h('div', { class: 'acts' }, here ? h('button', { type: 'button', class: 'btn main', onclick: () => app.startWalk(w.id, false) }, icon('flag'), h('span', null, t('map.guide'))) : null, h('button', { type: 'button', class: here ? 'btn' : 'btn main', onclick: () => app.startWalk(w.id, true) }, icon('teleport'), h('span', null, t('walks.start')))),
-      h('ol', { class: 'stops' }, w.stops.map((s, i) => { const p = app.place(s.placeId)!; return h('li', { 'data-i': i }, h('button', { type: 'button', class: 'stop', 'aria-expanded': 'false', onclick: () => stop(i) }, h('i', { class: 'num' }, i + 1), h('span', null, h('b', null, pick(p.name)), getLang() === 'zh' && p.name.en !== p.name.zh ? h('small', { lang: 'en' }, p.name.en) : null)), h('div', { class: 'stop-text prose', hidden: true }, prose(pick(s.narration)))); }))));
+      h('ol', { class: 'stops' }, w.stops.map((s, i) => { const p = app.place(s.placeId)!, ear = listen(app, `walk/${w.id}/${i + 1}`, (l) => [titled(p.name, s.narration, l)], 'link'); return h('li', { 'data-i': i }, h('button', { type: 'button', class: 'stop', 'aria-expanded': 'false', onclick: () => stop(i) }, h('i', { class: 'num' }, i + 1), h('span', null, h('b', null, pick(p.name)), getLang() === 'zh' && p.name.en !== p.name.zh ? h('small', { lang: 'en' }, p.name.en) : null)), h('div', { class: 'stop-text prose', hidden: true }, prose(pick(s.narration)), ear?.el)); }))));
     body.scrollTop = 0; if (loud) title.focus({ preventScroll: true });
   }
   function stop(i: number): void {

@@ -28,19 +28,25 @@ function volume(b: ArrayBuffer, [w, h, d]: [number, number, number], step: [numb
 
 interface Lamps { file: string; size: [number, number]; /** Grid of the direction and of the height, half as fine. */ way: [number, number]; boxXZ: [number, number, number, number] }
 
+/** How light the ground is at night, once more, for the processor: the sum over every four metres. */
+const lit: { a: Uint16Array | null; w: number; k: number; box: [number, number, number, number] } = { a: null, w: 1, k: 0, box: [0, 0, 1, 1] };
+/** How much light of lamps and windows the ground gets there at night: about 1 below a lamp post, and 0.02 is just to be seen. Null as long as nobody knows. Whoever sets the visitor down somewhere after dark asks here whether he will see anything. */
+export function lampLight(x: number, z: number): number | null { const { a, w, k, box: b } = lit; if (!a) return null; const u = Math.floor((x - b[0]) / 4), v = Math.floor((z - b[1]) / 4), i = v * w + u; if (u < 0 || u >= w || i < 0 || i >= a.length) return 0; const r = a[i] * k; return 2 * r * r; }
+
 /** The light of all campus lamps on the ground (tools/geo/bake_lamps.py): how much, which way it comes and how high the lamps hang. Can arrive late; nothing waits for it, and it is unpacked in small steps, because he is walking already. `small`: on 2 m instead of 1 m, for phones. */
 export async function loadLamps(assets: Pick<AssetLoader, 'json' | 'bytes'>, small = false): Promise<void> {
   const w = await assets.json<WorldInfo & { lamps?: Lamps }>('world/world.json'), l = w.lamps; if (!l) return; const rest = (): Promise<void> => new Promise((r) => { setTimeout(r); });
   const b = await assets.bytes(l.file), [n, m] = l.size, [u, v] = l.way, light = planes(b.slice(0, n * m), n, m, 1); await rest(); const way = planes(b.slice(n * m), u, v, 3); await rest();
-  const W = small ? u : n, H = small ? v : m, out = new Uint8Array(W * H * 4), row = new Uint16Array(u * 3); let since = performance.now();
+  const W = small ? u : n, H = small ? v : m, out = new Uint8Array(W * H * 4), row = new Uint16Array(u * 3), half = small ? 1 : 2, w4 = W >> half, sum = new Uint16Array(w4 * (H >> half)); let since = performance.now();
   for (let y = 0; y < H; y++) {
     if (small) for (let x = 0, o = y * W * 4, a = y * 2 * n, p = y * u * 3; x < W; x++, o += 4, a += 2, p += 3) { out[o] = (light[a] + light[a + 1] + light[a + n] + light[a + n + 1] + 2) >> 2; out[o + 1] = way[p]; out[o + 2] = way[p + 1]; out[o + 3] = way[p + 2]; }
     else {
       const p = (y >> 1) * u * 3, q = Math.min(v - 1, Math.max(0, (y >> 1) + (y & 1 ? 1 : -1))) * u * 3, last = u * 3 - 3; for (let i = 0; i < row.length; i++) row[i] = 3 * way[p + i] + way[q + i];
       for (let x = 0, o = y * n * 4, a = y * n; x < n; x++, o += 4, a++) { const i = (x >> 1) * 3, e = x & 1 ? Math.min(i + 3, last) : Math.max(i - 3, 0); out[o] = light[a]; out[o + 1] = (3 * row[i] + row[e] + 8) >> 4; out[o + 2] = (3 * row[i + 1] + row[e + 1] + 8) >> 4; out[o + 3] = (3 * row[i + 2] + row[e + 2] + 8) >> 4; }
     }
-    if (!(y & 15) && performance.now() - since > 4) { await rest(); since = performance.now(); }
+    for (let x = 0, o = y * W * 4, q = (y >> half) * w4; x < W; x++, o += 4) sum[q + (x >> half)] += out[o]; if (!(y & 15) && performance.now() - since > 4) { await rest(); since = performance.now(); }
   }
+  lit.a = sum; lit.w = w4; lit.k = 1 / (255 << (2 * half)); lit.box = l.boxXZ;
   if (!small) setLamps(await assets.json('props/lamps.json')); // those near by shine by themselves
   G.uEmLampTex.value = rgba(out, W, H); G.uEmLampBox.value.set(l.boxXZ[0], l.boxXZ[1], 1 / (l.boxXZ[2] - l.boxXZ[0]), 1 / (l.boxXZ[3] - l.boxXZ[1]));
 }

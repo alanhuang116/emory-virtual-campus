@@ -365,7 +365,7 @@ export class UISystem implements GameSystem, App {
   /** Which described place the visitor is at: against its walls, or on its ground; and whether a building stands right in front. */
   private watch(): void {
     const { atlas, ctx, hud } = this; if (!atlas || !ctx || !hud) return; const x = ctx.player.position.x, y = -ctx.player.position.z, was = this.seen, h0 = hud.lens.heading; if (Math.abs(x - was.x) + Math.abs(y - was.y) < 0.6 && Math.abs(turn(h0 - was.a)) < 5) return; this.seen = { x, y, a: h0 }; const a = (h0 * Math.PI) / 180, ax = x + Math.sin(a) * 8, ay = y + Math.cos(a) * 8; let best: Place | null = null, low = Infinity, front: Place | null = null, close = 22;
-    if (this.card.open) { const p = this.place(this.card.place); if (p && atlas.distance(p, x, y) > 28) this.card.hide(); }
+    if (this.card.open) { const p = this.place(this.card.place); if (p && atlas.distance(p, x, y) > 28) this.card.pass(); }
     for (const p of atlas.ranked) {
       const [mx, my] = atlas.middle(p); if (Math.abs(mx - x) > 170 || Math.abs(my - y) > 170) continue; const walls = atlas.parts.has(p.id), d = atlas.distance(p, x, y), ahead = walls && d < 26 && atlas.distance(p, ax, ay) < Math.max(0.5, d - 5), own = p === this.near;
       const reach = (walls ? (ahead ? 24 : 9) : 10) + (own ? 6 : 0), v = d - p.weight * 1.5 - (ahead ? 9 : 0) + (walls ? 0 : 14) - (own ? 4 : 0); if (d < reach && v < low) { low = v; best = p; } if (ahead && d < close) { close = d; front = p; }

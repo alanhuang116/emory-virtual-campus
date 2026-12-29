@@ -1,3 +1,4 @@
+import { voices } from '../audio/voices.ts';
 import './pictures.css';
 import MANIFEST from 'virtual:assets';
 import { Events } from '../core/events.ts';
@@ -127,7 +128,7 @@ export async function startViews(o: Start): Promise<Tour> {
   const hear = async (): Promise<void> => {
     const line = (navigator as { connection?: { effectiveType?: string; saveData?: boolean } }).connection; if (line?.saveData || /2g|3g/.test(line?.effectiveType ?? '')) return; let quick: boolean | null; while ((quick = tour.quick()) === null) { await new Promise((f) => setTimeout(f, 700)); await tour.settled(); } if (!quick) return;
     try {
-      const { AudioSystem } = await part(() => import('../audio/audio.ts')), a = new AudioSystem(); await a.init(ctx); host.audio = { play: (s) => a.play(s), setVolume: (b, v) => a.setVolume(b, v), piece: () => a.piece() }; sound = a; ui.silent = false; ui.save(() => undefined); /* the volumes */
+      const { AudioSystem } = await part(() => import('../audio/audio.ts')), a = new AudioSystem(); await a.init(ctx); host.audio = { play: (s) => a.play(s), setVolume: (b, v) => a.setVolume(b, v), piece: () => a.piece() }; sound = a; voices.attach(a); ui.silent = false; ui.save(() => undefined); /* the volumes */
       events.emit('player:step', { surface: 'concrete', speed: 0, left, position: feet } as unknown as GameEvents['player:step']); // nobody hears this one, but it tells the music that he is there
     } catch (e) { console.warn('sound', e); }
   };

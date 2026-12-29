@@ -1,3 +1,4 @@
+import { pages } from '../audio/voices.ts';
 import type { Marker } from '../play/contracts.ts';
 import type { App, Page } from './app.ts';
 import { arrival } from './arrival.ts';
@@ -7,6 +8,7 @@ import type { Building, Spot } from './geo.ts';
 import { DOOR, type Path } from './graph.ts';
 import { dist, duration, getLang, heading, height, pick, t, WALK_SPEED, type Key } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
+import { listen } from './listen.ts';
 import { MapView, MARK, type Hit, type Mark, type MarkKind } from './mapview.ts';
 import { category, englishName, entry, placeSheet, sourceList } from './sheet.ts';
 import { There } from './there.ts';
@@ -115,8 +117,8 @@ export function mapPage(app: App, arg?: string): Page {
   }
   /** A sculpture, a bicycle, a stop. */
   function show(id: string, loud = true): void {
-    const k = all.find((q) => q.id === id), w = works.get(id); if (!k) return; m.selected = { place: null, building: null, mark: k }; const s: Spot = { id: k.id, name: w ? w.title : { en: k.name, zh: k.name }, x: k.x, y: k.y, building: null }, kind = h('p', { class: 'cat' }, icon(MARK[k.kind].icon), t(k.kind === 'art' ? 'map.art' : k.kind === 'bike' ? 'map.bikes' : k.kind === 'shuttle' ? 'map.shuttles' : 'map.disc'));
-    detail(s, [kind, w && byline(w) ? h('p', { class: 'alt' }, byline(w)) : null, w && pick(w.material) ? h('p', { class: 'alt' }, pick(w.material)) : null, w ? h('p', { class: 'det-text' }, pick(w.about)) : null, w ? sourceList(w.sources) : null], () => show(id, false), loud);
+    const k = all.find((q) => q.id === id), w = works.get(id); if (!k) return; m.selected = { place: null, building: null, mark: k }; const s: Spot = { id: k.id, name: w ? w.title : { en: k.name, zh: k.name }, x: k.x, y: k.y, building: null }, kind = h('p', { class: 'cat' }, icon(MARK[k.kind].icon), t(k.kind === 'art' ? 'map.art' : k.kind === 'bike' ? 'map.bikes' : k.kind === 'shuttle' ? 'map.shuttles' : 'map.disc')), ear = w ? listen(app, `art/${w.id}`, (l) => pages(w.about).map((q) => q[l]), 'link') : null;
+    detail(s, [kind, w && byline(w) ? h('p', { class: 'alt' }, byline(w)) : null, w && pick(w.material) ? h('p', { class: 'alt' }, pick(w.material)) : null, w ? h('p', { class: 'det-text' }, pick(w.about)) : null, ear && ear.el, w ? sourceList(w.sources) : null], () => show(id, false), loud);
   }
   function closeSheet(): void { if (!sheet) return; sheet.remove(); sheet = null; cover(); }
   function cover(): void { const w = sheet?.offsetWidth ?? 0, px = w < stage.clientWidth * 0.8 ? w : 0; side.inert = w > split.clientWidth - 4; stage.inert = w > 0 && !px; /* nothing to press under the page that lies on it */ m.setCover(px, sheet ? chosen : null); stage.classList.toggle('covered', !!sheet); stage.classList.toggle('under', stage.inert); stage.style.setProperty('--cover', `${px}px`); }

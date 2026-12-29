@@ -120,11 +120,11 @@ export interface MoveOptions {
 export type Role = 'student' | 'faculty' | 'staff' | 'visitor';
 /** Somebody who has been given a part: never recycled, never changed for another face (unless the visitor chooses a season for which they have nothing to wear), and found again where they were left. */
 export interface Actor {
-  readonly id: string; readonly alive: boolean; readonly role?: Role;
+  readonly id: string; readonly alive: boolean; readonly role?: Role; /** Which of the recorded voices suits them. */ readonly voice?: 'f' | 'm';
   /** Feet; head() is at eye height, also when seated. Both are live objects, not copies. */
   readonly position: THREE.Vector3; head(out: THREE.Vector3): THREE.Vector3; readonly heading: number;
   /** Lips, gestures and glances for as long as the line takes to say. Text and subtitles are the caller's business. */
-  speak(seconds: number): void;
+  speak(seconds: number, /** How loud the voice is that is really heard, 0 … 1: the lips go with it. */ level?: () => number): void;
   /** `at`: what to point or throw at. Resolves when the movement is over; a new move replaces the old one. */
   move(m: Move, at?: Spot3, o?: MoveOptions): Promise<void>;
   /** A hand in world space: origin in the palm where a thing is held, +Y along the fingers, +Z out of the palm. */

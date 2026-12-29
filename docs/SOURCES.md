@@ -27,11 +27,13 @@ Contents: [About the files](#about-the-files) · [Things that will change](#thin
     the Depot, Winship and Pitts Theology Library, so these have no text. No text means "not known", not "no access".
 * `visit.json`: 12 topics for somebody who plans a real visit. Prices, hours and timetables are left out on purpose; each topic links to the
   official page that has the current ones. `checkedOn` is the day on which the linked pages were opened.
-* `routes.json`: four suggested walks as ordered place ids. No distances or times: the program works them out.
+* `routes.json`: five suggested walks as ordered place ids. No distances or times: the program works them out. What the walk `environment` tells rests on
+  [S251](#s251) to [S269](#s269), and for the wells, the bicycle workshop and the WaterHub also on [S123](#s123), [S219](#s219) and [S182](#s182).
 * `art.json`: 14 outdoor works of art with artist, year, material, position and what to look for. The positions are those of the models in the game
   (`data/geo/props.json`): from the lidar survey or the aerial of October 2025 where a work can be seen there, otherwise from OpenStreetMap.
-* `dialogue.json`: 408 lines for the people on campus. The people and their small talk are invented; what they say about Emory rests on the sources
-  of the place that the line belongs to. `src/play/talk.ts` reads the tags:
+* `dialogue.json`: 548 lines for the people on campus, and after them sixteen students with a first name and nine lines each. All of them and their small talk
+  are invented, the majors are real; what they say about Emory rests on the sources of the place that the line belongs to, or on [S221](#s221) to [S230](#s230).
+  `src/play/talk.ts` reads the tags:
   * What a line is for, one tag at most: `greeting`, `farewell`, `what` ("What is this building?", said in the order of the file), `like` ("What do you
     like here?"). Lines without such a tag answer "Any stories about this place?" when they have a `place:` tag, "What is it like to study here?"
     (or teach, work here, or "What brings you here?") when they are about studies or life and name who speaks, and "How is your day going?" otherwise.
@@ -42,6 +44,9 @@ Contents: [About the files](#about-the-files) · [Things that will change](#thin
     Lines without a speaker are also said by visitors.
   * `place:<id>`: only near that place. A bare place id: may be said anywhere, but is preferred there.
   * `do:<gesture>` goes with the line. All other tags name what it is about, so that two lines on the same subject do not follow each other.
+  * A student with a name is a record without `en`: `figure` is the face they always have (the beginning of the id in `src/characters/people.ts`), `cast` and `pitch` the
+    recorded voice, `lines` what only they say. Two more tags are used there: `major` answers "What do you study?", and a line with `more` waits until the one without it has been heard
+    ("you again", "What is your major like?").
 * The campus asks nothing of its visitors, so there are no tasks and no passport any more. `tasks.json` and `trail.json` are gone; what they told
   is now said by the people on the spot, and in the texts of the places.
 * Chinese names of buildings: Emory has no official Chinese names for most of them. The forms used here are translations or
@@ -61,6 +66,7 @@ Check these texts again on or after the date given.
 | Summer 2027 | The Ridge, second phase, is planned to open | `the-ridge` | [S198](#s198) |
 | Not announced | Demolition of the former Egleston hospital, then an open space | `former-egleston-hospital` | [S197](#s197) |
 | Every year | Gate Crossing in August, Homecoming in the fall, Dooley's Week in spring, Commencement in May | several places, dialogue | [S069](#s069), [S119](#s119), [S004](#s004) |
+| Every year | A newer year than 2023 for the electricity of the solar projects | walk: `environment`, stop 4 | [S257](#s257) |
 
 ## Name and status changes since OpenStreetMap
 
@@ -129,6 +135,9 @@ These points are left out of the texts, or worded so that they claim nothing.
 17. The complete list of outdoor art. The page of Emory's Public Art Committee could not be opened, so `art.json` rests on the walking tour [S216](#s216), Emory News [S017](#s017)
    and pages about the artists. The tour marks two works as temporarily deinstalled, The Wave by James Clover and an untitled piece by Dorothy Berge; they are left out.
 18. The bicycle repair stands. Their places come from OpenStreetMap alone; the free student workshop, the Fixie, is confirmed ([S219](#s219)).
+19. How much English ivy grows in Baker Woodland today. The model spreads it over the floor of all woods. The walk `environment` tells how much was pulled out in 2000 ([S254](#s254))
+   and that helpers were called in again in April 2024 ([S256](#s256)), not how much is left.
+20. How the plants on the roof of the Math and Science Center are doing. No green can be made out there in the aerial of October 2025, so the walk tells the story only up to 2017 ([S251](#s251)).
 
 ## Where sources disagree
 
@@ -140,6 +149,10 @@ These points are left out of the texts, or worded so that they claim nothing.
 * **Front building of Woodruff Library:** Emory pages say 1995 ([S015](#s015), [S016](#s016)). The text says "in the 1990s".
 * **Outdoor art, year of the work and year on campus:** the two are often mixed up. Tower One is dated 2003 in the walking tour ([S216](#s216)) and was
   installed in 2004 according to Emory News ([S017](#s017)). `year` in `art.json` is the year given by the tour, and the texts say when a work came to campus.
+* **Planted roof of the Math and Science Center:** renewed in the spring of 2017 says the news of that summer ([S251](#s251)), in 2016 the interactive map ([S262](#s262)). Used: 2017.
+  The map calls it the first green roof on campus, but the WoodPEC had one in 1983 ([S261](#s261)). The walk does not call it the first.
+* **Goizueta Business School, LEED Gold for existing buildings:** the first building "on a university campus" in the report of 2005 ([S258](#s258)), the first in the country on the interactive map ([S262](#s262)).
+  Used: the narrower claim.
 
 
 ## Source list
@@ -555,6 +568,7 @@ Each entry: title, publisher, address, date opened, then the claims that rest on
 123. <a id="s123"></a>**S123** Case study: Emory Student Center. Duda|Paine Architects. <https://www.dudapaine.com/our-firm/knowledge/case/emory-student-center/>. Accessed 21 December 2026.
    * `emory-student-center`: half underground, pavilions, trellis, wells of 400 feet, solar hot water, LEED Platinum
    * `mcdonough-field`: geothermal wells under the field
+   * `walk: environment, stop 8`: geothermal wells under McDonough Field
 124. <a id="s124"></a>**S124** Atlanta Campus Tour: Emory Student Center. Emory Undergraduate Admission (campus tour platform). <https://visitour.io/emory-university/atlanta-campus-tour/emory-student-center>. Accessed 21 December 2026.
    * `emory-student-center`: May 2019, first LEED Platinum building, Dobbs Common Table, recreation lounge
    * `alumni-memorial-university-center`: club offices, Harland Cinema, Mary Gray Munroe Theater
@@ -689,6 +703,7 @@ Each entry: title, publisher, address, date opened, then the claims that rest on
    * `health-sciences-research-buildings`: first building and its bridge to the Children’s Center
 182. <a id="s182"></a>**S182** How Emory works: The WaterHub (July 2023). Emory News Center. <https://news.emory.edu/stories/2023/07/how-emory-works-waterhub>. Accessed 21 December 2026.
    * `waterhub`: since 2015, greenhouse, wetlands, 400,000 gallons, trimming the plants, blue dye
+   * `walk: environment, stop 11`: greenhouse, microbes, purple pipes, water for heating, cooling and toilets, not for drinking
 183. <a id="s183"></a>**S183** H2O Innovation acquires the Emory WaterHub (November 2026). Water Online. <https://www.wateronline.com/doc/h-2-o-innovation-acquires-the-emory-waterhub-expanding-its-model-for-owning-and-operating-water-wastewater-infrastructure-0001>. Accessed 21 December 2026.
    * `waterhub`: sale of November 2026, nearly 40 percent, more than 500 million gallons
 184. <a id="s184"></a>**S184** Shuttles. Emory Transportation and Parking Services. <https://transportation.emory.edu/shuttles>. Accessed 21 December 2026.
@@ -793,5 +808,77 @@ Each entry: title, publisher, address, date opened, then the claims that rest on
    * `art: resting-figure`: artist, year, material, place and what to look for
 219. <a id="s219"></a>**S219** Biking. Emory Transportation and Parking Services. <https://transportation.emory.edu/biking>. Accessed 22 December 2026.
    * `dialogue: thing-repair`: the Fixie, a free do-it-yourself workshop run by students, across from the Depot
+   * `walk: environment, stop 10`: the Fixie: student volunteers, tools and advice free of charge, in the garage across from the Depot
 220. <a id="s220"></a>**S220** Map data for the Emory campus. OpenStreetMap contributors. <https://www.openstreetmap.org/#map=16/33.7920/-84.3235>. Accessed 21 December 2026.
    * `map names`: names, addresses and footprints compared with the current Emory pages (state of the project data)
+221. <a id="s221"></a>**S221** 20 ways Emory is building a greener future (April 2026). Emory News Center. <https://news.emory.edu/features/2026/04/20-ways-emory-building-greener-future>. Accessed 29 December 2026.
+   * `dialogue: green-01, green-03`: the WaterHub is a greenhouse in which plants clean waste water
+   * `dialogue: green-07`: battery-powered shuttles since 2025
+   * `dialogue: green-10`: a collection of what students leave behind when they move out, every spring
+   * `dialogue: green-11`: the farmers market, on Tuesdays in the academic year
+   * `dialogue: green-15`: green roofs on several buildings
+   * `dialogue: tree-09`: the educational gardens: who helps may take home what is ripe
+222. <a id="s222"></a>**S222** Biodiversity and Landscape. Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/initiatives/grounds/>. Accessed 29 December 2026.
+   * `dialogue: tree-01`: no net loss of forest canopy: for trees that are removed new ones are planted
+   * `dialogue: tree-10`: fallen leaves are composted and come back to the flower beds
+   * `dialogue: green-13`: the garden at Cox Bridge is part of the Rosalynn Carter Pollinator Trail
+   * `dialogue: mateo-5`: at least 175 species of wildlife in Lullwater
+223. <a id="s223"></a>**S223** Zero Landfill Waste. Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/programs/zero-landfill-waste/>. Accessed 29 December 2026.
+   * `dialogue: green-05, green-06`: five sorting bins in the large buildings; napkins and food go into the compost
+224. <a id="s224"></a>**S224** We Got Game (Emory Magazine, July 2026). Emory News Center. <https://news.emory.edu/features/2026/07/emag-we-got-game>. Accessed 29 December 2026.
+   * `dialogue: club-04`: twelve national titles of the women in swimming and diving
+225. <a id="s225"></a>**S225** Time on the clock (Winter 2019). Emory Magazine. <https://magazine.emory.edu/issues/2019/winter/emory-everywhere/time-on-the-clock/index.html>. Accessed 29 December 2026.
+   * `dialogue: club-03`: there is no football team, and a shirt in the bookstore says that it is undefeated
+226. <a id="s226"></a>**S226** Emory Experience. Emory University, Undergraduate Admission. <https://apply.emory.edu/community/index.html>. Accessed 29 December 2026.
+   * `dialogue: club-01`: more than 400 student organizations, Atlanta and Oxford together
+227. <a id="s227"></a>**S227** Incentives Fund Awards. Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/incentives-fund-awards/>. Accessed 29 December 2026.
+   * `dialogue: tree-12`: native plants for bees, butterflies and hummingbirds at the entrance of the Woodruff Library
+228. <a id="s228"></a>**S228** Replanting follows tree removal in campus construction projects (September 2012). Emory News Center. <https://news.emory.edu/stories/2012/09/er_planned_tree_removal_replanting/campus.html>. Accessed 29 December 2026.
+   * `dialogue: tree-02, tree-07`: tulip trees and beeches are among the trees of the campus
+229. <a id="s229"></a>**S229** The Trees in the Forest (Emory Magazine, November 2019). Emory News Center. <https://news.emory.edu/features/2019/11/emag-trees-in-the-forest/>. Accessed 29 December 2026.
+   * `dialogue: tree-03`: loblolly pines all over the campus
+   * `dialogue: tree-04`: the old white magnolias at Baker Woodland
+230. <a id="s230"></a>**S230** Majors and Minors. Oxford College of Emory University. <https://oxford.emory.edu/academics/major-minor/index.html>. Accessed 29 December 2026.
+   * `dialogue: the sixteen students with a name`: the names of their majors
+251. <a id="s251"></a>**S251** Green Roofs Take Root at Emory (August 2017). Emory News Center. <https://news.emory.edu/stories/2017/08/er_green_roofs_emory/campus.html>. Accessed 29 December 2026.
+   * `walk: environment, stop 1`: the planted patch on the roof: students in 2008, drought, more than 500 new plants in 2017 through a senior of the department
+   * `walk: environment, stop 9`: the quadrangle is a planted roof; soil and plants slow the rain
+252. <a id="s252"></a>**S252** About Environmental Sciences. Emory University, Department of Environmental Sciences. <https://envs.emory.edu/about/index.html>. Accessed 29 December 2026.
+   * `walk: environment, stop 1`: the department on the fifth floor, the top one
+253. <a id="s253"></a>**S253** Benefits of Trees and Vegetation (May 2026). U.S. Environmental Protection Agency. <https://www.epa.gov/heatislands/benefits-trees-and-vegetation>. Accessed 29 December 2026.
+   * `walk: environment, stop 2`: shade; leaves give off water, and its evaporation takes heat out of the air
+254. <a id="s254"></a>**S254** Emory Profile: Building community, the green way (April 2000). Emory Report. <https://news.emory.edu/emory-report-archive/erarchive/2000/April/erapril.10/4_10_00profile.html>. Accessed 29 December 2026.
+   * `walk: environment, stop 3`: February 2000, more than 80 volunteers, ten truckloads of ivy
+255. <a id="s255"></a>**S255** Greenspace at Emory: Finding the Balance, by Orli Hendler (April 2017). Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/wp-content/uploads/2018/12/HistGreenspaceHendler5-18-17.pdf>. Accessed 29 December 2026.
+   * `walk: environment, stop 3`: ivy takes light and nutrients from other plants; the wildflowers came back
+256. <a id="s256"></a>**S256** Earth Day Forest Restoration (April 2024). Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/event/earth-day-forest-restoration>. Accessed 29 December 2026.
+   * `walk: environment, stop 3`: volunteers called to Baker Woodland to remove invasive plants
+257. <a id="s257"></a>**S257** Energy. Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/initiatives/energy/>. Accessed 29 December 2026.
+   * `walk: environment, stop 4`: solar panels on the Fishburne deck since June 2021; electricity for 337 homes in 2023
+   * `walk: environment, stop 8`: wells under McDonough Field heat and cool the Student Center
+258. <a id="s258"></a>**S258** Goizueta renovation earns Emory’s first LEED gold rating (March 2005). Emory Report. <https://news.emory.edu/emory-report-archive/erarchive/2005/March/March%2021/goizueta.htm>. Accessed 29 December 2026.
+   * `walk: environment, stop 5`: mechanical systems renovated; first building on a university campus with LEED Gold for existing buildings
+259. <a id="s259"></a>**S259** Woodruff Circle realignment project to improve access, safety and aesthetics (May 2012). Emory News Center. <https://news.emory.edu/stories/2012/05/er_woodruff_circle_realignment/campus.html>. Accessed 29 December 2026.
+   * `walk: environment, stop 6`: the plan: trees, and a rain garden that holds storm water and lets it sink into the ground
+260. <a id="s260"></a>**S260** New places and spaces transform campus landscape (January 2013). Emory News Center. <https://news.emory.edu/stories/2013/01/new-places-and-spaces-transform-campus-landscape>. Accessed 29 December 2026.
+   * `walk: environment, stop 6`: the circle as finished, with new trees and shrubs
+261. <a id="s261"></a>**S261** Stormwater Management and Water Conservation at Emory University, by Kelly Endres (April 2017). Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/wp-content/uploads/2018/12/HistWaterEndres5-19-17.pdf>. Accessed 29 December 2026.
+   * `walk: environment, stop 6`: the planted hollow for rain water in the middle of the circle
+   * `walk: environment, stop 9`: planted roof at the quadrangle of the first-year halls
+262. <a id="s262"></a>**S262** Interactive Map. Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/impact/interactive-map/>. Accessed 29 December 2026.
+   * `walk: environment, stop 6`: the hollow for rain water in Woodruff Circle
+   * `walk: environment, stop 9`: the quadrangle is a planted roof over the parking deck below
+263. <a id="s263"></a>**S263** Four Emory streams nameless no more (May 2004). Emory Report. <https://news.emory.edu/emory-report-archive/erarchive/2004/May/er%20may%2010/5_10_04streams.html>. Accessed 29 December 2026.
+   * `walk: environment, stop 6`: storm water runs off the campus into its creeks and wears them down
+264. <a id="s264"></a>**S264** Urbanization - Hydrology (January 2026). U.S. Environmental Protection Agency. <https://www.epa.gov/caddis/urbanization-hydrology>. Accessed 29 December 2026.
+   * `walk: environment, stop 6`: drains carry storm water fast to the streams
+265. <a id="s265"></a>**S265** Waste. Emory Office of Sustainability Initiatives. <https://sustainability.emory.edu/initiatives/waste/>. Accessed 29 December 2026.
+   * `walk: environment, stop 7`: no containers for landfill waste outdoors, only for compost and recycling
+266. <a id="s266"></a>**S266** Cox Hall sustainability audit reveals need for education on composting v. recycling (June 2014). Emory News Center. <https://news.emory.edu/stories/2014/06/er_cox_hall_waste_audit/campus.html>. Accessed 29 December 2026.
+   * `walk: environment, stop 7`: the trial outside Cox Hall in January 2014; some of the compost back in the planting beds after 90 days
+267. <a id="s267"></a>**S267** Geothermal Heat Pumps (July 2026). U.S. Department of Energy. <https://www.energy.gov/eere/geothermal/geothermal-heat-pumps>. Accessed 29 December 2026.
+   * `walk: environment, stop 8`: heat put into the ground in summer and taken out in winter; steady temperature from about 30 feet down
+268. <a id="s268"></a>**S268** Using Green Roofs to Reduce Heat Islands (September 2026). U.S. Environmental Protection Agency. <https://www.epa.gov/heatislands/using-green-roofs-reduce-heat-islands>. Accessed 29 December 2026.
+   * `walk: environment, stop 9`: planted roofs hold back rain and stay far cooler than ordinary roofs
+269. <a id="s269"></a>**S269** Smarter Water: Emory’s WaterHub (Emory Magazine, April 2020). Emory News Center. <https://news.emory.edu/features/2020/04/smarter-water-emorys-waterhub>. Accessed 29 December 2026.
+   * `walk: environment, stop 11`: microbes on the roots of the plants digest the waste

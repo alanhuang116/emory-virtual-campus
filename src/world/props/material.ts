@@ -6,7 +6,7 @@ import type { PropLibrary } from './library.ts';
 /** Bits of the material table (tools/props/materials.py). */
 export const FLAG = { TINT: 1, ATLAS: 2, NIGHT: 4, FLEX: 8, GLASS: 16, MESH: 32, COAT: 64, DUST: 128, LAMP: 256, LINES: 512, CLOTH: 1024, CUT: 2048, LIVERY: 4096, INSIDE: 8192, BEAM: 16384, CHALK: 32768 };
 /** Bits 24–31 of an instance's colour word. */
-export const INST = { TILT: 1, VANE: 2, LIGHTS: 4, BRAKE: 8, GROUP: 16, METALLIC: 32, LEFT: 64, RIGHT: 128 };
+export const INST = { TILT: 1, VANE: 2, LIGHTS: 4, BRAKE: 8, GROUP: 16, METALLIC: 32, LEFT: 64, RIGHT: 128, /** Something in somebody's hands: neither snow nor rain lies on it. (Both sides at once, which no vehicle signals.) */ HELD: 192 };
 /** How far the road rises above the plane of the vehicle 12.5 m and 25 m ahead of its bumper (m), as bits 8–23 to add to those of a mover: the light of its lamps lies on the road. */
 export function roadBits(near: number, far: number): number { return ((Math.max(-127, Math.min(127, Math.round(near / 0.02))) & 255) << 8) | ((Math.max(-127, Math.min(127, Math.round(far / 0.04))) & 255) << 16); }
 
@@ -100,12 +100,12 @@ const VERT_NORMAL = /* glsl */ `
 const VERT_POS = /* glsl */ `
 	vec3 transformed = prP; vPrA = prA; vPrB = vec4( prB.xyz, prAo ); vPrC = prC; vPrU = vec4( prUv, prUv.x, 1.0 - prUv.y ); vPrL = vec4( prL, float( prF ) ); vPrB2 = 0.0; // KTX2 rows start at the top
 	#ifdef PROP_CLEAR
-		if ( ( aPiece.y & 0x80000000u ) != 0u ) vPrB2 = 1.0; // whoever drives has wiped the panes
+		if ( ( aPiece.y & 0x80000000u ) != 0u || ( prI & 192u ) == 192u ) vPrB2 = 1.0; // whoever drives has wiped the panes, and nothing lies on what one holds
 		if ( ( prF & 16384u ) != 0u && ( ( prI & 4u ) == 0u || uEmNight < 0.04 ) ) transformed = vec3( 0.0, - 9e3, 0.0 ); // lamps are off: a quad without area
 	#else
 		if ( ( prF & 257u ) == 257u ) vPrC.rgb *= prTint; // a lamp whose strength the game sets
 		if ( ( prF & 1u ) != 0u ) { vPrA.rgb *= prTint; vPrB2 = ( prI & 32u ) != 0u ? 0.55 : 0.0; }
-		if ( prM == PROP_CABIN || prM == PROP_CABINTAN || prM == PROP_CABINSKIN ) vPrB2 = - 1.0; // behind closed windows
+		if ( prM == PROP_CABIN || prM == PROP_CABINTAN || prM == PROP_CABINSKIN || ( prI & 192u ) == 192u ) vPrB2 = - 1.0; // behind closed windows, or held by somebody
 		float night = uEmNight, lamps = ( prI & 4u ) != 0u ? 1.0 : 0.0, brake = ( prI & 8u ) != 0u ? 1.0 : 0.25 * lamps, on = ( prF & 258u ) != 0u ? 1.0 : 0.0; // letters and screens as the table says, all else dark
 		if ( prM == PROP_TAIL || prM == PROP_TAILBAR ) on = brake * ( 1.0 - 0.72 * night ); else if ( prM == PROP_HEAD ) on = lamps * ( 0.35 + 0.65 * night );
 		#ifndef PROP_SKIN

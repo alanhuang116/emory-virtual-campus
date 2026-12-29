@@ -11,7 +11,7 @@ const SHOTS = {
   'glenn-memorial': [-47.5, 224.5, 1.7, 104.0, 13, 58, 15.8, 'partly', 'autumn'],
   'rain': [-26, 30, 1.7, 205, 3, 52, 14, 'rain', 'autumn'],
   'snow': [0, -20, 1.7, 250, 4, 52, 14, 'snow', 'winter'],
-  'night': [-38, -8, 1.7, 40, 4, 52, 21.6, 'clear', 'summer'],
+  'night': [215, 120, 1.7, 30, 4, 52, 21.5, 'clear', 'autumn'],
   'aerial': [-260, 260, 120, 40, -20, 46, 16.4, 'partly', 'autumn'],
 };
 const SHARE = 'quad-spring', want = process.argv[2] ? process.argv[2].split(',') : [...Object.keys(SHOTS), 'share'], root = process.cwd(), out = resolve(root, 'docs/images'); mkdirSync(out, { recursive: true });

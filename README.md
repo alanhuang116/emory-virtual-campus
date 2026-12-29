@@ -26,8 +26,9 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 * Take a bicycle from any rack, or ride the campus shuttle: 13 stops on two lines along the real streets.
 * Talk with students, professors and staff, wave to them, and ask for the way.
 * Throw a frisbee with students on the Quad, or get a ball passed by those who kick one about.
+* Play: guess where on campus you have been set down, throw darts against a student, blow soap bubbles into the real wind. Or sit down, let a drone go from your palm, and fly.
 * Come across what goes on out of doors: football, yoga in the morning, a class on the grass, dancers who rehearse, student groups at their tables.
-* Read what 55 buildings and places are and what is behind the entrances of 32 of them, with links to the sources. Look closely at 14 works of outdoor art.
+* Read what 55 buildings and places are and what is behind the entrances of 32 of them, with links to the sources, or let a guide read it to you. Look closely at 14 works of outdoor art.
 * Find your way with the map, the small map and the compass; dots on the ground lead to the door you choose. Four suggested walks, none of them compulsory.
 * Change the time of day, the season and the weather: sun, clouds, rain, thunderstorm, fog, snow. Or let the campus follow the real weather of Atlanta (Settings).
 * Take photographs with a free camera.
@@ -47,7 +48,8 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 | <kbd>N</kbd> (hold) | names of what you see |
 | <kbd>T</kbd> | time and weather |
 | <kbd>P</kbd> | photo mode |
-| <kbd>G</kbd> | end what you are doing: the route, the bicycle, the frisbee |
+| <kbd>F</kbd> | sit down and let the drone fly |
+| <kbd>G</kbd> | end what you are doing: the route, the bicycle, the frisbee, a game |
 | <kbd>H</kbd> | help |
 | <kbd>Esc</kbd> | menu |
 

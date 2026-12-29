@@ -25,6 +25,13 @@ jobs:
           gh release download year --pattern a-year-in-one-day-1080p.mp4 --dir dist/year
           gh release download year --pattern a-year-in-one-day-2k-web.tar --output - | tar -x -C dist/year/2k
         env: { GH_TOKEN: '${{ github.token }}' }
+      # The recorded voices, some seven thousand short files, lie in the release “voice” (docs/credits/voices.md). Without them the campus is as it is, only silent where somebody speaks.
+      - run: |
+          gh release download voice --pattern voice.tar --pattern voice.sha256 --dir voice-packed
+          (cd voice-packed && grep ' voice.tar$' voice.sha256 | sha256sum -c -)
+          tar -xf voice-packed/voice.tar -C dist
+          test -s dist/voice/index.en.bin
+        env: { GH_TOKEN: '${{ github.token }}' }
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: { path: dist }

@@ -1,0 +1,190 @@
+{
+  "about": "What the voice reads where that is not what stands on the screen. `words` holds for a word wherever it stands, `lines` for one whole line, `voices` for one whole line of one voice: whoever overdoes a greeting gets a full stop instead of the exclamation mark. Figures need no entry: lines.mjs writes them out. A Chinese character that is read in two ways and was read in the wrong one is replaced by another that has only the right sound, and an English word of that kind is spelt as it sounds (reed, liv). After a change run lines.mjs and record.py again; only the lines that read differently are spoken anew.",
+  "en": {
+    "words": {
+      "911": "nine one one",
+      "AMUC": "A-muck",
+      "PAIS": "P-A-I-S",
+      "HSRB I and II": "H-S-R-B One and Two",
+      "HOK": "H-O-K",
+      "LEED": "Leed",
+      "WoodPEC": "Wood-peck",
+      "MARTA": "Marta",
+      "NCAA Division III": "N-C-double-A Division Three",
+      "CSX": "C-S-X",
+      "fMRI": "F-M-R-I",
+      "Oxford Road NE": "Oxford Road Northeast",
+      "H2O Innovation": "H-two-O Innovation",
+      "Duda|Paine": "Duda Paine",
+      "emory.tripshot.com": "emory dot tripshot dot com",
+      "Jr.": "Junior",
+      "Goizueta": "Goy-swetta",
+      "Boisfeuillet": "Bofuhlay",
+      "Egleston": "Eggleston",
+      "February 2000 more": "February 2000, more",
+      "Students read here": "Students reed here",
+      "Mostly I read other": "Mostly I reed other",
+      "I read every paper": "I reed every paper",
+      "undergraduates live on campus": "undergraduates liv on campus",
+      "(visitors)": "(for visitors)"
+    },
+    "lines": {},
+    "voices": {
+      "f1": {
+        "Hey!": "Hey."
+      },
+      "f2": {
+        "Hello!": "Hello."
+      },
+      "m1": {
+        "Hello!": "Hello.",
+        "Hey!": "Hey.",
+        "Oh, hi!": "Oh, hi.",
+        "Oh, hi! Sorry, I was miles away. What was that?": "Oh, hi. Sorry, I was miles away. What was that?",
+        "There you go. You can’t miss it.": "There you go, you can’t miss it.",
+        "Candler Library?": "Candler Library.",
+        "Convocation Hall?": "Convocation Hall."
+      },
+      "m2": {
+        "Candler Library?": "Candler Library.",
+        "Hey!": "Hey."
+      },
+      "p1": {
+        "Hey!": "Hey.",
+        "Hello! I eat lunch outside whenever I can. My inbox will wait. It always does.": "Hello! I eat lunch outside whenever I can. My inbox will wait. It always duz.",
+        "Eagle Row?": "Eagle Row."
+      },
+      "p2": {
+        "Hello!": "Hello.",
+        "Hey!": "Hey.",
+        "Oh, hi!": "Oh, hi.",
+        "Sure. Where do you want to go?": "Sure, where do you want to go?"
+      }
+    }
+  },
+  "zh": {
+    "words": {
+      "911": "九幺幺",
+      "AMUC": "A-muck",
+      "PAIS": "P-A-I-S",
+      "LEED": "Leed",
+      "WoodPEC": "Wood-peck",
+      "MARTA": "Marta",
+      "H2O Innovation": "H-two-O Innovation",
+      "emory.tripshot.com": "emory 点 tripshot 点 com",
+      "201 Dowman Drive": "Dowman Drive 二零一号",
+      "1390 Oxford Road NE": "Oxford Road Northeast 一三九零号",
+      "29 Eagle Row": " Eagle Row 二十九号",
+      "（EmoryCard）": "",
+      "（fMRI）": "",
+      "（chancellor）": "",
+      "（Kendrick Lamar）": "",
+      "（Goodrich C. White）": "",
+      "（Decatur）": "",
+      "（Fishburne Lane）": "",
+      "（Fishburne Drive）": "",
+      "（Dobbs Common Table）": "",
+      "（Source Route）": "",
+      "（The Stores）": "",
+      "（访客）": "，访客停车",
+      "–": "·",
+      "降B调": "降B掉",
+      "我们系的话": "我们戏的话",
+      "花蔫了": "花拈了",
+      "展览见长": "展览见常",
+      "要琢磨好": "要昨磨好",
+      "换行头": "换形头",
+      "斜斜地": "斜斜的",
+      "还书晚": "环书晚",
+      "去勒尔沃特入口": "去乐尔沃特入口",
+      "塞缪尔": "赛谬尔",
+      "包扎": "包匝",
+      "模板": "母板",
+      "客客气气地": "客客气气的",
+      "委婉地": "委婉的",
+      "仙人掌都养": "仙人掌兜养",
+      "事先都不": "事先兜不",
+      "每回都在": "每回兜在",
+      "白天黑夜都不": "白天黑夜兜不",
+      "蛋糕都谈": "蛋糕兜谈",
+      "形状都不": "形状兜不",
+      "买的都不": "买的兜不",
+      "节奏都不": "节奏兜不",
+      "大部分都听": "大部分兜听",
+      "个个都是": "个个兜是",
+      "事迹都能": "事迹兜能",
+      "什么都不干": "什么兜不赣",
+      "河段都埋": "河段兜埋",
+      "每盏灯都能": "每盏灯兜能",
+      "长椅都做": "长椅兜做",
+      "特写都没": "特写兜没",
+      "大多数人都懂": "大多数人兜懂",
+      "供暖": "公暖",
+      "请尽早": "请紧早",
+      "哪扇门": "哪善门",
+      "广场相望": "广场湘望",
+      "挑中了": "挑仲了",
+      "打算干正事": "打算赣正事",
+      "夸我干得": "夸我赣得",
+      "太阳干活": "太阳赣活",
+      "儿背下来": "儿备下来",
+      "必须教授": "必须交授",
+      "椅背上长": "椅备上长",
+      "后来假没了": "后来价没了",
+      "两只前爪": "两支前爪",
+      "有只鸟": "有支鸟",
+      "相比之下": "湘比之下",
+      "老是为问题": "老是位问题",
+      "补种": "补众",
+      "星期量血压": "星期粮血压",
+      "水分散发": "水份散发",
+      "灰相间": "灰湘见",
+      "成为": "成围",
+      "定名为": "定名围",
+      "改为现名": "改围现名",
+      "是为护理": "是位护理",
+      "就是为了记住": "就是位了记住",
+      "就为了踩着": "就位了踩着",
+      "是为了奶酪": "是位了奶酪",
+      "攀岩墙，供": "攀岩墙，公",
+      "的干劲": "的赣近",
+      "热闹劲": "热闹近",
+      "污水处理厂": "污水储理厂",
+      "尽管": "仅管",
+      "正数数呢": "正属树呢",
+      "有种衣服": "有肿衣服",
+      "好的那种长": "好的那肿长",
+      "另一种气派": "另一肿气派",
+      "这种排场": "这肿排场",
+      "我背了两": "我备了两",
+      "那部分轻巧": "那部份轻巧",
+      "教会成立于": "轿会成立于",
+      "自然熟得": "自然孰得",
+      "探视要先": "探视耀先"
+    },
+    "lines": {
+      "嘿！": "嘿。"
+    },
+    "voices": {
+      "f2": {
+        "再见！": "再见。",
+        "集会堂？": "集会堂。",
+        "《耳语椅》？": "耳语椅？",
+        "去《耳语椅》？": "去耳语椅？",
+        "拜拜！": "拜拜。"
+      },
+      "m2": {
+        "去鲍登楼？": "去鲍登楼。"
+      },
+      "p1": {
+        "嗨！我堆了个雪人，跟咖啡杯一样高，我特别骄傲。": "嗨，我堆了个雪人，跟咖啡杯一样高，我特别骄傲。"
+      },
+      "p2": {
+        "《耳语椅》？": "耳语椅？",
+        "去《耳语椅》？": "去耳语椅？",
+        "好啊，你想去哪儿？": "好啊。你想去哪儿？",
+        "啊，你好！不好意思，刚才走神了，你说什么？": "啊，你好。不好意思，刚才走神了，你说什么？"
+      }
+    }
+  }
+}

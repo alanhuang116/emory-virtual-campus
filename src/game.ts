@@ -25,6 +25,7 @@ import type { PrintDeps } from './world/prints.ts';
 import type { Visitor } from './world/props/crossings.ts';
 import type { PropField } from './world/props/field.ts';
 import type { OnFoot, Traffic } from './world/props/traffic.ts';
+import { voices } from './audio/voices.ts';
 import { getLang } from './ui/i18n.ts';
 import type { UISystem } from './ui/ui.ts';
 
@@ -63,7 +64,7 @@ export class Game {
   audio: Audio | null = null;
   async loadAudio(volume: Record<AudioBus, number>): Promise<void> {
     const load = AUDIO['./audio/audio.ts']; if (!load) return;
-    try { const a = new (await part(load)).AudioSystem(); await a.init(this.engine.ctx); for (const b of Object.keys(volume) as AudioBus[]) a.setVolume(b, volume[b]); this.listen(a); this.engine.add(a); this.audio = a; } catch (e) { console.warn('audio', e); }
+    try { const a = new (await part(load)).AudioSystem(); await a.init(this.engine.ctx); for (const b of Object.keys(volume) as AudioBus[]) a.setVolume(b, volume[b]); this.listen(a); this.engine.add(a); this.audio = a; voices.attach(a); } catch (e) { console.warn('audio', e); }
   }
   /** What passes and who stands near is heard as it is, not as it might be. */
   private listen(a: Audio): void {
@@ -107,7 +108,7 @@ export class Game {
         guide: ui.guide, atlas: ui.atlas, carto: ui.carto, places: ui.content.places, lang: getLang, activities, calm: () => ui.reduced,
         route: (x0, z0, x1, z1) => ui.graph?.route(x0, z0, x1, z1, ui.settings.stepFree) ?? null,
       });
-      this.played = play; interact.onTalk = (id) => play.talkTo(id); this.engine.add(play); this.engine.onFrame(() => this.audio?.talking(!!play.talk())); return play;
+      this.played = play; interact.onTalk = (id) => play.talkTo(id); this.engine.add(play); this.engine.onFrame(() => this.audio?.talking(!!play.talk() || !!voices.telling)); return play;
     } catch (e) { console.error('gameplay', e); this.engine.add(interact); return undefined; }
   }
 
