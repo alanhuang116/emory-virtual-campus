@@ -36,7 +36,7 @@ const need = (): Game => { if (!game) throw new Error('the campus is still loadi
 const host: UIHost = {
   avatars: () => need().avatars(), setAvatar: (id) => void game?.setAvatar(id), teleport: (x, z, h, y) => { if (stands) game!.campus.player.teleport(x, z, h, y); else away = [x, z, h, y]; },
   fly: (x, z, h, y, look, roof) => (stands ? game!.fly(x, z, h, y, look, roof) : null), land: (w) => (stands ? game?.lander?.find(w) : undefined), get bounds() { return game?.campus.player.bounds; },
-  sky: { setTime: (h) => game?.sky?.setTime(h), setSeason: (s) => game?.sky?.setSeason(s), setWeather: (w, s) => game?.sky?.setWeather(w, s), get timeScale() { return game?.sky?.timeScale ?? 1; }, set timeScale(v) { if (game?.sky) game.sky.timeScale = v; } },
+  sky: { setTime: (h) => game?.sky?.setTime(h), setSeason: (s) => game?.sky?.setSeason(s), setDay: (d) => game?.sky?.setDay(d), setWeather: (w, s, air) => game?.sky?.setWeather(w, s, air), get timeScale() { return game?.sky?.timeScale ?? 1; }, set timeScale(v) { if (game?.sky) game.sky.timeScale = v; } },
   quality: { get tier() { return game?.engine.tier ?? guessTier(device.speed?.name ?? ''); }, set: (t) => { asked.tier = t; if (steady) { given = t; void game!.engine.setTier(t); } } },
   capture: () => need().engine.capture(), interactable: () => game?.interactable() ?? null, setPaused: (on) => { if (game) game.engine.paused = on; },
   controls: {
@@ -137,14 +137,14 @@ async function pictures(reason: Reason): Promise<void> {
 }
 
 async function run(): Promise<void> {
-  await served; const asks = asksForPictures(); if (asks) { await pictures(asks).catch((e: unknown) => { console.error(e); ui.fail('network'); }); return; } const world = part(() => import('./game.ts')); world.catch(() => undefined); // the picture comes first, then three.js and the world
+  await served; const asks = asksForPictures(); if (asks) { await pictures(asks).catch((e: unknown) => { console.error(e); ui.fail('network'); }); return; } if (ui.settings.live) ui.live.start(); const world = part(() => import('./game.ts')); world.catch(() => undefined); // the picture comes first, then three.js and the world
   // While that is on its way: how fast is this device? The answer chooses the quality, and the make of one that the visitor has chosen himself. (Tools name one in the address, and get it as it is, or with &light as weaker devices do.)
   if (q.has('light')) device.light = q.get('light') !== '0'; let no: Reason | null = null; if (asked.tier === 'auto' || !q.has('quality')) { device.speed = await speed(); if (!device.speed) no = 'webgl'; else if (spare() && (fitTier(device.speed).weak || Date.now() - read('slow', 0) < 7 * 864e5 /* it has been tried here */)) no = 'weak'; } else if (!view?.modern && !webgl2()) no = 'webgl'; if (typeof WebAssembly !== 'object') no = 'webgl'; // the pictures on walls and lawns are unpacked by such a program
   if (no) { await pictures(no).catch((e: unknown) => { console.error(e); ui.fail('webgl'); }); return; }
   try {
     const { Game } = await world;
     const g = await Game.start(app, (given = asked.tier), { progress: (done, total) => ui.setProgress(done, total), skip: new Set((q.get('skip') ?? '').split(',')), at: here }); game = g; if (g.engine.eased) ease(); await suit(g); if (q.has('test')) Object.assign(window, { __engine: g.engine }); if (!here) g.begin(); const usual = here && await g.light(here);
-    performance.mark('campus: before interface'); await ui.init(g.engine.ctx); performance.mark('campus: interface'); host.play = await g.play(ui); performance.mark('campus: gameplay'); g.engine.add(ui); g.say = (who, line) => ui.say(who, line); const { input, player } = g.campus;
+    performance.mark('campus: before interface'); await ui.init(g.engine.ctx); performance.mark('campus: interface'); const today = await ui.live.first(2500); if (today) { const l = { hour: today.hour, day: today.day, timeScale: 1, weather: today.weather ?? g.engine.ctx.env.weather, air: today.air }; await g.light(l); if (usual) Object.assign(usual, l); } host.play = await g.play(ui); performance.mark('campus: gameplay'); g.engine.add(ui); g.say = (who, line) => ui.say(who, line); const { input, player } = g.campus;
     input.onAction((a) => ui.action(a)); input.onLockLost(() => ui.lockLost()); input.sensitivity = asked.sensitivity; input.invertY = asked.invertY; player.baseFov = asked.fov; g.engine.onFrame(() => { player.calm = ui.reduced; });
     while (!(await g.warm(spare(), () => given !== asked.tier)) || given !== asked.tier) await suit(g); if (lost) return; if (g.engine.hopeless && spare()) throw new Error(SLOW); void g.loadAudio(asked.volume); await takeOver(g, usual); performance.mark('campus: ready'); watch(g); if (!q.has('test') || q.get('view') === 'auto') setTimeout(() => void bridge(g).catch(() => undefined), 4e3); if (!q.has('test') || q.has('keep')) setTimeout(() => void keepOffline(), 15e3); if (q.has('test')) Object.assign(window, { __game: g, __ui: ui, __speed: device.speed, __ready: true });
   } catch (e) {

@@ -95,7 +95,7 @@ export async function startViews(o: Start): Promise<Tour> {
   // ---- what the interface asks for ----
   const face = (x: number, z: number, from: { x: number; z: number }): number => Math.atan2(x - from.x, from.z - z);
   Object.assign(host, {
-    avatars: () => [], setAvatar: () => undefined, interactable: () => null, setPaused: () => undefined, capture: () => Promise.reject(new Error('there is no camera')), sky: { setTime() {}, setSeason() {}, setWeather() {}, timeScale: 1 }, photo: { enter() {}, exit() {}, fov: 50 }, controls: { sensitivity: 1, invertY: false, fov: 62, touchMove() {}, touchLook() {}, jump() {}, device: 'mouse' },
+    avatars: () => [], setAvatar: () => undefined, interactable: () => null, setPaused: () => undefined, capture: () => Promise.reject(new Error('there is no camera')), sky: { setTime() {}, setSeason() {}, setDay() {}, setWeather() {}, timeScale: 1 }, photo: { enter() {}, exit() {}, fov: 50 }, controls: { sensitivity: 1, invertY: false, fov: 62, touchMove() {}, touchLook() {}, jump() {}, device: 'mouse' },
     quality: { tier: 'low', set: (t) => again?.(t) },
     /** To the picture that lies nearest; from there he looks at what he would have seen from the spot itself. */
     teleport(x, z, heading) { const to = tour.nearest(x, z), a = ((heading ?? 0) * Math.PI) / 180, off = Math.hypot(to.x - x, to.z - z); void tour.jump(to, heading === undefined ? undefined : off < 3 ? a : face(x + Math.sin(a) * 18, z - Math.cos(a) * 18, to)).then(() => { events.emit('player:teleport', { x: to.x, z: to.z, heading }); }); },

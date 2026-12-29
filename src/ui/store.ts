@@ -19,7 +19,7 @@ export function write(key: string, value: unknown): void {
 export interface Settings {
   lang: Lang; quality: QualityTier | 'auto'; fov: number; sensitivity: number; invertY: boolean;
   volume: Record<AudioBus | 'music', number>; /** The quick switch in the menu; the slider keeps its place. */ music: boolean; motion: 'auto' | 'reduced' | 'full'; text: number; /** auto: feet for English readers in the United States, metres for everybody else. */ units: 'auto' | 'm' | 'ft'; /** On-screen help. */ hud: 'full' | 'quiet' | 'off'; names: 'hold' | 'always';
-  avatar: string | null; stepFree: boolean;
+  avatar: string | null; stepFree: boolean; /** The campus keeps the hour, the day and the weather of Atlanta (live.ts). */ live: boolean;
 }
 const first = (): string => (typeof navigator === 'undefined' ? 'en' : navigator.languages?.[0] ?? navigator.language ?? 'en').toLowerCase();
 export const unitsOf = (s: Settings): 'm' | 'ft' => (s.units !== 'auto' ? s.units : s.lang === 'en' && first() === 'en-us' ? 'ft' : 'm');
@@ -28,7 +28,7 @@ function defaults(): Settings {
   return {
     lang: zh ? 'zh' : 'en', quality: 'auto', fov: 62, sensitivity: 1, invertY: false,
     volume: { master: 0.8, music: 0.5, nature: 0.8, people: 0.7, steps: 0.7, ui: 0.6 }, music: true, motion: 'auto', text: 1,
-    units: 'auto', hud: 'full', names: 'hold', avatar: null, stepFree: false,
+    units: 'auto', hud: 'full', names: 'hold', avatar: null, stepFree: false, live: false,
   };
 }
 export function loadSettings(): Settings {

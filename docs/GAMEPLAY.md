@@ -83,6 +83,9 @@ A click, a tap or `Enter` on any spot sets a pin and asks **Teleport here?**, wi
 * **Doors of landmarks**: what is inside, link to the official page with opening hours. We do not pretend to enter.
 * **Notice boards and map kiosks**: general information that stays true, and a link to the official events calendar. Never invented events.
 * **Blue-light phones**: what they are for. No alarm is raised.
+* **The real weather of Atlanta** (Settings, or *Now in Atlanta* on the time-and-weather panel; off by default, so that a first visit begins on a fine autumn morning). Hour, day of the year, moon and weather are those of this moment
+  (`src/ui/live.ts`). The nearest airport (DeKalb-Peachtree, ten kilometres north; two others if it says nothing) reports clouds, rain, snow, fog, thunder, wind and temperature; the page asks the US National Weather Service every ten minutes, and only while this
+  is switched on. Rain falls as hard as reported, flags and trees follow the true wind, people dress for the true temperature, and the line under the round map shows it. Whoever then chooses an hour, a season or a weather by hand lets go of it.
 * **Camera** (`P`): free camera, formats, time and weather at hand; the caption names what is in the picture.
 
 ## 4. Activities, all of them only when the visitor starts them

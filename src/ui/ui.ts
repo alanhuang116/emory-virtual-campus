@@ -27,6 +27,7 @@ import { Hud, sky } from './hud.ts';
 import { clock, getLang, heading, pick, setLang, setUnits, t, type Lang } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
 import type { LandRing } from './landring.ts';
+import { Live } from './live.ts';
 import { keyboard, recap } from './keycaps.ts';
 import { MapView } from './mapview.ts';
 import { Menu, type MenuItem, musicRow } from './menu.ts';
@@ -84,7 +85,7 @@ export class UISystem implements GameSystem, App {
   inPictures(why: Text, living: (() => void) | null, tip: Text): void { this.pictures = this.silent = true; this.living = !!living; this.tip = tip; this.el.classList.add('pictures'); this.start.pictures(why, living); }
 
   constructor(readonly host: UIHost, private opts: UIOptions = {}) {
-    setLang(this.settings.lang); setUnits(unitsOf(this.settings)); this.lang = langSwitch((l) => this.setLanguage(l));
+    this.live = new Live(host.sky, () => this.ctx?.env ?? null); setLang(this.settings.lang); setUnits(unitsOf(this.settings)); this.lang = langSwitch((l) => this.setLanguage(l));
     this.start = new StartPage({ start: () => this.begin(), home: () => this.act('pause'), avatar: (id) => { this.host.setAvatar(id); this.save((s) => { s.avatar = id; }); }, credits: () => this.openPage('credits'), settings: () => this.openPage('settings'), tick: () => this.sound('tick') }, this.touch);
     this.expected = read('bytes', 0) || expect(this.settings.quality); this.start.progress(0, this.expected);
     this.nav = new PadNav({ root: () => ({ start: this.start.el, finest: this.finest?.el, menu: this.menu?.el, book: this.book?.el, sheet: this.sheet, sky: this.sky?.el })[this.screen as 'start'] ?? null, back: () => { if (this.screen !== 'start') this.act('pause'); }, tab: (d) => this.book?.turn(d) });
@@ -125,7 +126,7 @@ export class UISystem implements GameSystem, App {
   async init(ctx: GameContext): Promise<void> {
     this.ctx = ctx; this.start.almost(); this.know(await this.content0); const [atlas, nav, names] = await this.files; this.atlas = atlas; this.graph = nav && new WalkGraph(nav); this.where = names && new Where(names, atlas); this.carto = new Cartographer(atlas, { small: at('ui/relief-small.webp'), half: at('ui/relief-half.webp'), full: at('ui/relief.webp') }, () => this.lean); if (this.graph) { this.graph.tail = (a, b, c, d) => this.doors.tail(a, b, c, d); this.guide.bind(ctx, this.graph); }
     const play = () => this.host.play, mini = (this.mini = new MiniMap(atlas, this.carto, this.guide, play)); mini.season = ctx.env.season;
-    const hud = (this.hud = new Hud({ ctx, atlas, content: this.content, mini, guide: this.guide, where: this.where, play, sound: (s) => this.sound(s), open: (id) => this.openPlace(id), reduced: () => this.reduced, taught: () => write('taught', true), learnt: () => write('lesson', true), frame: (a, b) => this.host.controls.frame?.(a, b), device: () => this.host.controls.device, hands: { eyes: this.host.controls, use: () => this.act('use'), hold: (on) => this.host.controls.touchUse?.(on), leave: () => { if (!this.host.play?.quit()) this.act('use'); }, end: () => this.stop(true), map: () => this.act('map') } })); hud.el.inert = true; this.el.prepend(hud.el); this.hands(this.thumbs);
+    const hud = (this.hud = new Hud({ ctx, atlas, content: this.content, mini, guide: this.guide, where: this.where, play, sound: (s) => this.sound(s), open: (id) => this.openPlace(id), reduced: () => this.reduced, taught: () => write('taught', true), learnt: () => write('lesson', true), frame: (a, b) => this.host.controls.frame?.(a, b), device: () => this.host.controls.device, hands: { eyes: this.host.controls, use: () => this.act('use'), hold: (on) => this.host.controls.touchUse?.(on), leave: () => { if (!this.host.play?.quit()) this.act('use'); }, end: () => this.stop(true), map: () => this.act('map') }, degrees: () => this.live.degrees(unitsOf(this.settings) === 'ft') })); hud.el.inert = true; this.el.prepend(hud.el); this.hands(this.thumbs);
     this.guide.onArrive = (to) => this.arrived(to.id, to.name); this.guide.onChange = () => { const g = this.guide.target, k = this.walk; if (!g) this.host.autopilot?.(null); else if (k && k.w.stops[k.at]?.placeId !== g.id) this.leaveWalk(); /* somebody asked for another way */ };
     const on = ctx.events; on.on('poi:open', (e) => this.openPlace(e.id)); on.on('npc:talk', (e) => { if (!this.host.play?.talk()) this.say('', e.line); }); on.on('env:changed', (e) => this.season(e.season)); on.on('quality:busy', (e) => this.adjusting(e.on)); on.on('quality:strained', (e) => this.strained(e.tier)); on.on('player:teleport', () => { this.near = this.front = null; this.seen.x = 1e9; this.slower = 0.6; this.hud?.setArrival(null); }); on.on('player:land', () => { if (this.dive?.metres != null) this.touchdown(); });
     await Promise.race([this.fonts(), new Promise((ok) => setTimeout(ok, 2500))]); hud.resize(); hud.language(); hud.rehearse(); if (this.book?.current === 'map') this.book.open('map'); void this.people(); void this.shades();
@@ -155,7 +156,7 @@ export class UISystem implements GameSystem, App {
   }
   /** The living campus is behind the page. Whoever is in its picture already goes on walking there without a word. */
   ready(): void {
-    if (this.asked > 1e6) write('bytes', this.asked); const inside = this.screen === 'play'; if (inside) this.screen = 'start'; this.built = true; if (this.book) this.host.setPaused(true); this.start.open(); if (this.pad) this.pad.gestures = !!this.host.play; this.ctx?.events.emit('ui:mode', { mode: MODE[this.screen] }); if (inside) this.begin(); this.later();
+    this.live.stand(); if (this.asked > 1e6) write('bytes', this.asked); const inside = this.screen === 'play'; if (inside) this.screen = 'start'; this.built = true; if (this.book) this.host.setPaused(true); this.start.open(); if (this.pad) this.pad.gestures = !!this.host.play; this.ctx?.events.emit('ui:mode', { mode: MODE[this.screen] }); if (inside) this.begin(); this.later();
   }
   private async people(): Promise<void> { if (this.avatarsAsked) return; this.avatarsAsked = true; try { this.start.setAvatars(await this.host.avatars(), this.settings.avatar); } catch (e) { console.warn('avatars', e); this.start.setAvatars([], null); } }
   /** The campus cannot be shown at all: say why, in plain words. */
@@ -251,7 +252,7 @@ export class UISystem implements GameSystem, App {
   openSky(): void {
     const ctx = this.ctx; if (!ctx) return; this.origin = this.photo ? 'photo' : 'play'; this.show('sky'); this.sky = this.makeSky(ctx); this.el.append(this.sky.el); this.freeSky = trap(this.sky.el); this.sky.focus(); this.sound('open');
   }
-  private makeSky(ctx: GameContext): SkyPanel { return new SkyPanel(() => ctx.env, this.host.sky, { change: () => this.sound('tick'), close: () => this.close(), reduced: () => this.reduced }); }
+  private makeSky(ctx: GameContext): SkyPanel { return new SkyPanel(() => ctx.env, this.host.sky, { change: () => this.sound('tick'), hand: () => { if (this.settings.live) this.follow(false); }, live: this.live, follow: (on) => this.follow(on), close: () => this.close(), reduced: () => this.reduced }); }
   openPhoto(): void {
     if (!this.ctx || !this.started) return; this.origin = 'play'; this.show('photo'); this.host.photo.enter(); this.photo = new PhotoMode(this.host, this.touch, { leave: () => this.close(), sky: () => this.openSky(), shutter: () => this.sound('shutter'), saved: (ok) => this.hud?.toast(t(ok ? 'photo.saved' : 'photo.failed'), ok ? 'check' : 'help') }); this.el.append(this.photo.el); this.freePhoto = trap(this.photo.el); this.sound('open');
   }
@@ -364,6 +365,9 @@ export class UISystem implements GameSystem, App {
   private speak(): void { document.documentElement.lang = getLang() === 'zh' ? 'zh-CN' : 'en'; document.title = t('title'); retranslate(this.el); markLang(this.el); this.start.label(); this.hud?.language(); this.facts(); this.book?.retell(); this.card.retell(this); if (this.menu) { this.menu.el.remove(); this.openMenu(); } }
   /** Worth knowing while one waits: how the campus was made, and what stands on it. */
   private facts(): void { const top = this.content.places.filter((p) => p.weight > 1 && pick(p.summary)).sort(() => Math.random() - 0.5).slice(0, 14).map((p): Fact => ({ title: heading(p.name), text: pick(p.summary) })), out: Fact[] = []; for (const f of (['load.f1', 'load.f2', 'load.f3', 'load.f4'] as const)) out.push({ text: t(f) }, ...top.splice(0, 2)); this.start.setFacts([...out, ...top]); }
+  readonly live: Live;
+  /** The hour, the day and the weather of Atlanta, from now on or not any more. Nothing jumps back when it ends. */
+  follow(on: boolean): void { this.save((s) => { s.live = on; }); if (on) this.live.start(); else this.live.stop(); }
   save(change: (s: Settings) => void): void { const q = this.settings.quality; change(this.settings); saveSettings(this.settings); this.apply(); if (this.settings.quality !== q) this.host.quality.set(this.settings.quality); }
   private apply(): void {
     const s = this.settings, { hud } = this; setUnits(unitsOf(s)); this.calm = this.still(); this.el.classList.toggle('reduced', this.calm); this.el.classList.toggle('is-touch', this.touch); document.documentElement.classList.toggle('thumbs', this.touch); document.documentElement.style.setProperty('--em-text', String(s.text)); this.fit(); if (hud) { hud.help = s.hud; hud.names.permanent = s.names === 'always'; }

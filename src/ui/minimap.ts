@@ -47,7 +47,7 @@ export class MiniMap {
   repaint(): void { this.at.x = 1e9; }
   /** The line under the map, about four times a second. */
   /** True when it names another place, and so has another size. */
-  line(where: string, hour: number, weather: IconName): boolean { const s = this.said, other = s.where !== where; if (other) this.where.textContent = s.where = where; const c = clock(hour); if (s.hour !== c) this.hour.textContent = s.hour = c; setIcon(this.sky, weather); return other; }
+  line(where: string, hour: number, weather: IconName, degrees = ''): boolean { const s = this.said, other = s.where !== where; if (other) this.where.textContent = s.where = where; const c = degrees ? `${clock(hour)}\u2002${degrees}` : clock(hour); if (s.hour !== c) this.hour.textContent = s.hour = c; setIcon(this.sky, weather); return other; }
   /** x, y in campus metres; `camera` and `body` headings in degrees. */
   update(x: number, y: number, camera: number, body: number, now: number, dt: number): void {
     const play = this.play(), slack = (ROOM / this.px) * 0.88, far = Math.abs(x - this.at.x) > slack || Math.abs(y - this.at.y) > slack, stale = this.version !== this.guide.version || this.drawn !== this.season; if ((far || (stale && !this.pend)) && now - this.due > 0.05) { this.due = now; this.paint(x, y, play); } else if (this.marks !== (play?.version ?? 0)) this.gather(x, y, play);

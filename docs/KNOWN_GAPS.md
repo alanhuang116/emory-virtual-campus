@@ -120,6 +120,8 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * What people wear. How warm it is on a day of each season is our estimate of ordinary weather in Atlanta, not a record, and so is who wears what at which temperature. The clothes were made out of those of the people library, so several people wear one cut in different colours. Nobody draws up a hood, and the woman with the headscarf has neither a coat nor a rain jacket: she carries an umbrella or runs, and is not met in snow. How many people have an umbrella with them, who runs through the rain and how fast is our choice. The rim of an umbrella can go into a pillar or a wall that one stands right beside.
 * What people do together out of doors: who plays, dances, practises, stands at a table or in line at a coffee cart, where exactly and at what hour. That such things happen on the Quad, on the fields and before the Student Center is known (sources in `docs/GAMEPLAY.md`, section 5); there is no timetable behind it.
 * The two shuttle lines. They drive real streets and stop at bus stops of the map, but they are not the lines or the timetable of Emory's shuttle. How many people sit in them follows the hour, not a count.
+* The real weather of Atlanta. It is what an airport ten to twenty kilometres away reports, up to about an hour old, fitted to one of the seven kinds of weather here. Not reported, and therefore not shown: snow that lies on the ground after it has stopped falling
+  before the visit, puddles from earlier rain, ice. Trees, lawns and the number of people follow the usual course of the year, not this particular one.
 * The weather you choose, and how full the campus is. The rhythm of the day follows class hours in general, not a timetable.
 
 ## Missing

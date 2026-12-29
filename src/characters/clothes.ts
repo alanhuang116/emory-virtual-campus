@@ -18,7 +18,7 @@ const PLAY: ReadonlySet<string | undefined> = new Set<Wear>(['soccer', 'sport', 
 export interface Weather { now: number; day: number; night: number; wet: boolean; snow: boolean }
 
 export function weather(e: EnvironmentState): Weather {
-  const snow = e.weather === 'snow' || (e.season === 'winter' && e.snowCover > 0.2), wet = !snow && (e.weather === 'rain' || e.weather === 'storm' || e.rain > 0.12), day = snow ? SNOW : DAY[e.season] - (wet ? RAIN : 0); return { now: day - NIGHT * e.night, day, night: day - NIGHT, wet, snow };
+  const snow = e.weather === 'snow' || (e.season === 'winter' && e.snowCover > 0.2), wet = !snow && (e.weather === 'rain' || e.weather === 'storm' || e.rain > 0.12), day = e.degrees != null ? e.degrees + NIGHT * e.night /* the real weather: it is what it is */ : snow ? SNOW : DAY[e.season] - (wet ? RAIN : 0); return { now: day - NIGHT * e.night, day, night: day - NIGHT, wet, snow };
 }
 /** 0 … 1: how well something for this air does at `t` degrees. */
 const does = (a: Air, t: number): number => { const [lo, hi, below, above] = RIGHT[a]; return t < lo ? Math.max(0, 1 - (lo - t) / below) : t > hi ? Math.max(0, 1 - (t - hi) / above) : 1; };
@@ -36,5 +36,5 @@ export const useful = (p: PersonInfo, w: Weather, as?: Wear): number => Math.max
 
 /** The same person as the weather asks for: in winter and in snow in a warm coat, in the rain in a rain jacket, if they have one. */
 export function dressed(p: PersonInfo, people: readonly PersonInfo[], w: Weather): PersonInfo {
-  const cold = w.day < 8; if (!cold && !w.wet) return p; return people.find((q) => q.of === p.id && !q.runner && (cold ? !q.only && !q.sport && q.wear?.includes('cold') : q.only === 'rain')) ?? p;
+  const cold = w.day < 8 || w.now < 7; if (!cold && !w.wet) return p; return people.find((q) => q.of === p.id && !q.runner && (cold ? !q.only && !q.sport && q.wear?.includes('cold') : q.only === 'rain')) ?? p;
 }

@@ -43,6 +43,13 @@ function fineness(app: App, help: HTMLElement, take: (v: Settings['quality']) =>
   paint(); const again = setInterval(() => { if (el.isConnected) paint(); else clearInterval(again); }, 700); return el; // automatic may think better of it while the page is open
 }
 
+/** The real weather: the switch, and below it what has been reported. */
+function live(app: App, row: (key: Key, control: Control, extra?: HTMLElement) => HTMLElement): HTMLElement {
+  const help = h('p', { class: 'help' }, t('set.liveHelp')), now = h('span', { class: 'help-more', role: 'status' }), box = toggle(t('set.live'), app.settings.live, (v) => { app.follow(v); app.sound('tick'); paint(); }), input = box.querySelector('input')!; let told = ''; help.append(now);
+  function paint(): void { const on = app.settings.live, s = on ? app.live.line(unitsOf(app.settings) === 'ft') : ''; input.checked = on; if (s !== told) now.textContent = told = s; }
+  paint(); const again = setInterval(() => { if (now.isConnected) paint(); else clearInterval(again); }, 500); return row('set.live', box, help);
+}
+
 export function settingsPage(app: App, setLanguage: (l: 'en' | 'zh') => void): Page {
   const s = app.settings, save = app.save.bind(app), help = h('p', { class: 'help' }), pct = (v: number) => `${Math.round(v * 100)}%`;
   const row = (key: Key, control: Control, extra?: HTMLElement) => h('div', { class: `row${/\b(segs|finer)\b/.test(control.className) ? ' choice' : control.classList.contains('check') ? ' flip' : ''}${extra ? ' told' : ''}` }, h('div', { class: 'row-l' }, h('span', { class: 'row-name' }, t(key)), extra ?? null), control);
@@ -57,6 +64,7 @@ export function settingsPage(app: App, setLanguage: (l: 'en' | 'zh') => void): P
       row('set.fov', slider(t('set.fov'), 50, 90, 1, s.fov, (v) => `${v}°`, (v) => save((q) => { q.fov = v; }))),
       row('set.hud', segmented(t('set.hud'), [['full', t('set.hudFull')], ['quiet', t('set.hudQuiet')], ['off', t('off')]], s.hud, (v) => { save((q) => { q.hud = v; }); app.sound('tick'); }), h('p', { class: 'help' }, t('set.hudHelp'))),
       row('set.names', segmented(t('set.names'), [['hold', cap(t(app.touch ? 'set.namesTouch' : 'set.namesHold'))], ['always', t('set.namesAlways')]], s.names, (v) => { save((q) => { q.names = v; }); app.sound('tick'); })), full),
+    app.pictures ? null : block('set.sky', live(app, row)),
     app.silent ? null : block('set.sound', volume('master'), music(), volume('nature'), volume('people'), volume('steps'), volume('ui')),
     app.pictures ? null : block('set.controls', row('set.sens', slider(t('set.sens'), 0.3, 2.5, 0.05, s.sensitivity, (v) => v.toFixed(2), (v) => save((q) => { q.sensitivity = v; }))), row('set.invert', toggle(t('set.invert'), s.invertY, (v) => { save((q) => { q.invertY = v; }); app.sound('tick'); }))),
     block('set.reading', row('language', segmented(t('language'), [['en', 'English'], ['zh', '中文']], s.lang, setLanguage)),

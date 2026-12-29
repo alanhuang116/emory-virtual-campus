@@ -1,4 +1,5 @@
 import type { EnvironmentState, Season, WeatherId } from '../core/types.ts';
+import { atlanta, type Live } from './live.ts';
 import { brush, clamp, h, roving, s } from './dom.ts';
 import type { SkyControl } from './host.ts';
 import { clock, t, type Key } from './i18n.ts';
@@ -14,10 +15,6 @@ export function sunDay(doy: number): { rise: number; noon: number; set: number; 
   const dst = doy >= 67 && doy < 305 ? 1 : 0, noon = 12 - eq / 60 - (LON + 75) / 15 + dst, H = Math.acos((Math.cos(90.833 * D) - Math.sin(LAT * D) * Math.sin(dec)) / (Math.cos(LAT * D) * Math.cos(dec))) / D / 15; return { rise: noon - H, noon, set: noon + H, dec };
 }
 export function sunAltitude(hour: number, d: { noon: number; dec: number }): number { return Math.asin(Math.sin(LAT * D) * Math.sin(d.dec) + Math.cos(LAT * D) * Math.cos(d.dec) * Math.cos((hour - d.noon) * 15 * D)) / D; }
-/** The hour and season it really is on campus. */
-export function atlantaNow(): { hour: number; season: Season } {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', month: 'numeric' }).formatToParts(new Date()).map((x) => [x.type, Number(x.value)])); const m = p.month; return { hour: p.hour + p.minute / 60, season: m < 3 || m === 12 ? 'winter' : m < 6 ? 'spring' : m < 9 ? 'summer' : 'autumn' };
-}
 function part(hour: number, alt: number, noon: number): Key { const am = ((hour - noon + 36) % 24) - 12 < 0; if (alt < -9) return 'part.night'; if (alt < -0.8) return am ? 'part.dawn' : 'part.dusk'; if (alt < 7) return 'part.golden'; const d = Math.abs(((hour - noon + 36) % 24) - 12); return d < 1.2 || (am && hour >= 12) ? 'part.midday' : am ? 'part.morning' : 'part.afternoon'; }
 
 const R = 116, CX = 170, HY = 166, W = 340, H = 324;
@@ -32,16 +29,16 @@ const WEATHER: WeatherId[] = ['clear', 'partly', 'overcast', 'rain', 'storm', 'f
  */
 export class SkyPanel {
   readonly el: HTMLElement; private dial: SVGElement; private sun: SVGElement; private ringDay: SVGElement; private ringNight: SVGElement; /** The sky in the circle, a small picture behind the drawing; its edge lies under the white line. */ private dome = brush(W, HY); private ticks: SVGElement; private grip = s('circle', { class: 'dial-grip', cx: CX, r: R }); private time = h('output', { class: 'sky-time' }); private when = h('p', { class: 'sky-part' }); private read = h('div', { class: 'sky-read' }, this.time, this.when); private ends = s('g', { class: 'dial-ends' });
-  private seasons: HTMLButtonElement[]; private weathers: HTMLButtonElement[]; private paces: HTMLButtonElement[]; private off = 0; private doy = -1; private dragging = false; private want: number | null = null; private lastHour = -1; private hold: { weather?: WeatherId; season?: Season; until: number } = { until: 0 }; private drawnOff = 1e9; private cut = [CX, CX]; private name = { season: h('b', { class: 'cap-on', 'aria-hidden': 'true' }), weather: h('b', { class: 'cap-on', 'aria-hidden': 'true' }) };
+  private now: HTMLElement; private seasons: HTMLButtonElement[]; private weathers: HTMLButtonElement[]; private paces: HTMLButtonElement[]; private off = 0; private doy = -1; private dragging = false; private want: number | null = null; private lastHour = -1; private hold: { weather?: WeatherId; season?: Season; until: number } = { until: 0 }; private drawnOff = 1e9; private cut = [CX, CX]; private name = { season: h('b', { class: 'cap-on', 'aria-hidden': 'true' }), weather: h('b', { class: 'cap-on', 'aria-hidden': 'true' }) };
 
-  constructor(private env: () => EnvironmentState, private sky: SkyControl, private on: { change(): void; close(): void; reduced(): boolean }) {
+  constructor(private env: () => EnvironmentState, private sky: SkyControl, private on: { change(): void; /** He has chosen something himself. */ hand(): void; /** The real weather, on or off. */ live: Live; follow(on: boolean): void; close(): void; reduced(): boolean }) {
     const radio = <T extends string>(ids: T[], label: (x: T) => string, ic: (x: T) => IconName, pick: (x: T) => void, cls: string) => ids.map((id) => h('button', { type: 'button', class: cls, role: 'radio', 'aria-checked': 'false', tabindex: '-1', 'data-id': id, onclick: () => { pick(id); this.on.change(); this.refresh(true); } }, icon(ic(id)), h('span', null, label(id))));
-    this.seasons = radio(SEASON, (x) => t(x), (x) => x, (x) => { this.sky.setSeason(x); this.hold = { ...this.hold, season: x, until: performance.now() + 1500 }; }, 'opt'); this.weathers = radio(WEATHER, (x) => t(x), (x) => x, (x) => { this.sky.setWeather(x, 5); this.hold = { ...this.hold, weather: x, until: performance.now() + 9000 }; }, 'opt');
-    this.paces = ([['sky.still', 0], ['sky.real', 1], ['sky.fast', 60]] as [Key, number][]).map(([k, v]) => h('button', { type: 'button', class: 'seg', role: 'radio', 'aria-checked': 'false', tabindex: '-1', 'data-v': v, onclick: () => { this.sky.timeScale = v; this.on.change(); this.refresh(true); } }, t(k)));
+    this.seasons = radio(SEASON, (x) => t(x), (x) => x, (x) => { this.on.hand(); this.sky.setSeason(x); this.hold = { ...this.hold, season: x, until: performance.now() + 1500 }; }, 'opt'); this.weathers = radio(WEATHER, (x) => t(x), (x) => x, (x) => { this.on.hand(); this.sky.setWeather(x, 5); this.hold = { ...this.hold, weather: x, until: performance.now() + 9000 }; }, 'opt');
+    this.paces = ([['sky.still', 0], ['sky.real', 1], ['sky.fast', 60]] as [Key, number][]).map(([k, v]) => h('button', { type: 'button', class: 'seg', role: 'radio', 'aria-checked': 'false', tabindex: '-1', 'data-v': v, onclick: () => { if (v !== 1) this.on.hand(); this.sky.timeScale = v; this.on.change(); this.refresh(true); } }, t(k)));
     const group = (label: Key, cls: string, items: HTMLElement[], sel: string) => { const g = h('div', { class: cls, role: 'radiogroup', 'aria-label': t(label) }, items); roving(g, sel); return g; };
     this.ringDay = s('path', { class: 'ring-day' }); this.ringNight = s('path', { class: 'ring-night' }); this.ticks = s('g', { class: 'dial-ticks' }); this.sun = s('g', { class: 'dial-sun' }, s('circle', { r: 19, class: 'sun-hit' }), s('circle', { r: 11, class: 'sun-disc' }));
     this.dial = s('svg', { class: 'dial', viewBox: `0 0 ${W} ${H}`, role: 'slider', tabindex: '0', 'aria-label': t('sky.hour'), 'aria-valuemin': '0', 'aria-valuemax': '24' }, this.grip, this.ringNight, this.ringDay, this.ticks, s('line', { class: 'dial-line', x1: 0, x2: W, y1: HY, y2: HY }), this.ends, this.sun);
-    const now = h('button', { type: 'button', class: 'link sky-now', onclick: () => { const a = atlantaNow(); this.sky.setTime(a.hour); this.sky.setSeason(a.season); this.sky.timeScale = 1; this.hold = { season: a.season, until: performance.now() + 1500 }; this.on.change(); this.refresh(true); } }, t('sky.now'));
+    const now = this.now = h('button', { type: 'button', class: 'link sky-now', 'aria-pressed': 'false', onclick: () => { this.on.follow(!this.on.live.running); this.want = null; this.hold.until = 0; this.on.change(); this.refresh(true); } }, icon('check'), h('span', null, t('sky.now')));
     this.el = h('section', { class: 'ledge', role: 'dialog', 'aria-label': t('sky.title') }, h('div', { class: 'ledge-side ledge-l' }, h('h3', { class: 'cap' }, h('span', { class: 'cap-is' }, t('sky.season')), this.name.season), group('sky.season', 'opts', this.seasons, '.opt'), h('div', { class: 'pace' }, h('h3', { class: 'cap' }, t('sky.pace')), group('sky.pace', 'segs', this.paces, '.seg'))),
       h('div', { class: 'ledge-mid' }, this.dome[0], this.dial, this.read),
       h('div', { class: 'ledge-side ledge-r' }, h('h3', { class: 'cap' }, h('span', { class: 'cap-is' }, t('sky.weather')), this.name.weather), group('sky.weather', 'opts', this.weathers, '.opt'), h('div', { class: 'ledge-end' }, now, h('button', { type: 'button', class: 'btn quiet sky-x', 'aria-label': t('close'), onclick: () => this.on.close() }, icon('close'), h('span', null, t('close')), kbd('T')))));
@@ -52,7 +49,7 @@ export class SkyPanel {
   resize(): void { this.refresh(true); }
   private shift(): number { return R * Math.tan(LAT * D) * Math.tan(sunDay(this.env().dayOfYear).dec); }
   private xy(hour: number, noon: number, r = R): [number, number] { const a = ((hour - noon) / 24) * 2 * Math.PI; return [CX + Math.sin(a) * r, HY - this.off - Math.cos(a) * r]; }
-  private set1(hh: number): void { this.want = ((hh % 24) + 24) % 24; this.refresh(true); }
+  private set1(hh: number): void { this.on.hand(); this.want = ((hh % 24) + 24) % 24; this.refresh(true); }
   private input(): void {
     const el = this.dial as unknown as HTMLElement; const hour = (e: PointerEvent): { hh: number; r: number } => { const b = el.getBoundingClientRect(), k = W / b.width, x = (e.clientX - b.left) * k - CX, y = (e.clientY - b.top) * k - (HY - this.off); return { hh: sunDay(this.env().dayOfYear).noon + (Math.atan2(x, -y) / (2 * Math.PI)) * 24, r: Math.hypot(x, y) }; };
     keep(el); el.addEventListener('pointerdown', (e) => { const q = hour(e); if (Math.abs(q.r - R) > 40) return; el.setPointerCapture(e.pointerId); this.dragging = true; this.set1(Math.round(q.hh * 12) / 12); });
@@ -68,6 +65,7 @@ export class SkyPanel {
     this.time.textContent = clock(hh); this.when.textContent = t(part(hh, alt, d.noon)); const low = y > HY + 1 && y < HY + 84, over = low ? clamp((this.time.offsetWidth / (this.dial.clientWidth || W)) * W * 0.5 + 19 - Math.abs(x - CX), 0, 34) * (x > CX ? -1 : 1) : 0; this.read.style.transform = over ? `translateX(calc(var(--dw) * ${(over / W).toFixed(3)}))` : ''; /* the figures make room for the sun at night */ this.dial.setAttribute('aria-valuenow', hh.toFixed(2)); this.dial.setAttribute('aria-valuetext', `${clock(hh)}, ${this.when.textContent}`); this.marks(e);
   }
   private marks(e: EnvironmentState): void {
+    const on = this.on.live.running; if ((this.now.getAttribute('aria-pressed') === 'true') !== on) { this.now.setAttribute('aria-pressed', String(on)); this.now.title = on ? t('sky.nowOn') : ''; }
     const held = performance.now() < this.hold.until, wx = (held && this.hold.weather) || e.weather, se = (held && this.hold.season) || e.season, sc = this.sky.timeScale; const mark = (l: HTMLButtonElement[], f: (b: HTMLButtonElement) => boolean) => { let any = false; for (const b of l) { const on = f(b); any ||= on; if ((b.getAttribute('aria-checked') === 'true') !== on) { b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; } } if (!any && l[0].tabIndex < 0) l[0].tabIndex = 0; };
     const say = (e: HTMLElement, x: string) => { if (e.textContent !== x) e.textContent = x; }; say(this.name.season, t(se)); say(this.name.weather, t(wx)); mark(this.seasons, (b) => b.dataset.id === se); mark(this.weathers, (b) => b.dataset.id === wx); mark(this.paces, (b) => Number(b.dataset.v) === (sc <= 0 ? 0 : sc < 8 ? 1 : 60));
   }

@@ -32,7 +32,7 @@ const USE: Partial<Record<Interactable['kind'], IconName>> = { read: 'book', sit
 export interface Arrival { id: string; name: Text; summary?: Text | null }
 export interface HudOptions {
   ctx: GameContext; atlas: Atlas; content: Content; mini: MiniMap; guide: Guide; where: Where | null; play(): Play | undefined; sound(s: UiSound): void; open(id: string): void; reduced(): boolean; /** The line of keys has done its work. */ taught(): void; /** So has the first lesson. */ learnt(): void;
-  /** How much of the picture a conversation covers. */ frame(above: number, below: number): void; /** What is played with. */ device(): 'mouse' | 'pad' | 'touch' | undefined;
+  /** How much of the picture a conversation covers. */ frame(above: number, below: number): void; /** What is played with. */ device(): 'mouse' | 'pad' | 'touch' | undefined; /** How warm it is, while the campus follows the real weather. */ degrees?(): string;
   /** What a finger asks for: the thing in reach (held to aim), off the bicycle or out of the game, no more guidance, the big map. */ hands: { eyes: Eyes; use(): void; hold(on: boolean): void; leave(): void; end(): void; map(): void };
 }
 
@@ -115,7 +115,7 @@ export class Hud {
     this.talk.show(talking ? view : null); if (view?.aside && view.id !== this.aside) { this.aside = view.id; this.say(pick(view.who), pick(view.line), 30); } else if (!view?.aside && this.aside >= 0) { this.aside = -1; this.subT = Math.min(this.subT, 0.25); }
     const seat = p.mode === 'sit' || p.mode === 'lawn', rest = this.help === 'quiet' && !g; f.compass.set(off || (rest && (seat || this.calm > 5))); f.mini.set(off || (rest && (seat || this.still > 9))); f.click.set(!locked && this.free > 90 && !talking); f.talking.set(talking); f.naming.set(names); f.asked.set(this.names.asked); f.waving.set(this.gestures.open); f.carded.set(card !== null);
     const told = this.riding(play), quiet = talking || told || this.gestures.open || (names && !!this.names.focus), own = this.arriving; f.hints.set(this.hintT > 0 && !this.busy); this.setPrompt(quiet ? null : it, !quiet && !names && !own && this.still > 0.9 ? front : null, it?.kind === 'read' ? it.placeId === own?.id || it.placeId === card : front?.id === card); f.arrKey.set(!!it); if (!off) this.compass.look(x, y, cam, names || (own?.id ?? null)); this.ahead(!!g && !off);
-    this.slower -= 0.11; if (this.slower > 0) return; this.slower = 0.26; const e = ctx.env, dark = e.night > (f.dark.on ? 0.35 : 0.5); if (Math.abs(x - this.at.x) + Math.abs(y - this.at.y) > 1) { this.at.x = x; this.at.y = y; this.place = this.o.where?.at(x, y, this.near) ?? ''; } if (this.mini.line(this.place, e.hour, sky(e.weather, e.night > 0.5)) && names) this.keepFree(); f.dark.set(dark);
+    this.slower -= 0.11; if (this.slower > 0) return; this.slower = 0.26; const e = ctx.env, dark = e.night > (f.dark.on ? 0.35 : 0.5); if (Math.abs(x - this.at.x) + Math.abs(y - this.at.y) > 1) { this.at.x = x; this.at.y = y; this.place = this.o.where?.at(x, y, this.near) ?? ''; } if (this.mini.line(this.place, e.hour, sky(e.weather, e.night > 0.5), this.o.degrees?.()) && names) this.keepFree(); f.dark.set(dark);
   }
   private place = '';
   /** The next corner when it comes near, the goal the rest of the time. Metres are counted once a second. */

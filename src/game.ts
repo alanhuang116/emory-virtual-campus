@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { EnvironmentState, GameSystem, QualityTier, Season, WeatherId, WorldQuery } from './core/types.ts';
+import type { Air, EnvironmentState, GameSystem, QualityTier, Season, WeatherId, WorldQuery } from './core/types.ts';
 import { part } from './core/line.ts';
 import { Portions } from './core/pace.ts';
 import { createCampus, loadCollision, loadModules, type Campus } from './play/boot.ts';
@@ -25,9 +25,9 @@ import { getLang } from './ui/i18n.ts';
 import type { UISystem } from './ui/ui.ts';
 
 type Mode = 'menu' | 'play' | 'map' | 'panel' | 'photo';
-interface Sky extends GameSystem, SkyControl { setWeather(id: WeatherId, seconds?: number): void; setSeason(s: Season): void; setDay(day: number): void; /** Every change of sky and light, finished in small portions; until then this sky stands still. */ settle?(sunny?: boolean): Promise<void> }
+interface Sky extends GameSystem, SkyControl { setWeather(id: WeatherId, seconds?: number, air?: Air): void; setSeason(s: Season): void; setDay(day: number): void; /** Every change of sky and light, finished in small portions; until then this sky stands still. */ settle?(sunny?: boolean): Promise<void> }
 /** What hangs in the sky: hour, day of the year, weather, campus seconds per real second. */
-export interface Light { hour: number; day: number; weather: WeatherId; timeScale: number }
+export interface Light { hour: number; day: number; weather: WeatherId; timeScale: number; /** The real weather of today (src/ui/live.ts). */ air?: Air }
 /** A car or a shuttle on the street, as the ear needs it. */
 interface Passing { x: number; z: number; v: number; on: boolean; k: { name: string } }
 interface Audio extends GameSystem { play(s: UiSound): void; setVolume(b: AudioBus, v: number): void; /** Music steps back while somebody speaks. */ talking(on: boolean): void; cars: (() => readonly Passing[]) | null; bike: { readonly speed: number; readonly pedalling: boolean } | null; crowd: (() => number) | null; rush: (() => number) | null; piece(): { title: string; author: string; source: string } | null }
@@ -202,7 +202,7 @@ export class Game {
   /** The usual beginning after all, for somebody who was on his way back to another place. */
   begin(): void { this.home = SPAWN; }
   /** Hour, day and weather at once, without the slow change; returns what it was. `sunny`: no cloud before the sun, as in the picture of the start. */
-  async light(l: Light, sunny = false): Promise<Light> { const { env } = this.engine.ctx, { sky } = this, was = { hour: env.hour, day: env.dayOfYear, weather: env.weather, timeScale: sky?.timeScale ?? 1 }; if (sky) { sky.setDay(l.day); sky.setTime(l.hour); sky.setWeather(l.weather, 0); sky.timeScale = l.timeScale; await sky.settle?.(sunny); } return was; }
+  async light(l: Light, sunny = false): Promise<Light> { const { env } = this.engine.ctx, { sky } = this, was = { hour: env.hour, day: env.dayOfYear, weather: env.weather, timeScale: sky?.timeScale ?? 1 }; if (sky) { sky.setDay(l.day); sky.setTime(l.hour); sky.setWeather(l.weather, 0, l.air); sky.timeScale = l.timeScale; await sky.settle?.(sunny); } return was; }
   /** A small picture of what he sees now, for a page that is going away. Never while he plays: copying it makes the page wait for the graphics card. */
   glimpse(): string | null {
     const { engine } = this, c = engine.renderer.domElement, k = Math.min(1, Math.sqrt(25e4 / (c.width * c.height))), s = document.createElement('canvas'), x = s.getContext('2d', { willReadFrequently: true }), { paused } = engine; if (!engine['running'] || !x) return null; // not while another quality is made ready

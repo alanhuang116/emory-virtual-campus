@@ -1,4 +1,4 @@
-import type { QualityTier, Season, WeatherId } from '../core/types.ts';
+import type { Air, QualityTier, Season, WeatherId } from '../core/types.ts';
 import type { Play } from '../play/contracts.ts';
 
 /**
@@ -106,8 +106,10 @@ export interface SkyControl {
   /** Eastern clock, 0–24. */
   setTime(hour: number): void;
   setSeason(season: Season): void;
-  /** Change over `seconds`. */
-  setWeather(id: WeatherId, seconds: number): void;
+  /** Day of the year, 1–365. */
+  setDay(day: number): void;
+  /** Change over `seconds`. `air`: how it really is today. */
+  setWeather(id: WeatherId, seconds: number, air?: Air): void;
   /** Campus seconds per real second: 0 stands still, 1 is real time, 60 is an hour a minute. */
   timeScale: number;
 }

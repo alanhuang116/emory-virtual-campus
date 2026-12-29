@@ -7,6 +7,7 @@ import type { WalkGraph } from './graph.ts';
 import type { Lifted } from './dive.ts';
 import type { Guide, Target } from './guide.ts';
 import type { UIHost, UiSound } from './host.ts';
+import type { Live } from './live.ts';
 import type { Settings } from './store.ts';
 
 export type PageId = 'map' | 'visit' | 'settings' | 'help' | 'credits';
@@ -15,6 +16,7 @@ export type PageId = 'map' | 'visit' | 'settings' | 'help' | 'credits';
 export interface App {
   readonly host: UIHost; readonly ctx: GameContext | null; readonly content: Content;
   readonly atlas: Atlas | null; readonly carto: Cartographer | null; readonly graph: WalkGraph | null; readonly guide: Guide;
+  /** The hour and the weather of Atlanta. */ readonly live: Live; /** Has him follow them, or not any more. */ follow(on: boolean): void;
   readonly settings: Settings; readonly reduced: boolean; readonly touch: boolean; /** The campus in pictures, not the living one (src/views/pictures.ts); `living`: there would be one as well. */ readonly pictures: boolean; readonly living: boolean; /** Nothing to be heard: the pictures over a slow line. */ readonly silent: boolean;
   /** True once the visitor has walked; before that there is no "here". */
   readonly started: boolean;

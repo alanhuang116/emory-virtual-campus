@@ -8,6 +8,8 @@
 | `public/assets/sky/noise.bin.gz`, `noise-small.bin.gz` | noise volumes and weather map for the clouds, fine and coarse | computed by our own code (`tools/sky/noise_gen.ts`, `tools/sky/bake_noise.mjs`) | part of this project |
 | `public/assets/sky/light.bin.gz` | light of the sky for every weather, height of the sun and haze | measured from our own sky (`dev/sky-light.ts`, `tools/sky/bake_light.mjs`) | part of this project |
 
+Read by the visitor's browser, and only while the visitor has switched it on in the settings; nothing of it is stored or shipped: observations of the airports KPDK, KATL and KFTY, US National Weather Service (https://api.weather.gov), public domain.
+
 No photographs, textures or models by others are used in the sky. Photographs of real weather were only looked at for comparison.
 
 ## Published methods behind our own code

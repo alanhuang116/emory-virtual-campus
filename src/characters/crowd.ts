@@ -94,7 +94,7 @@ export class CrowdSystem implements GameSystem, Stage {
   private suited(p: PersonInfo, as?: Wear): PersonInfo { let best = p, top = this.fits(p, as); for (const q of this.library.people) if (q.face === p.face && (as || !q.runner) && this.fits(q, as) > top) { top = this.fits(q, as); best = q; } return best; }
   /** Ten times a second: is it still the same weather, and is everybody dressed for it? As it gets dark or begins to rain, others come whenever nobody looks (`mingle`). */
   private change(): void {
-    const W = this.wardrobe, w = (this.air = weather(this.ctx.env)), day = `${this.ctx.env.season} ${w.wet} ${w.snow} ${w.now > w.day - 3}`;
+    const W = this.wardrobe, w = (this.air = weather(this.ctx.env)), real = this.ctx.env.degrees, day = `${this.ctx.env.season} ${w.wet} ${w.snow} ${real == null ? w.now > w.day - 3 : Math.round(real / 4)}`;
     if (day !== this.day) {
       const far = Math.abs(w.now - this.felt) > 7; if (this.day && (this.covered || (far && !w.snow))) { this.sudden = this.clock; this.renewed = !far; this.chosen = this.covered; } this.day = day; this.felt = w.now; W.plans(this.order());
       for (const r of this.roles.values()) { const as = r.spec.wear; if (this.fits(r.info, as) > 0) continue; let p = this.suited(r.info, as); if (this.covered && !this.fits(p, as)) p = this.somebody(r.spec, r.info.gender); if (p !== r.info) { r.info = p; W.want(p); } }

@@ -37,7 +37,7 @@ export function markdown(src: string): { title: string; body: HTMLElement[] } {
   return { title, body };
 }
 
-const ORDER = ['geo', 'data', 'content', 'buildings', 'ground', 'vegetation', 'wildlife', 'props', 'characters', 'life', 'play', 'sky', 'interface', 'audio', 'music'], SHORT = ['map', 'text', 'land', 'surface', 'people', 'sound', 'type', 'code'] as const;
+const ORDER = ['geo', 'data', 'content', 'buildings', 'ground', 'vegetation', 'wildlife', 'props', 'characters', 'life', 'play', 'sky', 'interface', 'audio', 'music'], SHORT = ['map', 'text', 'land', 'surface', 'weather', 'people', 'sound', 'type', 'code'] as const;
 interface Piece { title: string; author: string; licence: string; licenceUrl: string; source: string }
 /** First what everybody should know, in the visitor's language. Below it every file, straight from docs/credits, so the page cannot fall behind the folder. */
 export function creditsPage(): Page {

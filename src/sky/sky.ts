@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Assets } from '../core/assets.ts';
-import type { EnvironmentState, GameContext, GameSystem, QualitySettings, Season, WeatherId } from '../core/types.ts';
+import type { Air, EnvironmentState, GameContext, GameSystem, QualitySettings, Season, WeatherId } from '../core/types.ts';
 import { G } from '../render/globals.ts';
 import { pace } from '../core/pace.ts';
 import { daylight } from '../render/post.ts';
@@ -25,6 +25,7 @@ const lum = (c: { r: number; g: number; b: number }) => 0.2126 * c.r + 0.7152 * 
 const lumV = (c: THREE.Vector3) => 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z;
 /** Very deep cloud swallows some red. */
 const cool = (c: THREE.Color, g: number) => c.setRGB(c.r * (1 - 0.13 * g), c.g, c.b * (1 + 0.1 * g));
+/** The usual wind of Atlanta comes from the west-north-west. */ const WEST = 0.62;
 const FOG = KINDS.indexOf('fog'), SHUT = KINDS.map((k) => WEATHER[k].stratus * WEATHER[k].cover > 0.5);
 /** Share of the light of the sky that comes from fog instead of from behind it. */
 const hides = (a: WeatherState): number => 1 - Math.exp((-1.6 * a.fog) / a.fogFall);
@@ -109,8 +110,10 @@ export class SkySystem implements GameSystem {
     e.season = (['spring', 'summer', 'autumn', 'winter'] as const)[w.indexOf(Math.max(...w))]; this.jump = true; if (before !== e.season) this.ctx.events.emit('env:changed', { weather: e.weather, season: e.season });
   }
   setSeason(s: Season): void { this.setDay(SEASON_DAY[s]); }
-  setWeather(id: WeatherId, transitionSeconds = 12): void {
-    copyWeather(this.from, this.now); copyWeather(this.to, WEATHER[id]); const m = this.kinds; m.from.set(m.now); KINDS.forEach((k, i) => { m.to[i] = k === id ? 1 : 0; }); this.blend = 0; this.blendTime = Math.max(transitionSeconds, 1e-3); this.ctx.env.weather = id;
+  /** `air`: what is known of the real weather, instead of what is usual in this kind of it. */
+  setWeather(id: WeatherId, transitionSeconds = 12, air?: Air): void {
+    copyWeather(this.from, this.now); copyWeather(this.to, WEATHER[id]); if (air) { const to = this.to as unknown as Record<string, number>, own = air as Record<string, number | undefined>; for (const k in to) if (own[k] !== undefined) to[k] = own[k]!; }
+    this.ctx.env.degrees = air?.degrees ?? null; const b = air?.from === undefined ? null : (air.from + 180) * DEG; this.bound = b === null ? WEST : Math.atan2(-Math.cos(b), Math.sin(b)); if (transitionSeconds <= 0) this.course = this.bound; const m = this.kinds; m.from.set(m.now); KINDS.forEach((k, i) => { m.to[i] = k === id ? 1 : 0; }); this.blend = 0; this.blendTime = Math.max(transitionSeconds, 1e-3); this.ctx.env.weather = id;
     if (transitionSeconds <= 0) { copyWeather(this.now, this.to); m.now.set(m.to); this.blend = 1; this.soak(); this.jump = true; this.warm = false; } if (this.falling) this.foresee();
     this.ctx.events.emit('env:changed', { weather: id, season: this.ctx.env.season });
   }
@@ -121,6 +124,7 @@ export class SkySystem implements GameSystem {
     const mine = ++this.turn; this.stands = true;
     try { for (const _ of this.steps(sunny)) { await pace(); if (mine !== this.turn) return; } } finally { if (mine === this.turn) this.stands = false; }
   }
+  /** Where the wind blows to, now and in a while: radians from east over south. */ private course = WEST; private bound = WEST;
   private turn = 0; private eye = new THREE.Vector3(); private turnOver = 0; private wait = 0;
   private *steps(sunny: boolean): Generator<void> {
     if (this.blend < 1) { copyWeather(this.now, this.to); this.kinds.now.set(this.kinds.to); this.blend = 1; } this.soak(); this.jump = false; this.warm = true; this.astronomy(true); this.weather(0); const cam = this.ctx.camera.getWorldPosition(this.eye); yield;
@@ -176,7 +180,8 @@ export class SkySystem implements GameSystem {
     const up = (v: number, t: number, a: number, b: number) => v + clamp(t - v, -dt / b, dt / a);
     this.wetness = up(this.wetness, n.rain > 0.02 ? clamp(0.55 + n.rain) : n.fog > 0.01 ? 0.25 : 0, 14, 150); this.puddles = up(this.puddles, clamp(n.rain * 1.4), 50, 220); this.snowCover = up(this.snowCover, n.snow > 0.02 ? 0.35 + 0.65 * n.snow : 0, 80, e.season === 'winter' ? 300 : 90);
     G.uEmWeather.value.set(this.wetness, this.puddles, this.snowCover, n.rain); e.rain = n.rain; e.snowfall = n.snow; e.wetness = this.wetness; e.snowCover = this.snowCover; e.fog = n.fog; e.cloudCover = n.cover;
-    const t = G.uEmTime.value, a = 0.62 + 0.18 * Math.sin(t * 0.011) + 0.05 * Math.sin(t * 0.047), v = n.wind * (1 + n.gust * 0.28 * (Math.sin(t * 0.31) * 0.6 + Math.sin(t * 0.83 + 1.7) * 0.4)); e.wind.set(Math.cos(a) * v, 0, Math.sin(a) * v);
+    if (this.course !== this.bound) { const d = Math.atan2(Math.sin(this.bound - this.course), Math.cos(this.bound - this.course)); this.course = Math.abs(d) < 0.002 ? this.bound : this.course + d * Math.min(1, dt / 5); }
+    const t = G.uEmTime.value, a = this.course + 0.18 * Math.sin(t * 0.011) + 0.05 * Math.sin(t * 0.047), v = n.wind * (1 + n.gust * 0.28 * (Math.sin(t * 0.31) * 0.6 + Math.sin(t * 0.83 + 1.7) * 0.4)); e.wind.set(Math.cos(a) * v, 0, Math.sin(a) * v);
     G.uEmWind.value.set(Math.cos(a), Math.sin(a), clamp(v / 12), n.gust);
   }
 

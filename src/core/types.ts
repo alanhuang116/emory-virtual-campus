@@ -36,7 +36,11 @@ export interface EnvironmentState {
   night: number;
   cloudCover: number; rain: number; snowfall: number; wetness: number; snowCover: number; fog: number;
   wind: THREE.Vector3; exposure: number;
+  /** Degrees Celsius out of doors, where a weather report has told them (src/ui/live.ts); otherwise what is usual in this season holds. */ degrees?: number | null;
 }
+
+/** What a report of the real weather knows better than the usual weather of its kind (src/sky/weather.ts): m/s, 0…1, metres, 1/m, degrees Celsius. */
+export interface Air { wind?: number; gust?: number; /** Where the wind comes from: degrees from north over east. */ from?: number; rain?: number; snow?: number; cover?: number; cirrus?: number; base?: number; fog?: number; degrees?: number }
 
 export type SurfaceType = 'grass' | 'concrete' | 'brick' | 'asphalt' | 'mulch' | 'dirt' | 'gravel' | 'stone' | 'wood' | 'turf' | 'track' | 'water' | 'metal';
 
