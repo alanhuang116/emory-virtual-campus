@@ -1,5 +1,6 @@
 import type { GameContext } from '../core/types.ts';
 import type { Landmark } from '../play/directions.ts';
+import { called } from './called.ts';
 import type { Place } from './content.ts';
 import { group } from './content.ts';
 import { clamp, h, turn } from './dom.ts';
@@ -33,7 +34,7 @@ export class Names {
     this.card = h('div', { class: 'nm-card' }, this.cKind, h('div', null, this.cName, this.cLine, this.cActs)); this.el = h('div', { class: 'names', 'aria-hidden': 'true' }, h('div', { class: 'nm-veil' }), box, this.card);
     const ground = (x: number, y: number) => ctx.world.groundHeight(x, -y), add = (id: string, place: Place | null, name: Text, rank: number, own: readonly Building[], x: number, y: number) => { const b = own[0], tall = b ? Math.max(...own.map((q) => q.h)) : 3.5, r = own.length ? Math.max(...own.flatMap((q) => q.ring.map(([u, v]) => Math.hypot(u - x, v - y)))) : 3; this.things.push({ id, place, name, rank, own, x, z: -y, top: ground(x, y) + tall, base: ground(x, y), r }); };
     for (const p of atlas.ranked) { const own = atlas.parts.get(p.id) ?? [], [x, y] = atlas.middle(p); if (own.length && own[0].place !== p) continue; add(p.id, p, short(p), p.weight, own.filter((b) => b.place === p), x, y); }
-    const said = new Map(marks.map((m) => [m.id, m.name])); for (const b of atlas.named) if (!b.place) { const n = said.get(b.id); add(b.id, null, n ? plain(n) : { en: b.name!, zh: b.name! }, 0, [b], b.cx, b.cy); }
+    const said = new Map(marks.map((m) => [m.id, m.name])); for (const b of atlas.named) if (!b.place) { const n = said.get(b.id); add(b.id, null, n ? plain(n) : called(b.name), 0, [b], b.cx, b.cy); }
   }
   get shown(): boolean { return this.show; }
   /** Somebody wants to know just now; otherwise they are only always there. */

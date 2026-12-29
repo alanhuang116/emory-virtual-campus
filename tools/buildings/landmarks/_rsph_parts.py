@@ -207,6 +207,32 @@ def drape(b, ring, mat, *, up=None, dz=.04, step=1.0, hem=0.0, tint=None, lod=MI
     return W, T
 
 
+_CUT = {}
+
+
+def cut_floors(b, slug, r=.3):
+    """(x, y) -> how low a floor of the model may lie there: the drawn ground ends round the floors that it found in the last export of the model, with an upright face up to them (tools/ground/bake.ts, risers), and where a new floor
+    lies lower that face stands out of it. r: how far from a place its old floor counts. -inf away from these outlines, or without the record of the ground module; the next run of the ground takes the new floors."""
+    if slug not in _CUT:
+        import pickle, shapely; from scipy.spatial import cKDTree
+        d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".cache", "ground"); a, c = os.path.join(d, "footprints.pkl"), os.path.join(d, "final.pkl"); _CUT[slug] = None
+        if os.path.exists(a) and os.path.exists(c):
+            P = np.asarray(pickle.load(open(a, "rb")).get(slug, {}).get("at", ()), float).reshape(-1, 3)
+            if len(P): E = pickle.load(open(c, "rb"))["floors"].boundary; P = P[shapely.dwithin(shapely.points(P[:, :2]), E, .45)]
+            if len(P): _CUT[slug] = cKDTree(P[:, :2]), P[:, 2]
+    q = _CUT[slug]
+    def low(x, y): k = q[0].query_ball_point(np.asarray(b.campus((x, y)), float)[:2], r) if q else (); return float(q[1][k].max()) + .004 if len(k) else -1e9
+    return low
+
+
+def bank(b, rim, rise=.35, lip=.03):
+    """top= for a drape() whose edge `rim` has to lie on the ground as it is drawn: there `lip` above it, and from there inwards no steeper than `rise`. (The ground module lets the ground down under the floors of a model and a little way round them:
+    a sheet on the measured height would stand clear of the lawn there.)"""
+    L = LineString(rim)
+    def top(x, y): q = Point(x, y); r = L.interpolate(L.project(q)); return max(float(b.ground(x, y)) + min(lip, .02), float(b.ground(r.x, r.y)) + lip + rise * L.distance(q))
+    return top
+
+
 def surface(*parts):
     """Height function of floors given as (points, triangles): the highest of them over a point, NaN beside them."""
     A, B, C = (np.vstack([np.asarray(V, float)[np.asarray(T)[:, k]] for V, T in parts]) for k in range(3)); u, v = B - A, C - A; den = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]; ok = np.abs(den) > 1e-9; A, u, v, den = A[ok], u[ok], v[ok], den[ok]

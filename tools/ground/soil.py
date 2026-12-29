@@ -17,7 +17,8 @@ def hollows():
 def corners(F):
     """Inner corners between walks that people cut across: what a disc of 1.4 to 3 m radius cannot reach outside the paving."""
     from final import poly
-    pav = shapely.union_all([F["patch"]["concrete"], F["patch"]["brick"]]).buffer(0); out = np.zeros((2880, 2880), np.float32); hard = fill_poly([pav, F["road"], F["buildings"], F["patch"]["bed"]], .5) > 0
+    full = shapely.union_all([F["patch"]["concrete"], F["patch"]["brick"]]).buffer(0); pav = full.buffer(-.35).buffer(.37).intersection(full)  # a mowing edge of 0.3 m is no walk
+    out = np.zeros((2880, 2880), np.float32); hard = fill_poly([full, F["road"], F["buildings"], F["patch"]["bed"]], .5) > 0
     a = fill_poly([pav], .5) > 0; d = ndi.distance_transform_edt(~a) * .5
     for r, w in ((1.4, 1.0), (2.2, .75), (3.0, .5)): big = ndi.distance_transform_edt(d < r) * .5 < r; out = np.maximum(out, w * (big & ~a))
     out[ndi.binary_opening(out > 0, iterations=7)] = 0; out[hard] = 0; return ndi.gaussian_filter(out, 1.0)  # wide gaps between walks are lawns, not corners

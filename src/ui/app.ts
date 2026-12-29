@@ -34,7 +34,7 @@ export interface App {
   /** Set the player down in front of it. */
   goTo(to: Spot): void;
   /** Set him down at this very spot (arrival.ts). */
-  travel(to: Arrival): void;
+  travel(to: Arrival, id?: string): void;
   /** Back to the campus, and there he begins with one of the things there are to do. */
   play(id: Activity['id']): void;
   /** The game has changed what the big map is wanted for (pinmap.ts), or does not want it any more. */

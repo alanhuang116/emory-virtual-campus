@@ -1,6 +1,7 @@
 import './drone.css';
 import type { GameContext } from '../core/types.ts';
 import type { Sight } from '../play/drone/sight.ts';
+import { called } from './called.ts';
 import type { Place } from './content.ts';
 import { clamp, Flag, h, lerp, turn } from './dom.ts';
 import type { Atlas, Building } from './geo.ts';
@@ -42,7 +43,7 @@ export class DroneView extends Glass {
       if (!own.length || own.some((b) => seen.has(b.id))) return; for (const b of own) seen.add(b.id); let x = 0, y = 0, a = 0; for (const b of own) { x += b.cx * b.area; y += b.cy * b.area; a += b.area; } x /= a; y /= a; const base = Math.min(...own.map((b) => ctx.world.groundHeight(b.cx, -b.cy))), top = Math.max(...own.map((b) => ctx.world.groundHeight(b.cx, -b.cy) + b.h)), f = place?.facts.find((f) => pickLength(f.label) + pickLength(f.value) < 46) ?? null;
       this.targets.push({ id, name, place, rank, own, x, z: -y, top, base, tall: Math.max(...own.map((b) => b.h)), r: Math.max(...own.flatMap((b) => b.ring.map(([u, v]) => Math.hypot(u - x, v - y)))), fact: f && { en: `${f.label.en}: ${f.value.en}`, zh: `${f.label.zh}：${f.value.zh}` } });
     };
-    for (const p of atlas.ranked) add(p.id, short(p), p, p.weight, (atlas.parts.get(p.id) ?? []).filter((b) => b.place === p)); for (const b of atlas.named) if (!b.place && b.area > 260) add(b.id, { en: b.name!, zh: b.name! }, null, 0, [b]);
+    for (const p of atlas.ranked) add(p.id, short(p), p, p.weight, (atlas.parts.get(p.id) ?? []).filter((b) => b.place === p)); for (const b of atlas.named) if (!b.place && b.area > 260) add(b.id, called(b.name), null, 0, [b]);
   }
   language(): void { this.place = ''; this.stood.x = 1e9; this.boots = -1; this.said = 0; }
 

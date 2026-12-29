@@ -64,6 +64,7 @@ Written out in `.cache/work/centre/randall-rollins_terrain.json` (heights, pavin
 * The narrow windows on the hidden sides (east notch, return of the west block) and those towards the court between the two houses follow the windows that can be seen.
 * The service lane under the street side (plan) has no visible gate in photographs 067 and 082 and is left out.
 * The fan of low steps at the east corner, (157–162, 700–703), is a slope in the ground.
+* The script also builds the two precast seat walls along the south walk (`seat_walls`), because no other house owns them: see "Free-standing things" in `centre-rollins.md`. Their places are good to .7 m, and how far they go to the south is not known.
 * The glass of the hall is clearly green in photographs 047 and 084; the clear glass of the kit can only be neutral, so the hall looks a little greyer than it is.
 * Shields and emblems are left out on purpose.
 

@@ -33,9 +33,9 @@ export type Held = 'phone' | null;
 const SIT_DOWN = 1.9, STAND_UP = 1.75, FADE = 0.35, SEAT = 0.46;
 /** What people do while they wait: with nothing to look at, and while they look at something. The clips in AWAY turn the head far aside. */
 const LOOSE = ['look', 'fidget', 'wait', 'look', 'stretch'], QUIET = ['fidget', 'stretch', 'fidget'], AWAY = new Set(['look', 'wait']);
-const LEFT_ARM = Float32Array.from({ length: BONE_COUNT }, (_, b) => (b === 10 ? 0.6 : b > 10 && b < 20 ? 1 : 0)), RIGHT_ARM = Float32Array.from({ length: BONE_COUNT }, (_, b) => (b === 20 ? 0.6 : b > 20 && b < 30 ? 1 : 0)), LEFT_FIST = Float32Array.from({ length: BONE_COUNT }, (_, b) => (b > 13 && b < 20 ? 1 : 0));
+const LEFT_ARM = Float32Array.from({ length: BONE_COUNT }, (_, b) => (b === 10 ? 0.6 : b > 10 && b < 20 ? 1 : 0)), RIGHT_ARM = Float32Array.from({ length: BONE_COUNT }, (_, b) => (b === 20 ? 0.6 : b > 20 && b < 30 ? 1 : 0)), LEFT_FIST = Float32Array.from({ length: BONE_COUNT }, (_, b) => (b > 13 && b < 20 ? 1 : 0)), ARMS = LEFT_ARM.map((w, b) => Math.max(w, RIGHT_ARM[b]));
 
-interface Action { clip: Clip; t: number; rate: number; w: number; fadeIn: number; fadeOut: number; peak: number; end: number }
+interface Action { clip: Clip; t: number; rate: number; w: number; fadeIn: number; fadeOut: number; peak: number; end: number; /** The weight on the arms: when he sets off in the middle of a stretch the legs go at once, and the arms come down behind them. */ arms: number }
 type Stage = 'foot' | 'sit' | 'lawn' | 'ride';
 
 /**
@@ -68,7 +68,7 @@ export class PlayerAnimator {
   get sitTravel(): { down: number; up: number } { return { down: this.anim.clip(this.g, 'sitdown').travel[0], up: this.anim.clip(this.g, 'standup').travel[1] }; }
   private rnd(): number { this.seed = (Math.imul(this.seed, 1103515245) + 12345) & 0x7fffffff; return this.seed / 0x7fffffff; }
   play(name: string, o: { rate?: number; fadeIn?: number; fadeOut?: number; peak?: number; from?: number; to?: number } = {}): void {
-    const c = this.anim.clip(this.g, name); this.act = { clip: c, t: o.from ?? 0, rate: o.rate ?? 1, w: 0, fadeIn: o.fadeIn ?? 0.35, fadeOut: o.fadeOut ?? 0.45, peak: o.peak ?? 1, end: o.to ?? c.duration };
+    const c = this.anim.clip(this.g, name); this.act = { clip: c, t: o.from ?? 0, rate: o.rate ?? 1, w: 0, fadeIn: o.fadeIn ?? 0.35, fadeOut: o.fadeOut ?? 0.45, peak: o.peak ?? 1, end: o.to ?? c.duration, arms: 0 };
   }
   get playing(): string | null { return this.act?.clip.name ?? null; }
 
@@ -111,7 +111,8 @@ export class PlayerAnimator {
     const act = this.act;
     if (act) {   // one-shots over the whole body
       act.t += dt * act.rate; const left = (act.end - act.t) / act.rate; act.w = left <= 0 ? act.w - dt / act.fadeOut : left < act.fadeOut ? Math.min(act.w, Math.max(0, left / act.fadeOut)) : Math.min(1, act.w + dt / act.fadeIn);
-      if (act.w <= 0 && act.t > 0.05) this.act = null; else blend(this.out, sample(C, act.clip, act.t, this.a, true), smooth(0, 1, act.w) * act.peak);
+      act.arms = act.fadeOut < 0.2 ? Math.max(act.w, act.arms - dt / 0.4) : act.w;
+      if (act.arms <= 0 && act.t > 0.05) this.act = null; else { const k = smooth(0, 1, act.w) * act.peak, u = smooth(0, 1, act.arms) * act.peak; blend(this.out, sample(C, act.clip, act.t, this.a, true), k); if (u > k + 0.002) blend(this.out, this.a, 1 - (1 - u) / (1 - k), ARMS); }
     }
     H.pose(this.out, this.limbs, this.trunk, L.front);
 

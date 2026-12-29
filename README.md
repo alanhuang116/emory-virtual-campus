@@ -24,12 +24,13 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 
 * Walk, run and jump, sit on benches and lawns, or look through your own eyes.
 * Take a bicycle from any rack, or ride the campus shuttle: 13 stops on two lines along the real streets.
-* Talk with students, professors and staff, wave to them, and ask for the way.
+* Talk with students, professors and staff, who answer aloud (the voices are made by a computer), wave to them, and ask for the way.
 * Throw a frisbee with students on the Quad, or get a ball passed by those who kick one about.
-* Play: guess where on campus you have been set down, throw darts against a student, blow soap bubbles into the real wind. Or sit down, let a drone go from your palm, and fly.
+* Play: guess where on campus you have been set down, throw darts against a student, measure trees with a laser as foresters do, run after a squirrel that always wins, blow soap bubbles into the wind. Or sit down, let a drone go from your palm, and fly.
+* Walk up to any tree and look at it: how tall it was when it was measured from the air, what kind it probably is, and something worth knowing about that kind.
 * Come across what goes on out of doors: football, yoga in the morning, a class on the grass, dancers who rehearse, student groups at their tables.
 * Read what 55 buildings and places are and what is behind the entrances of 32 of them, with links to the sources, or let a guide read it to you. Look closely at 14 works of outdoor art.
-* Find your way with the map, the small map and the compass; dots on the ground lead to the door you choose. Five suggested walks, none of them compulsory; one of them, by the Department of Environmental Sciences, is about shade, ivy, sun, soil and water.
+* Find your way with the map, the small map and the compass; dots on the ground lead to the door you choose, or touch a place on the map and fly there. Five suggested walks, none of them compulsory; one of them, by the Department of Environmental Sciences, is about shade, ivy, sun, soil and water.
 * Change the time of day, the season and the weather: sun, clouds, rain, thunderstorm, fog, snow. Or let the campus follow the real weather of Atlanta (Settings).
 * Take photographs with a free camera.
 * Use it in English or Chinese, with mouse and keyboard or on a touch screen.

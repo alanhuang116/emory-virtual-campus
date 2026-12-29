@@ -538,6 +538,29 @@ def forecourt(b):
     c = lambda q: np.round(b.campus(q), 2).tolist(); b.paving.append([c(q) for q in ((57.0, y0), (xe, y0), (xe, y1), (57.0, y1))]); b.paving.append([c(T(*q)) for q in ((.79, .6), (.79, -.5), (4.81, -.5), (4.81, .6))])
 
 
+def seat_walls(b):
+    """The two precast seat walls along the south walk: a rounded cap on a base that stands back, small louvred boxes in it. Photographs rsph2/008 and 009 (older than this house) show their shape, the
+    aerial of 2025 still shows their light tops: they stand where that shows them, good to .7 m. Where they end in the south no photograph tells: they stop where the light lines of the aerial stop."""
+    M, TM = "cast_stone", 15; full = [(-.15, -.6), (-.15, .29), (-.21, .30), (-.225, .345), (-.225, .42), (-.19, .475), (-.12, .50), (.12, .50), (.19, .475), (.225, .42), (.225, .345), (.21, .30), (.15, .29), (.15, -.6)]
+    slim = [(-.225, -.6), (-.225, .46), (-.13, .50), (.13, .50), (.225, .46), (.225, -.6)]
+    for line in ([(91.2, 680.5), (87.9, 685.0), (84.6, 689.4), (80.5, 695.1), (76.5, 700.9)], [(71.6, 699.4), (75.3, 693.9), (79.2, 688.3)]):
+        q = [tuple(b.local(p)) for p in line]; n = int(round(length(q) / 1.83)); P = np.array(resample(q, n)); D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1)[:, None]; N = np.c_[-D[:, 1], D[:, 0]]     # N to the left of the way
+        g = np.array([float(np.mean([level(b, *(p + m * s)) for s in (-.3, .3)])) for p, m in zip(P, N)]); g = np.convolve(np.r_[g[0], g, g[-1]], (.25, .5, .25), "valid"); g[0], g[-1] = g[1] * 2 - g[2], g[-2] * 2 - g[-3]
+        for sec, k, lod in ((full, range(len(P)), FINE), (slim, range(0, len(P), 2) if len(P) % 2 else [*range(0, len(P) - 1, 2), len(P) - 1], (1,))):
+            V = np.array([[(*(P[i] + N[i] * -o), g[i] + h) for o, h in sec] for i in k]); b.grid(V, M, sharp_v=[1, 2, len(sec) - 3, len(sec) - 2] if lod == FINE else [1, len(sec) - 2], flip=True, tint=TM, lod=lod)
+            for i, e in ((k[0], 1), (k[-1], -1)): r = [(*(P[i] + N[i] * -o), g[i] + h) for o, h in sec]; b.poly(r[::-1] if e > 0 else r, M, tint=TM, lod=lod)
+        for i in range(1, len(P) - 1):                                                                 # joints between the units
+            for (o0, h0), (o1, h1) in zip(full[3:10], full[4:11]):
+                a, c = np.array((o0, h0)), np.array((o1, h1)); m = np.array((-(c - a)[1], (c - a)[0])); m = m / np.hypot(*m) * .0015; f = lambda v, s: (*(P[i] + N[i] * -(v + m)[0] + D[i] * s), g[i] + (v + m)[1]); b.quad(f(a, .006), f(a, -.006), f(c, -.006), f(c, .006), "paint_grey", tint=40, lod=FINE)
+        for i in range(1, len(P) - 1, 3):                                                               # louvred boxes towards the walk, one in the middle of every third unit
+            for s in (-1, 1):
+                m = (P[i] + P[i + 1]) / 2 + N[i] * s * .152; z = (g[i] + g[i + 1]) / 2; a, c = m - D[i] * .13, m + D[i] * .13; r = [(*a, z + .05), (*c, z + .05), (*c, z + .24), (*a, z + .24)]; b.quad(*(r if s < 0 else r[::-1]), "metal_panel_dark", tint=60, lod=FINE)
+        K = [*range(0, len(P) - 1, 3), len(P) - 1]
+        for i, j in zip(K, K[1:]):
+            c = lambda t, s, h: (*(P[t] + N[t] * s * .225), g[t] + h); b.collide_quad(c(i, -1, -.4), c(j, -1, -.4), c(j, -1, .5), c(i, -1, .5)); b.collide_quad(c(j, 1, -.4), c(i, 1, -.4), c(i, 1, .5), c(j, 1, .5)); b.collide_quad(c(i, -1, .5), c(j, -1, .5), c(j, 1, .5), c(i, 1, .5))
+        for i, s in ((0, 1), (len(P) - 1, -1)): c = lambda e, h: (*(P[i] + N[i] * e * .225), g[i] + h); r = [c(1, -.4), c(-1, -.4), c(-1, .5), c(1, .5)]; b.collide_quad(*(r if s > 0 else r[::-1]))
+
+
 def far(b):
     """The far stage, drawn by hand: fewer sides, one sheet of glass per storey."""
     M = "spandrel_mint"; low, mid, top = [(30.58, 33.01), (33.77, 36.50)], [(38.03, 41.52), (42.25, 45.05)], [(46.67, 50.04)]
@@ -587,12 +610,13 @@ def far(b):
 
 def build():
     b = Airy("randall-rollins", "R. Randall Rollins Building", osm=["way/1118927410"], origin=(96.800, 714.2335), angle=-46.85, floors=F); b.thrift = "far"; b.dim = {GL: .55}
-    w, o = body(b); attic(b); roof(b); hall(b); portal(b); inside(b); link(b); street(b, w, o); corner(b, w, o); trellis(b); terrace(b); forecourt(b); north(b); far(b)
+    w, o = body(b); attic(b); roof(b); hall(b); portal(b); inside(b); link(b); street(b, w, o); corner(b, w, o); trellis(b); terrace(b); forecourt(b); seat_walls(b); north(b); far(b)
     b.foot_ok(4, "the openings of the hall go down to its floor, because four of them hold doors; a granite plinth .45 m high stands in all the others (photographs rsph/047, 048, 085). Inside, the glass of the stairs and of the gallery stands on steps", 33, -8, 28.5)
     b.foot_ok(7, "panels inside the hall, behind its glass: they stand on the floor of the hall, which lies higher than the ground of the campus under the house", 45.2, -5.4, 4)
     b.foot_ok(7, "end of the parapet between the two terraces: it stands on the roof of the link", -5.8, 29.4, 1.5)
     b.foot_ok(11, "level plaza right up to the glass of the hall (photographs rsph/047, 085)", 33, -14, 20)
-    b.note("Guessed: the nine shrubs and the slope at the east corner, the wall above the second storey on the south-east side near the link, the machines inside the roof screen, the rooms behind the glass except the hall.")
+    b.note("The two precast seat walls along the south walk stand where the aerial of 2025 shows their light tops, good to .7 m; their shape comes from two photographs older than this house; how far they really go to the south is not known.")
+    b.note("Guessed: the slope at the east corner, the wall above the second storey on the south-east side near the link, the machines inside the roof screen, the rooms behind the glass except the hall.")
     return b
 
 

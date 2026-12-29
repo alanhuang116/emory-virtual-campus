@@ -103,9 +103,26 @@ def roof(b):
             b.quad((*(a - t + o), z0), (*(a + t + o), z0), (*(e + t + o), z1), (*(e - t + o), z1), "paint_white", lod=FINE)
             for s in (-1, 1): q = [(*(a + s * t + o), z0), (*(a + s * t - o), z0), (*(e + s * t - o), z1), (*(e + s * t + o), z1)]; b.quad(*(q if s > 0 else q[::-1]), "paint_white", tint=110, lod=FINE)
     ring = ccw(simple(S, .25)); b.walls(offset_ring(ring, -.16), 56.0, 51.2, "metal_panel_dark", name="behind the screen", collide=False, shadow=False, lod=FINE); b.walls(offset_ring(ring, -.02), 55.4, 51.2, "metal_panel_light", name="screen from afar", collide=False, shadow=False, lod=COARSE)
-    lid(b, offset_ring(ring, -.8), 55.9, "roof_membrane", tint=70)
-    m = [(25, 8), (37.5, 8), (37.5, 15), (35, 15), (35, 17.7), (25, 17.7)]; b.walls(m, 56.8, 55.8, "paint_white", name="machine house", collide=False, shadow=False, lod=ALL); lid(b, offset_ring(m, -.25), 56.3, "roof_membrane"); b.shadow(*prism_mesh(simple(ring, .8), 51.2, 56.3))
-    with b.at(18.6, 12.4, 55.9) as p: p.box(-2.2, 2.2, -1.6, 1.6, -.05, .55, "hvac", lod=MID)
+    # one looks into it from the air: its inner side, the heads of the ribs from behind, a ring that ties them, machines on the roof (heights: lidar of 2018, outlines: aerial of 2025)
+    for o, z1, l in ((.2, 55.9, FINE), (.06, 55.4, COARSE)):
+        r_ = np.array(offset_ring(ring, -o))
+        for p, q in zip(r_, np.roll(r_, -1, 0)): b.quad((*q, 51.2), (*p, 51.2), (*p, z1), (*q, z1), "metal_panel_light", lod=l)
+    for i in range(len(P)):
+        a, e, t = P[i] - N[i] * (.30 + .11), P[i] - N[i] * (.95 + .11), T[i] * .15; b.quad((*(a + t), 55.85), (*(a - t), 55.85), (*(e - t), 56.3), (*(e + t), 56.3), "paint_white", tint=110, lod=FINE)
+    b.pipe([(*(P[i] - N[i] * .95), 56.32) for i in range(0, len(P), 3)], .06, "paint_white", n=(4, 0, 0), closed=True, lod=FINE)
+    def unit(x, y, rot, w, d, top, mat="hvac", foot=51.23, lod=MID):
+        with b.at(x, y, 0, rot=rot) as p: p.box(-w / 2, w / 2, -d / 2, d / 2, foot, top, mat, skip="D", lod=lod, bevel=0)
+    unit(18.7, 8.75, -35, 4.7, 2.5, 54.2); unit(24.35, 12.3, 0, 1.05, 5.4, 53.6, "metal_panel_light"); unit(28.9, 6.3, 0, 1.8, 1.3, 54.3); unit(33.0, 6.2, 0, 5.6, 1.0, 53.65, "metal_panel_light"); unit(25.6, 6.5, 0, 1.1, 1.2, 54.3)
+    unit(28.8, 19.1, 3, 9.6, .85, 54.8, "metal_panel_light", 53.9); unit(35.9, 16.6, 0, 1.5, 1.6, 54.4); unit(38.9, 14.6, 0, 1.2, 2.6, 53.2)
+    with b.at(18.7, 8.75, 0, rot=-35) as p:
+        for x in (-1.45, 0, 1.45): p.poly([(x + .6 * np.cos(v), .6 * np.sin(v), 54.215) for v in np.radians(range(0, 360, 45))], "paint_grey", tint=20, lod=FINE)
+    for x in (24.6, 28.8, 33.0): unit(x, 19.1, 3, .12, .7, 53.9, "metal_panel_dark", lod=FINE)
+    for x, y, r_, h_ in ((19.35, 13.75, .80, 52.6), (20.95, 16.1, .62, 52.4), (22.1, 17.5, .50, 53.0)):
+        with b.at(x, y, 0) as p: p.revolve(Profile(r_, 51.23).to(r_, h_ - .12).to(r_ * .72, h_), "paint_white", n=(12, 6, 0), caps=True, lod=MID)
+    m = [(25, 8), (37.5, 8), (37.5, 15), (35, 15), (35, 17.7), (25, 17.7)]; b.walls(m, 56.8, 51.2, "metal_panel_light", name="machine house", collide=False, shadow=False, lod=ALL); b.sweep(m, Profile(.01, 56.62).to(.01, 56.82).to(-.28, 56.82).to(-.28, 56.28), "paint_white", closed=True, lod=ALL); lid(b, offset_ring(m, -.25), 56.3, "roof_membrane"); b.shadow(*prism_mesh(m, 51.2, 56.8))
+    V, F_ = [], []
+    for p, q in zip(ring, np.roll(ring, -1, 0)): k = len(V); V += [(*p, 51.2), (*q, 51.2), (*q, 56.2), (*p, 56.2)]; F_ += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
+    b.shadow(np.array(V), np.array(F_))
     b.shadow(*prism_mesh([(.4, .4), (L - .4, .4), (L - .4, W - .4), (.4, W - .4)], 23.9, 51.3))
 
 
@@ -332,14 +349,21 @@ def upper(b):
     # the ground of the campus sinks under these terraces from three metres outside them on: the walk goes on as a slab to the footpath, with soil on both sides
     lvl = lambda y: float(np.interp(y, Y, H)); left = lambda y: float(np.interp(y, Yl, X0)); right = lambda y: float(np.interp(y, Yl, X1)); K_ = [31.0, 34.4, 37.8, 41.1, 44.4, 46.2]
     for y0, y1 in zip(K_, K_[1:]): V = [(left(y0), y0, lvl(y0)), (right(y0), y0, lvl(y0)), (right(y1), y1, lvl(y1)), (left(y1), y1, lvl(y1))]; b.quad(*V, C, tint=4, lod=ALL); b.collide_quad((left(y0) - .2, y0, lvl(y0)), (right(y0) + .25, y0, lvl(y0)), (right(y1) + .25, y1, lvl(y1)), (left(y1) - .2, y1, lvl(y1)))
-    # its end runs out flush on the footway: a hand's breadth over the drawn ground at the slab, nothing at the last edge
-    drape(b, [(left(46.2), 46.2), (right(46.2), 46.2), (31.5, 48.0), (31.7, 50.6), (27.95, 50.6), (27.7, 48.0)], C, up=lambda x, y: 20.56 - .10 * (y - 46.2), dz=.008, crown=(.05, .05), rim=[(27.9, 49.4), (31.7, 49.4)], top=lambda x, y: float(b.ground(x, y)) + .007 + .055 * max(0, 50.6 - y) + .3 * max(0, 47.6 - y), step=.5, hem=.6, walk=True, tint=4)
+    # its end runs out flush on the footway: over the ground as measured, and in the last metre down to the ground as drawn (which the ground module lets down under the floors of this model)
+    meet = lambda x, y: (lambda g: g + (level(b, x, y) - g) * min(1, max(0, 50.6 - y)))(float(b.ground(x, y))); flare = bank(b, [(27.7, 48.0), (27.95, 50.6)], rise=.5, lip=.007); low = cut_floors(b, "grace-rollins"); low_ = lambda x, y: low(x, y) + .016 if y < 50.5 and x > 27.75 + .096 * max(0, y - 48) else -1e9
+    drape(b, [(left(46.2), 46.2), (right(46.2), 46.2), (31.5, 48.0), (31.7, 50.6), (27.95, 50.6), (27.7, 48.0)], C, up=lambda x, y: max(20.56 - .10 * (y - 46.2), low_(x, y)), dz=.008, crown=(.05, .05), rim=[(27.9, 49.4), (31.7, 49.4)], top=lambda x, y: max(low_(x, y), min(meet(x, y) + .007 + .055 * max(0, 50.6 - y) + .3 * max(0, 47.6 - y), flare(x, y))), step=.4, hem=.6, walk=True, tint=4)
     b.paving.append(np.round([b.campus(q) for q in ((left(31.0), 31.0), (left(40.5), 40.5), (left(43.3), 43.3), (left(46.2), 46.2), (27.7, 48.0), (27.95, 50.6), (31.7, 50.6), (31.5, 48.0), (right(46.2), 46.2), (right(40.5), 40.5), (right(31.0), 31.0))], 2).tolist())
     for s, q in ((1, [(right(y), y) for y in (39.6, 41.1, 44.4, 46.2)]), (-1, [(left(y), y) for y in (40.5, 43.3, 46.2)])):
         for p, c in zip(q, q[1:]): V = [(*p, 16.2), (*c, 17.6), (*c, lvl(c[1])), (*p, lvl(p[1]))]; b.quad(*(V if s > 0 else V[::-1]), C, lod=MID); b.collide_quad(*V)
-    drape(b, [(31.1, 39.7), (35.32, 41.08), (34.12, 42.24), (37.9, 44.15), (37.5, 45.0), (36.0, 45.2), (34.9, 45.1), (33.7, 46.0), (32.35, 47.0), (31.38, 46.75), (31.2, 44.4)], "mulch_pine", up=lambda x, y: 20.50 - .10 * (x - 31.2) - .07 * max(0, x - 34.1) - .20 * max(0, y - 44.0), dz=.014, crown=(.10, .20), rim=[(37.9, 44.15), (37.5, 45.0), (36.0, 45.2), (34.9, 45.1), (33.7, 46.0), (32.35, 47.0), (31.38, 46.75)], step=.35, hem=.25, walk=True)
+    rim = [(38.25, 44.3), (37.75, 45.4), (36.1, 45.65), (35.05, 45.55), (34.0, 46.4), (32.5, 47.5), (31.45, 47.3)]      # the edges of the beds lie on the lawn as it is drawn: the ground module lets it down under the floors of this model and a little way round them
+    drape(b, [(31.1, 39.7), (35.32, 41.08), (34.12, 42.24), *rim, (31.2, 44.4)], "mulch_pine", up=lambda x, y: max(20.50 - .10 * (x - 31.2) - .07 * max(0, x - 34.1) - .20 * max(0, y - 44.0), low(x, y)), dz=.014, crown=(.10, .20), rim=rim, top=lambda x, y, t=bank(b, rim): max(t(x, y), low(x, y)), step=.35, hem=.25, walk=True)
     q = [(35.42, 40.98), (34.10, 42.12)]; b.sweep(q, Profile(0, 17.4).to(0, 20.38).to(-.30, 20.38).to(-.30, 19.9), "concrete_smooth", tint=110, lod=MID, caps=True, tol=(0, .02, .3)); b.collide_quad((*q[0], 17.4), (*q[1], 17.4), (*q[1], 20.38), (*q[0], 20.38))
-    drape(b, [(8.8, 34.7), (10, 35.45), (17, 39.95), (26.62, 43.15), (27.35, 46.1), (27.7, 47.7), (26.9, 47.1), (26.3, 46.1), (25, 46.2), (23, 46.0), (21, 45.5), (19, 44.9), (17, 44.2), (15, 43.4), (13, 42.4), (11, 41.3), (9.0, 39.8), (7.7, 37.0)], "mulch_pine", up=lambda x, y: 20.02 - .7 * max(0, 12 - x) if y < 43 else 20.02 + .30 * min(1, max(0, x - 25.2) / 2) - .7 * max(0, 12 - x), dz=.014, crown=(.10, .20), rim=[(27.7, 47.7), (26.9, 47.1), (26.3, 46.1), (25, 46.2), (23, 46.0), (21, 45.5), (19, 44.9), (17, 44.2), (15, 43.4), (13, 42.4), (11, 41.3), (9.0, 39.8), (7.7, 37.0)], step=.7, hem=.25, walk=True)
+    rim = [(27.72, 48.05), (27.1, 47.9), (26.4, 47.5), (25.7, 47.1), (25, 46.8), (23, 46.2), (21, 45.5), (19, 44.9), (17, 44.2), (15, 43.4), (13, 42.4), (11, 41.3), (9.0, 39.8), (7.7, 37.0)]
+    side = LineString([(26.62, 44.4), (27.35, 46.2), (27.7, 48.0)]); drape(b, [(12.4, 36.99), (17, 39.95), (26.62, 43.15), (27.35, 46.1), *rim[:10], (12.4, 42.07)], "mulch_pine", up=lambda x, y: max(20.02 if y < 43 else 20.02 + .30 * min(1, max(0, x - 25.2) / 2), 20.52 - .28 * side.distance(Point(x, y)), low(x, y)), dz=.014, crown=(.10, .20), rim=rim, top=lambda x, y, t=bank(b, rim): max(t(x, y), low(x, y)), step=.45, hem=.25, walk=True)
+    # its north end falls to the lawn: there the soil keeps to the ground as it is drawn, which the ground module lets down under the floors of this model
+    out_ = [(13, 42.4), (10.8, 41.7), (8.6, 40.2), (7.05, 37.1), (8.15, 34.29)]; edge = LineString(out_); base = lambda x, y: max(20.02 - .7 * max(0, 12 - x), float(b.ground(x, y)) + .03 + min(.10, .16 * edge.distance(Point(x, y))) + .12 * max(0, 1 - np.hypot(x - 10.0, y - 36.1) / .9) + .22 * max(0, 1 - np.hypot(x - 9.15, y - 35.0) / .7))
+    soil = lambda x, y, low=cut_floors(b, "grace-rollins", .42): (lambda h: max(h, min(low(x, y) + .02, h + .36)))(base(x, y))      # on a steep bank that upright face stands higher than the floor that it was drawn for
+    drape(b, [out_[-1], (8.8, 34.7), (10, 35.45), (13.0, 37.38), *out_[:-1]], "mulch_pine", up=soil, top=soil, step=.4, hem=.35, walk=True)
     V = [(27.69, 25.36, Z - .005), (30.92, 25.36, Z - .005), (31.05, 31.0, Z - .02), (27.15, 31.0, Z - .02)]; b.collide_quad(*V)
     # terraces: gravel between pairs of kerbs
     G = lambda p, q: min(float(b.ground(p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s)) for s in np.linspace(0, 1, 13)) - .45
@@ -367,12 +391,41 @@ def upper(b):
     [bush(b, x, y, 20.94, r, h, 81 + 5 * i) for i, (x, y, r, h) in enumerate(((32.7, 28.6, .60, .80), (33.8, 31.7, .66, .95), (32.6, 34.6, .58, .75), (33.6, 37.6, .68, .92)))]; S = [(26.72, 40.5), (26.72, 33.3)]; b.sweep(S[::-1], Profile(0, 19.6).to(0, 21.27).to(-.12, 21.27).to(-.12, 21.0), "concrete_smooth", tint=90, lod=MID, tol=(0, .05, .2))
 
 
+def balustrades(b):
+    """The two balustrades at the mouth of the walk on Clifton Road (photographs rsph2/004 and rsph/067, two solved cameras): fins of light precast concrete a foot apart with a closed panel between
+    them, a steel rail on the side of the walk that ends on the road in an upright S along the pavement. Their places are good to .3 m."""
+    M, TM = "cast_stone_rose", 235; e = np.array((.948, .318))
+    for pts, s in (([(31.20, 40.75), (31.27, 43.3), (31.38, 46.2), (31.55, 48.5), (31.72, 50.85)], 1), ([(28.15 + .0105 * (y - 41.2) ** 2, y) for y in np.linspace(41.2, 50.3, 6)], -1)):
+        G_ = [max(20.56 - .10 * max(0, y - 46.2), level(b, x, y) + .01) for x, y in pts]; yy = [q[1] for q in pts]; zf = lambda y: float(np.interp(y, (yy[0], yy[2], yy[-1]), (G_[0], G_[2], G_[-1])))
+        n = int(round(length(pts) / .3)); P = np.array(resample(pts, n)); D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1)[:, None]; N = np.c_[D[:, 1], -D[:, 0]] * s          # N points away from the walk
+        H = lambda i: .74 + .36 * np.sin(min(1, i / 5) * np.pi / 2)
+        for i in range(len(P)):
+            z, h = zf(P[i][1]), H(i)
+            with b.at(*P[i], 0, rot=float(np.degrees(np.arctan2(D[i][1], D[i][0])))) as p:
+                w, d, a, t = .0675, .10, z - .55, z + h
+                for v in (-1, 1): q = [(-w, v * d, a), (w, v * d, a), (w, v * d, t - .035), (-w, v * d, t - .035)]; p.quad(*(q if v < 0 else q[::-1]), M, tint=TM, lod=MID); q = [(-w, v * d, t - .035), (w, v * d, t - .035), (w, v * (d - .035), t), (-w, v * (d - .035), t)]; p.quad(*(q if v < 0 else q[::-1]), M, tint=TM, lod=FINE)
+                p.quad((-w, -d + .035, t), (w, -d + .035, t), (w, d - .035, t), (-w, d - .035, t), M, tint=TM, lod=FINE)
+                for v in (-1, 1): q = [(v * w, -d, a), (v * w, d, a), (v * w, d, t - .035), (v * w, d - .035, t), (v * w, -d + .035, t), (v * w, -d, t - .035)]; p.poly(q if v > 0 else q[::-1], M, tint=TM, lod=FINE)
+        k = sorted({*range(0, len(P), 3), len(P) - 1}); I = lambda i, o, dz: (*(P[i] + N[i] * o), zf(P[i][1]) + dz)
+        for i, j in zip(k, k[1:]):
+            for o, r in ((-.035 * s, 1), (.035 * s, -1)): V = [I(i, o * s, -.55), I(j, o * s, -.55), I(j, o * s, H(j) - .17), I(i, o * s, H(i) - .17)]; V = V if (r > 0) == (s > 0) else V[::-1]; b.quad(*V[::-1], M, tint=TM - 30, lod=ALL)
+            V = [I(i, -.035, H(i) - .17), I(j, -.035, H(j) - .17), I(j, .035, H(j) - .17), I(i, .035, H(i) - .17)]; b.quad(*(V if s < 0 else V[::-1]), M, tint=TM, lod=MID)
+        ring = [tuple(P[i] - N[i] * .12) for i in k] + [tuple(P[i] + N[i] * .12) for i in k[::-1]]; lo = min(zf(q[1]) for q in P); b.collide(*prism_mesh(ccw(ring), lo - .4, lo + 1.12))
+        # rail and its S
+        c = P[-1] - N[-1] * .19 + D[-1] * .20; z = zf(P[-1][1]); f, r = e * s, .15; far, near = .72, .27; A = np.linspace(0, np.pi, 7)
+        path = [(*(P[0] - N[0] * .19 - D[0] * .22), zf(P[0][1]) + .52), (*(P[0] - N[0] * .19 - D[0] * .10), zf(P[0][1]) + .70)] + [(*(P[i] - N[i] * .19), zf(P[i][1]) + min(.86, H(i) - .10 if i < 4 else .86)) for i in range(1, len(P), 4)] + [(*(P[-1] - N[-1] * .19), z + .87), (*(c - D[-1] * .06), z + .88), (*(c + f * .06), z + .88)]
+        path += [(*(c + f * (far + r * np.sin(v))), z + .73 + r * np.cos(v)) for v in A] + [(*(c + f * (near - r * np.sin(v))), z + .43 + r * np.cos(v)) for v in A] + [(*(c + f * (far - .02)), z + .28), (*(c + f * (far + .08)), z + .22), (*(c + f * (far + .11)), z + .10), (*(c + f * (far + .11)), z - .25)]
+        b.pipe(path, .021, "aluminium", n=(5, 3, 0), lod=MID)
+        for i in range(1, len(P), 3): a = P[i] - N[i] * .10; g = P[i] - N[i] * .19; zz = zf(P[i][1]); b.pipe([(*a, zz + .72), (*(g * .75 + a * .25), zz + .75), (*g, zz + min(.84, H(i) - .12))], .008, "paint_grey", n=(3, 0, 0), caps=False, lod=FINE)
+        o = np.array((-f[1], f[0])) * .03; b.collide(*prism_mesh(ccw([tuple(c + o), tuple(c - o), tuple(c + f * .87 - o), tuple(c + f * .87 + o)]), z - .2, z + .9))
+
+
 def build():
     b = Building("grace-rollins", "Grace Crum Rollins Building", osm=["way/190480051"], origin=(53.077, 759.004), angle=-61.42, floors=FL); b.thrift = "far"
-    tower(b); slabs(b); roof(b); podium(b); cafe(b); underpass(b); garden(b); upper(b)
+    tower(b); slabs(b); roof(b); podium(b); cafe(b); underpass(b); garden(b); upper(b); balustrades(b)
     b.foot_ok(4, "the slots of the podium are glazed almost down to the paving (photographs rsph2/003, 006, 009)"); [b.foot_ok(12, "the concrete of the plaza is asked for in .cache/work/centre/grace-rollins_terrain.json", *q) for q in ((-5.8, -1.0, 6), (1.2, -6.2, 4))]
     b.note("Grace Crum Rollins Building: the plan of the podium comes from the ground-floor plan in the brief of the school, lidar and two solved photographs; panels, slots, fins and floors are measured in photographs")
-    b.note("Grace Crum Rollins Building: guessed are the terrace door beside the cafe, the rooms behind the slots, the machines inside the roof screen, the shrubs of the upper bed, the gravel terraces towards Clifton Road (known from the aerial only) and the road side of the south podium")
+    b.note("Grace Crum Rollins Building: guessed are the terrace door beside the cafe, the rooms behind the slots, the kinds of the machines inside the roof screen (their heights and outlines come from lidar and the aerial), the shrubs of the upper bed, the gravel terraces towards Clifton Road (known from the aerial only) and the road side of the south podium")
     return b
 
 

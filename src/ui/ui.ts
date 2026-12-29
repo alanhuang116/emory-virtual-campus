@@ -75,10 +75,10 @@ export class UISystem implements GameSystem, App {
   private book: Book | null = null; private menu: Menu | null = null; private sheet: HTMLElement | null = null; private freeSheet: () => void = () => undefined; private freeSky: () => void = () => undefined; private freePhoto: () => void = () => undefined; private sky: SkyPanel | null = null; private photo: PhotoMode | null = null; private pad: TouchPad | null = null; private card = new WalkCard(); private nav: PadNav;
   private content0: Promise<Content>; private files: Promise<[Atlas, NavFile | null, NamesFile | null]>; private motion = matchMedia('(prefers-reduced-motion: reduce)'); private calm = this.still(); private byId = new Map<string, Place>(); private doors = new Doors(); private avatarsAsked = false;
   /** `near`: the place one is at; `front`: the building one stands before. */
-  private near: Place | null = null; private front: Place | null = null; private it: Interactable | null = null; private named = new Set<string>(); private hush = false; private walk: { w: Walk; at: number } | null = null;
+  private near: Place | null = null; private front: Place | null = null; private it: Interactable | null = null; private named = new Set<string>(); private hush = false; /** The place he asked to be set down at, and where that was: it speaks before its neighbours until he walks on. */ private aimed: { id: string; x: number; y: number; on: boolean } | null = null; private walk: { w: Walk; at: number } | null = null;
   private slow = 0; private slower = 0; private last = 0; private acted = { a: '', t: 0 }; private played = 0; private expected = 0; private asked = 0; /** Show the keys once more when the help page closes. */ private again = false; private gone = 0; private seen = { x: 1e9, y: 1e9, a: 0 };
 
-  /** On his way down to a place that he has chosen on the map (dive.ts); his feet have not touched the ground yet. */ private dive: Dive | null = null; private aloft = false; private ring: LandRing | null = null;
+  /** On his way down to a place that he has chosen on the map (dive.ts); his feet have not touched the ground yet. */ private dive: Dive | null = null; private aloft = false; private ring: LandRing | null = null; /** A stop of his walk waits below: it is told when he stands there, not on the way down. */ private due = false;
   /** He is a visitor and not a tool: he may be told that there is a finer quality (finest.ts). */ tells = false; private finest: FinestCard | null = null; private freeFinest: () => void = () => undefined; /** He knew it from an earlier visit. */ private knew = false; /** He has set off, but has not been out on the campus yet. */ private leaves = false; /** He was out there a moment ago, in this tab. */ private returns = false;
   /** What one sees out of the drone (drone.ts); it comes with the first one that is let go. */ private high: DroneView | null = null; private asked2 = false; private room: Room | null = null;
   /** What a game draws over the picture. */ private pane: (Pane & { el: HTMLElement; on: boolean }) | null = null; /** The big map, while a game wants a place pointed out on it. */ private pins: PinScreen | null = null; private pinsAsked = false; /** He has to find out where he is with his own eyes. */ private get blind(): boolean { return this.host.play?.activity()?.view === 'blind'; }
@@ -316,7 +316,7 @@ export class UISystem implements GameSystem, App {
 
   // ---- places, guidance, walks ------------------------------------------------------------------------------------
   place(id: string): Place | null { return this.byId.get(id) ?? null; }
-  guideTo(to: Spot, walk = false): void { if (!this.skip(to)) this.leaveWalk(); if (!this.lead(to)) return; this.enter(); if (walk && this.host.autopilot) { this.guide.led = true; this.host.autopilot(this.guide.points); } }
+  guideTo(to: Spot, walk = false): void { if (!this.skip(to.id)) this.leaveWalk(); if (!this.lead(to)) return; this.enter(); if (walk && this.host.autopilot) { this.guide.led = true; this.host.autopilot(this.guide.points); } }
   goal(to: Spot, from: { x: number; z: number } | undefined = this.ctx?.player.position): Target {
     const l = lawn(to.id); if (l) return { id: to.id, name: to.name, ...l }; const { graph, atlas } = this, place = this.place(to.id), b = to.building, d = from && graph && this.doors.nearest(to.id, from.x, from.z, (x0, z0, x1, z1) => graph.route(x0, z0, x1, z1, this.settings.stepFree), place && atlas ? (q) => atlas.distance(place, q.x, -q.z) < 6 : undefined);
     return d ? { id: to.id, name: to.name, ...front(d), cx: d.x, cz: d.z, door: true } : { id: to.id, name: to.name, x: to.x, z: -to.y, cx: b ? b.cx : to.x, cz: b ? -b.cy : -to.y };
@@ -325,11 +325,13 @@ export class UISystem implements GameSystem, App {
   /** Key G: off the bicycle first, then the route. */
   private stop(route = false): void { if (!route && this.host.play?.quit()) return; if (this.guide.active || this.walk) this.sound('close'); this.leaveWalk(); this.guide.stop(); }
   /** Whoever goes to a stop of his walk by himself, or lets himself be set down there, stays on the walk: what lies before that stop is left out. */
-  private skip(to: Spot): boolean { const k = this.walk, i = k ? k.w.stops.findIndex((s, n) => n >= k.at && s.placeId === to.id) : -1; if (!k || i < 0) return false; k.at = i; return true; }
-  goTo(to: Spot): void { const on = this.skip(to); if (on || this.guide.target?.id === to.id) this.guide.stop(); this.travel((this.atlas && before(this, to)) ?? to); if (on) this.atStop(); }
-  travel(to: Arrival): void {
-    if (this.dive) this.landed(true); const d = this.above(to); if (!d) { this.host.teleport(to.x, -to.y, to.heading, to.up); this.enter(); return; }
-    this.dive = d; this.aloft = true; this.el.classList.add('flying'); this.el.append(d.el); this.sound('dive'); this.buzz(14, 0.2, 0.3, 60); this.enter(); d.start();
+  private skip(id: string): boolean { const k = this.walk, i = k ? k.w.stops.findIndex((s, n) => n >= k.at && s.placeId === id) : -1; if (!k || i < 0) return false; k.at = i; return true; }
+  goTo(to: Spot): void { this.travel((this.atlas && before(this, to)) ?? to, to.id); }
+  /** `id`: the place whose name or icon he chose. Is it a stop of his walk, he has come there. */
+  travel(to: Arrival, id = ''): void {
+    const on = this.skip(id); if (on || (id && this.guide.target?.id === id)) this.guide.stop(); if (on) this.card.hide(); this.aimed = this.place(id) ? { id, x: to.x, y: to.y, on: false } : null; if (this.dive) { this.due = false; this.landed(true); }
+    const d = this.above(to); if (!d) { this.host.teleport(to.x, -to.y, to.heading, to.up); this.enter(); if (on) this.atStop(); return; }
+    this.due = on; this.dive = d; this.aloft = true; this.el.classList.add('flying'); this.el.append(d.el); this.sound('dive'); this.buzz(14, 0.2, 0.3, 60); this.enter(); d.start();
   }
   /** The way down to it out of the map, if this is the moment for it: the campus stands, and he does not mind things that move. */
   private above(to: Arrival): Dive | null {
@@ -344,7 +346,7 @@ export class UISystem implements GameSystem, App {
   private touchdown(): void { if (!this.aloft) return; this.aloft = false; this.ring?.land(); this.sound('arrive'); this.buzz(22, 0.4, 0.3, 150); }
   /** The lens is behind him: the instruments come back, and the place says its name. `cut`: something else came in between. */
   private landed(cut = false): void {
-    const { dive: d, hud } = this; if (!d) return; this.dive = null; this.el.classList.remove('flying'); if (cut) { d.end(); this.aloft = false; this.ring?.hide(); return; } this.touchdown(); this.seen.x = 1e9; this.slower = 0.25; this.watch(); if (hud && this.near && !this.blind && !this.card.open && hud.arriving?.id !== this.near.id) hud.setArrival(this.near);
+    const { dive: d, hud, due } = this; if (!d) return; this.dive = null; this.due = false; this.el.classList.remove('flying'); if (cut) { d.end(); this.aloft = false; this.ring?.hide(); if (due) this.atStop(); return; } this.touchdown(); this.seen.x = 1e9; this.slower = 0.25; this.watch(); if (due) this.atStop(); if (hud && this.near && !this.blind && !this.card.open && hud.arriving?.id !== this.near.id) hud.setArrival(this.near);
   }
   /** Something to feel, for thumbs on a glass (ms) or for hands on a controller (0…1 each, ms). */
   private buzz(glass: number, strong: number, weak: number, ms: number): void { if (this.touch) navigator.vibrate?.(glass); else this.host.controls.rumble?.(strong, weak, ms); }
@@ -354,20 +356,21 @@ export class UISystem implements GameSystem, App {
   private spot(id: string): Spot | null { const p = this.place(id); return p && this.atlas ? this.atlas.spot(p) : null; }
   startWalk(id: string, there: boolean): void {
     const w = this.content.walks.find((x) => x.id === id), p = this.ctx?.player.position, first = w && this.spot(w.stops[0].placeId); if (!w || !p || !first) return; this.leaveWalk(); this.guide.stop(); const near = Math.hypot(first.x - p.x, first.y + p.z) < 40;
-    if (there || near) { if (there) this.goTo(first); else this.enter(); this.walk = { w, at: 0 }; this.atStop(); } else { this.walk = { w, at: 0 }; if (this.lead(first)) this.enter(); else this.walk = null; }
+    if (there || near) { this.walk = { w, at: 0 }; if (there) this.goTo(first); else { this.enter(); this.atStop(); } } else { this.walk = { w, at: 0 }; if (this.lead(first)) this.enter(); else this.walk = null; }
   }
   /** A walk ends without a word: with G, with another goal, or at its last stop. */
   private leaveWalk(): void { this.walk = null; this.card.hide(); }
   /** At a stop: what there is to know, and the way on, which waits until the first lines are read. */
-  private atStop(): void { const k = this.walk; if (!k) return; const p = this.place(k.w.stops[k.at].placeId); if (p) { this.named.add(p.id); this.visit(p.id); } this.card.show(this, k.w, k.at); k.at++; const next = k.w.stops[k.at] && this.spot(k.w.stops[k.at].placeId); if (next) setTimeout(() => { if (this.walk === k) this.lead(next); }, 900); else this.walk = null; }
+  private atStop(): void { const k = this.walk; if (!k) return; const p = this.place(k.w.stops[k.at].placeId); if (p) { this.named.add(p.id); this.visit(p.id); } this.card.show(this, k.w, k.at); const n = ++k.at, next = k.w.stops[n] && this.spot(k.w.stops[n].placeId); if (next) setTimeout(() => { if (this.walk === k && k.at === n && !this.due) this.lead(next); }, 900); else this.walk = null; }
   private arrived(id: string, name: Text): void { if (this.blind) { this.leaveWalk(); return; } /* he came by while he had to find out where he is */ this.sound('arrive'); const k = this.walk; if (k && k.w.stops[k.at]?.placeId === id) { this.atStop(); return; } const p = this.place(id); if (p) { this.named.add(id); this.visit(id); } const w = p ? null : this.content.art.find((q) => q.id === id); this.hud?.setArrival(p ?? { id: '', name, summary: w && w.artist ? { en: `${w.artist}, ${w.year}`, zh: `${w.artist}，${w.year}` } : null }); }
   private visit(id: string): void { if (this.been.has(id)) return; this.been.add(id); write('been', [...this.been]); }
   /** Which described place the visitor is at: against its walls, or on its ground; and whether a building stands right in front. */
   private watch(): void {
     const { atlas, ctx, hud } = this; if (!atlas || !ctx || !hud) return; const x = ctx.player.position.x, y = -ctx.player.position.z, was = this.seen, h0 = hud.lens.heading; if (Math.abs(x - was.x) + Math.abs(y - was.y) < 0.6 && Math.abs(turn(h0 - was.a)) < 5) return; this.seen = { x, y, a: h0 }; const a = (h0 * Math.PI) / 180, ax = x + Math.sin(a) * 8, ay = y + Math.cos(a) * 8; let best: Place | null = null, low = Infinity, front: Place | null = null, close = 22;
     if (this.card.open) { const p = this.place(this.card.place); if (p && atlas.distance(p, x, y) > 28) this.card.pass(); }
+    const aim = this.aimed, off = aim ? Math.hypot(aim.x - x, aim.y - y) : 0; if (aim && off < 20 && !aim.on) { aim.on = true; aim.x = x; aim.y = y; } else if (aim?.on && off > 14) this.aimed = null; const mine = this.aimed?.on ? this.aimed.id : '';
     for (const p of atlas.ranked) {
-      const [mx, my] = atlas.middle(p); if (Math.abs(mx - x) > 170 || Math.abs(my - y) > 170) continue; const walls = atlas.parts.has(p.id), d = atlas.distance(p, x, y), ahead = walls && d < 26 && atlas.distance(p, ax, ay) < Math.max(0.5, d - 5), own = p === this.near;
+      if (p.id === mine) { low = -Infinity; best = p; } const [mx, my] = atlas.middle(p); if (Math.abs(mx - x) > 170 || Math.abs(my - y) > 170) continue; const walls = atlas.parts.has(p.id), d = atlas.distance(p, x, y), ahead = walls && d < 26 && atlas.distance(p, ax, ay) < Math.max(0.5, d - 5), own = p === this.near;
       const reach = (walls ? (ahead ? 24 : 9) : 10) + (own ? 6 : 0), v = d - p.weight * 1.5 - (ahead ? 9 : 0) + (walls ? 0 : 14) - (own ? 4 : 0); if (d < reach && v < low) { low = v; best = p; } if (ahead && d < close) { close = d; front = p; }
     }
     this.front = front; const hush = this.hush; this.hush = false; hud.near = best; if (best === this.near) return; this.near = best; ctx.events.emit('poi:near', { id: best?.id ?? null }); if (!best) return; this.visit(best.id); if (this.blind || this.named.has(best.id)) return; this.named.add(best.id); if (!hush && !this.card.open) hud.setArrival(best);

@@ -25,9 +25,9 @@
    "enc": "delta2",
    "cut": {
     "file": "ground/cuts.bin.gz",
-    "cells": 20193,
-    "verts": 168186,
-    "tris": 85158
+    "cells": 20200,
+    "verts": 168370,
+    "tris": 85250
    }
   },
   "outer": {

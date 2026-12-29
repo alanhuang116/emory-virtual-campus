@@ -398,6 +398,14 @@ def below_floors(H, h, C, F, res=.1, gap=.03):
     return z[:NN].reshape(H.shape), z[NN:]
 
 
+def held(H, C, h):
+    """Corners of the grid whose heights stay as they were (held.json: x and y of the north-west corner of a box, then z from north to south).
+    A model whose edges were cut to the ground as it lay already lowered would press it down again, further with every computation, until its own walls hang in the air."""
+    for q in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "held.json"), encoding="utf8")):
+        z = np.array(q["z"], float); r, c = int(Y1 - q["y"]), int(q["x"] - X0); old = H[r:r + z.shape[0], c:c + z.shape[1]]; n = int(((C.x > q["x"]) & (C.x < q["x"] + z.shape[1] - 1) & (C.y < q["y"]) & (C.y > q["y"] - z.shape[0] + 1)).sum())
+        print(f"  held: {q['what'][:90]}: {int((np.abs(z - old) > .005).sum())} of {z.size} corners, by up to {np.abs(z - old).max():.2f} m" + (f"; {n} corners of walls in it are not held" if n else "")); H[r:r + z.shape[0], c:c + z.shape[1]] = z
+
+
 def main():
     from scipy.interpolate import LinearNDInterpolator
     from scipy.spatial import cKDTree
@@ -438,7 +446,7 @@ def main():
     import stairs
     for o in ST:  # the ground under a stair is the slope through its nosings, and it runs out within a metre beside steps without walls and before their ends
         for u in o["units"]: i, d = sided(u["poly"], x, y, seg, sst, 1.2); t, _ = stairs.frame(o["axis"], np.c_[x[i], y[i]]); up = stairs.ramp(o, t); foot = firm[i] & (d > .1) & (up > H[i]) & np.any([np.hypot(x[i] - fx, y[i] - fy) < r for fx, fy, r in edits.FEET], 0); H[i] += np.where(foot, 0, (up - H[i]) * np.clip(1 - np.maximum(d - .2, 0), 0, 1))
-    raw, h = G(H).copy(), H[NN:].copy(); own = fill_poly([F["buildings"].buffer(-1.0)], .5) > 0; hold = np.ones((1441, 1441)); hold[G(np.r_[at(own)]) | G(pin)] = 0; print("steepest bank left", round(float(ease(raw, E, S_, hold, .97, 600)), 2)); h = steady(C, face, raw, h); H, h = carve(raw, h, C, seg, sst); H, h = below_floors(H, h, C, F); h = strips.settle(C, H, cut.tie(C, H, h))
+    raw, h = G(H).copy(), H[NN:].copy(); own = fill_poly([F["buildings"].buffer(-1.0)], .5) > 0; hold = np.ones((1441, 1441)); hold[G(np.r_[at(own)]) | G(pin)] = 0; print("steepest bank left", round(float(ease(raw, E, S_, hold, .97, 600)), 2)); h = steady(C, face, raw, h); H, h = carve(raw, h, C, seg, sst); H, h = below_floors(H, h, C, F); held(H, C, h); h = strips.settle(C, H, cut.tie(C, H, h))
     np.savez(os.path.join(WORK, "heights.npz"), z=H.astype(np.float32), raw=raw.astype(np.float32), zR=G(a).astype(np.float32), zO=G(b).astype(np.float32), d=G(dn).astype(np.float32)); pickle.dump((C, h), open(os.path.join(WORK, "cuts.pkl"), "wb"))
     e = np.abs(H - Z[::2, ::2]); print("change against the survey: p50 p90 p99 m", np.percentile(e, [50, 90, 99]).round(3)); s = lambda A, m: np.abs(A[1:-1, 2:] + A[1:-1, :-2] - 2 * A[1:-1, 1:-1])[m[1:-1, 1:-1]].mean(); st = G(dn) < -2; pvm = G(pv > .8); print("roughness (mean |2nd difference|, mm) streets", round(1e3 * s(Z[::2, ::2], st), 1), "->", round(1e3 * s(H, st), 1), " walks", round(1e3 * s(Z[::2, ::2], pvm), 1), "->", round(1e3 * s(H, pvm), 1)); write(H, C, h); print(round(time.time() - t0, 1), "s")
 

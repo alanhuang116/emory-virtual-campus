@@ -29,6 +29,7 @@ Marks: **[S]** seen, **[M]** measured (lidar +-0.15 m; west front from the 1959 
 - **East side of the wings** [M: aerial]: pairs again, module 5.5 m. North wing y 209.9/211.8, 215.5/217.4, 220.9/223, 226.4/228.5, 232/234.1; three storeys visible above the yard. South wing y 149.3/151.1, 154.8/156.6.
 - **North side of the middle block** [M: aerial]: the top storey has 13 wide windows 1.7 x 1.9 m every 2.7 m (x 394 to 362), 302.2-304.1, grey frames, moulding above and below; the two storeys below have pairs every 5.4 m (heads 299.7, 296.4). A low white annex with a black ribbon window (294.3-296) stands before its western part.
 - Stair blocks on the east side: plain white with a rounded corner and very few small windows [S: clinic/003].
+- **Areaway on the east side of the north wing** [M: lidar]: floor 288.0 to 288.2, x 357..360.2, y 209..236.9; wall with a pipe rail at x 360.0..360.6, top of the rail 295.0; the yard behind lies at 293.7 to 293.9 right up to that wall and south to the annex. Its floor (concrete slab, strip of gravel) and the wall across its north end are guesses [I].
 - **Bridge** [S: clinic/003, a picture of the design]: glass on both sides with white posts every 1.5 m, blue fascia below and above, letters THE EMORY CLINIC; grey round posts under it.
 
 ## Ground floor

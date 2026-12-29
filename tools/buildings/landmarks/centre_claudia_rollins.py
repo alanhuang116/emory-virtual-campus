@@ -459,10 +459,12 @@ def terrace(b):
     # the drawn ground still has the mulch of a tree here that is long gone, a few centimetres high: floor and plaza swell gently over it
     from shapely.ops import unary_union
     pit = b.local(np.array((47.6, 733.75))); hump = lambda x, y: .05 * (lambda t: t * t * (3 - 2 * t))(float(np.clip((2.1 - np.hypot(x - pit[0], y - pit[1])) / .8, 0, 1))); over = lambda x, y: (lambda h: level(b, x, y) + .008 + h if h > 0 else -9)(hump(x, y))
-    W0 = drape(b, [(-13.5, 14.2), (-13.5, 12.0), (xr, 12.0), (xr, 14.2)], PV, up=over, dz=.008, step=.42, hem=.1, tint=CT); posts = unary_union([Point(q).buffer(r + .012, 10) for q, r in [*POSTS, ((2.84, 31.2), .45)]])
+    W0 = drape(b, [(-13.5, 14.2), (-13.5, 12.0), (xr, 12.0), (xr, 14.2)], PV, up=over, dz=.008, step=.42, hem=.1, walk=True, tint=CT); posts = unary_union([Point(q).buffer(r + .012, 10) for q, r in [*POSTS, ((2.84, 31.2), .45)]])
     under = [(x0, 26.6), e, (-2.6, 27.5), (-2.72, 27.72), (-3.1, 28.1), *south, (-21.85, 17.23), (-19.45, 16.58), (-16.70, 15.97), *north[::-1]]; kw = dict(up=lambda x, y: max(up(x, y), over(x, y)), top=top, dz=.008, crown=(.03, .06))
+    W4 = drape(b, [(xr, 12.0), (xr, 6.15), (-5.63, 8.64), (-6.88, 10.99), (-7.35, 12.0)], PV, up=over, dz=.008, step=.42, hem=.1, walk=True, tint=CT)      # between the apron and the dark line of stone: the ground module takes this corner, with floors on all sides, for a floor of the model and lowers it
+    W5 = drape(b, [(-1.27, 1.80), (-.94, 1.41), (-.55, 1.80)], PV, up=over, dz=.008, step=.42, hem=.1, walk=True, tint=CT)      # the same, a hand wide, where that line crosses the edge of the apron
     W2 = drape(b, under, MO, step=.62, hem=.8, walk=True, tint=0, lod=FINE, sink=BED, **kw); drape(b, under, FL, step=1.86, tint=100, lod=(1,), **kw)      # mortar, the flags lie on it
-    f0 = surface(W0, W1, W2, *parts[1:]); on = lambda x, y: float(np.nanmax([level(b, x, y), f0(x, y)]))
+    f0 = surface(W0, W1, W2, W4, W5, *parts[1:]); on = lambda x, y: float(np.nanmax([level(b, x, y), f0(x, y)]))
     edge = unary_union([course(b, q, .60, "flags_mauve", on, lift=.008, cut=posts) for q in ([(xr, 28.0), (xr, 22.0)], south[1:], [*north[:0:-1][1:], (XS, far_y)], [(-16.03, 16.36), (-15.44, 14.72)])])
     # the dark line of stone that runs from the floor under the bridge past the bowls and round the lawn (photographs rsph/002, rsph2/005, 006)
     strip(b, b.local(np.array(LINE)), .40, "granite_umber", on, lift=.014)

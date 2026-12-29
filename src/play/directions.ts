@@ -1,3 +1,4 @@
+import { chinese } from '../ui/called.ts';
 import type { Text } from '../ui/host.ts';
 
 /**
@@ -55,9 +56,6 @@ export function spoken(p: { id?: string; name: Text }): Text {
   if (!bare) en = kind ? `the ${en}` : p.id && !/^(way|relation|node)\//.test(p.id) ? en : `the ${en} building`; en = en.replace(/^The /, 'the ');
   let zh = p.name.zh.replace(/\s*[(（].*?[)）]/g, '').split(/：/)[0].replace(/与.*$/, '').trim(); const dot = zh.lastIndexOf('·'); if (dot > 0) zh = zh.slice(dot + 1); return T(en, zh || en);
 }
-/** Other buildings with a name on the map. Students mix both languages here ("Tarbutton 楼"), and the English part is what stands on the wall. */
-const MIXED: Record<string, string> = { Anthropology: '人类学楼', 'Modern Languages': '现代语言楼', 'North Decatur Building': '北迪凯特楼', 'Visual Arts Building': '视觉艺术楼', 'South Parking Deck': '南停车楼', 'East Parking Deck': '东停车楼', "Emory Children's Center": 'Emory 儿童中心', 'Emory Presbyterian Church': '长老会教堂', 'Woodruff Residential Center': '伍德拉夫宿舍中心', 'McDonough Field Stage': '球场边的舞台' };
-const mixed = (n: string): string => MIXED[n] ?? n.replace(/^Emory /, '').replace(/ (Hall|Building|House|Research Building|Complex)$/, ' 楼').replace(/ (Parking Deck)$/, ' 停车楼').replace(/ Center$/, ' 中心').replace(/ Church$/, ' 教堂').replace(/ Bridge$/, ' 桥').replace(/ Pavilion$/, ' 凉亭').replace(/ School$/, ' 学校');
 const STREET: Record<string, string> = { 'Clifton Road': '克利夫顿路', 'Oxford Road': '牛津路', 'North Decatur Road': '北迪凯特路', 'Haygood Drive': '海古德路', 'Fishburne Drive': '菲什伯恩路', 'Asbury Circle': '阿斯伯里环路', 'Eagle Row': '雄鹰街', 'Woodruff Circle': '伍德拉夫环岛' };
 
 const boxOf = (r: readonly P2[]): [number, number, number, number] => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of r) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; } return [a, b, c, d]; };
@@ -75,7 +73,7 @@ export function landmarks(places: readonly PlaceLike[], buildings: readonly Shap
   }
   for (const b of buildings) {
     if (!b.name || used.has(b) || !/^[A-Z][A-Za-z.'’ ]{3,34}$/.test(b.name) || /Campus Services|Facility|Bank|SunTrust|Lodge|Warehouse|Annex|Connector|Recycling|Telecommunications|Fire|Field House|Administration|Energy Plant|Business School|School of Medicine|Hospital|Research Building I|Clinic|Hotel|Graduate Housing|Foundation Building|Memorial Building/.test(b.name)) continue;
-    const q = boxes.get(b)!; if ((q[2] - q[0]) * (q[3] - q[1]) < 250) continue; const short = b.name.replace(/^(?:[A-Z][a-z]+ ){3,}(?=[A-Z][a-z]+ Hall$)/, ''), name = spoken({ id: b.id, name: T(short, mixed(short)) }); out.push({ id: b.id ?? b.name, name, sight: name, ring: b.ring, x: (q[0] + q[2]) / 2, y: (q[1] + q[3]) / 2, kind: 'building', rank: 4, box: q });
+    const q = boxes.get(b)!; if ((q[2] - q[0]) * (q[3] - q[1]) < 250) continue; const short = b.name.replace(/^(?:[A-Z][a-z]+ ){3,}(?=[A-Z][a-z]+ Hall$)/, ''), name = spoken({ id: b.id, name: T(short, chinese(short)) }); out.push({ id: b.id ?? b.name, name, sight: name, ring: b.ring, x: (q[0] + q[2]) / 2, y: (q[1] + q[3]) / 2, kind: 'building', rank: 4, box: q });
   }
   return out;
 }

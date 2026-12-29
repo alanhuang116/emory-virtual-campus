@@ -30,6 +30,17 @@ const FIXES = [
   { wide: 5, kind: 'plaza', drop: [[765.54, -185.65], [734.19, -143.62], [696.24, -98.52]], way: [[765.54, -185.65], [734.19, -143.62], [696.24, -98.52]] }, // between the two houses of The Ridge: a broad paved walk, no street (way 1309209066)
   { wide: 5, kind: 'plaza', way: [[61.91, -374.3], [100.97, -375.24]] }, // north of the Student Center: the brick goes on to the residence halls round the Wagner Quadrangle (aerial picture of October 2025), the map leaves out 39 m of it
   { drop: [[-154.76, -912.53], [-168.23, -919], [-165.75, -927.07]] }, // north-west of the School of Nursing: between the yard and the terrace above it stands a wall of 3.5 m, and nothing shows the stair that the map must mean
+  // Health Sciences Research Buildings, a court without a single way on the map (docs/buildings/centre-hsrb.md; tried with the visitor's own body): from the road to the terrace with the tables,
+  // and on to the hall, to the cafe and to the atrium. Nobody of the crowd turns into the last three, which end at doors; they are for whoever asks the way.
+  { wide: 2.3, kind: 'footway', way: [[601.66, -447.12], [601, -444], [600, -437.6], [603.5, -435.2], [607, -435.3], [608.51, -436.6]] },
+  { wide: 2.3, kind: 'footway', way: [[600, -437.6], [597, -430.5], [592.5, -427.5], [578, -413]] },
+  { wide: 2.3, kind: 'footway', way: [[597, -430.5], [596, -427], [596, -420], [598.5, -415], [598.5, -413.5]] },
+  { wide: 2.3, kind: 'footway', way: [[592.5, -427.5], [588, -431.5], [581, -433.5], [578, -433.5], [574, -436], [573, -439]] },
+  { drop: [[568.75, -401.2], [573.16, -399.06]], way: [[568.75, -401.2], [570.85, -400.18], [573.16, -399.06]] }, // their portal on Haygood Drive
+  { wide: 2.3, kind: 'footway', way: [[570.85, -400.18], [574.5, -407.5]] },
+  { wide: 2.3, kind: 'footway', way: [[640.06, -362.35], [637.5, -365], [635.5, -366]] }, // and the main entrance on the drive
+  // The curved walk at their west corner: down its middle, as the aerial picture of October 2025 shows it, and not along its inner edge.
+  { drop: [[487.3, -432.51], [489.06, -433.56], [490.52, -434.24], [491.69, -434.65], [493.07, -434.71], [494.56, -434.53], [495.8, -434.05], [497.84, -432.96], [499.37, -432.33], [500.85, -432.15], [502.29, -432.6], [504.78, -434.33]], way: [[487.3, -432.51], [489, -432.6], [490.5, -433.5], [492, -433.9], [493.8, -433.8], [495.7, -433.1], [497.8, -432.1], [499.6, -431.2], [501, -431], [502.2, -431.5], [503.3, -432.5], [504.78, -434.33]] },
   // Glass bridges and corridors between upper floors (ways 40543943, 40543944, 293658371, 1081976392, 41169861, 41169866): on the map they look like ways on the ground.
   ...[[[287.68, -117.69], [290.95, -109.34], [292.29, -107], [294.33, -105.19], [296.87, -104.22], [299.74, -103.9], [321.41, -103.71], [344.22, -104.44], [381.34, -105.61]], [[296.87, -104.22], [281.26, -104.25], [278.64, -104.58], [276.37, -105.88], [274.23, -107.99], [272.03, -112.04]],
     [[375.73, -131.66], [370.19, -113.19]], [[441.08, -155.26], [402.35, -141.94]], [[464.75, 26.82], [464.68, 24.89], [464.34, 14.6]], [[542, 28.56], [558.52, 27.44]], [[381.34, -105.61], [382.9, -105.99]]].map((drop) => ({ drop })), // the last one: a stub that was left of these bridges before the hospital tower

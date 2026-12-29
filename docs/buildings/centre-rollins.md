@@ -56,7 +56,7 @@ No photograph shows these parts, or only at a slant. They are guesses.
   * The planted slope at the east corner and its nine bushes. Photograph 048 shows that it is planted, not with what.
   * The machines inside the roof screen, and the rooms behind the glass except the hall. The painting in the hall repeats its colours, it is not a copy.
 * **Grace Crum Rollins Building**
-  * The terrace door beside the cafe, the rooms behind the tall slots of the podium, the machines inside the oval screen.
+  * The terrace door beside the cafe, the rooms behind the tall slots of the podium, what the machines inside the oval screen are (their heights and outlines are measured).
   * The street side: the gravel terraces with their kerbs are known from the aerial only, and so is the road side of the south podium. The soil and the bushes beside the walk to the upper doors are made up; the raised bed there has a low wall on the side of the walk in photograph `rsph2/004`, its other sides are concluded.
 * **Claudia Nance Rollins Building**
   * The windows of the west block, of the north-west side of the tower and of the last bay of the road side come from one slanting aerial view; how they are divided is a guess.
@@ -67,8 +67,8 @@ No photograph shows these parts, or only at a slant. They are guesses.
 ## Left out on purpose
 
 * Shields and emblems. The names of the houses and of the school are plain letters.
-* Free-standing things. What the photographs show is listed with its evidence in `.cache/ref/centre/randall-rollins/props_wanted.json`: lamps, light bollards with a white dish, bicycle racks, bowls with small trees, clipped shrubs, young trees, and the trees of the survey of 2018 that are gone. The two **precast seat walls** along the south walk, from (94, 666) and (96.5, 669) to (67, 705) and (70.5, 709.5), .5 m high, are in that list too.
-* On Clifton Road: the sign wall with the number 1518. The two light balustrades of upright fins with S-shaped rails at the mouth of the walk to the upper doors of Grace Crum are missing, not left out on purpose: measured, with coordinates, in `centre-grace-rollins.md`.
+* Free-standing things. What the photographs show is listed with its evidence in `.cache/ref/centre/randall-rollins/props_wanted.json`: lamps, light bollards with a white dish, bicycle racks, bowls with small trees, clipped shrubs, young trees, and the trees of the survey of 2018 that are gone. The two **precast seat walls** along the south walk (`rsph2/008, 009`, both older than R. Randall; .5 m high, a rounded cap .45 m wide on a base that stands back, louvred boxes in the base) belong to the model of R. Randall: they stand where the aerial of 2025 shows their light tops, the east one from (91.2, 680.5) to (76.5, 700.9), the west one from (71.6, 699.4) to (79.2, 688.3), good to .7 m. The solved cameras of the two photographs put them about .8 m further west. The aerial shows another light line further south, from (90.2, 671.5) to (92.2, 668.7) and on to (97.4, 661), and the photographs show the west wall going on to the south: how far is not known, so these parts are left out.
+* On Clifton Road: the sign wall with the number 1518 of the photograph of 2010, which is gone in the one of 2022. The two balustrades at the mouth of the walk to the upper doors of Grace Crum are in the model of that house.
 
 ## Colours (approximate sRGB, neutral light)
 

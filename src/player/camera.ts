@@ -42,6 +42,14 @@ const SKIN = 0.21;
 /** And over the ground. */
 const CLEAR = 0.24, WHISKERS = [0.24, -0.24, 0.52, -0.52];
 
+/** Follows a value that jumps: it sets off softly and comes to rest softly, critically damped and solved exactly, so it is the same at every frame rate. */
+class Soft {
+  private v = 0;
+  constructor(public x: number) {}
+  set(x: number): void { this.x = x; this.v = 0; }
+  to(t: number, om: number, dt: number): void { const e = this.x - t, k = Math.exp(-om * dt), a = (this.v + om * e) * dt; this.v = (this.v - om * a) * k; this.x = t + (e + a) * k; }
+}
+
 /**
  * The camera on its boom. It turns about a point over the shoulder; the boom shortens before a wall cuts it, at once when it must, and grows again without haste.
  * Heights are filtered against the expected climb, so stairs neither shake the view nor leave it behind.
@@ -54,7 +62,7 @@ export class CameraRig {
   /** Shares of the picture's height that the panel of a conversation covers from below, and what is written at the top: the face stands clear between them. */ cover = 0.38; above = 0;
   /** Metres from the turning point now, and whether the subject is too close to be seen. */ dist = 3.6; hidden = false;
   /** Seconds since the visitor turned the view. */ idle = 0;
-  private py = 0; private pv = 0; private foot = 0; private stood = true; private rise = new Glide(0.9); private sx = 0; private sz = 0; private qx = 0; private qz = 0; private up = 1.5; private side = 0.38; private len = 3.6; private open = 1; private pull = 0; private lift = 0; private liftV = 0; private lx = 0; private lz = 0; private top0 = 0; private top1 = 0; private tilt = 0; private clear = 0; private wood = 0; private roof = 0; private roofed = false; private n = 0; private whisk = [99, 99, 99, 99]; private wide = 0; private zoom = 1; private roll = 0; private px = 0; private pz = 0;
+  private py = 0; private pv = 0; private foot = 0; private stood = true; private rise = new Glide(0.9); private sx = 0; private sz = 0; private qx = 0; private qz = 0; private up = new Soft(1.5); private side = new Soft(0.38); private len = 3.6; private open = 1; private pull = 0; private lift = 0; private liftV = 0; private lx = 0; private lz = 0; private top0 = 0; private top1 = 0; private tilt = 0; private clear = 0; private wood = 0; private roof = 0; private roofed = false; private n = 0; private whisk = [99, 99, 99, 99]; private wide = new Soft(0); private zoom = 1; private roll = 0; private px = 0; private pz = 0;
   private dip = 0; private dipV = 0; private phase = 0; private bob = 0; private drift = 0; private driftT = 0; private at: (() => Spot3 | null) | null = null; private tug = 0; private wy = 0; private wp = 0; /** Face to face: 0 as always, 1 close; over which shoulder; metres from him to what he looks at, and its height; how much finer the view turns now. */ private close = 0; private tall = 0; /** From behind his shoulder, or from beside it with him out of the picture: half of an arm at its edge would be neither. */ private behind = true; private near2 = new Glide(2); private hand = 1; private far = 99; private fine = 1;
   private o = new THREE.Vector3(); private d = new THREE.Vector3(); private v = new THREE.Vector3(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private f = new THREE.Vector3(0, 0, -1);
   readonly pivot = new THREE.Vector3(); /** A vehicle that is no part of the world: metres along a ray to its wall, 99 when it is not in the way. */ block: ((o: THREE.Vector3, d: THREE.Vector3, max: number) => number) | null = null; /** Leaves he would vanish behind: the lens stays under them, softly. */ crowns: Crowns | null = null;
@@ -74,7 +82,7 @@ export class CameraRig {
   footfall(left: boolean): void { const t = left ? 0 : 0.5, e = wrap((t - this.phase) * Math.PI * 2) / (Math.PI * 2); this.phase += e * 0.5; }
   land(impact: number): void { if (!this.calm && this.bobbing) this.dipV -= Math.min(2.4, Math.max(0, impact - 1.5) * 0.28); }
   /** After a cut: no easing from the old place. */
-  snap(s: Subject, shot: Shot): void { this.py = this.foot = s.y; this.pv = 0; this.stood = s.grounded; this.rise.reset(s.y); this.sx = this.qx = s.vx; this.sz = this.qz = s.vz; const f = this.first; this.up = f ? shot.eye : shot.up; this.side = f ? 0 : shot.side; this.len = this.dist = f ? 0 : shot.dist * this.reach; this.open = 1; this.pull = this.lift = this.liftV = this.top0 = this.top1 = this.tilt = this.wood = this.roof = this.dip = this.dipV = this.px = this.pz = this.wy = this.wp = 0; this.whisk.fill(99); this.at = null; this.close = 0; this.near2.reset(0); this.hand = this.fine = 1; this.far = 99; }
+  snap(s: Subject, shot: Shot): void { this.py = this.foot = s.y; this.pv = 0; this.stood = s.grounded; this.rise.reset(s.y); this.sx = this.qx = s.vx; this.sz = this.qz = s.vz; const f = this.first; this.up.set(f ? shot.eye : shot.up); this.side.set(f ? 0 : shot.side); this.len = this.dist = f ? 0 : shot.dist * this.reach; this.open = 1; this.pull = this.lift = this.liftV = this.top0 = this.top1 = this.tilt = this.wood = this.roof = this.dip = this.dipV = this.px = this.pz = this.wy = this.wp = 0; this.whisk.fill(99); this.at = null; this.close = 0; this.near2.reset(0); this.hand = this.fine = 1; this.far = 99; }
 
   update(dt: number, s: Subject, shot: Shot): void {
     const w = this.world, cam = this.camera, first = this.first, calm = this.calm; this.idle += dt; this.n++;
@@ -87,13 +95,13 @@ export class CameraRig {
     this.aim(dt, s, shot); this.tilt = damp(this.tilt, first || calm || s.speed < 0.5 ? 0 : clamp((0.5 * s.rise * Math.cos(s.course - this.yaw)) / Math.max(1.5, s.speed), -0.26, 0.16), 2.2, dt); // down the stairs the view tilts with them, and the lens stays over the steps behind
     const face = shot.face && this.at && this.far < 7 ? shot.face : null; if (face && this.close < 0.02 && !first) this.hand = this.elbow(s); // what is spoken of and stands far away is seen as always
     if (calm) this.near2.reset((this.close = face ? 1 : 0)); else this.close = this.near2.move(face ? 1 : 0, 0, face ? 2.2 : 3.4, dt);
-    const fw = shot.fov * (calm ? 0 : 1), zoom = this.near ? 0.45 : 1; this.wide = damp(this.wide, fw, 3.5, dt); this.zoom = calm ? zoom : damp(this.zoom, zoom, 9, dt); const own = this.fov + this.wide, fov = upright((own + (Math.min(own, CLOSE) - own) * this.close) * this.zoom, cam.aspect); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    const fw = shot.fov * (calm ? 0 : 1), zoom = this.near ? 0.45 : 1; this.wide.to(fw, 6, dt); this.zoom = calm ? zoom : damp(this.zoom, zoom, 9, dt); const own = this.fov + this.wide.x, fov = upright((own + (Math.min(own, CLOSE) - own) * this.close) * this.zoom, cam.aspect); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     this.fine = Math.min(1, Math.tan((fov * Math.PI) / 360) / Math.tan((upright(this.fov, cam.aspect) * Math.PI) / 360));
     this.roll = damp(this.roll, calm ? 0 : s.roll, 6, dt); this.look(dt, shot);
     const cp = Math.cos(this.e.x), sp = Math.sin(this.e.x), fx = Math.sin(-this.e.y), fz = -Math.cos(this.e.y), dir = this.f.set(fx * cp, sp, fz * cp);
     // ---- the turning point: from the neck to the shoulder, a little behind when he starts and ahead when he runs ----
-    this.up = damp(this.up, first ? shot.eye : face ? clamp(this.tall + 0.04 - this.py + Math.sin(this.pitch) * this.dist, 0.8, 1.72) : shot.up, face ? 3.5 : 7, dt); /* face to face the lens is as high as the eyes it looks into, sitting or standing: it never looks down on anybody */ this.side = damp(this.side, first ? 0 : face ? shot.side * this.hand : THREE.MathUtils.lerp(shot.side * Math.min(1, this.reach * 1.6) * smooth(0.35, 1.4, cam.aspect), this.shift.to, this.shift.k), face ? 2.6 : 6, dt); this.sx = damp(this.sx, s.vx, 4.5, dt); this.sz = damp(this.sz, s.vz, 4.5, dt); this.qx = damp(this.qx, s.vx, 13, dt); this.qz = damp(this.qz, s.vz, 13, dt);
-    const lead = first || calm ? 0 : shot.lead / 6.2, lag = first || calm ? 0 : 0.14, head = this.o.set(s.x, this.py + this.up, s.z); let ox = -fz * this.side + this.sx * lead - (this.qx - this.sx) * lag, oz = fx * this.side + this.sz * lead - (this.qz - this.sz) * lag; const l = Math.hypot(ox, oz);
+    this.up.to(first ? shot.eye : face ? clamp(this.tall + 0.04 - this.py + Math.sin(this.pitch) * this.dist, 0.8, 1.72) : shot.up, face ? 6 : 12, dt); /* face to face the lens is as high as the eyes it looks into, sitting or standing: it never looks down on anybody */ this.side.to(first ? 0 : face ? shot.side * this.hand : THREE.MathUtils.lerp(shot.side * Math.min(1, this.reach * 1.6) * smooth(0.35, 1.4, cam.aspect), this.shift.to, this.shift.k), face ? 4.5 : 10, dt); this.sx = damp(this.sx, s.vx, 4.5, dt); this.sz = damp(this.sz, s.vz, 4.5, dt); this.qx = damp(this.qx, s.vx, 13, dt); this.qz = damp(this.qz, s.vz, 13, dt);
+    const lead = first || calm ? 0 : shot.lead / 6.2, lag = first || calm ? 0 : 0.14, head = this.o.set(s.x, this.py + this.up.x, s.z); let ox = -fz * this.side.x + this.sx * lead - (this.qx - this.sx) * lag, oz = fx * this.side.x + this.sz * lead - (this.qz - this.sz) * lag; const l = Math.hypot(ox, oz);
     if (l > 0.02 && !shot.free) { const h = w.raycast(head, this.v.set(ox / l, 0, oz / l), l + SKIN), k = h ? Math.max(0, h.distance - SKIN) / l : 1; this.open = k < this.open ? k : damp(this.open, k, 4, dt); } else this.open = damp(this.open, 1, 4, dt);
     ox *= this.open; oz *= this.open; const p = this.pivot.set(head.x + ox, head.y, head.z + oz);
     // ---- the boom ----
@@ -133,7 +141,7 @@ export class CameraRig {
   }
 
   /** Over the shoulder where there is room, the right one if it does not matter. */
-  private elbow(s: Subject): number { const w = this.world, h = this.o.set(s.x, this.py + this.up, s.z), sx = Math.cos(this.yaw), sz = Math.sin(this.yaw), r = w.raycast(h, this.d.set(sx, 0, sz), 0.9)?.distance ?? 0.9, l = r > 0.7 ? 0 : w.raycast(h, this.d.set(-sx, 0, -sz), 0.9)?.distance ?? 0.9; return r < 0.7 && l > r + 0.15 ? -1 : 1; }
+  private elbow(s: Subject): number { const w = this.world, h = this.o.set(s.x, this.py + this.up.x, s.z), sx = Math.cos(this.yaw), sz = Math.sin(this.yaw), r = w.raycast(h, this.d.set(sx, 0, sz), 0.9)?.distance ?? 0.9, l = r > 0.7 ? 0 : w.raycast(h, this.d.set(-sx, 0, -sz), 0.9)?.distance ?? 0.9; return r < 0.7 && l > r + 0.15 ? -1 : 1; }
 
   /** Orientation of this frame with the small movements that are not the visitor's: they are added, never kept. */
   private look(dt: number, shot: Shot): void {

@@ -1,5 +1,6 @@
 import type { AssetLoader } from '../core/types.ts';
 import { forest } from '../world/vegetation/woods.ts';
+import { called } from './called.ts';
 import type { Content, Place } from './content.ts';
 import type { WalkGraph } from './graph.ts';
 import type { Text } from './host.ts';
@@ -67,7 +68,7 @@ export class Atlas {
     } catch (e) { console.warn('map: trees', e); }
   }
   spot(p: Place): Spot { return { id: p.id, name: p.name, x: p.x, y: p.y, building: this.outline.get(p.id) ?? null }; }
-  spotOf(b: Building): Spot { return b.place ? this.spot(b.place) : { id: b.id, name: { en: b.name ?? '', zh: b.name ?? '' }, x: b.cx, y: b.cy, building: b }; }
+  spotOf(b: Building): Spot { return b.place ? this.spot(b.place) : { id: b.id, name: called(b.name), x: b.cx, y: b.cy, building: b }; }
   /** Where to set somebody down to see a place: on a walkway, outside every wall, far enough back to take the front in, with nothing in between. */
   vantage(s: Spot, graph: WalkGraph): { x: number; y: number; /** What is looked at. */ at: [number, number] } | null {
     const own = s.building, box = own?.box, reach = box ? Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 + 45 : 45, cx = own ? own.cx : s.x, cy = own ? own.cy : s.y; let best: { x: number; y: number } | null = null, low = Infinity;

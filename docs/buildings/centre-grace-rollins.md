@@ -27,7 +27,7 @@ Origin (53.077, 759.004), turned by −61.42 degrees: x runs along the plaza fro
 * **Name**: "Grace Crum Rollins Building" in the granite course and "ROLLINS SCHOOL OF PUBLIC HEALTH" below it, on the end wall beside the front doors, with a big round lamp.
 * **Cafe** at the west end: sheet metal, two tall windows, a window that stands out over the doors, a thin roof plate round the corner.
 * **Street side**: one storey higher; a walk of concrete from the pavement (20.56) to a pair of doors (20.40) in a deep recess under a striped lintel, banks of soil on both sides of it, terraces with pairs of kerbs on the grid beyond them. On the left (south-east) of the walk a raised bed with a low wall of light precast concrete all round, .14 m over the soil (`rsph2/004`); a low kerb closes the gap between this wall and the end of the wall of split stone (the 2025 aerial shows light kerbs there), and the soil outside slopes down along that wall. The wall of split stone at the south end belongs to the north platform of R. Randall and stands in that script.
-* **Roof**: oval screen of louvres.
+* **Roof** [lidar, 2025 aerial]: an oval screen of white ribs, .66 m apart, bent inwards at the head (51.2 to 56.3), open at the top. In it a machine house (roof 56.3, edge 56.8), a large unit turned by 35 degrees (top 54.2), three round tanks (52.4 to 53.0), ducts and smaller boxes along the machine house (53.2 to 54.8): heights from the lidar of 2018, outlines from the lidar and the aerial of 2025.
 
 ## Doors
 
@@ -40,6 +40,8 @@ Origin (53.077, 759.004), turned by −61.42 degrees: x runs along the plaza fro
 
 Ground asked for: `.cache/work/centre/grace-rollins_terrain.json` (the small concrete plaza between the round lawn of the School of Nursing and the cafe, the floor south of the bridge, the bed with the yew hedge, the levels behind the doors).
 
+**Soil and slab on the side of Clifton Road lie on the ground as it is drawn**, not on the measured one: the end of the walk runs out flush on the pavement at local y 50.6, the beds on both sides of it and the soil along the terrace wall come down to the lawn at their outer edge (`bank` in `_rsph_parts.py`). The ground module lets the ground down under the floors of a model and about a metre round them, and it ends round them with an upright face up to the floors of the *last* export (`tools/ground/bake.ts`, risers). So: publish the ground first, then export this script; and `cut_floors` keeps every new floor at least as high as the old one along those edges, else the faces stand out of it as dark strips. On the steep bank at the north end (88–92, 766–770) they stand above the floor that they were drawn for: there the soil reaches .6 m further out than that floor and comes down to the lawn over them. `tools/ground` run again on the new export must not let the lawn down a second time at (88, 768), (90.5, 766.4), (112.2, 756) and (110.3, 752.5).
+
 ## Fit
 
 Against the lidar of 2018: roof .14 m (median), outline 1.11 m (median, 1.96 at worst; the lidar sees the edge of the floors, the outline of the map the walls).
@@ -47,9 +49,14 @@ Against the lidar of 2018: roof .14 m (median), outline 1.11 m (median, 1.96 at 
 ## Not certain, not modelled
 
 * Plan of the podium: from the ground-floor plan in the brief of the school, lidar and two solved photographs.
-* Guessed: the terrace door beside the cafe, the rooms behind the slots, the machines inside the roof screen, the soil and the four bushes beside the walk to the upper doors, the east and north side of the raised bed there, the gravel terraces towards Clifton Road (known from the aerial only), the road side of the south podium.
-* Not part of the model: the sign wall with the number 1518 on Clifton Road.
-* **Missing, worth adding next**: the two balustrades where the walk to the upper doors meets the pavement (`rsph2/004`, about 2010; `rsph/067`, 2022). Rows of upright fins of light precast concrete with rounded tops, about 17 on each side, .24 m apart and .13 m wide, 1.1 m high at the road and lower towards the house, a closed panel .93 m high between them; a steel rail at .86 m on the side of the walk that ends at the road in an upright S, .85 m long. Both cameras agree within about .4 m: the east one from campus (109.25, 753.9) to (113.1, 754.95), the west one from (108.2, 755.9) to (111.4, 758.5), curving apart towards the road. The walk between them is about 2.3 m wide; the model draws one of 4.6 m, which covers both light strips of the 2025 aerial (what the western strip is cannot be seen there).
+* Guessed: the terrace door beside the cafe, the rooms behind the slots, what the machines inside the roof screen are, the soil and the four bushes beside the walk to the upper doors, the east and north side of the raised bed there, the gravel terraces towards Clifton Road (known from the aerial only), the road side of the south podium.
+* The sign wall with the names and the number 1518 stood in 2010 (`rsph2/004`) before the walk to the upper doors. The photograph of 2022 (`rsph/067`) shows the new wall of split stone and plants in its place: it is gone and not modelled.
+* **Balustrades** at the mouth of the walk to the upper doors (`rsph2/004`, about 2010; `rsph/067`, 2022; one curve fitted to eleven brackets in the first and fourteen fins in the second, largest error 1.1 pixel, 2.4 at the last fin): fins of light precast concrete, one every .30 m, .135 m wide, .20 m deep, 1.1 m high with bevelled heads, the last five towards the house falling to .74 m; a closed panel between them .17 m lower; a steel rail at .86 m on the side of the walk on a bracket at every third fin, which ends at the road in an upright S, .87 m long, along the pavement. Each is about 10 m long: the east one from local (31.2, 40.75) to (31.7, 50.85), the west one from (28.15, 41.2) to (29.0, 50.3), both .3 m further west than measured, so that the east one stands on the edge of the paving. The walk is 2.6 to 3 m wide between them. The aerial of 2025 shows a second light strip west of the west one, which no photograph shows: the model paves it too.
+
+## For the next export
+
+* The slot beside the upper doors (local 32.9, 26.2) has no back between its foot (20.1) and its glass (21.3): one looks through the house there, but only from the bed right in front of it. In `striped`, let the dark panel behind the glass reach down to `Z[i]` when there is no sill, and .04 m further to both sides.
+* At local (9.1, 35.0) a splinter of the drawn ground, 2 cm wide and 18 cm long, comes through the soil at the foot of the terrace wall: raise the second bump in `base` from .22 to .30.
 
 ## Photographs
 

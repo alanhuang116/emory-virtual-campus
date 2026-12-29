@@ -312,13 +312,15 @@ def earcut_quads(ring):
 
 def yard(b):
     """Areaway along the north wing, walls of the machine yard behind it, transformers south of the south wing."""
-    x0, x1, y0, y1 = XE, 30.95, 69.3, 96.4; z = 8.0; b.pit(rect(x0, x1, y0, y1), z)
+    x0, x1, y0, y1 = XE, 30.95, 68.85, 96.4; z = 8.0; b.pit(rect(x0 - .12, x1 + .12, y0 - .12, y1 + .12), z)  # it reaches to the wall of the annex; its rim runs inside the walls, because the ground draws an edge of its own along it
     w = run(b, [(x1, y1), (x1, y0)], 14.05, z - .3, mat=BASE, closed=False, name="areaway", shadow=False)
     # its floor: the ground leaves out the half that lies inside the outline of the map, so the whole width is a slab, 3 cm above the ground, with a strip of gravel along the house; its rims run into the walls
     f, g = z + .03, x0 + .48; b.quad((g + .06, y0 - .06, f), (x1 + .04, y0 - .06, f), (x1 + .04, y1 + .04, f), (g + .06, y1 + .04, f), "walk_concrete", lod=MID); b.quad((x0 - .06, y0 - .06, f - .015), (g, y0 - .06, f - .015), (g, y1 + .04, f - .015), (x0 - .06, y1 + .04, f - .015), "roof_gravel", tint=112, lod=MID)
     b.box(g, g + .06, y0 - .06, y1 + .04, z - .12, f + .02, "walk_concrete", skip="DFB", tint=140, bevel=0, lod=MID); b.quad((x0 - .06, y0 - .06, z - .2), (x1 + .04, y0 - .06, z - .2), (x1 + .04, y0 - .06, f), (x0 - .06, y0 - .06, f), "walk_concrete", lod=MID)
     b.collide_quad((x0 - .06, y0 - .06, f), (x1 + .04, y0 - .06, f), (x1 + .04, y1 + .04, f), (x0 - .06, y1 + .04, f))
-    b.quad((x1, y0, 14.05), (x1 + .3, y0, 14.05), (x1 + .3, y1, 14.05), (x1, y1, 14.05), BASE, lod=MID); b.quad((x1 + .3, y0, 8.6), (x1 + .3, y1, 8.6), (x1 + .3, y1, 14.05), (x1 + .3, y0, 14.05), BASE, lod=MID); b.quad((x1 + .3, y1, 8.6), (x1, y1, 8.6), (x1, y1, 14.05), (x1 + .3, y1, 14.05), BASE, lod=MID); b.quad((x1, y1, z - .3), (x0, y1, z - .3), (x0, y1, 12.2), (x1, y1, 14.05), BASE)
+    y2 = y1 + .3; b.quad((x1, y0, 14.05), (x1 + .3, y0, 14.05), (x1 + .3, y2, 14.05), (x1, y2, 14.05), BASE, lod=MID); b.quad((x1 + .3, y0, 8.6), (x1 + .3, y2, 8.6), (x1 + .3, y2, 14.05), (x1 + .3, y0, 14.05), BASE, lod=MID); b.quad((x1 + .3, y2, 8.6), (x1, y2, 8.6), (x1, y2, 14.05), (x1 + .3, y2, 14.05), BASE, lod=MID)
+    # the wall across its north end, as thick as the one with the rail; its top climbs with the bank behind it
+    b.quad((x1, y2, z - .3), (x0, y2, z - .3), (x0, y2, 12.2), (x1, y2, 14.05), BASE); b.quad((x0, y1, z - .3), (x1, y1, z - .3), (x1, y1, 14.05), (x0, y1, 12.2), BASE, lod=MID); b.quad((x0, y1, 12.2), (x1, y1, 14.05), (x1, y2, 14.05), (x0, y2, 12.2), BASE, lod=MID); b.collide_quad((x0, y1 + .15, z), (x1 + .15, y1 + .15, z), (x1 + .15, y1 + .15, 14.05), (x0, y1 + .15, 12.2))
     b.handrail([(x1 + .15, y0 + .2, 14.05), (x1 + .15, y1, 14.05)], h=.95, mat="paint_grey", kind="pipe", rails=2, post=2.2, collide=True)
     # enclosure with a machine
     R = rect(33.2, 38.3, 84.8, 95.7); e = run(b, R, 17.0, mat=W, name="machine yard"); q = offset_ring(np.array(R), -.25)

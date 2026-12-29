@@ -185,7 +185,7 @@ def unseen():
     for q in SEEN_BY:
         for p in q["remove"]:
             for o in [OUT[k] for k in near(p["x"], p["y"], p.get("r", 1.2))]:
-                if o["type"] == p["type"] and id(o) not in _mine: leave(o); n += 1
+                if (o["type"] == p["type"] or o["type"].startswith(p["type"] + "_")) and id(o) not in _mine: leave(o); n += 1  # "bench" means a bench of any kind
     print("not there in the photographs of the modellers:", n)
 
 

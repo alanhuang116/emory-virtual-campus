@@ -172,7 +172,9 @@ def strip_and_base(b):
         p.bar([(-2.31, -1.1, 16.76), (2.31, -1.1, 16.76)], .05, .06, "metal_taupe", lod=MID)
         for i in range(7): p.box(-2.3, 2.3, .1 + i * .2, .13 + i * .2, 17.75, 18.2, "metal_taupe", skip="LR", lod=FINE)
     P = lambda u, o: tuple(path_at(FRONT, u)[0] + path_at(FRONT, u)[1] * o); up = lambda x, y: 13.218 - max(0.0, float((np.array([x, y]) - P(5.27, 0)) @ path_at(FRONT, 5.27)[1])) * .072
-    pave(b, [P(2.92, -1.45), P(2.92, 0), P(7.62, 0), P(7.62, -1.45)], 13.218, 12.4, skirt=()); pave(b, [P(2.92, 0), P(2.92, 4.5), P(7.62, 4.5), P(7.62, 0)], up, 12.4)
+    HB = dict(mat="paver_herring", tint=255)                                                      # red brick up to the door (aerial of October 2025), as light as the paving beside it
+    pave(b, [P(2.92, -1.45), P(2.92, 0), P(7.62, 0), P(7.62, -1.45)], 13.218, 12.4, skirt=(), **HB); rb = [P(2.92, 0), P(2.92, 4.5), P(7.62, 4.5), P(7.62, 0)]; pave(b, rb, up, 12.4, skirt=(), **HB)
+    for e0, e1 in zip(rb, rb[1:] + rb[:1]): kb = (*e0, 12.4), (*e1, 12.4), (*e1, up(*e1)), (*e0, up(*e0)); b.quad(*kb, HB["mat"], tint=HB["tint"], lod=MID); b.collide_quad(*kb)
     with s.on(12.0, 0) as p:
         for txt, z0 in (("HEALTH", 16.98), ("SCIENCES", 16.2), ("RESEARCH", 15.4), ("BUILDING", 14.6)): p.letters(txt, .41, "paint_umber", x=.05, z=z0, tracking=1.2, y=-.035)
     zs = [12.0, 12.8, 13.6, 14.4, 15.2, 16.0, 16.77, 17.55, 18.3, 18.55, 19.35, 20.1, 20.98]                  # bed joints read off photograph 037, with one thin course
@@ -320,14 +322,15 @@ SX = np.array([-7.36, 47.03]); PE = np.array([-69.63, 49.62]); WEDGE = np.array(
 
 def roofs(b):
     # --- eaves
-    ax = AXWEST + [_w + u for u in AXES + [80.71]] + EAST_ON; eave(b, ROAD, ax, z=SOF, cut=(None, (1, 0)), hips=(1, len(ROAD) - 2), spots=[(_w + 81.36 + u, .5) for u in (.7, 3.7, 6.7, 9.8, 12.6)])
+    ax = AXWEST + [_w + u for u in AXES + [80.71]] + EAST_ON; eave(b, ROAD, ax, z=SOF, cut=(None, (1, 0)), hips=(1, len(ROAD) - 2), spots=[(_w + 81.36 + u, .5) for u in (.7, 3.7, 6.7, 9.8, 12.6)]); eave_shade(b, ROAD, z=SOF, cut=(None, (1, 0)))
     P = [SX, LC, LN, NE0, *BEND, NW1, PE]; L = np.hypot(*np.diff(np.array(P), axis=0).T); c = np.r_[0, np.cumsum(L)]; m = len(L); reach = 3.05; n0 = c[3]; lb = c[-3] - c[4]
     ax = [1.55 + 3.4 * i for i in range(6)] + [c[1] + 1.9 + 3.2 * i for i in range(4)] + [n0 - 2.0] + [n0 + u for u in AXN] + [c[4] + .9 + MN * i for i in range(int(lb / MN))] + [c[-3] + u for u in AXN] + [c[-2] + 2.4]
-    eave(b, P, ax, reach, z=SOF, cut=((-.4595, .888), WEDGE), inner=[.59, .59] + [0] * (m - 2), hips=(1, 2), spots=[(3.2 + 3.4 * i, 1.0) for i in range(5)] + [(c[1] + 3.5 + 3.2 * i, 1.0) for i in range(3)])
+    eave(b, P, ax, reach, z=SOF, cut=((-.4595, .888), WEDGE), inner=[.59, .59] + [0] * (m - 2), hips=(1, 2), spots=[(3.2 + 3.4 * i, 1.0) for i in range(5)] + [(c[1] + 3.5 + 3.2 * i, 1.0) for i in range(3)]); eave_shade(b, P, reach, z=SOF, cut=((-.4595, .888), WEDGE))
     q = SX - AT1; b.walls([AT1 + (.3, .5), SX + q / np.hypot(*q) * .3], 48.88, SOF - .02, "metal_panel_light", closed=False, below=0, tint=165, shadow=False, collide=False)
     # --- the western roof edge runs straight on over the recess of the stair hall: a blade, and open white slats behind it
     o = off(P, reach, cut=((-.4595, .888), WEDGE))[-1]; q = off(ROAD, 3.07)[0]
     for a, c in (((-.62, SOF + .39), (0, SOF + .45)), ((0, SOF + .45), (0, SOF + .50)), ((0, SOF + .50), (-.62, SOF + .44))): ribbon(b, [o, q], a, c, "metal_taupe_light", tint=120)
+    A, C = off([o, q], -.17), off([o, q], .45); b.shadow(np.r_[np.c_[A, [SOF + .34] * 2], np.c_[C, [SOF + .35] * 2]], np.array([[0, 1, 3], [0, 3, 2]]))     # as in eave_shade()
     inner = [np.array([-69.0, 49.55]), np.array([-66.1, 44.2]), np.array([-71.55, 35.2])]
     for a, c in ((inner[0], inner[1]), (inner[1], inner[2])): ribbon(b, [a, c], (0, SOF - .1), (0, 48.9), "metal_taupe_light"); ribbon(b, [a, c], (0, 48.9), (-.16, 48.9), "metal_taupe_light"); ribbon(b, [c, a], (.16, DECK - .05), (.16, 48.9), "metal_taupe_light")
     G0, G1 = LP + (.02, -.35), np.array([-70.6, 35.5]); t = np.linalg.solve(np.array([G1 - G0, inner[1] - inner[2]]).T, inner[1] - G0)[0]; X = G0 + (G1 - G0) * t                    # between the glass of the stair hall and that parapet, which cross
@@ -353,8 +356,8 @@ def roofs(b):
         with b.at(x, y, 54.3) as p: p.revolve(turned((.78, .3), (.5, .8), (.5, 2.95), (.62, 3.0), (.62, 3.25), (.44, 3.25)), "metal_panel_light", n=(9, 0, 0), caps=False); p.revolve(turned((.78, 0), (.55, .8), (.55, 3.25)), "metal_panel_light", n=(0, 4, 0), caps=False); p.poly([(.44 * math.cos(t), .44 * math.sin(t), 2.92) for t in np.linspace(0, 2 * math.pi, 9)[:-1]], "paint_umber", lod=FINE)
     red_box(b, [(-45.8, 13.8), (-41.3, 13.2), (-40.0, 18.8), (-43.9, 19.9)], 57.0, 54.2)
     # --- cooling towers behind red louvres
-    C = [(-14.9, 4.22), (-1.93, 4.22), (-1.93, 19.51), (-14.9, 19.51)]; w = b.walls(C, 54.47, 53.5, RED, below=0, tint=235, thick=.3, inner=RED, collide=False); b.sweep(C, Profile().by(.03).by(0, .07).to(0, .07), "paint_brickred", z=54.42, closed=True, lod=FINE); ribbon(b, C, (0, 54.47), (-.3, 54.47), RED, closed=True, tint=235)
-    b.walls(off(C, -.42, closed=True), 54.3, DECK - .05, "paint_umber", below=0, tint=60, thick=.05, inner="paint_umber"); b.poly([(*p, 52.2) for p in off(C, -.46, closed=True)], "roof_membrane", tint=120); b.collide_box(-14.9, -1.93, 4.22, 19.51, DECK, 53.5)
+    C = [(-14.9, 4.22), (-1.93, 4.22), (-1.93, 19.51), (-14.9, 19.51)]; w = b.walls(C, 54.47, 53.5, RED, below=0, tint=235, thick=.3, inner=RED, collide=False, shadow=False); b.sweep(C, Profile().by(.03).by(0, .07).to(0, .07), "paint_brickred", z=54.42, closed=True, lod=FINE); ribbon(b, C, (0, 54.47), (-.3, 54.47), RED, closed=True, tint=235)
+    b.walls(off(C, -.42, closed=True), 54.3, DECK - .05, "paint_umber", below=0, tint=60, thick=.05, inner="paint_umber", shadow=False); b.poly([(*p, 52.2) for p in off(C, -.46, closed=True)], "roof_membrane", tint=120); b.collide_box(-14.9, -1.93, 4.22, 19.51, DECK, 53.5)
     b.walls(C, 53.5, DECK - .05, "paint_brickred", below=0, tint=90, lod=FAR, shadow=False, collide=False)
     for i in range(18): z = DECK + .35 + i * .345; ribbon(b, C, (0, z), (-.2, z + .18), "paint_brickred", closed=True, lod=FINE); ribbon(b, C, (-.2, z + .15), (0, z - .03), "paint_brickred", closed=True, lod=FINE, tint=60)
     for i in range(9): z = DECK + .35 + i * .69; ribbon(b, C, (0, z), (-.2, z + .38), "paint_brickred", closed=True, lod=(1,))
@@ -380,7 +383,8 @@ def roofs(b):
             if g.length > 1: a, e = np.array(g.coords)[[0, -1]]; w = n * .05; b.quad(*[(*q, zl(q) + .03) for q in ((a + w, e + w, e - w, a - w) if d[0] * n[1] - d[1] * n[0] > 0 else (a - w, e - w, e + w, a + w))][::-1], "metal_panel_light", lod=FINE)
     for q in ((-14.5, -8.6, 20.6, 27.0, 50.4), (-21.5, -16.5, 30.5, 34.5, 50.0)): b.box(q[0], q[1], q[2], q[3], DECK, q[4], "hvac", top="roof_membrane", skip="D", lod=MID)
     # --- shadows of the masses
-    b.shadow(*prism_mesh([tuple(p) for p in [NW, WC, FRONT[1], FRONT[4], EC, TE, (-.9, 25), AT0, (-30, 33), (-60, 40)]], 12.0, SOF + .6)); b.shadow(*prism_mesh([tuple(p) for p in [AT1, LC, LN, NE1, BEND[3], NW0, NW1, LW, LP]], FOOT, SOF + .6)); b.shadow(*prism_mesh([tuple(p) for p in [PODE, PODW, LP, (-50, 45)]], 12.0, FOOT)); b.shadow(*prism_mesh([tuple(p) for p in [AT0, AT1, LP, (-60, 40), (-30, 33)]], 45.4, SOF + .6))
+    G = [NW, WC, FRONT[1], FRONT[4], EC, TE, (-.9, 25), AT0, (-30, 33), (-60, 40)]; lid(b, G, 12.0); lid(b, G, SOF + .6); fence(b, [G[-1], *G[:8]], 12.0, 48.7); G = [AT1, LC, LN, NE1, BEND[3], NW0, NW1, LW, LP]; lid(b, G, FOOT); lid(b, G, SOF + .6); fence(b, G, FOOT, 48.7)
+    b.shadow(*prism_mesh([tuple(p) for p in [PODE, PODW, LP, (-50, 45)]], 12.0, FOOT)); lid(b, [AT0, AT1, LP, (-60, 40), (-30, 33)], SOF + .6); fence(b, [AT0, AT1], 45.4, 48.9); fence(b, [LP, (-60, 40)], 45.4, 48.7); lid(b, C, 52.2); fence(b, [*C, C[0]], 46.9, 54.47)
 
 
 # ---- atrium ------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -413,6 +417,7 @@ def atrium(b):
         for k in range(16):
             v = -.38 - .4345 * k; (a, c), (a1, c1) = ed(v), ed(v - .25); f = dict(lod=FINE); under = np.array([(a, v), (c, v), (c1, v - .25), (a1, v - .25)]) * .035 + .31
             p.poly([(c, v, 45.27), (a, v, 45.27), (a1, v - .25, 45.5), (c1, v - .25, 45.5)], WH, **f); p.poly([(a, v, 45.25), (c, v, 45.25), (c1, v - .25, 45.48), (a1, v - .25, 45.48)], LIT, uv=under, tint=200, **f); p.box(a, c, v - .012, v + .03, 45.215, 45.27, WH, tint=205, skip="BLRT", **f)
+        for k in range(16): v = -.38 - .4345 * k; (a, c), (a1, c1) = ed(v), ed(v - .25); p.shadow([(a - .45, v - .45, 45.16), (c - .45, v - .45, 45.16), (c1 - .45, v - .70, 45.39), (a1 - .45, v - .70, 45.39)], [[0, 1, 2], [0, 2, 3]])   # from afar half shade as well; .45 m out from both walls in the court, see eave_shade()
         F, E = -.38 - .4345 * 15, -7.15; (a, c), (a1, c1), (a0, c0) = ed(F), ed(E), ed(-.35)
         p.poly([(a, F, 45.25), (a1, F - .25, 45.48), (c1, F - .25, 45.48), (c, F, 45.25)][::-1], WH, tint=95, lod=COARSE); p.poly([(a0, -.35, 45.3), (c0, -.35, 45.3), (c, F, 45.25), (a, F, 45.25)], WH, tint=80, lod=COARSE); p.poly([(a0, -.35, 45.5), (a1, F - .25, 45.5), (c1, F - .25, 45.5), (c0, -.35, 45.5)], WH, tint=95, lod=COARSE)
         for (u0, v0), (u1, v1) in (((a0, -.35), (a, F - .15)), ((c0, -.35), (c, F - .15))): p.bar([(u0, v0, 45.36), (u1, v1, 45.36)], .05, .3, WH, lod=MID)
@@ -509,6 +514,8 @@ def link(b):
             for i in range(9): p.box(x0, x1, 0, 3.1, L1 - .9 + i * .9667, L1 - .9 + (i + 1) * .9667, PINK, tint=70 + (i * 37 + int(x0)) % 60, skip="BTD", collide=True, lod=FINE)
             p.box(x0, x1, 0, 3.1, L1 - .9, 28.6, PINK, tint=95, skip="BTD", lod=COARSE)
         p.poly([(7.45, .02, 28.6), (7.45, 3.1, 28.6), (14.45, 3.1, 28.6), (14.45, .02, 28.6)], PINK, tint=80)
+        for q in ([(6.95, 28.5), (14.95, 28.5), (14.95, 29.3), (6.95, 29.3)], *[[(x, L1 - .9), (x + .5, L1 - .9), (x + .5, 28.6), (x, 28.6)] for x in (6.95, 14.45)]): p.shadow([(x, -.45, z) for x, z in q], [[0, 1, 2], [0, 2, 3]])      # .45 m farther out, see eave_shade()
+        for q in ([(6.95, -.45, 28.5), (14.95, -.45, 28.5), (14.95, 3.1, 28.5), (6.95, 3.1, 28.5)], *[[(x, -.45, L1 - .9), (x, 3.1, L1 - .9), (x, 3.1, 28.6), (x, -.45, 28.6)] for x in (7.2, 14.7)]): p.shadow(q, [[0, 1, 2], [0, 2, 3]])
     # marble end of HSRB I beside the hall
     q = marble(b, [(17.4, 23.0), (20.36, 23.0), (20.36, 28.9), (17.4, 28.9)], 38.9, None, BASE); b.poly([(x, y, 38.88) for x, y in ((17.4, 23.0), (20.36, 23.0), (20.36, 28.9), (17.4, 28.9))], "metal_taupe"); [patch(f, 21.4, 38.8, BASE, 21) for f in q]
     b.sweep([(17.4, 23.0), (20.36, 23.0), (20.36, 28.9), (17.4, 28.9)], Profile().by(.05).by(0, .09).to(0, .09), "metal_taupe", z=38.86, closed=True, lod=MID)

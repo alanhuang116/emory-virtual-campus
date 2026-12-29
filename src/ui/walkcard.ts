@@ -9,7 +9,7 @@ import { listen, type Ear } from './listen.ts';
 import { press } from './press.ts';
 import { prose } from './sheet.ts';
 
-/** What there is to know at a stop of a walk: a small label while one stands there. Nothing to press: walking on is enough; whoever would rather listen says so once, and is read to at every stop from then on. On a phone it begins with three lines, and a finger opens the rest. */
+/** What there is to know at a stop of a walk: a small label while one stands there. Nothing to press: walking on is enough; whoever would rather listen says so once, and is read to at every stop from then on. On a phone it begins with two lines of the text; lying down it is one line, its name and three signs, and a finger opens the rest. */
 export class WalkCard {
   readonly el = h('aside', { class: 'card', 'aria-live': 'polite' }); /** Id of the place it speaks about. */ place = ''; private at: { w: Walk; i: number } | null = null; private ear: Ear | null = null; /** He has asked to hear this walk. */ private tells = false;
   constructor() { addEventListener('keydown', (e) => { if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && this.open && getComputedStyle(this.el).visibility === 'visible' && !this.el.parentElement?.querySelector('.hud.talking')) this.ear?.wish(); }); }

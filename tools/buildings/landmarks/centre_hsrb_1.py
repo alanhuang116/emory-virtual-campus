@@ -6,7 +6,7 @@ Frame: the same as that of HSRB II next door; x runs along Haygood Drive to the 
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-from kit.mesh import prism_mesh
+from kit.mesh import box_mesh, prism_mesh
 from _hsrb_parts import *
 
 S, MN = 4.2672, 3.20                                        # storey; window axes of the east wing
@@ -668,12 +668,13 @@ def fittings(b):
 def solids(b):
     """What casts the long shadows: masses, eaves, bridge"""
     ring = lambda *q: [tuple(map(float, e)) for e in q]; pr = lambda q, z0, z1: b.shadow(*prism_mesh(ring(*q), z0, z1)); rect = lambda x0, x1, y0, y1, z0, z1: b.shadow_box(x0, x1, y0, y1, z0, z1)
-    rect(WX0, WX1, WY0, WY1, 16.5, PZ - .2); pr([(WX0 - REACH, WY0 - REACH), (24.2, WY0 - REACH), (24.2, 0), (WX1 + REACH, 0), (WX1 + REACH, WY1 + REACH), (WX0 - REACH, WY1 + REACH)], 37.1, 37.6)
+    q = [(WX0, WY0), (WX1, WY0), (WX1, WY1), (WX0, WY1)]; lid(b, q, 16.5); lid(b, q, DECK - .05); fence(b, [*q, q[0]], 16.5, PZ); [eave_shade(b, p, REACH, z=SOFW, lift=LIFT) for p in ([(WX1, TY1), (WX1, KY0)], [(WX1, KY1), (WX1, WY1), (WX0, WY1), (WX0, WY0), (24.2, WY0)])]
     rect(TX0, TX1, TY0, TY1, 16.5, 41.9); rect(WX1, SX0, KY0, KY1, 18.0, 38.4); pr([(SX0, SY0), (59.27, SY0), (59.27, 20.9), (55.07, 20.9), (55.07, SY1), (SX0, SY1)], 18.0, 41.8)
-    pr([(EWS, ES), *EV[2:]], 15.0, PZ - .2); pr([*off(EV, REACH)], 36.95, 37.45)
-    for x0, x1, y0, y1 in ((55.06, 55.3, 35.4, 59.4), (72.5, 72.76, 35.4, 59.4)): rect(x0, x1, y0, y1, 38.0, 44.7)
+    r1, r2 = [(EWS, -4.20), (GX0, -4.20), (GX0, ES)], [(GX1, ES), (GX1, -6.00), (77.61, -6.00), (77.61, ES)]; rest = [*EV[2:], (EWS, SY1)]                                     # the east wing stands back under its roof beside the glazed stair hall
+    lid(b, [*r1, *r2, *rest], 15.0); lid(b, [(EWS, ES), *rest], DECK - .05); fence(b, r1, 15.0, DECK - .05); fence(b, r2, 15.0, DECK - .05); fence(b, [r1[2], r2[0]], 15.0, PZ); fence(b, [r2[3], *rest, r1[0]], 15.0, PZ); fence(b, [r1[0], (EWS, ES), r1[2]], SOFE, PZ); fence(b, [r2[0], r2[3]], SOFE, PZ); eave_shade(b, EV, REACH, z=SOFE, lift=LIFT)
+    for x in (55.18, 72.63): fence(b, [(x, 35.4), (x, 59.4)], 38.0, 44.7)
     rect(CX0, CX1, CY0, CY1, 24.9, 25.72); y = np.linspace(BS - 2.4, BN + 2.6, 8)
-    for a, c in zip(y[:-1], y[1:]): rect(BX0, BX1, a, c, arch(min(max((a + c) / 2, BS), BN)), 37.7)
+    for a, c in zip(y[:-1], y[1:]): b.shadow(*box_mesh(BX0, BX1, a, c, arch(min(max((a + c) / 2, BS), BN)), 37.7, bottom=False))
     rect(BX0, BX1, BN, WY0, 16.5, 28.0); rect(BX0, BX1, BS - 2.4, BS, 15.0, 28.0)
 
 

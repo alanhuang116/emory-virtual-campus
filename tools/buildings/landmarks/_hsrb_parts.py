@@ -2,6 +2,7 @@
 import math, random
 import numpy as np
 from kit import *
+from kit.mesh import prism_mesh
 from kit.openings import Light
 
 ORIGIN, ANGLE = (552.72, 395.2), -36.2           # one frame for both houses: x along the road front of HSRB II, y into it
@@ -143,6 +144,26 @@ def eave(b, path, axes, reach=3.07, *, z=45.45, lift=0.0, cut=(None, None), inne
     for u, d in spots:
         (x, y), n0 = path_at(off(path, d, cut=cut), u)
         with b.at(x, y, up(d) - .012, rot=math.degrees(math.atan2(n0[1], n0[0])) + 90, lod=FINE) as g: g.quad((-.07, .07, 0), (.07, .07, 0), (.07, -.07, .01), (-.07, -.07, .01), "paint_black")
+
+
+def eave_shade(b, path, reach=3.07, *, z=45.45, lift=0.0, cut=(None, None)):
+    """The edge of eave() for the shadow maps beyond some 45 m, four triangles a piece: the timber with its gutter, a gap, the blade. There the game lifts every point .55 m off its wall before it asks
+    for the sun (src/world/buildings/material.ts, bSunShadow). So all this stands .45 m farther out and .1 m lower than it is: then the shade on the wall ends where it ends near by, and that on the ground, too"""
+    o = z + lift; r = reach + .45
+    for (a, za), (c, zc) in (((0, z + .02), (r - .90, o + .20)), ((r - .62, o + .34), (r, o + .35))):
+        A, C = off(path, a, cut=cut), off(path, c, cut=cut); n = len(A); i = np.arange(n - 1)
+        b.shadow(np.vstack([np.c_[A, np.full(n, za)], np.c_[C, np.full(n, zc)]]), np.r_[np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])
+
+
+def fence(b, path, z0, z1):
+    """Walls for the far shadow maps, as thin as paper (casters are drawn from both sides)"""
+    A = np.asarray([tuple(p) for p in path], float); n = len(A); i = np.arange(n - 1); b.shadow(np.vstack([np.c_[A, np.full(n, z0)], np.c_[A, np.full(n, z1)]]), np.r_[np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])
+
+
+def lid(b, ring, z):
+    """A level sheet for the far shadow maps. A roof keeps its own height between the fences of its parapet: under a closed box as high as the parapet it would lie in the shade, seen from the air.
+    Together with one below the ground it also tells the packer where the house is solid (tools/buildings/pack/occluder.mjs)"""
+    P, I = prism_mesh([tuple(map(float, p)) for p in ring], z, z); n = len(P) // 2; b.shadow(P[:n], I[2 * n:2 * n + (len(I) - 2 * n) // 2])
 
 
 RED = "paint_brickred"
@@ -371,7 +392,7 @@ def _tris(shape):
 
 
 def bed(b, ring, z, rise=.25, *, tufts=0, seed=1, inset=.7, mat="mulch_pine", tint=None, tall=.75):
-    """Planting bed: pine straw heaped up toward the middle, with day lilies and iris"""
+    """Planting bed: pine straw heaped up toward the middle, with day lilies and iris. One walks on the heap, not through it"""
     import shapely
     from shapely.geometry import Polygon, Point
     f = z if callable(z) else lambda x, y: z; q = Polygon(ring).buffer(0); q = max(getattr(q, "geoms", [q]), key=lambda g: g.area); inner = q.buffer(-inset, join_style=2).simplify(.12); parts = [g for g in getattr(inner, "geoms", [inner]) if g.area > .8]
@@ -379,7 +400,7 @@ def bed(b, ring, z, rise=.25, *, tufts=0, seed=1, inset=.7, mat="mulch_pine", ti
     for g in ([q.difference(shapely.unary_union(parts)), *parts] if parts else [q]):
         for part in getattr(g, "geoms", [g]):
             if part.geom_type == "Polygon" and part.area > .01: a, t = _tris(part); I += [[k + len(P) for k in u] for u in t]; P += [(x, y, top(x, y)) for x, y in a]
-    P = np.array(P); b.tris(P, I, mat, crease=60, uv=P[:, :2], lod=FINE, tint=tint); [b.tris(np.array([(x, y, f(x, y) + .06) for x, y in a]), t, mat, uv=np.array(a), lod=l, tint=tint) for l, (a, t) in (((1,), _tris(q.simplify(.45))), (FAR, _tris(q.simplify(.7))))]
+    P = np.array(P); b.collide(P, I); b.tris(P, I, mat, crease=60, uv=P[:, :2], lod=FINE, tint=tint); [b.tris(np.array([(x, y, f(x, y) + .06) for x, y in a]), t, mat, uv=np.array(a), lod=l, tint=tint) for l, (a, t) in (((1,), _tris(q.simplify(.45))), (FAR, _tris(q.simplify(.7))))]
     if tufts: lilies(b, q.buffer(-.22), top, tufts, seed, tall)
 
 
