@@ -103,7 +103,7 @@ export class PlaySystem implements GameSystem, Play, Core {
     this.interact.update(dt); this.speech.update(dt, this.mode === 'play'); this.wait += dt; if (this.wait >= 0.1) { this.wait = 0; this.tick(); } for (let i = this.jobs.length - 1; i >= 0; i--) if ((this.jobs[i].t -= dt) <= 0) this.jobs.splice(i, 1)[0].f(); this.save.update(dt);
   }
   private tick(): void {
-    const p = this.ctx.player.position, d = Math.hypot(p.x - this.px, p.z - this.pz), goal = this.deps.guide?.target ?? null, act = this.activity(), l = this.deps.activities; this.px = p.x; this.pz = p.z; if (d > 14) { this.speech.leave(); this.results.drop(); } // put somewhere else in the middle of a sentence
+    const p = this.ctx.player.position, d = Math.hypot(p.x - this.px, p.z - this.pz), goal = this.deps.guide?.target ?? null, act = this.activity(), l = this.deps.activities; this.px = p.x; this.pz = p.z; if (d > 14) { this.speech.stop(); this.results.drop(); } // put somewhere else in the middle of a sentence
     let news = false; if (goal !== this.goal) { if (this.goal && !goal) this.arrived(this.goal, this.gate); this.goal = goal; this.gate = goal && (goal === this.meant?.goal ? this.meant.door : this.end(goal)); news = true; } if (l) for (let i = 0; i < l.length; i++) { const m = l[i].markers?.(); if (m !== this.theirs[i]) { this.theirs[i] = m; news = true; } } if (news) this.stale = true; if (news || act !== this.act) { this.act = act; this.version++; } if (this.wants && !this.going()) { const id = this.wants; this.wants = ''; this.start(id); }
   }
   later(s: number, f: () => void): void { this.jobs.push({ t: s, f }); }

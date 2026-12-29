@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.build.json && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.build.json && node tools/swallowed.mjs",
     "shot": "node tools/shot.mjs",
     "typecheck:all": "tsc --noEmit"
   },

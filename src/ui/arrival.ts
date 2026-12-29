@@ -23,6 +23,10 @@ const CHOSEN: Readonly<Record<string, readonly [x: number, y: number, heading: n
   'wagner-quadrangle': [110, 393, 12],
 };
 
+/** Lawns among many houses: whoever is led there comes to the chosen spot, from which he sees them, and not to the nearest of all the doors round them. */
+const LAWNS = new Set(['wagner-quadrangle']);
+export function lawn(id: string): { x: number; z: number; cx: number; cz: number } | null { const c = LAWNS.has(id) ? CHOSEN[id] : null; if (!c) return null; const [u, v] = ahead(c[0], c[1], c[2]); return { x: c[0], z: -c[1], cx: u, cz: -v }; }
+
 type Fits = (x: number, y: number) => boolean;
 const about = (b: Building, x: number, y: number, r: number): boolean => b.box[0] < x + r && b.box[2] > x - r && b.box[1] < y + r && b.box[3] > y - r;
 const within = (b: Building, x: number, y: number): boolean => about(b, x, y, 0) && inside(b.ring, x, y) && !b.holes.some((r) => inside(r, x, y));

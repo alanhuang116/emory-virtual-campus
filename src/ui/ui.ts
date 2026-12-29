@@ -11,7 +11,7 @@ import type { GameContext, GameEvents, GameSystem, QualitySettings, QualityTier,
 import { Doors, front } from '../play/doors.ts';
 import type { Activity, Pane } from '../play/contracts.ts';
 import type { App, PageId } from './app.ts';
-import { again, before, roofs, type Arrival } from './arrival.ts';
+import { again, before, lawn, roofs, type Arrival } from './arrival.ts';
 import { ask } from './ask.ts';
 import { Book, langSwitch, markLang } from './book.ts';
 import { Cartographer } from './cartography.ts';
@@ -292,7 +292,7 @@ export class UISystem implements GameSystem, App {
   /** What a key means while walking: first the conversation, then the gestures, then the names, then whatever is in reach. */
   private walking(a: UIAction, hud: Hud): void {
     if (this.flown) return; /* every other key belongs to the drone */ hud.soon(); if (a === 'view') hud.lesson.did('see'); else if (a === 'bell' && hud.lesson.open && this.host.controls.device === 'pad') { hud.lesson.skip(); return; }
-    const n = ANSWER[a], row = { left: -1, right: 1 }[a as 'left'], col = { up: -1, down: 1 }[a as 'up'], cross = CROSS[a]; if (hud.talk.open) { if (a === 'use' || a === 'jump') hud.talk.choose(); else if (n !== undefined) hud.talk.choose(n); else if (col) hud.talk.move(col); return; }
+    const n = ANSWER[a], row = { left: -1, right: 1 }[a as 'left'], col = { up: -1, down: 1 }[a as 'up'], cross = CROSS[a]; if (hud.talk.open) { if (a === 'use' || a === 'jump') hud.talk.choose(); else if (n !== undefined) hud.talk.choose(n); else if (col) hud.talk.move(col); else if (a === 'guide' && this.host.play?.activity()) this.stop(); /* the card with the result does not hold him back */ return; }
     if (hud.gestures.open && (a === 'use' || n !== undefined || row)) { if (row) hud.gestures.move(row); else hud.gestures.choose(n); return; } if (cross) { this.act(cross); return; } const f = hud.names.focus;
     if (a === 'gesture') { hud.names.hide(); hud.gestures.toggle(); if (hud.gestures.open) hud.lesson.did('act'); } else if (a === 'names') { hud.gestures.close(); if (!this.host.play?.activity()?.view) hud.names.hold(true); } else if (a === 'range') { this.mini?.cycle(this.reduced); this.sound('tick'); } else if (a === 'use') { if (f) this.openPlace(f.id); else this.use(); } else if (a === 'guide') { if (f && this.atlas) this.guideTo(this.atlas.spot(f)); else this.stop(); }
   }
@@ -318,7 +318,7 @@ export class UISystem implements GameSystem, App {
   place(id: string): Place | null { return this.byId.get(id) ?? null; }
   guideTo(to: Spot, walk = false): void { if (!this.skip(to)) this.leaveWalk(); if (!this.lead(to)) return; this.enter(); if (walk && this.host.autopilot) { this.guide.led = true; this.host.autopilot(this.guide.points); } }
   goal(to: Spot, from: { x: number; z: number } | undefined = this.ctx?.player.position): Target {
-    const { graph, atlas } = this, place = this.place(to.id), b = to.building, d = from && graph && this.doors.nearest(to.id, from.x, from.z, (x0, z0, x1, z1) => graph.route(x0, z0, x1, z1, this.settings.stepFree), place && atlas ? (q) => atlas.distance(place, q.x, -q.z) < 6 : undefined);
+    const l = lawn(to.id); if (l) return { id: to.id, name: to.name, ...l }; const { graph, atlas } = this, place = this.place(to.id), b = to.building, d = from && graph && this.doors.nearest(to.id, from.x, from.z, (x0, z0, x1, z1) => graph.route(x0, z0, x1, z1, this.settings.stepFree), place && atlas ? (q) => atlas.distance(place, q.x, -q.z) < 6 : undefined);
     return d ? { id: to.id, name: to.name, ...front(d), cx: d.x, cz: d.z, door: true } : { id: to.id, name: to.name, x: to.x, z: -to.y, cx: b ? b.cx : to.x, cz: b ? -b.cy : -to.y };
   }
   private lead(to: Spot): boolean { const g = this.goal(to); if (this.guide.start(g, this.settings.stepFree) || (this.settings.stepFree && this.guide.start(g, false))) return true; this.toast(t('map.noroute')); return false; }
@@ -395,7 +395,7 @@ export class UISystem implements GameSystem, App {
   // ---- every frame --------------------------------------------------------------------------------------------------
   update(dt: number): void {
     const { ctx, hud } = this; if (!ctx || !hud || this.screen === 'book') return; const now = performance.now() / 1000, real = Math.min(0.1, now - this.last); this.last = now; this.sky?.update(real); if (!this.started) return; if (this.dive) this.down(this.dive); this.ring?.update(dt, this.dive?.metres ?? null); if (this.screen !== 'photo') this.guide.update(dt); this.trail?.update(dt, this.screen !== 'photo', hud.sign.stands); if (this.screen !== 'play') return;
-    this.slow -= real; if (this.slow <= 0) { this.slow = 0.1; this.it = this.host.interactable(); if (this.thumbs && !FORCED && this.host.controls.device === 'pad') this.hands(false); } this.slower -= real; if (this.slower <= 0) { this.slower = 0.25; this.watch(); }
+    this.slow -= real; if (this.slow <= 0) { this.slow = 0.1; this.it = this.host.interactable(); if (this.thumbs && !FORCED && this.host.controls.device === 'pad') this.hands(false); } if (this.walk && this.blind) this.leaveWalk(); /* whoever has to find out where he is is not on a walk any more */ this.slower -= real; if (this.slower <= 0) { this.slower = 0.25; this.watch(); }
     hud.update(real, now, this.it, this.host.taken ? null : this.front, this.pictures || document.pointerLockElement !== null, this.card.open ? this.card.place : null); this.above2(real, hud); this.paints(real, hud); this.pinning();
   }
   /** While he is busy with a drone: the walker's instruments give way to what its lens shows. */
