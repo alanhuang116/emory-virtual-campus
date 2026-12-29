@@ -46,6 +46,7 @@ export abstract class Toy implements GameSystem {
   protected start(a: Activity): void { this.on = true; this.act = a; this.d.player.busy = this.d.player.patient = true; /* No umbrella. Whoever takes something out of the bag waits until `player.handsFree`. */ }
   /** Stops it from outside or from inside. */
   quit(cut = false): boolean { if (!this.on) return false; this.on = false; this.act = null; this.d.player.busy = this.d.player.patient = false; this.g?.wipe(); this.end(cut); return true; }
+  /** He has had enough and is putting everything away. */ get storing(): boolean { return false; }
   /** What the interface shows of it. One object as long as nothing in it changes. */
   activity(): Activity | null { return this.on ? this.act : null; }
   /** Other keys, other buttons, another view. */ protected shows(a: Partial<Activity>): void { if (this.act) this.act = { ...this.act, ...a }; }

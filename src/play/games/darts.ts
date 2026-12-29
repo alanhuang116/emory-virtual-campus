@@ -203,6 +203,7 @@ export default class Darts extends Toy {
   }
 
   // ---- the end -----------------------------------------------------------------------------------------------------------------------------------
+  override get storing(): boolean { return !!this.me?.leaves; }
   /** What is his is fetched and hung into the shelf first, three times as fast; asked for a second time, or when he is somewhere else already, he is free at once. The card with the result goes with the game: nothing on it would answer any more. */
   override quit(cut = false): boolean {
     const { me, other } = this; if (this.card) { this.card = false; (this.d.core() as { results?: { drop(): void } } | null)?.results?.drop(); } if (!this.on || cut || !me || !this.stand || me.leaves || this.arriving) return super.quit(cut); this.due = null; this.over = 0; me.leaves = true; if (other) other.leaves = true; this.signs = THUMBS.skip; this.haste(true); this.look('wide', 1.4); this.tell(); return true;

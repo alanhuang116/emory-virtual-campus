@@ -15,7 +15,7 @@ const cache = new Map<string, Legs>();
 /** The whole walk along real walkways, stop after stop. */
 export function legs(app: App, w: Walk): Legs {
   const key = `${w.id}|${app.settings.stepFree}`; let l = cache.get(key); if (l || !app.graph) return l ?? { points: new Float32Array(0), length: 0, steps: 0 };
-  const pts: number[] = [], { graph, atlas } = app, a = app.place(w.stops[0].placeId)!; let length = 0, steps = 0, from = { x: a.x, z: -a.y }, within = true;
+  const pts: number[] = [], { graph, atlas } = app, a = app.place(w.stops[0].placeId)!, b = app.place(w.stops[1].placeId)!, start = app.goal(atlas!.spot(a), { x: b.x, z: -b.y }); /* the walk begins before the door of the first stop that is nearest to the second */ let length = 0, steps = 0, from: { x: number; z: number } = start, within = !start.door;
   for (let i = 1; i < w.stops.length; i++) {
     const g = app.goal(atlas!.spot(app.place(w.stops[i].placeId)!), from), way = (free: boolean) => graph.route(from.x, from.z, g.x, g.z, free, g.door ? DOOR : 0), r = way(app.settings.stepFree) ?? way(false); if (!r) continue;
     // A leg that begins at the middle of a house, because no door is known, starts on the walkway outside.

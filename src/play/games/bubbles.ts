@@ -55,6 +55,7 @@ export default class Bubbles extends Toy {
     if (p.seated) p.stand(); this.gone(); this.drift.reset(); this.film.drop(); this.phase = 'waits'; this.t = this.T = 0; this.wish = null; this.finger = this.was = this.told = false; this.level = 1; this.pace = 3.1; this.side = 0; this.n = 0; this.shownSize = -1; this.said.clear(); this.note = ''; this.noteT = 0; this.name0 = -1; this.trail.on = this.against = false; this.trail.t = 99; this.film.env = env;
     this.start({ id: 'bubbles', hints: W.HINTS, thumbs: W.THUMBS, afoot: true, board: { title: W.NAME, rows: [] } }); interact.only = NOBODY; this.shown(true); this.board(true); return true;
   }
+  override get storing(): boolean { return this.phase === 'puts'; }
   /** Put away first, then the end; at once only when he is somewhere else already. */
   override quit(cut = false): boolean {
     if (!this.on) return false; if (cut || this.phase === 'waits' || this.acts.doing === 'nothing') return super.quit(cut); if (this.phase !== 'puts') { this.phase = 'puts'; this.t = 0; this.T = this.acts.puts(); this.film.stop(); this.acts.blows = 0; this.breath.stop(); this.wish = null; this.shows({ hints: [], thumbs: undefined, board: undefined }); } return true;

@@ -37,7 +37,7 @@ export interface Pastime {
   /** For the page of games: what it is called, and how well it went so far. */ readonly games?: readonly Game[];
   /** Draws over the picture; false: nothing now. See `Play.paint`. */ paint?(p: Pane, dt: number): boolean; /** See `Play.pinmap`. */ pinmap?(): PinMap | null;
   readonly name?: string; /** For the key hints; the same object as long as nothing in it changed. */ activity?(): Activity; /** Something is going on, also when `activity` has nothing to say yet: a drone takes off or lands. */ readonly active?: boolean;
-  /** Get off, stop playing: true when something was going on. */ quit?(): boolean;
+  /** Get off, stop playing: true when something was going on. */ quit?(): boolean; /** That has been asked for already, and things are being put away. */ storing?(): boolean;
   /** For the maps: the stops, the game on the lawn, a bicycle left under a tree. A new array when something changed and only then; `at` may move without it. */ markers?(): readonly Marker[];
 }
 export interface PlayDeps {
@@ -185,7 +185,7 @@ export class PlaySystem implements GameSystem, Play, Core {
     const f = frame && frame.w > 0 && frame.h > 0 ? { w: frame.w > 1.001 ? Math.min(1, frame.w / innerWidth) : frame.w, h: frame.h > 1.001 ? Math.min(1, frame.h / innerHeight) : frame.h } : { w: 1, h: 1 }, names = this.eye.look(f).slice(0, 3).map((q) => q.s.name); return names.length ? { names } : null;
   }
   /** One of the buttons that `activity().thumbs` names, held or let go. */
-  start(id: string): void { const now = this.going(); this.speech.leave(); this.results.drop(); this.wants = ''; if (now && (now.activity?.()?.id ?? now.name) !== id) { now.quit?.(); if (this.going()) { this.wants = id; return; } /* a drone flies home first, a bicycle has to stop */ } for (const a of this.deps.activities ?? []) if (a.start?.(id)) return; }
+  start(id: string): void { const now = this.going(); this.speech.leave(); this.results.drop(); this.wants = ''; if (now && (now.activity?.()?.id ?? now.name) !== id) { now.quit?.(); if (this.going()) { this.wants = id; return; } /* a drone flies home first, a bicycle has to stop */ } else if (now?.storing?.()) { this.wants = id; return; } /* the same once more, while he is still putting it away */ for (const a of this.deps.activities ?? []) if (a.start?.(id)) return; }
   private going(): Pastime | undefined { return this.deps.activities?.find((a) => a.activity?.() || a.active); }
   /** What he has asked for while something else was still going on. */ private wants = '';
   games(): readonly Game[] { return (this.deps.activities ?? []).flatMap((a) => a.games ?? []); }

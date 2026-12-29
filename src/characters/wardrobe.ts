@@ -159,7 +159,8 @@ export class Wardrobe {
   /** Who deserves a finer version now, and which place can be handed on: an empty one or the one nobody has needed for longest. */
   private close(): { member: Member; into: Fine; held: boolean } | null {
     let who: Member | null = null, held = false; const fetch = this.plan.rich ? FETCH : this.reach * 1.5, use = this.plan.rich ? USE : this.reach * 1.8;
-    for (const a of this.live) { if (a.far > use) break; if (!a.dressed || (a.carried && a.far > 5)) continue; const m = this.members[a.who]; if (m.fine) { m.fine.used = this.clock; continue; } if (!who && this.clock >= m.wait && (a.far < fetch || a.held) && (a.unseen < 0.3 || a.far < 3)) { who = m; held = a.held || a.part !== null || (a.far < 3 && a.speed < 0.2 && a.unseen < 0.3); } }
+    /* Through a lens that brings things near (a rangefinder, the camera of the drone) `far` is short for everybody, also for those at his side whom he does not see now: they must not keep the few places from those in the picture. */ const { zoom } = this, aside = use * zoom * Math.min(1, 1.5 * zoom);
+    for (const a of this.live) { if (a.far > use) break; if (!a.dressed || (a.carried && a.far > 5)) continue; const m = this.members[a.who]; if (m.fine) { if (a.unseen < 0.3 || a.far <= (zoom < 0.7 ? aside : use)) m.fine.used = this.clock; continue; } if (!who && this.clock >= m.wait && (a.far < fetch || a.held) && (a.unseen < 0.3 || a.far < 3 * Math.min(1, zoom))) { who = m; held = a.held || a.part !== null || (a.unseen < 0.3 && (zoom < 0.7 ? a.far < 6 : a.far < 3 && a.speed < 0.2)); } }
     if (!who || !this.fine.length) return null; let into = this.fine[0]; for (const f of this.fine) if (f.used < into.used) into = f; if (into.who && this.clock - into.used < 1.5) return null; const c = (this.closest ??= { member: who, into, held }); c.member = who; c.into = into; c.held = held; return c;
   }
   private async refine(m: Member, f: Fine): Promise<void> {

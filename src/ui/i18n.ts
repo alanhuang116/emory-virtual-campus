@@ -143,7 +143,7 @@ export function setUnits(u: 'm' | 'ft'): void { units = u; }
 export function dist(m: number): string {
   if (units === 'ft') {
     const f = m * 3.28084; if (f < 1000) return `${Math.max(10, Math.round(f / (f < 200 ? 10 : 50)) * (f < 200 ? 10 : 50))} ${lang === 'zh' ? '英尺' : 'ft'}`;
-    return `${(m / 1609.344).toFixed(m < 1609 ? 2 : 1).replace(/0$/, '')} ${lang === 'zh' ? '英里' : 'mi'}`;
+    return `${+(m / 1609.344).toFixed(m < 1609 ? 2 : 1)} ${lang === 'zh' ? '英里' : 'mi'}`;
   }
   if (m < 995) return `${Math.max(5, Math.round(m / (m < 100 ? 5 : 10)) * (m < 100 ? 5 : 10))} ${lang === 'zh' ? '米' : 'm'}`;
   return `${(m / 1000).toFixed(1)} ${lang === 'zh' ? '公里' : 'km'}`;
