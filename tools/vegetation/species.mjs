@@ -53,4 +53,7 @@ export const MODELS = [
 /** Added later. They follow after the shrubs, so that the numbers of all others in the planting stay as they are. */
 export const LATER = [
   { id: 'sugar_maple_xl', seed: 24, ...sugar, H: 24, R: 12, base: 0.22, K: 365, dbh: 1.25, limbs: { n: 17, from: 0, to: 0.16, el: [20, 84], fan: 0.8, bend: 0.12, rise: 2, low: 0.66 } },
+  // trees planted a few years ago: a thin stem, few boughs, and one sees through the crown (photographs of the research buildings, 2023 and 2024); a large tree made small is a dense ball
+  { id: 'maple_young', seed: 12, ...maple, profile: 'column', H: 5.6, R: 1.35, base: 0.3, K: 31, dbh: 0.1, card: 0.75, tip: 0.005, holes: 0.46, clump: 0.7, leader: 0.94, step: 0.18, limbs: { n: 14, from: 0.0, to: 0.86, el: [40, 66], bend: 0.35, rise: 1.4 } },
+  { id: 'beech_young', seed: 31, ...beech, profile: 'column', H: 6.2, R: 1.45, base: 0.32, K: 38, dbh: 0.1, card: 0.8, tip: 0.005, holes: 0.42, clump: 0.7, leader: 0.94, step: 0.18, limbs: { n: 16, from: 0.0, to: 0.88, el: [30, 60], bend: 0.35, rise: 1.2 } },
 ];

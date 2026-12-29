@@ -28,6 +28,11 @@ def step_back(c, x, z, h, r, y, model, base):
         if D[j] - r[i] < 5: base[i] = max(base[i], min(round((road[j] + c['high'] - y[i]) / h[i] * 255), 165))
 
 
+def fits(m, r):
+    """Whether a tree that stands by itself, with a crown of this radius, may have this model: none out of a forest, and a wide crown is never the thin one of a young tree drawn out."""
+    return 'forest' not in m['id'] and not (m['id'].endswith('_young') and r > 2.2)
+
+
 def planted():
     """x, z (world), h, r (radius of the crown), model (255 = gone), crowd, base, lift, status, mx, mz (where the lidar saw the tree), ax, az (where assign.py put its foot): arrays over all trees, those of the campus first (C of them); M: the models."""
     world = json.load(open(os.path.join(A, 'world', 'world.json'), encoding='utf8')); kit = json.load(open(os.path.join(V, 'models.json'), encoding='utf8')); M = kit['models']; names = [s['name'] for s in kit['species']]
@@ -39,14 +44,14 @@ def planted():
         d = np.where(there, np.hypot(x0 - a, z0 - c), 99); i = int(d.argmin()); assert d[i] < far, f'edits.json: no tree within {far} m of {a}, {c}'; return i
     for a, c, up in EDITS.get('lift', []): lift[at(a, c)] = up
     for a, c, kind, hh, rr, *low in EDITS.get('make', []):
-        i = at(a, c); h[i], r[i] = hh, rr; base[i] = round(low[0] * 255) if low else base[i]; model[i] = min((k for k, m in enumerate(M) if names[m['sp']] == kind and m['kind'] == 'tree' and 'forest' not in m['id']), key=lambda k: abs(np.log(hh / M[k]['H'])) + abs(np.log(rr / M[k]['rc'])))
+        i = at(a, c); h[i], r[i] = hh, rr; base[i] = round(low[0] * 255) if low else base[i]; model[i] = min((k for k, m in enumerate(M) if names[m['sp']] == kind and m['kind'] == 'tree' and fits(m, rr)), key=lambda k: abs(np.log(hh / M[k]['H'])) + abs(np.log(rr / M[k]['rc'])))
     for a, c, u, v in EDITS.get('move', []): i = at(a, c); x[i], z[i] = u, v
     for a, c, u, v, rr, low in EDITS.get('crown', []): i = at(a, c); x[i], z[i], r[i], base[i] = u, v, rr, round(low * 255)
     for a, c in EDITS.get('drop', []) + EDITS.get('felled', []): model[at(a, c)] = 255
     for c in EDITS.get('clear', []): step_back(c, x, z, h, r, y, model, base)
     y = y.copy(); new = EDITS.get('add', []); K = len(new)
     if K:
-        kind = lambda s, hh, rr: min((k for k, m in enumerate(M) if names[m['sp']] == s and m['kind'] == 'tree' and 'forest' not in m['id']), key=lambda k: abs(np.log(hh / M[k]['H'])) + abs(np.log(rr / M[k]['rc'])))
+        kind = lambda s, hh, rr: min((k for k, m in enumerate(M) if names[m['sp']] == s and m['kind'] == 'tree' and fits(m, rr)), key=lambda k: abs(np.log(hh / M[k]['H'])) + abs(np.log(rr / M[k]['rc'])))
         put = lambda a, b: np.concatenate([a[:C], np.array(b, a.dtype), a[C:]])
         px, pz = [n[0] for n in new], [n[1] for n in new]; x, z, x0, z0, mx, mz = put(x, px), put(z, pz), put(x0, px), put(z0, pz), put(mx, px), put(mz, pz); h, r, lift = put(h, [n[3] for n in new]), put(r, [n[4] for n in new]), put(lift, [0] * K)
         model, crowd, base, status = put(model, [kind(*n[2:5]) for n in new]), put(crowd, [0] * K), put(base, [round(n[5] * 255) for n in new]), put(status, [2] * K); y = put(y, [0] * K); N += K; C += K

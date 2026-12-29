@@ -44,7 +44,7 @@ Ground asked for: `.cache/work/centre/grace-rollins_terrain.json` (the small con
 
 ## Fit
 
-Against the lidar of 2018: roof .14 m (median), outline 1.11 m (median, 1.96 at worst; the lidar sees the edge of the floors, the outline of the map the walls).
+Against the lidar of 2018: roof .12 m (median), outline 1.41 m (median, 1.96 at worst; the lidar sees the edge of the floors, the outline of the map the walls).
 
 ## Not certain, not modelled
 
@@ -56,7 +56,7 @@ Against the lidar of 2018: roof .14 m (median), outline 1.11 m (median, 1.96 at 
 ## For the next export
 
 * The slot beside the upper doors (local 32.9, 26.2) has no back between its foot (20.1) and its glass (21.3): one looks through the house there, but only from the bed right in front of it. In `striped`, let the dark panel behind the glass reach down to `Z[i]` when there is no sill, and .04 m further to both sides.
-* At local (9.1, 35.0) a splinter of the drawn ground, 2 cm wide and 18 cm long, comes through the soil at the foot of the terrace wall: raise the second bump in `base` from .22 to .30.
+* At local (9.1, 35.0) a splinter of the drawn ground, 2 cm wide and 18 cm long, comes through the soil at the foot of the terrace wall: let the second bump in `base` rise .30 instead of .22, round (9.10, 35.05) with a radius of .8.
 
 ## Photographs
 
