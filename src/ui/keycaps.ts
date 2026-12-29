@@ -5,7 +5,7 @@ import { h } from './dom.ts';
  * So the four that walk are called by what is printed on them, and every other key keeps its letter, wherever that lies, unless the key with this letter already walks or does something else.
  */
 type Board = Readonly<Record<string, string>>;
-const WALK = /^Key[WASD]$/, OWN = /^Key[EMVPTHGNZQBC]$/, US: Board = {}, FRENCH: Board = { KeyQ: 'A', KeyW: 'Z', KeyA: 'Q', KeyZ: 'W', KeyM: ',', Semicolon: 'M' }, GERMAN: Board = { KeyY: 'Z', KeyZ: 'Y' };
+const WALK = /^Key[WASD]$/, OWN = /^Key[EMVPTHGNZQBCF]$/, US: Board = {}, FRENCH: Board = { KeyQ: 'A', KeyW: 'Z', KeyA: 'Q', KeyZ: 'W', KeyM: ',', Semicolon: 'M' }, GERMAN: Board = { KeyY: 'Z', KeyZ: 'Y' };
 
 /** A first guess by the visitor's language. Canada writes French on the American keyboard, Switzerland on the German one. */
 function guess(l: string): Board { return /^(fr(?!-(ca|ch))|nl-be)/i.test(l) ? FRENCH : /^(de|cs|sk|sl|hu|hr|bs|lb|(fr|it)-ch)\b/i.test(l) ? GERMAN : US; }

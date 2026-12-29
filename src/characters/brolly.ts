@@ -28,14 +28,14 @@ const W = new Float32Array(3), C = new Float32Array(3), V = new Float32Array(3),
  * in the hand like a baton while the arm swings.  All of it follows from three numbers that run after what is wanted, so it can be turned round at any moment.
  */
 export class Brolly {
-  want: Cover = 0; /** Something does not wait: he gets on a bicycle. */ quick = false;
+  want: Cover = 0; /** How many times faster than at leisure: something may not wait. */ tempo = 1;
   /** How far it has come from the pocket, gone up, and opened: 0 … 1. */ out = 0; up = 0; open = 0;
   readonly rod: Rod; private s = new Float32Array(3); private fresh = true; private t = 0; private pace = 0; private wx = 0; private wz = 0;
   constructor(a: AnimSet, private g: Gender, private limbs: Limbs) { this.rod = rodOf(a, g); }
   /** As if it had been so for a while. */
   settle(c: Cover): void { if (this.want === c && this.out === (c ? 1 : 0) && this.up === (c === 2 ? 1 : 0)) return; this.want = c; this.out = c ? 1 : 0; this.up = this.open = c === 2 ? 1 : 0; this.fresh = true; }
   advance(dt: number): void {
-    const f = this.quick ? 3.5 : 1, go = (now: number, to: number, [rise, fall]: number[]): number => now + clamp(to - now, (-dt * f) / fall, (dt * f) / rise), over = this.want === 2 && this.out > 0.62;
+    const f = this.tempo, go = (now: number, to: number, [rise, fall]: number[]): number => now + clamp(to - now, (-dt * f) / fall, (dt * f) / rise), over = this.want === 2 && this.out > 0.62;
     // It opens and closes in front of him, half way up, where nothing is in its way: above, its rim would go through his face.
     this.up = go(this.up, over ? (this.open > 0.75 ? 1 : 0.5) : this.open > 0.12 ? 0.5 : 0, UP); this.open = go(this.open, (over ? this.up > 0.47 : this.up > 0.56 && this.open > 0.5) ? 1 : 0, OPEN); this.out = go(this.out, this.want || this.up > 0.05 || this.open > 0.05 ? 1 : 0, OUT); this.t += dt;
   }

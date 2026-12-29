@@ -176,7 +176,7 @@ export class Engine {
     if (this.paused) { this.last = 0; return; } // an opaque page covers the view: leave the machine alone
     if (this.taken()) return;
     if (this.capped && this.last && t - this.last < SHORTEST && (this.tier !== 'ultra' || !this.ctx.quality.msaa)) return;
-    const raw = this.last ? Math.max(0, t - this.last) / 1000 : 1 / 60; this.last = t; const dt = Math.min(raw, 1 / 12), c = this.ctx; c.time.now = t / 1000; c.time.dt = dt; c.time.frame++; G.uEmTime.value = (G.uEmTime.value + dt) % 3600; if (raw < 0.5) this.fpsEma += (1 / Math.max(raw, 1e-3) - this.fpsEma) * 0.06;
+    const raw = this.last ? Math.max(0, t - this.last) / 1000 : 1 / 60; this.last = t; const c = this.ctx, dt = Math.min(c.time.haste ? raw * c.time.haste : raw, 1 / 12); c.time.now = t / 1000; c.time.dt = dt; c.time.frame++; G.uEmTime.value = (G.uEmTime.value + dt) % 3600; if (raw < 0.5) this.fpsEma += (1 / Math.max(raw, 1e-3) - this.fpsEma) * 0.06;
     this.probe.begin();
     for (const s of this.systems) try { s.update(dt); } catch (e) { this.fault(s, s.name, e); }
     for (const f of this.hooks) try { f(dt); } catch (e) { this.fault(f, 'frame hook', e); }

@@ -7,7 +7,7 @@ import { clamp, ease } from './scene.ts';
 import { crunch } from './steps.ts';
 
 /** One endless loop with its own tone and strength. */
-class Turn {
+export class Turn {
   private s: AudioBufferSourceNode | null = null; private f: BiquadFilterNode; private g: GainNode; private v = 0;
   constructor(private ac: BaseAudioContext, b: AudioBuffer, out: AudioNode, at: number, hz = 8000, type: BiquadFilterType = 'lowpass') { this.f = ac.createBiquadFilter(); this.g = ac.createGain(); this.f.type = type; this.f.Q.value = 0.3; this.f.connect(this.g).connect(out); this.again(b, at, hz); }
   /** From silence, `at` a part of the loop, with this tone. */

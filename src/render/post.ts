@@ -50,6 +50,11 @@ vec3 viewPos( vec2 px, float d ) { return vec3( ( px / uSize.xy * 2.0 - 1.0 + uP
 float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 `;
 
+/** For passes of others that look at the depth of a frame: the first three of `uV` as they are given to `Over.draw`. */
+export { COMMON as DEPTH_GLSL };
+/** Something that is drawn over the finished picture, with the depth of the same frame. */
+export interface Over { draw(passes: Passes, o: { depth: THREE.Texture; /** The same picture before its grading; what share of it is used. */ color: THREE.Texture; used: readonly [number, number]; /** `uV` for DEPTH_GLSL. */ lens: Float32Array; camera: THREE.PerspectiveCamera; w: number; h: number; /** Its colours are pressed into 0 … 1. */ lean: boolean; exposure: number; /** The depth where there is nothing. */ far: number; /** What the last pass does to a colour, for LOOK_GLSL and GRADE_GLSL: its numbers and what the eyes have come to. */ look: { uF: Float32Array; tEye: THREE.Texture } }): void }
+
 /** Distances at half size, for the occlusion: it looks at many places, and small pictures are quick to look at. A number of 16 bits (below zero for grass and leaves) and what it leaves out. */
 const NEAR_FRAG = /* glsl */ `#define N_V 4
 ${COMMON} uniform sampler2D tColor;
@@ -256,24 +261,38 @@ void main() {
 /** The last look and the seconds since; the second number is 1 when somebody meters the light. */
 const EYE = `${TOWARDS} uniform sampler2D tEye; float eye( vec4 go ) { vec2 e = texelFetch( tEye, ivec2( 0 ), 0 ).rg; return go.y > 0.5 && e.r > 0.05 && e.r < 20.0 && e.g > 0.05 ? clamp( towards( e, go.x ), 0.05, 20.0 ) : 1.0; }`, HEAD = 'precision highp float; precision highp int; precision highp sampler2D; in vec3 position;';
 const RESOLVE_VERT = `${HEAD} ${EYE} uniform highp vec4 uV[ 21 ]; uniform vec4 uEye; flat out float vExposure; void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); vExposure = uEye.w * eye( uEye ); }`;
-/** In places without sun the white balance moves towards the one for shade, as a camera would; eyes that are wide open see less colour. */
-const FINAL_VERT = `${HEAD} ${EYE} uniform highp vec4 uF[ 8 ]; flat out vec3 vGain; flat out float vSaturation;
-void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); float a = eye( uF[ 7 ] ); vGain = mix( uF[ 5 ].rgb, uF[ 6 ].rgb, 0.65 * clamp( log2( a ) / 0.9, 0.0, 1.0 ) )
+/** In places without sun the white balance moves towards the one for shade, as a camera would; eyes that are wide open see less colour. `look()`, for a vertex shader, gives the balance, the exposure with the eyes in it, and the saturation. */
+export const LOOK_GLSL = `${EYE} uniform highp vec4 uF[ 8 ]; vec3 look( out float exposure, out float saturation ) { float a = eye( uF[ 7 ] ); exposure = uF[ 7 ].w * a; saturation = uF[ 6 ].w * ( 1.0 - 0.3 * clamp( ( a - 1.3 ) / 2.4, 0.0, 1.0 ) * uF[ 5 ].w ); return mix( uF[ 5 ].rgb, uF[ 6 ].rgb, 0.65 * clamp( log2( a ) / 0.9, 0.0, 1.0 ) ); }`;
+const FINAL_VERT = `${HEAD} ${LOOK_GLSL} flat out vec3 vGain; flat out float vSaturation;
+void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); float exposure; vGain = look( exposure, vSaturation );
 #ifndef LEAN
-	* uF[ 7 ].w * a
+	vGain *= exposure;
 #endif
-; vSaturation = uF[ 6 ].w * ( 1.0 - 0.3 * clamp( ( a - 1.3 ) / 2.4, 0.0, 1.0 ) * uF[ 5 ].w ); }`;
+}`;
 
 /** Open sky around the sun, smeared away from it: beams between trunks and leaves. */
 const SHAFT_FRAG = /* glsl */ `uniform sampler2D tSrc, tDepth; uniform vec2 uSun; uniform vec4 uTo, uFrom; uniform float uFar, uStep, uAspect; uniform int uFirst;
 void main() {
-	vec2 u = gl_FragCoord.xy * uTo.xy, v = ( uSun - u ) * uStep; float s = 0.0, w = 0.0, j = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
-	for ( int i = 0; i < 10; i ++ ) { vec2 q = u + v * ( ( float( i ) + ( uFirst == 1 ? j : 0.0 ) ) / 10.0 ); float k = 1.0 - float( i ) * 0.045, o = 0.0;
+	// The sun is a disc in a bright haze and no point: the edge of a roof throws a shaft whose border grows softer the further it comes. So the ten looks go to ten places beside each other, and the second pass closes the gaps between them.
+	vec2 u = gl_FragCoord.xy * uTo.xy, v = ( uSun - u ) * uStep, a = ( uSun - u ) * vec2( uAspect, 1.0 ), n = vec2( - a.y / uAspect, a.x ) / max( length( a ), 1e-3 ); float s = 0.0, w = 0.0, j = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+	for ( int i = 0; i < 10; i ++ ) { float t = ( float( i ) + ( uFirst == 1 ? j : 0.0 ) ) / 10.0; vec2 q = u + v * t + n * ( ( fract( float( i ) * 0.618034 + 0.25 ) * 2.0 - 1.0 ) * ( uFirst == 1 ? 0.09 * t : 0.01 ) ); float k = 1.0 - float( i ) * 0.045, o = 0.0;
 		if ( all( greaterThan( q, vec2( 0.0 ) ) ) && all( lessThan( q, vec2( 1.0 ) ) ) ) { if ( uFirst == 1 ) { vec2 e = ( q - uSun ) * vec2( uAspect, 1.0 ); o = step( abs( textureLod( tDepth, q * uFrom.xy, 0.0 ).r - uFar ), 1e-6 ) * exp( - dot( e, e ) * 9.0 ); } else o = textureLod( tSrc, q * uFrom.xy, 0.0 ).r; }
 		s += o * k; w += k; }
 	outColor = vec4( s / w );
 }`;
 
+/** From light to the colours of the picture, before sRGB. Needs `uContrast` and `vSaturation`. */
+export const GRADE_GLSL = /* glsl */ `/** Camera-like response, after Uchimura's curve for Gran Turismo: gentle toe, straight middle, soft shoulder to white. */
+vec3 film( vec3 x ) {
+	const float m = 0.20, l = 0.26, c = 1.18, P = 1.0; float a = uContrast, l0 = ( P - m ) * l / a, S0 = m + l0, S1 = m + a * l0, C2 = a * P / ( P - S1 );
+	vec3 w0 = 1.0 - smoothstep( vec3( 0.0 ), vec3( m ), x ), w2 = step( vec3( S0 ), x ), T = m * pow( x / m, vec3( c ) ), S = P - ( P - S1 ) * exp( - C2 * ( x - S0 ) / P ), L = m + a * ( x - m ); return T * w0 + L * ( 1.0 - w0 - w2 ) + S * w2;
+}
+vec3 grade( vec3 c ) {
+	// A little crosstalk before the curve, as in film dyes, lets strong colours bleach towards white instead of turning neon.
+	const mat3 A = mat3( 0.945, 0.0275, 0.0275, 0.040, 0.930, 0.030, 0.015, 0.0425, 0.9425 ), B = mat3( 1.05995, - 0.02997, - 0.02997, - 0.04511, 1.07811, - 0.03300, - 0.01483, - 0.04814, 1.06297 );
+	c = film( max( A * c, vec3( 0.0 ) ) ); c = max( B * c, vec3( 0.0 ) );
+	float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); return max( y + ( c - y ) * vSaturation, vec3( 0.0 ) );
+}`;
 const FINAL_FRAG = /* glsl */ `uniform sampler2D tColor, tBloom, tShaft; uniform highp vec4 uF[ 8 ]; flat in vec3 vGain; flat in float vSaturation;
 #define uUsed uF[ 0 ].xy // used fraction of what was drawn
 #define uTexel uF[ 0 ].zw
@@ -286,17 +305,7 @@ const FINAL_FRAG = /* glsl */ `uniform sampler2D tColor, tBloom, tShaft; uniform
 #define uContrast uF[ 3 ].w
 #define uShaft uF[ 4 ].rgb
 #define uVignette uF[ 4 ].w
-/** Camera-like response, after Uchimura's curve for Gran Turismo: gentle toe, straight middle, soft shoulder to white. */
-vec3 film( vec3 x ) {
-	const float m = 0.20, l = 0.26, c = 1.18, P = 1.0; float a = uContrast, l0 = ( P - m ) * l / a, S0 = m + l0, S1 = m + a * l0, C2 = a * P / ( P - S1 );
-	vec3 w0 = 1.0 - smoothstep( vec3( 0.0 ), vec3( m ), x ), w2 = step( vec3( S0 ), x ), T = m * pow( x / m, vec3( c ) ), S = P - ( P - S1 ) * exp( - C2 * ( x - S0 ) / P ), L = m + a * ( x - m ); return T * w0 + L * ( 1.0 - w0 - w2 ) + S * w2;
-}
-vec3 grade( vec3 c ) {
-	// A little crosstalk before the curve, as in film dyes, lets strong colours bleach towards white instead of turning neon.
-	const mat3 A = mat3( 0.945, 0.0275, 0.0275, 0.040, 0.930, 0.030, 0.015, 0.0425, 0.9425 ), B = mat3( 1.05995, - 0.02997, - 0.02997, - 0.04511, 1.07811, - 0.03300, - 0.01483, - 0.04814, 1.06297 );
-	c = film( max( A * c, vec3( 0.0 ) ) ); c = max( B * c, vec3( 0.0 ) );
-	float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); return max( y + ( c - y ) * vSaturation, vec3( 0.0 ) );
-}
+${GRADE_GLSL}
 void main() {
 	vec2 uv = gl_FragCoord.xy * uOut, t = uTexel, hi = uUsed - t * 0.5, u = min( uv * uUsed, hi ); vec3 c = textureLod( tColor, u, 0.0 ).rgb;
 	vec3 n = textureLod( tColor, min( u + vec2( 0.0, t.y ), hi ), 0.0 ).rgb, s = textureLod( tColor, u - vec2( 0.0, t.y ), 0.0 ).rgb, e = textureLod( tColor, min( u + vec2( t.x, 0.0 ), hi ), 0.0 ).rgb, w = textureLod( tColor, u - vec2( t.x, 0.0 ), 0.0 ).rgb;
@@ -345,7 +354,7 @@ export class PostChain {
   /** Resolves when the shaders of the chain are compiled; rendering before that works but blocks. */
   ready: Promise<void> = Promise.resolve();
   /** 1 = normal, 0 = black. For cuts and loading. */
-  fade = 1;
+  fade = 1; /** Drawn last. */ over: Over | null = null;
 
   private passes: Passes; private q: QualitySettings; private w = 1; private h = 1; private frame = 0; private valid = false; private hist = 0;
   private sceneRT!: THREE.WebGLRenderTarget; private resolved: THREE.WebGLRenderTarget[] = []; private aoRT: THREE.WebGLRenderTarget[] = []; private bloom: THREE.WebGLRenderTarget[] = []; private shaft: THREE.WebGLRenderTarget[] = [];
@@ -407,7 +416,7 @@ export class PostChain {
       if (this.shaft.length && (daylight.shafts > 0.001 || rehearsal.on)) this.shafts(w, h, far); this.adapt(b, far, this.w / w, this.h / h);
     }
     const f = m.final.uniforms; f.tColor.value = b.texture; f.tEye.value = this.eyes[this.eye].texture; F[0] = kw / this.w; F[1] = kh / this.h; F[2] = F[4] = 1 / this.w; F[3] = F[5] = 1 / this.h; F[6] = this.frame % 64; F[7] = this.fade; F[14] = look.sharpen * (s < 1 ? 1.4 : 1); F[15] = look.contrast; F[19] = look.vignette;
-    daylight.balance.toArray(F, 20); F[23] = daylight.night; daylight.shade.toArray(F, 24); F[27] = look.saturation * daylight.saturation; this.way(eye, x, metered).toArray(F, 28); passes.next(m.final, null);
+    daylight.balance.toArray(F, 20); F[23] = daylight.night; daylight.shade.toArray(F, 24); F[27] = look.saturation * daylight.saturation; this.way(eye, x, metered).toArray(F, 28); passes.next(m.final, null); this.over?.draw(passes, { depth: depth!, color: b.texture, used: [kw / this.w, kh / this.h], lens: A, camera: cam, w: this.w, h: this.h, lean, exposure: x, far, look: { uF: F, tEye: f.tEye.value as THREE.Texture } });
   }
   /** For eye() in the shaders: seconds since the last look, whether anybody meters the light, exposure without the eyes. */
   private way(v: THREE.Vector4, exposure: number, on: boolean): THREE.Vector4 { return v.set(this.since, on ? 1 : 0, 0, exposure); }

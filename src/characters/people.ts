@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { injectCore } from '../render/shaderCore.ts';
+import { FINGERS_GLSL } from './fingers.ts';
 import { BONE_COUNT, FACE_BYTES, LayerTexture, RowTexture, type LodRange, type MeshData, type Transcoder } from './data.ts';
 import { SHIFT, SIZE, TINT_SLOTS } from './poses.ts';
 
@@ -33,7 +34,7 @@ uvec4 ppAt( int i ) { return texelFetch( uPMesh, ivec2( i & ${ROW - 1}, i >> ${M
 vec4 ppNum( int x, int row ) { return uintBitsToFloat( texelFetch( uPose, ivec2( x, row ), 0 ) ); }
 vec4 ppHalf( uvec4 u ) { return vec4( ivec4( u << uvec4( 16, 0, 16, 0 ) ) >> 16 ); }   // signed 16-bit numbers, lower and upper half
 vec4 ppSum( uvec4 f, vec4 v, vec4 w ) { return vec4( ivec4( f << 24 ) >> 24 ) * vec4( v.x, w.x, v.x, w.x ) + vec4( ivec4( f << 16 ) >> 24 ) * vec4( v.y, w.y, v.y, w.y ) + vec4( ivec4( f << 8 ) >> 24 ) * vec4( v.z, w.z, v.z, w.z ) + vec4( ivec4( f ) >> 24 ) * vec4( v.w, w.w, v.w, w.w ); }   // sixteen signed bytes, weighted: two sums in two halves each
-vec3 ppTurn( vec4 q, vec3 v ) { vec3 t = 2.0 * cross( q.xyz, v ); return v + q.w * t + cross( q.xyz, t ); }
+vec3 ppTurn( vec4 q, vec3 v ) { vec3 t = 2.0 * cross( q.xyz, v ); return v + q.w * t + cross( q.xyz, t ); }${FINGERS_GLSL}
 // Cloth that hangs over the legs (marked by tools/characters/drape.mjs) lies on whichever thigh is further out, front or back, and falls straight from the knee. In the middle between two legs the skin alone would leave it there, and they would come through.
 vec3 ppDrape( vec3 p, vec3 at, int row, inout vec3 bend ) {
 	vec3 a = vec3( 0.0884, 0.9233, 0.0 ), k = vec3( 0.1039, 0.4987, -0.032 ); float h0 = clamp( ( a.y - p.y ) / ( a.y - k.y ), 0.0, 1.0 ), z0 = p.z - k.z * h0, s = z0 < 0.0 ? -1.0 : 1.0, most = 0.0; vec2 R = s < 0.0 ? vec2( 0.105, 0.085 ) : vec2( 0.095, 0.08 ); vec3 far = vec3( 0.0 ), lean = far;
@@ -75,13 +76,13 @@ void ppSkin() {
 	if ( ( di.z >> 25 ) != 0u ) ppFold( di.z >> 25, p, n );
 	if ( own >= 0 ) { vec4 q = ppNum( own, row ); at = ppTurn( q, p ) + ppNum( own + 1, row ).xyz; up = ppTurn( q, n ); }
 	else {   // four bones, each a turn and a shift in eight 16-bit numbers; the weighted sum of the turns' products is the same for the place and for the normal
-		ivec4 j = ivec4( ( uvec4( jw.x ) >> uvec4( 0, 8, 16, 24 ) ) & 127u ); vec4 w = vec4( ( uvec4( jw.y ) >> uvec4( 0, 8, 16, 24 ) ) & 255u ) / 255.0;
+		ivec4 j = ivec4( ( uvec4( jw.x ) >> uvec4( 0, 8, 16, 24 ) ) & 63u ); vec4 w = vec4( ( uvec4( jw.y ) >> uvec4( 0, 8, 16, 24 ) ) & 255u ) / 255.0;
 		uvec4 u0 = texelFetch( uPose, ivec2( j.x, row ), 0 ), u1 = texelFetch( uPose, ivec2( j.y, row ), 0 ), u2 = texelFetch( uPose, ivec2( j.z, row ), 0 ), u3 = texelFetch( uPose, ivec2( j.w, row ), 0 ), g = texelFetch( uPose, ivec2( ${BONE_COUNT}, row ), 0 );
 		vec4 q0 = ppHalf( u0.xxyy ), q1 = ppHalf( u1.xxyy ), q2 = ppHalf( u2.xxyy ), q3 = ppHalf( u3.xxyy ), w2 = w * ( 2.0 / ( 32767.0 * 32767.0 ) );
 		vec4 X = q0 * ( w2.x * q0.x ) + q1 * ( w2.y * q1.x ) + q2 * ( w2.z * q2.x ) + q3 * ( w2.w * q3.x ), Y = q0 * ( w2.x * q0.y ) + q1 * ( w2.y * q1.y ) + q2 * ( w2.z * q2.y ) + q3 * ( w2.w * q3.y ), Z = q0 * ( w2.x * q0.z ) + q1 * ( w2.y * q1.z ) + q2 * ( w2.z * q2.z ) + q3 * ( w2.w * q3.z );
 		vec3 T = ( ppHalf( u0.zzww ).xyz * w.x + ppHalf( u1.zzww ).xyz * w.y + ppHalf( u2.zzww ).xyz * w.z + ppHalf( u3.zzww ).xyz * w.w ) / ${SHIFT}.0, m = vec3( Y.y + Z.z, X.x + Z.z, X.x + Y.y );
 		vec3 A = vec3( - m.x, X.y - Z.w, X.z + Y.w ), B = vec3( X.y + Z.w, - m.y, Y.z - X.w ), C = vec3( X.z - Y.w, Y.z + X.w, - m.z );   // what the turns add to a vector
-		at = p + vec3( dot( A, p ), dot( B, p ), dot( C, p ) ) + T; up = n + vec3( dot( A, n ), dot( B, n ), dot( C, n ) ); if ( ( jw.x >> 31 ) != 0u ) at += ppDrape( p, at, row, up );
+		at = p + vec3( dot( A, p ), dot( B, p ), dot( C, p ) ) + T; up = n + vec3( dot( A, n ), dot( B, n ), dot( C, n ) ); if ( ( jw.x >> 31 ) != 0u ) at += ppDrape( p, at, row, up ); if ( ( jw.x & 0x00C0C0C0u ) != 0u ) at += ppFinger( jw.x, j, w, row );
 		at *= float( ( g.w >> 16 ) & 32767u ) / ${SIZE}.0; dry = ( g.w >> 31 ) != 0u; float yaw = float( g.w & 65535u ) * ${((2 * Math.PI) / 65536).toFixed(12)}, cs = cos( yaw ), sn = sin( yaw );
 		at = vec3( cs * at.x + sn * at.z, at.y, cs * at.z - sn * at.x ) + uintBitsToFloat( g.xyz );
 		#ifndef PP_SHADOW

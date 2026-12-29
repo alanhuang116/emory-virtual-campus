@@ -1,4 +1,4 @@
-import type { Move, MoveOptions, Spot3 } from '../play/contracts.ts';
+import type { Grasp, Handling, Move, MoveOptions, Spot3 } from '../play/contracts.ts';
 import { BONE_COUNT, type AnimSet, type Clip, type Gender } from './data.ts';
 import { mul, rotate, type Limbs, type Side, type V3 } from './limbs.ts';
 import { blend, Pose, sample, turn } from './pose.ts';
@@ -44,11 +44,15 @@ export class Moves {
   readonly head = new Float32Array(3); /** 0 … 1 for the face. */ smile = 0; brow = 0; open = 0;
   /** How the hips were turned and the body moved, for `arms` to keep the feet where they stood; steps of the feet (left, right: x, y, z) and how far their heels come off the ground. */
   private hips = new Pose(); private shift = new Float32Array(3); private feet = new Float32Array(6); private heel = new Float32Array(2); private bent = 0; /** How much the body helps the hand to get to a disc out of reach. */ private help = 0;
+  /** What the hands do with a thing, as somebody else has planned it; it goes on while it fades out. */ private plan: Handling | null = null; private wanted = false; private much = 0;
   constructor(private anim: AnimSet, private g: Gender) {}
 
   get name(): Kind | null { return this.act?.m ?? null; }
-  /** Where the eyes belong during an aimed move. */
-  get target(): Spot3 | null { const a = this.act; return a?.at && (a.m === 'point' ? a.t < 0.9 : a.m !== 'catch' || a.t < a.meet + 0.12) ? a.at : null; }
+  /** Where the eyes belong during an aimed move, or while the hands are at work. */
+  get target(): Spot3 | null { const a = this.act; return a?.at && (a.m === 'point' ? a.t < 0.9 : a.m !== 'catch' || a.t < a.meet + 0.12) ? a.at : this.wanted ? this.plan?.gaze ?? null : null; }
+  /** The hands follow a plan until this is called with null. */
+  use(h: Handling | null): void { if (h) this.plan = h; this.wanted = !!h; }
+  /** His hands are at something: he stands still for it and does not look about. */ get works(): boolean { return this.wanted; }
   get phone(): boolean { const a = this.act; return !!a && a.m === 'selfie' && a.t > 0.12 && a.t < a.end - 0.12; }
   /** `left`: the target lies to the left of straight ahead. */
   start(m: Kind, at?: Spot3 | null, o: MoveOptions = {}, left = false): Promise<void> {
@@ -62,16 +66,22 @@ export class Moves {
   /** One frame further. `speaking` keeps a pointing arm up. */
   advance(dt: number, speaking = false): void {
     const a = this.act; if (this.old && (this.old.w -= dt / 0.25) <= 0) this.old = null; if (this.old) this.old.t += dt * 0.5; const to = a ? FACE[a.m] : NONE, k = 1 - Math.exp(-7 * dt); let s = to[0], b = to[1], o = to[2]; if (a && (a.t > a.end - 0.4 || a.t < 0.05)) { s = b = o = 0; }
+    if (this.plan) { this.much = clamp(this.much + (this.wanted ? dt : -dt) / 0.25, 0, 1); const f = this.wanted && this.plan.face; if (f) { s = Math.max(s, f[0]); b = f[1] < 0 ? Math.min(b, f[1]) : Math.max(b, f[1]); /* below 0: narrowed eyes */ o = Math.max(o, f[2]); } if (!this.much && !this.wanted) this.plan = null; }
     this.smile += (s - this.smile) * k; this.brow += (b - this.brow) * k; this.open += (o - this.open) * k; this.grip += ((this.disc ? 1 : 0) - this.grip) * (1 - Math.exp(-(this.disc ? 12 : 22) * dt));
     this.head.fill(0); if (!a) return; a.t += dt; if (a.hold && a.t >= DRAWN) { if (a.hold()) { a.t = DRAWN; a.still += dt; } else a.hold = undefined; } if (a.m === 'point' && speaking && a.t > a.end - 0.45) a.t = a.end - 0.45;
     if (a.m === 'shake') { const e = soft(0, 0.2, a.t) * (1 - soft(1, 1.5, a.t)); this.head[0] = Math.sin(a.t * 10.5) * 0.3 * e; this.head[1] = 0.06 * e; } else if (a.m === 'selfie') this.head[2] = 0.13 * env(a, 0.6, 0.5); else if (a.m === 'laugh') this.head[1] = -0.05;
     if (a.moment && a.t >= a.meet) { const f = a.moment; a.moment = undefined; if (a.m === 'throw') this.disc = false; if (a.m === 'catch') this.disc = true; f(); } else if (a.m === 'throw' && a.t >= a.meet) this.disc = false; else if (a.m === 'throw' && a.t < a.meet) this.disc = true; else if (a.m === 'catch' && a.t >= a.meet) this.disc = true;
     if (a.t >= a.end) { this.act = null; a.ok(); }
   }
-  get idle(): boolean { return !this.act && !this.old && this.grip < 0.02; }
+  get idle(): boolean { return !this.act && !this.old && this.grip < 0.02 && !this.plan; }
 
   /** First half, on the pose itself: recorded gestures and the turn of hips and spine. `aim` gives a world point in model space. */
-  body(p: Pose, moving: number, aim: (s: Spot3, o: V3) => void): void { const h = this.hips.q; h[0] = h[1] = h[2] = 0; h[3] = 1; this.shift.fill(0); this.feet.fill(0); this.heel.fill(0); this.bent = this.help = 0; if (this.old) this.torso(this.old, p, moving, aim); if (this.act) this.torso(this.act, p, moving, aim); }
+  body(p: Pose, moving: number, aim: (s: Spot3, o: V3) => void): void { const h = this.hips.q; h[0] = h[1] = h[2] = 0; h[3] = 1; this.shift.fill(0); this.feet.fill(0); this.heel.fill(0); this.bent = this.help = 0; if (this.old) this.torso(this.old, p, moving, aim); if (this.act) this.torso(this.act, p, moving, aim); if (this.plan) this.bow(this.plan, p, moving); }
+  /** Back, head, hips and feet of somebody who has a thing in hand. Whoever stands bends a little in the hips as well, whoever sits or walks only in the back. */
+  private bow(h: Handling, p: Pose, moving: number): void {
+    const w = soft(0, 1, this.much) * (h.w ?? 1), still = 1 - moving, x = (h.lean ?? 0) * w, y = (h.twist ?? 0) * w, z = -(h.side ?? 0) * w, a = 1 - 0.35 * still; for (let i = 1; i < 4; i++) turn(p, i, (x * a) / 3, (y * a) / 3, z / 3); if (still > 0 && (x || y)) this.hip(p, x * 0.35 * still, y * 0.35 * still);
+    const n = h.head, s = h.shift, f = h.feet; if (n) { this.head[0] += n[1] * w; this.head[1] += n[0] * w; this.head[2] += n[2] * w; } if (s) { for (let k = 0; k < 3; k++) this.shift[k] += s[k] * w * (k === 1 ? 1 : still); this.bent = Math.max(this.bent, clamp(-s[1] / 0.3, 0, 1) * w); } if (f) { this.feet[0] += f[0] * w * still; this.feet[2] += f[1] * w * still; this.feet[3] += f[2] * w * still; this.feet[5] += f[3] * w * still; } const u = h.step, v = h.heel; if (u) { this.feet[1] += u[0] * w * still; this.feet[4] += u[1] * w * still; } if (v) { this.heel[0] += v[0] * w * still; this.heel[1] += v[1] * w * still; }
+  }
   /** Turn the hips; the feet will be put back. */
   private hip(p: Pose, pitch: number, yaw: number): void { turn(p, 0, pitch, yaw, 0); turn(this.hips, 0, pitch, yaw, 0); }
   private torso(a: Act, p: Pose, moving: number, aim: (s: Spot3, o: V3) => void): void {
@@ -99,6 +109,14 @@ export class Moves {
   arms(p: Pose, l: Limbs, aim: (s: Spot3, o: V3) => void): void {
     const h = this.hips.q, s = this.shift, f = this.feet; if (Math.abs(h[0]) + Math.abs(h[1]) + Math.abs(h[2]) + Math.abs(s[0]) + Math.abs(s[1]) + Math.abs(s[2]) + Math.abs(f[0]) + Math.abs(f[1]) + Math.abs(f[2]) + Math.abs(f[3]) + Math.abs(f[4]) + Math.abs(f[5]) > 1e-3) this.stand(p, l, aim);
     for (const a of [this.old, this.act]) if (a && !a.clip) this.hands(a, p, l, aim); if (this.grip > 0.02) l.grip(p, 'right', 0.55, 0.55, 0.72, this.grip);
+    const u = this.plan, w = u ? soft(0, 1, this.much) * (u.w ?? 1) : 0; for (const side of SIDES) { const g = u?.[side]; if (g && w > 0 && !this.busy[side]) this.hold(g, side, p, l, aim, w * (g.w ?? 1)); l.sk.solve(p, l.arm[side].c, l.arm[side].last); /* the fingers */ }
+  }
+  /** A hand where the plan has it. */
+  private hold(g: Grasp, side: Side, p: Pose, l: Limbs, aim: (s: Spot3, o: V3) => void, w: number): void {
+    if (w <= 0) return; const { P } = l.sk, o = g.from === 'chest' ? 9 : 15, on = g.from === 'chest' || g.from === 'head', e = g.elbow, t = g.thumb;
+    if (g.from === 'world') { SPOT.x = SPOT.y = SPOT.z = 0; aim(SPOT, P0); const way = (v: ArrayLike<number>, to: Float32Array, at: boolean): void => { SPOT.x = v[0]; SPOT.y = v[1]; SPOT.z = v[2]; aim(SPOT, to); if (!at) for (let k = 0; k < 3; k++) to[k] -= P0[k]; }; way(g.at, H, true); way(g.fingers, F, false); way(g.palm, O, false); if (e) way(e, E, false); if (t) way(t, A, true); }
+    else for (let k = 0; k < 3; k++) { const b = on ? P[o + k] : 0; H[k] = b + g.at[k]; F[k] = g.fingers[k]; O[k] = g.palm[k]; if (e) E[k] = e[k]; if (t) A[k] = b + t[k]; }
+    const c = g.curl; l.place(p, side, H, F, O, w, e ? E : null, 0.85); if (c) l.grip(p, side, c[0], c[1], c[2], w); if (t) l.press(p, side, A, w);
   }
   /** Hips turned and moved, feet not: both legs reach back to where they stood, or to where a step takes them. */
   private stand(p: Pose, l: Limbs, aim: (s: Spot3, o: V3) => void): void {
@@ -144,6 +162,6 @@ export class Moves {
   }
 }
 const SIDES: Side[] = ['left', 'right'], UN = new Float32Array(4), V = new Float32Array(3), ANK = new Float32Array(6), FOOT = new Float32Array(8), TOE = new Float32Array(8), Q4 = new Float32Array(4), TIP = new Float32Array(4), KNEE = new Float32Array(3);
-const env = (a: Act, i: number, o: number): number => soft(0, i, a.t) * (1 - soft(a.end - o, a.end, a.t)), AHEAD: Spot3 = { x: 0, y: 0, z: 0 }, NONE = [0, 0, 0];
+const env = (a: Act, i: number, o: number): number => soft(0, i, a.t) * (1 - soft(a.end - o, a.end, a.t)), AHEAD: Spot3 = { x: 0, y: 0, z: 0 }, SPOT: Spot3 = { x: 0, y: 0, z: 0 }, NONE = [0, 0, 0];
 /** Smile, eyebrows, open mouth. */
 const FACE: Record<Kind, number[]> = { wave: [0.8, 0.4, 0.15], point: [0.15, 0.2, 0], nod: [0.35, 0.15, 0], shake: [0, -0.25, 0], shrug: [0.1, 0.8, 0], laugh: [1, 0.2, 0.55], clap: [0.8, 0.2, 0.1], cheer: [1, 0.5, 0.75], throw: [0.25, 0.1, 0], catch: [0.35, 0.4, 0.1], selfie: [0.95, 0.35, 0.08], come: [0.6, 0.4, 0] };

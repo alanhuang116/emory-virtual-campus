@@ -1,4 +1,4 @@
-// One visit to the campus, the same for every browser and device: open the page, wait until the campus stands, begin, walk, run, jump, go to other places, rain, snow, night, map, search, another quality.
+// One visit to the campus, the same for every browser and device: open the page, wait until the campus stands, begin, walk, run, jump, go to other places, rain, snow, night, another quality, the drone and the games, map.
 // Says what is slow and what breaks. tools/browsers.mjs drives it through Playwright, tools/safari.mjs through Apple's safaridriver.
 const rest = (ms) => new Promise((f) => setTimeout(f, ms));
 /**
@@ -36,6 +36,14 @@ export async function visit({ url, go, page, later, shot, say, wait = 240, short
       await page(() => { window.__game.campus.player.teleport(-60, 30, 40); }); await sky('autumn', 'rain', 17); await rest(5000); await shot('6-rain'); say(`rain ${JSON.stringify(await smooth(2))}`); await sky('winter', 'snow', 10); await rest(5000); await shot('7-snow'); await sky('summer', 'clear', 21.5); await rest(5000); await shot('8-night'); say(`night ${JSON.stringify(await smooth(2))}`); await sky('autumn', 'partly', 15); await rest(1500);
       // another quality and back, as the page does it by itself when a device turns out slower or faster than expected
       const tier = await page(() => window.__game.engine.tier), other = tier === 'mini' ? 'low' : 'mini'; for (const [t, n] of [[other, '9-other'], [tier, '9-back']]) { const ms = await later((t) => { const s = performance.now(); return window.__game.engine.change(t).then(() => Math.round(performance.now() - s)); }, t); await rest(2500); await shot(n); const now = await page(() => window.__game.engine.tier); check(now === t, `quality ${t}`, `${ms} ms, ${JSON.stringify(await smooth(2))}`); }
+    }
+    if (!short) {
+      // the drone: he sits down, lets it go from his hand, it flies by itself and by hand, sees the campus with its laser, and comes home. A slow machine needs its time for that: nothing goes faster than a tenth of a second for each picture
+      const phase = () => page(() => window.__game.drone?.phase ?? 'none'), till = async (p, s) => { for (let i = 0; i < s; i++) { if ((await phase()) === p) return true; await rest(1000); } return false; }, act = (a) => page((a) => { window.__game.drone.act(a); }, a), where = () => page(() => { const p = window.__game.drone.flight.pos; return [p.x, p.y, p.z]; });
+      await page(() => { window.__game.campus.player.teleport(-30, 22, 200); }); await rest(2500); await page(() => { window.__game.played.start('drone'); }); await rest(3000); await shot('a-launch'); const flies = await till('fly', 180); check(flies, 'the drone flies', await phase());
+      if (flies) {
+        await rest(4000); await shot('a-drone'); await key('KeyW', true); const a = await where(), v = await smooth(4), m = far(a, await where()); await key('KeyW', false); check(enough(m, v, 4, 6, 0.12), 'it goes where one wants', { metres: m, ...v }); await act('use'); await rest(6000); await shot('a-scan'); say(`scan ${JSON.stringify(await smooth(2))}`); await act('use'); await rest(2500); await act('view'); await rest(2500); await shot('a-pilot'); await act('drone'); check(await till('off', 180), 'it comes home', await phase()); await shot('a-home');
+      }
     }
     await page(() => { window.__ui.action('map'); }); await rest(2500); await shot('a-map'); check(await page(() => document.querySelector('.em-ui')?.dataset.screen !== 'play'), 'the map opens'); await page(() => { window.__ui.action('map'); }); await rest(700);
     const lost = await page(() => window.__game.engine.taken()); check(!lost, 'the graphics system stays');

@@ -307,7 +307,7 @@ void main() {
 		vec3 wp = C + n * r;
 	#else
 		// angle around the branch, counted from a direction that belongs to the tree and not to the viewer; it jumps by a whole turn behind the trunk or in front of it, but never within a segment
-		vec3 up = turn( trunk ? vec3( 0.0, 0.0, 1.0 ) : vec3( 0.12, 1.0, 0.07 ) ), xr = normalize( cross( T, up ) ); float at = atan( dot( front, cross( xr, T ) ), dot( front, xr ) ), y = f.y, grown = 0.0, lean = 0.0; if ( at < 0.0 && dot( V0, cross( way, up ) ) < 0.0 ) at += TAU;
+		vec3 up = turn( trunk ? vec3( 0.0, 0.0, 1.0 ) : vec3( 0.12, 1.0, 0.07 ) ), xr = normalize( cross( T, up ) ); float at = atan( dot( front, cross( T, xr ) ), dot( front, xr ) ), y = f.y, grown = 0.0, lean = 0.0; if ( at < 0.0 && dot( V0, cross( way, up ) ) < 0.0 ) at += TAU;
 		vec4 foot = texelFetch( tSpec, ivec2( 12, P.sp ), 0 ), w = texelFetch( tSpec, ivec2( 13, P.sp ), 0 );
 		#ifdef RINGS
 			vN = n; { vec2 b = P.pos.xz + f.xz + n.xz * r * 1.4, m = ( b - uWin.xy ) * uWin.z; vec4 g = textureLod( tMapA, m, 0.0 ); if ( g.w > 0.002 && g.x > - 100.0 && max( abs( b.x - uHere.x ), abs( b.y - uHere.y ) ) < uHere.z ) { y = P.pos.y + f.y - uWin.w - g.x; foot.x *= 1.0 - 0.7 * textureLod( tMapE, m, 0.0 ).w; } } // the ground as it is drawn, so that the roots follow a slope and stay off a walk

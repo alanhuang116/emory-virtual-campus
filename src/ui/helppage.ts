@@ -12,7 +12,7 @@ function hands(app: App): Page {
   const row = (ic: IconName, l: Key) => h('div', null, h('dt', null, h('i', { class: 'spot' }, icon(ic))), h('dd', null, t(l))), block = (k: Key, ...rows: HTMLElement[]) => h('section', { class: 'block' }, h('h3', null, t(k)), h('dl', { class: 'keylist byhand' }, rows));
   return { el: h('div', { class: 'pg scroll' }, h('div', { class: 'sheet-wide' }, h('header', { class: 'intro' }, h('h2', { tabindex: '-1' }, t('help.hands'))), h('div', { class: 'blocks three' },
     block('help.walk', row('walk', 'hand.walk'), row('lock', 'hand.lock'), row('locate', 'hand.look'), row('search', 'hand.pinch'), row('eye', 'lesson.see.how'), row('run', 'hand.run'), row('jump', 'hand.jump')), block('help.see', row('hand', 'hand.hold'), row('map', 'hand.map'), row('close', 'hand.end')),
-    block('help.do', row('book', 'hand.use'), row('sky', 'key.time'), row('camera', 'key.photo'), row('wave', 'key.gesture'), row('menu', 'key.menu'))), h('div', { class: 'help-notes' }, h('p', null, icon('pad'), t('help.pad'))), foot(app))) };
+    block('help.do', row('book', 'hand.use'), row('sky', 'key.time'), row('camera', 'key.photo'), row('wave', 'hand.wave'), row('menu', 'key.menu'))), h('div', { class: 'help-notes' }, h('p', null, icon('pad'), t('help.pad'))), foot(app))) };
 }
 /** Going from picture to picture (src/views/pictures.ts). */
 function pictures(app: App): Page {
@@ -29,6 +29,6 @@ export function helpPage(app: App): Page {
     act?.hints.length ? block('help.now', ...act.hints.map((q) => h('div', null, h('dt', null, kbd(q.key)), h('dd', null, pick(q.text))))) : null,
     block('help.walk', row('W A S D', 'key.move'), row('key.shift', 'key.sprint'), row('W W', 'key.twice'), row('C', 'key.walk'), row('key.space', 'key.jump'), row('key.mouse', 'key.look'), row('key.right', 'key.near'), row('key.wheel', 'key.zoom'), row('V', 'key.view')),
     block('help.see', row('N', 'key.names'), row('M', 'key.map'), row('G', 'key.guide'), row('Z', 'key.range')),
-    block('help.do', row('E', 'key.use'), row('1 2 3 4', 'key.answer'), row('Q', 'key.gesture'), row('B', 'key.bell'), row('T', 'key.time'), row('P', 'key.photo'), row('H', 'key.help'), row('Esc', 'key.menu'))),
+    block('help.do', row('E', 'key.use'), row('1 2 3 4', 'key.answer'), row('Q', 'key.gesture'), row('F', 'key.drone'), row('B', 'key.bell'), row('T', 'key.time'), row('P', 'key.photo'), row('H', 'key.help'), row('Esc', 'key.menu'))),
     h('div', { class: 'help-notes' }, h('p', null, icon('pad'), t('help.pad'))), foot(app))) };
 }

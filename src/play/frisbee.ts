@@ -5,7 +5,7 @@ import { Disc, Flight, pace, throwing } from '../player/disc.ts';
 import { clamp, damp, smooth, TICK, wrap } from '../player/motor.ts';
 import type { PlayerSystem } from '../player/player.ts';
 import type { Text } from '../ui/host.ts';
-import type { Actor, Marker, Play, PropSpots, Stage, Usable } from './contracts.ts';
+import type { Actor, Game, Marker, Play, PropSpots, Stage, Usable } from './contracts.ts';
 import type { InteractSystem } from './interact.ts';
 import type { Pastime } from './play.ts';
 
@@ -14,6 +14,7 @@ export interface FrisbeeDeps {
   player: PlayerSystem; interact: InteractSystem; props?: { disc?(): THREE.Object3D; release?(o: THREE.Object3D): void };
   crowd?: Partial<Pick<Stage, 'cast' | 'noticed'>> & { around?(x: number, y: number, z: number, r: number, out: Float32Array): number; /** Nobody settles there; r = 0 gives it back. */ keepFree?(x: number, z: number, r: number): void };
   /** Where a lawn is wanted; the open part of the Quad in front of the start. */ at?: { x: number; z: number };
+  /** Sets him down there, and one line that goes by itself: for whoever has chosen it on the page of games. */ go?(x: number, z: number, heading: number): Promise<void>; tell?(line: Text): void;
 }
 
 const T = {
@@ -76,6 +77,13 @@ export class FrisbeeSystem implements GameSystem, Pastime {
 
   // ---- for the interface -------------------------------------------------------------------------------------------------------------------
   activity(): ReturnType<Play['activity']> { return this.act; }
+  readonly games: readonly Game[] = [{ id: 'frisbee', icon: 'frisbee', name: T.name, line: { en: 'Three students throw a disc on the Quad. Stand with them, catch it, send it on.', zh: '中央方庭上有三个同学在扔飞盘。站过去，接住它，再传给别人。' } }];
+  /** From the page of games: to the lawn, and into the ring. */
+  start(id: string): boolean {
+    if (id !== 'frisbee') return false; const { lawn: l, d } = this, p = this.ctx.player.position; if (!l || !this.fine(1)) { d.tell?.({ en: 'Nobody is on the lawn with a disc just now: it takes daylight and dry grass.', zh: '现在草坪上没有人玩飞盘：要等天亮着、草也干爽的时候。' }); return true; } if (this.joined) return true; this.wanted = 6;
+    if (Math.hypot(p.x - l.x, p.z - l.z) < 14 || !d.go) return true; const a = this.mates.length ? this.base : Math.atan2(p.x - l.x, l.z - p.z), x = l.x + Math.sin(a) * (ROUND + 0.6), z = l.z - Math.cos(a) * (ROUND + 0.6); void d.go(x, z, headingTo(x, z, l.x, l.z)); return true;
+  }
+  /** Seconds for which it is remembered that he wants to join them. */ private wanted = 0;
   markers(): readonly Marker[] { return this.marks; }
   /** The G key: a disc he still has goes back to somebody first. */
   quit(): boolean { if (!this.joined) return false; if (this.has === 'me' && !this.leaving && !this.d.player.riding && !this.d.player.seated) { this.leaving = true; this.aims = -1; this.d.player.aim(false); this.toss(); } else if (!this.leaving) this.leave(); return true; }
@@ -109,6 +117,7 @@ export class FrisbeeSystem implements GameSystem, Pastime {
     if (!this.mates.length) { if ((this.look -= dt) > 0) return; this.look = 0.5; if (far < NEAR && this.fine(1) && (this.fresh || far > 70 || !this.seen())) this.begin(); this.fresh = false; return; } this.fresh = false;
     if (this.mates.some((m) => !m.actor.alive)) { if (this.joined) this.leave(true); this.end(); return; } if (!this.joined && this.phase === 'hold' && (far > FAR || (!this.fine(1.7) && this.s > 1))) { this.end(); return; } if (this.joined && !this.leaving && !this.fine(1.7)) this.quit();   // it pours: he throws it back to them, and that was it
     const seen = this.joined || this.seen(); this.rest += dt; if (!seen && this.rest < 0.12) return; dt = this.rest; this.rest = 0; // where nobody looks they play on in larger steps
+    if (this.wanted > 0) { this.wanted -= dt; if (far < 16 && !this.joined) { this.wanted = 0; this.join(); } }
     this.s += dt; this.visitor(dt); if (!this.mates.length) return; this.play(dt); this.fly(dt); this.watch(dt); this.draw(dt, seen); this.arc.update(dt, this.ctx.camera.position, this.ctx.env);
   }
   /** Is the lawn in the picture? */

@@ -121,7 +121,7 @@ def which(name, q, d, corners, quads, at, late=False):
 def main(only, dry=False):
     out = os.path.join(ROOT, ".cache", "props", "dry") if dry else OUT; os.makedirs(out, exist_ok=True)
     os.makedirs(BAKED, exist_ok=True); t0 = time.time(); import furniture; reg = dict(furniture.REG)
-    for mod in ("small", "daily", "village", "cycle", "art", "statues", "vehicles", "shuttle", "halls", "lively"):
+    for mod in ("small", "daily", "village", "cycle", "art", "statues", "vehicles", "shuttle", "halls", "lively", "handheld"):
         try: reg.update(__import__(mod).REG)
         except ImportError as e: print("without", mod, e)
     kv = hashlib.md5((inspect.getsource(kit) + inspect.getsource(MT) + inspect.getsource(bake) + inspect.getsource(shade_quad) + inspect.getsource(shade_ring) + inspect.getsource(beam_quad) + inspect.getsource(contact) + open(os.path.join(ROOT, ".cache", "props", "atlas.json")).read()).encode()).hexdigest(); allq = [[], [], []]; types = []; pieces = 0; stat = []; f = os.path.join(ROOT, *((".cache", "props", "props_dry.json") if dry else ("data", "geo", "props.json"))); at = {}
@@ -134,7 +134,7 @@ def main(only, dry=False):
         for q, (V, M, a, b, part) in enumerate(lv):
             g = group(M); V = thin(V, M, q).reshape(-1, 4, 4); lo, hi = np.minimum(lo, a), np.maximum(hi, b); part = np.zeros(len(M), bool) if part is None else part; now = which(name, q, d["lods"], len(np.unique(V.reshape(-1, 4), axis=0)), len(V), at, "late" in d)
             for k in range(3): allq[now].append([[V[(g == k) & (part == w)] for w in (False, True)], lods[q], body[q], k])
-        t = dict(n=name, lod=lods, d=list(d["lods"]), lo=[round(float(v), 3) for v in lo], hi=[round(float(v), 3) for v in hi]); t.update({"body": body} if "extra" in d else {}); t.update({k: d[k] for k in ("near", "proxy", "lamp", "seats", "seat", "eyes", "post", "box", "solid", "wheel", "axles", "slope", "car", "press") if k in d}); types.append(t); stat.append((name, [int((group(M) != 9).sum()) for _, M, _, _, _ in lv]))
+        t = dict(n=name, lod=lods, d=list(d["lods"]), lo=[round(float(v), 3) for v in lo], hi=[round(float(v), 3) for v in hi]); t.update({"body": body} if "extra" in d else {}); t.update({k: d[k] for k in ("near", "proxy", "lamp", "seats", "seat", "eyes", "post", "box", "solid", "wheel", "axles", "slope", "car", "press", "unit") if k in d}); types.append(t); stat.append((name, [int((group(M) != 9).sum()) for _, M, _, _, _ in lv]))
     packs = [[], [], []]; ends = []
     for i in range(3):
         for quads, r, bd, k in allq[i]:

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { EnvironmentState } from '../core/types.ts';
-import type { Actor, Move, MoveOptions, Role, Spot3 } from '../play/contracts.ts';
+import type { Actor, Handling, Move, MoveOptions, Role, Spot3 } from '../play/contracts.ts';
 import { SEAT, type Agent, type Seat, type Sim } from './npc.ts';
 import type { AnimSet } from './data.ts';
 import type { Limbs, V3 } from './limbs.ts';
@@ -75,8 +75,10 @@ export class Part implements Actor, Exact {
     const was = this.done; this.done = null; this.job = j; was?.(false); if (!this.alive) return Promise.resolve(false); if (j && j.kind !== 'seat' && (this.a.mode === 'sit' || this.a.mode === 'lawn')) this.rise(); return new Promise((ok) => { this.done = ok; });
   }
   private finish(ok: boolean): void { const f = this.done; this.done = null; this.job = null; f?.(ok); }
-  speak(seconds: number): void { this.spoken = this.a.talking = Math.max(0, seconds); this.away = 2; if (seconds > 0 && this.a.group) for (const m of this.a.group.members) if (m !== this.a) m.part ? m.part.hush() : (m.talking = 0); }   // one at a time
-  private hush(): void { this.spoken = Math.min(this.spoken, 0.15); this.a.talking = Math.min(this.a.talking, 0.15); }
+  get voice(): 'f' | 'm' { return this.a.gender; }
+  /** `level`: how loud the voice is that is really heard (src/audio/voices.ts); the lips go with it. */
+  speak(seconds: number, level?: () => number): void { this.a.face.follow = level ?? null; this.spoken = this.a.talking = Math.max(0, seconds); this.away = 2; if (seconds > 0 && this.a.group) for (const m of this.a.group.members) if (m !== this.a) m.part ? m.part.hush() : (m.talking = 0); }   // one at a time
+  private hush(): void { this.a.face.follow = null; this.spoken = Math.min(this.spoken, 0.15); this.a.talking = Math.min(this.a.talking, 0.15); }
   goTo(x: number, z: number, o: { speed?: number; heading?: number } = {}): Promise<boolean> {
     const a = this.a; this.rode = false; if (Math.hypot(x - a.x, z - a.z) < 0.3 && this.alive) { void this.give(null); if (o.heading !== undefined) this.yaw = yawOf(o.heading); return Promise.resolve(true); }
     return this.give({ kind: 'go', way: new Way(this.host.route(a.x, a.z, x, z)), speed: o.speed ?? a.pace, yaw: o.heading === undefined ? null : yawOf(o.heading), stuck: 0, best: 1e9, idle: 0 });
@@ -104,7 +106,8 @@ export class Part implements Actor, Exact {
     if (!this.alive) return Promise.resolve(); const a = this.a, M = this.gestures(), p = this.host.sim.prop(a); M.busy.left = p === 'umbrella'; M.busy.right = p.startsWith('phone'); if (M.busy.right && m !== 'nod' && m !== 'shake' && m !== 'laugh') { a.overOn = false; M.busy.right = false; }
     let left = false; if (at) { this.aim(at, SPOT); left = SPOT[0] > 0.05; } return M.start(m, at ?? null, o, left);
   }
-  release(): void { if (!this.alive) return; this.finish(false); this.moves?.drop(); this.alive = false; this.host.letGo(this); }
+  use(h: Handling | null): void { if (h || this.moves) this.gestures().use(h); }
+  release(): void { if (!this.alive) return; this.moves?.use(null); this.finish(false); this.moves?.drop(); this.alive = false; this.host.letGo(this); }
   private rise(): void { const a = this.a, s = this.host.sim; if (a.mode === 'lawn') { a.mode = 'stand'; s.play(a, s.clips[a.gender].idle, 0.9); return; } if (a.mode === 'sit' && !a.rising) { a.rising = true; a.goal = 1e6; a.b = a.b.kind === 'seat' ? a.b : s.clips[a.gender].sit; s.play(a, s.clips[a.gender].standup, 0.4, 0); a.queue = null; } }
 
   // ---- every frame ------------------------------------------------------------------------------------------------------------------------------

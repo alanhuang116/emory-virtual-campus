@@ -27,6 +27,7 @@ import { listOf } from './backs.mjs';
 import { convert, ready } from './convert.mjs';
 import { massing, standIns } from './massing.mjs';
 import { packSoup } from './soup.mjs';
+import { tops } from './tops.mjs';
 import { ready as joiner, underfoot } from './underfoot.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..'), arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] === undefined ? true : process.argv[i + 1]; };
@@ -132,6 +133,8 @@ async function main() {
     const lost = [['buildings', old.buildings.length, index.buildings.length, 0.02], ['doors', was, doors.length, 0.02], ...['near', 'mid', 'far', 'shadow'].map((n, l) => [`${n} triangles`, sum(old, l), sum(index, l), 0.1])].filter(([, a, b, share]) => b < a * (1 - share)).map(([n, a, b]) => `${n} ${a} -> ${b}`);
     if (lost.length) throw new Error(`NOT published, the new pack is smaller than the live one: ${lost.join(', ')}. The live files are untouched. If this is meant: --fewer`);
   }
+  // ---- the same houses for somebody who flies
+  const air = await tops(OUT, (x, z) => C.ground(x, z), C.world); console.log(`tops: ${(air.bytes / 1024).toFixed(0)} KB, something hangs over ${air.hung} squares`);
   await publish(OUT, DEST);
   // ---- report
   const kb = (v) => `${(v / 1024).toFixed(0)} KB`; console.log(`${B.length} buildings (${todo.length} converted, ${jobs.length - todo.length} from the cache)`);

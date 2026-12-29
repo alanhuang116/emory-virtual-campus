@@ -21,6 +21,12 @@ export class Spots {
     shoot(ac, shot, rate, c.take(when + long + TAIL).set(Math.min(15000, 15500 * Math.exp(-d / 95) + 1200), v * (0.9 + 0.2 * this.random()), clamp(((dx * e.rx + dy * e.ry + dz * e.rz) / (d + 1.2)) * 0.85, -0.85, 0.85)).into, when); return long;
   }
 
+  /** A sound that is put together on the spot: `make` gets the place it goes to and the time it begins, and says how long it lasts. */
+  make(make: (ac: BaseAudioContext, out: AudioNode, at: number) => number, at: At | null, gain: number, near: number, out: AudioNode): void {
+    const { ac, ear: e } = this, dx = at ? at.x - e.x : 0, dy = at ? at.y - e.y : 0, dz = at ? at.z - e.z : 0, d = at ? Math.hypot(dx, dy, dz) : 0, v = gain * (near / Math.max(near, d)) ** 1.05; if (v < 0.012 || this.busy > 14) return; let c = this.chains.get(out); if (!c) this.chains.set(out, (c = new Pool(ac, () => new Chain(ac, out, 0.15))));
+    const when = ac.currentTime + 0.005 + d / 343, k = c.take(when + 4), long = make(ac, k.set(Math.min(15000, 15500 * Math.exp(-d / 95) + 1200), v, clamp(((dx * e.rx + dy * e.ry + dz * e.rz) / (d + 1.2)) * 0.85, -0.85, 0.85)).into, when); void long;
+  }
+
   private get busy(): number { let n = 0; for (const c of this.chains.values()) n += c.busy; return n; }
 
   /** An animal that somebody sees calls, or goes up in fright. */

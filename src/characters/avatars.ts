@@ -1,7 +1,7 @@
 import { Treads } from './treads.ts';
 import * as THREE from 'three';
 import type { AssetLoader, EnvironmentState, QualitySettings, WorldQuery } from '../core/types.ts';
-import type { AvatarMoves, Move, MoveOptions, Spot3 } from '../play/contracts.ts';
+import type { AvatarMoves, Handling, Move, MoveOptions, Spot3 } from '../play/contracts.ts';
 import { rodOf, type Cover } from './brolly.ts';
 import { dressed, weather } from './clothes.ts';
 import { AnimSet, BONE_COUNT, Container, decodeMesh, kept, Transcoder, type FileSet, type MeshData, type Mips, type PeopleManifest, type PersonHead, type PersonInfo, type Outfit, type Tint } from './data.ts';
@@ -33,8 +33,8 @@ export async function fetchMaps(assets: AssetLoader, tc: Transcoder, id: string,
   return { file: c, color, normal, data, hair, tints: c.head.tints };
 }
 export async function fetchPerson(assets: AssetLoader, tc: Transcoder, info: PersonInfo, set: FileSet): Promise<PersonFiles> {
-  const maps = fetchMaps(assets, tc, info.id, set), f = `characters/p/${info.id}.mesh.bin.gz`; if (set !== '.near') { const m = await maps; return { ...m, info, mesh: await decodeMesh(m.file) }; }
-  const [m, mesh] = await Promise.all([maps, assets.bytes(f).then((b) => decodeMesh(new Container<PersonHead>(b, f)))]); return { ...m, info, mesh };
+  const maps = fetchMaps(assets, tc, info.id, set), f = `characters/p/${info.id}.mesh.bin.gz`; if (set !== '.near') { const m = await maps; return { ...m, info, mesh: await decodeMesh(m.file, set ? undefined : info.gender) }; }
+  const [m, mesh] = await Promise.all([maps, assets.bytes(f).then((b) => decodeMesh(new Container<PersonHead>(b, f), info.gender))]); return { ...m, info, mesh };
 }
 
 /** Only the mesh of a file, without its pictures. */
@@ -133,14 +133,17 @@ export class PlayerAvatar implements AvatarMoves {
     const { at, y, z, x } = HAND; this.animator.limbs.palmAt(side, at, y, z); x[0] = y[1] * z[2] - y[2] * z[1]; x[1] = y[2] * z[0] - y[0] * z[2]; x[2] = y[0] * z[1] - y[1] * z[0]; this.body.updateWorldMatrix(true, false);
     return out.set(x[0], y[0], z[0], at[0], x[1], y[1], z[1], at[1], x[2], y[2], z[2], at[2], 0, 0, 0, 1).premultiply(this.body.matrixWorld);
   }
+  use(h: Handling | null): void { this.animator.moves.use(h); }
+  frame(of: 'body' | 'chest' | 'head', out: THREE.Matrix4): THREE.Matrix4 { const P = this.animator.skeleton.P, o = of === 'chest' ? 9 : 15; this.body.updateWorldMatrix(true, false); if (of === 'body') return out.copy(this.body.matrixWorld); return out.makeTranslation(P[o], P[o + 1], P[o + 2]).premultiply(this.body.matrixWorld); }
   /** Lips and hands for as long as a line takes to say. */
   speak(seconds: number): void { this.animator.talking = seconds; }
   /** An umbrella over the head, a phone to read; null: empty hands. */
   hold(what: Held | 'umbrella'): void { this.animator.held = what === 'phone' ? what : null; this.animator.brolly.settle(what === 'umbrella' ? 2 : 0); }
   /** The umbrella: 0 none, 1 closed in the hand, 2 over the head. He takes it out and opens it as one does; in a hurry (`quick`), or he has had it for a while (`now`). Until its model has been loaded his hand stays down. */
-  shelter(c: Cover, how: 'calm' | 'quick' | 'now' = 'calm'): void { const u = this.animator.brolly; if (c && !this.toolSlot) { this.fetch(); return; } u.quick = how === 'quick'; if (how === 'now') u.settle(c); else u.want = c; }
+  shelter(c: Cover, how: 'calm' | 'brisk' | 'quick' | 'now' = 'calm'): void { const u = this.animator.brolly; if (c && !this.toolSlot) { this.fetch(); return; } u.tempo = how === 'quick' ? 3.5 : how === 'brisk' ? 1.5 : 1; if (how === 'now') u.settle(c); else u.want = c; }
   /** How far it is open over his head, 0 … 1. */
   get covered(): number { const u = this.animator.brolly; return u.up > 0.5 ? u.open : 0; }
+  get umbrella(): number { return this.animator.brolly.out; }
   /** The umbrella over the visitor's own eyes: the top of its shaft in the world, +Y along the shaft; null: not to be seen. */
   overhead(m: THREE.Matrix4 | null): void {
     if (!m) { if (this.own) { this.own = false; this.grab(); } return; } const r = this.animator.brolly.rod, n = this.pose.nums, o = ROW_FLOATS, t = (BONE_COUNT + BAG_SLOT) * 4, [X, Y, Z] = AXES;
@@ -166,7 +169,7 @@ export class PlayerAvatar implements AvatarMoves {
   wear(outfit: Outfit): void { dress(this.row, 0, { tints: { ...this.worn.tints, ...(outfit.bag ? this.library.bags.backpack : undefined) } }, outfit); this.pose.send(0, 1); }
   /** Force a level of detail, 0 or 1 (test pages). */
   debugLod(l: number): void { this.forced = l; this.lists(); }
-  private forced = -1; /** 0 … 1 in 32 steps: how much of the figure is missing. */ private gone = 0; /** The visitor looks out of its eyes: only its shadow is drawn. */ eyes = false; /** It sits in a vehicle, where no snow falls on it. */ roofed = false; private under = false;
+  private forced = -1; /** 0 … 1 in 32 steps: how much of the figure is missing. */ private gone = 0; /** The visitor looks out of its eyes: only its shadow is drawn. */ eyes = false; /** A game has put the lens before its face on purpose, so that he sees his own hands: it stays whole. */ solid = false; /** It sits in a vehicle, where no snow falls on it. */ roofed = false; private under = false;
   private lists(): void { this.figure.lists(this.fine, this.forced >= 0 ? this.forced : this.library.rich ? 0 : 1, this.gone / 32); if (this.shown) this.carry(); }
   private show(f: FigureFiles): Figure { const g = new Figure(this.renderer, this.library, f, this.pose.texture, (c) => this.near(c)); this.body.add(g.body); this.fine = f.fine; this.animator.jaws = g.slot.jaw; return g; }
   /** Another way to draw people, or more power than before. */
@@ -183,7 +186,7 @@ export class PlayerAvatar implements AvatarMoves {
   /** A wall may push the camera right against the figure: it dissolves instead of filling the picture. Measured from the lens to the line from the head over the hips to the feet. */
   private near(c: THREE.Camera): void {
     const e = this.v.setFromMatrixPosition(c.matrixWorld).applyMatrix4(this.inv), P = this.animator.skeleton.P, A = this.library.anim, h = A.bone('Head') * 3, f = A.bone('L Foot') * 3, g = A.bone('R Foot') * 3, k = this.s1.y;
-    const gone = this.eyes ? 32 : e.lengthSq() * k * k > 16 ? 0 : Math.round(32 * melt(k * Math.min(far(e, P[0], P[1], P[2], P[h], P[h + 1] + 0.12, P[h + 2]), far(e, P[0], P[1], P[2], (P[f] + P[g]) / 2, (P[f + 1] + P[g + 1]) / 2, (P[f + 2] + P[g + 2]) / 2)))); if (gone !== this.gone) { this.gone = gone; this.lists(); }
+    const gone = this.eyes ? 32 : this.solid ? 0 : e.lengthSq() * k * k > 16 ? 0 : Math.round(32 * melt(k * Math.min(far(e, P[0], P[1], P[2], P[h], P[h + 1] + 0.12, P[h + 2]), far(e, P[0], P[1], P[2], (P[f] + P[g]) / 2, (P[f + 1] + P[g + 1]) / 2, (P[f + 2] + P[g + 2]) / 2)))); if (gone !== this.gone) { this.gone = gone; this.lists(); }
   }
   get triangles(): number { return this.figure.triangles; }
   dispose(): void { this.closed = true; this.library.styled.delete(this); this.figure.dispose(); for (const x of this.toolBin.length ? this.toolBin : [this.tool]) x.dispose(); this.pose.dispose(); }

@@ -1,4 +1,5 @@
 import type { GameContext } from '../core/types.ts';
+import type { Activity } from '../play/contracts.ts';
 import type { Arrival } from './arrival.ts';
 import type { Cartographer } from './cartography.ts';
 import type { Content, Place } from './content.ts';
@@ -10,7 +11,7 @@ import type { UIHost, UiSound } from './host.ts';
 import type { Live } from './live.ts';
 import type { Settings } from './store.ts';
 
-export type PageId = 'map' | 'visit' | 'settings' | 'help' | 'credits';
+export type PageId = 'map' | 'visit' | 'games' | 'settings' | 'help' | 'credits';
 
 /** What the pages may ask of the interface as a whole. Implemented by UISystem. */
 export interface App {
@@ -34,6 +35,10 @@ export interface App {
   goTo(to: Spot): void;
   /** Set him down at this very spot (arrival.ts). */
   travel(to: Arrival): void;
+  /** Back to the campus, and there he begins with one of the things there are to do. */
+  play(id: Activity['id']): void;
+  /** The game has changed what the big map is wanted for (pinmap.ts), or does not want it any more. */
+  pinned(): void;
   /** What people call the ground at this spot; campus metres. */
   spotName(x: number, y: number): string;
   /** Show the way from stop to stop; `there` begins at the first one instead of from here. */

@@ -259,3 +259,11 @@
 .em-ui.h22 .ledge-mid { position: relative; left: auto; top: auto; grid-area: dd; justify-self: center; height: calc(var(--dw) * .954); margin: 0; } .em-ui.h22 :is(.dial, .dial-air) { top: 0; } .em-ui.h22 .sky-read { top: calc(var(--dw) * .5 + .3rem); } .em-ui.h22 .dial-line { display: block; }
 
 .em-ui.w56 .credits .nb { white-space: normal; overflow-wrap: anywhere; } .em-ui.is-touch .cr-files code { font-size: max(.9em, 15px); }
+
+/* ---- games ---- */
+.em-ui .gms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 0 3.6rem; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line2); }
+.em-ui .gm { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; align-items: center; gap: .4rem 1.1rem; padding: 1.35rem 0 1.4rem; border-bottom: 1px solid var(--line2); }
+.em-ui .gm-sign { display: grid; place-content: center; width: 3.4rem; height: 3.4rem; color: #fff; background: var(--blue); } .em-ui .gm-sign .ico { width: 2rem; height: 2rem; }
+.em-ui .gm h3 { display: flex; align-items: baseline; gap: .7rem; font-size: 1.75rem; line-height: 1.15; color: var(--blue); } :lang(zh) .em-ui .gm h3 { font-size: 1.45rem; line-height: 1.3; } .em-ui .gm h3 kbd { font-size: .8rem; } .em-ui .gm-words p { margin-top: .25rem; line-height: 1.45; color: var(--ink2); text-wrap: pretty; } .em-ui .gm-words .gm-best { font-size: var(--small); font-weight: 600; color: var(--blue); } .em-ui .gm-best:empty { display: none; }
+.em-ui .gm .btn { min-height: 2.75rem; padding-inline: 1.15rem; white-space: nowrap; } .em-ui .gm .btn:disabled { opacity: .45; }
+.em-ui.w42 .gm { grid-template-columns: 2.9rem minmax(0, 1fr); } .em-ui.w42 .gm-sign { align-self: start; width: 2.9rem; height: 2.9rem; } .em-ui.w42 .gm .btn { grid-column: 2; justify-self: start; min-height: 46px; }

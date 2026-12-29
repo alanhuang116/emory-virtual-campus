@@ -3,11 +3,12 @@ import type { GameContext, GameSystem } from '../core/types.ts';
 import type { Text } from '../ui/host.ts';
 import type { Atlas } from '../ui/geo.ts';
 import type { Place } from '../ui/content.ts';
-import type { ArtEntry, Gesture, Marker, Play, PlayerControl, PropSpots, Role, Spot3, Stage, TalkView } from './contracts.ts';
+import type { ArtEntry, Game, Gesture, Marker, Pane, PinMap, Play, PlayerControl, PropSpots, Role, Spot3, Stage, TalkView } from './contracts.ts';
 import type { InteractSystem } from './interact.ts';
 import { landmarks, named, type Landmark, type Street } from './directions.ts';
 import { Doors, front, onFoot, type Door } from './doors.ts';
 import { PhotoEye } from './photos.ts';
+import { type Outcome, Results } from './results.ts';
 import { Save } from './save.ts';
 import { pages, People, sound, Talk, type Voice } from './talk.ts';
 
@@ -28,8 +29,12 @@ interface GuideLike { readonly target: { id: string; name: Text; x: number; z: n
 export type About = NonNullable<ReturnType<Stage['about']>>;
 export interface CrowdLike extends Partial<Stage> { nearest?(p: THREE.Vector3, r: number): { id: number; distance: number; x: number; z: number; role?: Role } | null; startTalk?(id: number): string }
 type Activity = ReturnType<Play['activity']>;
-/** What a module of activities brings along: bicycle, frisbee, shuttle. */
+/** What a module of activities brings along: bicycle, frisbee, shuttle, drone, games. */
 export interface Pastime {
+  /** A button at the right thumb, one of `activity().thumbs`, is held or let go. */ button?(id: string, down: boolean): void;
+  /** The visitor wants to begin with it here and now; false: this is something else. */ start?(id: string): boolean;
+  /** For the page of games: what it is called, and how well it went so far. */ readonly games?: readonly Game[];
+  /** Draws over the picture; false: nothing now. See `Play.paint`. */ paint?(p: Pane, dt: number): boolean; /** See `Play.pinmap`. */ pinmap?(): PinMap | null;
   /** For the key hints; the same object as long as nothing in it changed. */ activity?(): Activity;
   /** Get off, stop playing: true when something was going on. */ quit?(): boolean;
   /** For the maps: the stops, the game on the lawn, a bicycle left under a tree. A new array when something changed and only then; `at` may move without it. */ markers?(): readonly Marker[];
@@ -44,7 +49,7 @@ export interface PlayDeps {
 interface Extra { /** Works after "Look for …" and after 找. */ looks?: Text; /** What a visitor may really enter. Where the doors are is not written here but in doors.json; x and y (north) help only where that knows none. */ door?: { text: Text; x?: number; y?: number } }
 /** What the parts of the gameplay share. */
 export interface Core {
-  readonly ctx: GameContext; readonly deps: PlayDeps; readonly calm: boolean; readonly save: Save; readonly speech: Talk; readonly interact: InteractSystem;
+  readonly ctx: GameContext; readonly deps: PlayDeps; readonly calm: boolean; readonly save: Save; readonly speech: Talk; readonly interact: InteractSystem; /** Shows what has come out of a game, and waits for his answer. */ show(r: Outcome): void;
   readonly places: ReadonlyMap<string, Place>; readonly extra: ReadonlyMap<string, Extra>; readonly arts: ReadonlyMap<string, ArtEntry>; readonly marks: readonly Landmark[]; readonly streets: readonly Street[];
   rnd(): number; /** A moment later, in game time: nothing happens while the game is paused. */ later(s: number, f: () => void): void; floor(x: number, z: number): number;
   /** Metres from a point to a place: to its outline when it has one. */ apart(id: string, x: number, z: number): number; /** Places around the visitor, what they look at first; `seen`: only what is in sight, and what is in front of them from further away. */ nearPlaces(r: number, seen?: boolean): Place[];
@@ -52,7 +57,7 @@ export interface Core {
 }
 
 const T = (en: string, zh: string): Text => ({ en, zh });
-const GESTURES: readonly Gesture[] = [{ id: 'wave', name: T('Wave', '挥手') }, { id: 'cheer', name: T('Cheer', '欢呼') }, { id: 'clap', name: T('Clap', '鼓掌') }, { id: 'point', name: T('Point', '指一指') }, { id: 'sit', name: T('Sit down', '坐下') }, { id: 'selfie', name: T('Selfie', '自拍') }];
+const GESTURES: readonly Gesture[] = [{ id: 'wave', name: T('Wave', '挥手') }, { id: 'cheer', name: T('Cheer', '欢呼') }, { id: 'clap', name: T('Clap', '鼓掌') }, { id: 'point', name: T('Point', '指一指') }, { id: 'sit', name: T('Sit down', '坐下') }, { id: 'selfie', name: T('Selfie', '自拍') }, { id: 'drone', name: T('Drone', '无人机') }, { id: 'games', name: T('Games', '玩一玩') }];
 /** Emory's own calendar, as linked in data/content/visit.json. */
 const CALENDAR = 'https://www.emory.edu/events';
 /** Things of which there are many. General on purpose, true on every day and on every one of them; what is a fact comes from visit.json. The boards are kiosks with arrows on one side and a map on the
@@ -66,13 +71,13 @@ const THINGS: Record<string, { name: Text; verb: Text; line: Text; link?: { text
 };
 
 export class PlaySystem implements GameSystem, Play, Core {
-  readonly name = 'play'; readonly ctx: GameContext; readonly interact: InteractSystem; readonly save: Save; readonly speech: Talk; readonly people: People; readonly eye: PhotoEye; version = 1;
+  readonly name = 'play'; readonly ctx: GameContext; readonly interact: InteractSystem; readonly save: Save; readonly speech: Talk; readonly people: People; readonly eye: PhotoEye; readonly results: Results; version = 1;
   readonly places: Map<string, Place>; extra: ReadonlyMap<string, Extra> = new Map(); arts: ReadonlyMap<string, ArtEntry> = new Map(); doors = new Doors(); marks: readonly Landmark[]; readonly streets: readonly Street[];
   private mode = 'menu'; private wait = 0; private px = 0; private pz = 0; private off: (() => void)[] = []; private jobs: { t: number; f: () => void }[] = []; private list: readonly Marker[] = []; private stale = true; private act: Activity = null; private goal: GuideLike['target'] = null; /** The door the route leads to. */ private gate: Door | null = null; private theirs: (readonly Marker[] | undefined)[] = [];
 
   constructor(readonly deps: PlayDeps, o: { storage?: string } = {}) {
     const { ctx } = deps; this.ctx = ctx; this.interact = deps.interact; this.save = new Save(o.storage); this.places = new Map((deps.places ?? []).map((p) => [p.id, p])); const a = deps.atlas; this.marks = landmarks(deps.places ?? [], a?.buildings ?? [], a?.areas ?? []); this.streets = named(a?.paths ?? []);
-    this.speech = new Talk({ lang: deps.lang, now: () => ctx.time.now, position: ctx.player.position, player: deps.player ?? {}, calm: () => this.calm, changed: () => { this.version++; } }); this.people = new People(this); this.eye = new PhotoEye(this); this.interact.busy = () => this.speech.open;
+    this.speech = new Talk({ lang: deps.lang, now: () => ctx.time.now, position: ctx.player.position, player: deps.player ?? {}, calm: () => this.calm, changed: () => { this.version++; } }); this.people = new People(this); this.eye = new PhotoEye(this); this.results = new Results({ player: deps.player ?? {}, now: () => ctx.time.now, changed: () => { this.version++; } }); this.interact.busy = () => this.speech.open || this.results.open;
     const on = ctx.events, moved = () => { this.stale = true; this.version++; }; this.off.push(on.on('ui:mode', (e) => { this.mode = e.mode; if (e.mode === 'photo') void this.eye.forest(); }), on.on('ride:on', moved), on.on('ride:off', moved));
   }
   async init(_ctx?: GameContext): Promise<void> {
@@ -96,8 +101,8 @@ export class PlaySystem implements GameSystem, Play, Core {
     this.interact.update(dt); this.speech.update(dt, this.mode === 'play'); this.wait += dt; if (this.wait >= 0.1) { this.wait = 0; this.tick(); } for (let i = this.jobs.length - 1; i >= 0; i--) if ((this.jobs[i].t -= dt) <= 0) this.jobs.splice(i, 1)[0].f(); this.save.update(dt);
   }
   private tick(): void {
-    const p = this.ctx.player.position, d = Math.hypot(p.x - this.px, p.z - this.pz), goal = this.deps.guide?.target ?? null, act = this.activity(), l = this.deps.activities; this.px = p.x; this.pz = p.z; if (d > 14) this.speech.leave(); // put somewhere else in the middle of a sentence
-    let news = false; if (goal !== this.goal) { if (this.goal && !goal) this.arrived(this.goal, this.gate); this.goal = goal; this.gate = goal && (goal === this.meant?.goal ? this.meant.door : this.end(goal)); news = true; } if (l) for (let i = 0; i < l.length; i++) { const m = l[i].markers?.(); if (m !== this.theirs[i]) { this.theirs[i] = m; news = true; } } if (news) this.stale = true; if (news || act !== this.act) { this.act = act; this.version++; }
+    const p = this.ctx.player.position, d = Math.hypot(p.x - this.px, p.z - this.pz), goal = this.deps.guide?.target ?? null, act = this.activity(), l = this.deps.activities; this.px = p.x; this.pz = p.z; if (d > 14) { this.speech.leave(); this.results.drop(); } // put somewhere else in the middle of a sentence
+    let news = false; if (goal !== this.goal) { if (this.goal && !goal) this.arrived(this.goal, this.gate); this.goal = goal; this.gate = goal && (goal === this.meant?.goal ? this.meant.door : this.end(goal)); news = true; } if (l) for (let i = 0; i < l.length; i++) { const m = l[i].markers?.(); if (m !== this.theirs[i]) { this.theirs[i] = m; news = true; } } if (news) this.stale = true; if (news || act !== this.act) { this.act = act; this.version++; } if (this.wants && !act) { const id = this.wants; this.wants = ''; this.start(id); }
   }
   later(s: number, f: () => void): void { this.jobs.push({ t: s, f }); }
   /** Of the route somebody has shown the visitor: which door, for two of them may lie one above the other. */
@@ -156,7 +161,8 @@ export class PlaySystem implements GameSystem, Play, Core {
   }
 
   // ---- Play: read and used by the interface ----------------------------------------------------------------------------------------
-  talk(): TalkView | null { return this.speech.view; } choose(i: number): void { this.speech.choose(i); }
+  talk(): TalkView | null { return this.results.view ?? this.speech.view; } choose(i: number): void { if (this.results.open) this.results.choose(i); else this.speech.choose(i); }
+  show(r: Outcome): void { this.speech.leave(); this.results.show(r); }
   markers(): readonly Marker[] { if (this.stale) { this.stale = false; this.list = this.gather(); } return this.list; }
   /** Racks, stops, works, whatever the activities add, and the goal of the route. */
   private gather(): Marker[] {
@@ -168,13 +174,21 @@ export class PlaySystem implements GameSystem, Play, Core {
   }
   gestures(): readonly Gesture[] { return GESTURES; }
   gesture(id: Gesture['id']): void {
-    const p = this.ctx.player.position, c = this.deps.player, h = this.interact.heading(); if (id === 'sit') { if (/grass|turf/.test(this.ctx.world.surfaceAt(p.x, p.z))) c?.sit?.('lawn'); return; } void c?.gesture?.(id, id === 'point' ? { x: p.x + Math.sin(h) * 30, y: p.y + 1.6, z: p.z - Math.cos(h) * 30 } : undefined); if (id === 'wave' || id === 'cheer') this.deps.crowd?.noticed?.(id, { x: p.x, y: p.y, z: p.z });
+    if (id === 'drone') { this.start(id); return; } if (id === 'games') return; /* a page of the interface */ const p = this.ctx.player.position, c = this.deps.player, h = this.interact.heading(); if (id === 'sit') { if (/grass|turf/.test(this.ctx.world.surfaceAt(p.x, p.z))) c?.sit?.('lawn'); return; } void c?.gesture?.(id, id === 'point' ? { x: p.x + Math.sin(h) * 30, y: p.y + 1.6, z: p.z - Math.cos(h) * 30 } : undefined); if (id === 'wave' || id === 'cheer') this.deps.crowd?.noticed?.(id, { x: p.x, y: p.y, z: p.z });
   }
   activity(): Activity { const l = this.deps.activities; if (l) for (let i = 0; i < l.length; i++) { const a = l[i].activity?.(); if (a) return a; } return null; }
   /** What is in the picture, for its caption. `frame` in pixels or as parts of the view. */
   photographed(frame?: { w: number; h: number }): { names: Text[] } | null {
+    if (this.act?.view === 'blind') return null; // that would tell him where he is
     const f = frame && frame.w > 0 && frame.h > 0 ? { w: frame.w > 1.001 ? Math.min(1, frame.w / innerWidth) : frame.w, h: frame.h > 1.001 ? Math.min(1, frame.h / innerHeight) : frame.h } : { w: 1, h: 1 }, names = this.eye.look(f).slice(0, 3).map((q) => q.s.name); return names.length ? { names } : null;
   }
+  /** One of the buttons that `activity().thumbs` names, held or let go. */
+  start(id: string): void { const l = this.deps.activities ?? [], now = l.find((a) => a.activity?.()); this.speech.leave(); this.results.drop(); if (now && now.activity?.()?.id !== id) { now.quit?.(); if (now.activity?.()) { this.wants = id; return; } /* a drone flies home first, a bicycle has to stop */ } for (const a of l) if (a.start?.(id)) return; }
+  /** What he has asked for while something else was still going on. */ private wants = '';
+  games(): readonly Game[] { return (this.deps.activities ?? []).flatMap((a) => a.games ?? []); }
+  paint(p: Pane, dt: number): boolean { const l = this.deps.activities; if (l) for (let i = 0; i < l.length; i++) if (l[i].paint?.(p, dt)) return true; return false; }
+  pinmap(): PinMap | null { const l = this.deps.activities; if (l) for (let i = 0; i < l.length; i++) { const m = l[i].pinmap?.(); if (m) return m; } return null; }
+  button(id: string, down: boolean): void { for (const a of this.deps.activities ?? []) if (a.activity?.()) { a.button?.(id, down); return; } }
   quit(): boolean { for (const a of this.deps.activities ?? []) if (a.quit?.()) return true; return false; }
   dispose(): void { this.speech.stop(); onFoot(null); for (const f of [...this.off, ...this.found]) f(); this.save.dispose(); }
 }

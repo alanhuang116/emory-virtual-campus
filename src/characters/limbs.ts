@@ -103,8 +103,14 @@ export class Limbs {
     if (w <= 0) return; const h = this.palm[side], b = h.bones, one = (bone: number, angle: number, ax: V3): void => { const q = p.q, o = bone * 4, s = Math.sin(angle / 2), t = [ax[0] * s, ax[1] * s, ax[2] * s, Math.cos(angle / 2)], f = q[o] * t[0] + q[o + 1] * t[1] + q[o + 2] * t[2] + q[o + 3] * t[3] < 0 ? -w : w; let l = 0; for (let k = 0; k < 4; k++) { q[o + k] = q[o + k] * (1 - w) + t[k] * f; l += q[o + k] ** 2; } l = 1 / Math.sqrt(l); for (let k = 0; k < 4; k++) q[o + k] *= l; };
     one(b.index[0], index * 1.25, h.bend); one(b.index[1], index * 1.45, h.bend); one(b.mid[0], others * 1.3, h.bend); one(b.mid[1], others * 1.5, h.bend); for (let k = 0; k < 3; k++) W[k] = h.bend[k] * 0.75 + h.y[k] * (side === 'left' ? -0.65 : 0.65); norm(W); one(b.thumb[0], thumb * 0.7, W); one(b.thumb[1], thumb * 0.8, W);
   }
+  /** The tip of the thumb on a point, as far as its root lets it. Call it last: after `grip`. */
+  press(p: Pose, side: Side, at: V3, w = 1): void {
+    if (w <= 0) return; const [a, b] = this.palm[side].bones.thumb, { P, D, J } = this.sk, { u, v } = T, A = a * 3, B = b * 3; this.sk.solve(p, a, b); for (let k = 0; k < 3; k++) W[k] = J[B + k] - J[A + k]; norm(W); rotate(D, b * 4, W, W);
+    for (let k = 0; k < 3; k++) { u[k] = P[B + k] + W[k] * TIP - P[A + k]; v[k] = at[k] - P[A + k]; } norm(u); norm(v); const q = this.arc(u, v), s = Math.hypot(q[0], q[1], q[2]), h = Math.min(0.4, Math.atan2(s, q[3])) * w; if (s < 1e-5) return; const m = Math.sin(h) / s; q[0] *= m; q[1] *= m; q[2] *= m; q[3] = Math.cos(h); this.turn(p, a, q); this.sk.solve(p, a, b);
+  }
 }
-const SOLE = new Float32Array(4), KNEE = new Float32Array([1, 0, 0]), X = new Float32Array(3), Y = new Float32Array(3), Z = new Float32Array(3), Q = new Float32Array(4), Q2 = new Float32Array(4), R = new Float32Array(4), W = new Float32Array(3), V = new Float32Array(3);
+/** From the last joint of a thumb to its tip, metres. */
+const TIP = 0.031, SOLE = new Float32Array(4), KNEE = new Float32Array([1, 0, 0]), X = new Float32Array(3), Y = new Float32Array(3), Z = new Float32Array(3), Q = new Float32Array(4), Q2 = new Float32Array(4), R = new Float32Array(4), W = new Float32Array(3), V = new Float32Array(3);
 /** out ← q · v · q⁻¹ */
 export function rotate(q: ArrayLike<number>, i: number, v: V3, out: V3): V3 {
   const x = q[i], y = q[i + 1], z = q[i + 2], w = q[i + 3], a = v[0], b = v[1], c = v[2], tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a); out[0] = a + w * tx + y * tz - z * ty; out[1] = b + w * ty + z * tx - x * tz; out[2] = c + w * tz + x * ty - y * tx; return out;
