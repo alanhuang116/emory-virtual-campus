@@ -90,6 +90,96 @@
   ]
  },
  {
+  "id": "environment",
+  "title": {
+   "en": "Sun, soil and water",
+   "zh": "环境漫步"
+  },
+  "summary": {
+   "en": "With the Department of Environmental Sciences: shade, ivy, solar panels, heat kept in the ground, a lawn that is really a roof, and a greenhouse that cleans water.",
+   "zh": "跟着环境科学系走一走：树荫、常春藤、太阳能棚顶、存进地下的热、一片其实是屋顶的草坪，还有一座净化污水的玻璃温室。"
+  },
+  "stops": [
+   {
+    "placeId": "math-and-science-center",
+    "narration": {
+     "en": "Look up: the top floor is Environmental Sciences, your host on this walk. On the roof above it, out of sight from here, students planted a small patch in 2008. Drought wore it thin, and in 2017 a senior from the department revived it with more than 500 new plants.",
+     "zh": "抬头看，最上面一层就是带你走这条路线的环境科学系。楼顶从这里看不见：2008年，学生们在上面种了一小片植物，后来旱得稀稀拉拉；2017年，系里一位大四学生补种五百多株，总算救活了。"
+    }
+   },
+   {
+    "placeId": "quadrangle",
+    "narration": {
+     "en": "When the sun is strong, step from the open grass into the shade of a big tree. The leaves block the sun, and they do something else as well: they give off water, and as it evaporates it takes heat out of the air.",
+     "zh": "太阳大的时候，从草地走进大树的影子里试试。树叶替你挡住阳光，还在悄悄做另一件事：把水分散发到空气里。水变成水汽要吸热，周围的空气也就凉了一些。"
+    }
+   },
+   {
+    "placeId": "baker-woodland",
+    "narration": {
+     "en": "English ivy looks harmless, a green carpet under the trees, but it takes light and nutrients from the native plants. In February 2000 more than 80 volunteers pulled ten truckloads of it out of this wood, and the wildflowers came back. The work goes on: in April 2024 helpers were called in again.",
+     "zh": "洋常春藤像绿毯子铺在树下，看着无害，却会抢走本地植物的阳光和养分。2000年2月，八十多位志愿者从这片林子里拔掉十卡车，野花又开了。这活儿还没完：2024年4月，又召集人手来清理。"
+    }
+   },
+   {
+    "placeId": "fishburne-parking-deck",
+    "narration": {
+     "en": "Walk up the lane to the top level: the roof over the cars is made of solar panels, put there in June 2021. In 2023 all of Emory’s solar projects together made as much electricity as 337 homes use in a year.",
+     "zh": "沿着小巷往上走，到了顶层，看看车子头上的棚顶：那一片片都是太阳能板，2021年6月装上的。2023年，埃默里所有的太阳能设施加在一起，发的电够337户人家用一年。"
+    }
+   },
+   {
+    "placeId": "goizueta-business-school",
+    "narration": {
+     "en": "A green building does not have to be a new one. After a careful renovation of its mechanical systems, this school became the first building on a university campus to earn LEED Gold for existing buildings. LEED is a rating for green buildings.",
+     "zh": "楼要环保，不一定得新盖。这座商学院用了好几年以后，把楼里的机械设备细细翻新了一遍，成了大学校园里最先拿到LEED金级的“既有建筑”。LEED是给绿色建筑评级的一套认证。"
+    }
+   },
+   {
+    "placeId": "woodruff-circle",
+    "narration": {
+     "en": "The buses turn around a patch of green that has work to do. When the circle was rebuilt in 2012, trees went in, and a rain garden: storm water gathers there and sinks slowly into the ground instead of rushing off to the creeks.",
+     "zh": "校车绕着转的这片绿地，也有活儿要干。2012年重修环岛时，这里种上了树，还建了一座雨水花园：下大雨的时候，水先在里面存住，再慢慢渗进土里，不会一股脑儿冲进小溪。"
+    }
+   },
+   {
+    "placeId": "cox-hall",
+    "narration": {
+     "en": "Emory no longer puts ordinary trash bins outdoors, only bins for compost and for recycling. The idea was tried out here, just outside Cox Hall, in January 2014. Food scraps were composted, and after 90 days some of that compost came back to the flower beds.",
+     "zh": "埃默里的室外已经不放普通垃圾桶了，只有堆肥和回收两种。2014年1月，这个办法先在考克斯楼门外试行。吃剩的东西送去堆肥，九十天以后，其中一部分变成肥料，回到了校园的花坛里。"
+    }
+   },
+   {
+    "placeId": "emory-student-center",
+    "narration": {
+     "en": "Just west of this building, the ground under McDonough Field works like a bank for heat. In summer, deep wells take in warmth from the rooms; in winter they give some of it back. Thirty feet down, the earth hardly notices the seasons.",
+     "zh": "楼的西边是麦克多诺球场。球场底下的土地像一家存热的银行：夏天，把屋里的热存进去；冬天，再取一些出来。往下九米左右，土里几乎分不出春夏秋冬。"
+    }
+   },
+   {
+    "placeId": "wagner-quadrangle",
+    "narration": {
+     "en": "Between these halls lies a round lawn. Step onto it: it feels like solid ground, but it is a roof, with cars parked underneath. Soil and plants hold back part of the rain, and on a summer day they stay far cooler than a bare roof would.",
+     "zh": "几栋宿舍楼把一块草坪围在中间。走上去试试：踩着像平地，其实是一座屋顶，底下停着车。泥土和草能留住一部分雨水；夏天太阳晒着，也比光秃秃的屋顶凉快得多。"
+    }
+   },
+   {
+    "placeId": "depot",
+    "narration": {
+     "en": "Look at the bicycle rack outside. When a bike gives up, help is across the road, in the parking garage: at the Fixie, student volunteers lend you tools and advice, free of charge, and you mend it yourself. No fuel burned, nothing thrown away.",
+     "zh": "看看门外停着的自行车。哪天车坏了，过条马路就有救：停车楼里有间小工坊，叫Fixie，学生志愿者备好工具，免费教你自己动手修。骑车不烧油，修好了，也就少扔一件东西。"
+    }
+   },
+   {
+    "placeId": "waterhub",
+    "narration": {
+     "en": "Last stop: a greenhouse where used water gets a second life. The big leaves draw the eye, but the real workers live on the roots: countless microbes that eat the waste. The clean water, not for drinking, goes back to campus in purple pipes, for heating, cooling and flushing toilets.",
+     "zh": "终点是座玻璃温室，用过的水在这里重新开始。最显眼的是大叶子，真正干活的却住在根上：数不清的微生物，把脏东西慢慢吃掉。处理好的水不能喝，顺着紫色管道回去，给大楼降温、供暖，也冲厕所。"
+    }
+   }
+  ]
+ },
+ {
   "id": "architecture-and-marble",
   "title": {
    "en": "Architecture and marble",
@@ -186,8 +276,8 @@
    "zh": "科学与健康"
   },
   "summary": {
-   "en": "From a rooftop telescope to the hospital and the health sciences along Clifton Road. The longest of the four walks.",
-   "zh": "从屋顶的望远镜，走到医院和克利夫顿路沿线的健康科学院区。四条路线里，这条最长。"
+   "en": "From a rooftop telescope to the hospital and the health sciences along Clifton Road. The longest of the five walks.",
+   "zh": "从屋顶的望远镜，走到医院和克利夫顿路沿线的健康科学院区。五条路线里，这条最长。"
   },
   "stops": [
    {

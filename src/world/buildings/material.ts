@@ -118,12 +118,14 @@ const decode = (shader: { vertexShader: string }): void => { shader.vertexShader
 /**
  * emSunShadow() of the core with a different guard against self-shadowing: every tap is compared with the plane of the surface instead of lifting the whole
  * point 1.6 texels off it. Texels measure 2–8 cm, so lifting lit the undersides of eaves and drew speckled lines along mouldings.
+ * The lot that decides between two maps at their border is drawn anew for every picture, and the temporal resolve makes a soft crossing of it: with the same
+ * lot in every picture the border stood as a mesh of single pixels wherever the maps disagree (the far one knows no eaves).
  */
 const SHADOW = /* glsl */ `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 	float bSunShadow( vec3 wp, vec3 n ) {
 		#define B_CASCADE( k ) if ( off ) { i = k; c = ( uEmCascade[ k ] * vec4( wp + n * ( k > 1 ? 0.55 : 0.0 ), 1.0 ) ).xyz; off = max( abs( c.x - 0.5 ), abs( c.y - 0.5 ) ) > edge || c.z > 1.0; }
-		float edge = 0.485 - 0.05 * interleavedGradientNoise( gl_FragCoord.xy ), lit = 1.0; vec3 c = vec3( 0.0 ); int i = 0; bool off = true;
+		float edge = 0.485 - 0.05 * interleavedGradientNoise( gl_FragCoord.xy + 5.588238 * mod( floor( uEmTime * 60.0 ), 64.0 ) ), lit = 1.0; vec3 c = vec3( 0.0 ); int i = 0; bool off = true;
 		B_CASCADE( 0 )
 		#if NUM_DIR_LIGHT_SHADOWS > 1
 			B_CASCADE( 1 )
@@ -169,7 +171,7 @@ const SHADOW = /* glsl */ `
 /** emWeatherSurface() of the core with its noise from the map of blotches instead of computed. */
 const WEATHER = /* glsl */ `
 	void bWeather( inout vec3 albedo, inout float rough, inout float metal, vec3 wp, vec3 nW, vec4 vis ) {
-		float open = emOpen( vis ), wet = uEmWeather.x * mix( 0.45, 1.0, smoothstep( - 0.1, 0.7, nW.y ) ) * mix( 0.35, 1.0, open ), s = uEmWeather.z;
+		float open = emOpen( vis ) * emNoGlass( wp ), wet = uEmWeather.x * mix( 0.45, 1.0, smoothstep( - 0.1, 0.7, nW.y ) ) * mix( 0.35, 1.0, open ), s = uEmWeather.z;
 		if ( wet > 0.001 ) { albedo *= 1.0 - 0.48 * wet * smoothstep( 0.35, 0.9, rough ) * ( 1.0 - metal ); rough = mix( rough, mix( 0.22, 0.42, rough ), wet ); }
 		if ( s > 0.001 ) {
 			float n = 0.07 + 0.86 * textureLod( uBMacro, wp.xz * 0.21, log2( max( bPx * 107.0, 1.0 ) ) ).b, k = smoothstep( 0.0, 0.25, s * 1.35 * smoothstep( 0.25, 0.85, nW.y ) * open - n * 0.35 * ( 1.0 - s * 0.6 ) );

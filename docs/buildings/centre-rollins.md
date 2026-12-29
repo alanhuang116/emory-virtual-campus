@@ -1,98 +1,82 @@
-# Rollins School of Public Health: Grace Crum (1518), Claudia Nance (1522), R. Randall (1516)
+# Rollins School of Public Health: R. Randall (1516), Grace Crum (1518), Claudia Nance (1522)
 
-Three towers around a paved plaza at the north end of the walk, between Clifton Road (north-east) and the hospital road (south-west). They could not look more different:
+Three towers round a paved plaza at the north end of the south walk, between Clifton Road (north-east) and the hospital road (south-west). State of 29 December 2026: all three are modelled. This page holds what they share; measures, frames and façades stand in one file per house, and where an older number elsewhere differs, those files are right.
 
-* **Grace Crum Rollins Building** (1995): beige and grey concrete, seven bays by fourteen, twisted concrete fins and thin slabs on every floor.
-* **Claudia Nance Rollins Building** (2010): curved; the hollow side to the lawn is one sheet of glass, six storeys on a two-storey stone base; tile roof with deep eaves.
-* **R. Randall Rollins Building** (2022): white stone and blue-green glass, tile-edged roof that floats four metres out, curved limestone hall towards the plaza.
+| House | Year | Slug and script | Facts | Top, game height |
+|---|---|---|---|---|
+| **R. Randall Rollins Building** | 2022 | `randall-rollins`, `centre_randall_rollins.py` | `centre-randall-rollins.md` | eaves 55.2, penthouse 61.4 |
+| **Grace Crum Rollins Building** | 1995 | `grace-rollins`, `centre_grace_rollins.py` | `centre-grace-rollins.md` | parapet 51.7 |
+| **Claudia Nance Rollins Building** | 2010 | `claudia-rollins`, `centre_claudia_rollins.py` | `centre-claudia-rollins.md` | parapet 51.6, penthouse 61.5 |
 
-A glazed bridge on round steel columns joins the first two; people walk under it. Marks: [S] seen, [M] measured (lidar 2018, solved photographs, 2025 aerial), [I] inferred. Heights NAVD88; game height = value − 280. Plaza level 295.0 (game 15.0).
+They could not look more different. Grace Crum: grey and beige concrete, a slab that stands far out on every floor, twisted fins between them. Claudia Nance: curved, the hollow side to the lawn one sheet of glass over a stone base, tiled roof with deep eaves. R. Randall: white panels and blue-green glass, a tiled roof that floats four metres out, a curved limestone hall towards the plaza, a portal of grey granite and pink marble.
 
-## R. Randall Rollins Building
+Heights are game heights (NAVD88 minus 280). Coordinates are campus metres, x east, y north; headings are compass degrees of the outside of a door. Marks: [M] measured, [I] inferred; numbers in the table of doors are photographs (`rsph/`).
 
-Frame: s runs along Clifton Road to the south-east (azimuth 136.85), t across towards the plaza (azimuth 226.85), origin (115.55, 731.81):
-`x = 115.55 + 0.6839 s − 0.7296 t`, `y = 731.81 − 0.7296 s − 0.6839 t`. Error of the numbers about 0.15 m (photographs 067 and 082 solved together, 1.5 px, and laid over the 2025 aerial: exact).
+## What joins them
 
-| Part | s | t | height |
-|---|---|---|---|
-| Roof, tile edge all round, flat inside [M] | 2.6–58.3 | 1.4–32.0 | edge 335.16 |
-| White penthouse, louvre band on the plaza side [M] | 8.9–52.1 | 7.4–25.7 | 341.3 |
-| Glass box on the street side [M] | 0–41.7 | 0 to 9.6 | parapet 330.9, underside 308.8 |
-| Recessed glazed storey under the box [M] | 1.2–51.7 | 0.95 back to front wall | 305.45–308.74 |
-| Stone base on Clifton Road [M] | 6.2–51.9 | 1.35 | top 305.4, foot 299.6 (s 9) to 297.3 (s 50) |
-| North hall with roof garden [M] | −1.5–5.8 | 0.5–~30 | fascia 305.55–306.63 |
-| Curved hall towards the plaza [M plan, height ±0.3] | see plan points | | parapet about 305.5 |
+* **Bridge** between Claudia Nance and Grace Crum, first floor: curved glass front to the south, straight to the north, butterfly roof, three thick and two thin steel columns, blue-grey granite flags with a mauve border below it. People walk under it. It belongs to the script of Claudia Nance [M].
+* **Link** between Grace Crum and R. Randall: two storeys of green glass between taupe metal bands, a mint strip with the letters ROLLINS PLAZA, a planted terrace on top. It belongs to the script of R. Randall [M 076].
+* **North platform** and wall of split stone on Clifton Road, between Grace Crum and R. Randall: script of R. Randall [M 082].
+* The older research buildings to the south-west (O. Wayne Rollins, Biochemistry Connector) and the School of Nursing to the north-west are not part of these models.
 
-**Street front (north-east, Clifton Road).** The glass box carries double brown bands 0.38 m high; their upper edges are at 326.75, 322.56, 318.32, 314.08 (storey 4.24 m), glass from 309.87 to 329.4, mullions every 1.5 m; thin brown sunshades at 325.25, 321.09, 316.76, 312.57 along the last six metres at the north corner and round it. The box hangs 1.4 m beyond the roof edge. Below it the recessed glass storey (mullions 1.51 m, transom 306.5), then the base of cream stone with a string course at 304.7–305.0 and **eight niches** 3.05 m wide, tops at 303.96, each under a projecting metal hood with trellis bars: s 7.8–10.8, 12.4–15.5, 20.9–24, 25.5–28.5, 30–33.1, 35–38.1, 42–45, 46.6–49.7 (last pair ±0.5); two hold louvres, no doors. East of the box (s 46.4–51.7, plane t 2.0, parapet 331.9) white wall with windows s 47.1–51.5 wrapping the corner: 326.5–329.5, 317.95–325.0, 310.6–316.5.
+## Doors
 
-**North-west end.** White wall, plane s 1.09, parapet 331.8: a window column t 10.8–13.7 and a corner column t 15.8–17.1, rows 326.6–330.0, 318–325.1, 310.75–316.7, glass strip 307–308.95.
+| Door | Centre (x, y) | Level | Heading | What leads to it |
+|---|---|---|---|---|
+| **R. Randall, main door** in the portal [M 076] | (99.23, 685.11) | 15.66 | 236.5 | brick, flush |
+| R. Randall, hall, single glass doors at both edges of the last two bays [M 085] | (112.84, 670.23), (115.98, 667.73), (118.71, 665.82), (122.12, 663.71) | 15.66 | 220, 217, 213, 210 | brick, flush |
+| R. Randall, south-east entrance, sliding doors [M 048] | (144.26, 680.94) | 15.66 | 136.9 | two low steps down from the brick square (15.89), between cheeks of split stone |
+| R. Randall, north doors [M 082] | (112.61, 731.64) | 20.72 | 321.2 | platform at 20.70 with stairs to Clifton Road |
+| **Grace Crum, front doors** under the link [M 006] | (62.89, 730.34) | 15.08 | 241.4 | concrete, flush |
+| Grace Crum, cafe [M] | (49.43, 763.66) | 15.30 | 323.4 | concrete, flush |
+| Grace Crum, terrace door beside the cafe [I] | (48.21, 755.01) | 15.08 | 232.4 | concrete, flush |
+| Grace Crum, upper doors on Clifton Road [M] | (89.34, 745.44) | 20.40 | 61.4 | level walk from the pavement |
+| **Claudia Nance, main entrance** under the bridge [M 002] | (39.47, 731.78) | 15.00 | 105.0 | granite flags, flush |
+| Claudia Nance, lobby, towards the lawn [M] | (35.68, 747.64) | 15.00 | 14.0 | concrete, flush |
+| Claudia Nance, class rooms, fourth bay [M 010] | (10.89, 764.33) | 15.00 | 37.2 | concrete under the trellis |
 
-**South-east end (towards 1462 Clifton).** Wall s 55.8, corner windows in the same rows. At the bottom the second entrance: high recess in limestone with grey granite reveal, bronze-brown glazing, letters on the transom bar R. RANDALL ROLLINS BUILDING, two pairs of doors; left of it the plain limestone wall with the school's name in raised letters (leave the shield out) [S 048].
+**Where a visitor should arrive:** (89.3, 676.0), heading 36, on the south walk. From there one sees the tower of Grace Crum, the link with ROLLINS PLAZA, the portal with its door and the curved hall; two metres further south a tree hides the door. Second choice (136, 664), heading 10: the wall with EMORY ROLLINS SCHOOL OF PUBLIC HEALTH and the south-east entrance.
 
-**Plaza front (south-west).** [M, photo 076] White panel wall s 11.15–48.85 at t about 25.7, bottom 308.4, top 332.4:
+## Ground
 
-* great glass field s 22.9–46.2, heights 310.15–330.5, set 0.6 m into a white frame; 15 lights of 1.52 m; pale green spandrel strips 326.0–326.65, 321.65–322.4, 317.4–318.1, 313.1–313.85; brown sunshade under each;
-* two window columns s 18.2–21.2 and 13.55–16.5, two lights each: 326.95–330.5, 318.15–325.35, 310.4–316.5;
-* set-back corner bay s 6.5–11.15 (about 1.5 m back), corner window 6.7–9.85, rows 326.65–329.95, 318.25–325.0, 311–316.6;
-* mirror piece at the other end s 51.4–55.8 with corner windows 327.25–330.9, 318.1–325.6, 310.15–316.4;
-* attic behind the parapet: two windows s 17.6–20.5 and 13.15–16.05 (332.5–334.35), loggia slot s 29.7–41.7 (332–333.5).
+* The plaza lies between 14.7 (west) and 15.7 (portal), the drive at the south corner of Claudia Nance at 13.9, the side of Clifton Road at 19 to 20.6. The lowest storey is buried on that side.
+* Wanted from the ground: `.cache/work/centre/{randall,grace,claudia}-rollins_terrain.json` (heights, paving, beds). The lidar of 2018 still shows the house that stood in the place of R. Randall.
+* The models draw their own floors at the doors, under the bridge and on the street side. A floor of a model has to end in an **upright** edge: `tools/ground/footprints.py` takes every sloping strip near the ground for a floor and sinks the ground under it.
+* The narrow dark line across the plaza is grey stone (`rsph/002`, `rsph2/005`, `rsph2/006`) and belongs to the model of Claudia Nance. The ground still draws red brick under it (`brickRun` in `grace-rollins_terrain.json`); plain concrete is enough there.
+* The light concrete band across the brick before the south-east entrance, 7.9 m from the wall and .38 m wide, is real (photograph 048). It also covers the seam between the brick of the model and the brick of the ground.
 
-The roof stands about 4 m over this front: white soffit, dark brown beams, thin steel tie rods, an opening with two beams above the glass field.
+## Not known
 
-**Terrace at 305.5** on top of the hall: recessed glass wall (305.6–308.4), a canopy of glass panes on five pairs of white steel columns (s 25–41), continued by a standing-seam roof over a low white pavilion (s 11–25); tables, grey pavers, grass and shrubs, low curved kerb.
+No photograph shows these parts, or only at a slant. They are guesses.
 
-**Curved hall** of cream Portuguese limestone in large courses, parapet about 305.5, above it a light grey metal trellis that follows the curve. Five glazed bays between piers 1.3–1.5 m wide (Emory plan, good to 1 m): (97.5,688.8)–(100.8,683.7); (102.0,683.0)–(105.7,678.1); (106.5,677.2)–(110.8,672.8); (111.7,672.0)–(116.5,668.3); (117.5,667.5)–(122.8,664.4). Each: dark bronze frame, 4 lights wide, 6 rows high, thin vertical fin over each frame's middle. The last two bays have a single glass door [S 085]. End pier (125.0,665.0).
+* **R. Randall Rollins Building**
+  * The stairs from the north platform to Clifton Road: seven steps are concluded from the sloping cap of the stone wall that hides them.
+  * A pair of doors in the lower storey of the link, which the plan of the architects has towards the small paved court; the model keeps the front closed there.
+  * The windows towards the narrow court between this house and Grace Crum, and the narrow windows in the notches of the white storeys.
+  * The planted slope at the east corner and its nine bushes. Photograph 048 shows that it is planted, not with what.
+  * The machines inside the roof screen, and the rooms behind the glass except the hall. The painting in the hall repeats its colours, it is not a copy.
+* **Grace Crum Rollins Building**
+  * The terrace door beside the cafe, the rooms behind the tall slots of the podium, the machines inside the oval screen.
+  * The street side: the gravel terraces with their kerbs are known from the aerial only, and so is the road side of the south podium. The soil and the bushes beside the walk to the upper doors are made up; the raised bed there has a low wall on the side of the walk in photograph `rsph2/004`, its other sides are concluded.
+* **Claudia Nance Rollins Building**
+  * The windows of the west block, of the north-west side of the tower and of the last bay of the road side come from one slanting aerial view; how they are divided is a guess.
+  * The words over the main entrance cannot be read in any photograph; the name of the house is assumed.
+  * The five columns of the bridge stand where five photographs place them, within about .3 m.
+  * The oval slatted "pod" in the lobby and the service yard on the hospital road (known from a plan only) are left out.
 
-**Link to Grace Crum**: two storeys of green glass between brown metal bands, letters ROLLINS PLAZA on the upper band (first letter about 6 m from the hall) [S 076].
+## Left out on purpose
 
-## Claudia Nance Rollins Building
-
-Plan: use the Emory outline 1522, moved by (−1.5, +1.75); it follows the glass line in facets of 4.5 m = three lights of 1.50 m [M]. Roof (lidar): tile edge about 335.0 with 2.5–3 m overhang, tile strip 5–6 m deep rising to a white flat roof at 341.15 behind a rim.
-
-**Lawn front (concave, north-east).** [M, photo 002, 0.8 px] Six glass storeys, about 40 m along the curve. Bottom edge of the glazed box 304.2, glass from 305.2; then a double rail (upper bar about 0.6 m above the lower) at 310.0, 314.9, 319.4, 323.9, 328.5; soffit about 333.5. The box stands about 1 m in front of the base and closes with a glass return at both ends.
-Base: cream limestone, windows from 295.2 to 303.5, dark bronze frames, transoms at about 299.3 and halfway; from the bridge end: 3.9 m opening at 5.5 m, pier 1.3 m, then five openings of 5.4 m in a 6.8 m module; the fourth has a double door [S 010].
-In front, 3 m from the wall, a **trellis canopy** about 40 m long: grey steel, glass louvres, at 299.3, on pairs of slim posts every 6.8 m; cafe tables under it.
-
-**End towers.** Cream stone, slightly behind the glass. Bridge end, 7 m wide: glass corner lobby 294.2–303.0 with the entrance (double door under a small canopy), stone band 303.0–305.45, corner windows 2.35 m wide, each two storeys high with a blue-green spandrel: 305.45–313.5, 315.15–323.0, 324.8–332.5. North-west end: a narrow and a wide window column in the same rhythm, small openings below, and a side door [S 009].
-
-**Road side (convex, south-west).** Cream stone with separate two-light windows, a stair bay; at the corner by the bridge a round bay with vertical glass fins under the overhanging upper floors, on a steel-clad column [S 006, 018]. Services on the west side: see ground floor.
-
-**Bridge.** Rectangle (41.1,735.3) (39.3,725.4) (59.6,721.8) (61.4,731.7); roof 306.0, floor band 298.9–299.8, glass between; the plaza face bulges outwards in a curve. Clear height below about 4 m; soffit of light metal panels; six round columns of brushed steel 0.9 m thick; floor of dark slate squares [S 004].
-
-## Grace Crum Rollins Building
-
-Tower roof: S (77.3,713.0), E (100.3,725.6), N (75.0,771.7), W (52.0,759.1); 26.2 × 52.6 m, edge 331.2 [M]. **7 bays on the short sides, 14 on the long, 3.76 m each** (6 and 13 fins). Slabs: grey weathered concrete, 0.35 m thick, upper edges at 327.55, 323.84, 320.13, 316.42, 312.71, 309.0, 305.3 (every 3.71 m); the roof stands 0.3 m further out. At every corner the slabs stop 1.0 m before the corner on the short side and 0.55 m on the long side: in the notch a blue-green glass corner with a light metal post.
-A bay: concrete fin, twisted, deep at the top and broad at the foot; behind it a dark transom strip over the full width, one pair of blue-green panes at one side, the rest pinkish-beige concrete panel. Soffits orange-brown.
-On the roof an **oval louvred screen** 28 × 16 m, top 336.2, along the middle.
-
-Podium: rough layered stone and concrete bands with vines towards the plaza, roof 300.4 (south strip 300.3), lobby 305.0, terrace 303.7–304.2 around the north end; round planters and tables in front. On Clifton Road the podium roof is a level walk (301.0–301.2) to the upper entrance.
-
-## Ground floor
-
-| Door | Where | Level | What leads to it |
-|---|---|---|---|
-| R. Randall, main door to the plaza [S 076] | portal (98.6,690.3)–(100.5,691.4), facing about 240 | about 295.3 | red brick path, flush. Grey granite frame 5 m wide, inner frame of pink marble with the letters; glass double door, transom, two-light window above |
-| R. Randall, second door [S 048] | south-east end, x about 150, y about 690 | about 297.3 | brick paving, three steps and a ramp with steel rails beside the wall |
-| R. Randall, north door [S 082] | s −1.5, t 2.3–3.8, facing north-west | about 301 | white concrete ramp with steel rails from the pavement of Clifton Road |
-| Hall, bays 4 and 5 [S 085] | single glass doors | 295.2 | brick strip |
-| Claudia Nance, main door [S 002] | glass corner by the bridge, (34–41, 746–744) | 295.0 | plaza paving, flush |
-| Claudia Nance, cafe side [S 010] | double door in the fourth opening | 295.0 | terrace, flush |
-| Grace Crum, plaza door [S 006] | under the bridge, x about 60, y about 727 | 295.0 | flush |
-| Grace Crum, upper door [S plan 008] | Clifton Road, through the podium walk | about 301 | level bridge from the pavement |
-| Service of Claudia Nance [S plan 008] | west side, at the hospital road | about 292.5 | yard behind a wall; draw one roller door 3.6 m and one steel door [I] |
-
-* The plaza falls gently from 295.5 (east) to 293.5 (south-west, drop-off at the road). The Clifton Road side is 2.5–6 m higher: on that side the lowest storey is buried and the stone base stands on the slope.
-* Plinth: grey granite 0.45 m at the limestone hall and at Claudia Nance's base [S]; none at Grace Crum, whose stone bands run into planting.
-* Along the hall: planting strip 1–2 m wide with clipped evergreens, low walls of rough grey ashlar, 0.45 m high, bollard lamps with a white dish, sunken skylights in the bed (076).
+* Shields and emblems. The names of the houses and of the school are plain letters.
+* Free-standing things. What the photographs show is listed with its evidence in `.cache/ref/centre/randall-rollins/props_wanted.json`: lamps, light bollards with a white dish, bicycle racks, bowls with small trees, clipped shrubs, young trees, and the trees of the survey of 2018 that are gone. The two **precast seat walls** along the south walk, from (94, 666) and (96.5, 669) to (67, 705) and (70.5, 709.5), .5 m high, are in that list too.
+* On Clifton Road: the sign wall with the number 1518. The two light balustrades of upright fins with S-shaped rails at the mouth of the walk to the upper doors of Grace Crum are missing, not left out on purpose: measured, with coordinates, in `centre-grace-rollins.md`.
 
 ## Colours (approximate sRGB, neutral light)
 
-White panels of R. Randall 224 220 212; limestone hall 205 194 176; granite portal 128 128 130; pink marble frame 196 150 130; bronze frames 74 62 54; glass blue-green 70 110 120, spandrels 150 190 176. Claudia Nance limestone 214 206 190, frames 92 90 88, tile 150 92 72. Grace Crum concrete 178 168 156, slab edges 120 116 112, panels 190 172 158, stone bands 150 144 136.
-Kit: `limestone`, `granite`, `marble_pink`, `precast_panel`, `concrete_cast`, `concrete_white`, `metal_panel_light`, `bronze_dark`, `glass_curtain`, `glass_window`, `roof_tile`, `roof_membrane`, `louver`.
+White panels of R. Randall 224 220 212; limestone hall 205 194 176; granite portal 128 128 130; pink marble frame 196 150 130; bronze frames 74 62 54; blue-green glass 70 110 120, enamel strips 150 190 176. Claudia Nance limestone 214 206 190, frames 92 90 88, tile 150 92 72. Grace Crum concrete 178 168 156, slab edges 120 116 112, panels 190 172 158, stone bands 150 144 136.
 
-## Notes
+## Notes on the sources
 
-* Photographs (`.cache/ref/centre/rsph/`): 076 plaza side (camera `_geo/cam_r10.pkl`); 067 and 082 street side (`cam_r6.pkl`, both cameras); 048, 049, 050, 068, 085, 019, 045, 074; 002 Claudia Nance lawn side (`cam_r14.pkl`, **multiply picture y by 1.5**, the file is squeezed; the same holds for 005, `cam_r2q15.pkl`); 009, 010, 006, 018, 004; 003 and 005 Grace Crum; 008, 024 plans; 026 section. 047 is stitched: do not measure from it.
-* Blind sides: Claudia Nance road side below the eaves (only corner views), Grace Crum's long side to Clifton Road (repeats the plaza side, seen from the air), south-east end of R. Randall above the second storey.
-* **Map check.** R. Randall is not in the 2018 lidar; `data/geo/buildings.json` has the shape and height of the house that stood there before (roof 20.5). Right values in game height: eaves 55.2, top 61.3. Emory outline 1516 is good to about 1 m, OSM is wrong. OSM outline of Claudia Nance 1.2 m too far north, Grace Crum 5.5 m too far west; Emory outline of Grace Crum needs (−2.25, −0.25).
-* 2025 aerial leans due east by 0.35 m per metre of height, confirmed here.
+* Photographs `.cache/ref/centre/rsph/`, `rsph2/`, `rsph3/` with their `sources.txt`; none of them is shipped. The files 002 and 005 of `rsph/` are squeezed: multiply y by 1.5. 047 is stitched from several pictures: use it together with another one, not alone.
+* The 2025 aerial leans due east by .35 m per metre of height, confirmed on all three roofs.
+* Map check. `data/geo/buildings.json` holds the shape and height of the house that stood in the place of R. Randall. The OSM outline of R. Randall has the right shape but lies 1.04 m too far west and .77 m too far north. Claudia Nance lies 1.2 m too far north in OSM, Grace Crum 5.5 m too far west.
+* Speckles on the panes, small dark dots on the sky part of a reflection, are not made by the models: `bMirror()` in `src/world/buildings/glass.glsl.ts` adds a leaf noise that passes the threshold where no tree stands. Every house with large panes has them.

@@ -29,7 +29,7 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 * Play: guess where on campus you have been set down, throw darts against a student, blow soap bubbles into the real wind. Or sit down, let a drone go from your palm, and fly.
 * Come across what goes on out of doors: football, yoga in the morning, a class on the grass, dancers who rehearse, student groups at their tables.
 * Read what 55 buildings and places are and what is behind the entrances of 32 of them, with links to the sources, or let a guide read it to you. Look closely at 14 works of outdoor art.
-* Find your way with the map, the small map and the compass; dots on the ground lead to the door you choose. Four suggested walks, none of them compulsory.
+* Find your way with the map, the small map and the compass; dots on the ground lead to the door you choose. Five suggested walks, none of them compulsory; one of them, by the Department of Environmental Sciences, is about shade, ivy, sun, soil and water.
 * Change the time of day, the season and the weather: sun, clouds, rain, thunderstorm, fog, snow. Or let the campus follow the real weather of Atlanta (Settings).
 * Take photographs with a free camera.
 * Use it in English or Chinese, with mouse and keyboard or on a touch screen.

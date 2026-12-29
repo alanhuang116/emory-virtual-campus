@@ -478,5 +478,33 @@ def inlay(c):
 for _c in "emory": REG["inlay_" + _c] = dict(fn=inlay(_c.upper()), lods=(14, 45, 110), version="inlay4")
 
 
+# ---------------------------------------------------------------- gardens and courts of the houses in the north
+@prop("light_dish", (7, 22, 60, 140), post=(.07, 1.23), near=2, lamp=(0, 1.13, 0, "bollard"), shade=.55)
+def light_dish(q):
+    """Low light beside a garden walk: a grey steel post and on its head a shallow dish that keeps the light on the ground (School of Nursing, two photographs)."""
+    k, g = I["zinc"], I["globe"]
+    if q >= 2: return thin(join([lathe([(.06, 0), (.06, 1.1)], (0, 0, 6, 4)[q], k, cap=False), lathe([(.056, 1.1), (.056, 1.155)], (0, 0, 6, 4)[q], g, cap=False), lathe([(.056, 1.155), (.21, 1.18), (0, 1.23)], (0, 0, 9, 6)[q], k, cap=False)]), .05)
+    m = [L([(.088, 0), (.088, .010), (.064, .014), (.060, .020), (.060, 1.062), (.057, 1.070), (.050, 1.074), (.050, 1.098)], q, 18, k, cap=False), L([(.050, 1.098), (.056, 1.103), (.056, 1.150), (.050, 1.155)], q, 16, g, cap=False)]
+    m.append(L([(.050, 1.154), (.070, 1.157), (.150, 1.160), (.198, 1.171), (.208, 1.177), (.211, 1.184), (.208, 1.191), (.196, 1.198), (.140, 1.214), (.060, 1.227), (0, 1.231)], q, 30, k, cap=False)); m += [around(box(.007, .085, .012, 0, k, (0, 1.072, -.060)), 4, a0=45), around(L([(.009, .010), (.009, .018), (0, .021)], q, 6, k, cap=False).move(0, 0, -.076), 4)] if q == 0 else []
+    return join(m)
+
+
+@prop("sofa_low", (8, 24, 65, 130), box=(1.2, .74, .98), near=2, shade=.95, seat="bench", seats=[(-.28, .41, -.08, 0), (.28, .41, -.08, 0)])
+def sofa_low(q):
+    """One part of a low sofa for a court: seat and back of foam in weatherproof cloth on a dark plinth; several side by side make the long ones of The Ridge."""
+    c, d = I["tintfabric"], I["black"]; w, t = 1.196, 1.0
+    if q >= 2: return join([box(w - .1, .09, t - .12, 0, d, (0, 0, .01)), box(w, .32, t, 0, c, (0, .09, 0)), box(w, .33, .22, 0, c, (0, .41, .39))])
+    b = (.045, .02)[q]; seat = box(w, .32, t, b, c, (0, .09, 0)); back = box(w, .36, .22, b, c, (0, .395, .385)).rx(-5).move(0, .034, .0); m = [box(w - .1, .10, t - .12, 0, d, (0, 0, .01)), seat, back]
+    if q == 0:  # piping along the seams of seat and back
+        e = I["tintdark"]; m += [tube([(-w / 2 + .03, .404, -t / 2 + .012), (w / 2 - .03, .404, -t / 2 + .012)], .0045, 5, e, cap=False), tube([(-w / 2 + .03, .098, -t / 2 + .012), (w / 2 - .03, .098, -t / 2 + .012)], .0045, 5, e, cap=False), box(.004, .30, .004, 0, e, (0, .10, -t / 2 - .001))]
+    return join(m)
+
+
+@prop("table_low", (7, 22, 60, 120), box=(.8, .40, .8), near=2, shade=.9)
+def table_low(q):
+    """Low white table beside those sofas: a rounded top on a broad foot."""
+    k = I["white"]; return join([L([(.36, .362), (.395, .366), (.402, .376), (.402, .388), (.395, .398), (.38, .402), (0, .402)], q, 30, k, cap=False), lathe([(0, .362), (.36, .362)], (28, 14, 8, 6)[q], k, cap=False), L([(.23, 0), (.23, .012), (.215, .022), (.10, .05), (.062, .10), (.055, .20), (.07, .32), (.12, .362)], q, 22, k, cap=False)])
+
+
 if __name__ == "__main__":
     for n, d in REG.items(): c = [len(shade(d["fn"](q))) * 2 for q in range(len(d["lods"]))]; print(f"{n:14s} triangles {c}")

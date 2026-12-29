@@ -19,8 +19,8 @@ const HOME = 450, GARDEN = 14, STREET = 45;
 /** Places that are seen best from a spot that has been chosen by eye: before the front door, not behind the kitchen. Campus metres, and where he looks, degrees. */
 const CHOSEN: Readonly<Record<string, readonly [x: number, y: number, heading: number]>> = {
   'haygood-hopkins-gate': [-93.5, -235, 216], 'woodruff-library': [80, 14, 133], 'callaway-center': [40, 68, 276], 'baker-woodland': [36, -94, 103], 'math-and-science-center': [-231, -27, 196], 'atwood-chemistry-center': [-235, -18, 357], 'woodruff-pe-center': [-52, 276, 270], 'eagle-row': [-210, 470, 339],
-  'whisper-chair': [-2.5, 141.7, 241], 'gravity-monument': [-248.7, -75.3, 144], 'emory-village': [-212.8, -297.4, 72], 'winship-cancer-institute': [491, 262, 226], 'former-egleston-hospital': [393.4, 331.3, 72], 'health-sciences-research-buildings': [676, 419, 242], 'lullwater-entrance': [271, 559.5, 75],
-  'wagner-quadrangle': [110, 393, 12],
+  'whisper-chair': [-2.5, 141.7, 241], 'gravity-monument': [-248.7, -75.3, 144], 'emory-village': [-212.8, -297.4, 72], 'winship-cancer-institute': [441, 262.5, 160], 'former-egleston-hospital': [393.4, 331.3, 72], 'health-sciences-research-buildings': [534.3, 356.4, 27], 'lullwater-entrance': [271, 559.5, 75],
+  'wagner-quadrangle': [110, 393, 12], 'waterhub': [-306.8, 600.3, 316], 'depot': [107, 477.4, 33], 'the-ridge': [752, 72, 15], 'rollins-school-of-public-health': [89.3, 676, 36], 'school-of-nursing': [31, 767, 33],
 };
 
 /** Lawns among many houses: whoever is led there comes to the chosen spot, from which he sees them, and not to the nearest of all the doors round them. */

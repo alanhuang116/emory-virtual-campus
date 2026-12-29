@@ -22,6 +22,7 @@ EDITS = [
     ("brick", box(-236.35, -14.85, -234.45, -13.7), "Atwood, gap in the brick beside the lower steps"),
     ("concrete", Point(-20.5, 275.5).buffer(1.6), "McDonough Plaza, stray patch of brick in the walk"),
     ("concrete", Polygon([(-68.84, -2.38), (-67.91, -3.66), (-67.54, -4.13), (-68.30, -4.31), (-69.0, -3.3)]).buffer(.02, join_style="mitre"), "Convocation Hall, walk from the foot of the ramp"),
+    (None, Polygon([(-73.0, 495.6), (-70.0, 493.4), (-65.0, 491.1), (-60.0, 489.2), (-55.0, 486.6), (-50.0, 485.3), (-45.0, 483.4), (-40.0, 481.4), (-35.0, 479.3), (-31.0, 477.7), (-31.0, 476.0), (-40.0, 478.4), (-50.0, 482.2), (-60.0, 485.4), (-66.0, 488.2), (-71.0, 491.0), (-75.0, 494.0)]), "Facilities Management Drive, foot of the bank south of it: the street begins where the survey is level"),
 ]
 
 

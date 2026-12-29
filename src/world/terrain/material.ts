@@ -79,7 +79,7 @@ export class GroundMaterial {
     return true;
   }
   private make(set: GroundSet, weather = false): THREE.MeshStandardMaterial {
-    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }); m.name = NAMES[set]; const core = m.customProgramCacheKey; m.customProgramCacheKey = () => `ground-v9-${set}${weather}` + core.call(m);
+    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }); m.name = NAMES[set]; const core = m.customProgramCacheKey; m.customProgramCacheKey = () => `ground-v10-${set}${weather}` + core.call(m);
     m.onBeforeCompile = (s) => {
       injectCore(s, m); Object.assign(s.uniforms, this.uniforms, lawnBlades); const put = (src: string, from: string | RegExp, to: string): string => { const out = src.replace(from, () => to); if (out === src) throw new Error(`ground material: ${from} not found`); return out; };
       let v = '#undef USE_BATCHING // all tiles are in world space, so the matrix textures are not needed\n' + put(s.vertexShader, '#include <common>', '#include <common>' + (set === 3 ? GROUND_FAR_VERT_PARS : GROUND_VERT_PARS)); if (set !== 3) { v = put(v, '#include <uv_vertex>', '#include <uv_vertex>\nvMat = MAT; vMix = aMix; vPat = uv;'); v = put(v, '#include <project_vertex>', '#include <project_vertex>' + GROUND_VERT_PULL); } s.vertexShader = put(v, '#include <fog_vertex>', '#include <fog_vertex>\nvGw = worldPosition.xyz;');

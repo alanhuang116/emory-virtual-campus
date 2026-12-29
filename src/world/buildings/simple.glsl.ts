@@ -67,7 +67,7 @@ ${LAMP_LEVEL}void main() {
 		if ( w > 0.5 ) { vec2 f = w < 2.5 ? t.xz : w < 4.5 ? n.xz : cross( n, t ).xz; f *= ( mod( w, 2.0 ) > 0.5 ? 1.0 : - 1.0 ) / max( length( f ), 1e-3 ); W = vec3( f.x, 0.0, f.y ); bShade = smoothstep( - 0.01, 0.06, dot( f, sun.xz ) ); }
 	}
 	// ---- light, as in opaqueEnd() and bAmbient()
-	vec4 vis = emVisCoeffs( p + ( w > 0.5 ? W * 0.6 + n * 0.2 : n * 0.6 ) ); float NL = dot( n, sun ), cloud = emCloudShadow( p ), toSun = emVis( vis, sun ), open = emOpen( vis ), flatness = abs( n.y );
+	vec4 vis = emVisCoeffs( p + ( w > 0.5 ? W * 0.6 + n * 0.2 : n * 0.6 ) ); float NL = dot( n, sun ), cloud = emCloudShadow( p ), toSun = emVis( vis, sun ), open = emOpen( vis ) * emNoGlass( p ), flatness = abs( n.y );
 	bW3 = w > 0.5 || n.y > - 0.5 ? W : normalize( vec3( vis.y, 1e-4, vis.w ) );
 	float lit = max( NL, 0.0 ) * smoothstep( 0.0, 0.09, NL ) * cloud * bShade; float sunny = bSunny( p, emHeight, n, W.xz ); vec3 amb = bAmbient( p, n, vis, sunny ), low = bGround, near = bAmbient( p, bW3, vis, sunny ) + uEmSunColor * ( ( ( n.y < - 0.5 ? 0.6 : 0.3 ) * max( dot( bW3, sun ), 0.0 ) + 0.5 * max( - NL, 0.0 ) * ( 1.0 - flatness ) ) * emShade * smoothstep( 0.25, 0.9, toSun ) );
 	vec3 mean = L4.rgb * ( 1.0 + tint * vec3( 0.22, 0.20, 0.16 ) ); float white = 1.12 * max( 1.0, 2.0 - 0.38 / max( dot( mean, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.1 ) );

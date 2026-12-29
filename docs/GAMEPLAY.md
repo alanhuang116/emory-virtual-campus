@@ -74,6 +74,9 @@ A click, a tap or `Enter` on any spot sets a pin and asks **Teleport here?**, wi
 
 **Suggested walks** are a list on the map page: choosing one draws the route and the stops; leaving it costs nothing.
 
+**The environment walk** (`environment`, second in the list: *Sun, soil and water*, 环境漫步) is the department's own: 11 stops over about 2.7 km, from the Math and Science Center, where Environmental Sciences has the top floor, to the WaterHub. Each stop speaks of one thing that can be seen there or lies underfoot (shade, ivy, solar panels, a renovated building,
+a rain garden, compost, heat kept in the ground, a lawn that is a roof, bicycles, reclaimed water), and no two neighbouring stops share a subject. Every fact has its source in [SOURCES.md](SOURCES.md) (S251 to S269, and S123, S182 and S219), and like the other walks it asks nothing of anybody.
+
 ## 3. Things that answer
 
 * **Benches, chairs, low walls, lawns** (`Q`, sit anywhere on grass). Sitting lets the view drift slowly and time run faster if wanted ("stay until sunset").

@@ -12,6 +12,7 @@ from gcommon import *
 SKIP = {124303988, 161880947, 167782397, 171973381, 762657469, 1081976424, 1081976428, 870513744,  # their building models have them
         1081976401,                                                                          # a sloping walk along the Oxford Road Building; its curved flight is in the model
         1081976415, 1169321491, 1490902422, 1490902424, 1490902426, 1490902428, 1490902430, 1490903993, 1491036701, 1491036702,  # the lidar shows an even slope and no step
+        1491036703, 1491036705,                                                              # garden of the Health Sciences Research Building: its model draws all four flights
         870475773, 870475775,                                                                # lead to a porch of the school that no model has
         1081976377, 1081976365, 1081976367,                                                  # the model lawley-fountain draws them
         762653235}                                                                           # stair well at Eagle Hall, between walls on all sides

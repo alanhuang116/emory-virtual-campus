@@ -1,48 +1,63 @@
 # Nell Hodgson Woodruff School of Nursing (1515, street number 1520)
 
-Two cream blocks with deep wooden eaves and tile hip roofs (2001), set at the corner of Clifton Road and the hospital road, around a small oval lawn it shares with the Claudia Nance Rollins Building. Block A: three storeys, low hip roof. Block B behind it, along Clifton Road: five storeys. A narrow glazed joint connects them. Marks: [S] seen, [M] measured (lidar 2018; photographs 001 and 005 solved together, 0.6 and 0.8 px), [I] inferred. Heights NAVD88; game = value − 280.
+Two cream blocks under wide hipped roofs of clay tile, opened in January 2001: a tall one of five storeys between a round lawn and Clifton Road, which stands eight metres deep in the slope (from the road only three storeys show), and a low one of three storeys on University Road. A white glazed joint connects them. Trim of Rosa Borba marble. Model: `tools/buildings/landmarks/centre_nursing.py`, slug `nursing`, way 40860286. Triangles (LOD0 / 1 / 2): 39 944 / 8 222 / 758.
 
-| | N | E | S | W | eave | ridge |
-|---|---|---|---|---|---|---|
-| Block A, roof edge [M] | (21.8,813.3) | (35.05,789.1) | (12.8,777.0) | (−0.4,801.2) | 309.05 | 312.1 |
-| Block B, roof edge [M] | (44.65,835.8) | (77.3,785.0) | (50.4,767.7) | (17.8,818.5) | 316.5 | 320.4 |
+Marks: [M] measured (lidar of 2018; photographs 001, 005, 006 and 014 solved together with it, 0.8 to 1 px, see `tools/buildings/poses/nursing.json`), [S] seen, [G] guess (every guess is also a `b.note` in the script). Heights are game heights (NAVD88 minus 280 m).
 
-Overhang 1.65 m on all sides: walls stand that much inside the corners given. A 27.6 × 25.3 m (short hip, almost a pyramid), B 60.4 × 31.9 m, ridge along the middle, full hips. A small lower bay (roof 306.9, 10 m wide, 2.5 m deep) stands out from block A on the road side.
+## Frames
 
-**Storeys** (both blocks the same) [M]: floor of the ground storey 295.95; windows 296.65–298.85 | 300.9–303.1 | 304.95–307.3 | block B also 308.8–311.3 | 312.7–315.1. Storey height 4.1–4.2 m. Wall ends at a stone moulding under the soffit (308.2 and about 315.8).
+* **B** (whole building): origin campus (17.78, 818.52), x along the lawn front to the south-east, y toward Clifton Road. campus = (17.78 + 0.5361 x + 0.8441 y, 818.52 − 0.8441 x + 0.5361 y).
+* **A** (low block, turned by 4.17°): B = (4.87 + 0.9974 x + 0.0727 y, −24.63 − 0.0727 x + 0.9974 y).
 
-**Wall.** Smooth cream-white cast stone / stucco panels with open horizontal joints at 300.3, 304.5 (and 308.6, 312.6 on block B), vertical joints beside the windows. Each window of the second storey sits in a shallow frame panel 1.6 m wide with a small projecting ledge above it. Ground storey of block A: belt at 298.1, bands of rustication below. Windows: cream frame, two lights with a cross bar at two thirds (upper lights short), stone sill.
+## Shape [M]
 
-**Lawn side, block A (south-east).** Seven columns, first centre 4.76 m from the south roof corner (3.1 m from the wall corner), then every **2.62 m**; opening 1.24 × 2.2 m. Under columns 1 and 7 an **arched double door**: opening 1.8 m, springing 298.05, top 299.1, stone arch ring 0.35 m wide, fan light.
+| | eave line | eave z | pitch | ridge z | walls |
+|---|---|---|---|---|---|
+| tall block (B) | x 0…60.0, y 0.45…31.65 | 36.49 | 14.5° | 40.53 | x 2.20…57.83, y 2.65…29.45 |
+| low block (A) | x 0.15…27.21, y 0.37…; the north-east edge runs parallel to the tall block (yB −0.87) | 28.93 | 14.1° | 32.10 | x 1.95…25.42, y 2.03…, yB −2.46 |
+| joint (B) | x 8.7…29.57 | flat, 28.55 | | | y −2.46…2.65 |
 
-**Lawn side, block B (south-west).** Distances from the W roof corner; the first 23 m are hidden by block A. Columns: 25.4, 28.0, 30.6 (visible above A) | down pipe 32.6 | 35.6 | centre bay 38.9–42.3 | 45.5 | down pipe 47.9 | 50.45, 53.0, 55.7 | down pipe 57.8, wall corner 58.4. Openings 0.87 m wide up to the centre bay, 1.0 m from there on.
-Centre bay: marble frame 5 m wide (37.9–42.9). From the bottom: segment-arched **main entrance** 4.6 m wide, crown 299.2, lintel with the school's name, two lanterns; group of three windows 300.75–302.95; great half-round window 4.1 m wide, springing 305.4, crown 307.15, frame of sunburst bars; above it two windows (39.0 and 42.1), at the top three close together (38.95, 40.55, 42.2).
+Floors 15.57, 19.9, 24.0, 28.3, 32.4. Check against the lidar: roof median 0.02 m, outline median 0.36 m; the worst place (1.17 m) is the joint. The "+17 m" findings of `check.py` are lidar points of the ground under the deep eaves. The north-east eave of the low block really rises by about 0.5 m toward the west; the model keeps it level.
 
-**Eaves.** Soffit of pale boards on projecting wooden brackets every 1.05 m (they show as dark triangles), dark brown gutter with a crest of tiles, green copper hoppers, brown down pipes at the ends and at the positions above.
+## Walls
 
-**Joint between the blocks.** 5 m wide, three storeys, aluminium frame, glass and white panels, flat roof about 307.5 [M].
+* Smooth ivory stucco with fine dark joints: tall block at 24.17, 28.43, 32.50, low block at 24.17 and 19.90; a joint draws the outline of the panel (1.62 m wide) round the windows of the lower rows. Sills a shade browner than the wall.
+* Windows of two lights with a cross bar 0.63 m under the head, 1.18 m wide, glass 0.32 m deep. Rows (top of the sill, height): 16.35/2.21, 20.62/2.23, 24.81/2.33, 29.07/2.18, 33.16/2.18. Axes on the lawn front (xB): 34.60, 37.97, 41.33, 44.75, 49.80, 52.44, 55.09, above the low roof also 4.94, 7.58, 10.22, 15.50, 18.14, 24.15, 26.76, 29.44; one more at 39.66 in the top row. Low block: seven columns every 2.641 m from yA 5.10.
+* Ground storey of the tall block: cast stone with open level joints 7.5 cm high at 15.86, 16.62, 17.98, 19.35 (flat above, sloped below), marble belt at 19.91. The low block has a base to 17.82 with joints at 15.89, 16.18, 16.65.
+* Marble moulding under the eaves 35.47 and 27.82. Soffit of pale boards that rises toward the wall, rafters every 1.2085 m (long sides of the tall block), 1.255 m (its ends) and 1.2755 m (low block), each on a short leg; dark louvres beside the wall in every third bay. Brown gutter, copper heads, copper down pipes on their way to green, 14 cm thick.
 
-**Other sides** [S only from above and in passing: I]: Clifton Road side (north-east) five storeys, windows in the same rhythm (about 2.6 m) with a middle bay; the road stands 7 m higher, so the lowest storey is below ground there and the third is at street level. Use the same columns; close the hidden first storey.
+## Entrances
 
-## Ground floor
-
-| Door | Where | Level | What leads to it |
+| Door | Campus | Level | Details |
 |---|---|---|---|
-| Main entrance [S] | block B centre bay, s 38.5–43.1 | 295.9 | red brick path from the oval walk, flush; doors set back 1.5 m |
-| Two arched doors [S] | block A, columns 1 and 7 | 295.95 | short paths of brick through the beds |
-| Joint [I] | glass door in the joint | 295.9 | brick path |
-| Clifton Road [I] | middle of the north-east side, third storey | about 304.2 | short level walk from the pavement (ground 303.8); double door with a flat canopy |
+| Lawn [M] | (42.5, 787.3) | 15.57 | marble arch 7.5 m high with a half-round window, three upright ones below it, segment-arched porch 4.6 m wide and 1.5 m deep, veined slabs on its cheeks, name on the lintel, two lanterns |
+| Clifton Road [M] | (58.1, 806.9) | 24.00 | round arch 4.75 m wide and 11 m high, glass 1.63 m behind the wall, name on a white band, "1520" in white on the glass, two lanterns, plate of the fire main |
+| Two arched doors of the low block [M] | (16.1, 781.2), (30.1, 788.7) | 15.57 | marble ring, fan light |
 
-* Ground: 295.4 at the lawn, 296.6 at the south-west corner rising to 300 at the north-west corner, 303–303.8 along Clifton Road.
-* Between block B and the Grace Crum podium a **flight of steps** climbs from the plaza (295.5) to Clifton Road (about 303.5) in three runs, black iron rails in the middle and at both sides, white concrete side walls, street lamp with a globe, sign with the number 1520 at its foot [S 006].
-* Beds 2–4 m deep along the whole front: crape myrtle, maples, evergreen shrubs, benches with their backs to the wall, low dish lamps along the walk. No plinth visible; use a 0.45 m stone base course.
-* Services [I]: no yard is visible; meters and a steel door on the north-west side.
+They face 237.6 degrees (lawn), 57.6 degrees (Clifton Road) and 151.8 degrees (low block).
 
-**Colours** (approximate sRGB): wall 226 218 202, marble frame 214 202 196 with pink veins, soffit 206 186 150, brackets 190 168 130, gutter 52 42 38, copper 70 110 96, tile 164 98 74, window frame 224 214 190.
-Kit: `stucco_cream` or `precast_panel`, `marble_white`, `wood_soffit`, `roof_tile`, `bronze_dark`, `glass_window`.
+## Outside, drawn by the model
+
+* **Stairs** between the lawn (15.62) and Clifton Road along the south-east end [M, photograph 006 and lidar]: four flights of nine risers (first risers yB 4.03, 8.60, 13.45, 20.40), a fifth one of ten (31.6), two single steps (35.5 and 37.3) up to 22.82, width 2.2 m (xB 59.80…62.00), concrete cheeks, one iron rail on each side, beds of pine bark whose surface to walk on is the drawn slope; then a walk that turns north-west and meets the pavement at 22.95. The sign of the school stands in the first bed on the left.
+* **Shaft** before the basement on Clifton Road under a steel grating at 23.38 (xB 45.4…57.6, yB 29.45…36), which turns the corner and ends beside the stairs as a cream plenum with a louvre [height and outline M, bars G].
+* **Brick aprons** before the lawn doors and the concrete walk (1.85 m) round the lawn. The lawn is a circle of radius 8.05 m round campus (31.80, 770.32) [M]; the walk from there to the foot of the stairs is a guess.
+
+## The ground
+
+Done with `.cache/shots/nursing/nursing_terrain.json` (true points of the lidar): the ground meets all four thresholds within 0.01 m and 0.05 m on Clifton Road, and no window is covered. `b.pit` lowers it before the lawn front, where the lidar has no ground returns under the trees.
+
+## Not known
+
+* In no photograph: the north-west side of the low block and the north-west end of the glazed joint. They go on with the rows of the sides that are seen.
+* The ground windows at the south-east half of the lawn front, hidden by trees: they repeat those beside the door.
+* The front on Clifton Road is photographed only round its entrance; the rows beyond continue the measured grid of both corners.
+* The bars of the grating over the shaft beside the stairs, and the walk from the round lawn to the foot of the stairs.
+
+## Plants and furniture
+
+`.cache/ref/centre/nursing/props_wanted.json`: seven low dish lights (no such kind yet), two globe lamps, three teak benches, two bins beside the lawn door, a litter bin on Clifton Road, a big bowl for plants, beds and trees, each with the photograph that shows it and its accuracy. Three trees 39 m high that are drawn beside the Claudia Nance Rollins Building do not exist: their laser points are its wall and the edge of its roof.
 
 ## Notes
 
-* Photographs `.cache/ref/centre/nursing/`: 001 and 005 lawn side (cameras `_geo/cam_n4.pkl`, order 005, 001), 006 steps, 011/012 interior behind the great window; rsph/017 sketch of the hospital road side (two storeys and tile roof, windows in pairs).
-* Blind sides: north-west, north-east (Clifton Road), south-east end.
-* **Map check**: both outlines (OSM, Emory) have the right position, but show block A and B as one Z shape along the walls; the lidar roof corners above are better.
+* Photographs: `.cache/ref/centre/nursing/` (list in `sources.txt`). 006 and 014 are squeezed vertically.
+* The building is not covered by the calibrated aerials of 2024; the vertical photograph of 2025 confirms the outline and the round lawn.

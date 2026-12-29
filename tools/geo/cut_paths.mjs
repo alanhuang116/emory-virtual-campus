@@ -27,14 +27,16 @@ const FIXES = [
   { drop: [[90.43, -244.75], [97.4, -234.32], [71.15, -214.42]], way: [[90.43, -244.75], [93.4, -240.2], [93.8, -237.9], [94.2, -236.6], [95.3, -231.5], [93.3, -228.4], [90.8, -227.6], [71.15, -214.42]] }, // Alabama Hall: through the opening beside the corner of the house onto the terrace, and out beside the long wing; the map crosses the terrace wall twice
   { drop: [[22.29, -178.5], [25.93, -181.12], [31.39, -185.05], [37.68, -189.57]], way: [[22.29, -178.5], [24.4, -181.5], [26.4, -182.35], [28.5, -182.05], [31.0, -182.0], [33.4, -183.4], [34.5, -186.2], [37.68, -189.57]] }, // plaza of the skeleton sculpture: between the two planted beds, not over the island
   { drop: [[1.65, -151.96], [13.85, -162.32], [19.9, -172.15], [22.29, -178.5]], way: [[1.65, -151.96], [7.13, -157.63], [10.63, -161.63], [12.12, -163.68], [17.4, -170.2], [18.7, -172.3], [20, -173.25], [21.4, -173.7], [22, -175.4], [22.29, -178.5]] }, // and up to it from the south: round the end of the long hedge, past the bollards
+  { wide: 5, kind: 'plaza', drop: [[765.54, -185.65], [734.19, -143.62], [696.24, -98.52]], way: [[765.54, -185.65], [734.19, -143.62], [696.24, -98.52]] }, // between the two houses of The Ridge: a broad paved walk, no street (way 1309209066)
   { wide: 5, kind: 'plaza', way: [[61.91, -374.3], [100.97, -375.24]] }, // north of the Student Center: the brick goes on to the residence halls round the Wagner Quadrangle (aerial picture of October 2025), the map leaves out 39 m of it
+  { drop: [[-154.76, -912.53], [-168.23, -919], [-165.75, -927.07]] }, // north-west of the School of Nursing: between the yard and the terrace above it stands a wall of 3.5 m, and nothing shows the stair that the map must mean
   // Glass bridges and corridors between upper floors (ways 40543943, 40543944, 293658371, 1081976392, 41169861, 41169866): on the map they look like ways on the ground.
   ...[[[287.68, -117.69], [290.95, -109.34], [292.29, -107], [294.33, -105.19], [296.87, -104.22], [299.74, -103.9], [321.41, -103.71], [344.22, -104.44], [381.34, -105.61]], [[296.87, -104.22], [281.26, -104.25], [278.64, -104.58], [276.37, -105.88], [274.23, -107.99], [272.03, -112.04]],
     [[375.73, -131.66], [370.19, -113.19]], [[441.08, -155.26], [402.35, -141.94]], [[464.75, 26.82], [464.68, 24.89], [464.34, 14.6]], [[542, 28.56], [558.52, 27.44]], [[381.34, -105.61], [382.9, -105.99]]].map((drop) => ({ drop })), // the last one: a stub that was left of these bridges before the hospital tower
 ];
 for (const f of FIXES) {
   const at = ([x, z]) => nodes.findIndex((n) => Math.hypot(n[0] - x, n[1] - z) < 0.3), chain = (f.drop ?? []).map(at), gone = chain.slice(1).map((b, i) => edges.findIndex((q) => (q[0] === chain[i] && q[1] === b) || (q[0] === b && q[1] === chain[i]))); if (gone.some((e) => e < 0)) { console.warn('the map has changed, no such way:', JSON.stringify(f.drop)); continue; }
-  const [, , wide, kind] = edges[gone[0]] ?? [0, 0, f.wide, kinds.indexOf(f.kind)]; for (const e of gone) edges[e][1] = edges[e][0]; (f.way ?? []).map((q) => (at(q) >= 0 ? at(q) : nodes.push(q) - 1)).forEach((n, i, l) => { if (i) edges.push([l[i - 1], n, wide, kind]); });
+  const [, , wide, kind] = f.kind ? [0, 0, f.wide, kinds.indexOf(f.kind)] : edges[gone[0]]; for (const e of gone) edges[e][1] = edges[e][0]; (f.way ?? []).map((q) => (at(q) >= 0 ? at(q) : nodes.push(q) - 1)).forEach((n, i, l) => { if (i) edges.push([l[i - 1], n, wide, kind]); });
 }
 
 // ---- in the game: walk it

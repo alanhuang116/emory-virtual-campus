@@ -173,11 +173,16 @@ export interface Stats { before: number; after: number; /** Holes of the simplif
 /** The tiles of a piece, ready to be written. */
 export function piece(c: Context, lod: 0 | 1, px: number, py: number): { data: Buffer; stats: Stats } {
   const L = LEVELS[lod], m = PIECE / L.size, S: Record<string, number[]> = {}, names = ['tile', 'mat', 'ang', 'seed', 'flag', 'kind', 'nv', 'nt', 'op', 'vx', 'x', 'y', 's', 't', 'e', 'dh', 'nk', 'nx', 'ny', 'nz', 'sk', 'sn', 'sv', 'soil', 'hollow']; for (const k of names) S[k] = [];
-  const side = Math.ceil(1440 / L.size), stats: Stats = { before: 0, after: 0, holes: 0, verts: 0, under: 0, hem: 0, marks: 0 };
+  const side = Math.ceil(1440 / L.size), S1 = L.size * 256, near = new Map<number, Plan>(), stats: Stats = { before: 0, after: 0, holes: 0, verts: 0, under: 0, hem: 0, marks: 0 };
   for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
     const ix = px * m + i, iy = py * m + j, T = ix < side && iy < side ? make(c.mesher, lod, ix, iy) : null; if (!T) { S.tile.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); continue; } stats.before += T.stats.before; stats.after += T.stats.after; stats.holes += T.stats.holes; sink(T, c, ix * L.size, 1440 - iy * L.size); c.streets?.guide(T, L.size, ix, iy); const plain = T.x.length; c.marks?.lay(T, lod, ix, iy, c.normal); stats.marks += T.x.length - plain;
     const u0 = ix * L.size, v1 = 1440 - iy * L.size, U = (a: number): number => u0 + T.x[a] / 256, V = (a: number): number => v1 - T.y[a] / 256, edge = (p: number, q: number): boolean => p === q && (p === 0 || p === 1440);
-    const beyond: Beyond = { ground: (x, y) => c.height(u0 + x / 256, v1 - y / 256), floor: (x, y) => c.rims?.at(u0 + x / 256, v1 - y / 256) ?? NaN, core: (a, b) => edge(U(a), U(b)) || edge(V(a), V(b)) }, open = openEdges(T), shut = risers(T, open, beyond);
+    let own: Plan | null = null; // the tile itself as it is drawn, its neighbours as they lie flat
+    const laid = (x: number, y: number): boolean => {
+      const a = Math.floor(x / S1), b = Math.floor(y / S1); if (!a && !b) return (own ??= new Plan(T.x, T.y, T.faces.flatMap((f) => (f.mat < 32 ? f.tri : [])), L.size)).at(x, y); const p = ix + a, q = iy + b, k = q * side + p; if (p < 0 || q < 0 || p >= side || q >= side) return false; let n = near.get(k);
+      if (!n) { const F = c.ground.tile(lod, p, q); near.set(k, (n = new Plan(F.x.map((v) => v * 256), F.y.map((v) => v * 256), F.tri, L.size))); } return n.at(x - a * S1, y - b * S1);
+    };
+    const beyond: Beyond = { laid, ground: (x, y) => c.height(u0 + x / 256, v1 - y / 256), floor: (x, y) => c.rims?.at(u0 + x / 256, v1 - y / 256) ?? NaN, core: (a, b) => edge(U(a), U(b)) || edge(V(a), V(b)) }, open = openEdges(T), shut = risers(T, open, beyond);
     const order = new Int32Array(T.x.length).fill(-1), seq: number[] = [], pred: number[] = [], codes = S.vx.length, given0 = S.nx.length, uv0 = S.s.length; let nt = 0;
     for (const f of T.faces) {
       const first = seq.length; let k = 0, last = [0, 0, 0]; if (f.mat < 32 && f.flag & UNDER) stats.under += f.tri.length / 3;
@@ -212,8 +217,19 @@ export class Rims {
   /** The floor at u east and v south of the corner of the map; NaN where there is none. */
   at(u: number, v: number): number { return this.z.get(Math.floor(v * 4) * 5760 + Math.floor(u * 4)) ?? NaN; }
 }
-/** What lies beyond an edge: the ground the browser stands on, the floor of a building (NaN: none), whether the edge is the border of the core. All in the units of the tile. */
-interface Beyond { ground: (x: number, y: number) => number; floor: (x: number, y: number) => number; core: (a: number, b: number) => boolean }
+/** Triangles seen from above: does one of them lie over a point? Corners and points in 1/256 m from the corner of a square of `size` metres. */
+class Plan {
+  private readonly cell: number[][];
+  constructor(private readonly x: ArrayLike<number>, private readonly y: ArrayLike<number>, private readonly tri: ArrayLike<number>, private readonly size: number) {
+    const cell = (this.cell = Array.from({ length: size * size }, () => [] as number[])), g = (v: number): number => Math.min(Math.max(Math.floor(v / 256), 0), size - 1);
+    for (let t = 0; t < tri.length; t += 3) { const a = tri[t], b = tri[t + 1], c = tri[t + 2]; if (Math.abs((x[b] - x[a]) * (y[c] - y[a]) - (x[c] - x[a]) * (y[b] - y[a])) < 1) continue; for (let r = g(Math.min(y[a], y[b], y[c])); r <= g(Math.max(y[a], y[b], y[c])); r++) for (let i = g(Math.min(x[a], x[b], x[c])); i <= g(Math.max(x[a], x[b], x[c])); i++) cell[r * size + i].push(t); }
+  }
+  at(u: number, v: number): boolean {
+    const { x, y, tri } = this; for (const t of this.cell[Math.floor(v / 256) * this.size + Math.floor(u / 256)]) { const side = (i: number): number => { const a = tri[t + i], b = tri[t + ((i + 1) % 3)]; return (x[b] - x[a]) * (v - y[a]) - (y[b] - y[a]) * (u - x[a]); }, a = side(0), b = side(1), c = side(2); if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) return true; } return false;
+  }
+}
+/** What lies beyond an edge: whether ground is drawn there, the ground the browser stands on, the floor of a building (NaN: none), whether the edge is the border of the core. All in the units of the tile. */
+interface Beyond { laid: (x: number, y: number) => boolean; ground: (x: number, y: number) => number; floor: (x: number, y: number) => number; core: (a: number, b: number) => boolean }
 
 /** Edges that only one triangle has: corners a and b (what is missing lies on the right of a -> b) and the program that draws them. */
 function openEdges(T: Tile): [number, number, number][] {
@@ -227,18 +243,27 @@ function risers(T: Tile, open: [number, number, number][], w: Beyond): Set<numbe
   const shut = new Set<number>();
   const X: number[] = [], Y: number[] = [], H: number[] = [], N: number[] = [], S: number[] = [], tri: number[] = [], base = T.x.length, D = 31, ends = new Map<string, [number, number]>(), heads = new Map<string, [number, number]>();
   const put = (x: number, y: number, h: number, nx: number, ny: number, s: number): number => { X.push(Math.round(x)); Y.push(Math.round(y)); H.push(h); N.push(Math.round(nx * 122), 32, Math.round(-ny * 122)); S.push(Math.round(s * 256)); return base + X.length - 1; };
+  /** The stretches of an edge behind which the ground ends, 0 ... 1 from a to b: a look every 3 cm, at eight places in the 12 cm that a riser is deep, and 3 cm more on either side, for one too many is better than a slit. Many an edge only looks open: at the border of the tile, and where a corner of a floor
+   * touches a line of the height grid and one side of that line has a vertex more than the other. The ground goes on behind them, and a riser would lie on it like a lost plank. */
+  const bare = (a: number, b: number, l: number): [number, number][] => {
+    const dx = T.x[b] - T.x[a], dy = T.y[b] - T.y[a], m = Math.ceil(l / 8), out: [number, number][] = [], laid = (t: number): boolean => [3, 6, 9, 12, 16, 20, 24, 28].every((d) => w.laid(T.x[a] + dx * t + (dy / l) * d, T.y[a] + dy * t - (dx / l) * d)); let from = -1;
+    for (let k = 0; k <= m; k++) { const end = k < m && !laid((k + 0.5) / m); if (end && from < 0) from = k; else if (!end && from >= 0) { const s = Math.max(from - 1, 0) / m, e = Math.min(k + 1, m) / m, q = out[out.length - 1]; if (q && q[1] >= s) q[1] = e; else out.push([s, e]); from = -1; } } return out;
+  };
   for (const [a, b, g] of open) {
-    const dx = T.x[b] - T.x[a], dy = T.y[b] - T.y[a], l = Math.hypot(dx, dy); if (l < 5) continue; const ox = dy / l, oy = -dx / l, n = Math.max(1, Math.ceil(l / 192)), up: [number, number, number, number][] = [], down: number[] = []; let any = false;
-    for (let k = 0; k <= n; k++) { const t = k / n, x = T.x[a] + dx * t, y = T.y[a] + dy * t, h = T.h[a] + (T.h[b] - T.h[a]) * t; const i = Math.min(Math.max(t, 6 / l), 1 - 6 / l); let z = NaN, low = NaN; for (const d of [D, D + 22, D - 14]) { const f = w.floor(T.x[a] + dx * i + ox * d, T.y[a] + dy * i + oy * d); if (f > h - 0.3 && f < h + 0.65 && !(z <= f)) z = f; if (f > h - 2 && f < h - 0.015 && !(low <= f)) low = f; } up.push([x, y, h, z]); down.push(low); if (z > h + 0.012) any = true; }
-    let was = -1, top = -1; const dir = Math.round((Math.atan2(-ox, oy) * 32) / Math.PI) * (Math.PI / 32), along = (x: number, y: number): number => (Math.cos(dir) * x) / 256 + (Math.sin(dir) * y) / 256;
-    if (!any) {
-      if (g || down.every((z) => z !== z)) continue; shut.add(a * 2 ** 24 + b);
-      up.forEach(([x, y, h], k) => { const near = [down[k], down[k - 1], down[k + 1]].find((z) => z === z) ?? h - 0.2, s = along(x, y), head = put(x, y, h, ox, oy, s), foot = put(x, y, Math.min(near, h) - 0.05, ox, oy, s); if (k) tri.push(was, top, head, head, top, foot); was = head; top = foot; }); continue;
+    const dx = T.x[b] - T.x[a], dy = T.y[b] - T.y[a], l = Math.hypot(dx, dy); if (l < 5) continue; const ox = dy / l, oy = -dx / l, n = Math.max(1, Math.ceil(l / 192)), look: [number, number, number, number][] = [], down: number[] = []; let any = false;
+    for (let k = 0; k <= n; k++) { const t = k / n, x = T.x[a] + dx * t, y = T.y[a] + dy * t, h = T.h[a] + (T.h[b] - T.h[a]) * t; const i = Math.min(Math.max(t, 6 / l), 1 - 6 / l); let z = NaN, low = NaN; for (const d of [D, D + 22, D - 14]) { const f = w.floor(T.x[a] + dx * i + ox * d, T.y[a] + dy * i + oy * d); if (f > h - 0.3 && f < h + 0.65 && !(z <= f)) z = f; if (f > h - 2 && f < h - 0.015 && !(low <= f)) low = f; } look.push([x, y, h, z]); down.push(low); if (z > h + 0.012) any = true; }
+    if (!any && (g || down.every((z) => z !== z))) continue;
+    // the floor over every look, or under it; where none was found, that of the look beside it
+    const up = look.map(([x, y, h, z], k): [number, number, number, number] => { if (!any) return [x, y, h, Math.min([down[k], down[k - 1], down[k + 1]].find((q) => q === q) ?? h - 0.2, h) - 0.05]; if (!(z > h - 0.02)) { const q = look[k - 1]?.[3] ?? NaN, r = look[k + 1]?.[3] ?? NaN; z = q > h ? q : r; } return [x, y, h, z > h - 0.02 ? Math.max(z - 0.006, h - 0.03) : NaN]; });
+    const dir = Math.round((Math.atan2(-ox, oy) * 32) / Math.PI) * (Math.PI / 32), along = (x: number, y: number): number => (Math.cos(dir) * x) / 256 + (Math.sin(dir) * y) / 256, mix = (t: number): [number, number, number, number] => { const k = Math.min(Math.floor(t * n), n - 1), f = t * n - k, p = up[k], q = up[k + 1]; return [0, 1, 2, 3].map((i) => p[i] + (q[i] - p[i]) * f) as [number, number, number, number]; };
+    for (const [t0, t1] of bare(a, b, l)) {
+      const run = !t0 && t1 === 1 ? up : [mix(t0), ...up.filter((_, k) => k / n > t0 + 1e-6 && k / n < t1 - 1e-6), mix(t1)]; let was = -1, top = -1;
+      if (!any) { shut.add(a * 2 ** 24 + b); run.forEach(([x, y, h, z], k) => { const s = along(x, y), head = put(x, y, h, ox, oy, s), foot = put(x, y, z, ox, oy, s); if (k) tri.push(was, top, head, head, top, foot); was = head; top = foot; }); continue; }
+      run.forEach(([x, y, h, z], k) => {
+        if (z !== z) { was = -1; return; } const s = along(x, y), foot = put(x, y, h - 0.03, -ox, -oy, s), head = put(x + ox * D, y + oy * D, z, -ox, -oy, s);
+        if (was >= 0) tri.push(was, head, foot, was, top, head); else if (!k && !t0) heads.set(`${T.x[a]},${T.y[a]}`, [foot, head]); was = foot; top = head; if (k === run.length - 1 && t1 === 1) ends.set(`${T.x[b]},${T.y[b]}`, [foot, head]);
+      });
     }
-    up.forEach(([x, y, h, z], k) => {
-      if (!(z > h - 0.02)) { const q = up[k - 1]?.[3] ?? NaN, r = up[k + 1]?.[3] ?? NaN; z = q > h ? q : r; } if (!(z > h - 0.02)) { was = -1; return; } const s = along(x, y), foot = put(x, y, h - 0.03, -ox, -oy, s), head = put(x + ox * D, y + oy * D, Math.max(z - 0.006, h - 0.03), -ox, -oy, s);
-      if (was >= 0) tri.push(was, head, foot, was, top, head); else if (!k) heads.set(`${T.x[a]},${T.y[a]}`, [foot, head]); was = foot; top = head; if (k === n) ends.set(`${T.x[b]},${T.y[b]}`, [foot, head]);
-    });
   }
   for (const [k, [foot, head]] of ends) { const q = heads.get(k); if (q) tri.push(foot, head, q[1]); } // round the corners
   if (!tri.length) return shut; const more = <A extends Int32Array | Float64Array | Uint8Array | Int8Array>(a: A, b: number[]): A => { const r = new (a.constructor as new (n: number) => A)(a.length + b.length); r.set(a); r.set(b, a.length); return r; };

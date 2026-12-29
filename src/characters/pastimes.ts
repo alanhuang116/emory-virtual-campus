@@ -279,7 +279,7 @@ export const PLANS: Plan[] = [
   { kind: 'class', x: -264, z: 78, yaw: 2.6, from: 9, to: 16.5, most: 9 },
   { kind: 'yoga', x: 222, z: -309, yaw: 0.9, from: 9.5, to: 13.4, colour: 2, most: 8 },
   { kind: 'kick', x: 222, z: -308, yaw: 0, from: 14.1, to: 18.5, most: 5 },
-  { kind: 'photo', x: 242.5, z: -260, yaw: 0.6, from: 9.5, to: 18, most: 5 },
+  { kind: 'photo', x: 31.8, z: -771, yaw: -0.53, from: 9.5, to: 18, most: 5 },   // the round lawn of the School of Nursing, the school behind them
 ];
 const MAKE: Record<string, (h: DoingsHost, p: Plan) => Doing> = { toss: (h, p) => new Toss(h, p), kick: (h, p) => new Kickabout(h, p), yoga: (h, p) => new Drill(h, p, YOGA), fit: (h, p) => new Drill(h, p, FITNESS), crew: (h, p) => new Drill(h, p, CREW), salsa: (h, p) => new Salsa(h, p), class: (h, p) => new Lesson(h, p), stall: (h, p) => new Stall(h, p), cafe: (h, p) => new Cafe(h, p), photo: (h, p) => new Picture(h, p) };
 export const pastimes = (h: DoingsHost, l: readonly Plan[] = PLANS): Doing[] => l.map((p) => MAKE[p.kind](h, p));

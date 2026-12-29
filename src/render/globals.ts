@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NO_GLASS } from './glasshouse.ts';
 import { slim } from '../core/slim.ts';
 
 /** Shadow-only geometry: invisible to the player camera, drawn into the far shadow cascades instead of the detailed mesh. */
@@ -165,7 +166,7 @@ vec4 emVisCoeffs( vec3 wp ) { // towards its rim the volume itself passes into o
 float emVis( vec4 c, vec3 n ) { return clamp( c.x + dot( c.yzw, n ), 0.0, 1.0 ); }
 /** How exposed a point is to falling rain or snow, 0 sheltered … 1 open. */
 float emOpen( vec4 c ) { return clamp( ( c.x + c.z ) * uEmRimAt.z + uEmRimAt.w, 0.0, 1.0 ); }
-
+${NO_GLASS}
 vec3 emSkyIrradiance( vec3 n ) {
 	return max( uEmSky[ 0 ] + n.y * ( uEmSky[ 1 ] + uEmSky[ 4 ] * n.x + uEmSky[ 5 ] * n.z - uEmSky[ 8 ] * n.y ) + n.z * ( uEmSky[ 2 ] + uEmSky[ 6 ] * n.z + uEmSky[ 7 ] * n.x ) + n.x * ( uEmSky[ 3 ] + uEmSky[ 8 ] * n.x ), 0.0 );
 }

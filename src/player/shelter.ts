@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { EnvironmentState, WorldQuery } from '../core/types.ts';
+import { underGlass } from '../render/glasshouse.ts';
 
 /** So much rain makes somebody put up an umbrella, and with so little he takes it down again; where a roof is looked for, metres over the ground. */
 const WET = 0.12, DRY = 0.05, FROM = 1.95, TO = 30, UP = new THREE.Vector3(0, 1, 0);
@@ -14,7 +15,7 @@ export class Shelter {
   constructor(private world: WorldQuery) {}
   /** He is somebody else, or somewhere else at once: things are as if they had been so for a while. */
   reset(): void { this.fresh = true; }
-  private over(x: number, y: number, z: number): boolean { return !!this.world.raycast(this.o.set(x, y + FROM, z), UP, TO - FROM); }
+  private over(x: number, y: number, z: number): boolean { return underGlass(x, y, z) || !!this.world.raycast(this.o.set(x, y + FROM, z), UP, TO - FROM); }
   /** `free`: no disc, nothing else that needs both hands; `rides`: on a bicycle, which has him in the saddle from one moment to the next, or on the shuttle; `waits`: what needs his hands lets him fold it first. */
   update(dt: number, e: EnvironmentState, p: THREE.Vector3, v: THREE.Vector3, free: boolean, rides: boolean, waits = false): void {
     this.rain = e.rain > (this.rain ? DRY : WET); if (rides) { this.want = 0; this.how = 'now'; this.t = this.look = 0; this.fresh = false; return; } if (!this.rain && !this.want) { this.how = this.fresh ? 'now' : 'calm'; this.fresh = false; this.t = this.look = 0; return; }

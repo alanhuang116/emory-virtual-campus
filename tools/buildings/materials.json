@@ -1198,5 +1198,17 @@
   "name": "stucco_sand",
   "kind": "wall",
   "note": "clean sand-coloured plaster, yellower than limestone (Schwartz Center)"
+ },
+ {
+  "id": 200,
+  "name": "leaf_bright",
+  "kind": "plant",
+  "note": "young leaves with light behind them, made of geometry, three times as bright as leaf_green; the seed of each piece sets its brightness (glasshouse and beds of the WaterHub)"
+ },
+ {
+  "id": 201,
+  "name": "aggregate_tan",
+  "kind": "ground",
+  "note": "washed concrete with brownish yellow pebbles, for garden walks (healing garden of the Winship Cancer Institute)"
  }
 ]

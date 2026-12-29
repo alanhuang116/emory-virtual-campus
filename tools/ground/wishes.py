@@ -16,8 +16,9 @@ from gcommon import *
 
 
 def files(bridges=True):
-    """[(slug, path)] of the finished models: no drafts, none of the ground's own pieces, nothing that is just being written."""
-    n = [(os.path.basename(f)[:-4], f) for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "buildings", "*.npz")))]; return [(s, f) for s, f in n if s[0] != "_" and not s.startswith("ground-") and "." not in s and (bridges or not bridge(s))]
+    """[(slug, path)] of the finished models: no drafts, none of the ground's own pieces, nothing that is just being written or that waits in hold.txt like in pack.mjs."""
+    h = os.path.join(ROOT, ".cache", "buildings", "hold.txt"); hold = set(open(h, encoding="utf8").read().split()) if os.path.exists(h) else set()
+    n = [(os.path.basename(f)[:-4], f) for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "buildings", "*.npz")))]; return [(s, f) for s, f in n if s[0] != "_" and not s.startswith("ground-") and "." not in s and s not in hold and (bridges or not bridge(s))]
 
 
 def models():

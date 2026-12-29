@@ -3286,8 +3286,8 @@
     "en": "A coffee shop in the old station of 1916. Look up its opening hours before you walk over.",
     "zh": "1916年的老车站里开了一家咖啡店。去之前先查一下营业时间。"
    },
-   "x": 144.2,
-   "y": 498.0
+   "x": 137.5,
+   "y": 492.4
   },
   "visitorTip": {
    "en": "The CSX railroad beside the station is still in use. Stay on the station side and never step onto the tracks.",
@@ -3537,8 +3537,8 @@
     "en": "Outpatient clinics and cancer research. The doors are for patients and the people who come with them.",
     "zh": "癌症门诊和研究都在这里，只接待病人和陪同的亲友。"
    },
-   "x": 452.0,
-   "y": 242.6
+   "x": 449.9,
+   "y": 236.7
   },
   "visitorTip": {
    "en": "The garden belongs to the patients first. Sit if there is room, and speak softly.",
@@ -3618,8 +3618,8 @@
     "en": "Classrooms, laboratories and a café, spread over three buildings. The doors open only with an EmoryCard.",
     "zh": "三座楼里有教室、实验室，还有一家咖啡厅。要刷埃默里卡才能进门。"
    },
-   "x": 32.4,
-   "y": 755.6
+   "x": 99.2,
+   "y": 685.1
   },
   "access": {
    "en": "Accessible entrances: Grace Crum Rollins from Clifton Road, R. Randall Rollins on the west side, Claudia Nance Rollins at the east end.",
@@ -3702,8 +3702,8 @@
     "en": "Classrooms and a skills lab where future nurses practice. The door opens only with an EmoryCard, but future students can sign up for an information session and a tour.",
     "zh": "教室，还有护理学生反复练习的技能实验室。要刷埃默里卡才能进门；想申请的同学可以报名说明会和参观。"
    },
-   "x": 36.1,
-   "y": 785.1
+   "x": 42.5,
+   "y": 787.3
   },
   "access": {
    "en": "Accessible entrance: on the south side, at the round lawn.",
@@ -3790,7 +3790,9 @@
    "text": {
     "en": "Laboratories around an atrium with a wall of living plants, five stories high. The door opens only with an EmoryCard.",
     "zh": "实验室围着中庭，里面有一面五层楼高的植物墙。要刷埃默里卡才能进门。"
-   }
+   },
+   "x": 574.8,
+   "y": 408.2
   },
   "access": {
    "en": "HSRB II: accessible entrances on Haygood Drive and at the east end.",
@@ -4283,16 +4285,16 @@
   "x": 699,
   "y": 163,
   "looks": {
-   "en": "the big new apartment houses near Haygood Drive, with a building site next door",
-   "zh": "海古德路旁边那几栋新盖的大公寓，隔壁还是工地"
+   "en": "the big new apartment houses of cream stucco and gray stone where Haygood Drive meets North Decatur Road",
+   "zh": "海古德路和北迪凯特路路口那几栋浅色的新公寓，底层是灰石头墙"
   },
   "summary": {
    "en": "Graduate student apartments opened in 2024 on the eastern edge of campus, with a second phase under way.",
    "zh": "2024年启用的研究生公寓，在校园东缘，二期正在建设。"
   },
   "about": {
-   "en": "Emory broke ground for these apartments in September 2022, and graduate and professional students moved in from July 2024. The first phase has 535 beds and earned LEED Gold in 2025; every graduate program is within a 15-minute walk. A second phase is being built now: an L-shaped building with 383 beds that wraps two sides of the parking deck and faces Haygood Drive. It is planned to open in the summer of 2027, so expect construction here. A shuttle and a city bus stop nearby.",
-   "zh": "这片公寓2022年9月动工，2024年7月起，研究生和专业学院的学生陆续入住。一期有535个床位，2025年获LEED金级认证，走到任何一个研究生院系都不超过15分钟。二期正在建：一座L形的楼，383个床位，环抱停车楼的两面，正对海古德路，计划2027年夏天启用。所以来这里，看到工地别意外。附近有校车和城市公交。"
+   "en": "Emory broke ground for these apartments in September 2022, and graduate and professional students moved in from July 2024. The first phase has 535 beds and earned LEED Gold in 2025; every graduate program is within a 15-minute walk. A second phase is being built now: an L-shaped building with 383 beds that wraps two sides of the parking deck and faces Haygood Drive. It is planned to open in the summer of 2027. This virtual campus leaves the building site out. A shuttle and a city bus stop nearby.",
+   "zh": "这片公寓2022年9月动工，2024年7月起，研究生和专业学院的学生陆续入住。一期有535个床位，2025年获LEED金级认证，走到任何一个研究生院系都不超过15分钟。二期正在建：一座L形的楼，383个床位，环抱停车楼的两面，正对海古德路，计划2027年夏天启用。这个虚拟校园里没有画出工地。附近有校车和城市公交。"
   },
   "facts": [
    {
@@ -4326,6 +4328,15 @@
     }
    }
   ],
+  "door": {
+   "open": "home",
+   "text": {
+    "en": "Apartments of graduate and professional students. This is their home, so only residents and their guests go in.",
+    "zh": "研究生和专业学院学生的公寓。这里是他们的家，只有住户和他们的客人才能进。"
+   },
+   "x": 795.4,
+   "y": 113.1
+  },
   "link": "https://news.emory.edu/stories/2025/10/emorys-graduate-student-housing-expansion-slated-open-summer-2027",
   "sources": [
    "S198",

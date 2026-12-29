@@ -6,10 +6,12 @@ import numpy as np
 from common import to_local
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RAW = os.path.join(ROOT, ".cache", "raw", "osm"); PKL = os.path.join(ROOT, ".cache", "geo", "osm.pkl")
+# Where the map is wrong about what a way is and somebody has looked closer.
+RETAG = {1309209066: dict(highway="pedestrian")}  # between the two houses of The Ridge: a broad paved walk with a hedge along it, no street (aerial photo of October 2025)
 
 
 def load(files=("main", "w", "e", "s", "n")):
-    if os.path.exists(PKL): return pickle.load(open(PKL, "rb"))
+    if os.path.exists(PKL): return retag(pickle.load(open(PKL, "rb")))
     ids, lon, lat, ntags, ways, rels = {}, [], [], {}, {}, {}
     for f in files:
         for el in ET.parse(os.path.join(RAW, f"map_{f}.osm")).getroot():
@@ -22,7 +24,13 @@ def load(files=("main", "w", "e", "s", "n")):
             elif el.tag == "relation": rels.setdefault(int(el.get("id")), ([(m.get("type"), int(m.get("ref")), m.get("role")) for m in el.findall("member")], tags))
     x, y = to_local(np.array(lon), np.array(lat))
     d = dict(ids=ids, xy=np.c_[x, y], ntags=ntags, ways=ways, rels=rels)
-    pickle.dump(d, open(PKL, "wb")); return d
+    pickle.dump(d, open(PKL, "wb")); return retag(d)
+
+
+def retag(d):
+    for i, t in RETAG.items():
+        if i in d["ways"]: d["ways"][i] = (d["ways"][i][0], t)
+    return d
 
 
 def coords(d, refs): return [tuple(d["xy"][d["ids"][r]]) for r in refs if r in d["ids"]]

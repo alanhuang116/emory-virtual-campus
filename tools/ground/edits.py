@@ -5,6 +5,7 @@ Materials: asphalt, concrete, brick, stone, bed (mulched planting), grass (back 
 BANDS are narrow concrete strips laid inside brick; CURBED marks planted islands with a raised rim.  DRIVEN are crossings in brick or concrete that lie in the street,
 ISLANDS stand in it behind a kerb, APRONS among them have a very low one.
 """
+import json, os
 import numpy as np, shapely
 from shapely.geometry import Polygon, LineString, Point, box
 from shapely import affinity
@@ -46,7 +47,27 @@ PLANT_TERRACE = Polygon([_q(*p) for p in [(2.75, -7.15), (27.25, -7.15), (27.25,
 PLANT_WALK = Polygon([_q(*p) for p in _o] + [(23.2, 171.2), *dooley.SOUTH[::-1]] + [_q(*p) for p in _n]).buffer(0)
 
 _ox = lambda a, o: (round(-270 + .6573 * a + .7536 * o, 2), round(-160 - .7536 * a + .6573 * o, 2))  # Oxford Road: metres along the line between its lanes from (-270, -160) to the south-east, and to the left of it
+# Woodruff Circle: the island among the shuttles is a planted rain garden, and through it runs a dry stream of pale gravel with dark boulders (aerial of October 2025; the Office of Sustainability calls it a bioswale); a band of concrete 1.7 m wide lies between the kerb and the mulch
+CIRCLE = Polygon([(233.35, 253.13), (235.96, 249.97), (240.31, 246.11), (242.38, 243.1), (243.68, 242.07), (246.92, 240.7), (251.23, 239.61), (253.21, 239.39), (257.21, 239.47), (261.49, 240.48), (265.8, 242.48), (269.34, 245.08), (271.01, 246.81), (273.25, 250.11), (274.48, 253.48), (274.72, 256.66), (274.41, 259.45), (273.39, 263.37), (272.47, 265.59), (270.48, 269.0), (267.66, 272.38), (265.91, 274.04), (262.08, 276.92), (258.54, 278.77), (254.69, 280.0), (250.77, 280.6), (248.37, 280.73), (243.23, 280.55), (240.5, 279.64), (237.21, 278.18), (235.15, 276.99), (234.1, 275.72), (233.29, 272.61), (231.15, 267.18), (230.36, 262.8), (230.5, 259.68), (230.77, 258.32), (231.82, 255.67)])
+CIRCLE_STREAM = Polygon([(237.5, 266.8), (243, 266), (248, 265), (252, 262.8), (256, 260.8), (259, 261.5), (261.5, 264.3), (266, 265), (270, 263), (271.3, 258), (268.5, 254), (262, 254.5), (257, 255.5), (253.5, 257), (250, 260.5), (246, 263), (241, 263.3), (237.5, 264)])
+def low_beds():
+    """Beds for plants that photographs show beside a house where the ground had a pavement (tools/vegetation/low_plants.json, entries with "soil"; hedges.py plants them)."""
+    out = []
+    for e in json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "vegetation", "low_plants.json"), encoding="utf8")):
+        if not e.get("soil"): continue
+        w = e.get("width") or .6
+        if e.get("line"): l = LineString(e["line"]); out.append((l.offset_curve(w / 2) if e.get("side") == "left" else l).buffer(w / 2 + .15, cap_style="square"))
+        else: out.append(Polygon(e["ring"]).buffer(.1, join_style="mitre") if e.get("ring") else Point(e["x"], e["y"]).buffer((e.get("r") or .6) + .15))
+    return out
+
+
 PAINT = [
+    ("concrete", CIRCLE), ("bed", CIRCLE.buffer(-1.7)), ("gravel", CIRCLE_STREAM.buffer(.6).buffer(-.6).intersection(CIRCLE.buffer(-1.75))),
+    # round the WaterHub: concrete beside the big shed and at the beds across the street, no shrubs where the photographs show lawn, a planted strip with a kerb east of the greenhouse; parked cars that the program took for paving
+    ("concrete", Polygon([(-340.5, 606.0), (-337.4, 605.0), (-332.6, 605.0), (-331.0, 605.8), (-329.4, 609.6), (-329.2, 614.0), (-337.2, 614.6), (-338.8, 611.6), (-340.5, 608.6)])), ("concrete", Polygon([(-341.5, 615.2), (-345.7, 615.0), (-350.2, 617.3), (-351.9, 616.1), (-354.4, 620.0), (-354.2, 622.3), (-351.3, 621.4), (-349.2, 619.0), (-347, 619.5), (-343.2, 618), (-341.8, 617)])), ("concrete", Polygon([(-362.4, 619.0), (-360.4, 618.3), (-358.8, 622.2), (-360.0, 622.4)])),
+    ("asphalt", box(-361.8, 574.6, -354.3, 580.7)), ("asphalt", Polygon([(-332.5, 583.2), (-329.5, 580.2), (-326.6, 579.9), (-320.2, 585.7), (-320.5, 586.9), (-323.5, 587.3), (-331.2, 586.1), (-332.3, 585.8)])), ("asphalt", Polygon([(-349.4, 587.5), (-348.1, 585.9), (-346.4, 585.5), (-344.6, 586.7), (-343.4, 588.6), (-344.4, 589.0), (-349.2, 588.9), (-349.8, 588.3)])),
+    ("concrete", Polygon([(-353.6, 535.6), (-348.2, 532), (-347.6, 530.2), (-348.2, 529), (-350.2, 528.9), (-354.9, 532.2), (-355.5, 533.4), (-355.1, 534.9)])), ("grass", Polygon([(-357.5, 526.5), (-352.9, 524), (-353.3, 521.8), (-358.8, 524.2), (-358.9, 526.2)])), ("grass", Polygon([(-350.7, 543.4), (-347.8, 543.7), (-346.1, 547.2), (-343.9, 546.7), (-340.9, 545.3), (-339.9, 545.7), (-340.6, 547.4), (-345, 550.6), (-346, 550.8), (-347.1, 550.1), (-350.7, 544.7)])),
+    ("bed", Polygon([(-296.6, 626.2), (-296.1, 625.9), (-296.8, 617.6), (-297.7, 614), (-296.6, 610.9), (-299.6, 610.8), (-301, 612.4), (-301.2, 617.3), (-301.6, 619.6), (-299.2, 621), (-298.5, 623.9)])), ("bed", Polygon([(-299.2, 620.2), (-301.6, 619.2), (-301.6, 623.7), (-304.5, 626.6), (-302.6, 630), (-301.2, 630.8), (-299.9, 630.8), (-297.2, 629.5), (-296.4, 628), (-296.1, 625.8), (-297, 625.8), (-298, 623.8)])),
     ("concrete", Polygon([(-409.3, 886.3), (-401.3, 884.1), (-400.9, 886.8), (-408.9, 888.8)])),  # from the path on the terrace of the towers to the footbridge
     # running track with its all-weather D-zones, straight chute and jump runway; natural-grass soccer field inside; gravel throwing sector
     ("track", oval(-199.5, 183, 45.5, 34.5 + 8 * 1.067)), ("track", box(-277.2, 216.6, -124.6, 226.1)), ("track", box(-290.6, 196, -285.2, 261.5)), ("grass", box(-251.8, 149.0, -141.3, 216.9)), ("gravel", Polygon([(-280, 249), (-257, 250.5), (-251.5, 242.5), (-273.5, 229)])),
@@ -84,14 +105,15 @@ PAINT = [
     # sidewalk between the street and the head wall of the culvert (photograph; lidar: brightness of concrete, level with the street)
     ("concrete", Polygon([(-325.0, -336.2), (-319.6, -334.75), (-318.0, -334.45), (-313.4, -332.45), (-311.8, -331.3), (-306.3, -330.6), (-305.8, -332.6), (-311.8, -334.1), (-319.0, -336.3), (-324.4, -338.0)])),
     # Emory Clinic Building A: the turning circle under the white sails (as its model paves it) with parked cars in its middle, no lawn; pale walk along the street; pale yard behind the building
-    ("asphalt", Polygon([(391.0, 160.4), (389.7, 165.1), (389.6, 169.9), (390.8, 174.6), (393.2, 178.9), (396.6, 182.4), (400.8, 184.9), (405.5, 186.2), (425.3, 186.7), (433, 187), (433.5, 156), (429, 152.2), (420.8, 150.4), (413.9, 149.0), (405.9, 149.1), (401.2, 150.4), (396.9, 152.8), (393.5, 156.2)])),
-    ("concrete", Polygon([(396.9, 152.8), (401.2, 150.4), (405.9, 149.1), (409.9, 149.1), (409.9, 145.7), (405.5, 145.6), (403.0, 144.9), (397.0, 147.1), (391.9, 150.9), (388.0, 155.9), (385.5, 161.8), (384.8, 168.2), (385.9, 174.5), (388.6, 180.3), (393.4, 185.0), (393.3, 189.5), (425.2, 190.4), (425.3, 186.7), (405.5, 186.2), (400.8, 184.9), (396.6, 182.4), (393.2, 178.9), (390.8, 174.6), (389.6, 169.9), (389.7, 165.1), (391.0, 160.4), (393.5, 156.2)])),
+    ("asphalt", Polygon([(391.0, 160.4), (389.7, 165.1), (389.6, 169.9), (390.8, 174.6), (393.2, 178.9), (396.0, 181.8), (398.8, 183.5), (401.9, 184.2), (405.0, 184.3), (425.3, 184.6), (429.0, 183.0), (433, 182.1), (433.5, 156), (429, 152.2), (420.8, 150.4), (413.9, 149.0), (405.9, 149.1), (401.2, 150.4), (396.9, 152.8), (393.5, 156.2)])),
+    ("concrete", Polygon([(396.9, 152.8), (401.2, 150.4), (405.9, 149.1), (409.9, 149.1), (409.9, 145.7), (405.5, 145.6), (403.0, 144.9), (397.0, 147.1), (391.9, 150.9), (388.0, 155.9), (385.5, 161.8), (384.8, 168.2), (385.9, 174.5), (388.6, 180.3), (393.4, 185.0), (393.4, 187.0), (425.3, 187.5), (425.3, 184.6), (405.0, 184.3), (401.9, 184.2), (398.8, 183.5), (396.0, 181.8), (393.2, 178.9), (390.8, 174.6), (389.6, 169.9), (389.7, 165.1), (391.0, 160.4), (393.5, 156.2)])),
     ("concrete", Polygon([(403.3, 145.0), (409.9, 145.6), (420.8, 148.9), (430.5, 152.3), (434.5, 156), (436, 159.3), (443, 151.2), (432, 147.2), (420, 143), (404, 139.6)])), ("concrete", Polygon([(361.9, 217.0), (390.3, 217.0), (394.5, 217.5), (394.0, 226), (391, 232), (384, 235.5), (378, 236), (378, 241), (366.7, 243), (366.7, 225.6), (361.9, 225.6)])),
     # garden before Emory Clinic Building B on Clifton Road's side street: sidewalk along the kerb, path to the parking level, two lawns, shrub bed, brick walk to the door (read from the photograph by the modeller of the building)
     ("concrete", Polygon([(372.9, 120.1), (397.1, 123.4), (415.0, 126.7), (427.0, 126.7), (437.1, 125.3), (437.0, 127.0), (426.9, 128.4), (415.4, 128.4), (401.0, 125.4), (374.2, 121.8)])), ("concrete", Polygon([(372.9, 120.1), (373.3, 109.7), (375.1, 109.7), (374.7, 120.3)])),
     ("grass", Polygon([(375.0, 119.7), (375.3, 109.9), (379.9, 109.5), (389.2, 119.3), (397.4, 119.6), (397.5, 123.2), (383.2, 121.4)])), ("grass", Polygon([(401.7, 118.0), (415.7, 118.5), (414.6, 126.3), (401.3, 123.8)])),
     ("bed", Polygon([(419.6, 118.7), (441.7, 119.4), (441.4, 126.0), (427.0, 126.5), (418.4, 126.6)])), ("brick", Polygon([(419.3, 120.4), (416.1, 120.3), (414.9, 127.8), (418.2, 128.1)])),
-    *village.PAINT,
+    *village.PAINT, *[("bed", p) for p in low_beds()], ("bed", Polygon([(440.3, 180.2), (442.8, 179.0), (443.0, 171.6), (442.6, 163.2), (440.6, 163.2)])),  # the last: asphalt that ran up the slope beside the glazed bridge of the clinic, where the laser saw no ground
+    ("concrete", Polygon([(140, 700), (150.2, 692.9), (154, 690), (156.2, 690.2), (158.4, 687.3), (161.4, 690.35), (158.5, 687.05), (154.9, 684.4), (150, 680), (145, 681.9), (140, 686)]).buffer(0)),  # east corner of the Randall Rollins Building: a tongue of asphalt read into the picture gave the paving a kerb; brick and walk lie flush (photograph 082)
     # Student Center plaza (McDonough Plaza)
     ("concrete", Polygon([(-23, 310.5), (-2.5, 310.5), (-1.5, 298), (-1.5, 290), (-0.2, 283), (1.2, 276), (-7.4, 275), (-9.5, 281.5), (-16, 279.5), (-15.5, 289), (-20.5, 294.5), (-23, 299)])), ("brick", Polygon([(-23, 326), (-14.3, 326), (-14, 350), (-2.8, 350), (-4.0, 338), (-4.4, 326), (-2.2, 318), (-1.8, 304), (-4.2, 304), (-4.4, 310.5), (-21.8, 310.5)])),
 ]
@@ -101,6 +123,9 @@ NOT_WALLS = [Polygon([(25.2, 182), (38.5, 182), (38.5, 174.6), (25.2, 177.2)]), 
              Polygon([(-156, -97), (-149.3, -104), (-150, -105.2), (-157, -98.4)]),  # edge of a hole in the survey before Boisfeuillet Jones (its modeller, from the lidar)
              Polygon([(212.86, 81.73), (217.8, 71.68), (249.57, 87.29), (244.63, 97.34)]),  # machines in the yard of the hospital annex, taken for two low walls (lidar: the yard is level)
              Polygon([(248.0, 90.4), (250.0, 92.4), (253.8, 91.0), (253.2, 89.9), (251.5, 89.4)]),  # end of the old line behind them
+             *[LineString(l).buffer(1.2) for l in ([(92.9, 768.2), (98.6, 758.4), (101.1, 750.4)], [(104.9, 751.8), (109.4, 753.5)], [(100.0, 751.6), (110.3, 737.2), (120.1, 729.8)])],  # edges of the building pit of the Randall Rollins Building, which was dug when the lidar flew over
+             LineString([(790.9, 94.2), (804.9, 98.7), (819.2, 106.2)]).buffer(1.2),  # wall along North Decatur Road that went when The Ridge was built: its main door is there now (its modeller, from photographs)
+             Polygon([(399.5, 172.0), (425.2, 172.0), (425.2, 185.5), (399.5, 185.5)]),  # loop for cars before clinic A: the model lays its own paving there, and the step in the ground under it is no wall (its modeller)
              *dooley.NOT_WALLS]
 # Walls read from the lidar by hand: line with the higher side on its left, ground above and below at each corner.
 WALLS = [
@@ -165,7 +190,13 @@ BANDS = [ring(21, 213.5, 14.2, 16.1, 12, .55), strip([(33.5, 201), (36.5, 197), 
 CURBED = [Polygon([(308.2, 18.6), (309.6, 20.5), (309.6, 55.5), (308.6, 57.5), (307.2, 55.5), (307.0, 20.5)])]
 # Cannon Chapel, heights given by its modeller in the frame of the building (x along the chapel, y to the north-west, z above 280 m)
 _c = lambda x, y: (round(-78 + .8100 * x - .5864 * y, 2), round(57 + .5864 * x + .8100 * y, 2)); _p = lambda *q: [[*_c(x, y), z] for x, y, z in q]
+# School of Nursing: (metres along the front to the south-east from the north-west end of the porch, metres into the house) -> campus
+_n = lambda s, d: (round(39.95 + .536 * s + .844 * d, 2), round(788.55 - .844 * s + .536 * d, 2))
 SET = [
+    dict(what="School of Nursing, land behind the glass of the porch and the windows beside it as low as the bricks before them (the survey runs up to Clifton Road there, and a bank stood before the door)", points=[(*_n(s, d), z) for s, z in ((-3.5, 15.55), (0, 15.55), (4.8, 15.55), (7.8, 15.6), (13.8, 15.75), (20, 15.68)) for d in (.05, 1.5, 4.2)]),
+    dict(what="School of Nursing, west wing, land behind the windows on the court as low as the pavement before them", points=[(round(13.42 + .881 * s - .473 * d, 2), round(779.77 + .473 * s + .881 * d, 2), 15.5) for s in (.3, 6, 12, 18, 21.8) for d in (.05, 1.5, 4.2)]),
+    dict(what="Emory Clinic A, the north edge of the yard behind it, as level as the yard (survey 13.9)", points=[(395.0, 217.0, 13.9), (396.5, 217.0, 13.9), (396.5, 223.0, 13.9), (395.0, 223.0, 13.9)]),
+    dict(what="WaterHub, asphalt before the glass door on the east side", points=[(-305.29, 612.28, -6.87), (-303.73, 615.85, -6.87), (-301.99, 615.10, -6.97), (-303.54, 611.52, -6.97)]),
     dict(what="Administration Building of the health sciences, the plaza runs level up to the floor of the corner porch", points=[(222.75, 381.94, 14.67), (225.47, 384.65, 14.67), (227.94, 387.15, 14.69), (224.21, 380.49, 14.63), (226.87, 383.18, 14.63), (229.35, 385.68, 14.65)]),
     dict(what="Administration Building of the health sciences, the plaza runs up to the wall at its west corner (few returns there: the ground was filled from inside the house)", points=[(220.0, 380.9, 14.68), (221.0, 380.0, 14.66), (222.0, 380.0, 14.67), (221.0, 381.0, 14.68), (222.0, 381.0, 14.67), (223.0, 381.0, 14.67), (220.6, 382.6, 14.68), (222.0, 382.6, 14.67), (223.4, 382.0, 14.66), (223.9, 381.2, 14.67), (221.6, 379.0, 14.63)]),
     dict(what="White Hall, bed right of the plaza stairs, inner corner of its planter walls", points=[(-127.74, 22.38, -2.21), (-127.63, 22.43, -2.21), (-127.63, 22.48, -2.21), (-127.7, 22.56, -2.21), (-127.8, 22.5, -2.21)]),
@@ -190,7 +221,7 @@ LEVEL = [(Point(-111.886, 32.100).buffer(2.69, quad_segs=12), -2.32),
          (box(129.45, 470.30, 133.6, 470.60), 4.70)]  # Eagle Hall: the brick runs level up to the sill of the main door
 RINGS = [Point(-111.886, 32.100).buffer(3.09, quad_segs=12).difference(LEVEL[0][0])]  # Cannon Chapel, round planter of brick, rim at -2.25
 PLANTED = [LEVEL[0][0], SOIL[1][1]]  # beds inside the outline of a house: they stay beds
-DRIVEN = [*village.DRIVEN, Polygon([(290.9, 244.6), (291.8, 248.8), (294.6, 253.3), (297.1, 257.0), (299.5, 257.5), (299.5, 243.2), (297.0, 242.8)])]  # last: the crossing in the mouth of the street that meets Clifton Road from the west, opposite Uppergate Drive
+DRIVEN = [*village.DRIVEN, Polygon([(94.3, 488.95), (96.9, 489.05), (99.9, 489.15), (102.2, 489.1), (102.4, 489.3), (101.25, 491.3), (98, 491.3), (95.3, 491.15)]), Polygon([(95.3, 491.15), (98, 491.3), (101.25, 491.3), (101.35, 491.75), (101, 493.4), (100.9, 495.5), (100.95, 498.2), (100.75, 499.4), (99.3, 500.2), (98.2, 501.7), (96.9, 501.7), (96.9, 499.3), (96.4, 496.5), (96.3, 494.6), (95.1, 493.2), (95, 492.2)]), Polygon([(290.9, 244.6), (291.8, 248.8), (294.6, 253.3), (297.1, 257.0), (299.5, 257.5), (299.5, 243.2), (297.0, 242.8)])]  # first: the brick crossing and the concrete drive west of the Depot; last: the crossing in the mouth of the street that meets Clifton Road from the west, opposite Uppergate Drive
 ISLANDS, APRONS = village.ISLANDS, village.APRONS
 # streets in the map that are plazas on foot: McDonough Plaza before the Student Center, one flat floor of concrete and brick without a kerb (photographs of the opening)
 CALM = [Polygon([(-15, 262), (9, 262), (9, 353), (-17, 353)])]

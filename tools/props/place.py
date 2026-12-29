@@ -24,7 +24,7 @@ from everyday import everyday
 S = Campus(); ROOM = Room(S); FLOOR = Floors(S); RNG = np.random.default_rng(1836); OUT = []; GRID = {}; KIDS = {}; ATLAS = json.load(open(os.path.join(ROOT, ".cache", "props", "atlas.json")))
 SIZE = dict(lamp=.3, lamp_glass=.3, lamp_tall=.3, lamp_crook=.3, lamp_court=.3, table_pale=.6, sign_village=3., sign_teal=1.35, cobra=.3, cobra2=.3, bench=.95, bench_new=.95, bench_low=.95, bench_stone=.95, bench_white=1.3, bin=.42, hoop=.4, rack_wave=1.3, bowl_pansy=.45, bowl_viola=.45, bowl_summer=.45, boa=.9, phone=.4, kiosk=1., directory=.5, sign_building=.9, sign_beige=.7, sign_way=.6, sign_street=.2, sign_stop=.3, sign_yield=.3, sign_ped=.4,
             sign_speed=.3, sign_permit=.2, sign_nopark=.2, sign_visitor=.3, sign_shuttle=.4, shelter=2.4, hydrant=.35, gate=.4, ticket=.4, planter=.6, table_round=.6, table_square=.6, table_teak=.7, table_x=.5, table_wicker=.6, table_picnic=1.1, upole=.3, pylon=.6, sigpole=.35, pedhead=.2, flagpole=.4, cpost=.06, padbox=1.1, mailbox=.4, repair=.5,
-            car=1.4, umbrella=.3, fieldlight=.5, tracklight=.5, tennislight=.3, utilbox=.5, vent=.4, aboard=.4, manhole=.4, bollard=.25, granitepost=.25, rock=.7, goal=1.5, bleacher=2.5, umpire=.7, bench_arm=.7, plaque_hall=.4, table_long=1.3, table_mid=.8)
+            car=1.4, umbrella=.3, fieldlight=.5, tracklight=.5, tennislight=.3, utilbox=.5, vent=.4, aboard=.4, manhole=.4, bollard=.25, granitepost=.25, rock=.7, stone_a=.4, stone_b=.4, stone_c=.4, goal=1.5, bleacher=2.5, umpire=.7, bench_arm=.7, plaque_hall=.4, table_long=1.3, table_mid=.8)
 
 
 def near(x, y, r):
@@ -169,6 +169,26 @@ def line_up(line, step, first, gap, r, ok, side=0, shift=(0, 1.5, -1.5, 3, -3, 5
     return best
 
 
+SEEN_BY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "modellers.json"), encoding="utf8")); _mine = set()
+def way_here(x, y):
+    """Which way the nearest walk runs, degrees."""
+    p = Point(x, y); l = np.asarray(min((l for l, w, t in WALKS if len(l) > 1), key=lambda l: LineString(l).distance(p)), float); k = min(range(len(l) - 1), key=lambda i: LineString(l[i:i + 2]).distance(p)); return head(*(l[k + 1] - l[k]))
+def modellers():
+    """What the modellers of the houses saw in their photographs (modellers.json, campus metres) stands first: whatever is placed by rule keeps away from it."""
+    for q in SEEN_BY:
+        for p in q["add"]:
+            o = add(p["type"], p["x"], p["y"], p.get("heading", 0), "photo", **{k: p[k] for k in ("color", "z", "up", "scale", "text", "name") if k in p}); _mine.add(id(o))
+            if "banner" in p: _mine.add(id(add("banner", p["x"], p["y"], p.get("bannerHeading", way_here(p["x"], p["y"]) + 90), "photo", on=o, color=p["banner"], text="banner0")))
+def unseen():
+    """And what was put there by rule although their photographs show that it is not there goes again."""
+    n = 0
+    for q in SEEN_BY:
+        for p in q["remove"]:
+            for o in [OUT[k] for k in near(p["x"], p["y"], p.get("r", 1.2))]:
+                if o["type"] == p["type"] and id(o) not in _mine: leave(o); n += 1
+    print("not there in the photographs of the modellers:", n)
+
+
 def lamps():
     for f, n, x, y, k in photo_things("lamp"): add(k or "lamp_glass", x, y, 0, "photo")
     for k, x, y, z in LAMP_AT: add(k, x, y, 0, "photo", z=z)
@@ -240,7 +260,7 @@ def photo_things(kind):
         _photo = []; sys.path.insert(0, os.path.join(ROOT, "tools", "buildings")); import glob
         poses = {}
         for f in sorted(glob.glob(os.path.join(ROOT, "tools", "buildings", "poses", "*.json"))):
-            if ".points" not in f: poses.update({k.split("/")[-1]: v for k, v in json.load(open(f))["photos"].items() if v["rms"] < poses.get(k.split("/")[-1], dict(rms=99))["rms"]})
+            if ".points" not in f: poses.update({k.split("/")[-1]: v for k, v in json.load(open(f))["photos"].items() if v.get("rms", 99) < poses.get(k.split("/")[-1], dict(rms=99))["rms"]})
         for f, L in PHOTO.items():
             if f not in poses: print("no camera for", f); continue
             v = poses[f]; a, p, r = np.radians([v["head"], v["pitch"], v["roll"]]); F = np.array([np.sin(a) * np.cos(p), np.cos(a) * np.cos(p), np.sin(p)]); R = np.array([np.cos(a), -np.sin(a), 0.]); U = np.cross(R, F); R, U = R * np.cos(r) - U * np.sin(r), R * np.sin(r) + U * np.cos(r); k = v["hpx"] / 2 / np.tan(np.radians(v["fov"]) / 2)
@@ -533,6 +553,7 @@ def plazas():
     p, h, L = WORD
     for t, s in L: add(t, *(np.array(p) + vec(h + 90) * s + vec(h) * .87), h, "photo", tilt=1)
     for t, x, y, h, *k in SINGLE: add(t, x, y, h, "photo", text=k[0] if k else None)
+    for x, y, h, s, k in STONES: add("stone_" + "abc"[k], x, y, h, "photo", tilt=1, scale=[s, round(s * (.86 + .05 * (h % 7)), 2)])
     for z, L in PAIS + COURT + TERRACE:
         o = None
         for t, x, y, h, c, *own in L:
@@ -992,7 +1013,7 @@ def planters():
 
 
 def main():
-    osm_things(); plazas(); furniture(); bicycles(); cafes(); planters(); wires = [(a, b, "span") for a, b in signals()]; signs(); streets(); lamps(); banners(); wires += poles(); sport(); stairs(); lot_lights(); parking(); verge(); clutter(); daily(); decks(); offstreet(); aisles(); walls(); beside(S, ROOM, FLOOR, OUT, turn); aisles(0.); footings(); flush(); OUT[:] = [o for o in OUT if not o.get("_gone")]; everyday(S, ROOM, FLOOR, OUT)
+    modellers(); osm_things(); plazas(); furniture(); bicycles(); cafes(); planters(); wires = [(a, b, "span") for a, b in signals()]; signs(); streets(); lamps(); banners(); wires += poles(); sport(); stairs(); lot_lights(); parking(); verge(); clutter(); daily(); decks(); offstreet(); aisles(); walls(); unseen(); beside(S, ROOM, FLOOR, OUT, turn); aisles(0.); footings(); flush(); OUT[:] = [o for o in OUT if not o.get("_gone")]; everyday(S, ROOM, FLOOR, OUT)
     for o in OUT:
         for k, v in list(o.items()):
             if k[0] == "_" and k != "_gone": del o[k]

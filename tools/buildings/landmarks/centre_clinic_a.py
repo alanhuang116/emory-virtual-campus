@@ -21,6 +21,7 @@ N_PAIRS = (65.75, 71.25, 76.7, 82.2, 87.75, 93.3)              # middles of the 
 S_PAIRS = (38.05, 32.6, 27.05, 21.6, 16.15, 10.6)
 C, G, R0 = np.array([78.63, 26.47]), np.array([78.5, 26.35]), 23.15   # middle of the sails; middle and radius of the curved glass front
 PAVE, YARD = 10.40, 13.92                                      # threshold of the lobby; yard behind the building
+EDGE, PARA = 46.05, 11.64                                      # north edge of the walk under the sails, a wall above the garden of the Winship Institute; top of its parapet
 SKY = [(48.9, 9.58), (48.73, -1.37), (50.16, -2.89), (55.56, -3.42), (73.55, 2.3)]   # where the roof of the glass bridge begins
 arc = lambda r, a: (C[0] + r * np.cos(np.radians(a)), C[1] + r * np.sin(np.radians(a)))
 cur = lambda r, a: (G[0] + r * np.cos(np.radians(a)), G[1] + r * np.sin(np.radians(a)))
@@ -227,17 +228,55 @@ def lit_cloth(b, G, lod):
     gu, gv = np.gradient(G, axis=0), np.gradient(G, axis=1); N = np.cross(gu, gv).reshape(-1, 3); N *= np.sign(N[:, 2:]); N = unit(N) * .8 + [0, .77, 0]; b.emit(P, I, unit(N), P[:, :2], "paint_white", lod=lod)
 
 
+def parapet(b, line, top, floor, foot, th, name):
+    """Retaining wall that ends in a parapet above the floor behind it, with a coping. The outside lies on the right of the line."""
+    run(b, line, top, foot, mat=BASE, closed=False, name=name, shadow=False); q = np.array(line, float); t = np.diff(q, axis=0); n = np.stack([t[:, 1], -t[:, 0]], 1) / np.linalg.norm(t, axis=1)[:, None]
+    m = np.array([n[0], *[(n[j] + n[j + 1]) / (1 + n[j] @ n[j + 1]) for j in range(len(n) - 1)], n[-1]]); In, a, c = q - m * th, q + m * .03, q - m * (th + .03)
+    for j in range(len(q) - 1):
+        b.quad((*In[j + 1], floor), (*In[j], floor), (*In[j], top), (*In[j + 1], top), BASE, lod=MID); b.collide_quad((*In[j + 1], floor), (*In[j], floor), (*In[j], top + .1), (*In[j + 1], top + .1)); z0, z1 = top - .02, top + .05
+        b.quad((*a[j], z0), (*a[j + 1], z0), (*a[j + 1], z1), (*a[j], z1), BASE, lod=FINE); b.quad((*c[j + 1], z0), (*c[j], z0), (*c[j], z1), (*c[j + 1], z1), BASE, lod=FINE); b.quad((*a[j], z1), (*a[j + 1], z1), (*c[j + 1], z1), (*c[j], z1), BASE, lod=FINE); b.quad((*q[j], top), (*q[j + 1], top), (*In[j + 1], top), (*In[j], top), BASE, lod=COARSE)
+    for p, o in ((In[0], q[0]), (q[-1], In[-1])): b.quad((*p, floor), (*o, floor), (*o, top + .05), (*p, top + .05), BASE, lod=MID)      # its two ends
+
+
+def garden_edge(b, walk):
+    """Wall between the walk and the lower garden with its parapet, on to the glazed link of the Winship Institute and beyond it round the platform; the low annex at the corner of the middle block; the passage before it."""
+    foot = 7.4; w0, w1 = 102.69, 108.39                                                         # the link stands between w0 and w1, half a metre behind the edge: there the walk runs on to its south wall
+    parapet(b, [(w0, 46.52), (w0, EDGE), (69.5, EDGE)], PARA, 10.3, foot, .30, "wall toward the garden"); parapet(b, [(113.6, 36.8), (111.0, EDGE), (w1, EDGE), (w1, 46.68)], PARA, 10.3, foot, .30, "wall round the platform")
+    q = [(w0 - .3, 45.3, 10.80), (w1 + .3, 45.3, 10.80), (w1 + .3, 46.0, 10.80), (w1, 46.68, 10.80), (w0, 46.52, 10.80), (w0 - .3, 46.0, 10.80)]; b.poly(q, "walk_concrete"); [b.collide(np.array([(*p, 10.80) for p in t]), np.array([[0, 1, 2]])) for t in earcut_quads([p[:2] for p in q])]; skirt(b, [(w0 - .3, 46.0), (w0 - .3, 45.3), (w1 + .3, 45.3), (w1 + .3, 46.0)], lambda y: 10.80, "walk_concrete", out=.005, down=.7)      # upright: the ground takes a sloping edge for a floor
+    # low annex (lidar: roof 13.4 from campus y 186.3 on, x up to 399): its roof shelters the end of the walk, its east side closes the passage below the wall
+    x0, x1, y1, top_ = 64.13, 69.5, 48.48, 13.42; s = run(b, [(x0, EDGE - .1), (x1, EDGE - .1), (x1, y1)], top_ - .22, foot, mat=W, closed=False, name="annex", shadow=False)
+    b.box(x0, x1 + .12, EDGE - .95, y1, top_ - .22, top_, W, skip="BLD", top="roof_gravel", bevel=0, lod=ALL); b.quad((x0, EDGE - .95, top_ - .22), (x0, y1, top_ - .22), (x1 + .12, y1, top_ - .22), (x1 + .12, EDGE - .95, top_ - .22), "plaster_ceiling", lod=MID)
+    s[0].put(Door(1.0, 2.1, leaves=1, leaf=Leaf("p", ()), mat="paint_grey", kind="service", mark=False), s[0].u_of(67.6, EDGE - .1), walk(EDGE)); s[1].put(Door(1.7, 2.15, leaves=2, leaf=Leaf("p", ()), mat="paint_umber", kind="service", mark=False), 1.35, 8.06)
+
+
+def covered_walk(b):
+    """White roof on posts along the parapet, from the sails to the end of the platform, below the skyway (lidar: ridge 14.03 at campus y 185.85, eaves 13.60 and 13.77 at 183.65 and 187.9, x 420.8 to 440.1; white in the aerials)."""
+    x0, x1 = 91.3, 110.75; Y = (42.12, 44.33, 46.42); Z = (13.60, 14.03, 13.77)
+    for l, xs in ((FINE, np.linspace(x0, x1, 6)), (COARSE, (x0, x1))):
+        for u, v in zip(xs[:-1], xs[1:]): b.quad((u, Y[0], Z[0]), (v, Y[0], Z[0]), (v, Y[1], Z[1]), (u, Y[1], Z[1]), "paint_white", lod=l); b.quad((u, Y[1], Z[1]), (v, Y[1], Z[1]), (v, Y[2], Z[2]), (u, Y[2], Z[2]), "paint_white", lod=l)
+    for y, z, s in ((Y[0], Z[0], 1), (Y[2], Z[2], -1)): p, q = ((x0, y), (x1, y))[::s]; b.quad((*p, z - .20), (*q, z - .20), (*q, z), (*p, z), "paint_white", lod=ALL)
+    for x, s in ((x0, 1), (x1, -1)): P_ = [(x, Y[0], Z[0] - .2), (x, Y[0], Z[0]), (x, Y[1], Z[1]), (x, Y[2], Z[2]), (x, Y[2], Z[2] - .2)]; b.poly(P_[::-1] if s < 0 else P_, "paint_white", lod=ALL)
+    u = [(x, y, z - .2) for x, y, z in ((x0, Y[2], Z[2]), (x1, Y[2], Z[2]), (x1, Y[0], Z[0]), (x0, Y[0], Z[0]))]; b.quad(*u, "plaster_ceiling", lod=MID)
+    for x in np.linspace(x0 + .9, x1 - .9, 6):
+        if 102.9 < x < 108.5: continue
+        for y in (43.35, 45.35): b.pipe([(x, y, 10.45), (x, y, 13.5)], .065, "paint_white", n=(8, 5, 0), caps=False); b.collide_box(x - .08, x + .08, y - .08, y + .08, 10.4, 13.0)
+    b.shadow(*prism_mesh(np.array([(x0, Y[0]), (x1, Y[0]), (x1, Y[2]), (x0, Y[2])]), 13.4, 13.9))
+
+
 def circle(b):
-    """Drive and walk under the sails, the wall toward the garden, columns and the ring of white sails."""
-    lane = lambda y: 10.355 + .0145 * (y - C[1]); walk = lambda y: lane(y) + .115; rk = 18.7; A = np.linspace(262, 90, 24); kerb = [arc(rk, a) for a in A] + [(96.0, C[1] + rk)]; back = [cur(R0 + .1, a) for a in np.linspace(130.3, 256.5, 17)]
-    sheet(b, [*kerb, (96.0, 13.0), (91.0, 9.0), (84.0, 7.7)], lane, "asphalt"); sheet(b, [*kerb, (96.0, 48.9), (73.8, 48.9), (73.8, 48.5), (64.1, 48.5), (64.1, 44.04), *back, (73.5, 5.9), (75.6, 5.9), (75.6, 4.4), (80.0, 4.4), (80.0, 7.85)], walk, "walk_concrete")
-    skirt(b, [(80.0, 7.83), (84.0, 7.7), (91.0, 9.0), (96.0, 13.0), (96.0, C[1] + rk)], lane, "asphalt", down=.6); skirt(b, [(75.6, 4.4), (80.0, 4.4), (80.0, 7.85), (76.03, 7.95)], walk, "concrete_smooth", out=.01)      # the second one: kerb round the corner piece of the walk
+    """Drive and walk under the sails, the wall toward the garden with its parapet, columns and the ring of white sails, the covered walk to the skyway.
+
+    North edge from the lidar of 2018: the garden lies at 8.0 to 8.6 from campus y 187.35 (x 401) and 187.65 (x 430) on, the parapet stands at y 186.8 to 187.4 with its top at 11.60 to 11.72 (photograph
+    winship/016 shows it closed, pale, its top level at 11.6), the walk before the lobby ends there too. Toward the north the sails and the kerb keep a shorter distance from the middle than on the ring."""
+    lane = lambda y: 10.355 + .0145 * (y - C[1]); walk = lambda y: lane(y) + .115; rk = 18.7; soft = lambda a, a0, a1: (lambda t: t * t * (3 - 2 * t))(np.clip((a0 - a) / (a0 - a1), 0, 1))
+    kr = lambda a: rk - 2.07 * soft(a, 130, 90); A = np.linspace(262, 90, 24); kerb = [arc(kr(a), a) for a in A] + [(96.0, C[1] + kr(90))]; back = [cur(R0 + .1, a) for a in np.linspace(130.3, 256.5, 17)]
+    sheet(b, [*kerb, (96.0, 13.0), (91.0, 9.0), (84.0, 7.7)], lane, "asphalt"); sheet(b, [*kerb, (96.0, EDGE - .1), (64.1, EDGE - .1), (64.1, 44.04), *back, (73.5, 5.9), (75.6, 5.9), (75.6, 4.4), (80.0, 4.4), (80.0, 7.85)], walk, "walk_concrete")
+    skirt(b, [(80.0, 7.83), (84.0, 7.7), (91.0, 9.0), (96.0, 13.0), (96.0, kerb[-1][1])], lane, "asphalt", down=.6); skirt(b, [(75.6, 4.4), (80.0, 4.4), (80.0, 7.85), (76.03, 7.95)], walk, "concrete_smooth", out=.01)      # the second one: kerb round the corner piece of the walk
     for p, q in zip(kerb[:-1], kerb[1:]): b.quad((*p, lane(p[1]) - .02), (*q, lane(q[1]) - .02), (*q, walk(q[1])), (*p, walk(p[1])), "concrete_smooth", lod=MID)
-    k2 = [arc(rk + .16, a) for a in A] + [(96.0, C[1] + rk + .16)]; [b.quad((*kerb[i], walk(kerb[i][1]) + .004), (*k2[i], walk(k2[i][1]) + .004), (*k2[i + 1], walk(k2[i + 1][1]) + .004), (*kerb[i + 1], walk(kerb[i + 1][1]) + .004), "concrete_smooth", lod=FINE) for i in range(len(k2) - 1)]
-    w = run(b, [(96.0, 44.5), (96.0, 48.9), (73.8, 48.9)], walk(48.9) + .02, 7.4, mat=BASE, closed=False, name="wall under the walk", shadow=False)
-    b.handrail([(95.9, 45.6, walk(45.6)), (95.9, 48.8, walk(48.8)), (74.0, 48.8, walk(48.8))], h=1.05, mat=GREY, kind="pipe", rails=2, post=2.0, collide=True)
+    k2 = [arc(kr(a) + .16, a) for a in A] + [(96.0, kerb[-1][1] + .16)]; [b.quad((*kerb[i], walk(kerb[i][1]) + .009), (*kerb[i + 1], walk(kerb[i + 1][1]) + .009), (*k2[i + 1], walk(k2[i + 1][1]) + .009), (*k2[i], walk(k2[i][1]) + .009), "concrete_smooth", lod=FINE) for i in range(len(k2) - 1)]
+    garden_edge(b, walk); covered_walk(b)
     # sails: ten on the half circle, three on the straight arm to the north-east
-    ri, ro = 9.5, 21.2; nt, ns = 6, 4; ridge = lambda t: 15.27 + 1.27 * np.sin(np.pi * t) ** .75
+    ri, ro = 9.5, 21.2; nt, ns = 6, 4; ridge = lambda t: 15.27 + 1.27 * np.sin(np.pi * t) ** .75; near = lambda a: 1.35 * soft(a, 124, 90)     # lidar: on the straight arm the sails reach from local y 34.6 to 46.3
     def sail(at0, at1, last):
         """Between two radial ridges: at(t) gives plan points from the inside (0) to the outside (1)."""
         G = np.zeros((ns + 1, nt + 1, 3))
@@ -249,10 +288,10 @@ def circle(b):
             b.pipe([(*at(t), ridge(t) - .07) for t in np.linspace(0, 1, 9)], .05, GREY, n=(6, 4, 0), lod=MID, caps=False); t = .83; x, y = at(t); h = ridge(t)
             b.pipe([(x, y, walk(y)), (x, y, h + 1.1)], .09, GREY, n=(10, 6, 4), caps=False); b.collide_box(x - .12, x + .12, y - .12, y + .12, walk(y), 13.0)
             for o in (1, .5): b.pipe([(x, y, h + 1.05), (*at(o), ridge(o) + .02)], .014, "bronze_dark", n=(4, 0, 0), lod=FINE, caps=False)
-    rad = lambda a: (lambda t: arc(ri + (ro - ri) * t, a)); st = lambda x: (lambda t: (x, C[1] + ri + (ro - ri) * t)); D = np.linspace(262, 90, 11); X = np.linspace(C[0], 90.6, 4)
+    rad = lambda a: (lambda t: arc(ri - near(a) + (ro - ri) * t, a)); st = lambda x: (lambda t: (x, C[1] + ri - near(90) + (ro - ri) * t)); D = np.linspace(262, 90, 11); X = np.linspace(C[0], 91.6, 4)
     for i in range(10): sail(rad(D[i]), rad(D[i + 1]), False)
     for i in range(3): sail(st(X[i]), st(X[i + 1]), i == 2)
-    b.shadow(*prism_mesh(np.array([*[arc(ri, a) for a in np.linspace(262, 90, 9)], (90.6, C[1] + ri), (90.6, C[1] + ro), *[arc(ro, a) for a in np.linspace(90, 262, 9)]]), 15.0, 15.2))
+    b.shadow(*prism_mesh(np.array([*[arc(ri - near(a), a) for a in np.linspace(262, 90, 9)], (91.6, C[1] + ri - near(90)), (91.6, C[1] + ro - near(90)), *[arc(ro - near(a), a) for a in np.linspace(90, 262, 9)]]), 15.0, 15.2))
     for a in (184, 189, 199, 204):  # posts that keep the cars away from the doors
         x, y = arc(rk + .55, a)
         with b.at(x, y, walk(y)) as p: p.bollard(.95, .08, GREY)
@@ -275,22 +314,26 @@ def yard(b):
     """Areaway along the north wing, walls of the machine yard behind it, transformers south of the south wing."""
     x0, x1, y0, y1 = XE, 30.95, 69.3, 96.4; z = 8.0; b.pit(rect(x0, x1, y0, y1), z)
     w = run(b, [(x1, y1), (x1, y0)], 14.05, z - .3, mat=BASE, closed=False, name="areaway", shadow=False)
-    b.quad((x1, y0, 14.05), (x1 + .3, y0, 14.05), (x1 + .3, y1, 14.05), (x1, y1, 14.05), BASE, lod=MID); b.quad((x1 + .3, y0, 10.4), (x1 + .3, y1, 10.4), (x1 + .3, y1, 14.05), (x1 + .3, y0, 14.05), BASE, lod=MID); b.quad((x1 + .3, y1, 10.4), (x1, y1, 10.4), (x1, y1, 14.05), (x1 + .3, y1, 14.05), BASE, lod=MID); b.quad((x1, y1, z - .3), (x0, y1, z - .3), (x0, y1, 12.2), (x1, y1, 14.05), BASE)
+    # its floor: the ground leaves out the half that lies inside the outline of the map, so the whole width is a slab, 3 cm above the ground, with a strip of gravel along the house; its rims run into the walls
+    f, g = z + .03, x0 + .48; b.quad((g + .06, y0 - .06, f), (x1 + .04, y0 - .06, f), (x1 + .04, y1 + .04, f), (g + .06, y1 + .04, f), "walk_concrete", lod=MID); b.quad((x0 - .06, y0 - .06, f - .015), (g, y0 - .06, f - .015), (g, y1 + .04, f - .015), (x0 - .06, y1 + .04, f - .015), "roof_gravel", tint=112, lod=MID)
+    b.box(g, g + .06, y0 - .06, y1 + .04, z - .12, f + .02, "walk_concrete", skip="DFB", tint=140, bevel=0, lod=MID); b.quad((x0 - .06, y0 - .06, z - .2), (x1 + .04, y0 - .06, z - .2), (x1 + .04, y0 - .06, f), (x0 - .06, y0 - .06, f), "walk_concrete", lod=MID)
+    b.collide_quad((x0 - .06, y0 - .06, f), (x1 + .04, y0 - .06, f), (x1 + .04, y1 + .04, f), (x0 - .06, y1 + .04, f))
+    b.quad((x1, y0, 14.05), (x1 + .3, y0, 14.05), (x1 + .3, y1, 14.05), (x1, y1, 14.05), BASE, lod=MID); b.quad((x1 + .3, y0, 8.6), (x1 + .3, y1, 8.6), (x1 + .3, y1, 14.05), (x1 + .3, y0, 14.05), BASE, lod=MID); b.quad((x1 + .3, y1, 8.6), (x1, y1, 8.6), (x1, y1, 14.05), (x1 + .3, y1, 14.05), BASE, lod=MID); b.quad((x1, y1, z - .3), (x0, y1, z - .3), (x0, y1, 12.2), (x1, y1, 14.05), BASE)
     b.handrail([(x1 + .15, y0 + .2, 14.05), (x1 + .15, y1, 14.05)], h=.95, mat="paint_grey", kind="pipe", rails=2, post=2.2, collide=True)
     # enclosure with a machine
     R = rect(33.2, 38.3, 84.8, 95.7); e = run(b, R, 17.0, mat=W, name="machine yard"); q = offset_ring(np.array(R), -.25)
     for i in range(4): j = (i + 1) % 4; b.quad((*R[i], 17.0), (*R[j], 17.0), (*q[j], 17.0), (*q[i], 17.0), W, lod=MID); b.quad((*q[j], 14.3), (*q[i], 14.3), (*q[i], 17.0), (*q[j], 17.0), W, lod=MID)
     level(b, q, 14.3, "asphalt", lod=MID); level(b, R, 17.0, "roof_gravel", lod=FAR); e[1].put(Door(1.8, 2.2, leaves=2, leaf=Leaf("p", ()), mat="paint_grey", kind="service"), 2.4, 13.72); b.box(38.3, 40.9, 85.8, 88.6, 11.6, 13.70, "walk_concrete", skip="DW", collide=True)
     with b.at(35.6, 90.6, 14.3, lod=MID) as p: p.box(-1.45, 1.45, -4.2, 4.2, 0, 3.2, "metal_panel_light", skip="D")
-    # the yard is a deck: it ends in a wall above the lower passage on the east
-    Y = [(43.4, 66.36), (70.2, 66.36), (70.2, 71.5), (61.3, 71.5), (61.3, 76.0), (43.4, 76.0)]; level(b, Y, YARD, "walk_concrete"); [b.collide(np.array([(*p, YARD) for p in t]), np.array([[0, 1, 2]])) for t in earcut_quads(Y)]
-    run(b, [(70.2, 71.5), (61.3, 71.5), (61.3, 76.0), (43.4, 76.0)], YARD, mat=BASE, closed=False, name="edge of the yard", shadow=False); run(b, [(70.2, 66.3), (70.2, 71.6)], YARD + .35, mat=BASE, closed=False, name="wall of the yard", shadow=False); b.quad((70.2, 71.5, YARD - .05), (69.95, 71.5, YARD - .05), (69.95, 71.5, YARD + .35), (70.2, 71.5, YARD + .35), BASE, lod=MID); b.quad((70.2, 66.36, YARD + .35), (70.2, 71.5, YARD + .35), (69.95, 71.5, YARD + .35), (69.95, 66.36, YARD + .35), BASE, lod=MID); b.quad((69.95, 71.5, YARD), (69.95, 66.36, YARD), (69.95, 66.36, YARD + .35), (69.95, 71.5, YARD + .35), BASE, lod=MID)
-    b.handrail([(70.07, 66.5, YARD + .35), (70.07, 71.4, YARD + .35)], h=.75, mat="paint_grey", kind="pipe", rails=2, post=1.6, collide=True)
+    # the yard is a deck: it ends in a wall above the lower passage on the east (lidar: 13.8 to 14.0 as far as campus x 398.9 south of y 212.6, x 396.8 north of it)
+    E_ = [(70.2, 66.3), (70.2, 71.5), (68.0, 71.5), (68.0, 76.0)]; Y = [(43.4, 66.36), (70.2, 66.36), *E_[1:], (43.4, 76.0)]; level(b, Y, YARD, "walk_concrete"); [b.collide(np.array([(*p, YARD) for p in t]), np.array([[0, 1, 2]])) for t in earcut_quads(Y)]
+    run(b, [(68.0, 76.0), (43.4, 76.0)], YARD, mat=BASE, closed=False, name="edge of the yard", shadow=False); parapet(b, E_, YARD + .35, YARD, None, .25, "wall of the yard")
+    b.handrail([(70.07, 66.5, YARD + .40), (70.07, 71.37, YARD + .40), (67.87, 71.37, YARD + .40), (67.87, 75.85, YARD + .40)], h=.70, mat="paint_grey", kind="pipe", rails=2, post=1.6, collide=True)
     # low wall round the transformers by Lowergate Drive
     b.garden_wall([(17.6, 5.6), (17.6, -3.4), (31.6, -3.4), (31.6, 2.6)], 8.35, W, thick=.3, coping=.08, coping_mat=BASE, base=5.2)
     for x in (20.6, 24.4, 28.2):
         g = float(b.ground(x, .6))
-        with b.at(x, .6, g) as p: p.box(-1.1, 1.1, -.95, .95, -.4, .12, BASE, skip="D"); p.box(-.95, .95, -.8, .8, .12, 1.7, "paint_green", collide=True, skip="D"); p.box(-.93, .93, -.84, -.8, .3, 1.55, "paint_green", lod=FINE)
+        with b.at(x, .6, g) as p: p.box(-1.1, 1.1, -.95, .95, -1.4, .12, BASE, skip="D"); p.box(-.95, .95, -.8, .8, .12, 1.7, "paint_green", collide=True, skip="D"); p.box(-.93, .93, -.84, -.8, .3, 1.55, "paint_green", lod=FINE)
 
 
 def build():

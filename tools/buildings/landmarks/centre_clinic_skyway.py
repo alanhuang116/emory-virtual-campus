@@ -26,7 +26,7 @@ on = lambda a: np.c_[C[0] + R * np.cos(np.radians(a)), C[1] + R * np.sin(np.radi
 A = np.array([385.0, 132.5]); d = unit(np.array([52.0, 17.5])); n = np.array([-d[1], d[0]]); at = lambda u, v: A + np.multiply.outer(np.asarray(u, float), d) + np.multiply.outer(np.asarray(v, float), n)   # the slanting bridge: u along, v across
 S0, S1 = lambda u: at(u, 0) + np.multiply.outer(.60 + .003 * np.asarray(u, float), n), 4.48                                                          # south glass, north glass
 aw = line(159.6, 432.88, 162, 432.82, 168, 432.70, 174, 432.50, 180, 432.42, 186, 432.36, 192, 432.0); ae = line(159.04, 436.77, 162, 436.80, 168, 436.64, 174, 436.54, 180, 436.28, 192, 436.02)          # glass of the arm over y
-END, TOWER, LOBBY = 188.3, 441.25, 21.03                                                                                                             # Winship's outline, stair tower of the deck, u of the lobby's corner
+END, TOWER, LOBBY = 188.3, 441.25, 21.03                                                                                                             # joint with the arm in the model of Winship (_winship_parts.skyway: same glass, open end to open end), stair tower of the deck, u of the lobby's corner
 # north and west side in one line, the outside on the right: down the arm, along the slanting bridge, over the lobby's roof round the corner block, across the road, round the ring
 y = np.linspace(END, 159.6, 25); P1 = np.c_[aw(y), y]; P2 = fillet(P1[-1], at(52.07, S1), at(LOBBY, S1), 8.63, 9)
 P3 = space([P2[-1], at(LOBBY, S1)], 20)[1:]; STRIP = np.array([(385.6, 137.45), (380.2, 137.9), (378.75, 139.4), (378.75, 150.35)]); P4 = np.c_[np.linspace(376.8, 370.06, 7), np.full(7, 150.35)]
@@ -73,7 +73,7 @@ front(W, roofW, footW, 0, W.N - 1, SKY, nEast)
 top = lambda r: r + RIM; EDGE = {0: ROOF_EDGE[0] + [(-.25, -.36)], 1: [(-.02, -.27), (.27, -.18), (.27, 0), (-.25, 0), (-.25, -.36)], 2: ROOF_EDGE[2]}; far1 = {1: 16.0}      # the edge stands 30 cm above the roof, so it has an inner face as well
 for F, roof in ((N, roofN), (S, roofS), (W, roofW)): F.edge(EDGE, top(roof), every=far1)
 N.edge(FOOT, footN, i0=0, i1=iLob, every=far1); N.edge(FOOT, footN, i0=iBl, i1=iE, every=far1); S.edge(FOOT, footS, every=far1); W.edge(FOOT, footW, every=far1)
-for F, roof, foot, J in ((N, roofN, footN, [0, iLob, iBl, iCor, iJ, iE]), (S, roofS, footS, [0, jJ, S.N - 1]), (W, roofW, footW, [0, W.N - 1])):       # white blades at the posts, broad posts at the joints and corners
+for F, roof, foot, J in ((N, roofN, footN, [iLob, iBl, iCor, iJ, iE]), (S, roofS, footS, [0, jJ, S.N - 1]), (W, roofW, footW, [0])):       # white blades at the posts, broad posts at the joints and corners; the arm runs on into the model of the Winship Institute
     F.fins(foot, top(roof) - .27, np.setdiff1d(np.r_[0:iLob, iBl:iE] if F is N else i(F.N), J), far=3); F.fins(foot, top(roof) - .27, J, w=.22, a0=-.05, a1=.18, flange=0, lod=MID)
 a, c = N.P[iS0], N.P[iS1]; z = lambda i, v: [*N.P[i], v]; lo, hi = footN[iS0], top(roofN)[iS0] - .27                                                     # the lift shaft: metal panels in the plane of the glass
 b.quad(z(iS0, lo), z(iS1, lo), z(iS1, hi), z(iS0, hi), CLAD, lod=ALL)
@@ -95,7 +95,6 @@ for roof, hN, hS, hW, hb in ((True, roofN - .03, roofS - .03, roofW - .03, RIDGE
     cover([(N, i(iLob, w3 + 1), hN), (S, i(j3, jL + 1), hS)], roof)                                                                                  # corner block and the bridge beside the lobby
     cover([(N, i(0, iLob + 1), hN), (S, i(jL, S.N), hS), (W, i(0, W.N), hW)], roof)                                                                  # slanting bridge and arm
 x0, x1, y0, y1 = 1.05, 4.15, 14.35, 20.55; b.box(x0, x1, y0, y1, 19.1, 19.92, CLAD, skip="BT", bevel=0, lod=ALL); b.poly([(x0, y0, 19.92), (x1, y0, 19.92), (x1, y1, 19.92), (x0, y1, 19.92)], "roof_membrane", tint=150, lod=ALL)   # head of the lift shaft on the roof
-b.quad([*W.P[-1], footW[-1] - .24], [*N.P[0], footN[0] - .24], [*N.P[0], top(roofN)[0] - .05], [*W.P[-1], top(roofW)[-1] - .05], WHITE, lod=ALL)      # end wall towards Winship, hidden in the house
 
 def seam(p, q, zp, zq, w=.022):
     """Open joint of the ceiling: a dark line a little below it."""

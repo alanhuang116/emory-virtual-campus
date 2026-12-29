@@ -97,6 +97,10 @@ def boulder(w, h, d, q, seed, mat):
     return grid(f, n, k, mat, S=30., uv=(w * 2.2, h * 1.3))
 
 
+def field_stone(size, seed): return lambda q: boulder(*size, q, seed, I["granite"])
+for _k, _s in dict(a=((1., .56, .78), 21), b=((1., .44, .86), 34), c=((.92, .66, .74), 58)).items(): prop(f"stone_{_k}", (12, 36, 90, 200), near=2, box=(_s[0][0] * .8, _s[0][1] * .85, _s[0][2] * .8), shade=1.2)(field_stone(*_s))
+
+
 @prop("sign_village", (14, 45, 130, 330), near=2, solid=[(x, 0, RAD * (1 - np.cos(x / RAD)) + DEEP / 2, 1.24, 1.25, DEEP + .10) for x in (-2.4, -1.2, 0., 1.2, 2.4)] + [(-2.42, 0, -.40, 1.0, .6, .7)])
 def sign_village(q):
     """EMORY VILLAGE in capitals on a bent wall of split granite, a pale boulder at its right end."""

@@ -150,7 +150,11 @@ void main() {
 	}
 	if ( kind == FAR ) { // the distance: photo colours without their shadows
 		vec2 o = abs( map - 0.5 ); if ( max( o.x, o.y ) < 0.5 ) c = textureLod( uGrFar, map, gLod + uGrLod.z ).rgb; else c = textureLod( uGrOuter, ( w + vec2( 1700.0, 2300.0 ) ) / 3800.0, gLod + uGrLod.w ).rgb;
-		c *= mix( vec3( 1.0 ), tone, clamp( 6.0 - 5.76 * c.r / max( c.g, 1e-3 ), 0.0, 1.0 ) * 0.9 ) * ( 0.90 + 0.2 * fine.g );
+		float green = clamp( 6.0 - 5.76 * c.r / max( c.g, 1e-3 ), 0.0, 1.0 ), near = RAMP( 1.2, 0.15, foot ); vec3 photo = c; c *= mix( vec3( 1.0 ), tone, green * 0.9 ) * ( 0.90 + 0.2 * fine.g );
+		if ( near > 0.0 ) { // beside the border of the detailed ground: the grain of a lawn or of asphalt by the colour of the photograph, with an edge between the two
+			vec4 b = gTex( 0.0, w, 0.7143, 0.0 ); float turf = RAMP( 0.43, 0.57, green + ( fine.r - 0.5 ) * 0.45 + ( fine.g - 0.5 ) * 0.25 );
+			c = mix( c, mix( mix( photo, vec3( dot( photo, vec3( 0.333 ) ) ), 0.6 ) * gTex( 4.0, w, 1.2, 0.0 ).rgb, mix( c, ${LAWN_ALBEDO} * tone, 0.6 ) * b.rgb * ( 0.55 + 0.9 * b.a ), turf ), near );
+		}
 	} else {
 		vec4 m = textureLod( uGrMacro, map, gLod + uGrLod.y ) * 2.0, dice = vec4( 0.5 ); vec3 turf = ${LAWN_ALBEDO} * m.rgb, fill = vec3( 0.0 ), f = c * ( 1.0 + vAmp.w * ( m.a - 1.0 ) ) * ( 1.0 + dot( vAmp.xyz, vec3( slow.g, fine.rg ) - 0.5 ) );
 		float layer = wall && kind == SOFT ? 2.0 : vTone.a, scale = vLook.x, k = 1.0, joint = 0.0, crack = 0.0, bare = 0.0; vec2 at = w + sin( vec2( 3.0, 7.0 ) * floor( dot( vec3( slow.rg, fine.g ), vec3( 2.7, 6.3, 0.6 ) ) ) ) * 3.1; // shifted copies hide the repeat of a layer

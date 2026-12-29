@@ -42,11 +42,15 @@ void grHere() { grW = vGw.xz; grDx = dFdx( grW ); grDy = dFdy( grW ); grFoot = s
 `;
 
 const FAR = /* glsl */ `
-uniform sampler2D uGrFar, uGrOuter;
-/** The distance: photo colours without their shadows. */
+uniform mediump sampler2DArray uGrColor, uGrNormal; uniform sampler2D uGrFar, uGrOuter;
+/** The distance: photo colours without their shadows. Beside the border of the detailed ground one can stand on it as well, and the photograph is only a blur there: by its colour the grain of a lawn or of asphalt lies over it, with an edge between the two. */
 void ground( inout vec3 albedo, vec3 N ) {
 	grHere(); vec2 q = vec2( grW.x + 620.0, grW.y + 960.0 ) / 1440.0, e = min( q, 1.0 - q ); vec3 a = texture2D( uGrOuter, vec2( grW.x + 1700.0, grW.y + 2300.0 ) / 3800.0 ).rgb, b = texture2D( uGrFar, q ).rgb, c = mix( a, b, step( 0.0, min( e.x, e.y ) ) );
-	c *= mix( vec3( 1.0 ), lawnTone( grW, grClouds ), clamp( ( c.g - c.r * 0.96 ) / max( c.g, 1e-3 ) * 6.0, 0.0, 1.0 ) * 0.9 ); grRough = 0.95; grGloss = 0.40; float hi = max( c.r, max( c.g, c.b ) ); grSnow = mix( 0.5, 1.0, smoothstep( 0.10, 0.28, ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, 1e-3 ) ) ); albedo = c * ( 0.90 + 0.2 * grFine.g );
+	float green = clamp( ( c.g - c.r * 0.96 ) / max( c.g, 1e-3 ) * 6.0, 0.0, 1.0 ), near = 1.0 - smoothstep( 0.15, 1.2, grFoot ); vec3 turf = lawnTone( grW, grClouds ), photo = c; c *= mix( vec3( 1.0 ), turf, green * 0.9 ); grRough = 0.95; grGloss = 0.40; float hi = max( c.r, max( c.g, c.b ) ); grSnow = mix( 0.5, 1.0, smoothstep( 0.10, 0.28, ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, 1e-3 ) ) ); albedo = c * ( 0.90 + 0.2 * grFine.g );
+	if ( near > 0.0 ) {
+		float lawn = smoothstep( 0.43, 0.57, green + ( grFine.r - 0.5 ) * 0.45 + ( grFine.g - 0.5 ) * 0.25 ); vec4 g = textureGrad( uGrColor, vec3( grW * 0.7143, 0.0 ), grDx * 0.7143, grDy * 0.7143 ), s = textureGrad( uGrColor, vec3( grW * 1.2, 4.0 ), grDx * 1.2, grDy * 1.2 ), n = mix( textureGrad( uGrNormal, vec3( grW * 1.2, 4.0 ), grDx * 1.2, grDy * 1.2 ), textureGrad( uGrNormal, vec3( grW * 0.7143, 0.0 ), grDx * 0.7143, grDy * 0.7143 ), lawn );
+		vec3 hard = mix( photo, vec3( dot( photo, vec3( 0.333 ) ) ), 0.6 ) * s.rgb, soft = mix( c, ${LAWN_ALBEDO} * turf, 0.6 ) * g.rgb * ( 0.55 + 0.9 * g.a ); albedo = mix( albedo, mix( hard, soft, lawn ) * 4.5454 * ( 0.85 + 0.3 * grFine.g ), near ); grTilt = vec3( n.r * 2.0 - 1.0, 0.0, n.a * 2.0 - 1.0 ) * 0.8 * near;
+	}
 }
 vec3 grDebug( vec3 c ) { return c; }`;
 
