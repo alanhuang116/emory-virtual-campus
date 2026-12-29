@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameContext, QualitySettings } from '../../core/types.ts';
-import { EM_PARS, G } from '../../render/globals.ts';
+import { EM_LAMPS, EM_PARS, G } from '../../render/globals.ts';
 import { LAWN_ALBEDO, LAWN_GLSL, lawnBlades, lawnLaid, lawnPress } from '../lawn.ts';
 import { plainHeight } from '../cushion.ts';
 import type { Corners } from '../query.ts';
@@ -253,6 +253,12 @@ float turfSun( vec3 wp ) {
 	if ( sun < 0.0 ) sun = emSunFar( wp, vec3( 0.0, 1.0, 0.0 ) );
 	return sun;
 }
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+	#define EM_LAMP_READ( at, z ) texture( directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS - 1 ], vec3( at, z ) )
+#endif
+${EM_LAMPS}
+/** Light of the lamps on something that stands or lies on the ground at the height foot. */
+vec3 turfLamps( vec3 wp, float foot, vec3 n ) { vec3 l = vec3( 0.0 ); if ( uEmNight > 0.0 ) l = emLamps( wp, foot, n, n ); return l; }
 `;
 export const HASH = /* glsl */ `${GUARD}
 uvec3 pcg( uvec3 v ) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
@@ -388,7 +394,7 @@ void main() {
 	// ---- light: near by from the blade itself, far away from the ground it stands on
 	vec3 L = uEmSunDir, up3 = normalize( vec3( - bump.x, 1.0, - bump.y ) ); float deep = max( 1.0 - y / ( stand * 1.12 ), 0.0 ), sun = turfSun( P + L * 0.03 + vec3( q.x - 0.5, 0.0, q.y - 0.5 ) * 0.05 ) * emCloudShadow( p ), far1 = flower ? 0.0 : smoothstep( 2.5, 12.0, d );
 	float wet = uEmWeather.x * smoothstep( 0.3, 0.8, ma.w ), fresh = 1.0 - 0.16 * wet, white = snow * 0.07 * ( clover ? 0.6 : v ); vec3 own = alb / max( lawn, 1e-3 ); alb = mix( alb * fresh, vec3( 0.80, 0.83, 0.88 ), white );
-	float nl = dot( n, L ), through = exp( - deep * 1.35 / ( 0.32 + L.y ) ), open = ma.w * mix( 1.0, 0.24, deep ), lit = max( nl, 0.0 ) * 0.86 + 0.10, thro = max( - nl, 0.0 ) * 0.92 + 0.05; vec3 E = uEmSunColor * sun, sky = emAmbientIrradiance( p, up3, vec4( 0.5 * ma.w, 0.0, 0.5 * ma.w, 0.0 ) ) + emLampIrradiance( p );
+	float nl = dot( n, L ), through = exp( - deep * 1.35 / ( 0.32 + L.y ) ), open = ma.w * mix( 1.0, 0.24, deep ), lit = max( nl, 0.0 ) * 0.86 + 0.10, thro = max( - nl, 0.0 ) * 0.92 + 0.05; vec3 E = uEmSunColor * sun, sky = emAmbientIrradiance( p, up3, vec4( 0.5 * ma.w, 0.0, 0.5 * ma.w, 0.0 ) ) + turfLamps( P, p.y, up3 );
 	vec3 near = vec3( 0.0 ); if ( far1 < 1.0 ) { near = alb * RECIPROCAL_PI * ( E * through * ( lit + thro * vec3( 1.22, 1.20, 0.50 ) * ( 1.0 - 0.8 * snow ) ) + sky * open * 1.05 ) * ( flower ? 0.62 : uGain.x );
 	vec3 Hh = HALFWAY( L, V ); float shine = pow( max( dot( n, Hh ), 0.0 ), mix( 22.0, 60.0, wet ) ) * ( 0.05 + 0.95 * pow( GRAZING( dot( V, Hh ) ), 5.0 ) ) * mix( 1.0, 3.2, wet ) * smoothstep( 0.25, 0.8, v ); near += E * through * shine * 0.9 + sky * RECIPROCAL_PI * open * ( 0.018 + 0.10 * pow( GRAZING( dot( n, V ) ), 5.0 ) ) * ( 1.0 + 1.5 * wet ) * v; }
 	float gain = 1.0 + uLawnBlades.y * ( 1.0 - lawnCover( d ) ), streak = 0.58 + mix( 0.80, 1.26, aForm.w ) * v; vec3 all = mix( lawn * fresh, vec3( 0.80, 0.83, 0.88 ), white ) * mix( vec3( 1.0 ), own, 0.85 * ( 1.0 - white ) );

@@ -44,9 +44,9 @@ export interface TalkView {
 /** What the visitor rides, flies or plays: the keys for it, and for thumbs the buttons that stand where they otherwise run and jump. */
 export interface Activity {
   id: 'bike' | 'frisbee' | 'shuttle' | 'drone' | 'guess' | 'darts' | 'trees' | 'squirrel' | 'bubbles'; hints: { key: string; /** The same on a controller, where it is not what this key is there otherwise. */ pad?: string; text: Text }[]; /** e.g. passes in a row, next stop */ value?: Text;
-  /** From the least to the most important, which comes to lie under the thumb; `button` of the play hears when one is held and let go. */ thumbs?: readonly { id: string; icon: string; /** One or two words: it stands under the sign. */ text: Text; /** It works for as long as the finger is on it. */ hold?: boolean }[];
+  /** From the least to the most important, which comes to lie under the thumb; `button` of the play hears when one is held and let go. */ thumbs?: readonly { id: string; icon: string; /** One or two words: it stands under the sign. */ text: Text; /** It works for as long as the finger is on it. */ hold?: boolean; /** The one that the whole game hangs on: larger, so that a thumb rests on it. */ big?: boolean }[];
   board?: Board; /** `plain`: map, compass and names are of no use meanwhile and leave the glass. `blind`: he has to find out where he is with his own eyes, so there is no other way to them either. */ view?: 'plain' | 'blind';
-  /** He goes on walking about: the buttons for running and jumping stay below those of the game. */ afoot?: boolean;
+  /** He goes on walking about: the buttons for running and jumping stay below those of the game. */ afoot?: boolean; /** He stands and does not walk: a finger anywhere on the picture turns the view or aims, and no stick appears. */ still?: boolean;
 }
 
 /** A few numbers about what is being played, at the edge of the picture. The same object as long as nothing in it changed. */

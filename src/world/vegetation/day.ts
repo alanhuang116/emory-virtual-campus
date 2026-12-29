@@ -45,8 +45,8 @@ vec4 skyAt( vec3 wp ) {
 vec3 thrown( vec4 c, float cloud ) { float o = clamp( c.x + c.z, 0.0, 1.0 ); return ground * ( uDay[ 9 ].rgb * ( cloud * o * ( 0.25 + 0.55 * o ) ) + uDay[ 10 ].rgb * ( 0.25 + 0.75 * o ) ); }
 /** Share of the sunlight that the clouds let through. */
 float clouds( vec3 wp ) { return mix( 1.0, textureLod( uEmCloudTex, wp.xz * uEmCloudXf.x + uDay[ 11 ].xy + uDay[ 11 ].zw * wp.y, 0.0 ).r, uEmCloudXf.w ); }
-/** Light of the lamps at a point so many metres above the ground, to be multiplied by uEmLampColor. */
-float lamps( vec3 wp, float high ) { float l = textureLod( uEmLampTex, ( wp.xz - uEmLampBox.xy ) * uEmLampBox.zw, 0.0 ).r; return l * l * uEmNight * exp( - 0.3 * max( high - 3.0, 0.0 ) ); }
+/** The lamps at a point so many metres above the ground: the vector to their light, as long as it is strong there, its colour, and how much of that is white. */
+float lampWhite = 0.0; vec3 lampHue = vec3( 0.0 ); vec3 lamps( vec3 wp, float high ) { if ( uEmNight <= 0.0 ) return vec3( 0.0, 1e-5, 0.0 ); vec4 g = emLampMap( wp.xz ); lampHue = emLampHue( g.w ); lampWhite = clamp( g.w * 0.5 - 3.0, 0.0, 1.0 ); return emLampUp( g, max( high, 0.0 ) ) + vec3( 0.0, 1e-5, 0.0 ); }
 /** The air between the eye and a point, v = from the eye to it, d = how far: rgb what the air adds, a what it lets through. */
 vec4 air( vec3 v, float d ) {
 	float x = clamp( v.y * uDay[ 10 ].w, - 1.5, 12.0 ), s = max( dot( v, uEmSunDir ) / d, 0.0 ), t = exp( - uDay[ 9 ].w * d / ( 1.0 + x * ( 0.5 + x * 0.0833 ) ) ); s *= s; s *= s;

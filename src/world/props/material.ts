@@ -299,14 +299,11 @@ const FRAG_MIRROR = 'if ( material.roughness < 0.35 && prKind.x >= PROP_GLOSS ) 
 /** Under a clear coat: the sky is read once, for the coat where there is one and for the bare surface elsewhere. What the pigment under the coat mirrors is blurred, the light of the surroundings stands for it. */
 const FRAG_LACQUER = /* glsl */ `
 	float prCoat = material.clearcoat; vec3 prSky = getIBLRadiance( geometryViewDir, geometryNormal, mix( material.roughness, material.clearcoatRoughness, prCoat ) );
-	vec3 prLamp = vec3( 0.0 );
 	#define getIBLRadiance( v, n, r ) prSky
-	#define emLampIrradiance( a ) ( prLamp = emLampIrradiance( a ) )
 	#include <lights_fragment_maps>
 	#undef getIBLRadiance
-	#undef emLampIrradiance
 	if ( prCoat > 0.0 || material.roughness < 0.35 ) clearcoatRadiance = propMirror( mix( iblRadiance, prSky, prCoat ), reflect( normalize( emWorldPos - cameraPosition ), emN ), mix( material.roughness, 0.02, prCoat ), emWorldPos, emVisC );
-	radiance = mix( material.roughness < 0.35 ? clearcoatRadiance : radiance, max( irradiance - prLamp * ( 0.6 + 0.4 * emN.y ), 0.0 ) * RECIPROCAL_PI, prCoat );
+	radiance = mix( material.roughness < 0.35 ? clearcoatRadiance : radiance, max( irradiance - emLampE, 0.0 ) * RECIPROCAL_PI, prCoat );
 `;
 
 /** The soft patch under a thing lies on ground that is never quite flat: it is tested as if it were a little nearer to the eye. */

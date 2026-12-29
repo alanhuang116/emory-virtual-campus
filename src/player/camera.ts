@@ -50,7 +50,7 @@ export class CameraRig {
   /** Radians: 0 looks north, positive turns right; pitch up positive. */ yaw = 0; pitch = -0.08;
   /** The visitor's angle of view, degrees. */ fov = 62;
   /** Reduced motion: nothing moves that the visitor did not move. */ calm = false; bobbing = true;
-  /** The wheel: 1 is the usual distance, 0 is out of the eyes. */ reach = 1; /** Look closer. */ near = false;
+  /** The wheel: 1 is the usual distance, 0 is out of the eyes. */ reach = 1; /** A game wants him beside the middle of the picture: the lens goes so many metres to his right (below 0: to his left), as far as `k` says, 0 … 1. */ readonly shift = { to: 0, k: 0 }; /** Look closer. */ near = false;
   /** Shares of the picture's height that the panel of a conversation covers from below, and what is written at the top: the face stands clear between them. */ cover = 0.38; above = 0;
   /** Metres from the turning point now, and whether the subject is too close to be seen. */ dist = 3.6; hidden = false;
   /** Seconds since the visitor turned the view. */ idle = 0;
@@ -92,7 +92,7 @@ export class CameraRig {
     this.roll = damp(this.roll, calm ? 0 : s.roll, 6, dt); this.look(dt, shot);
     const cp = Math.cos(this.e.x), sp = Math.sin(this.e.x), fx = Math.sin(-this.e.y), fz = -Math.cos(this.e.y), dir = this.f.set(fx * cp, sp, fz * cp);
     // ---- the turning point: from the neck to the shoulder, a little behind when he starts and ahead when he runs ----
-    this.up = damp(this.up, first ? shot.eye : face ? clamp(this.tall + 0.04 - this.py + Math.sin(this.pitch) * this.dist, 0.8, 1.72) : shot.up, face ? 3.5 : 7, dt); /* face to face the lens is as high as the eyes it looks into, sitting or standing: it never looks down on anybody */ this.side = damp(this.side, first ? 0 : face ? shot.side * this.hand : shot.side * Math.min(1, this.reach * 1.6) * smooth(0.35, 1.4, cam.aspect), face ? 2.6 : 6, dt); this.sx = damp(this.sx, s.vx, 4.5, dt); this.sz = damp(this.sz, s.vz, 4.5, dt); this.qx = damp(this.qx, s.vx, 13, dt); this.qz = damp(this.qz, s.vz, 13, dt);
+    this.up = damp(this.up, first ? shot.eye : face ? clamp(this.tall + 0.04 - this.py + Math.sin(this.pitch) * this.dist, 0.8, 1.72) : shot.up, face ? 3.5 : 7, dt); /* face to face the lens is as high as the eyes it looks into, sitting or standing: it never looks down on anybody */ this.side = damp(this.side, first ? 0 : face ? shot.side * this.hand : THREE.MathUtils.lerp(shot.side * Math.min(1, this.reach * 1.6) * smooth(0.35, 1.4, cam.aspect), this.shift.to, this.shift.k), face ? 2.6 : 6, dt); this.sx = damp(this.sx, s.vx, 4.5, dt); this.sz = damp(this.sz, s.vz, 4.5, dt); this.qx = damp(this.qx, s.vx, 13, dt); this.qz = damp(this.qz, s.vz, 13, dt);
     const lead = first || calm ? 0 : shot.lead / 6.2, lag = first || calm ? 0 : 0.14, head = this.o.set(s.x, this.py + this.up, s.z); let ox = -fz * this.side + this.sx * lead - (this.qx - this.sx) * lag, oz = fx * this.side + this.sz * lead - (this.qz - this.sz) * lag; const l = Math.hypot(ox, oz);
     if (l > 0.02 && !shot.free) { const h = w.raycast(head, this.v.set(ox / l, 0, oz / l), l + SKIN), k = h ? Math.max(0, h.distance - SKIN) / l : 1; this.open = k < this.open ? k : damp(this.open, k, 4, dt); } else this.open = damp(this.open, 1, 4, dt);
     ox *= this.open; oz *= this.open; const p = this.pivot.set(head.x + ox, head.y, head.z + oz);

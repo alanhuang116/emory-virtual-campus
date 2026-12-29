@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EM_LENS, EM_LENS_VERTEX, EM_PARS, EM_SHARED, G } from './globals.ts';
+import { EM_LAMPS, EM_LENS, EM_LENS_VERTEX, EM_PARS, EM_SHARED, G } from './globals.ts';
 
 /**
  * Extends every MeshStandardMaterial / MeshPhysicalMaterial in the game with the campus lighting model:
@@ -49,6 +49,10 @@ ${EM_PARS}
 			return dot( vec3( v.y, 7.0, w.y ), vec3( EM_ROW( p.y ), EM_ROW( o.y ), EM_ROW( q.y ) ) ) / 144.0;
 		#endif
 	}
+	#if NUM_DIR_LIGHT_SHADOWS > 1
+		/** Where the last shadow map of the sun is by day lies that of the lamps by night. */
+		#define EM_LAMP_READ( at, z ) emTap( directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS - 1 ], vec3( at, z ), uEmLampSet.z )
+	#endif
 	/** 0 well inside a shadow map … 1 where the next one has taken over. "at" is the visitor's place in it: maps that are kept for a while do not move along with him, but this border does. */
 	float emRim( vec3 c, vec2 at ) {
 		vec2 d = abs( c.xy - at ); float r = max( max( d.x, d.y ) * uEmRimAt.x + uEmRimAt.y, c.z * 1e3 - 999.0 ); // the last: what lies behind the map, 350 m from the visitor and away from a low sun
@@ -89,13 +93,17 @@ ${EM_PARS}
 	/** The same for materials that read the shadow maps in their own way (buildings): they still lack the map of the campus. */
 	float emSunRest( float near, vec3 wp, vec3 n ) {
 		#if NUM_DIR_LIGHT_SHADOWS > 1
-			vec3 c = ( uEmCascade[ NUM_DIR_LIGHT_SHADOWS - 1 ] * vec4( wp, 1.0 ) ).xyz; float rim = emRim( c, NUM_DIR_LIGHT_SHADOWS > 2 ? vec2( 0.5 ) : uEmNear.zw );
+			int k = NUM_DIR_LIGHT_SHADOWS - 1 - int( uEmLampSet.w ); vec3 c = ( uEmCascade[ k ] * vec4( wp, 1.0 ) ).xyz; float rim = emRim( c, k > 1 ? vec2( 0.5 ) : k > 0 ? uEmNear.zw : uEmNear.xy ); // by night the last map belongs to the lamps
 		#else
 			vec3 c = ( uEmCascade[ 0 ] * vec4( wp, 1.0 ) ).xyz; float rim = emRim( c, uEmNear.xy );
 		#endif
 		vec2 o = abs( c.xy - 0.5 ); rim = max( rim, smoothstep( 0.36, 0.43, max( o.x, o.y ) ) ); if ( rim > 0.0 ) near = mix( near, emSunFar( wp, n ), rim );
 		return emSunMoving( near, wp, n );
 	}
+#endif
+#ifdef EM_CORE
+	#define EM_LAMP_SHINE
+${EM_LAMPS}
 #endif
 `;
 
@@ -119,7 +127,7 @@ C.lights_physical_fragment = /* glsl */ `
 #ifdef EM_CORE
 	vec3 emWorldPos = cameraPosition - vViewPosition * mat3( viewMatrix );
 	vec3 emGeoN = normalize( nonPerturbedNormal * mat3( viewMatrix ) );
-	vec4 emVisC = emVisCoeffs( emWorldPos + emGeoN * 0.6 );
+	vec4 emVisC = emVisCoeffs( emWorldPos + emGeoN * 0.6 ); float emGround = emFoot;
 	emWeatherSurface( diffuseColor.rgb, roughnessFactor, metalnessFactor, EM_SNOW_AT, emGeoN, emVisC, EM_WET, EM_SNOW );
 	vec3 emN = normalize( normal * mat3( viewMatrix ) );
 #endif
@@ -154,7 +162,11 @@ patch('lights_fragment_maps', '\tradiance += iblRadiance;', /* glsl */ `
 	radiance += iblRadiance;`);
 C.lights_fragment_maps += /* glsl */ `
 #if defined( EM_CORE ) && defined( RE_IndirectDiffuse )
-	irradiance += emAmbientIrradiance( emWorldPos, emN, emVisC ) + emLampIrradiance( emWorldPos ) * ( 0.6 + 0.4 * emN.y );
+	irradiance += emAmbientIrradiance( emWorldPos, emN, emVisC ); vec3 emLampE = vec3( 0.0 );
+	if ( uEmNight > 0.0 ) {
+		vec3 shine = vec3( 0.0 ); float h = emWorldPos.y - emGround; emLampE = emLamps( emWorldPos, emWorldPos.y - h * smoothstep( 0.5, 1.5, h ), emGeoN, emN, normalize( cameraPosition - emWorldPos ), material.roughness, shine );
+		irradiance += emLampE; reflectedLight.directSpecular += shine * material.specularColorBlended;
+	}
 	#ifdef EM_TRANSLUCENT
 		irradiance += emAmbientIrradiance( emWorldPos, - emN, emVisC ) * EM_TRANSLUCENT * 0.7;
 	#endif

@@ -9,7 +9,7 @@ export class BoardBox {
   language(): void { this.of = null; }
   show(b: Board | null): void {
     if (b === this.of) return; this.of = b; if (!b) return; this.name.set(pick(b.title)); const s = pick(b.note); this.hint.set(s); this.bare.set(!s);
-    if (b.rows.length !== this.rows.length) { this.rows = []; this.list.replaceChildren(...b.rows.map(() => { const label = h('dt'), value = h('dd'), row = h('div', null, label, value); this.rows.push({ label: new Said(label), value: new Said(value), hot: new Flag(row, 'hot') }); return row; })); }
+    if (b.rows.length !== this.rows.length) { this.rows = []; this.list.className = 'n' + b.rows.length; this.list.replaceChildren(...b.rows.map(() => { const label = h('dt'), value = h('dd'), row = h('div', null, label, value); this.rows.push({ label: new Said(label), value: new Said(value), hot: new Flag(row, 'hot') }); return row; })); }
     for (const [i, r] of b.rows.entries()) { const q = this.rows[i]; q.label.set(pick(r.label)); q.value.set(r.value); q.hot.set(!!r.hot); }
   }
 }

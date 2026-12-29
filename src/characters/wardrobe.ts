@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameContext } from '../core/types.ts';
+import { LAMP } from '../render/globals.ts';
 import { fetchMaps, fetchPerson, type AvatarLibrary, type Maps, type PersonFiles } from './avatars.ts';
 import { decodeMesh, type MeshData, type PersonInfo } from './data.ts';
 import type { Agent, Sim } from './npc.ts';
@@ -45,7 +46,7 @@ interface Store { tex: PeopleTextures; pool: MeshPool; mats: PeopleMaterials; co
 
 export class Wardrobe {
   readonly members: Member[] = []; readonly stats = { triangles: 0, drawn: 0 }; /** Changes whenever somebody has arrived. */ arrivals = 0; /** So many of those who should be here are here, and dressed for the hour; told by the crowd. */ able = 1e9; readonly least: number;
-  private main: Store; private near: Store | null = null; private shadows: [DrawList, DrawList]; private hairShadow: DrawList; private none: DrawList; private fine: Fine[] = []; private capacity: number; private places: Place[] = []; /** Nobody has had them yet. */ private empty: number[] = [];
+  private main: Store; private near: Store | null = null; private shadows: [DrawList, DrawList]; /** For the lamps near by. */ private lamps: DrawList[]; private hairShadow: DrawList; private none: DrawList; private fine: Fine[] = []; private capacity: number; private places: Place[] = []; /** Nobody has had them yet. */ private empty: number[] = [];
   private uploads: (() => void)[] = []; private loading = false; /** Faces that a part asks for. */ private front: PersonInfo[] = []; /** People who are needed for something that is about to begin, and until when. */ private asked = new Map<PersonInfo, number>(); /** On their way. */ private flying = new Set<PersonInfo>(); /** Could not be had: not before this second. */ private later = new Map<PersonInfo, number>(); private bytes = 0; /** Downloaded in this visit: the browser keeps it, a second time costs nothing. */ private got = new Set<string>(); private turnOf = 0; clock = 0; private after = 0.6; /** Before this second nobody else can come: nobody is missing, or there is no place. */ private full = 0; private pause = 0; private todo: ('backpack' | 'kit' | 'things')[]; private closed = false; private frozen = false;
   private frustum = new THREE.Frustum(); private m = new THREE.Matrix4(); private lens = new THREE.Vector3(); private sphere = new THREE.Sphere(new THREE.Vector3(), 1.25); private drawnFrame = -1; private drawnCam: THREE.Camera | null = null; /** Where the lens and the shadow maps were when their lists were made: place and direction. */ private from = new Float64Array(18); private filled = [-9, -9, -9]; /** The near store has something to show in this frame. */ private closeUp = false;
   /** Told by the crowd: people sorted by their distance, nearest first; frames; how much the lens magnifies; metres up to which light bodies are wanted; so many different people are enough now. */
@@ -57,12 +58,12 @@ export class Wardrobe {
     const size = (n: number, f: 'mesh' | 'far'): [number, number][] => Array.from({ length: n }, () => [most(0, f), most(1, f)]), light = size(plan.rich ? room : N, 'mesh'), [mv, mi] = spaceFor([...light, ...size(room, 'far')]);
     this.todo = plan.rich ? ['backpack', 'kit', 'things'] : ['kit', 'things']; addEventListener('online', this.online); this.capacity = OWN + light.length; const list = (triangles: number): DrawList => new DrawList(renderer, triangles), big = plan.near > 6 ? 2 : plan.rich ? 1 : 0.4;
     this.main = this.store({ color: 512, normal: 256, data: 256, hair: 256, layers: this.capacity + Math.ceil(room / 4), hairLayers: light.length, anisotropy: sharp }, new MeshPool(renderer, mv + ROOM[0], mi + ROOM[1]), list(90e3 * big), list(20e3 * big), 'crowd');
-    this.shadows = [list(60e3 * big), list(60e3 * big)]; this.hairShadow = list(8e3 * big); this.none = list(1);
+    this.shadows = [list(60e3 * big), list(60e3 * big)]; this.lamps = [list(20e3 * big), list(20e3 * big), list(20e3 * big), list(20e3 * big)]; this.hairShadow = list(8e3 * big); this.none = list(1);
     if (plan.rich) this.near = this.store({ color: 1024 * k, normal: 512 * k, data: 512 * k, hair: 512 * k, layers: N + OWN, hairLayers: N, anisotropy: sharp }, new MeshPool(renderer, N * (lib.near[0] + 512) + ROOM[0], N * (lib.near[1] + 1024) + ROOM[1], N, lib.near[2]), list(14e3 * N), list(5e3 * N), 'crowd-near');
     const S = this.near ?? this.main; for (let i = 0; i < N; i++) { const r = S.pool.reserve(...((plan.rich ? lib.near : [most(0, 'mesh'), most(1, 'mesh')]).slice(0, 2) as [number, number])); if (r && !i && plan.rich) S.pool.faces(r); if (r) this.fine.push({ room: r, slot: null, who: null, layer: i + OWN, hair: i, used: -1e9 }); }
     const P = this.main.pool; for (let i = 0; i < room; i++) { this.places.push({ far: P.reserve(most(0, 'far'), most(1, 'far'))!, light: plan.rich ? P.reserve(most(0, 'mesh'), most(1, 'mesh')) : null }); this.empty.push(i); }
     const { body, hair } = this.main, near = (c: THREE.Camera): boolean => (c as THREE.OrthographicCamera).right < 20;   // light versions cast the shadows of everybody
-    body.castShadow = hair.castShadow = true; body.onBeforeShadow = (_r, _o, _c, s) => body.use(this.fillShadow(s, near(s) ? 0 : 1)); hair.onBeforeShadow = (_r, _o, _c, s) => hair.use(near(s) ? this.fillHairShadow(s) : this.none);
+    body.castShadow = hair.castShadow = true; body.onBeforeShadow = (_r, _o, _c, s) => body.use(LAMP.id ? this.fillLamp(s) : this.fillShadow(s, near(s) ? 0 : 1)); hair.onBeforeShadow = (_r, _o, _c, s) => hair.use(near(s) ? this.fillHairShadow(s) : this.none);
     for (const s of [this.main, this.near]) if (s) { s.body.onBeforeRender = (_r, _s, c) => { this.fill(c); s.body.use(s.colour); }; s.hair.onBeforeRender = (_r, _s, c) => { this.fill(c); s.hair.use(s.cards); }; }
   }
   private store(o: ConstructorParameters<typeof PeopleTextures>[2], pool: MeshPool, colour: DrawList, cards: DrawList, name: string): Store {
@@ -73,7 +74,7 @@ export class Wardrobe {
   /** Strands have a mesh of their own only where they are not drawn together with everything else. */
   arrange(): void { this.drawnFrame = -1; for (const s of this.stores) { this.ctx.scene.add(s.body); if (this.lib.style.merged) s.hair.removeFromParent(); else this.ctx.scene.add(s.hair); } }
   dispose(): void {
-    this.closed = true; removeEventListener('online', this.online); for (const s of this.stores) { s.body.removeFromParent(); s.hair.removeFromParent(); this.lib.styled.delete(s.mats); for (const x of [s.tex, s.pool, s.mats, s.colour, s.cards]) x.dispose(); } for (const x of [...this.shadows, this.hairShadow, this.none]) x.dispose();
+    this.closed = true; removeEventListener('online', this.online); for (const s of this.stores) { s.body.removeFromParent(); s.hair.removeFromParent(); this.lib.styled.delete(s.mats); for (const x of [s.tex, s.pool, s.mats, s.colour, s.cards]) x.dispose(); } for (const x of [...this.shadows, ...this.lamps, this.hairShadow, this.none]) x.dispose();
   }
 
   // ---- loading ------------------------------------------------------------------------------------------------------------------------------
@@ -207,6 +208,11 @@ export class Wardrobe {
       if (style.merged && style.tress && cascade === 0 && a.dist < 4.5) { const m = this.members[a.who]; if (m.info.hair && m.slot) l.cards(m.slot.lods[0].cards, a.row, m.hair); }
     }
     const p = this.ctx.player.position; this.things?.cast(l, this.frustum, p.x, p.z, cascade === 0 ? 26 : 45, cascade === 0 && !poor ? 2 : 3, LAYERS); l.commit(); return l;
+  }
+  /** Who walks or sits round the lamp whose picture is taken (src/render/lamps.ts): the distant bodies do. */
+  private fillLamp(c: THREE.Camera): DrawList {
+    const l = this.lamps[LAMP.id % this.lamps.length], { at, reach } = LAMP; this.look(c); l.reset(); for (const a of this.sim.here) { if (!a.alive || !a.dressed || a.shade <= 0.5 || a.carried || (a.x - at.x) ** 2 + (a.z - at.z) ** 2 > reach * reach || !this.sees(a)) continue; this.push(l, a, this.plan.rich && a.dist < 16 ? 2 : 3); }
+    this.things?.cast(l, this.frustum, at.x, at.z, reach, 3, LAYERS); l.commit(); return l;
   }
   private fillHairShadow(c: THREE.Camera): DrawList {
     const l = this.hairShadow; this.look(c); l.reset(); for (const a of this.sim.here) { if (!a.alive || !a.dressed || a.dist > 4.5) continue; const m = this.members[a.who]; if (m.info.hair && m.slot && this.sees(a)) l.push(m.slot.lods[0].cards, a.row, m.hair); } l.commit(); return l;

@@ -84,7 +84,7 @@ void main() {
 		float t = position.y, a = mix( iC.x, iC.y, t ), wide = kind > 3.5 ? mix( iH.y, iH.z, t ) + 0.020 : iF.w; vec3 r = vec3( cos( a ), 0.0, sin( a ) ), p = mix( iA.xyz, iB.xyz, t ) + r * ( position.x * wide ); p.y += mix( iA.w, iB.w, t ) * position.x * wide;
 		vec3 F = normalize( iB.xyz - iA.xyz ), R = normalize( vec3( r.x, ( iA.w + iB.w ) * 0.5, r.z ) ), U = normalize( cross( R, F ) ), E = cameraPosition - p, L = uEmSunDir;
 		// the light that falls here: how much of it is the sun's
-		vec4 vis = emVisCoeffs( p + vec3( 0.0, 0.3, 0.0 ) ); vec3 amb = emAmbientIrradiance( p, vec3( 0.0, 1.0, 0.0 ), vis ) + emLampIrradiance( p ), sun = uEmSunColor * ( max( dot( L, U ), 0.0 ) * emCloudShadow( p ) * turfSun( p + vec3( 0.0, 0.03, 0.0 ) ) );
+		vec4 vis = emVisCoeffs( p + vec3( 0.0, 0.3, 0.0 ) ); vec3 amb = emAmbientIrradiance( p, vec3( 0.0, 1.0, 0.0 ), vis ) + turfLamps( p, p.y, vec3( 0.0, 1.0, 0.0 ) ), sun = uEmSunColor * ( max( dot( L, U ), 0.0 ) * emCloudShadow( p ) * turfSun( p + vec3( 0.0, 0.03, 0.0 ) ) );
 		float x = - E.y * uEmHaze.y, haze = exp( uEmHaze.x * length( E ) * exp( x ) * ( 1.0 + 0.1667 * x * x ) );
 		vP = vec4( position.x * wide, mix( iC.z, iC.w, t ), p.xz ); vE = vec4( dot( E, R ), dot( E, F ), dot( E, U ), show * haze ); vSun = sun / max( amb + sun, vec3( 1e-4 ) ); vL = vec4( dot( L, R ), dot( L, F ), max( dot( L, U ), 0.02 ), iH.w ); vK = vec4( kind, side, iF.z, iE.z );
 		vF = vec4( full, clamp( iE.x * uEmRimAt.z + uEmRimAt.w, 0.0, 1.0 ) * iE.y, min( uEmWeather.z, iH.x + 0.02 ), fract( dot( iA.xz, vec2( 3.17, 5.71 ) ) ) ); vTint = TINT[ int( ground ) ] / vec3( 0.84, 0.87, 0.92 ); vFrom = vec2( iD.x, iD.y + dot( p.xz - mid.xz, iD.zw ) );

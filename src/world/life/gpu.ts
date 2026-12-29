@@ -57,7 +57,7 @@ void main() {
 	vec4 vis = emVisCoeffs( p + n * 0.6 ); float cloud = emCloudShadow( p );
 	// as emAmbientIrradiance() has it; what shines through thin hair and feathers from behind makes the light that comes from all sides more even
 	vec3 low = emBounceRadiance( p, vis ), m = n * ( ( 1.0 - thin ) / ( 1.0 + thin ) ); float v = emVis( vis, m );
-	vLAmb = ( ( emSkyIrradiance( m ) * min( v / max( 0.5 + 0.5 * m.y, 0.08 ), 1.15 ) + low * ( 3.14159 * ( 1.0 - v ) ) ) * ( 1.0 + thin ) + emLampIrradiance( p ) * ( 0.6 + 0.4 * n.y ) ) * 0.31831;
+	vLAmb = ( ( emSkyIrradiance( m ) * min( v / max( 0.5 + 0.5 * m.y, 0.08 ), 1.15 ) + low * ( 3.14159 * ( 1.0 - v ) ) ) * ( 1.0 + thin ) + emLampOn( p, n, emHeight ) ) * 0.31831;
 	vLHigh = mix( low, uEmGroundSky, smoothstep( 0.05, 0.75, vis.x * 1.25 + vis.z ) ); vLLow = low; vLAt = vec4( p - cameraPosition, emSunFar( p, n ) );
 	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 		vLSh0 = ( uEmCascade[ 0 ] * vec4( p + n * uEmCascadeFit[ 0 ].y, 1.0 ) ).xyz; vLSh0.z += uEmCascadeFit[ 0 ].x;

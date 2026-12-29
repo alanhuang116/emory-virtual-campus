@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { QualitySettings } from '../../core/types.ts';
-import { CAST, LAYER_SHADOW_MOVING, LAYER_SHADOW_PROXY } from '../../render/globals.ts';
+import { CAST, LAMP_LISTS, LAYER_SHADOW_LAMP, LAYER_SHADOW_MOVING, LAYER_SHADOW_PROXY, type LampShot } from '../../render/globals.ts';
 import { daylight } from '../../render/post.ts';
 import { dataTexture, type PropLibrary } from './library.ts';
 import { propDepth, propMaterial, propUniforms, type PropUniforms } from './material.ts';
@@ -51,7 +51,7 @@ export class PropNode extends THREE.Object3D {
 export class PropField {
   readonly uniforms: PropUniforms; private lite = false; private dressed: { full: [THREE.Material, THREE.Material, THREE.Material] | null; lite: [THREE.Material, THREE.Material] | null } = { full: null, lite: null }; private fresh = false; readonly group = new THREE.Group(); movers: Mover[] = []; moverCount = 0; /** Triangles in the last main list. */ tris = 0;
   /** 16 floats per mover slot: three matrix rows (world), then colour (linear rgb) and bits. Written every frame for everything in `movers`. */ dyn = new Float32Array(SLOTS * 16); /** What goes to the card: one part for each row, three.js sends no more than a row at once. */ private parts = Array.from({ length: TOP * 2 }, () => ({ start: 0, count: 0 })); private live: PropNode[] = []; private freed: number[] = []; private liveNow = 0; private was = new Float32Array(16); /** The instance texture that the GPU already holds completely. */ private loaded: THREE.Texture | null = null;
-  private solid: PieceList; private thin: PieceList; private veh: PieceList; private lists: PieceList[]; private near: [PieceList, PieceList]; private far: PieceList; /** Shadows of what moves. */ private moves: PieceList; private only: [OnlyFor, OnlyFor] = [new OnlyFor(), new OnlyFor()]; /** Is there a third map, for what is far away? */ private wide = false;
+  private solid: PieceList; private thin: PieceList; private veh: PieceList; private lists: PieceList[]; private near: [PieceList, PieceList]; private far: PieceList; /** Shadows of what moves. */ private moves: PieceList; /** What stands round the lamp whose picture is taken in this frame, and what moves round some of them. */ private lampStill: PieceList; private lampMoves: { list: PieceList; only: OnlyFor }[]; /** Kinds that carry a lamp. */ private post: Uint8Array; private lists4 = { still: (l: LampShot): void => this.roundLamp(l), moving: (l: LampShot, k: number): void => this.movingRoundLamp(l, k) }; private only: [OnlyFor, OnlyFor] = [new OnlyFor(), new OnlyFor()]; /** Is there a third map, for what is far away? */ private wide = false;
   private n = 0; private px = new Float32Array(0); private py = new Float32Array(0); private pz = new Float32Array(0); private pr = new Float32Array(0); private ph = new Float32Array(0); private pc = new Float32Array(0); private pt = new Uint16Array(0); private off = new Uint8Array(0); /** 1 = on a high deck. */ private top = new Uint8Array(0); /** Place of item i of the last `set` in the sorted lists. */ private where = new Int32Array(0);
   private cells: { x: number; y: number; z: number; r: number; from: number; to: number }[] = []; /** Those from which something may be seen within the next steps. */ private round: PropField['cells'] = []; private roundAt = new THREE.Vector3(1e9, 0, 0);
   private lodStart: Int32Array; private lodCount: Int32Array; private lodDist: Float32Array; private lods: Uint8Array; /** Up to here (m) a level serves whatever the scale says: a car of a few dozen faces belongs in the distance, and nothing vanishes before one's eyes. */ private least: Float32Array; private castNear: Uint8Array; private castFar: Uint8Array; private radius: Float32Array; private mid: Float32Array; private high: Float32Array;
@@ -66,6 +66,8 @@ export class PropField {
     this.near = [0, 1].map((i) => { const l = new PieceList(index, hidden, `props-shadow-${i}`); l.mesh.castShadow = true; l.mesh.customDepthMaterial = depth; l.mesh.layers = this.only[i]; this.group.add(l.mesh); return l; }) as [PieceList, PieceList];
     this.far = new PieceList(index, hidden, 'props-shadow-far'); this.far.mesh.castShadow = true; this.far.mesh.customDepthMaterial = depth; this.far.mesh.layers.set(LAYER_SHADOW_PROXY); this.group.add(this.far.mesh);
     this.moves = new PieceList(index, hidden, 'props-shadow-moving'); this.moves.mesh.castShadow = this.moves.mesh.userData.moves = true; this.moves.mesh.customDepthMaterial = depth; this.moves.mesh.layers.set(LAYER_SHADOW_MOVING); this.group.add(this.moves.mesh);
+    this.lampStill = new PieceList(index, hidden, 'props-lamp-still'); this.lampStill.mesh.castShadow = true; this.lampStill.mesh.customDepthMaterial = depth; this.lampStill.mesh.layers.set(LAYER_SHADOW_LAMP); this.group.add(this.lampStill.mesh); this.post = Uint8Array.from(lib.types, (t) => (/^(lamp|cobra|bollard|fieldlight|tracklight|tennislight)/.test(t.n) ? 1 : 0));
+    this.lampMoves = [0, 1, 2, 3].map((i) => { const list = new PieceList(index, hidden, `props-lamp-moving-${i}`), only = new OnlyFor(); list.mesh.castShadow = list.mesh.userData.moves = true; list.mesh.customDepthMaterial = depth; list.mesh.layers = only; this.group.add(list.mesh); return { list, only }; }); LAMP_LISTS.push(this.lists4);
     const T = lib.types, k = T.length; this.lodStart = new Int32Array(k * MAXLOD * 3); this.lodCount = new Int32Array(k * MAXLOD * 3); this.lodDist = new Float32Array(k * MAXLOD); this.lods = new Uint8Array(k); this.least = new Float32Array(k * MAXLOD); this.castNear = new Uint8Array(k); this.castFar = new Uint8Array(k); this.radius = new Float32Array(k); this.mid = new Float32Array(k); this.high = new Float32Array(k);
     T.forEach((t, i) => {
       this.lods[i] = t.lod.length; this.castNear[i] = t.near ?? 0; this.castFar[i] = t.proxy ?? 0; const hx = Math.max(-t.lo[0], t.hi[0]), hz = Math.max(-t.lo[2], t.hi[2]), hy = (t.hi[1] - t.lo[1]) / 2; this.radius[i] = Math.hypot(hx, hz, hy); this.mid[i] = (t.hi[1] + t.lo[1]) / 2; this.high[i] = t.hi[1];
@@ -206,5 +208,17 @@ export class PropField {
     }
     if (this.dirty) CAST.still++; // a finer model or a hidden thing, not a walk: kept shadow maps are drawn again
   }
-  dispose(): void { this.group.removeFromParent(); }
+  /** What stands round a lamp, for its picture straight down (src/render/lamps.ts). Its own post is not in its way. */
+  private roundLamp({ at: { x, y, z }, reach, tan }: LampShot): void {
+    const s = this.lampStill; s.n = 0;
+    for (const c of this.cells) {
+      if (Math.hypot(c.x - x, c.z - z) > reach + c.r) continue;
+      for (let i = c.from; i < c.to; i++) { const t = this.pt[i]; if (!this.castNear[t] || this.off[i]) continue; const r = this.pr[i], d = Math.hypot(this.px[i] - x, this.pz[i] - z), f = this.py[i] - y - r; if (d - r > reach || f > -0.35 || d - r > -f * tan * 1.42 || (this.post[t] && d < 3.4)) continue; this.castOne(s, t, 1, i); }
+    } if (s.n || s.mesh.visible) s.commit();
+  }
+  private movingRoundLamp({ at: { x, z }, reach, layers }: LampShot, k: number): void {
+    const { list: s, only } = this.lampMoves[k], one = (m: Mover, lod: number): void => { if (!this.castNear[m.type] || Math.hypot(m.x - x, m.z - z) - m.r > reach) return; m.drawn = true; this.castOne(s, m.type, lod, (0x80000000 | m.slot) >>> 0); }; only.target = layers; s.n = 0; const lod = this.lite ? 2 : 1;
+    for (let j = 0; j < this.moverCount; j++) one(this.movers[j], lod); for (const n of this.live) if (n.shown) one(n.mover, 1); if (s.n || s.mesh.visible) s.commit();
+  }
+  dispose(): void { LAMP_LISTS.splice(LAMP_LISTS.indexOf(this.lists4), 1); this.group.removeFromParent(); }
 }

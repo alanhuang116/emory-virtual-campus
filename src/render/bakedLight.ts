@@ -3,6 +3,7 @@ import { slim } from '../core/slim.ts';
 import type { AssetLoader } from '../core/types.ts';
 import type { WorldInfo } from '../world/terrainData.ts';
 import { G } from './globals.ts';
+import { setLamps } from './lamps.ts';
 
 interface Vis { file: string; size: [number, number, number]; /** Steps of the stored values: direction, mean. */ step: [number, number]; boxXZ: [number, number, number, number]; h0: number; hMax: number; /** The same on a grid of 8 m. */ half?: { file: string; size: [number, number, number] } }
 interface Bounce { file: string; size: [number, number]; boxXZ: [number, number, number, number]; groundOffset: number; groundScale: number }
@@ -25,13 +26,23 @@ function volume(b: ArrayBuffer, [w, h, d]: [number, number, number], step: [numb
   return new Uint8Array(out.buffer);
 }
 
-interface Lamps { file: string; size: [number, number]; boxXZ: [number, number, number, number] }
+interface Lamps { file: string; size: [number, number]; /** Grid of the direction and of the height, half as fine. */ way: [number, number]; boxXZ: [number, number, number, number] }
 
-/** Pools of light under the campus lamps (tools/geo/bake_lamps.py). Can arrive late; nothing waits for it. */
-export async function loadLamps(assets: Pick<AssetLoader, 'json' | 'bytes'>): Promise<void> {
-  const w = await assets.json<WorldInfo & { lamps?: Lamps }>('world/world.json'), l = w.lamps; if (!l) return;
-  const t = new THREE.DataTexture(planes(await assets.bytes(l.file), ...l.size, 1), ...l.size, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
-  G.uEmLampTex.value = slim(t); G.uEmLampBox.value.set(l.boxXZ[0], l.boxXZ[1], 1 / (l.boxXZ[2] - l.boxXZ[0]), 1 / (l.boxXZ[3] - l.boxXZ[1]));
+/** The light of all campus lamps on the ground (tools/geo/bake_lamps.py): how much, which way it comes and how high the lamps hang. Can arrive late; nothing waits for it, and it is unpacked in small steps, because he is walking already. `small`: on 2 m instead of 1 m, for phones. */
+export async function loadLamps(assets: Pick<AssetLoader, 'json' | 'bytes'>, small = false): Promise<void> {
+  const w = await assets.json<WorldInfo & { lamps?: Lamps }>('world/world.json'), l = w.lamps; if (!l) return; const rest = (): Promise<void> => new Promise((r) => { setTimeout(r); });
+  const b = await assets.bytes(l.file), [n, m] = l.size, [u, v] = l.way, light = planes(b.slice(0, n * m), n, m, 1); await rest(); const way = planes(b.slice(n * m), u, v, 3); await rest();
+  const W = small ? u : n, H = small ? v : m, out = new Uint8Array(W * H * 4), row = new Uint16Array(u * 3); let since = performance.now();
+  for (let y = 0; y < H; y++) {
+    if (small) for (let x = 0, o = y * W * 4, a = y * 2 * n, p = y * u * 3; x < W; x++, o += 4, a += 2, p += 3) { out[o] = (light[a] + light[a + 1] + light[a + n] + light[a + n + 1] + 2) >> 2; out[o + 1] = way[p]; out[o + 2] = way[p + 1]; out[o + 3] = way[p + 2]; }
+    else {
+      const p = (y >> 1) * u * 3, q = Math.min(v - 1, Math.max(0, (y >> 1) + (y & 1 ? 1 : -1))) * u * 3, last = u * 3 - 3; for (let i = 0; i < row.length; i++) row[i] = 3 * way[p + i] + way[q + i];
+      for (let x = 0, o = y * n * 4, a = y * n; x < n; x++, o += 4, a++) { const i = (x >> 1) * 3, e = x & 1 ? Math.min(i + 3, last) : Math.max(i - 3, 0); out[o] = light[a]; out[o + 1] = (3 * row[i] + row[e] + 8) >> 4; out[o + 2] = (3 * row[i + 1] + row[e + 1] + 8) >> 4; out[o + 3] = (3 * row[i + 2] + row[e + 2] + 8) >> 4; }
+    }
+    if (!(y & 15) && performance.now() - since > 4) { await rest(); since = performance.now(); }
+  }
+  if (!small) setLamps(await assets.json('props/lamps.json')); // those near by shine by themselves
+  G.uEmLampTex.value = rgba(out, W, H); G.uEmLampBox.value.set(l.boxXZ[0], l.boxXZ[1], 1 / (l.boxXZ[2] - l.boxXZ[0]), 1 / (l.boxXZ[3] - l.boxXZ[1]));
 }
 
 /** Towards the rim of the campus (its outer fiftieth) the volume passes into open sky, so that shaders need not ask whether a point lies on it: beyond it the last texel counts. */

@@ -53,7 +53,8 @@ sky SH ambient × baked sky visibility, ground bounce, lamp light, wetness, snow
 * Custom `onBeforeCompile`: call `injectCore(shader, material)` first, then patch. Set `customProgramCacheKey` to something unique.
 * Hand-written `ShaderMaterial`: spread `G` into `uniforms`, include `EM_PARS`, finish with `emAtmosphere(colour, worldPos)`, output **linear HDR**
   (no tone mapping, no sRGB conversion; the post chain does both).
-* Only `DirectionalLight` 0 lights the scene. Do not add three.js lights; night lighting comes from `uEmLampTex` and emissive surfaces.
+* Only `DirectionalLight` 0 lights the scene. Do not add three.js lights. By night there are emissive surfaces, a map of the light of all lamps and lit windows (`uEmLampTex`, baked by `tools/geo/windows.mjs` and `tools/geo/bake_lamps.py`),
+  and from `medium` on the lamps next to the visitor one by one, with the shadows of what stands and moves under them (`src/render/lamps.ts`; `EM_LAMPS` in `globals.ts` takes their share out of the map). In fog and rain the air round them shines (`post.ts`, `HALO_FRAG`).
 * Wind, season, weather, time: read the `uEm*` uniforms so everything moves together.
 * Shadows: cascades 0–1 (≤ 42 m) draw normal `castShadow` meshes. Cascades 2–3 draw **only** objects with layer `LAYER_SHADOW_PROXY` (9) enabled,
   so give big things a cheap proxy on that layer (`mesh.layers.set(9)`, or `enable(9)` if the mesh itself is cheap).

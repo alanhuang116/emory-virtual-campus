@@ -7,6 +7,7 @@ import { Clumps } from './vegetation/clumps.ts';
 import { loadKit, refine, type Kit, type Model } from './vegetation/data.ts';
 import { daylight } from './vegetation/day.ts';
 import { FallenMap } from './vegetation/fallen.ts';
+import { fitted } from './vegetation/fitted.ts';
 import { Litter } from './vegetation/litter.ts';
 import { PlantField, type Plant } from './vegetation/plants.ts';
 import { Late } from './vegetation/pool.ts';
@@ -25,7 +26,6 @@ const ROOM = 34000;
 /** Pixels along a side of the map of fallen leaves. */
 const FALLEN: Record<QualitySettings['tier'], number> = { mini: 256, low: 512, medium: 1024, high: 1024, ultra: 1024 };
 const hash = (a: number, b: number, s: number): number => { let n = Math.imul(Math.round(a * 20), 374761393) + Math.imul(Math.round(b * 20), 668265263) + Math.imul(s, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16; return (n >>> 0) / 4294967296; };
-const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, x));
 
 export class VegetationSystem implements GameSystem {
   readonly name = 'vegetation';
@@ -93,7 +93,7 @@ export class VegetationSystem implements GameSystem {
   }
   /** Fit a model to a measured height and crown radius. */
   private shape(m: Model, x: number, y: number, z: number, h: number, r: number, crowd: number, yaw = hash(x, z, 1) * 6.2832): Plant {
-    const sy = clamp(h / m.H, 0.3, 2.2), sx = clamp(r / m.rc, 0.42 * sy, 2.4 * sy); return { x, y, z, model: m.index, yaw, sx, sy, leaf: clamp(Math.sqrt(sx * Math.sqrt(sx * sy)), 0.62, 1.45), crowd, seed: hash(x, z, 2) };
+    const [sx, sy, leaf] = fitted(m, h, r); return { x, y, z, model: m.index, yaw, sx, sy, leaf, crowd, seed: hash(x, z, 2) };
   }
 
   /** Positions of trunks in the core area for collision: [x, z, radius, …]. */

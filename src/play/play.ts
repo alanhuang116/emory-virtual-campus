@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameContext, GameSystem } from '../core/types.ts';
 import type { Text } from '../ui/host.ts';
+import type { Cartographer } from '../ui/cartography.ts';
 import type { Atlas } from '../ui/geo.ts';
 import type { Place } from '../ui/content.ts';
 import type { ArtEntry, Game, Gesture, Marker, Pane, PinMap, Play, PlayerControl, PropSpots, Role, Spot3, Stage, TalkView } from './contracts.ts';
@@ -35,7 +36,7 @@ export interface Pastime {
   /** The visitor wants to begin with it here and now; false: this is something else. */ start?(id: string): boolean;
   /** For the page of games: what it is called, and how well it went so far. */ readonly games?: readonly Game[];
   /** Draws over the picture; false: nothing now. See `Play.paint`. */ paint?(p: Pane, dt: number): boolean; /** See `Play.pinmap`. */ pinmap?(): PinMap | null;
-  /** For the key hints; the same object as long as nothing in it changed. */ activity?(): Activity;
+  readonly name?: string; /** For the key hints; the same object as long as nothing in it changed. */ activity?(): Activity; /** Something is going on, also when `activity` has nothing to say yet: a drone takes off or lands. */ readonly active?: boolean;
   /** Get off, stop playing: true when something was going on. */ quit?(): boolean;
   /** For the maps: the stops, the game on the lawn, a bicycle left under a tree. A new array when something changed and only then; `at` may move without it. */ markers?(): readonly Marker[];
 }
@@ -44,6 +45,7 @@ export interface PlayDeps {
   /** Whatever exists of it; without `hold` a conversation just does not hold anybody. */ player?: Partial<PlayerControl>; /** Without it there is nobody to talk to. */ crowd?: CrowdLike; props?: Partial<PropSpots>;
   /** The line on the ground (`ui.guide`). It is only ever drawn because the visitor asked for it. */ guide?: GuideLike; /** Along the footpaths, as x, z pairs. */ route?(x0: number, z0: number, x1: number, z1: number): { points: Float32Array; length: number } | null;
   atlas?: Pick<Atlas, 'buildings' | 'areas' | 'paths'> | null; places?: readonly Place[]; activities?: readonly Pastime[];
+  /** Draws the big map: a game that is going to want it has it made ready beforehand, little by little. */ carto?: Cartographer | null;
 }
 /** Of places.json, what only the gameplay needs. */
 interface Extra { /** Works after "Look for …" and after 找. */ looks?: Text; /** What a visitor may really enter. Where the doors are is not written here but in doors.json; x and y (north) help only where that knows none. */ door?: { text: Text; x?: number; y?: number } }
@@ -102,7 +104,7 @@ export class PlaySystem implements GameSystem, Play, Core {
   }
   private tick(): void {
     const p = this.ctx.player.position, d = Math.hypot(p.x - this.px, p.z - this.pz), goal = this.deps.guide?.target ?? null, act = this.activity(), l = this.deps.activities; this.px = p.x; this.pz = p.z; if (d > 14) { this.speech.leave(); this.results.drop(); } // put somewhere else in the middle of a sentence
-    let news = false; if (goal !== this.goal) { if (this.goal && !goal) this.arrived(this.goal, this.gate); this.goal = goal; this.gate = goal && (goal === this.meant?.goal ? this.meant.door : this.end(goal)); news = true; } if (l) for (let i = 0; i < l.length; i++) { const m = l[i].markers?.(); if (m !== this.theirs[i]) { this.theirs[i] = m; news = true; } } if (news) this.stale = true; if (news || act !== this.act) { this.act = act; this.version++; } if (this.wants && !act) { const id = this.wants; this.wants = ''; this.start(id); }
+    let news = false; if (goal !== this.goal) { if (this.goal && !goal) this.arrived(this.goal, this.gate); this.goal = goal; this.gate = goal && (goal === this.meant?.goal ? this.meant.door : this.end(goal)); news = true; } if (l) for (let i = 0; i < l.length; i++) { const m = l[i].markers?.(); if (m !== this.theirs[i]) { this.theirs[i] = m; news = true; } } if (news) this.stale = true; if (news || act !== this.act) { this.act = act; this.version++; } if (this.wants && !this.going()) { const id = this.wants; this.wants = ''; this.start(id); }
   }
   later(s: number, f: () => void): void { this.jobs.push({ t: s, f }); }
   /** Of the route somebody has shown the visitor: which door, for two of them may lie one above the other. */
@@ -183,7 +185,8 @@ export class PlaySystem implements GameSystem, Play, Core {
     const f = frame && frame.w > 0 && frame.h > 0 ? { w: frame.w > 1.001 ? Math.min(1, frame.w / innerWidth) : frame.w, h: frame.h > 1.001 ? Math.min(1, frame.h / innerHeight) : frame.h } : { w: 1, h: 1 }, names = this.eye.look(f).slice(0, 3).map((q) => q.s.name); return names.length ? { names } : null;
   }
   /** One of the buttons that `activity().thumbs` names, held or let go. */
-  start(id: string): void { const l = this.deps.activities ?? [], now = l.find((a) => a.activity?.()); this.speech.leave(); this.results.drop(); if (now && now.activity?.()?.id !== id) { now.quit?.(); if (now.activity?.()) { this.wants = id; return; } /* a drone flies home first, a bicycle has to stop */ } for (const a of l) if (a.start?.(id)) return; }
+  start(id: string): void { const now = this.going(); this.speech.leave(); this.results.drop(); this.wants = ''; if (now && (now.activity?.()?.id ?? now.name) !== id) { now.quit?.(); if (this.going()) { this.wants = id; return; } /* a drone flies home first, a bicycle has to stop */ } for (const a of this.deps.activities ?? []) if (a.start?.(id)) return; }
+  private going(): Pastime | undefined { return this.deps.activities?.find((a) => a.activity?.() || a.active); }
   /** What he has asked for while something else was still going on. */ private wants = '';
   games(): readonly Game[] { return (this.deps.activities ?? []).flatMap((a) => a.games ?? []); }
   paint(p: Pane, dt: number): boolean { const l = this.deps.activities; if (l) for (let i = 0; i < l.length; i++) if (l[i].paint?.(p, dt)) return true; return false; }

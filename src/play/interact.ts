@@ -30,6 +30,8 @@ export class InteractSystem implements GameSystem {
   busy: () => boolean = () => false;
   /** When set, the prompt is about this and nothing else, wherever it is: get off the bicycle, let the shuttle stop. Whoever sets it takes it back. */
   only: Usable | null = null;
+  /** The key belongs to a game that offers nothing by name: E blows a bubble there, whatever house stands ahead. */
+  get taken(): boolean { return !!this.only && !this.only.label(); }
 
   async init(ctx: GameContext): Promise<void> { this.ctx = ctx; }
 

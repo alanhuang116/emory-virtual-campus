@@ -46,6 +46,8 @@ export interface UIHost {
 
   /** The nearest thing within reach, or null. Asked about ten times a second, so keep it cheap. Signs that open a place are added by the interface. */
   interactable(): Interactable | null;
+  /** The key for all this belongs to a game now, and neither a sign nor the house ahead answers to it. */
+  readonly taken?: boolean;
 
   /** Stop simulation and rendering while an opaque page covers the view. */
   setPaused(on: boolean): void;

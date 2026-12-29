@@ -5,8 +5,8 @@ import type { Action } from '../../player/input.ts';
 import { clamp, damp, smooth, wrap } from '../../player/motor.ts';
 import type { PlayerSystem } from '../../player/player.ts';
 import type { Text } from '../../ui/host.ts';
-import type { Game, Handling, Play, Spot3, Stage } from '../contracts.ts';
-import { follow, glide, grasp, held, holding, toward } from '../hands.ts';
+import type { Game, Handling, Play, Spot3, Stage, Trio } from '../contracts.ts';
+import { follow, frameOf, glide, grasp, held, holding, toward, type Hold } from '../hands.ts';
 import type { InteractSystem } from '../interact.ts';
 import type { Pastime } from '../play.ts';
 import { Flight, Way, type Wish } from './flight.ts';
@@ -35,7 +35,7 @@ const HINTS: { key: string; pad?: string; text: Text }[] = [{ key: 'W A S D', te
  */
 export class DroneSystem implements GameSystem, Pastime {
   readonly name = 'drone'; private ctx!: GameContext; phase: Phase = 'off'; /** Seconds in the script. */ t = 0; private hasty = false; private times = 0; flight!: Flight; private scan: Scanner | null = null; private roofs: Roofs | null = null; /** The houses are known, or will not be. */ private known = false; private asked = false; /** What is to be seen on the controller. */ private panel: Panel | null = null; /** Seconds for which his left thumb is still on the button for the way home. */ private calls = 0;
-  private craft: Craft = plainCraft(); private remote: Remote = plainRemote(); private real = false; private plan: Handling = { left: grasp(), right: grasp(), lean: 0, twist: 0, gaze: null }; private look: Spot3 = { x: 0, y: 0, z: 0 }; private aim = grasp();
+  private craft: Craft = plainCraft(); private remote: Remote = plainRemote(); private real = false; private plan: Handling = { left: grasp(), right: grasp(), lean: 0, twist: 0, gaze: null }; private look: Spot3 = { x: 0, y: 0, z: 0 }; private aim = grasp(); /** Whose hands they are; how the right one has the drone in this picture. */ private build: 'f' | 'm' = 'm'; private lies: Hold | null = null; private elbows: Record<'left' | 'right', Trio> = { left: [0, 0, 0], right: [0, 0, 0] };
   /** Where he sits: the ground under him, and the way he faces; radians like the view's. */ private seat = new THREE.Matrix4(); private yaw = 0; /** The lens is at his right (1) or at his left, and so much of the way there is free. */ private side = 1; private room = 1; /** Metres free round him in sixteen directions, from ahead on round his right; seconds since the lens left the visitor's own place; the way it goes round; the still picture it shows to whom moving ones make ill. */ private ring: number[] = []; private since = 0; private round = 0; private shot = 0; /** 1 on the grass, where he leans back on his hands, less on a bench. */ private bow = 1; private chest = new THREE.Matrix4(); private rest = new THREE.Matrix4(); private at = new THREE.Matrix4(); private from = new THREE.Matrix4(); private left = false; private power = 0; private hang = new THREE.Vector3();
   /** It flies by itself: away from him in the first seconds, and home. */ private way: { path: Way; t: number } | null = null; /** The iris is closed until then; what happens when it is. */ private gate: { t: number; then: () => void } | null = null; private boot = -1; private outside = false; private az = 0; private el = 0; private span = 1; private mx = 0; private my = 0; private seen = 0;
   /** What was so before. */ private before = { first: false, seated: false }; private walk = { x: 0, z: 0, heading: 0, t: 0 }; private wish: Wish = { x: 0, y: 0, up: 0, fast: false }; private twist = 0; private call = 0; private fov = 60;
@@ -58,7 +58,12 @@ export class DroneSystem implements GameSystem, Pastime {
   activity(): ReturnType<Play['activity']> { return this.phase === 'fly' || this.phase === 'home' ? this.live : null; }
   /** A button at the right thumb. */
   button(id: string, down: boolean): void { const k = this.d.player.keys; if (id === 'up') k.touchRise(down ? 1 : 0); else if (id === 'down') k.touchRise(down ? -1 : 0); else if (down) this.act(id === 'scan' ? 'use' : id === 'view' ? 'view' : 'drone'); }
-  quit(): boolean { if (this.phase === 'off') return false; if (this.phase === 'fly') this.goHome(); else this.hasty = true; return true; }
+  /** Before anything is out of the backpack it is over at once; a drone in his hand is put away again; one in the air comes home. */
+  quit(): boolean { const { phase } = this; if (phase === 'off') return false; if (phase === 'look' || phase === 'walk') this.stop(); else if (phase === 'home' || phase === 'land') this.hasty = true; else this.back = true; return true; }
+  /** He wants it back, and gets it as soon as the iris is open. */ private back = false;
+  private returns(): void {
+    const p = this.d.player; if (this.phase === 'fly') { this.back = false; this.goHome(); } else if (this.phase === 'launch') { this.back = false; if (this.craft.object.parent) this.through2(() => this.lands(this.left ? 0 : BACK.down)); else { const up = !this.before.seated; this.stop(); if (up && p.seated) p.stand(); } }
+  }
 
   start(id: string): boolean { if (id !== 'drone') return false; if (this.phase === 'off') this.begin(); return true; }
   private act(a: Action): void {
@@ -69,7 +74,7 @@ export class DroneSystem implements GameSystem, Pastime {
   // ---- before and after ----------------------------------------------------------------------------------------------------
   private begin(): void {
     const p = this.d.player, tell = (en: string, zh: string): void => this.d.tell?.({ en, zh }); if (p.riding) { tell('Get off first, then the drone can fly.', '先下车，再放飞无人机。'); return; } if (p.aiming || p.holding || p.falling) return;
-    void this.fetch(); p.busy = p.patient = true; p.lent.keys = p.lent.view = true; p.keys.flies = true; p.autopilot = null; this.before = { first: p.firstPerson, seated: p.seated }; this.t = 0; this.hasty = false; if (this.known) { this.goes(); return; }
+    void this.fetch(); p.busy = p.patient = true; p.lent.keys = p.lent.view = true; p.keys.flies = true; p.autopilot = null; this.before = { first: p.firstPerson, seated: p.seated }; this.t = 0; this.hasty = this.back = false; if (this.known) { this.goes(); return; }
     // The first time he looks up whether the sky is free, and meanwhile the houses come from the net.
     this.phase = 'look'; const q = this.ctx.player.position, a = p.seated ? p.facingYaw : p.yaw, l = this.look, h = this.plan; l.x = q.x + Math.sin(a) * 5; l.y = q.y + 6.5; l.z = q.z - Math.cos(a) * 5; h.gaze = l; h.head = h.face = undefined; h.lean = h.twist = 0; follow(RIGHT_GO, 0, h.right!); follow(LEFT_GO, 0, h.left!); if (p.handsFree) p.use(h);
   }
@@ -108,7 +113,7 @@ export class DroneSystem implements GameSystem, Pastime {
 
   // ---- every frame ---------------------------------------------------------------------------------------------------------
   update(dt: number): void {
-    if (this.phase === 'off' || dt <= 0) return; const p = this.d.player; if (this.roofs && !this.known) this.known = this.roofs.work(this.phase === 'look' ? 3 : 1); if (this.gate && (this.gate.t -= dt) <= 0) { const f = this.gate.then; this.gate = null; f(); if ((this.phase as Phase) === 'off') return; }
+    if (this.phase === 'off' || dt <= 0) return; const p = this.d.player; if (this.roofs && !this.known) this.known = this.roofs.work(this.phase === 'look' ? 3 : 1); if (this.gate && (this.gate.t -= dt) <= 0) { const f = this.gate.then; this.gate = null; f(); if ((this.phase as Phase) === 'off') return; } if (this.back && !this.gate) { this.returns(); if ((this.phase as Phase) === 'off') return; }
     if (this.phase === 'look') { this.quiet(); this.t += dt; if ((this.known && this.t > (this.hasty ? 0.2 : 0.7)) || this.t > 2.6) this.goes(); return; }
     const quick = this.hasty ? 2.4 : this.times > 1 ? 1.4 : 1; if (this.phase === 'walk') { const q = this.ctx.player.position, w = this.walk; w.t += dt; if ((Math.hypot(w.x - q.x, w.z - q.z) < 0.3 && p.handsFree) || w.t > 3.4) { p.sit('lawn', w.heading); this.phase = 'seat'; } this.quiet(); return; }
     if (this.phase === 'seat') { this.quiet(); if (p.rested < 0 || !p.handsFree) return; this.settle(); } this.place(); const free = Number.isFinite(this.halt);
@@ -127,7 +132,7 @@ export class DroneSystem implements GameSystem, Pastime {
   private quiet(): void { const k = this.d.player.keys; k.lookX = k.lookY = k.zoom = 0; }
   /** He sits: from here on everything counts from this place. */
   private settle(): void {
-    const p = this.d.player, a = p.figure; this.phase = 'launch'; this.yaw = p.facingYaw; this.t = p.rested > 1.3 ? 0.9 : Math.min(1.1, p.rested); p.use(this.plan); a?.frame?.('body', this.seat); this.bow = this.ctx.player.mode === 'lawn' || this.walk.t > 0 ? 1 : 0.3; this.hang.set(...HANGS).applyMatrix4(this.seat); this.d.crowd?.keepFree?.(this.hang.x, this.hang.z, 2.2);
+    const p = this.d.player, a = p.figure; this.phase = 'launch'; this.yaw = p.facingYaw; this.t = p.rested > 1.3 ? 0.9 : Math.min(1.1, p.rested); p.use(this.plan); this.build = (a as unknown as { info?: { gender?: 'f' | 'm' } } | null)?.info?.gender ?? 'm'; this.remote.fit?.(this.build); a?.frame?.('body', this.seat); this.bow = this.ctx.player.mode === 'lawn' || this.walk.t > 0 ? 1 : 0.3; this.hang.set(...HANGS).applyMatrix4(this.seat); this.d.crowd?.keepFree?.(this.hang.x, this.hang.z, 2.2);
     // The lens goes to the side where it has more room.
     const c = P.set(0, 0.75, 0).applyMatrix4(this.seat).clone(), { world: w } = this.ctx, crowns = p.rig.crowns, way = (side: number): number => { let k = 1; for (const [, x, y, z] of FILM_GO) { V.set(x * side, y, z).applyMatrix4(this.seat).sub(c); const l = V.length(); V.multiplyScalar(1 / l); const h = w.raycast(c, V, l + 0.3); if (h) k = Math.min(k, (h.distance - 0.3) / l); if (crowns) k = Math.min(k, Math.max(0.5, crowns.free(c, V, l) / l)); } return clamp(k, 0.3, 1); }, r = way(1), l = way(-1); this.side = l > r + 0.12 ? -1 : 1; this.room = Math.max(l, r); this.since = this.round = 0;
     this.ring = Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 8; V.set(-Math.sin(a), 0.08, Math.cos(a)).transformDirection(this.seat); const h = w.raycast(c, V, 5); return Math.max(0.9, Math.min(h ? h.distance - 0.3 : 5, crowns ? Math.max(1.6, crowns.free(c, V, 5)) : 5)); });
@@ -139,11 +144,17 @@ export class DroneSystem implements GameSystem, Pastime {
   /** Where the controller is while both hands have it, seen from his chest; and the thumbs on its sticks. */
   private works(left: number, right: number, k = 1): void {
     const { plan: h, remote: R } = this, sit = this.bow < 1 ? 0.05 : 0; this.rest.compose(P.set(0.1 * (1 - k), 0.005 + 0.05 * k - sit, 0.31 + 0.02 * k), Q.setFromEuler(E.set(-0.62 + 0.1 * (1 - k), 0.15 * (1 - k), 0.25 * (1 - k))), ONE); toward(h.left!, holding(this.rest, R.left, this.aim), left); toward(h.right!, holding(this.rest, R.right, this.aim), right);
-    if (left > 0.85) h.left!.thumb = V.copy(R.thumbs[0]).applyMatrix4(this.rest).toArray(); else h.left!.thumb = undefined; if (right > 0.85) h.right!.thumb = V.copy(R.thumbs[1]).applyMatrix4(this.rest).toArray(); else h.right!.thumb = undefined;
+    if (left > 0.85) h.left!.thumb = V.copy(R.thumbs[0]).applyMatrix4(this.rest).toArray(); else h.left!.thumb = undefined; if (right > 0.85) h.right!.thumb = V.copy(R.thumbs[1]).applyMatrix4(this.rest).toArray(); else h.right!.thumb = undefined; this.gives('left', 1); this.gives('right', 1);
   }
+  /** The right hand has the drone: `k` 0 at its edge, as it comes out of the bag … 1 on the open palm; `shut`: how far fingers and thumb are where they hold it. */
+  private clasp(k: number, shut: number): void {
+    const h = this.craft.carry?.(this.build, k), g = this.plan.right!; this.lies = h ?? this.craft.palm; if (!h || shut <= 0) return; for (let i = 0; i < 3; i++) g.curl![i] += (h.curl[i] - g.curl![i]) * shut; const { tip: a, loose: b } = h; g.thumb = V.set(b[0] + (a[0] - b[0]) * shut, b[1] + (a[1] - b[1]) * shut, b[2] + (a[2] - b[2]) * shut).applyMatrix4(frameOf(g, M)).toArray();
+  }
+  /** The way an elbow gives: 0 back and out, as long as the hand is at the bag … 1 down, when it is before him. */
+  private gives(side: 'left' | 'right', k: number): void { const e = this.elbows[side]; e[0] = (side === 'left' ? 1 : -1) * (0.65 - 0.1 * k); e[1] = -0.15 - 0.85 * k; e[2] = -0.75 + 0.6 * k; this.plan[side]!.elbow = e; }
   /** What the body does at this moment. It takes effect in the next picture. */
   private launching(): void {
-    const { t, plan: h } = this; follow(RIGHT_GO, t, h.right!); follow(LEFT_GO, t, h.left!); h.lean = glide(SPINE_GO, t, 1) * this.bow; h.twist = glide(SPINE_GO, t, 2); h.head = undefined; this.works(smooth(3.05, 3.75, t), smooth(4.55, 5.25, t), smooth(GO.goes, GO.goes + 0.8, t)); if (t > GO.has) this.watch(); else h.gaze = null; h.face = [0.35 * smooth(GO.goes, GO.goes + 0.6, t), 0.2 * smooth(GO.goes, GO.goes + 0.4, t), 0];
+    const { t, plan: h } = this; follow(RIGHT_GO, t, h.right!); follow(LEFT_GO, t, h.left!); h.lean = glide(SPINE_GO, t, 1) * this.bow; h.twist = glide(SPINE_GO, t, 2); h.head = undefined; this.works(smooth(3.05, 3.75, t), smooth(4.55, 5.25, t), smooth(GO.goes, GO.goes + 0.8, t)); this.clasp(clamp((t - GO.lifts) / (GO.lies - GO.lifts), 0, 1), smooth(GO.has - 0.08, GO.has + 0.06, t) * (1 - smooth(GO.goes, GO.goes + 0.25, t))); this.gives('right', smooth(GO.lifts, GO.lies, t)); this.gives('left', smooth(2.95, 3.5, t)); if (t > GO.has + 0.24 /* before that it is behind his back */) this.watch(); else h.gaze = null; h.face = [0.35 * smooth(GO.goes, GO.goes + 0.6, t), 0.2 * smooth(GO.goes, GO.goes + 0.4, t), 0];
   }
   private watch(): void { const o = this.craft.object.position, l = this.look; l.x = o.x; l.y = o.y; l.z = o.z; this.plan.gaze = l; }
   /** Puts the drone somewhere. `craft.object` is moved by its matrix alone. */
@@ -157,7 +168,7 @@ export class DroneSystem implements GameSystem, Pastime {
   private things(dt: number): void {
     const { t, craft: c } = this, a = this.d.player.figure!; c.arms(smooth(GO.open, GO.open + 0.5, t), smooth(GO.open + 0.25, GO.wide, t)); const was = this.power; this.power = smooth(GO.turns, GO.goes - 0.1, t); if (was <= 0 && this.power > 0) this.moment('spin'); c.spin(dt, this.power); const on = (x: number): number => smooth(x, x + 0.15, t); c.lamps(on(GO.open + 0.45), on(GO.open + 0.75), on(GO.open + 0.1));
     if (t > GO.has) {
-      if (t < GO.goes || !this.left) { held(a.hand!('right', M), c.palm, this.at); if (t >= GO.goes) { this.left = true; this.from.copy(this.at); this.moment('lift'); this.d.crowd?.noticed?.('frisbee', this.hang); } }
+      if (t < GO.goes || !this.left) { held(a.hand!('right', M), this.lies ?? c.palm, this.at); if (t >= GO.goes) { this.left = true; this.from.copy(this.at); this.moment('lift'); this.d.crowd?.noticed?.('frisbee', this.hang); } }
       else { const k = smooth(GO.goes, GO.hangs, t), u = smooth(GO.goes, GO.goes + 0.7, t), turn = smooth(GO.goes + 0.35, GO.hangs, t); this.from.decompose(V, Q2, S); W.copy(V); V.lerp(this.hang, k); /* away from him, not up past his face */ V.y = W.y + (this.hang.y - W.y) * (0.35 * u + 0.65 * k); this.nose(this.yaw - 0.35 * (1 - turn) - Math.PI * turn, Q); Q2.slerp(Q, u); this.at.compose(V, Q2, ONE); }
       this.put(this.at);
     } else c.object.removeFromParent();
@@ -218,19 +229,21 @@ export class DroneSystem implements GameSystem, Pastime {
   private survey(): void { const s = this.scan; if (!s || this.outside) return; if (s.on) s.end(false, this.flight.pos); else { s.start(this.flight.pos); (this.sight.origin as THREE.Vector3).copy(this.flight.pos); } this.moment(s.on ? 'scan' : 'clear'); }
   private goHome(): void { if (this.phase !== 'fly' || this.gate) return; this.scan?.end(false, this.flight.pos); this.hasty = false; this.calls = 0.42; this.phase = 'home'; this.way = { path: this.flight.home(this.hang), t: 0 }; this.moment('home'); }
   /** It hangs before him again. */
-  private arrive(): void { const go = (): void => { this.phase = 'land'; this.t = this.since = this.round = 0; this.boot = -1; this.hasty = false; this.left = false; this.from.copy(this.at); this.outside = false; this.scan?.end(true); this.d.cut?.(); }; if (this.outside) { this.gate = null; go(); } else this.through2(go); }
+  private arrive(): void { if (this.outside) { this.gate = null; this.lands(); } else this.through2(() => this.lands()); }
+  /** `t`: where the taking back begins; `BACK.down` when it lies on his palm already. */
+  private lands(t = 0): void { this.phase = 'land'; this.t = t; this.since = this.round = 0; this.boot = -1; this.hasty = false; this.left = t > 0; this.from.copy(this.at); this.outside = false; this.scan?.end(true); this.d.cut?.(); }
 
   // ---- taking it back --------------------------------------------------------------------------------------------------------
   private landing(): void {
-    const { t, plan: h } = this; follow(RIGHT_BACK, t, h.right!); follow(LEFT_BACK, t, h.left!); h.lean = glide(SPINE_BACK, t, 1) * this.bow; h.twist = glide(SPINE_BACK, t, 2); h.head = undefined; this.works(1 - smooth(3.15, 3.5, t), 1 - smooth(0.12, 0.6, t)); if (t < 3.6) this.watch(); else h.gaze = null; h.face = [0.4 * (1 - smooth(3.4, 4.2, t)), 0, 0];
+    const { t, plan: h } = this; follow(RIGHT_BACK, t, h.right!); follow(LEFT_BACK, t, h.left!); h.lean = glide(SPINE_BACK, t, 1) * this.bow; h.twist = glide(SPINE_BACK, t, 2); h.head = undefined; this.works(1 - smooth(3.15, 3.5, t), 1 - smooth(0.12, 0.6, t)); this.clasp(1 - clamp((t - BACK.shut) / (BACK.grips - BACK.shut), 0, 1), smooth(BACK.down - 0.3, BACK.down + 0.1, t) * (1 - smooth(4.06, 4.16, t))); this.gives('right', 1 - smooth(BACK.shut, BACK.grips, t)); this.gives('left', 1 - smooth(3.2, 3.6, t)); if (t < 3.6) this.watch(); else h.gaze = null; h.face = [0.4 * (1 - smooth(3.4, 4.2, t)), 0, 0];
   }
   private catching(dt: number): void {
     const { t, craft: c } = this, a = this.d.player.figure!; c.object.visible = true; const was = this.power; this.power = 1 - smooth(BACK.down + 0.06, BACK.still, t); if (was > 0 && this.power <= 0) this.moment('still'); c.spin(dt, this.power); c.arms(1 - smooth(2.95, BACK.shut, t), 1 - smooth(2.72, 3.12, t)); const off = 1 - smooth(2.7, 3, t); c.lamps(off, off, 1 - smooth(3.1, 3.3, t)); c.look(-0.38 * (1 - smooth(0.6, 1.4, t)), 0, 0);
     if (t < BACK.away) {
-      held(a.hand!('right', M), c.palm, this.at); if (t < BACK.down) { const u = smooth(0.7, 1.8, t), k = 0.8 * smooth(BACK.comes, 1.5, t) + 0.2 * smooth(1.45, BACK.down, t); /* down before him at arm's length first, and only then in over the hand */ this.at.decompose(W, Q2, S); this.from.decompose(V, Q, S); V.x += (W.x - V.x) * u; V.z += (W.z - V.z) * u; V.y += (W.y - V.y) * k; this.nose(this.yaw + Math.PI * (1 - smooth(BACK.comes, 1.5, t)), Q); Q.slerp(Q2, smooth(1.4, BACK.down, t)); this.at.compose(V, Q, ONE); } else if (!this.left) { this.left = true; this.moment('touch'); }
+      held(a.hand!('right', M), this.lies ?? c.palm, this.at); if (t < BACK.down) { const u = smooth(0.7, 1.8, t), k = 0.8 * smooth(BACK.comes, 1.5, t) + 0.2 * smooth(1.45, BACK.down, t); /* down before him at arm's length first, and only then in over the hand */ this.at.decompose(W, Q2, S); this.from.decompose(V, Q, S); V.x += (W.x - V.x) * u; V.z += (W.z - V.z) * u; V.y += (W.y - V.y) * k; this.nose(this.yaw + Math.PI * (1 - smooth(BACK.comes, 1.5, t)), Q); Q.slerp(Q2, smooth(1.4, BACK.down, t)); this.at.compose(V, Q, ONE); } else if (!this.left) { this.left = true; this.moment('touch'); }
       this.put(this.at);
     } else c.object.removeFromParent();
-    this.remote.aerials?.(1 - smooth(3.35, 3.8, t)); c.battery?.(1 - smooth(3.1, 3.3, t)); this.carried(t < 4.12, 1 - smooth(3.2, 3.5, t)); this.shows(dt, t < 3.3);
+    this.remote.aerials?.(1 - smooth(3.3, 3.65, t)); c.battery?.(1 - smooth(3.1, 3.3, t)); this.carried(t < 4, 1 - smooth(3.2, 3.5, t)); this.shows(dt, t < 3.3);
   }
   private moment(what: 'spin' | 'lift' | 'link' | 'scan' | 'clear' | 'home' | 'touch' | 'still'): void { this.ctx.events.emit('drone:moment', { what, position: this.craft.object.position }); }
 }

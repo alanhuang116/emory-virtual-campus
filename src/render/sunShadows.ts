@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { QualitySettings, QualityTier } from '../core/types.ts';
-import { CAST, G, LAYER_SHADOW_MOVING, LAYER_SHADOW_PROXY } from './globals.ts';
+import { CAST, G, goes, LAYER_SHADOW_MOVING, LAYER_SHADOW_PROXY } from './globals.ts';
 import { setShadowTaps } from './shaderCore.ts';
 import { depthOnly } from '../sky/pass.ts';
 import { flushShared, rehearsal } from './share.ts';
+import { LampShadows } from './lamps.ts';
 import { SunMap } from './sunMap.ts';
 
 /**
@@ -27,18 +28,18 @@ function shadowTarget(r: THREE.WebGLRenderer, size: number, fine: boolean): THRE
 }
 
 export class SunShadows {
-  readonly sun: THREE.DirectionalLight; readonly map: SunMap;
+  readonly sun: THREE.DirectionalLight; readonly map: SunMap; readonly lamps: LampShadows; /** Which map the lamps have at the moment, and what belongs there by day. */ private lent = -1; private kept: THREE.WebGLRenderTarget | null = null; private readonly away = new THREE.Matrix4().makeScale(1e-3, 1e-3, 1e-3).setPosition(1e3, 1e3, 0);
   private cascades: Cascade[] = []; private keep = false; private frame = 0; private still = 0; private calm = 0;
   private movers: { light: THREE.DirectionalLight; list: THREE.Object3D[]; root: THREE.Object3D; at: THREE.Vector3; age: number } | null = null;
   private x = new THREE.Vector3(); private y = new THREE.Vector3(); private c = new THREE.Vector3(); private f = new THREE.Vector3(); private v = new THREE.Vector4(); private readonly up = new THREE.Vector3(0, 1, 0);
 
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, q: QualitySettings) {
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; this.map = new SunMap(renderer, scene, q.tier); this.setQuality(q); this.sun = this.cascades[0].light;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; this.map = new SunMap(renderer, scene, q.tier); this.lamps = new LampShadows(renderer, scene, (size) => shadowTarget(renderer, size, false)); this.setQuality(q); this.sun = this.cascades[0].light;
     // three draws the maps of all lights with the whole scene; what has other wishes is drawn just before
     const s = renderer.shadowMap, draw = (this.draw = s.render.bind(s)); s.render = (lights, root, camera) => { if (lights.includes(this.sun)) this.before(draw, lights, camera); draw(lights, root, camera); flushShared(); };
   }
   setQuality(q: QualitySettings): void {
-    const plan = PLAN[q.tier], half = plan.half, size = q.shadows.mapSize; this.keep = plan.keep; this.map.setQuality(q.tier);
+    this.lend(false); this.lamps.setQuality(q); const plan = PLAN[q.tier], half = plan.half, size = q.shadows.mapSize; this.keep = plan.keep; this.map.setQuality(q.tier);
     while (this.cascades.length > half.length) { const c = this.cascades.pop()!; this.scene.remove(c.light, c.light.target); c.light.shadow.dispose(); }
     half.forEach((h, i) => {
       let c = this.cascades[i];
@@ -56,7 +57,7 @@ export class SunShadows {
     cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.near = 1; cam.far = 700; cam.updateProjectionMatrix(); s.bias = -0.00012 - texel * 0.0004; s.normalBias = Math.max(0.02, texel * 1.6);
   }
   /** Draw everything anew, for example after a jump to another place or when much has been added. */
-  invalidate(): void { for (const c of this.cascades) c.age = 1e9; if (this.movers) this.movers.age = 1e9; }
+  invalidate(): void { this.lamps.forget(); for (const c of this.cascades) c.age = 1e9; if (this.movers) this.movers.age = 1e9; }
 
   private draw: typeof this.renderer.shadowMap.render;
   /**
@@ -88,12 +89,17 @@ export class SunShadows {
 
   update(camera: THREE.Camera, focus: THREE.Vector3, dir: THREE.Vector3): void {
     this.frame++; this.x.crossVectors(this.up, dir).normalize(); this.y.crossVectors(dir, this.x); camera.getWorldDirection(this.f); this.f.y = 0; this.f.normalize();
-    if (this.keep) this.keepUp(focus, dir); else this.follow(focus, dir); this.map.update(dir, focus.x + this.f.x * 60, focus.z + this.f.z * 60);
+    this.lend(this.lamps.update(focus, this.f)); if (this.keep) this.keepUp(focus, dir); else this.follow(focus, dir); this.map.update(dir, focus.x + this.f.x * 60, focus.z + this.f.z * 60);
+  }
+  /** By night the lamps take the place of the last map (lamps.ts). Every shader finds itself far outside of it then, and asks the map of the campus. */
+  private lend(on: boolean): void {
+    if (on === this.lent >= 0) return; const i = on ? this.cascades.length - 1 : this.lent, c = this.cascades[i], s = c.light.shadow;
+    if (on) { this.kept = s.map as THREE.WebGLRenderTarget; s.map = this.lamps.map; s.needsUpdate = false; this.lent = i; G.uEmCascade.value[i] = this.away; } else { s.map = this.kept; this.kept = null; this.lent = -1; G.uEmCascade.value[i] = s.matrix; c.age = 1e9; }
   }
   /** Maps that are drawn all the time, half a map ahead of the visitor. */
   private follow(focus: THREE.Vector3, dir: THREE.Vector3): void {
     this.cascades.forEach((c, i) => {
-      c.age++; this.c.copy(focus); if (i < 2) this.c.addScaledVector(this.f, c.half * AHEAD);
+      if (i === this.lent) return; c.age++; this.c.copy(focus); if (i < 2) this.c.addScaledVector(this.f, c.half * AHEAD);
       const moved = Math.hypot(this.c.x - c.center.x, this.c.z - c.center.z), turned = 1 - c.dir.dot(dir), due = i < 2 ? c.age >= c.every || moved > c.half * 0.12 : moved > c.half * 0.1 || turned > 2e-6 * c.every || c.age > 6e8;
       if (due) this.move(c, dir); else if (i === 0) this.aim(c.light, c.center, dir);
     });
@@ -120,11 +126,11 @@ export class SunShadows {
   }
   private aim(light: THREE.DirectionalLight, at: THREE.Vector3, dir: THREE.Vector3): void { light.position.copy(at).addScaledVector(dir, 350); light.target.position.copy(at); light.updateMatrixWorld(); light.target.updateMatrixWorld(); }
 
-  private collect(): void { const l = this.movers!.list; l.length = 0; this.scene.traverse((o) => { if (o.castShadow && (o as THREE.Mesh).isMesh && (o.userData.moves || MOVING.test(o.name) || o.parent?.name.startsWith('avatar-'))) l.push(o); }); }
+  private collect(): void { const l = this.movers!.list; l.length = 0; this.scene.traverse((o) => { if (o.castShadow && (o as THREE.Mesh).isMesh && (MOVING.test(o.name) || goes(o))) l.push(o); }); }
   private static shown(o: THREE.Object3D | null): boolean { for (; o; o = o.parent) if (!o.visible) return false; return true; }
   /** Just before three draws the shadow maps. */
   private before(draw: typeof this.renderer.shadowMap.render, lights: THREE.Light[], camera: THREE.Camera): void {
-    this.map.drawSolid(draw as unknown as Parameters<SunMap['drawSolid']>[0], camera); const m = this.movers; if (!this.keep || !m) return;
+    this.map.drawSolid(draw as unknown as Parameters<SunMap['drawSolid']>[0], camera); if (this.lent >= 0) { this.cascades[this.lent].light.shadow.needsUpdate = false; this.lamps.draw(draw as unknown as Parameters<LampShadows['draw']>[0], camera); } const m = this.movers; if (!this.keep || !m) return;
     if (this.cascades.some((c) => c.light.shadow.needsUpdate)) { // standing things alone, and in still air: leaves that were caught in a gust would jump with every new map
       const w = G.uEmWind.value, z = w.z; w.z = 0; flushShared(); for (const o of m.list) o.castShadow = false; try { draw(lights, this.scene, camera); } finally { for (const o of m.list) o.castShadow = true; w.z = z; flushShared(); }
     }

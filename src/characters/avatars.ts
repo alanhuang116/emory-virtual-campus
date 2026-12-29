@@ -6,6 +6,7 @@ import { rodOf, type Cover } from './brolly.ts';
 import { dressed, weather } from './clothes.ts';
 import { AnimSet, BONE_COUNT, Container, decodeMesh, kept, Transcoder, type FileSet, type MeshData, type Mips, type PeopleManifest, type PersonHead, type PersonInfo, type Outfit, type Tint } from './data.ts';
 import type { Ground, Sole } from './feet.ts';
+import { LAMP } from '../render/globals.ts';
 import { DrawList, fabric, makeMaterials, melt, MeshPool, PeopleMesh, PeopleTextures, setRod, setTint, type MeshSlot, type PeopleMaterials, type Style } from './people.ts';
 import { BAG_SLOT, FACE_OFFSET, pack, PoseTable, ROW_FLOATS } from './poses.ts';
 import { PlayerAnimator, type Held, type MoveState, type Place } from './playerAnimator.ts';
@@ -92,7 +93,7 @@ class Figure {
     this.pool = new MeshPool(renderer, m.vertices + (a ? a.vertices + 512 : 0), m.index.length + (a ? a.index.length + 1024 : 0), 1, m.face?.vertices ?? 0); this.slot = this.pool.add(m)!; this.far = a ? this.pool.add(a) : null;
     this.tex = new PeopleTextures(renderer, tc, { color: f.body.color.width, normal: f.body.normal.width, data: f.body.data.width, hair: f.body.hair?.width ?? 4, layers: f.bag ? 2 : 1, hairLayers: 1, anisotropy: lib.sharp }); [f.body, f.bag].forEach((p, i) => { if (p) { this.tex.color.set(i, p.color); this.tex.normal.set(i, p.normal); this.tex.data.set(i, p.data); } }); if (f.body.hair) this.tex.hair.set(0, f.body.hair);
     this.mats = makeMaterials(tc, this.tex, this.pool, pose, lib.style); lib.styled.add(this.mats); const near = (c: THREE.Camera): boolean => (c as THREE.OrthographicCamera).right < 20, b = (this.body = new PeopleMesh(this.pool, this.mats.opaque, this.mats.opaqueDepth, this.colour)); b.name = 'body'; b.castShadow = b.receiveShadow = true;
-    b.onBeforeRender = (_r, _s, c) => { before(c); b.use(this.colour); }; b.onBeforeShadow = (_r, _o, _c, s) => { const n = near(s); b.use(n || !this.near ? this.shadow : this.none); this.near = n; };   // the finer shadow map is drawn first, and it is all the visitor's own shadow needs
+    b.onBeforeRender = (_r, _s, c) => { before(c); b.use(this.colour); }; b.onBeforeShadow = (_r, _o, _c, s) => { if (LAMP.id) { b.use(this.shadow); return; } const n = near(s); b.use(n || !this.near ? this.shadow : this.none); this.near = n; };   // the finer shadow map is drawn first, and it is all the visitor's own shadow needs
     this.hair = f.body.hair ? new PeopleMesh(this.pool, this.mats.cards, this.mats.cardsDepth, this.cards) : null; if (this.hair) { this.hair.name = 'hair'; this.hair.castShadow = this.hair.receiveShadow = true; }
   }
   /** `lod`: 0 or 1; `gone`: 0 … 1. */
@@ -169,7 +170,7 @@ export class PlayerAvatar implements AvatarMoves {
   wear(outfit: Outfit): void { dress(this.row, 0, { tints: { ...this.worn.tints, ...(outfit.bag ? this.library.bags.backpack : undefined) } }, outfit); this.pose.send(0, 1); }
   /** Force a level of detail, 0 or 1 (test pages). */
   debugLod(l: number): void { this.forced = l; this.lists(); }
-  private forced = -1; /** 0 … 1 in 32 steps: how much of the figure is missing. */ private gone = 0; /** The visitor looks out of its eyes: only its shadow is drawn. */ eyes = false; /** A game has put the lens before its face on purpose, so that he sees his own hands: it stays whole. */ solid = false; /** It sits in a vehicle, where no snow falls on it. */ roofed = false; private under = false;
+  private forced = -1; /** 0 … 1 in 32 steps: how much of the figure is missing. */ private gone = 0; /** The visitor looks out of its eyes: only its shadow is drawn. */ eyes = false; /** A game has put the lens before its face on purpose, so that he sees his own hands: true or 1 keeps it whole there, false or 0 lets it dissolve as always, and between them it comes back bit by bit. */ solid: boolean | number = 0; /** It sits in a vehicle, where no snow falls on it. */ roofed = false; private under = false;
   private lists(): void { this.figure.lists(this.fine, this.forced >= 0 ? this.forced : this.library.rich ? 0 : 1, this.gone / 32); if (this.shown) this.carry(); }
   private show(f: FigureFiles): Figure { const g = new Figure(this.renderer, this.library, f, this.pose.texture, (c) => this.near(c)); this.body.add(g.body); this.fine = f.fine; this.animator.jaws = g.slot.jaw; return g; }
   /** Another way to draw people, or more power than before. */
@@ -186,7 +187,7 @@ export class PlayerAvatar implements AvatarMoves {
   /** A wall may push the camera right against the figure: it dissolves instead of filling the picture. Measured from the lens to the line from the head over the hips to the feet. */
   private near(c: THREE.Camera): void {
     const e = this.v.setFromMatrixPosition(c.matrixWorld).applyMatrix4(this.inv), P = this.animator.skeleton.P, A = this.library.anim, h = A.bone('Head') * 3, f = A.bone('L Foot') * 3, g = A.bone('R Foot') * 3, k = this.s1.y;
-    const gone = this.eyes ? 32 : this.solid ? 0 : e.lengthSq() * k * k > 16 ? 0 : Math.round(32 * melt(k * Math.min(far(e, P[0], P[1], P[2], P[h], P[h + 1] + 0.12, P[h + 2]), far(e, P[0], P[1], P[2], (P[f] + P[g]) / 2, (P[f + 1] + P[g + 1]) / 2, (P[f + 2] + P[g + 2]) / 2)))); if (gone !== this.gone) { this.gone = gone; this.lists(); }
+    const gone = this.eyes ? 32 : e.lengthSq() * k * k > 16 ? 0 : Math.round(32 * (1 - +this.solid) * melt(k * Math.min(far(e, P[0], P[1], P[2], P[h], P[h + 1] + 0.12, P[h + 2]), far(e, P[0], P[1], P[2], (P[f] + P[g]) / 2, (P[f + 1] + P[g + 1]) / 2, (P[f + 2] + P[g + 2]) / 2)))); if (gone !== this.gone) { this.gone = gone; this.lists(); }
   }
   get triangles(): number { return this.figure.triangles; }
   dispose(): void { this.closed = true; this.library.styled.delete(this); this.figure.dispose(); for (const x of this.toolBin.length ? this.toolBin : [this.tool]) x.dispose(); this.pose.dispose(); }

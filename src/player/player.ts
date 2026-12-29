@@ -90,7 +90,7 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   private acc = 0; private wish: Wish = { x: 0, z: -1, speed: 0, face: null, high: false }; private dir = 0; private want = 0; private to: number | null = null; private drawn = new THREE.Vector3(); private bodyY = 0; private body = new Glide(); private yaw0 = 0; private turned = 0; private state: AvatarState = { speed: 0, grounded: true, verticalSpeed: 0, mode: 'walk', turnRate: 0, grade: 0, wish: 0, stop: 0, later: (t) => this.motor.later(t), along: 0, across: 0, load: 0, loads: 0, left: 0, under: 0, climb: null }; /** On his own feet: between the walk's shot and the sprint's, by his speed. */ private onFoot: Shot = { ...SHOTS.walk }; /** Seconds he has been running. */ private ran = 0; private climbing = { t: 0, ledge: 0, ahead: 0 };
   private subj: Subject = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, rise: 0, course: 0, speed: 0, grounded: true, roll: 0 }; /** From where the camera still has to come after the body was put somewhere else. */ private off = new THREE.Vector3();
   private seat: Sitting | null = null; private held = false; private onLeave: (() => void) | null = null; private pushT = 0; private armed = false; private facing: Spot3 | null = null; private faced = 0; private gestures: { t: number; at: number; hold?: () => boolean; moment?: () => void; done: () => void; told: boolean }[] = [];
-  private aims = false; private drawnBack = 0; private dashing: { x: number; z: number; t: number } | null = null;
+  private aims = false; private beside = 0; private drawnBack = 0; private dashing: { x: number; z: number; t: number } | null = null;
   private thing: THREE.Object3D | null = null; private side: 'left' | 'right' = 'right'; private m = new THREE.Matrix4(); private v = new THREE.Vector3(); private telling = false; private edged = -1e9; private fresh = false; private left = false; private stepped = 0; private gx = 0; private gp = 0; private sway = 0; /** Seconds in his own eyes, and whether two fingers have asked for a closer look. */ private eyes = 0; private peers = false;
   /** He is on his way down from high above. */ private descent: Descent | null = null;
   private cover!: Shelter; /** Something goes on that takes both hands, a game with a disc: no umbrella. */ busy = false; /** It is folded and put away: that takes a moment after `busy` has been set, and before it is over nothing else belongs into his hands. */ get handsFree(): boolean { return (this.figure?.umbrella ?? 0) < 0.04; } /** Whoever has set `busy` waits for that, so he may fold it as people do. */ patient = false; /** The umbrella over his own eyes: how far it is tipped back, how high the eyes are to it; null: none to be seen. */ private brim: { back: number; y: number; t: number } | null = null;
@@ -140,13 +140,13 @@ export class PlayerSystem implements GameSystem, PlayerControl {
   carry(o: THREE.Object3D | null, side: 'left' | 'right' = 'right'): void { if (this.thing && this.thing !== o) { this.thing.removeFromParent(); this.thing.matrixAutoUpdate = true; } this.thing = o; this.side = side; if (o) { o.matrixAutoUpdate = false; this.ctx.scene.add(o); this.hang(0); } }
   get carried(): THREE.Object3D | null { return this.thing; }
   use(h: Handling | null): void { this.plan = h; this.avatar?.use?.(h); }
-  /** Stands and aims a throw: the feet stay, the body turns with the view, the lens comes over the shoulder. The movement keys are free for something else then. */
-  aim(on: boolean): void { if (on && !this.aims) { this.input.touchLock(false); this.autopilot = null; this.facing = null; } this.aims = on; }
+  /** Stands and aims a throw: the feet stay, the body turns with the view, the lens comes over the shoulder. The movement keys are free for something else then. `beside`: he stands so many radians to the right of the view, for what should be seen from the side. */
+  aim(on: boolean, beside = 0): void { if (on && !this.aims) { this.input.touchLock(false); this.autopilot = null; this.facing = null; } this.aims = on; this.beside = beside; }
   get aiming(): boolean { return this.aims; }
   /** What is held down rather than pressed. */
   get keys(): Input { return this.input; }
-  /** A few quick steps, to be at a place in so many seconds. The keys wait until then. */
-  dash(x: number, z: number, seconds: number): void { if (!this.mount && !this.seat) this.dashing = { x, z, t: seconds }; }
+  /** A few quick steps, to be at a place in so many seconds. The keys wait until then. `eyes`: he stays turned to this meanwhile, also when he goes backwards. */
+  dash(x: number, z: number, seconds: number, eyes: Spot3 | null = null): void { if (!this.mount && !this.seat) { this.dashing = { x, z, t: seconds }; if (eyes) { this.facing = eyes; this.faced = seconds + 0.2; } } }
   sit(s: Seat | 'lawn', heading?: number): void {
     if (this.mount) return; const p = this.motor.pos; this.input.touchLock(false); this.autopilot = null; this.motor.climb = null; this.motor.load = 0;
     if (s === 'lawn') { const turn = heading !== undefined && Math.abs(wrap(heading * DEG - this.motor.yaw)) > 0.14; this.seat = { x: p.x, y: p.y, z: p.z, heading: turn ? heading! : this.motor.yaw / DEG, lawn: true, phase: turn ? 1 : 2, t: 0, still: 0, fx: p.x, fz: p.z }; if (!turn) this.motor.vel.set(0, 0, 0); return; }
@@ -226,7 +226,7 @@ export class PlayerSystem implements GameSystem, PlayerControl {
       if (rig.first) speed *= 1 - 0.32 * smooth(1.2, 2.6, Math.abs(turn)); this.want = Math.min(speed, this.limit); if (this.limit < SPEED.run) fast = false; // nobody runs backwards as fast
     } else if (this.seat) this.approach(this.seat, dt); else if (this.autopilot) { const k = this.pilot; if (k.follow(this.autopilot, dt, inp.sprint)) { this.dir = k.dir; this.want = k.want; high = k.high; } else this.autopilot = null; }
     if (!this.want && this.to === null) { const t = this.facing ?? (this.held ? rig.attending?.() : null); if (t) this.to = Math.atan2(t.x - m.pos.x, -(t.z - m.pos.z)); }
-    if (this.aims && !this.facing) this.to = rig.yaw; if (rig.first && this.cameraEnabled && this.to === null && !this.autopilot) this.to = rig.yaw;
+    if (this.aims && !this.facing) this.to = rig.yaw + this.beside; if (rig.first && this.cameraEnabled && this.to === null && !this.autopilot) this.to = rig.yaw;
     const S = this.steer, own = rig.first && this.cameraEnabled, free = go > 0 && !own && this.to === null; if (!go && !this.want) S.rest(dt); else if (!free) S.follow(this.dir);
     w.x = Math.sin(this.dir); w.z = -Math.cos(this.dir); w.speed = this.want; w.face = this.to; w.high = high; w.quick = own; w.view = rig.yaw; w.sure = 1;
     this.acc += dt; while (this.acc >= TICK - 1e-9) { // a run that is kept up becomes a sprint; a corner or a hop does not take that from him, a pause does

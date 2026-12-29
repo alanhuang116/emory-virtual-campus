@@ -38,7 +38,7 @@ const host: UIHost = {
   fly: (x, z, h, y, look, roof) => (stands ? game!.fly(x, z, h, y, look, roof) : null), land: (w) => (stands ? game?.lander?.find(w) : undefined), get bounds() { return game?.campus.player.bounds; },
   sky: { setTime: (h) => game?.sky?.setTime(h), setSeason: (s) => game?.sky?.setSeason(s), setDay: (d) => game?.sky?.setDay(d), setWeather: (w, s, air) => game?.sky?.setWeather(w, s, air), get timeScale() { return game?.sky?.timeScale ?? 1; }, set timeScale(v) { if (game?.sky) game.sky.timeScale = v; } },
   quality: { get tier() { return game?.engine.tier ?? guessTier(device.speed?.name ?? ''); }, set: (t) => { asked.tier = t; if (steady) { given = t; void game!.engine.setTier(t); } } },
-  capture: () => need().engine.capture(), interactable: () => game?.interactable() ?? null, setPaused: (on) => { if (game) game.engine.paused = on; },
+  capture: () => need().engine.capture(), interactable: () => game?.interactable() ?? null, get taken() { return game?.taken ?? false; }, setPaused: (on) => { if (game) game.engine.paused = on; },
   controls: {
     get sensitivity() { return asked.sensitivity; }, set sensitivity(v) { asked.sensitivity = v; if (game) game.campus.input.sensitivity = v; },
     get invertY() { return asked.invertY; }, set invertY(v) { asked.invertY = v; if (game) game.campus.input.invertY = v; },

@@ -312,11 +312,11 @@ export class UISystem implements GameSystem, App {
     e.preventDefault(); e.stopImmediatePropagation(); /* twice within a moment would mean: run */ this.begin(); if (go && this.screen === 'play') document.body.dispatchEvent(new KeyboardEvent('keydown', { code: e.code, key: e.key, bubbles: true }));
   }
   /** Key E: the thing in reach; else what the sign or the card on the screen offers; else the words somebody has just said are read; else the place whose walls are in front. */
-  private use(): void { const it = this.it; if (it && !(it.kind === 'read' && it.placeId)) { it.use(); this.slow = 0; return; } if (!it && !this.hud?.prompted && !this.hud?.arriving && this.pass()) return; if (this.blind) return; /* the page of the house at hand would give the answer away */ const id = it?.placeId ?? this.hud?.arriving?.id ?? this.front?.id; if (id) this.openPlace(id); }
+  private use(): void { const it = this.it; if (it && !(it.kind === 'read' && it.placeId)) { it.use(); this.slow = 0; return; } if (!it && !this.hud?.prompted && !this.hud?.arriving && this.pass()) return; if (this.blind || this.host.taken) return; /* the page of the house at hand would give the answer away */ const id = it?.placeId ?? this.hud?.arriving?.id ?? this.front?.id; if (id) this.openPlace(id); }
 
   // ---- places, guidance, walks ------------------------------------------------------------------------------------
   place(id: string): Place | null { return this.byId.get(id) ?? null; }
-  guideTo(to: Spot, walk = false): void { this.leaveWalk(); if (!this.lead(to)) return; this.enter(); if (walk && this.host.autopilot) { this.guide.led = true; this.host.autopilot(this.guide.points); } }
+  guideTo(to: Spot, walk = false): void { if (!this.skip(to)) this.leaveWalk(); if (!this.lead(to)) return; this.enter(); if (walk && this.host.autopilot) { this.guide.led = true; this.host.autopilot(this.guide.points); } }
   goal(to: Spot, from: { x: number; z: number } | undefined = this.ctx?.player.position): Target {
     const { graph, atlas } = this, place = this.place(to.id), b = to.building, d = from && graph && this.doors.nearest(to.id, from.x, from.z, (x0, z0, x1, z1) => graph.route(x0, z0, x1, z1, this.settings.stepFree), place && atlas ? (q) => atlas.distance(place, q.x, -q.z) < 6 : undefined);
     return d ? { id: to.id, name: to.name, ...front(d), cx: d.x, cz: d.z, door: true } : { id: to.id, name: to.name, x: to.x, z: -to.y, cx: b ? b.cx : to.x, cz: b ? -b.cy : -to.y };
@@ -324,7 +324,9 @@ export class UISystem implements GameSystem, App {
   private lead(to: Spot): boolean { const g = this.goal(to); if (this.guide.start(g, this.settings.stepFree) || (this.settings.stepFree && this.guide.start(g, false))) return true; this.toast(t('map.noroute')); return false; }
   /** Key G: off the bicycle first, then the route. */
   private stop(route = false): void { if (!route && this.host.play?.quit()) return; if (this.guide.active || this.walk) this.sound('close'); this.leaveWalk(); this.guide.stop(); }
-  goTo(to: Spot): void { if (this.guide.target?.id === to.id) this.guide.stop(); this.travel((this.atlas && before(this, to)) ?? to); }
+  /** Whoever goes to a stop of his walk by himself, or lets himself be set down there, stays on the walk: what lies before that stop is left out. */
+  private skip(to: Spot): boolean { const k = this.walk, i = k ? k.w.stops.findIndex((s, n) => n >= k.at && s.placeId === to.id) : -1; if (!k || i < 0) return false; k.at = i; return true; }
+  goTo(to: Spot): void { const on = this.skip(to); if (on || this.guide.target?.id === to.id) this.guide.stop(); this.travel((this.atlas && before(this, to)) ?? to); if (on) this.atStop(); }
   travel(to: Arrival): void {
     if (this.dive) this.landed(true); const d = this.above(to); if (!d) { this.host.teleport(to.x, -to.y, to.heading, to.up); this.enter(); return; }
     this.dive = d; this.aloft = true; this.el.classList.add('flying'); this.el.append(d.el); this.sound('dive'); this.buzz(14, 0.2, 0.3, 60); this.enter(); d.start();
@@ -394,7 +396,7 @@ export class UISystem implements GameSystem, App {
   update(dt: number): void {
     const { ctx, hud } = this; if (!ctx || !hud || this.screen === 'book') return; const now = performance.now() / 1000, real = Math.min(0.1, now - this.last); this.last = now; this.sky?.update(real); if (!this.started) return; if (this.dive) this.down(this.dive); this.ring?.update(dt, this.dive?.metres ?? null); if (this.screen !== 'photo') this.guide.update(dt); this.trail?.update(dt, this.screen !== 'photo', hud.sign.stands); if (this.screen !== 'play') return;
     this.slow -= real; if (this.slow <= 0) { this.slow = 0.1; this.it = this.host.interactable(); if (this.thumbs && !FORCED && this.host.controls.device === 'pad') this.hands(false); } this.slower -= real; if (this.slower <= 0) { this.slower = 0.25; this.watch(); }
-    hud.update(real, now, this.it, this.front, this.pictures || document.pointerLockElement !== null, this.card.open ? this.card.place : null); this.above2(real, hud); this.paints(real, hud); this.pinning();
+    hud.update(real, now, this.it, this.host.taken ? null : this.front, this.pictures || document.pointerLockElement !== null, this.card.open ? this.card.place : null); this.above2(real, hud); this.paints(real, hud); this.pinning();
   }
   /** While he is busy with a drone: the walker's instruments give way to what its lens shows. */
   private above2(dt: number, hud: Hud): void {

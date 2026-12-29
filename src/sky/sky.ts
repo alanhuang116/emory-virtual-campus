@@ -7,7 +7,7 @@ import { daylight } from '../render/post.ts';
 import { Atmosphere } from './atmosphere.ts';
 import { Clouds, type CloudParams, type CloudQuality } from './clouds.ts';
 import { createDome, DomeNumbers } from './dome.ts';
-import { julianDate, moonPosition, skyVector, sunPosition } from './ephemeris.ts';
+import { brightNight, julianDate, moonPosition, moonPower, skyVector, sunPosition } from './ephemeris.ts';
 import { Reflections } from './light.ts';
 import { Lightning } from './lightning.ts';
 import { CloudNoise } from './noise.ts';
@@ -105,11 +105,14 @@ export class SkySystem implements GameSystem {
   // ---- Public controls ----------------------------------------------------------------------------------------------
   /** Eastern clock time, 0–24. */
   setTime(hour: number): void { this.ctx.env.hour = ((hour % 24) + 24) % 24; this.jump = true; }
-  setDay(dayOfYear: number): void {
+  /** `on`: midnight has passed. */
+  setDay(dayOfYear: number, on = false): void {
     const e = this.ctx.env, before = e.season; e.dayOfYear = ((Math.round(dayOfYear) - 1 + 365) % 365) + 1; const w: [number, number, number, number] = [0, 0, 0, 0]; seasonWeights(e.dayOfYear, w); G.uEmSeason.value.set(...w);
-    e.season = (['spring', 'summer', 'autumn', 'winter'] as const)[w.indexOf(Math.max(...w))]; this.jump = true; if (before !== e.season) this.ctx.events.emit('env:changed', { weather: e.weather, season: e.season });
+    e.season = (['spring', 'summer', 'autumn', 'winter'] as const)[w.indexOf(Math.max(...w))]; this.jump = true; if (!on) this.lunar = Object.values(SEASON_DAY).includes(e.dayOfYear) ? brightNight(this.year, e.dayOfYear) : 0; if (before !== e.season) this.ctx.events.emit('env:changed', { weather: e.weather, season: e.season });
   }
   setSeason(s: Season): void { this.setDay(SEASON_DAY[s]); }
+  /** A season stands for any of its days, and its moon for that of the night near by on which it shines brightest: so many days later. A real date has its own moon. */
+  private lunar = 0;
   /** `air`: what is known of the real weather, instead of what is usual in this kind of it. */
   setWeather(id: WeatherId, transitionSeconds = 12, air?: Air): void {
     copyWeather(this.from, this.now); copyWeather(this.to, WEATHER[id]); if (air) { const to = this.to as unknown as Record<string, number>, own = air as Record<string, number | undefined>; for (const k in to) if (own[k] !== undefined) to[k] = own[k]!; }
@@ -137,7 +140,7 @@ export class SkySystem implements GameSystem {
   update(dt: number): void {
     const e = this.ctx.env; if (this.stands) return; if (this.jump && !this.warm) { this.snap(); return; }
     if ((this.seen += dt) > 4 && !this.fine && FINE[this.ctx.quality.tier]) void this.refine();
-    if (this.timeScale > 0) { e.hour += (dt * this.timeScale) / 3600; if (e.hour >= 24) { e.hour -= 24; this.setDay(e.dayOfYear + 1); this.jump = false; } }
+    if (this.timeScale > 0) { e.hour += (dt * this.timeScale) / 3600; if (e.hour >= 24) { e.hour -= 24; this.setDay(e.dayOfYear + 1, true); this.jump = false; } }
     if (this.blend < 1) { this.blend = Math.min(1, this.blend + dt / this.blendTime); const t = smooth(this.blend, 0, 1), { from, to, now } = this.kinds; mixWeather(this.now, this.from, this.to, t); for (let i = 0; i < now.length; i++) now[i] = from[i] + (to[i] - from[i]) * t; mixWeather(this.soon, this.from, this.to, smooth(this.blend + this.clouds.lead / this.blendTime, 0, 1)); }
     // As long as nothing changes fast, sun and light are worked out in every fourth frame.
     const rush = this.jump || this.blend < 1, full = rush || this.timeScale > 20 || this.now.strokes > 0 || this.storm.strength > 0 || (++this.turnOver & 3) === 0; this.wait += dt;
@@ -163,7 +166,7 @@ export class SkySystem implements GameSystem {
   /** Haze of the season. */ private season = 0.1;
   /** Sun, moon and everything that follows from where they stand. Returns true when the light changed. */
   private astronomy(force: boolean): boolean {
-    const e = this.ctx.env, jd = this.jd = julianDate(this.year, e.dayOfYear, e.hour), h = this.held, s = h?.sun ?? sunPosition(jd), m = h?.moon ?? moonPosition(jd); skyVector(s, this.sun); skyVector(m, this.moon);
+    const e = this.ctx.env, jd = this.jd = julianDate(this.year, e.dayOfYear, e.hour), h = this.held, s = h?.sun ?? sunPosition(jd), m = h?.moon ?? moonPosition(jd + this.lunar); skyVector(s, this.sun); skyVector(m, this.moon);
     this.sunAlt = s.alt; this.moonAlt = m.alt; this.moonPhase = m.phase; const deg = s.alt / DEG; this.gain = duskGain(deg); this.season = h?.haze ?? seasonHaze(e.dayOfYear); this.aod = this.season + this.now.haze;
     const albedo = 0.16 + 0.5 * this.snowCover; let moved = this.atmosphere.update(s.alt, this.aod, albedo, this.gain, force);
     if (force || Math.abs(s.alt - this.lightKey) > 0.0006 || Math.abs(this.aod - this.hazeKey) > 0.004) {
@@ -198,7 +201,7 @@ export class SkySystem implements GameSystem {
     const slow = this.ask <= 0; const old = w[F]; for (let i = 0; i < w.length; i++) { if (!w[i]) { deck[i] = 0; continue; } if (slow || k >= 1 || !deck[i]) { const d = this.clouds.deck(WEATHER[KINDS[i]], this.ctx.camera.position); deck[i] += (d - deck[i]) * (k >= 1 || !deck[i] ? 1 : 0.3); } w[i] = i === F ? fog : (w[i] * (1 - fog)) / Math.max(1e-6, 1 - old); }
   }
   /** Brightness of the moon's light on a surface that faces it. */
-  private moonlight(): number { const p = this.moonPhase, up = smooth(this.moonAlt / DEG, 0.5, 8) * smooth(-this.sunAlt / DEG, 6.5, 10); return Math.pow(10, -0.4 * 0.65 * (0.026 * p + 4e-9 * p ** 4)) * 0.034 * up; }
+  private moonlight(): number { return moonPower(this.moonPhase) * 0.09 * smooth(this.moonAlt / DEG, 0.5, 8) * smooth(-this.sunAlt / DEG, 6.5, 10); }
   /** Write every light-related uniform. k = how far to move toward the light that the table names. */
   private shade(k: number): void {
     const e = this.ctx.env, u = this.u, n = this.now, pr = this.light, deg = this.sunAlt / DEG; this.look(k);
@@ -207,7 +210,7 @@ export class SkySystem implements GameSystem {
     // Which body casts the shadows. The change-over happens at −6.5° where both contribute nothing.
     const moonUp = smooth(this.moonAlt / DEG, 0.5, 8) * smooth(-deg, 6.5, 10); this.usingMoon = deg < -6.5 && this.moonAlt > 0.004;
     const dir = this.usingMoon ? this.moon : this.sun; const L = G.uEmSunColor.value;
-    if (this.usingMoon) { const f = this.moonlight(); L.setRGB(0.86 * f, 0.97 * f, 1.12 * f); } else L.copy(this.groundSun);
+    if (this.usingMoon) { const f = this.moonlight(); L.setRGB(0.88 * f, 0.955 * f, 1.14 * f); } else L.copy(this.groundSun);
     const closed = this.closed = smooth(n.stratus, 0.25, 0.75) * smooth(n.cover, 0.75, 0.98), deck = 1 - closed * (1 - 0.06 * Math.exp((-n.density * n.thickness) / 22)); u.uDeck.value.set(pr.under.x * (1 - 0.10 * n.gloom), pr.under.y, pr.under.z * (1 + 0.10 * n.gloom), 0).multiplyScalar(0.24); u.uDeck.value.w = closed; L.multiplyScalar(deck);   // closed decks scatter the beam before it reaches the ground
     this.tmp.copy(dir); if (this.tmp.y < 0.01) { this.tmp.y = 0.01; this.tmp.normalize(); } G.uEmSunDir.value.copy(this.tmp); e.lightDir.copy(this.tmp);
     // Fog turns the beam into diffuse light, most of which still arrives.
@@ -227,8 +230,8 @@ export class SkySystem implements GameSystem {
     const mg = this.usingMoon ? lum(L) : 0; (u.uNightZenith.value as THREE.Color).setRGB(0.0006 + mg * 0.018, 0.0009 + mg * 0.027, 0.0017 + mg * 0.05).multiplyScalar(e.night); (u.uNightHorizon.value as THREE.Color).setRGB(0.012, 0.0092, 0.0068).multiplyScalar(e.night); u.uGlow.value.set(-0.883, 0.469, 1);   // Downtown and Midtown Atlanta, west-south-west of campus
     u.uMoon.value.set(this.moon.x, this.moon.y, this.moon.z, this.moonAlt > -0.006 ? 1 : 0); (u.uMoonGlow.value as THREE.Color).copy(L).multiplyScalar(this.usingMoon ? 1 : 0);
 
-    // Stray light from windows and lamps beyond the pools baked into the lamp map: too faint to see in the sky, enough to find the path.
-    if (e.night > 0.01) { const a = e.night * (0.074 + 0.022 * closed), sh = G.uEmSH.value; sh[0].x += 0.5642 * a * 1.05; sh[0].y += 0.5642 * a * 0.97; sh[0].z += 0.5642 * a * 0.9; sh[1].x += 0.4886 * a * 1.05; sh[1].y += 0.4886 * a * 0.97; sh[1].z += 0.4886 * a * 0.9; }
+    // The glow of the city beyond the light of the lamps: too faint to see in the sky, enough to find the path. Under a clear sky it is blue, so that what a lamp lights looks warm; a closed deck throws the light of the streets back.
+    if (e.night > 0.01) { const a = e.night * (0.038 + 0.030 * closed), r = a * (0.80 + 0.26 * closed), g = a * (0.90 + 0.05 * closed), b = a * (1.12 - 0.26 * closed), sh = G.uEmSH.value; sh[0].x += 0.5642 * r; sh[0].y += 0.5642 * g; sh[0].z += 0.5642 * b; sh[1].x += 0.4886 * r; sh[1].y += 0.4886 * g; sh[1].z += 0.4886 * b; }
     this.haze(k); this.expose(k);
     this.mirror.ground.setRGB((L.r * above + this.diffuse.x) * ga * 0.31, (L.g * above + this.diffuse.y) * ga * 0.31, (L.b * above + this.diffuse.z) * ga * 0.27);
     this.clouds.shadowOffset(G.uEmCloudXf.value); G.uEmCloudXf.value.w = n.cover > 0.004 ? 1 - closed : 0; this.numbers.pack();
@@ -245,7 +248,7 @@ export class SkySystem implements GameSystem {
     const near = 0.75 * (1 - G.uEmNight.value), lit = 1 - 0.55 * n.cover * (1 - this.closed), a = 0.185 + 0.055 * this.closed, b = 0.045 * lit;
     C.lerp(this.col.setRGB(un.x * a + L.r * b, un.y * a + L.g * b, un.z * a + L.b * b), near); S.lerp(this.col.copy(L).multiplyScalar(lit), near);
     const base = this.aod / (1000 * 1.6), f = n.fog, w = f / (f + base + 1e-9);
-    const lamp = G.uEmNight.value * (0.0035 + 0.0085 * clamp(f / 0.012)) * w; // street lamps light the fog at night
+    const lamp = G.uEmNight.value * (0.0025 + 0.0035 * clamp(f / 0.012)) * w; // the lamps of the town light the fog at night; those near by have their own light in it (post.ts, HALO_FRAG)
     C.setRGB(C.r + (fogGlow(un.x, lamp) - C.r) * w, C.g + (fogGlow(un.y, lamp * 0.78) - C.g) * w, C.b + (fogGlow(un.z, lamp * 0.5) - C.b) * w); S.multiplyScalar(1 - w).add(this.col.copy(L).multiplyScalar(0.5 * w));
     G.uEmFogColor.value.lerp(C, k); G.uEmFogSun.value.lerp(S, k); const fall = (base / 1600 + f * n.fogFall) / (base + f); G.uEmFog.value.set(base + f, fall, this.fogBase, 1);
     (this.u.uFogC.value as THREE.Color).copy(G.uEmFogColor.value); (this.u.uFogS.value as THREE.Color).copy(G.uEmFogSun.value);
@@ -261,9 +264,9 @@ export class SkySystem implements GameSystem {
     // Evening light is given a little less than the meter asks for, which keeps its colours.
     const day = 1 + 0.75 * (1 - e.night) * (1 - beam / (beam + dome + 1e-6)), want = 2.42 * day * Math.pow(key, -0.88) * mood * (1 - 0.2 * Math.exp(-(((this.sunAlt / DEG - 1) / 4.5) ** 2)));
     const e1 = want < 9 ? Math.max(want, 0.45) : Math.min(9 * Math.sqrt(want / 9), 30);   // what is darker than dusk may stay darker
-    this.exposureNow += (e1 - this.exposureNow) * (k >= 1 ? 1 : k * 0.35); e.exposure = daylight.exposure = this.exposureNow; daylight.key = (0.13 - 0.066 * e.night) * mood * day; daylight.flash = this.storm.strength; daylight.reach = 4 + 0.7 * e.night; daylight.follow = 0.8 - 0.2 * e.night; daylight.night = e.night; daylight.skyKey = 0.70 - 0.55 * e.night - 0.22 * Math.exp(-(((this.sunAlt / DEG - 2) / 5) ** 2));
+    this.exposureNow += (e1 - this.exposureNow) * (k >= 1 ? 1 : k * 0.35); e.exposure = daylight.exposure = this.exposureNow; daylight.key = (0.13 - 0.066 * e.night) * mood * day; daylight.flash = this.storm.strength; daylight.reach = 4 + 2.4 * e.night; daylight.follow = 0.8 - 0.22 * e.night; daylight.night = e.night; daylight.skyKey = 0.70 - 0.55 * e.night - 0.22 * Math.exp(-(((this.sunAlt / DEG - 2) / 5) ** 2));
     // White balance: a camera takes out most of the colour of midday light, but leaves evening light warm. In sunshine it balances for the sunlit side, so that white marble is white and the shade a little blue.
-    const c = G.uEmSunColor.value, u = this.diffuse, w = through * Math.max(sy, 0.45), low = 0.38 + 0.50 * smooth(this.sunAlt / DEG, 4, 30), sk = 0.8 - 0.6 * smooth(this.sunAlt / DEG, 8, 30) * (1 - this.closed), p = low + (0.82 - 0.3 * this.now.gloom - low) * Math.max(this.closed, smooth(this.now.fog, 0.003, 0.014)), lamp = G.uEmLampColor.value, a = e.night * 0.3 + 1e-4, g = c.g * w + u.y * sk + lamp.g * a, r = (c.r * w + u.x * sk + lamp.r * a) / g, b = (c.b * w + u.z * sk + lamp.b * a) / g; daylight.saturation = (1 - (0.14 + 0.08 * this.closed) * e.night) * (1 - 0.1 * Math.exp(-(((this.sunAlt / DEG - 5) / 6) ** 2)));
+    const c = G.uEmSunColor.value, u = this.diffuse, w = through * Math.max(sy, 0.45), low = 0.38 + 0.50 * smooth(this.sunAlt / DEG, 4, 30), sk = 0.8 - 0.6 * smooth(this.sunAlt / DEG, 8, 30) * (1 - this.closed), p = (low + (0.82 - 0.3 * this.now.gloom - low) * Math.max(this.closed, smooth(this.now.fog, 0.003, 0.014))) * (1 - 0.6 * e.night) /* eyes leave lamps their gold and the moon its silver */, lamp = G.uEmLampColor.value, a = e.night * 0.3 + 1e-4, g = c.g * w + u.y * sk + lamp.g * a, r = (c.r * w + u.x * sk + lamp.r * a) / g, b = (c.b * w + u.z * sk + lamp.b * a) / g; daylight.saturation = (1 - (0.14 + 0.08 * this.closed) * e.night) * (1 - 0.1 * Math.exp(-(((this.sunAlt / DEG - 5) / 6) ** 2)));
     daylight.sunDir.copy(this.sun); const open = this.usingMoon || this.sun.y < -0.01 ? 0 : (1 - this.closed) * (0.4 + 0.6 * this.through); daylight.shafts = open; daylight.shaftColor.copy(c).multiplyScalar(0.03 + 0.10 * clamp(this.aod - 0.06) + 0.10 * clamp(this.now.fog * 60));
     const R = r ** -p, B = b ** -p, n = 1 / (0.2126 * R + 0.7152 + 0.0722 * B); this.col.setRGB(R * n, n, B * n); daylight.balance.lerp(this.col, k >= 1 ? 1 : k * 0.35);
     const d = u.y + 1e-4, R2 = 1 / Math.sqrt((u.x + 1e-4) / d), B2 = 1 / Math.sqrt((u.z + 1e-4) / d), // half of the blue stays: marble in the shade of Carlos Hall and the museum has blue/red 1.05 to 1.2 in photographs

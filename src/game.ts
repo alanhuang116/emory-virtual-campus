@@ -104,7 +104,7 @@ export class Game {
     try {
       const activities = await this.activities(), { createPlay } = await part(() => import('./play/play.ts')), play = await createPlay({
         ctx: this.engine.ctx, interact, player: player as unknown as Partial<PlayerControl>, crowd: this.crowd as unknown as PlayDeps['crowd'], props: systems.props as unknown as Partial<PropSpots>,
-        guide: ui.guide, atlas: ui.atlas, places: ui.content.places, lang: getLang, activities, calm: () => ui.reduced,
+        guide: ui.guide, atlas: ui.atlas, carto: ui.carto, places: ui.content.places, lang: getLang, activities, calm: () => ui.reduced,
         route: (x0, z0, x1, z1) => ui.graph?.route(x0, z0, x1, z1, ui.settings.stepFree) ?? null,
       });
       this.played = play; interact.onTalk = (id) => play.talkTo(id); this.engine.add(play); this.engine.onFrame(() => this.audio?.talking(!!play.talk())); return play;
@@ -170,6 +170,7 @@ export class Game {
   /** The visitor's figure wears what suits the weather: a warm coat in winter and in snow, a rain jacket in the rain. */
   private clothe(): void { const l = this.library, a = this.campus.player.figure as (AvatarLike & { info?: { id: string }; redress?(info: unknown): Promise<void> }) | null; if (l?.today && a?.redress && a.info?.id === this.avatar /* not a figure that somebody else has given him */) void a.redress(l.today(this.avatar, this.engine.ctx.env)); }
   interactable(): Interactable | null { return this.campus.interact.interactable(); }
+  get taken(): boolean { return this.campus.interact.taken; }
   private talk(id: number): void { this.crowd?.startTalk(id); }
   say: ((who: Text | string, line: Text | string) => void) | null = null;
   autopilot(path: Float32Array | null): void { if (!path) { this.campus.player.autopilot = null; return; } const l: THREE.Vector3[] = []; for (let i = 0; i + 1 < path.length; i += 2) l.push(new THREE.Vector3(path[i], 0, path[i + 1])); this.campus.player.autopilot = l; }

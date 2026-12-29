@@ -7,7 +7,7 @@ import type { Gender, MeshData } from './data.ts';
  * All bodies of one gender have the same hands, which Rocketbox made with all five fingers; the numbers here are theirs, in millimetres from the middle knuckle of the left hand (the right one is its mirror image).
  */
 type P = readonly [number, number, number];
-const HANDS: Record<Gender, { knuckle: P; wrist: P; fingers: readonly (readonly [P, P, P])[]; /** Corners between the fingers whose share is not what the distances say: place, sevenths of the ring finger and of the little one. */ web: readonly (readonly number[])[] }> = {
+export const HANDS: Record<Gender, { knuckle: P; wrist: P; fingers: readonly (readonly [P, P, P])[]; /** Corners between the fingers whose share is not what the distances say: place, sevenths of the ring finger and of the little one. */ web: readonly (readonly number[])[] }> = {
   m: { knuckle: [646.4, 976.5, 111.2], wrist: [-58.8, 69, -30.3], fingers: [[[0, 0, 0], [13.7, -34.1, 9.8], [20.4, -60.8, 17.2]], [[0.6, -1.9, -22.6], [10.1, -32.9, -13.5], [14.7, -56, -6.9]], [[-6.9, -3.9, -42.8], [-3.6, -31.9, -35.8], [-2.5, -46.7, -32]]],
     web: [[-20, -9, -9, 2, 0], [-19, -8, -28, 7, 0], [-16, -8, -31, 7, 0], [-14, -13, -10, 5, 0], [-11, -10, -31, 3, 4], [-9, -14, -26, 7, 0], [-4, -14, -30, 6, 1], [-2, -8, -32, 4, 3], [-1, 2, -35, 3, 4], [3, -16, -7, 7, 0], [3, -10, -7, 2, 0], [3, -2, -8, 5, 0]] },
   f: { knuckle: [577.1, 994, 66.1], wrist: [-52.7, 69.1, -35.5], fingers: [[[0, 0, 0], [17.5, -37.5, 10.8], [25.7, -63.7, 18.1]], [[0.9, -4.2, -22.4], [15.8, -38.5, -12], [20.3, -58.9, -6]], [[-4.8, -6.9, -41.9], [0.3, -35.6, -35.1], [1.6, -51, -31]]],

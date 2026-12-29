@@ -42,7 +42,7 @@ const PIECE = 260;
 export class Cartographer {
   private areas: { kind: string; path: Path2D; box: Box }[] = []; private lines = new Map<string, { kind: string; w: number; path: Path2D; box: Box }>(); private tunnels = new Path2D(); private bridges: { w: number; path: Path2D; box: Box }[] = [];
   private houses: Drawn[] = []; private soft: Picture | null = null; private fine: Picture | null = null; private visit = 0; private rest = 0; private cells = new Map<number, number[]>(); private crown: Record<string, HTMLCanvasElement[]> = {}; private ends: HTMLCanvasElement[] | null = null;
-  private far: HTMLCanvasElement | null = null; private farSeason: Season | null = null; private farJob = 0;
+  private far: HTMLCanvasElement | null = null; private farSeason: Season | null = null; private farJob = 0; /** The cover that is being made just now. */ private making: { season: Season; done: Promise<void> } | null = null; /** `fine` is the picture for small devices. */ private halved = false; /** Nobody waits for the cover yet. */ private gentle = false;
 
   /** `lean`: a small device, on which everything takes less room. */
   constructor(private atlas: Atlas, private files: Shades | null = null, private lean: () => boolean = () => false) {
@@ -61,13 +61,18 @@ export class Cartographer {
   }
   /** For the round map. */
   async shade(): Promise<void> { if (this.files && !this.soft) this.soft = await picture(this.files.small); }
-  /** The big map has opened: now come its finer shading and the tree cover as seen from far away. `drawn` after each of them. */
-  async open(season: Season, drawn: () => void): Promise<void> {
-    clearTimeout(this.rest); const me = ++this.visit; if (this.files && !this.fine) { const f = await picture(this.lean() ? this.files.half : this.files.full); if (me !== this.visit) { drop(f); return; } this.fine = f; drawn(); } await this.prepareFar(season); if (me === this.visit) drawn();
+  /**
+   * The big map has opened: now come its finer shading and the tree cover as seen from far away. `drawn` after each of them. `sparing`: the shading for small devices will do, which takes a quarter of the memory and needs nothing of the third of a second for which a
+   * telephone stands still while it makes the large one smaller. The one takes the place of the other.
+   */
+  async open(season: Season, drawn: () => void, sparing = this.lean()): Promise<void> {
+    clearTimeout(this.rest); const me = ++this.visit; this.gentle = false; if (this.files && (!this.fine || this.halved !== sparing)) { const f = await picture(sparing ? this.files.half : this.files.full); if (me !== this.visit) { drop(f); return; } if (f || !this.fine) { drop(this.fine); this.fine = f; this.halved = sparing; } drawn(); } await this.prepareFar(season); if (me === this.visit) drawn();
   }
+  /** All that beforehand, while he still walks about: sparingly, and the cover of the trees so slowly that the campus goes on as smoothly as before. */
+  ahead(season: Season): void { void this.open(season, () => undefined, true); this.gentle = true; }
   /** It has closed. Whoever opens it again soon finds everything as it was. */
   close(): void { clearTimeout(this.rest); this.visit++; this.rest = window.setTimeout(() => { this.fine = drop(this.fine); this.forget(); }, REST * 1000); }
-  private forget(): void { this.farJob++; if (this.far) this.far.width = this.far.height = 0; this.far = null; this.farSeason = null; }
+  private forget(): void { this.farJob++; this.making = null; if (this.far) this.far.width = this.far.height = 0; this.far = null; this.farSeason = null; }
 
   private index(): void {
     const t = this.atlas.trees; if (!t || this.cells.size) return;
@@ -102,9 +107,9 @@ export class Cartographer {
   }
   /** The whole tree cover, built in idle slices; used when zoomed out. Resolves when done. */
   prepareFar(season: Season): Promise<void> {
-    if (this.farSeason === season || !this.atlas.trees) return Promise.resolve(); const job = ++this.farJob, k = this.lean() ? 0.42 : 0.62, B = [-1000, -900, 1300, 1450], c = document.createElement('canvas'); c.width = Math.round((B[2] - B[0]) * k); c.height = Math.round((B[3] - B[1]) * k);
+    if (this.farSeason === season || !this.atlas.trees) return Promise.resolve(); if (this.making?.season === season) return this.making.done; /* it goes on, whoever has asked for it */ const job = ++this.farJob, k = this.lean() ? 0.42 : 0.62, B = [-1000, -900, 1300, 1450], c = document.createElement('canvas'); c.width = Math.round((B[2] - B[0]) * k); c.height = Math.round((B[3] - B[1]) * k);
     const g = c.getContext('2d')!; g.setTransform(k, 0, 0, k, -B[0] * k, B[3] * k); let at = 0;
-    return new Promise((ok) => { const step = () => { if (job !== this.farJob) return ok(); at = this.trees(g, B[0], B[1], B[2], B[3], season, 1.6, at, 5); if (at < 0) { if (this.far) this.far.width = this.far.height = 0; this.far = c; this.farSeason = season; ok(); } else setTimeout(step, 12); }; step(); });
+    const done = new Promise<void>((ok) => { const step = () => { if (job !== this.farJob) return ok(); at = this.trees(g, B[0], B[1], B[2], B[3], season, 1.6, at, this.gentle ? 4 : 5); if (at < 0) { if (this.far) this.far.width = this.far.height = 0; this.far = c; this.farSeason = season; this.making = null; ok(); } else setTimeout(step, this.gentle ? 24 : 12); }; setTimeout(step, 0); }); this.making = { season, done }; return done;
   }
 
   /**

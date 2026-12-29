@@ -262,7 +262,7 @@ void main() {
 		{ vec2 d = abs( vMv.xy - 0.5 ); float r = max( d.x, d.y ); if ( r < 0.49 && vMv.z < 1.0 ) lit *= mix( textureLod( uEmMovers, vMv, 0.0 ), 1.0, RAMP( 0.40, 0.49, r ) ); }
 	#endif
 	float v = emVis( vis, N ); vec3 light = ( vSky.rgb * min( v, 0.575 + 0.575 * N.y ) + vBou.rgb * ( 1.0 - v ) ) * dark + uEmSunColor * ( max( dot( N, uEmSunDir ), 0.0 ) * lit * vGw.w * clamp( shade, 0.2, 1.7 ) * 0.31831 );
-	if ( uEmNight > 0.01 ) { float l = textureLod( uEmLampTex, ( vGw.xz - uEmLampBox.xy ) * uEmLampBox.zw, 0.0 ).r; light += uEmLampColor * ( l * l * uEmNight * 0.31831 * dark ); }
+	if ( uEmNight > 0.01 ) { vec4 g = emLampMap( vGw.xz ); light += emLampHue( g.w ) * ( max( dot( g.xyz, N ), 0.0 ) * 0.31831 * dark ); }
 	mirror = max( mirror, max( vPat.z * pond, min( vPat.z, 0.25 ) * 0.14 * dark ) ); // even dry grass and stone throw back a little of the sky at a flat angle
 	gl_FragColor = vec4( ( c * light * ( 1.0 - mirror ) + vMir.rgb * mirror ) * ( 1.0 - vN.w ) + vec3( vSky.a, vBou.a, vMir.a ), 1.0 );
 	#include <tonemapping_fragment>

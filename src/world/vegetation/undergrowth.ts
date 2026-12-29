@@ -76,7 +76,7 @@ void main() {
 	// ---- light
 	vec3 V = normalize( uEye.xyz - P ), L = uEmSunDir; bool under = dot( N, V ) < 0.0; if ( under ) N = - N; vec4 vis = emVisCoeffs( base + up * 0.35 ); float white = min( snow * smoothstep( 0.2, 0.8, emOpen( vis ) ) * ( fern ? 0.25 + 0.75 * v : 0.15 + 0.85 * ( 1.0 - inside ) ) * ( wall ? stem ? 0.15 : 0.40 : 0.95 ), 0.9 );
 	 float sun = turfSun( P + L * 0.04 ) * emCloudShadow( base ) * mix( 1.0, exp( - inside * 1.5 / ( 0.35 + max( dot( L, up ), 0.0 ) ) ), 0.92 ), open = mix( 1.0, 0.16, pow( inside, 0.8 ) ), nl = dot( N, L ); alb = mix( alb * ( 1.0 - 0.14 * wet ), vec3( 0.80, 0.83, 0.88 ), white );
-	vec3 E = uEmSunColor * sun, sky = emAmbientIrradiance( base + up * 0.2, normalize( N + ( wall ? up * 0.4 + vec3( 0.0, 0.3, 0.0 ) : vec3( 0.0, 0.7, 0.0 ) ) ), vis ) * open + emLampIrradiance( P ) * ( 0.3 + 0.7 * open ), H = HALFWAY( L, V );
+	vec3 E = uEmSunColor * sun, sky = emAmbientIrradiance( base + up * 0.2, normalize( N + ( wall ? up * 0.4 + vec3( 0.0, 0.3, 0.0 ) : vec3( 0.0, 0.7, 0.0 ) ) ), vis ) * open + turfLamps( P, base.y, normalize( N + up * 0.7 ) ) * ( 0.3 + 0.7 * open ), H = HALFWAY( L, V );
 	vec3 col = alb * RECIPROCAL_PI * ( E * ( max( nl, 0.0 ) * 0.92 + 0.05 + max( - nl, 0.0 ) * vec3( 0.75, 0.78, 0.30 ) * ( 1.0 - white ) ) + sky ); float gloss = mix( 34.0, 70.0, wet ), fr = pow( GRAZING( dot( V, H ) ), 5.0 ), fv = pow( GRAZING( dot( N, V ) ), 5.0 );
 	col += ( E * step( 0.0, nl ) * pow( max( dot( N, H ), 0.0 ), gloss ) * ( 0.045 + 0.9 * fr ) * mix( 2.6, 5.0, wet ) * RECIPROCAL_PI + sky * RECIPROCAL_PI * ( 0.030 + 0.16 * fv ) * ( 1.0 + wet ) * max( N.y, 0.15 ) ) * ( fern ? 0.45 : young ? 0.6 : 1.0 ) * ( 1.0 - white );
 	vCol = vec4( SANE( emAtmosphere( col, P ) ), 1.0 + amp );

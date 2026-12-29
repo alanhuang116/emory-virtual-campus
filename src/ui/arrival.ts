@@ -20,6 +20,7 @@ const HOME = 450, GARDEN = 14, STREET = 45;
 const CHOSEN: Readonly<Record<string, readonly [x: number, y: number, heading: number]>> = {
   'haygood-hopkins-gate': [-93.5, -235, 216], 'woodruff-library': [80, 14, 133], 'callaway-center': [40, 68, 276], 'baker-woodland': [36, -94, 103], 'math-and-science-center': [-231, -27, 196], 'atwood-chemistry-center': [-235, -18, 357], 'woodruff-pe-center': [-52, 276, 270], 'eagle-row': [-210, 470, 339],
   'whisper-chair': [-2.5, 141.7, 241], 'gravity-monument': [-248.7, -75.3, 144], 'emory-village': [-212.8, -297.4, 72], 'winship-cancer-institute': [491, 262, 226], 'former-egleston-hospital': [393.4, 331.3, 72], 'health-sciences-research-buildings': [676, 419, 242], 'lullwater-entrance': [271, 559.5, 75],
+  'wagner-quadrangle': [110, 393, 12],
 };
 
 type Fits = (x: number, y: number) => boolean;

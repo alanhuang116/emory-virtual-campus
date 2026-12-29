@@ -91,7 +91,7 @@ export class Input {
     if (g) {
       d.id = g.index; const a = g.axes, b = g.buttons, l = Math.hypot(a[0], a[1]), r = Math.hypot(a[2], a[3]);
       if (l > DEAD) { const k = Math.min(1, (l - DEAD) / (0.94 - DEAD)) / l; d.x = a[0] * k; d.y = -a[1] * k; this.device = 'pad'; if (b[10]?.pressed) d.hold = true; } else d.hold = false; // press the stick once and keep running until it is let go
-      lift = b[7]?.value ?? 0; d.sprint = d.hold || (lift > 0.4 && !this.flies); trigger = b[6]?.value ?? 0;
+      lift = b[7]?.value ?? 0; d.sprint = d.hold || (lift > 0.4 && !this.flies); trigger = b[6]?.value ?? 0; if (lift > 0.4 || trigger > 0.4) this.device = 'pad'; // whoever only pulls a trigger plays with a controller too
       if (r > DEAD) { // slow in the middle, quick at the rim, and quicker still when it is held there
         const m = Math.min(1, (r - DEAD) / (0.95 - DEAD)); d.full = m > 0.95 ? d.full + dt : 0; const v = Math.pow(m, 1.8) * (1 + 0.45 * Math.min(1, Math.max(0, d.full - 0.25) * 3)) * dt * this.sensitivity / r; this.device = 'pad'; this.turn(a[2] * v * 2.9, a[3] * v * 1.9);
       } else d.full = 0;

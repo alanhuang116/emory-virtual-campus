@@ -12,7 +12,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 | Landmark facades | photographs, scaled with the lidar and with each other | about 0.15 m on the main lines |
 | Position and height of trees | lidar 2018, checked against the USDA aerial photo of October 2025: felled trees removed, new ones added | about 0.5 to 1 m |
 | Paths, stairs, roads, bicycle stands, benches, stops, emergency phones, outdoor art | OpenStreetMap, corrected with the aerial photo; benches, lamps and bins of photographs from the picture itself. Where that metre would put a bench or a lamp into the middle of a narrow walk, it stands right beside it | about 1 m |
-| Sun, moon and stars | computed for Atlanta, date and hour | exact for the eye |
+| Sun, moon and stars | computed for Atlanta, date and hour. Whoever chooses a season gets the moon of the brightest night near that day; with the real weather it is the real moon | exact for the eye |
 | Texts about places | sources listed with each place and in `docs/SOURCES.md` | as dated there |
 
 ## Estimated
@@ -101,6 +101,7 @@ The virtual campus is meant for people who want to visit Emory. This page says h
 * **Small things** such as bins, parked cars, bicycles, signs without position data and people stand where such things usually stand. So do card readers, cameras, taps and vents on the walls that no photograph shows.
   So do garden chairs and picnic tables on the lawns, most tables with parasols, tubs with plants, scooters, newspaper boxes, boards before cafés and two coffee carts, and what people have put down for a while: blankets, bags, laptops, cups, a game of bean bags.
   A campus has such things on any day; which of them, how many and where is our choice (`tools/props/everyday.py`). What nobody leaves outside goes in when it rains or snows and at night.
+* **Light at night.** Where lamps stand follows photographs, the map and rules like those for small things. How bright they are, how far they reach and which colour they have is estimated by kind: posts along the walks, taller ones over streets, lamps at doors, bollards. Which rooms are lit follows the use of a house and the hour, not what somebody has seen, and the light that falls out of the windows onto the ground is that of an evening at half past nine all night long. The moon is as strong beside the lamps as in a photograph with a long exposure, stronger than for the eye.
 * **The flags.** Photographs from 2016 to 2018 show the pole on the Quad with the Stars and Stripes and, on some days, the flag of the university below it: gold, blue, gold. Their sizes, 10 by 6 and 8 by 5 feet, follow from how they measure against the pole in these pictures.
   The golden shield and lettering of the university's flag are left out on purpose, because its marks are registered. On which side of the pole the rope, the wheel and the cleat are is assumed, and that the second pole, near Ridgewood Drive, carries the same two flags is assumed, too.
   How the cloth moves is computed in every moment from the wind of the weather you choose: the weight of dry and wet nylon, gusts, folds, the pole and the other flag in the way. How strong that wind is in each weather is our choice, not a measurement. The still pictures shown while the campus loads and the films were made before and show simpler flags.

@@ -50,6 +50,7 @@ export class Feet {
   /** Called when a sole has come down (`on`) and when it leaves the ground; the object is used again. Of feet that stand there already it hears at once. */
   get print(): ((s: Sole, on: boolean) => void) | null { return this.tell; }
   set print(cb: ((s: Sole, on: boolean) => void) | null) { this.tell = cb; for (const f of this.feet) f.pressed = false; }
+  /** How far the body has come down for the lower one of both feet, in its own frame. */ get sunk(): number { return this.drop * this.w; }
   /** A foot stands on a step, or is on its way over some. */
   get climbing(): boolean { for (const f of this.feet) if (f.plan || f.led || f.hold > 0) return true; return false; }
   /** He sits down or gets on a bicycle: what has been done for the feet is in the pose that fades out, at its place in the world. */

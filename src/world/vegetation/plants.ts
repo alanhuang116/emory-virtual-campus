@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { QualitySettings } from '../../core/types.ts';
-import { CAST, G, LAYER_SHADOW_PROXY } from '../../render/globals.ts';
+import { CAST, G, LAMP, LAMP_LISTS, LAYER_SHADOW_LAMP, LAYER_SHADOW_PROXY, type LampShot } from '../../render/globals.ts';
 import { dataTexture, type Kit } from './data.ts';
 import { tGrain, uDay } from './day.ts';
 import { crownGeometry, FAR_CUT_FRAG, FAR_FRAG, FAR_VERT, type FarPictures } from './far.ts';
@@ -36,6 +36,7 @@ export class PlantField {
   /** Sixteen bytes per plant, see shaders.ts. The CPU reads them from here too, `read` unpacks one of them into `one`: x, y, z, model, scale xz, scale y, cos and sin of the turn, height, radius, height of the crown base (as grown), stretch of the trunk and of the crown. */
   readonly table: THREE.DataTexture; private tab: Uint32Array; private one = new Float64Array(13); count = 0; readonly capacity: number; readonly season: SeasonTable; /** Pictures of distant plants, also for src/render/sunMap.ts. */ readonly impostors: FarPictures; /** Tables and pictures that every shader of the plants reads. */ readonly shared: Record<string, THREE.IUniform>; readonly group = new THREE.Group(); readonly stats: PlantStats = { near: 0, far: 0, leafGroups: 0, woodGroups: 0, tris: 0, shadowTris: 0, fit: 1, culls: 0 };
   /** Debug: force a detail level (0 twigs, 1 boughs, 2 pictures). */ force = -1;
+  /** Somebody looks through a glass at a tree top so many metres away (0: nobody). As far as that every twig is drawn, on small devices and in winter too: few trees are in so narrow a picture, and what he measures is the same tree everywhere. */ glass = 0; private glassed = 0;
   private order: Uint32Array; private rank: Uint8Array; private steps = new Uint32Array(257); private uThin = { value: 1e5 }; private uKeep = { value: 0.24 }; private dirty = false; /** plants that lie in a block already */ private grouped = 0; /** the whole table has gone to the graphics card */ private sent = false;
   /** Chunks, and blocks of 4 × 4 of them: x, y, z, radius of a ball round their plants | first plant, number of plants, first chunk, number of chunks, 1 for shrubs. */
   private cb = new Float32Array(0); private ci = new Int32Array(0); private sb = new Float32Array(0); private si = new Int32Array(0); private views: Uint32Array[] = []; private ns = 0; private nc = 0;
@@ -44,13 +45,14 @@ export class PlantField {
   private leafPool: Pool; private footPool: Pool | null = null; private rooted = false; private uFoot = { value: 0 }; private own: Record<string, THREE.IUniform>; private tubePool: Pool; private stickPool: Pool; private farPool: Pool; private proxyPool: Pool; private cast: { leaf: Pool; wood: Pool; half: number; at: THREE.Vector3; dir: THREE.Vector3; nLeaf: number; nWood: number }[] = [];
   private uEye = { value: new THREE.Vector4() }; private uEyeCast = { value: new THREE.Vector4() }; private uLod = { value: new THREE.Vector4() }; private uPhase = { value: 0 }; private uSmallEnd = { value: 230 }; private uWide = { value: 1 }; private uView = { value: new THREE.Vector3(0, 1, 0) };
   private key = new Uint8Array(0); private tmp = new Uint32Array(0); private casts: THREE.Mesh[] = []; /** height of the picture that is really drawn, the engine lowers it on slow devices */ private high = 0; private port = new THREE.Vector4(); private bucket = new Uint32Array(BUCKETS + 1); private vis: Int32Array; private dis: Float32Array; private seq: Uint32Array; private frame = 0; private q: QualitySettings; private focus = new THREE.Vector3(); private proxyAt = new THREE.Vector3(1e9, 0, 0); private nProxy = [0, 0]; private lightX = new THREE.Vector3(); private lightY = new THREE.Vector3(); private lights: (THREE.DirectionalLight | null)[] = [null, null]; private lit: THREE.ShaderMaterial[] = []; private fit = 1;
+  /** What stands round the lamp whose picture is taken in this frame, and from where shadows are cast (w = 1: from a place). */ private lamp = { leaf: groupGeometry(6000), wood: stripGeometry(1, 5000), nLeaf: 0, nWood: 0 }; private uFrom = { value: new THREE.Vector4() }; private lampLists = { still: (l: LampShot): void => this.roundLamp(l), moving: (): void => {} };
   private redraw = false; private farLight: THREE.DirectionalLight | null = null;
 
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, readonly kit: Kit, q: QualitySettings, capacity: number) {
     this.q = { ...q }; const rows = Math.ceil(capacity / TREE_W); this.capacity = capacity; this.tab = new Uint32Array(rows * TREE_W * 4); this.order = new Uint32Array(capacity); this.rank = new Uint8Array(capacity); this.table = dataTexture(this.tab, TREE_W, rows); this.table.onUpdate = () => { this.sent = true; };
     this.season = new SeasonTable(kit); this.season.update(G.uEmSeason.value, true);
     const shared = (this.shared = { tGeo: { value: kit.geo }, tTree: { value: this.table }, tModel: { value: kit.model }, tSpec: { value: this.season.texture }, tTile: { value: kit.tile }, ...kit.pictures });
-    this.impostors = kit.far; const own = { ...shared, uEye: this.uEye, uLod: this.uLod, uPhase: this.uPhase, uSmallEnd: this.uSmallEnd, uWide: this.uWide, uThin: this.uThin, uKeep: this.uKeep, uFoot: this.uFoot, uView: this.uView, uDay, tGrain, uTurn: { value: 1.2 }, uCast: { value: 0 }, ...kit.far.uniforms }, castU = { ...G, ...own, uEye: this.uEyeCast, uCast: { value: 1 } };
+    this.impostors = kit.far; const own = { ...shared, uEye: this.uEye, uLod: this.uLod, uPhase: this.uPhase, uSmallEnd: this.uSmallEnd, uWide: this.uWide, uThin: this.uThin, uKeep: this.uKeep, uFoot: this.uFoot, uView: this.uView, uDay, tGrain, uFrom: this.uFrom, uTurn: { value: 1.2 }, uCast: { value: 0 }, ...kit.far.uniforms }, castU = { ...G, ...own, uEye: this.uEyeCast, uCast: { value: 1 } };
     this.own = own; const L = LISTS[q.tier]; this.vis = new Int32Array(1); this.dis = new Float32Array(1); this.seq = new Uint32Array(1);
     this.leafPool = groupGeometry(L[0]); this.tubePool = stripGeometry(4, L[1]); this.stickPool = stripGeometry(1, L[2]); this.farPool = crownGeometry(Math.min(capacity, L[3])); this.proxyPool = crownGeometry(64);
 
@@ -62,9 +64,10 @@ export class PlantField {
 
     // Shadow casters. They are there only while the shadow maps are drawn, so the picture itself has no calls for them.
     const depth = (name: string, vertexShader: string, fragmentShader: string) => new THREE.ShaderMaterial({ name, vertexShader, fragmentShader, uniforms: castU, side: THREE.DoubleSide }), blank = new THREE.MeshBasicMaterial({ name: 'plant-blank', colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
-    const caster = (name: string, p: Pool, m: THREE.Material, n: (half: number) => number) => { const o = mesh(name, p, blank, 0); o.castShadow = true; o.receiveShadow = o.visible = false; this.casts.push(o); o.customDepthMaterial = m; o.onBeforeShadow = (_r, _o, _c, cam) => { p.geometry.instanceCount = n((cam as THREE.OrthographicCamera).right); }; return o; };
+    const caster = (name: string, p: Pool, m: THREE.Material, n: (half: number) => number) => { const o = mesh(name, p, blank, 0); o.castShadow = true; o.receiveShadow = o.visible = false; this.casts.push(o); o.customDepthMaterial = m; o.onBeforeShadow = (_r, _o, _c, cam) => { p.geometry.instanceCount = n((cam as THREE.OrthographicCamera).right); const f = this.uFrom.value, w = LAMP.id ? 1 : 0; if (w || f.w) { f.set(LAMP.at.x, LAMP.at.y, LAMP.at.z, w); } (m as THREE.ShaderMaterial).uniformsNeedUpdate = true; }; return o; };
     const leafDepth = depth('plant-leaf-cut', LEAF_VERT({ cut: true }), LEAF_CUT_FRAG), woodDepth = depth('plant-wood-cast', WOOD_VERT({ caster: true }), WOOD_CUT_FRAG);
     for (const [i, half] of [[0, 11], [1, 42]] as const) { const c = { leaf: groupGeometry(i ? 12000 : 9000), wood: stripGeometry(1, i ? 6000 : 4500), half, at: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3(), nLeaf: 0, nWood: 0 }; this.cast.push(c); caster(`plant-leaf-cast-${i}`, c.leaf, leafDepth, (h) => (Math.abs(h - c.half) < 1 ? c.nLeaf : 0)); caster(`plant-wood-cast-${i}`, c.wood, woodDepth, (h) => (Math.abs(h - c.half) < 1 ? c.nWood : 0)); }
+    caster('plant-leaf-lamp', this.lamp.leaf, leafDepth, () => this.lamp.nLeaf).layers.set(LAYER_SHADOW_LAMP); caster('plant-wood-lamp', this.lamp.wood, woodDepth, () => this.lamp.nWood).layers.set(LAYER_SHADOW_LAMP); LAMP_LISTS.push(this.lampLists);
     const proxy = caster('plant-proxy', this.proxyPool, depth('plant-proxy', FAR_VERT({ caster: true }), FAR_CUT_FRAG), (h) => (h < 200 ? this.nProxy[0] : this.nProxy[1])); proxy.layers.set(LAYER_SHADOW_PROXY);
     const maps = renderer.shadowMap, draw = maps.render; maps.render = (...a: Parameters<typeof draw>): void => { this.casters(a[0] as THREE.DirectionalLight[]); for (const o of this.casts) o.visible = true; try { draw.apply(maps, a); } finally { for (const o of this.casts) o.visible = false; } };
     scene.add(this.group); this.setQuality(q);
@@ -123,9 +126,9 @@ export class PlantField {
   update(camera: THREE.PerspectiveCamera, focus: THREE.Vector3): void {
     if (this.dirty) { this.settle(); this.show(); } this.frame++; this.uPhase.value = (this.frame * 0.61803399) % 1; if (this.season.update(G.uEmSeason.value)) { this.impostors.season(); this.redraw = true; this.held.drop(); CAST.still++; for (const k of this.cast) k.at.x = 1e9; }
     camera.updateMatrixWorld(); const e = camera.matrixWorld.elements, ex = e[12], ey = e[13], ez = e[14], pix = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, this.high || this.renderer.domElement.height); this.uEye.value.set(ex, ey, ez, pix); this.uEyeCast.value.set(ex, ey, ez, 0); this.uView.value.copy(G.uEmSunDir.value);
-    { const u = this.uFoot, r = this.rooted ? FOOT[this.q.tier][0] : 0; if (u.value !== r) { u.value = Math.min(r, u.value + 0.15); this.held.drop(); } } if (this.force !== this.forced) { this.forced = this.force; this.held.drop(); }
+    { const u = this.uFoot, r = this.rooted ? FOOT[this.q.tier][0] : 0; if (u.value !== r) { u.value = Math.min(r, u.value + 0.15); this.held.drop(); } } if (this.force !== this.forced) { this.forced = this.force; this.held.drop(); } if (this.glass !== this.glassed) { this.glassed = this.glass; this.held.drop(); }
     if (this.held.stale(camera)) {
-      let l0 = this.q.trees.lod0 * this.fit, l1 = this.q.trees.lod1 * (0.5 + 0.5 * this.fit); const zoom = Math.min(3, Math.max(1, 0.9 / (camera.fov * 0.01745))); l0 *= zoom * (1 - 0.5 * Math.min(1, G.uEmSeason.value.w)); l1 *= zoom; /* bare twigs one by one are too fine to be seen from as far as leaves are: whole boughs take over earlier */ if (this.force === 0) l0 = l1 = 1e6; else if (this.force === 1) { l0 = 0.01; l1 = 1e6; } else if (this.force === 2) { l0 = 0.01; l1 = 0.02; }
+      let l0 = this.q.trees.lod0 * this.fit, l1 = this.q.trees.lod1 * (0.5 + 0.5 * this.fit); const zoom = Math.min(3, Math.max(1, 0.9 / (camera.fov * 0.01745))); l0 *= zoom * (1 - 0.5 * Math.min(1, G.uEmSeason.value.w)); l1 *= zoom; /* bare twigs one by one are too fine to be seen from as far as leaves are: whole boughs take over earlier */ if (this.force === 0) l0 = l1 = 1e6; else if (this.force === 1) { l0 = 0.01; l1 = 1e6; } else if (this.force === 2) { l0 = 0.01; l1 = 0.02; } else if (this.glass) { l0 = Math.max(l0, this.glass / 0.86); l1 = Math.max(l1, l0 * 1.1); }
       const b0 = l0 * 0.14, b1 = l1 * 0.07; this.uLod.value.set(l0, b0, l1, b1); this.uThin.value = this.force === 2 ? 1e5 : THIN[this.q.tier] * zoom; this.uKeep.value = KEEP[this.q.tier] * (1 + 1.5 * Math.min(1, Math.max(0, (ey - focus.y - 12) / 30))); this.cull(ex, ey, ez, l0, b0, l1, b1, pix);
     }
     this.focus.copy(focus); if (this.redraw && !this.impostors.pending) this.refreshFar();
@@ -192,7 +195,20 @@ export class PlantField {
       if (!max) this.nProxy[1] = out.length; this.proxyPool.need(Math.ceil(out.length * 1.3)); this.proxyPool.data.set(out); this.proxyPool.flush(out.length); this.redraw = true;
     }
   }
+  /** Trunks, boughs and leaves round a lamp and below it, for its picture straight down (src/render/lamps.ts). */
+  private roundLamp({ at, reach, tan }: LampShot): void {
+    const { one: c, order, cb, ci: span, sb, si, lamp: L } = this, models = this.kit.models, leafy = 1 - Math.min(1, G.uEmSeason.value.w * 1.5), thin = 0.012 + 0.008 * leafy, wide = tan * 1.42; let nl = 0, nw = 0;
+    for (let s = 0; s < this.ns; s++) if (Math.hypot(sb[s * 4] - at.x, sb[s * 4 + 2] - at.z) <= reach + sb[s * 4 + 3]) for (let q = si[s * 5 + 2], q1 = q + si[s * 5 + 3]; q < q1; q++) {
+      if (Math.hypot(cb[q * 4] - at.x, cb[q * 4 + 2] - at.z) > reach + cb[q * 4 + 3]) continue;
+      for (let i = span[q * 2], z = i + span[q * 2 + 1]; i < z; i++) {
+        const id = order[i], a = this.read(id), m = models[c[a + 3]], H = c[a + 8], x = c[a] - at.x, y = c[a + 1] - at.y, w = c[a + 2] - at.z, r = Math.max(m.rb, m.rc) * c[a + 4], d = Math.hypot(x, w); if (H < 0.3 || y > -0.35 || d - r > reach || d - r > -y * wide) continue;
+        const sx = c[a + 4], sy = c[a + 5], cs = c[a + 6], sn = c[a + 7], tree = m.kind === 'tree', g = tree ? m.groups : m.few, card0 = tree ? m.card0 : m.few0, yb = m.b8 * m.H, yt = c[a + 10], k0 = c[a + 11], k1 = c[a + 12], hi = Math.max(sx, sy * k1), lo = Math.max(hi, sy * k0), sm = Math.max(sx, sy);
+        for (let j = 0, o = 0; o < g.length && nl < L.leaf.capacity; j++, o += 4) { const gx = g[o] * sx, gz = g[o + 2] * sx, gy = g[o + 1], gr = g[o + 3] * (gy - g[o + 3] < yb ? lo : hi) + 0.3, below = gr - y - (gy < yb ? gy * k0 : yt + (gy - yb) * k1) * sy; if (below < 0.35) continue; const e = Math.hypot(x + cs * gx + sn * gz, w + cs * gz - sn * gx) - gr; if (e < reach && e < below * wide) L.leaf.put(nl++, id, card0 + j * 16); }
+        if (d < reach) for (let j = 0; j < m.tubes + m.ribbons && nw < L.wood.capacity; j++) { if (m.rad[j] * sm < thin) break; L.wood.put(nw++, id, m.wood0 + j * 16); }
+      }
+    } L.leaf.flush(nl); L.wood.flush(nw); L.nLeaf = nl; L.nWood = nw;
+  }
   /** The far shadow maps are drawn rarely; ask for a new one when what they show has changed. */
   private refreshFar(): void { this.redraw = false; for (const i of [2, 3]) { const l = this.scene.getObjectByName(`sun-cascade-${i}`) as THREE.DirectionalLight | undefined; if (l) l.shadow.needsUpdate = true; } }
-  dispose(): void { this.scene.remove(this.group); }
+  dispose(): void { LAMP_LISTS.splice(LAMP_LISTS.indexOf(this.lampLists), 1); this.scene.remove(this.group); }
 }

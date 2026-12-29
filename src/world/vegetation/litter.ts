@@ -35,7 +35,7 @@ float rift( vec2 at ) { uvec2 n = uvec2( textureSize( tMapA, 0 ) ), t = uvec2( (
 /** Upright direction of the ground at a point, from the heights 12 cm around it. */
 vec3 groundUp( vec2 at, float h ) { const float e = 0.12; vec4 a = vec4( mapA( at + vec2( e, 0.0 ) ).x, mapA( at - vec2( e, 0.0 ) ).x, mapA( at + vec2( 0.0, e ) ).x, mapA( at - vec2( 0.0, e ) ).x ); a = mix( a, vec4( h ), greaterThan( abs( a - h ), vec4( 0.2 ) ) ); vec2 g = ( a.xz - a.yw ) / ( 2.0 * e ); return normalize( vec3( - clamp( g.x, - 0.7, 0.7 ), 1.0, - clamp( g.y, - 0.7, 0.7 ) ) ); }
 /** Light of the sky on something small that lies there: open = how much of the sky it sees. */
-vec3 skyOn( vec3 p, vec3 n, float open ) { return emAmbientIrradiance( p, n, vec4( 0.5 * open, 0.0, 0.5 * open, 0.0 ) ) + emLampIrradiance( p ); }
+vec3 skyOn( vec3 p, vec3 n, float open ) { return emAmbientIrradiance( p, n, vec4( 0.5 * open, 0.0, 0.5 * open, 0.0 ) ) + turfLamps( p, p.y, n ); }
 #define GONE { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
 `;
 

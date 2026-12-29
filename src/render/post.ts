@@ -3,6 +3,7 @@ import type { QualitySettings } from '../core/types.ts';
 import { colorTarget, compileAhead, Passes, passMaterial } from '../sky/pass.ts';
 import { sway, SWAY_GLSL } from '../world/vegetation/sway.ts';
 import { EM_SHARED, G } from './globals.ts';
+import { AIR, LampAir } from './lamps.ts';
 import { rehearsal } from './share.ts';
 
 /**
@@ -220,6 +221,23 @@ void main() {
 	for ( int i = 0; i < 16; i ++ ) { vec3 c = textureLod( tSrc, u + ( vec2( i & 3, i >> 2 ) * 2.0 - 3.0 ) * uFrom.zw, 0.0 ).rgb; if ( uTo.w > 0.5 ) { c *= c; c /= max( 1.0 - max( c.r, max( c.g, c.b ) ), 2e-3 ); } s += min( c, vec3( uTo.z ) ); }
 	outColor = vec4( s / 16.0, 1.0 );
 }`;
+/**
+ * Lamps in fog and rain: the light that the air throws towards the eyes, added up along the way of a look as far as the next surface. For one lamp in even air that sum is an angle divided by the distance between the lamp and that way.
+ * It goes into the bright middle of the glow before that is spread, as light does that is thrown about more than once.
+ */
+const HALO_FRAG = /* glsl */ `#define N_V 4
+${COMMON} uniform vec4 uL[ ${AIR} ], uAir[ 3 ]; // place of a lamp before the lens and its power, below zero for white light; 1 / target size, number of lamps; their colours
+#ifdef LEAN
+	flat in float vExposure; // the picture that is kept has the exposure in it already
+#else
+	#define vExposure 1.0
+#endif
+void main() {
+	vec2 px = gl_FragCoord.xy * uAir[ 0 ].xy * uSize.xy; ivec2 p = ivec2( px ); vec3 r = vec3( ( px / uSize.xy * 2.0 - 1.0 + uProj.zw ) * uProj.xy, - 1.0 ), sum = vec3( 0.0 ); float far = length( r ); r /= far;
+	vec4 d = min( vec4( dist( p + ivec2( - 2, - 1 ) ), dist( p + ivec2( 1, - 2 ) ), dist( p + ivec2( 2, 1 ) ), dist( p + ivec2( - 1, 2 ) ) ), vec4( 400.0 ) ) * far; int many = int( uAir[ 0 ].z );
+	for ( int i = 0; i < many; i ++ ) { vec4 l = uL[ i ]; float a = dot( l.xyz, r ), h = sqrt( max( dot( l.xyz, l.xyz ) - a * a, 0.04 ) ); sum += ( l.w < 0.0 ? uAir[ 2 ].rgb : uAir[ 1 ].rgb ) * ( abs( l.w ) * ( dot( atan( ( d - a ) / h ), vec4( 0.25 ) ) + atan( a / h ) ) / h ); }
+	outColor = vec4( sum * vExposure, 0.0 );
+}`;
 const SPREAD_FRAG = /* glsl */ `${GLOW} uniform sampler2D tCore;
 void main() { // from one look to the next it is as far as a look is wide: with gaps in between a lamp would fall apart into spots
 	vec2 u = gl_FragCoord.xy * uTo.xy; vec3 s = textureLod( tSrc, u, 0.0 ).rgb * 0.164;
@@ -249,11 +267,13 @@ const EYE_FRAG = /* glsl */ `${TOWARDS} uniform sampler2D tWas, tMeter; uniform 
 #define uGo uE[ 1 ] // seconds since the last look; 1: be there at once; how much of the way the eyes go
 void main() {
 	vec2 was = texelFetch( tWas, ivec2( 0 ), 0 ).rg; if ( ! ( was.r > 0.05 && was.r < 20.0 && was.g > 0.05 && was.g < 20.0 ) ) was = vec2( 1.0 );
-	was.r = towards( was, uGo.x ); float s = 0.0, n = 0.0, z = 0.0, m = 0.0, h = 0.0;
-	for ( int y = 0; y < 18; y ++ ) for ( int x = 0; x < 32; x ++ ) { vec4 b = texelFetch( tMeter, ivec2( x, y ), 0 ); float e = ( float( x ) - 15.5 ) / 16.0, g = ( float( y ) - 6.5 ) / 12.0, k = exp( - 1.6 * e * e - 1.3 * g * g ), q = exp( - 1.2 * e * e ); s += b.x * k; n += b.y * k; z += b.z * q; m += b.w * q; if ( b.y > 0.0 ) h += b.y * k * exp2( 6.0 * b.x / b.y ); }
-	float ground = n > 20.0 ? min( uAim.y, max( 0.72, pow( uAim.x / ( exp2( s / n ) * uAim.w ), uGo.w ) ) ) : 1.0;
+	was.r = towards( was, uGo.x ); float s = 0.0, n = 0.0, z = 0.0, m = 0.0, h = 0.0, l = 0.0, night = clamp( ( uAim.y - 4.0 ) / 2.4, 0.0, 1.0 );
+	for ( int y = 0; y < 18; y ++ ) for ( int x = 0; x < 32; x ++ ) { vec4 b = texelFetch( tMeter, ivec2( x, y ), 0 ); float e = ( float( x ) - 15.5 ) / 16.0, g = ( float( y ) - 6.5 ) / 12.0, k = exp( - 1.6 * e * e - 1.3 * g * g ), q = exp( - 1.2 * e * e ); s += b.x * k; n += b.y * k; z += b.z * q; m += b.w * q; if ( b.y > 0.0 ) { float v = exp2( b.x / b.y ); h += b.y * k * v * v * v * v * v * v; l += b.y * k * min( v * uAim.w, 1.6 ); } }
+	float dark = n > 20.0 ? uAim.x / ( exp2( s / n ) * uAim.w ) : 1.0, ground = n > 20.0 ? min( uAim.y, max( 0.72 - 0.22 * night, pow( dark, uGo.w ) * pow( max( 1.0, dark / 5.0 ), 0.4 * night ) ) ) : 1.0; // in the woods at night they open further still
 	// From under a tree a wall in the sun would turn white: the brightest things on the ground (a mean of the sixth power) hold the exposure back. By day only, at night they are lamps.
-	if ( n > 20.0 ) ground = max( min( ground, 0.72 ), ground * exp2( - 0.75 * clamp( ( 4.4 - uAim.y ) / 0.4, 0.0, 1.0 ) * max( 0.0, log2( pow( h / n, 1.0 / 6.0 ) * uAim.w * ground / 0.75 ) ) ) );
+	if ( n > 20.0 ) ground = max( min( ground, 0.72 ), ground * exp2( - 0.75 * clamp( ( 5.37 - uAim.y ) / 1.37, 0.0, 1.0 ) * max( 0.0, log2( pow( h / n, 1.0 / 6.0 ) * uAim.w * ground / 0.75 ) ) ) );
+	// At night a wall under a lamp keeps its stones and its colour, and what lies in the dark beside it gets darker: when much of the view is lit the eyes close to that light. A lamp by itself is too small to count.
+	if ( n > 20.0 ) ground *= exp2( - 0.85 * night * max( 0.0, log2( l / n * ground / 0.16 ) ) );
 	// A bright sky that fills the view pulls the exposure down, so that sunsets keep their colours and overcast skies their clouds.
 	float over = m > 1.0 ? max( 0.0, log2( exp2( z / m ) * uAim.w / uAim.z ) ) : 0.0, share = min( 1.0, m / max( n * 0.9 + m, 1.0 ) / 0.5 ), want = ground * max( 0.36, exp2( - 0.62 * over * share ) ); if ( want > 0.05 && want < 20.0 ) was.g = want;
 	outColor = vec4( uGo.y > 0.5 ? was.g : was.r, was.g, 0.0, 1.0 );
@@ -261,6 +281,7 @@ void main() {
 /** The last look and the seconds since; the second number is 1 when somebody meters the light. */
 const EYE = `${TOWARDS} uniform sampler2D tEye; float eye( vec4 go ) { vec2 e = texelFetch( tEye, ivec2( 0 ), 0 ).rg; return go.y > 0.5 && e.r > 0.05 && e.r < 20.0 && e.g > 0.05 ? clamp( towards( e, go.x ), 0.05, 20.0 ) : 1.0; }`, HEAD = 'precision highp float; precision highp int; precision highp sampler2D; in vec3 position;';
 const RESOLVE_VERT = `${HEAD} ${EYE} uniform highp vec4 uV[ 21 ]; uniform vec4 uEye; flat out float vExposure; void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); vExposure = uEye.w * eye( uEye ); }`;
+const HALO_VERT = `${HEAD} ${EYE} uniform vec4 uEye; flat out float vExposure; void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); vExposure = uEye.w * eye( uEye ); }`;
 /** In places without sun the white balance moves towards the one for shade, as a camera would; eyes that are wide open see less colour. `look()`, for a vertex shader, gives the balance, the exposure with the eyes in it, and the saturation. */
 export const LOOK_GLSL = `${EYE} uniform highp vec4 uF[ 8 ]; vec3 look( out float exposure, out float saturation ) { float a = eye( uF[ 7 ] ); exposure = uF[ 7 ].w * a; saturation = uF[ 6 ].w * ( 1.0 - 0.3 * clamp( ( a - 1.3 ) / 2.4, 0.0, 1.0 ) * uF[ 5 ].w ); return mix( uF[ 5 ].rgb, uF[ 6 ].rgb, 0.65 * clamp( log2( a ) / 0.9, 0.0, 1.0 ) ); }`;
 const FINAL_VERT = `${HEAD} ${LOOK_GLSL} flat out vec3 vGain; flat out float vSaturation;
@@ -330,13 +351,13 @@ const halton = (i: number, b: number): number => { let f = 1, r = 0; for (; i > 
 const v4 = () => ({ value: new THREE.Vector4() }), tex = () => ({ value: null as THREE.Texture | null });
 type Set = ReturnType<typeof materials>;
 /** The passes of a tier: 0 high and ultra, 1 the smallest devices, 2 low and medium: what is kept of a frame has ten bits a channel, as with 1, but there is occlusion and glow. */
-function materials(kind: 0 | 1 | 2, n: { V: Float32Array; A: Float32Array; F: Float32Array; B: Float32Array; E: Float32Array; eye: THREE.Vector4 }) {
+function materials(kind: 0 | 1 | 2, n: { V: Float32Array; A: Float32Array; F: Float32Array; B: Float32Array; E: Float32Array; L: Float32Array; R: Float32Array; eye: THREE.Vector4 }) {
   const lean = kind > 0, o = lean ? { defines: kind === 2 ? { LEAN: 1, DEEP: 1 } : { LEAN: 1 } } : {}, ao = (): THREE.RawShaderMaterial => passMaterial('post-ao', AO_FRAG, { tNear: tex(), uV: { value: n.A } }), blur = (): THREE.RawShaderMaterial => passMaterial('post-ao-blur', AO_BLUR_FRAG, { tAo: tex(), uV: { value: n.A } }), V = { value: n.V }, A = { value: n.A }, E = { value: n.E }, B = { value: n.B }, uEye = { value: n.eye };
   return {
     resolve: passMaterial('post-resolve', RESOLVE_FRAG, { tDepth: tex(), tColor: tex(), tHist: tex(), ...(kind === 1 ? {} : { tAo: tex() }), uV: V, uEye, tEye: tex() }, { vertexShader: RESOLVE_VERT, ...o }),
     meter: passMaterial('post-meter', METER_FRAG, { tDepth: tex(), tColor: tex(), uV: A }), eye: passMaterial('post-eye', EYE_FRAG, { tWas: tex(), tMeter: tex(), uE: E }),
     final: passMaterial('post-final', FINAL_FRAG, { tColor: tex(), ...(kind === 1 ? {} : { tBloom: tex() }), ...(lean ? {} : { tShaft: tex() }), uF: { value: n.F }, tEye: tex() }, { vertexShader: FINAL_VERT, ...o }),
-    deep: kind === 1 ? null : { near: passMaterial('post-near', NEAR_FRAG, { tDepth: tex(), tColor: tex(), uV: A }), ao: ao(), blur: blur() }, glow: kind === 1 ? null : { gleam: passMaterial('post-gleam', GLEAM_FRAG, { tSrc: tex(), uB: B }), spread: passMaterial('post-spread', SPREAD_FRAG, { tSrc: tex(), tCore: tex(), uB: B }) },
+    deep: kind === 1 ? null : { near: passMaterial('post-near', NEAR_FRAG, { tDepth: tex(), tColor: tex(), uV: A }), ao: ao(), blur: blur() }, glow: kind === 1 ? null : { gleam: passMaterial('post-gleam', GLEAM_FRAG, { tSrc: tex(), uB: B }), spread: passMaterial('post-spread', SPREAD_FRAG, { tSrc: tex(), tCore: tex(), uB: B }), halo: passMaterial('post-halo', HALO_FRAG, { tDepth: tex(), uV: A, uL: { value: n.L }, uAir: { value: n.R }, ...(lean ? { uEye, tEye: tex() } : {}) }, { ...(lean ? { vertexShader: HALO_VERT, ...o } : {}), blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true }) },
     more: lean ? null : {
       shaft: passMaterial('post-shafts', SHAFT_FRAG, { tSrc: tex(), tDepth: tex(), uSun: { value: new THREE.Vector2() }, uTo: v4(), uFrom: v4(), uFar: { value: 1 }, uStep: { value: 1 }, uAspect: { value: 1 }, uFirst: { value: 1 } }),
     },
@@ -360,7 +381,7 @@ export class PostChain {
   private sceneRT!: THREE.WebGLRenderTarget; private resolved: THREE.WebGLRenderTarget[] = []; private aoRT: THREE.WebGLRenderTarget[] = []; private bloom: THREE.WebGLRenderTarget[] = []; private shaft: THREE.WebGLRenderTarget[] = [];
   private meterRT = colorTarget(32, 18, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); private eyes = [0, 1].map(() => colorTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private eye = 0; /** Seconds since the eyes looked last. */ private since = 0; private flash = 0; private cut = 2;
   /** Numbers for the shaders, see the names in front of each of them: temporal pass, everything that looks at the lens, final pass, glow, eyes. */
-  private n = { V: new Float32Array(84), A: new Float32Array(16), F: new Float32Array(32), B: new Float32Array(8), E: new Float32Array(8), eye: new THREE.Vector4() };
+  private n = { V: new Float32Array(84), A: new Float32Array(16), F: new Float32Array(32), B: new Float32Array(8), E: new Float32Array(8), L: new Float32Array(AIR * 4), R: new Float32Array(12), eye: new THREE.Vector4() }; /** Lamps in fog and rain. */ private air = new LampAir();
   /** The frame for which the occlusion was made last, and the size of its picture. */ private deep = { frame: -9, w: 0, h: 0 };
   private sets: (Set | null)[] = [null, null, null]; private m!: Set; private lean = false;
   private proj = new THREE.Matrix4(); private inv = new THREE.Matrix4(); private now = new THREE.Matrix4(); private before = new THREE.Matrix4(); private x = new THREE.Matrix4(); /** Where the box around the visitor was in the last frame. */ private carried = new THREE.Matrix4().multiplyScalar(0); private was = new THREE.Vector2(); private timeBefore = 0; /** Where the visitor stood, and how fast he goes: 0 … 1. */ private stood = new THREE.Vector3(); private stride = 0; private p = new THREE.Vector3(); private far = new THREE.Vector3();
@@ -423,9 +444,10 @@ export class PostChain {
 
   /** Light that spreads in the lens. Tiers without bloom have it by night only, round the lamps. `most`: nothing counts for more than this. */
   private gleam(src: THREE.WebGLRenderTarget, most: number): void {
-    const { gleam, spread } = this.m.glow!, { B, F } = this.n, [core, across, along] = this.bloom, go = (to: THREE.WebGLRenderTarget, from: THREE.WebGLRenderTarget, x: number, y: number, k: number): void => { B[0] = 1 / to.width; B[1] = 1 / to.height; B[2] = k; B[6] = x; B[7] = y; spread.uniforms.tSrc.value = from.texture; spread.uniforms.tCore.value = core.texture; this.passes.next(spread, to, to.width, to.height); };
+    const { gleam, spread, halo } = this.m.glow!, { B, F } = this.n, [core, across, along] = this.bloom, go = (to: THREE.WebGLRenderTarget, from: THREE.WebGLRenderTarget, x: number, y: number, k: number): void => { B[0] = 1 / to.width; B[1] = 1 / to.height; B[2] = k; B[6] = x; B[7] = y; spread.uniforms.tSrc.value = from.texture; spread.uniforms.tCore.value = core.texture; this.passes.next(spread, to, to.width, to.height); };
     B[0] = 1 / core.width; B[1] = 1 / core.height; B[2] = most; B[3] = this.lean ? 1 : 0; B[6] = 1 / src.width; B[7] = 1 / src.height; gleam.uniforms.tSrc.value = src.texture; this.passes.next(gleam, core, core.width, core.height);
-    go(across, core, 1 / across.width, 0, 0); go(along, across, 0, 1 / across.height, 0.5); this.m.final.uniforms.tBloom.value = along.texture; F[12] = this.look.bloom * (this.q.bloom ? 1 : daylight.night);
+    F[12] = this.look.bloom * (this.q.bloom ? 1 : daylight.night); const thick = -G.uEmHaze.value.x + 0.0022 * G.uEmWeather.value.w; /* the drops that fall through the light */ if (this.air.update(this.camera, thick, this.cut > 0) || rehearsal.on) { const { L, R } = this.n, c = G.uEmLampNow.value, k = (thick * HAZY) / F[12]; L.set(this.air.at); R[0] = 1 / core.width; R[1] = 1 / core.height; R[2] = this.air.count; R[4] = c.x * k; R[5] = c.y * k; R[6] = c.z * k; R[8] = R[4] * 0.93; R[9] = R[5] * 1.12; R[10] = R[6] * 1.55; halo.uniforms.tDepth.value = this.sceneRT.depthTexture; if (this.lean) halo.uniforms.tEye.value = this.eyes[this.eye].texture; this.passes.next(halo, core, core.width, core.height, true); }
+    go(across, core, 1 / across.width, 0, 0); go(along, across, 0, 1 / across.height, 0.5); this.m.final.uniforms.tBloom.value = along.texture;
   }
   private shafts(w: number, h: number, far: number): void {
     const p = this.p.copy(daylight.sunDir).multiplyScalar(1000).add(this.camera.position).applyMatrix4(this.now), facing = this.camera.getWorldDirection(this.far).dot(daylight.sunDir); if ((facing < 0.25 || Math.abs(p.x) > 1.6 || Math.abs(p.y) > 1.7) && !rehearsal.on) return;
@@ -440,4 +462,6 @@ export class PostChain {
     u.tWas.value = this.eyes[this.eye].texture; this.eye ^= 1; this.passes.next(m.eye, this.eyes[this.eye], 1, 1); this.since = 0;
   }
 }
+/** What the air throws towards the eyes of the light that it takes: alike to all sides. */
+const HAZY = 1 / (4 * Math.PI);
 const DEPTH_TO_NDC = new THREE.Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, -1, 0, 0, 0, 1);

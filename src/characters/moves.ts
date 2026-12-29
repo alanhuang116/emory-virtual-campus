@@ -44,7 +44,7 @@ export class Moves {
   readonly head = new Float32Array(3); /** 0 … 1 for the face. */ smile = 0; brow = 0; open = 0;
   /** How the hips were turned and the body moved, for `arms` to keep the feet where they stood; steps of the feet (left, right: x, y, z) and how far their heels come off the ground. */
   private hips = new Pose(); private shift = new Float32Array(3); private feet = new Float32Array(6); private heel = new Float32Array(2); private bent = 0; /** How much the body helps the hand to get to a disc out of reach. */ private help = 0;
-  /** What the hands do with a thing, as somebody else has planned it; it goes on while it fades out. */ private plan: Handling | null = null; private wanted = false; private much = 0;
+  /** What the hands do with a thing, as somebody else has planned it; it goes on while it fades out. */ private plan: Handling | null = null; private wanted = false; private much = 0; /** On uneven ground the body comes down for its feet after the hands have been laid (feet.ts): so much higher they have to be laid on something in the world. */ sunk = 0;
   constructor(private anim: AnimSet, private g: Gender) {}
 
   get name(): Kind | null { return this.act?.m ?? null; }
@@ -114,9 +114,9 @@ export class Moves {
   /** A hand where the plan has it. */
   private hold(g: Grasp, side: Side, p: Pose, l: Limbs, aim: (s: Spot3, o: V3) => void, w: number): void {
     if (w <= 0) return; const { P } = l.sk, o = g.from === 'chest' ? 9 : 15, on = g.from === 'chest' || g.from === 'head', e = g.elbow, t = g.thumb;
-    if (g.from === 'world') { SPOT.x = SPOT.y = SPOT.z = 0; aim(SPOT, P0); const way = (v: ArrayLike<number>, to: Float32Array, at: boolean): void => { SPOT.x = v[0]; SPOT.y = v[1]; SPOT.z = v[2]; aim(SPOT, to); if (!at) for (let k = 0; k < 3; k++) to[k] -= P0[k]; }; way(g.at, H, true); way(g.fingers, F, false); way(g.palm, O, false); if (e) way(e, E, false); if (t) way(t, A, true); }
+    if (g.from === 'world') { SPOT.x = SPOT.y = SPOT.z = 0; aim(SPOT, P0); const way = (v: ArrayLike<number>, to: Float32Array, at: boolean): void => { SPOT.x = v[0]; SPOT.y = v[1]; SPOT.z = v[2]; aim(SPOT, to); if (!at) for (let k = 0; k < 3; k++) to[k] -= P0[k]; }; way(g.at, H, true); way(g.fingers, F, false); way(g.palm, O, false); if (e) way(e, E, false); if (t) way(t, A, true); H[1] += this.sunk; if (t) A[1] += this.sunk; }
     else for (let k = 0; k < 3; k++) { const b = on ? P[o + k] : 0; H[k] = b + g.at[k]; F[k] = g.fingers[k]; O[k] = g.palm[k]; if (e) E[k] = e[k]; if (t) A[k] = b + t[k]; }
-    const c = g.curl; l.place(p, side, H, F, O, w, e ? E : null, 0.85); if (c) l.grip(p, side, c[0], c[1], c[2], w); if (t) l.press(p, side, A, w);
+    const c = g.curl; l.place(p, side, H, F, O, w, e ? E : null, 0.85 * w /* the elbow follows as far as the arm is taken: otherwise it jumps when that begins */); if (c) l.grip(p, side, c[0], c[1], c[2], w); if (t) l.press(p, side, A, w);
   }
   /** Hips turned and moved, feet not: both legs reach back to where they stood, or to where a step takes them. */
   private stand(p: Pose, l: Limbs, aim: (s: Spot3, o: V3) => void): void {

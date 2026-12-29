@@ -33,10 +33,12 @@ export class TouchPad {
   }
   /** Whether there is a figure that can wave: the campus in pictures has none, and the living one has it last of all. */
   set gestures(on: boolean) { this.wave.hidden = !on; }
+  /** He stands and does not walk: both thumbs look about. */
+  set stands(on: boolean) { if (on === this.stood) return; this.stood = on; if (on) this.release(); } private stood = false;
   private of(role: Finger['role']): Finger | undefined { for (const f of this.fingers.values()) if (f.role === role) return f; return undefined; }
   /** A finger comes down on the picture; also the very first one, which only brings the thumb controls and shall work at once, and one that came down at x, y on something else and has slid off it. */
   take(e: PointerEvent, x = e.clientX, y = e.clientY): void {
-    const role = x < innerWidth * 0.44 && !this.of('walk') ? 'walk' : !this.of('look') ? 'look' : !this.of('pinch') ? 'pinch' : null; if (!role) return; try { this.field.setPointerCapture(e.pointerId); } catch { /* it has left already */ }
+    const role = !this.stood && x < innerWidth * 0.44 && !this.of('walk') ? 'walk' : !this.of('look') ? 'look' : !this.of('pinch') ? 'pinch' : null; if (!role) return; try { this.field.setPointerCapture(e.pointerId); } catch { /* it has left already */ }
     this.fingers.set(e.pointerId, { role, x0: x, y0: y, x, y, t: performance.now(), far: 0 }); clearTimeout(this.hold); if (this.fingers.size === 1) this.hold = window.setTimeout(() => { const f = this.fingers.get(e.pointerId); if (f && this.fingers.size === 1 && f.far < 9) { f.far = 9; this.on.names(); } }, 450);
     if (role === 'walk') { if (this.goes.on) this.stop(); this.at = { x: 0, y: 0, run: false }; this.since = 0; this.lay(x, y); this.dirty = true; } else if (role === 'pinch') { const l = this.of('look')!; this.gap = Math.hypot(l.x - x, l.y - y); } if (e.type === 'pointermove') this.slide(e);
   }

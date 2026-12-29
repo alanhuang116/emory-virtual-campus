@@ -30,7 +30,7 @@ export async function loadWorld(engine: Engine): Promise<World> {
   const s = info.surface, jobs: Promise<unknown>[] = [loadBakedLight(engine.assets, engine.tier === 'mini' || engine.tier === 'low')];
   engine.events.on('quality:changed', () => { if (engine.tier !== 'mini' && engine.tier !== 'low') void refineBakedLight(); });
   if (s) jobs.push(engine.assets.bytes(s.file).then((b) => world.setSurface({ data: new Uint8Array(b), cols: s.cols, rows: s.rows, x0: s.x0, y1: s.y1, res: s.res, names: s.classes as SurfaceType[] })));
-  let n = 0; engine.onFrame(() => { if (++n === 45) void loadLamps(engine.assets); }); // half a megabyte nobody needs before the first picture
+  let n = 0; engine.onFrame(() => { if (++n === 45) void loadLamps(engine.assets, engine.tier === 'mini' || engine.tier === 'low'); }); // half a megabyte nobody needs before the first picture
   await Promise.all(jobs); return world;
 }
 

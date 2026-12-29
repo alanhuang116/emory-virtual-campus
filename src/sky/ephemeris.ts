@@ -47,6 +47,12 @@ export function moonPosition(jd: number): SkyPos & { phase: number } {
   const c = Math.sin(s.dec * D) * Math.sin(p.dec * D) + Math.cos(s.dec * D) * Math.cos(p.dec * D) * Math.cos((s.ra - p.ra) * D);
   return { ...p, phase: 180 - Math.acos(Math.max(-1, Math.min(1, c))) / D };
 }
+/** Brightness of the moon for the angle `phase`, 1 when it is full. */
+export const moonPower = (phase: number): number => 10 ** (-0.4 * 0.65 * (0.026 * phase + 4e-9 * phase ** 4));
+/** Of the nights around this day the one whose moon gives most light on the ground in the evening: so many days later. */
+export function brightNight(year: number, dayOfYear: number, within = 12): number {
+  let best = 0, most = -1; for (let i = -within; i <= within; i++) { let sum = -0.004 * Math.abs(i); for (const h of [20.5, 21.5, 22.5, 23.5]) { const m = moonPosition(julianDate(year, dayOfYear + i, h)); sum += moonPower(m.phase) * Math.max(0, Math.sin(m.alt) - 0.05); } if (sum > most) { most = sum; best = i; } } return best;
+}
 /** Unit vector in world axes (X east, Y up, Z south). */
 export function skyVector(p: { alt: number; az: number }, out: { set(x: number, y: number, z: number): unknown }): void {
   out.set(Math.sin(p.az) * Math.cos(p.alt), Math.sin(p.alt), -Math.cos(p.az) * Math.cos(p.alt));

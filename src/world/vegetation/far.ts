@@ -129,7 +129,7 @@ void main() {
 				if ( ! bare && S.bloom >= 0.15 ) { vTurned.rgb = flowerTint( P.sp, P.seed ) * mix( 0.50, 0.78, smoothstep( 0.5, 0.8, mat.w ) ); vLeaf.a = S.bloom * mat.w; } // whatever blooms is not turning
 			}
 			vL = crown ? vec4( normalize( vec3( dot( L, R ) / rc, dot( L, U ) / hv, dot( L, D ) / rc ) + 1e-5 ), bare ? 0.0 : mat.z ) : vec4( dot( L, R ), P.seed * 40.0, dot( L, F ), mat.z ); vCrop.zw = vec2( U.y, D.y );
-			vec4 vis = skyAt( mid + F * rc * 1.1 + vec3( 0.0, 1.0, 0.0 ) ); float cloud = clouds( mid ); vec3 back = thrown( vis, cloud ), lamp = uEmLampColor * ( lamps( mid, bot + hc ) * 0.5 ), up = vec3( 0.0, 0.894427, 0.0 ) + F * 0.447214, down = F * 0.573462 - vec3( 0.0, 0.819232, 0.0 );
+			vec4 vis = skyAt( mid + F * rc * 1.1 + vec3( 0.0, 1.0, 0.0 ) ); float cloud = clouds( mid ); vec3 back = thrown( vis, cloud ), lv = lamps( mid, bot + hc ), lamp = lampHue * ( length( lv ) * 0.5 ), up = vec3( 0.0, 0.894427, 0.0 ) + F * 0.447214, down = F * 0.573462 - vec3( 0.0, 0.819232, 0.0 );
 			vTop = vec4( around( skyUp( up ), up, vis, back ) + lamp, cloud ) * RECIPROCAL_PI; vLow = vec4( ( around( skyDown( down ), down, vis, back ) + lamp ) * RECIPROCAL_PI, emOpen( vis ) ); if ( crown && ! bare ) { vec3 l = texelFetch( tFar, g + ivec2( 3, 0 ), 0 ).xyz; l.x *= 1.0 + 1.4 * vHow.w; l.y *= 1.0 + 0.1 * smoothstep( 0.7, 0.95, L.y ); vTop *= l.xxxy; vLow.rgb *= l.x; vHow.w += l.z; } /* a crown that has lost leaves lets the light in */ vAir = air( D * - dist, dist );
 		}
 	#endif

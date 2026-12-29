@@ -122,7 +122,7 @@ const CARD = /* glsl */ `
 		#ifdef BAKE
 			vec3 view = uView;
 		#else
-			vec3 view = uCast > 0.5 ? uView : normalize( cameraPosition - ( at + d * s * 0.5 ) );
+			vec3 view = uCast > 0.5 ? castFrom( at ) : normalize( cameraPosition - ( at + d * s * 0.5 ) );
 		#endif
 		// turn part of the way toward the viewer, smoothly through the edge-on position (beyond 9 m at once, there nobody sees it), and drop what is still seen edge-on. The twig pivots on its foot and stays on its bough.
 		// Farther away the whole twig lies down in the plane of the picture: a leaf spray seen at a slant is only a smear there. The small dense twigs of shrubs smear sooner.
@@ -173,11 +173,13 @@ float sunAt( vec3 wp, vec3 n, float beyond ) {
 	#endif
 }
 `;
+/** The direction from which a shadow map sees a point: that of the sun, or that of a lamp (w = 1, src/render/lamps.ts). */
+const FROM = 'uniform vec4 uFrom; vec3 castFrom( vec3 p ) { return uFrom.w > 0.5 ? normalize( uFrom.xyz - p ) : uView; }';
 /** `cut`: only where the leaves are, for the depth before the colour and (uCast = 1) for the shadow maps. */
 export const LEAF_VERT = (o: { cut?: boolean; bake?: boolean }): string => /* glsl */ `
 ${HEAD(o.bake ? '#define BAKE\n' : o.cut ? '' : '#define BRANCHES\n')}
 #include <common>
-${o.cut || o.bake ? EM_PARS : LENS_PARS} ${COMMON} ${o.cut || o.bake ? '' : DAY} uniform vec3 uView; uniform float uTurn; in uvec2 aInst; ${o.cut ? 'uniform float uCast; // 1 while the shadow maps are drawn: whole leaves on boughs, as the sun sees them' : 'const float uCast = 0.0;'}
+${o.cut || o.bake ? EM_PARS : LENS_PARS} ${COMMON} ${o.cut || o.bake ? '' : DAY} uniform vec3 uView; uniform float uTurn; in uvec2 aInst; ${o.cut ? `uniform float uCast; // 1 while the shadow maps are drawn: whole leaves on boughs, as the sun sees them\n${FROM}` : 'const float uCast = 0.0; vec3 castFrom( vec3 p ) { return uView; }'}
 invariant gl_Position;
 out vec2 vUv; flat out vec4 vCut; // layer, shown range of the dither, edge-on fade
 ${o.cut ? '' : `flat out vec4 vGreen, vTurned, vMat; out vec3 vT, vB, vN, vWp; ${o.bake ? 'out vec3 vBent; out vec4 vLight;' : 'out vec4 vShade, vAir; out vec3 vAmb0, vAmb1; out float vMove, vFar, vGlint, vCloud, vUp; flat out vec4 vFlat;'}`}
@@ -200,7 +202,8 @@ ${o.bake ? 'vBent = bent; vLight = vec4( in1, depth, dir, 0.0 );' : /* glsl */ `
 		vec4 vis = skyAt( tree ? P.pos + vec3( 0.0, P.H - half1.y, 0.0 ) + o * ( half1 * max( ur, 1.0 ) + 1.6 ) : wp + bent * 0.35 ); float cloud = clouds( wp ), bl = dot( bent, L ), dist = length( cameraPosition - wp ), bare1 = 1.0 - baked; vec3 V = ( cameraPosition - wp ) / dist;
 		// light that has come through leaves is green
 		vec3 occ = exp( log( max( in1, 1e-3 ) ) * ( mix( vec3( 1.12, 1.00, 1.30 ), vec3( 1.00, 1.16, 1.40 ), S.k ) + 0.10 * bare1 ) ) * mix( 1.0, mix( 0.30, 1.0, smoothstep( 0.05, 0.95, rel.y / P.H ) ), P.crowd * bare1 ), back = thrown( vis, cloud ), top = normalize( bent * 0.6 + vec3( 0.0, 1.0, 0.0 ) ), low = normalize( bent * 0.8 - vec3( 0.0, 1.0, 0.0 ) );
-		vec3 more = uEmLampColor * ( 0.6 * lamps( wp, rel.y ) ) + uEmSunColor * ( cloud * exp( - 0.55 * max( depth - dir * bl, 0.0 ) ) * vec3( 0.028, 0.032, 0.020 ) ); vAmb0 = around( skyUp( top ), top, vis, back ) * occ + more; vAmb1 = around( skyDown( low ), low, vis, back ) * occ + more;
+		vec3 more = uEmSunColor * ( cloud * exp( - 0.55 * max( depth - dir * bl, 0.0 ) ) * vec3( 0.028, 0.032, 0.020 ) ), lv = lamps( wp, rel.y ); float ls = length( lv ); lv /= ls; ls *= ( 0.30 + 0.70 * abs( dot( grown, lv ) ) ) * exp( - 0.45 * max( depth - dir * dot( bent, lv ), 0.0 ) );
+		vAmb0 = around( skyUp( top ), top, vis, back ) * occ + more + lampHue * ( ls * ( 0.75 + 0.25 * lv.y ) ); vAmb1 = around( skyDown( low ), low, vis, back ) * occ + more + lampHue * ( ls * ( 0.75 - 0.25 * lv.y ) );
 		// its own shade: exp( - max( x - y * dot( N, L ), 0 ) ) * z, by the depth along a direction between that of the bough and that of the leaf. Near the player the shadow maps resolve single branches, there w is short
 		float k = 0.35 + 0.65 * mass, il = 0.9 * dir / sqrt( 1.0 + k * k + 1.2 * k ), wet = emOpen( vis ) * smoothstep( 0.15, 0.6, in1 ); vShade = vec4( 0.9 * depth - bl * il, k * il, mix( 1.0, smoothstep( - 0.7, 0.4, bl ), 0.35 ), mix( past, 0.30, near ) );
 		vN = grown * ( 0.93 - 0.42 * mass ) + bent * ( 0.20 + 0.90 * mass ); vFar = emSunFar( wp + L * vShade.w, vec3( 0.0 ) ); vCloud = cloud; vMove = 1.0 + amp; vUp = uEmWeather.z * wet * 1.25; vAir = air( - V * dist, dist );
@@ -258,9 +261,9 @@ void main() {
 export const WOOD_VERT = (o: { caster?: boolean; bake?: boolean; /** closer model of the foot of a trunk: one segment per instance with so many rings */ rings?: number }): string => /* glsl */ `
 ${HEAD(`${o.caster ? '#define CASTER\n' : ''}${o.bake ? '#define BAKE\n' : ''}${o.caster || o.bake ? '#define FIXED_VIEW\n' : ''}${o.rings ? `#define RINGS ${o.rings}\n` : ''}`)}
 #include <common>
-${o.caster || o.bake ? EM_PARS : LENS_PARS} ${COMMON} ${o.caster || o.bake ? '' : DAY} uniform vec3 uView; in uvec2 aInst; in vec3 aCorner;
+${o.caster || o.bake ? EM_PARS : LENS_PARS} ${COMMON} ${o.caster || o.bake ? '' : DAY} uniform vec3 uView; ${o.caster ? FROM : ''} in uvec2 aInst; in vec3 aCorner;
 #ifndef CASTER
-	out vec4 vCyl; out vec3 vFront, vSide, vAxis, vWp; flat out vec4 vBark, vRange; out vec3 vLight2; // vRange: shown range of the dither, moss, lichen | vLight2: light inside the crown, slant of the roots, lamps
+	out vec4 vCyl; out vec3 vFront, vSide, vAxis, vWp, vLamp; flat out vec4 vBark, vRange; out vec3 vLight2; // vRange: shown range of the dither, moss, lichen | vLight2: light inside the crown, slant of the roots, lamps
 	#ifndef BAKE
 		out vec4 vVis, vGlow, vAir; out vec3 vMove; uniform float uFoot; // vGlow: light of the surroundings, share of the sun | vMove: sway, sun by the map of the campus, open sky for the light between leaves
 	#endif
@@ -297,7 +300,9 @@ void main() {
 		float px = uEye.w * d * 0.45, m = max( ra, rb ); on = on && range.y > range.x && ( m >= px || float( b.w & 65535u ) <= m / px * 65535.0 ); if ( m < px ) r = max( r, px );
 	#endif
 	vec3 C = P.pos + f; float amp = swing( f ); C += emSway( C, uEmTime ) * amp;
-	#ifdef FIXED_VIEW
+	#ifdef CASTER
+		vec3 V = castFrom( C ), V0 = V;
+	#elif defined( FIXED_VIEW )
 		vec3 V = uView, V0 = uView;
 	#else
 		vec3 V = normalize( cameraPosition - C ), V0 = cameraPosition - P.pos - ( fa + fb ) * 0.5;
@@ -328,9 +333,9 @@ void main() {
 		#else
 			vCyl = vec4( sn, at, 0.0, y );
 		#endif
-		float in1 = mix( 1.0, mix( l01.x, l01.y, u ), mix( 0.35, 1.0, texelFetch( tSpec, ivec2( 0, P.sp ), 0 ).w ) ); vCyl.z = ( mix( v01.x, v01.y, u ) - grown * 0.55 ) / w.y; vBark = vec4( w.x, max( 1.0, round( float( ( b.z >> 16 ) & 255u ) * rs ) ), P.seed, max( ra, rb ) ); vRange = vec4( 0.0, 1.0, foot.zw ); vLight2 = vec3( in1, lean, 0.0 );
+		float in1 = mix( 1.0, mix( l01.x, l01.y, u ), mix( 0.35, 1.0, texelFetch( tSpec, ivec2( 0, P.sp ), 0 ).w ) ); vCyl.z = ( mix( v01.x, v01.y, u ) - grown * 0.55 ) / w.y; vBark = vec4( w.x, max( 1.0, round( float( ( b.z >> 16 ) & 255u ) * rs ) ), P.seed, max( ra, rb ) ); vRange = vec4( 0.0, 1.0, foot.zw ); vLight2 = vec3( in1, lean, 0.0 ); vLamp = vec3( 0.0 );
 		#ifndef BAKE
-			vec4 vis = skyAt( wp + n * 0.7 ); float cloud = clouds( wp ); vec3 look = wp - cameraPosition; vVis = vis; vRange.xy = range; vLight2.z = lamps( wp, y ) * 0.7; vGlow = vec4( thrown( vis, cloud ), cloud * mix( smoothstep( 0.12, 0.80, in1 ), 1.0, exp( - 0.5 * max( y - 2.0, 0.0 ) ) ) ); vAir = air( look, length( look ) ); vMove = vec3( 1.0 + amp, emSunFar( wp, n ), mix( in1, mix( 1.0, in1, 0.35 ), baked ) );
+			vec4 vis = skyAt( wp + n * 0.7 ); float cloud = clouds( wp ); vec3 look = wp - cameraPosition; vVis = vis; vRange.xy = range; vLamp = lamps( C, y ); vLight2.z = lampWhite; vGlow = vec4( thrown( vis, cloud ), cloud * mix( smoothstep( 0.12, 0.80, in1 ), 1.0, exp( - 0.5 * max( y - 2.0, 0.0 ) ) ) ); vAir = air( look, length( look ) ); vMove = vec3( 1.0 + amp, emSunFar( wp, n ), mix( in1, mix( 1.0, in1, 0.35 ), baked ) );
 		#endif
 	#endif
 	gl_Position = projectionMatrix * ( viewMatrix * vec4( wp, 1.0 ) ); if ( ! on ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
@@ -339,7 +344,7 @@ void main() {
 export const WOOD_CUT_FRAG = 'void main() { gl_FragColor = vec4( 1.0 ); }';
 
 export const BARK = /* glsl */ `
-precision highp sampler2DArray; uniform sampler2DArray tBark, tBarkN; in vec4 vCyl; in vec3 vFront, vSide, vAxis, vWp; flat in vec4 vBark, vRange; in vec3 vLight2;
+precision highp sampler2DArray; uniform sampler2DArray tBark, tBarkN; in vec4 vCyl; in vec3 vFront, vSide, vAxis, vWp, vLamp; flat in vec4 vBark, vRange; in vec3 vLight2;
 #ifdef RINGS
 	in vec3 vHull, vN;
 #endif
@@ -387,7 +392,7 @@ void main() {
 	// rain and snow, as emWeatherSurface has them for rough things
 	float wet = uEmWeather.x * mix( 0.45, 1.0, smoothstep( - 0.1, 0.7, Ng.y ) ) * mix( 0.35, 1.0, open ), white = smoothstep( 0.0, 0.25, uEmWeather.z * 1.35 * smoothstep( 0.25, 0.85, Ng.y ) * open - ( 0.6 * grain( vWp.xz * 1.7 ) + 0.4 * grain( vWp.xz * 7.3 ) ) * 0.35 * ( 1.0 - 0.6 * uEmWeather.z ) );
 	alb = mix( alb * ( 1.0 - 0.48 * wet ), vec3( 0.86, 0.89, 0.94 ), white ); wet = mix( 0.1, 0.6, wet ); vec3 H = HALFWAY( L, normalize( cameraPosition - vWp ) ); float nl = max( dot( N, L ), 0.0 ), sun = vGlow.w * sunAt( vWp + L * 0.04, Ng, vMove.y );
-	vec3 E = uEmSunColor * ( sun * nl * smoothstep( - 0.05, 0.12, dot( Ng, L ) ) ) + around( skySide( N ), N, vVis, vGlow.rgb ) * ( vMove.z * mix( 0.55, 1.0, smoothstep( 0.0, 0.5, vCyl.w ) ) ) + uEmLampColor * vLight2.z;
+	vec3 E = uEmSunColor * ( sun * nl * smoothstep( - 0.05, 0.12, dot( Ng, L ) ) ) + around( skySide( N ), N, vVis, vGlow.rgb ) * ( vMove.z * mix( 0.55, 1.0, smoothstep( 0.0, 0.5, vCyl.w ) ) ) + uEmLampNow * mix( vec3( 1.0 ), vec3( 0.93, 1.12, 1.55 ), vLight2.z ) * ( max( dot( N, vLamp ), 0.0 ) + 0.08 * length( vLamp ) );
 	gl_FragColor = vec4( SANE( ( alb * RECIPROCAL_PI * E + uEmSunColor * ( sun * nl * pow( max( dot( N, H ), 0.0 ), mix( 8.0, 60.0, wet ) ) * 0.05 * wet ) ) * vAir.a + vAir.rgb ), vMove.x );
 }`;
 /** Uniform set for a material that uses the shared light, sharing everything else by reference. */
