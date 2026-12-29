@@ -200,8 +200,8 @@ export class SkySystem implements GameSystem {
     if (fog > 0 && fog < 1) { let rest = 0; for (let i = 0; i < w.length; i++) if (i !== F) rest += (w[i] / (1 - fog)) * hides(WEATHER[KINDS[i]]); fog = clamp((hides(n) - rest) / (hides(WEATHER.fog) - rest)); }
     const slow = this.ask <= 0; const old = w[F]; for (let i = 0; i < w.length; i++) { if (!w[i]) { deck[i] = 0; continue; } if (slow || k >= 1 || !deck[i]) { const d = this.clouds.deck(WEATHER[KINDS[i]], this.ctx.camera.position); deck[i] += (d - deck[i]) * (k >= 1 || !deck[i] ? 1 : 0.3); } w[i] = i === F ? fog : (w[i] * (1 - fog)) / Math.max(1e-6, 1 - old); }
   }
-  /** Brightness of the moon's light on a surface that faces it. */
-  private moonlight(): number { return moonPower(this.moonPhase) * 0.09 * smooth(this.moonAlt / DEG, 0.5, 8) * smooth(-this.sunAlt / DEG, 6.5, 10); }
+  /** Brightness of the moon's light on a surface that faces it. An eye that has got used to the dark sees the shadows of the trees on a moonlit lawn: next to the glow of the city it is therefore two and a half times what the scale of the lamps would give it. */
+  private moonlight(): number { return moonPower(this.moonPhase) * 0.225 * smooth(this.moonAlt / DEG, 0.5, 8) * smooth(-this.sunAlt / DEG, 6.5, 10); }
   /** Write every light-related uniform. k = how far to move toward the light that the table names. */
   private shade(k: number): void {
     const e = this.ctx.env, u = this.u, n = this.now, pr = this.light, deg = this.sunAlt / DEG; this.look(k);
@@ -228,7 +228,7 @@ export class SkySystem implements GameSystem {
     const w = G.uEmTime.value * 0.00045; u.uCirrus.value.set(n.cirrus, w, w * 0.35, 0);
     const hz = 0.61 * this.aod; u.uAirTau.value.set(hz * 0.88 + 0.010, hz + 0.018, hz * 1.3 + 0.042);
     const mg = this.usingMoon ? lum(L) : 0; (u.uNightZenith.value as THREE.Color).setRGB(0.0006 + mg * 0.018, 0.0009 + mg * 0.027, 0.0017 + mg * 0.05).multiplyScalar(e.night); (u.uNightHorizon.value as THREE.Color).setRGB(0.012, 0.0092, 0.0068).multiplyScalar(e.night); u.uGlow.value.set(-0.883, 0.469, 1);   // Downtown and Midtown Atlanta, west-south-west of campus
-    u.uMoon.value.set(this.moon.x, this.moon.y, this.moon.z, this.moonAlt > -0.006 ? 1 : 0); (u.uMoonGlow.value as THREE.Color).copy(L).multiplyScalar(this.usingMoon ? 1 : 0);
+    u.uMoon.value.set(this.moon.x, this.moon.y, this.moon.z, this.moonAlt > -0.006 ? 1 : 0); (u.uMoonGlow.value as THREE.Color).copy(L).multiplyScalar(this.usingMoon ? 0.5 : 0);
 
     // The glow of the city beyond the light of the lamps: too faint to see in the sky, enough to find the path. Under a clear sky it is blue, so that what a lamp lights looks warm; a closed deck throws the light of the streets back.
     if (e.night > 0.01) { const a = e.night * (0.038 + 0.030 * closed), r = a * (0.80 + 0.26 * closed), g = a * (0.90 + 0.05 * closed), b = a * (1.12 - 0.26 * closed), sh = G.uEmSH.value; sh[0].x += 0.5642 * r; sh[0].y += 0.5642 * g; sh[0].z += 0.5642 * b; sh[1].x += 0.4886 * r; sh[1].y += 0.4886 * g; sh[1].z += 0.4886 * b; }

@@ -23,11 +23,12 @@ export function keep(el: HTMLElement | SVGElement): void {
  */
 export function press(el: HTMLElement, on: Presses, eyes?: Eyes, give?: Give): void {
   let id = -1, x = 0, y = 0, far = false, own = -1e9;
-  const over = (e: PointerEvent, good: boolean) => { if (e.pointerId !== id) return; id = -1; own = performance.now(); el.classList.remove('held'); on.up?.(); if (far) eyes?.touchLookEnd?.(); else if (good) on.tap?.(); };
+  const over = (e: PointerEvent, good: boolean) => { if (e.pointerId !== id) return; id = -1; own = performance.now(); el.classList.remove('held'); on.up?.(); if (far) eyes?.touchLookEnd?.(); else if (good) on.tap?.(); own = performance.now(); /* what it did may have taken longer than the 80 ms below */ };
   el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' || id >= 0) return; id = e.pointerId; x = e.clientX; y = e.clientY; far = false; try { el.setPointerCapture(id); } catch { /* it has left already */ } el.classList.add('held'); on.down?.(); });
   el.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const dx = e.clientX - x, dy = e.clientY - y; if (!far && Math.hypot(dx, dy) < SLIDE) return; if (give) { id = -1; own = performance.now(); el.classList.remove('held'); on.up?.(); give(e, x, y); return; } far = true; x = e.clientX; y = e.clientY; eyes?.touchLook(dx, dy); });
   el.addEventListener('pointerup', (e) => over(e, true)); el.addEventListener('pointercancel', (e) => over(e, false));
-  keep(el); el.addEventListener('touchend', (e) => { if (e.cancelable && performance.now() - own < 80) e.preventDefault(); }, { passive: false }); // or its click falls on whatever has opened under the finger
+  const quiet = (e: Event): void => { if (e.cancelable && performance.now() - own < 80) e.preventDefault(); }; // or its click falls on whatever has opened under the finger
+  keep(el); el.addEventListener('touchend', quiet, { passive: false }); /* the word under the finger may be gone by then, together with the page it stood on, and what is not in the page any more tells nobody but itself */ el.addEventListener('touchstart', (e) => { if (e.target !== el) e.target?.addEventListener('touchend', quiet, { passive: false, once: true }); }, { passive: true });
   el.addEventListener('click', () => { if (performance.now() - own < 700) return; if (on.click ?? on.tap) (on.click ?? on.tap)!(); else { on.down?.(); on.up?.(); } });
 }
 /** The plate behind such buttons: nothing to press there, but a finger that slides on it means the picture. */
