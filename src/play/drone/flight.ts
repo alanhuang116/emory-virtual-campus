@@ -4,14 +4,18 @@ import type { Crowns } from '../../player/crowns.ts';
 import { clamp, damp, smooth, wrap } from '../../player/motor.ts';
 import { AIR, type Roofs } from './roofs.ts';
 
-/** Metres per second: ahead, with the quick key, up, down. Metres over the ground at most, as the rules for pilots have it (400 feet), and at least. */
+/** Metres per second: ahead, with the quick key, straight up, straight down. Metres over the ground at most, as the rules for pilots have it (400 feet), and at least. */
 export const CRUISE = 12, RUSH = 22, RISE = 6, SINK = 5, CEILING = 120, LOW = 1.15;
-/** What it does to go faster and to stop, m/s²; how long its motors take to answer; how near it comes to anything. */
-const PUSH = 7.5, BRAKE = 9, ANSWER = 0.12, NEAR = 1.05, TILT = 0.045;
+/** How fast it climbs and dives at most on its way ahead, and with the quick key. */
+export const STEEP = 9, STEEPEST = 14;
+/** What it does to go faster, to go another way and to stop, m/s²; how long its motors take to answer; how near it comes to anything. */
+const PUSH = 9, GRIP = 14, BRAKE = 10, ANSWER = 0.1, NEAR = 1.05, TILT = 0.045;
 const DEG = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
+/** It flies where its lens looks, up and down as well: one hand has all the directions. Round the horizon lies a band in which it stays level, so that one can look a little down on the campus and keep one's height. Radians. */
+export const slope = (pitch: number): number => { const p = pitch / DEG; return (p < 0 ? p * smooth(9, 20, -p) : p * smooth(1, 8, p)) * DEG; };
 
-/** What the thumbs ask for: to the right and ahead of where it looks, up; −1 … 1. */
-export interface Wish { x: number; y: number; up: number; fast: boolean }
+/** What the hands ask for: to the right, ahead to where it looks, straight up; −1 … 1. `level`: ahead without climbing or diving, whatever the lens looks at. */
+export interface Wish { x: number; y: number; up: number; fast: boolean; level: boolean }
 /** Eight looks round it, then up and down: metres to the nearest thing, `FAR` where there is none. */
 export const FAR = 9;
 
@@ -29,15 +33,15 @@ export class Flight {
 
   /** It hangs here and looks there. */
   place(p: THREE.Vector3, yaw: number, pitch: number): void { this.pos.copy(p); this.vel.set(0, 0, 0); this.acc.set(0, 0, 0); this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.zoom = this.aimZoom = 1; this.lean.set(0, 0); this.near.fill(FAR); this.crumbs.length = this.under.length = 0; this.last.set(1e9, 0, 0); this.open = false; this.time = 0; this.height = p.y - this.world.groundHeight(p.x, p.z); this.signal = 1; }
-  turn(x: number, y: number): void { const k = 1 / Math.max(1, this.aimZoom * 0.8); this.aimYaw += x * k; this.aimPitch = clamp(this.aimPitch - y * k, -89 * DEG, 32 * DEG); }
+  turn(x: number, y: number): void { const k = 1 / Math.max(1, this.aimZoom * 0.8); this.aimYaw += x * k; this.aimPitch = clamp(this.aimPitch - y * k, -89 * DEG, 60 * DEG); }
   closer(n: number): void { this.aimZoom = clamp(this.aimZoom * Math.exp(-n * 0.16), 1, 4); }
 
   /** One picture on. `wind` in metres per second; `calm`: no shaking for whoever does not bear it. */
   step(dt: number, w: Wish, wind: THREE.Vector3, calm: boolean): void {
-    this.time += dt; const { vel, acc, want, pos } = this, s = Math.sin(this.yaw), c = Math.cos(this.yaw), top = w.fast ? RUSH : CRUISE, f = w.y * top, r = w.x * top * 0.9;
-    want.set(c * r + s * f, w.up > 0 ? w.up * RISE : w.up * SINK, s * r - c * f); this.edge(want);
+    this.time += dt; const { vel, acc, want, pos } = this, s = Math.sin(this.yaw), c = Math.cos(this.yaw), top = w.fast ? RUSH : CRUISE, a = w.level ? 0 : slope(this.pitch), steep = w.fast ? STEEPEST : STEEP, rise = Math.abs(w.y * top * Math.sin(a)), way = w.y * top * (rise > steep ? steep / rise : 1), f = way * Math.cos(a), r = w.x * top * 0.9;
+    want.set(c * r + s * f, clamp(way * Math.sin(a) + (w.up > 0 ? w.up * RISE : w.up * SINK), -steep, steep), s * r - c * f); this.edge(want);
     // The motors: towards the wish as hard as they can, and never at once.
-    const v = this.v.subVectors(want, vel), flat = Math.hypot(v.x, v.z), slows = want.x * vel.x + want.z * vel.z < vel.x * vel.x + vel.z * vel.z, most = slows ? BRAKE : PUSH * (w.fast ? 1.35 : 1), a = Math.min(most, flat * 2.6), k = flat > 1e-4 ? a / flat : 0; v.set(v.x * k, clamp(v.y * 3.2, -7, 7), v.z * k); acc.lerp(v, 1 - Math.exp(-dt / ANSWER)); vel.addScaledVector(acc, dt);
+    const v = this.v.subVectors(want, vel), flat = Math.hypot(v.x, v.z), slows = want.x * vel.x + want.z * vel.z < vel.x * vel.x + vel.z * vel.z, most = slows ? (w.x || w.y ? GRIP : BRAKE) : PUSH * (w.fast ? 1.35 : 1), k = flat > 1e-4 ? Math.min(most, flat * 2.6) / flat : 0; v.set(v.x * k, clamp(v.y * 3.2, -10, 10), v.z * k); acc.lerp(v, 1 - Math.exp(-dt / ANSWER)); vel.addScaledVector(acc, dt);
     this.avoid(dt); pos.addScaledVector(vel, dt); this.blow(dt, wind, calm); this.settle(dt); this.angles(dt, wind, calm); this.trail();
   }
   /** Turns and leans as `step` does, for a flight that somebody else leads. `to`: where it is now. */

@@ -68,6 +68,8 @@ export interface UIHost {
     touchUse?(on: boolean): void;
     /** Optional, for thumbs: button held or let go; the finger that turned the view has left; factor between two fingers; keep walking (or running) without a finger. */
     touchJump?(on: boolean): void; touchLookEnd?(): void; touchPinch?(k: number): void; touchLock?(on: boolean, sprint?: boolean): void; readonly going?: boolean;
+    /** Optional: the mouse belongs to the view again, after a press on a button that stands in it. */
+    lock?(): void;
     /** Optional: a short buzz in the hands, 0…1 each, for so many ms. */
     rumble?(strong: number, weak: number, ms: number): void;
     /** What was touched last. */

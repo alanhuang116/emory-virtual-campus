@@ -2,7 +2,7 @@ import type { Season } from '../core/types.ts';
 import type { MarkerKind, Play } from '../play/contracts.ts';
 import type { Cartographer } from './cartography.ts';
 import { group, type Place } from './content.ts';
-import { brush, h } from './dom.ts';
+import { brush, Flag, h } from './dom.ts';
 import type { Atlas } from './geo.ts';
 import type { Guide } from './guide.ts';
 import { clock, dist, getLang, t } from './i18n.ts';
@@ -26,12 +26,14 @@ export class MiniMap {
   readonly el: HTMLElement; season: Season = 'summer'; range: number = RANGES[0]; onZoom: ((label: string) => void) | null = null; /** Seconds from one drawing to the next; 0: every frame. */ pace = 0;
   private face = h('canvas', { class: 'mini-face' }); private c = this.face.getContext('2d')!; private store = document.createElement('canvas'); private stamps = new Map<string, HTMLCanvasElement>(); private rem = 16; private pad = 18; private d = 1; private last = { t: 0, cam: NaN, body: 0, dx: 0, dy: 0, k: 0, gx: 0, gy: 0 }; private dirty = true; private sharp = false;
   private round: HTMLElement; private where = h('span', { class: 'mini-where' }); private when = h('span', { class: 'mini-when' }); private sky = icon('clear'); private hour = h('span'); private far = h('b', { class: 'mini-range' }); private said = { where: '', hour: '' };
-  private size = 200; private px = 1; private span = 0; private at = { x: 1e9, y: 1e9 }; private version = -1; private marks = -1; private drawn: Season | null = null; private due = 0; private dots: Dot[] = []; private zoom = { from: 1, t: 1, to: 0 }; private rangeT = 0; private pend = false;
+  private size = 200; private px = 1; private span = 0; private at = { x: 1e9, y: 1e9 }; private version = -1; private marks = -1; private drawn: Season | null = null; private due = 0; private dots: Dot[] = []; private zoom = { from: 1, t: 1, to: 0 }; private rangeT = 0; private pend = false; private hush: Flag | null = null;
 
   constructor(private atlas: Atlas, private carto: Cartographer, private guide: Guide, private play: () => Play | undefined) {
     this.when.append(this.sky, this.hour); this.round = h('div', { class: 'mini-round' }, h('div', { class: 'mini-disc' }), this.face, this.far);
     this.el = h('div', { class: 'mini', 'aria-hidden': 'true' }, this.round, h('p', { class: 'mini-line' }, this.where, this.when));
   }
+  /** The key that opens the large map stands on the rim, as the drone's does across from it, and goes out of the way of the north and of the goal. */
+  keyed(k: HTMLElement): void { this.round.append(k); this.hush = new Flag(k, 'hush'); }
   resize(): void {
     this.size = this.round.clientWidth || 200; this.rem = Math.min(rem(), this.size / 8); /* on a small map the signs stay small, however large the letters are */ this.d = Math.min(this.size < 160 ? 3 : 2, devicePixelRatio || 1); this.pad = Math.ceil(this.rem * 1.15); const w = this.size + 2 * this.pad, o = this.face; o.width = o.height = Math.round(w * this.d); o.style.width = o.style.height = `${w}px`; o.style.left = o.style.top = `${-this.pad}px`; this.scale(); this.language(); this.repaint();
   }
@@ -62,8 +64,9 @@ export class MiniMap {
     const cone = this.stamp('cone', 'pin'); c.drawImage(cone, mid - cone.width / 2, mid - cone.height / 2);
     for (const q of this.dots) { const ex = (q.x - x) * k, ey = (q.y - y) * k; if (ex * ex + ey * ey < (rim - 5) * (rim - 5)) put(this.stamp(q.look, q.icon), ex, ey); }
     const me = this.stamp('me', 'pin'); c.translate(mid, mid); c.rotate(((body - camera) * Math.PI) / 180); c.drawImage(me, -me.width / 2, -me.height / 2); c.setTransform(1, 0, 0, 1, 0, 0);
-    put(this.stamp('north', 'pin'), 0, rim + 0.03 * this.rem);
-    if (goal) { const m = Math.hypot(gx, gy) || 1, q = Math.min(1, (rim - 1) / m); put(this.stamp('goal', 'flag'), gx * q, gy * q); } // outside the map it stays on the rim
+    put(this.stamp('north', 'pin'), 0, rim + 0.03 * this.rem); const own = this.size * 0.37, on = (ex: number, ey: number): boolean => Math.hypot(ex * ca - ey * sa - own, ex * sa + ey * ca + own) < 1.8 * this.rem; let under = on(0, rim);
+    if (goal) { const m = Math.hypot(gx, gy) || 1, q = Math.min(1, (rim - 1) / m); put(this.stamp('goal', 'flag'), gx * q, gy * q); under ||= on(gx * q, gy * q); } // outside the map it stays on the rim
+    this.hush?.set(under);
   }
   /** A sign, drawn once and then only copied. */
   private stamp(look: Dot['look'] | 'me' | 'north' | 'cone', ic: IconName): HTMLCanvasElement {

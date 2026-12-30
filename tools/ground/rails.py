@@ -8,7 +8,7 @@ bridge and of the hut in both; colours of ballast and sleepers in the photograph
 a train comes near), the ladder, the door of the hut, what a switch has besides its rails."""
 import argparse, functools, glob, gzip, json, os, sys, time
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, box
 from shapely.ops import linemerge, unary_union
@@ -86,7 +86,9 @@ class Line:
         self.d = np.interp(M.s, np.r_[self.points, away - 6, away + 2, s[q]], np.r_[0, -.05, -.22, v[q]], left=0); self.d = np.where(M.s < self.points, 0, np.minimum(gaussian_filter1d(self.d, 10), 0)); self.yaw = np.degrees(np.arctan(np.gradient(self.d, M.s)))
         self.z = tops(M.p); P = M.at(M.s, self.d); z = tops(P); w = np.clip((-self.d - .8) / 1.6, 0, 1); self.zs = self.z * (1 - w) + z * w; self.has = M.s > self.points
         # around the campus the coarse ground knows no cutting: there the bed lies on it
-        out = np.clip(np.maximum(self.from_ - M.s, M.s - self.from_ - self.length) / 24, 0, 1); g = np.max([ground(*M.at(M.s, v).T) for v in (3, 0, self.d, self.d - 3)], 0) + .5; lift = gaussian_filter1d(np.maximum(g - self.z, 0), 10) * out; self.z = self.z + lift; self.zs = np.where(out > 0, np.maximum(self.zs, self.z * out + self.zs * (1 - out)), self.zs)
+        out = np.clip(np.maximum(self.from_ - M.s, M.s - self.from_ - self.length) / 24, 0, 1); Q = [M.at(M.s, v) for v in (6, 3, 0, self.d, self.d - 3, self.d - 6)]; x, y = M.p.T; far = ~((x > -615) & (x < 815) & (y > -475) & (y < 955))
+        g = np.max([ground(*q.T) for q in Q], 0) + .5; n = int(round(25 / np.median(np.diff(M.s)))); lift = gaussian_filter1d(maximum_filter1d(np.where(far, np.maximum(g - self.z, 0), 0), 2 * n + 1), .4 * n)  # the highest of 25 m either way, then smooth: it begins a little before the edge of the campus
+        self.zs = np.where(out > 0, np.maximum(self.zs, self.z * out + self.zs * (1 - out)), self.zs) + lift; self.z = self.z + lift; self.lift = lift
     def of(self, s, a): return np.interp(np.asarray(s, float) + self.from_, self.M.s, a)
     def at(self, s, v=0.0): return self.M.at(np.asarray(s, float) + self.from_, v)
     def siding(self, s): return self.of(s, self.has.astype(float)) > .5
@@ -151,8 +153,9 @@ def skin(b, L, s, lod, fine):
         if any_: band(c0, c1, RUST, more=40, tint=rust)
         band(c1, m - 1, STONE)
     else:
-        W = np.dstack([S, V]); even = 128 + noise(P, 3) * 26; band(a0, a1, "track_sleepers_rust", W, tint=even); band(a1, c0, STONE)
-        if any_: band(c0, c1, "track_sleepers", np.dstack([S, V - d]), tint=even)
+        U = S - PITCH * round((np.floor(s.mean() / 400) + .5) * 400 / PITCH)   # the way along the line, from a sleeper near by: beyond 256 m the short program takes a material from 200 on for a pane (format.ts)
+        W = np.dstack([U, V]); even = 128 + noise(P, 3) * 26; band(a0, a1, "track_sleepers_rust", W, tint=even); band(a1, c0, STONE)
+        if any_: band(c0, c1, "track_sleepers", np.dstack([U, V - d]), tint=even)
         band(c1, m - 1, STONE)
     return Q
 

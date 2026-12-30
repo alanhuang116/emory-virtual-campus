@@ -49,7 +49,7 @@ Walk the Emory University campus in Atlanta in your browser. The ground, the bui
 | <kbd>N</kbd> (hold) | names of what you see |
 | <kbd>T</kbd> | time and weather |
 | <kbd>P</kbd> | photo mode |
-| <kbd>F</kbd> | sit down and let the drone fly |
+| <kbd>F</kbd> or the button at the bottom right | sit down and let the drone fly. It goes where you look: hold the left mouse button or <kbd>W</kbd> |
 | <kbd>G</kbd> | end what you are doing: the route, the bicycle, the frisbee, a game |
 | <kbd>H</kbd> | help |
 | <kbd>Esc</kbd> | menu |

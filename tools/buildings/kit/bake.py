@@ -112,14 +112,27 @@ def flat_uv(P, T, I):
     a, b, c = (P[I[:, k]] for k in range(3)); A = np.linalg.norm(np.cross(b - a, c - a), axis=1); p, q, r = (T[I[:, k]] for k in range(3)); e, f = q - p, r - p; return np.flatnonzero((A > 1e-9) & (np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) < 1e-3 * A))
 
 
+U_NEAR = 250  # metres; see near_u()
 V_MIN, V_MAX = -32.0, 95.9  # the packed form keeps texture heights in this range (format.ts, 16 bits at 1/512 m); beyond it they stand still and the texture turns into streaks
+
+
+def near_u(P, N, T, E, I):
+    """Materials from 200 on share their numbers with the bars of windows, and the runtime tells the two apart by the way along the face, which stays within 256 m for a solid face (format.ts, simple.glsl.ts): beyond that phones and old laptops see glass. Each connected surface comes back by whole 2.4 m."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    bad = (E[:, 0] >= 200) & (T[:, 0] > -16000) & (np.abs(T[:, 0]) > U_NEAR)
+    if not bad.any(): return T
+    n = len(P); own = T[:, 0] > -16000; _, k = connected_components(coo_matrix((np.ones(2 * len(I), np.int8), (np.r_[I[:, 0], I[:, 0]], np.r_[I[:, 1], I[:, 2]])), shape=(n, n)), directed=False); m = int(k.max()) + 1; lo, hi = np.full(m, np.inf), np.full(m, -np.inf); np.minimum.at(lo, k[own], T[own, 0]); np.maximum.at(hi, k[own], T[own, 0]); hit = np.zeros(m, bool); hit[k[bad]] = True
+    far = np.zeros(m); far[hit] = np.round((lo[hit] + hi[hit]) / 4.8) * 2.4; T = T.copy(); T[own, 0] -= far[k[own]]
+    if (hi - lo)[hit].max() > 2 * U_NEAR: raise ValueError(f"a surface of a material from 200 on is {(hi - lo)[hit].max():.0f} m long: cut it into pieces of less than {2 * U_NEAR} m")
+    return T
 
 
 def range_uv(P, N, T, E, I):
     """Faces whose texture height leaves the packed range get it back by whole 2.4 m (deck_stalls: by its rows): each connected surface as one, very long ones in bands of 96 m."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
-    g = ~np.isin(E[:, 0], sorted(GLASS)) & (T[:, 0] > -16000); bad = g & ((T[:, 1] < V_MIN) | (T[:, 1] > V_MAX))
+    T = near_u(P, N, T, E, I); g = ~np.isin(E[:, 0], sorted(GLASS)) & (T[:, 0] > -16000); bad = g & ((T[:, 1] < V_MIN) | (T[:, 1] > V_MAX))
     if not bad.any(): return P, N, T, E, I
     n = len(P); _, k = connected_components(coo_matrix((np.ones(2 * len(I), np.int8), (np.r_[I[:, 0], I[:, 0]], np.r_[I[:, 1], I[:, 2]])), shape=(n, n)), directed=False); m = int(k.max()) + 1; lo, hi = np.full(m, np.inf), np.full(m, -np.inf); np.minimum.at(lo, k, T[:, 1]); np.maximum.at(hi, k, T[:, 1]); hit = np.zeros(m, bool); hit[k[bad]] = True
     step = np.where(E[:, 0] == MAT["deck_stalls"], 16.8, 2.4) if "deck_stalls" in MAT else np.full(n, 2.4); T = T.copy(); s1 = np.zeros(m); s1[k] = step; one = hit & (hi - lo < V_MAX - V_MIN - 2 * s1 - .5); move = np.where(one, np.round((32 - (lo + hi) / 2) / np.maximum(s1, .1)) * s1, 0.0); T[:, 1] += move[k]

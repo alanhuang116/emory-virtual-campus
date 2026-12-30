@@ -75,7 +75,7 @@ void main() {
 	vec3 p = position, n = normalize( normal ), sun = uEmSunDir, V = p - cameraPosition; vec4 mv = viewMatrix * vec4( p, 1.0 );
 	gl_Position = projectionMatrix * vec4( mv.xyz * ( mark == 0 ? 1.0 : mark == 7 ? ( M.y > 199.0 ? 0.9984 : 0.9990 ) : mark == 4 ? 0.9990 : flags < 16 || ( flags >> 4 & 7 ) > 4 ? 0.9976 : 0.9980 ), 1.0 ); // markings lie in the plane of the ground: at their true place, but a little nearer in depth
 	// ---- what lies here
-	vTone = TONE[ row ]; vLook = LOOK[ row ]; vAmp = AMP[ row ]; vMix = aMix; vPar = vec4( 0.0 ); vec2 at = framed || mark > 0 ? uv : p.xz; if ( framed && kind != STREET ) vLook.w = 0.0; float seed = M.z;
+	vTone = TONE[ row ]; vLook = LOOK[ row ]; vAmp = AMP[ row ]; vMix = aMix; vPar = vec4( 0.0 ); vec2 at = framed || mark > 0 && mark != 4 /* the bricks between the bars of a crossing lie in the net of the world */ ? uv : p.xz; if ( framed && kind != STREET ) vLook.w = 0.0; float seed = M.z;
 	if ( kind == LAWN ) { float sport = seed / 255.0, turn = sport > 0.5 ? M.y * 0.01232 : 0.62, f = sport > 0.5 ? 0.62 : 2.1; vPar = vec4( sin( turn ) * f, cos( turn ) * f, sport > 0.5 ? 0.3 : 2.5, mix( 0.03, 0.16, sport ) / f ); } // waves across the bands of the mower, how much they waver, how clearly they show
 	else if ( kind == SOFT ) vPar.xyz = row == 17 ? vec3( 0.8 ) : row == 6 ? vec3( 0.43, 0.31, 0.09 ) : vec3( 0.0 ); // here and there its colour is another
 	else if ( kind == SLAB ) { // slabs per metre along and across, shift across, how often one is cracked

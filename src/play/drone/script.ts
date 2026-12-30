@@ -3,11 +3,13 @@ import type { Key } from '../hands.ts';
 /**
  * What he does with the drone, second by second.  Everything counts from him: hands from his chest (left, up, ahead), the lens from the ground he sits on.
  * Letting it go: the right hand goes to the bag behind him, has the drone, brings it before him on the open palm; its arms come out, the blades turn, it leaves the hand and hangs in the air before him, looking at him; both
- * hands take the controller, and the lens goes over his shoulder and in at the drone's own.  Taking it back is no film run backwards: it comes to the palm, which gives a little under it, and is folded and put away.
+ * hands take the controller, and it goes on, back from him and up; the lens goes over his shoulder, up after it and in at the drone's own.  Taking it back is no film run backwards: it comes to the palm, which gives a little under it, and is folded and put away.
  */
 
 /** Letting it go: when each thing happens, in seconds since he sits. */
-export const GO = { has: 1.72, /** The thumb begins to let go of its shell; it lies on the palm. */ lifts: 2.02, lies: 2.52, open: 2.5, wide: 3.35, turns: 3.3, goes: 4.15, hangs: 5.3, link: 5.95, seen: 6.95 } as const;
+export const GO = { has: 1.72, /** The thumb begins to let go of its shell; it lies on the palm. */ lifts: 2.02, lies: 2.52, open: 2.5, wide: 3.35, turns: 3.3, goes: 4.15, hangs: 5.3, link: 6.3, seen: 7.7 } as const;
+/** It does not wait before him until somebody looks through it: from `hangs` on it climbs, so fast against a way of the same length back home, and where the picture changes most of the way up is behind it. */
+export const OUT = 0.72;
 /** Taking it back, from the moment the lens is out of the drone. */
 export const BACK = { comes: 0.45, down: 2.05, still: 2.75, shut: 3.35, /** He has it at its edge, thumb and fingers. */ grips: 3.82, away: 4.14, over: 4.8 } as const;
 

@@ -78,6 +78,8 @@ export class Traffic {
   }
   private alone(): Visitor { const p = this.ctx.player, h = Math.PI - (p.heading * Math.PI) / 180; return { x: p.position.x, y: p.position.y, z: p.position.z, vx: p.velocity.x, vz: p.velocity.z, fx: Math.sin(h), fz: Math.cos(h) }; }
 
+  /** Whether something drives here, or within `r` metres. */
+  drives(x: number, z: number, r: number): boolean { for (const { p } of this.lanes) for (let i = 3; i < p.length; i += 3) { const a = p[i - 3], b = p[i - 1], u = p[i] - a, v = p[i + 2] - b, k = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); if ((a + u * k - x) ** 2 + (b + v * k - z) ** 2 < r * r) return true; } return false; }
   setQuality(tier: QualityTier): void { this.reach = REACH[tier]; this.want = COUNT[tier]; this.fine = FINE[tier]; this.hourSeen = -1; }
   /** Everything that drives now, for sound and for people who look before they cross. */
   get list(): readonly Car[] { return this.cars; }

@@ -58,7 +58,9 @@ export function settle(r, fine, skip = new Set()) {
     const rim = new Map(); for (const t of L) for (let q = 0; q < 3; q++) { const a = I[t.i + q], b = I[t.i + ((q + 1) % 3)], ka = spot(P, a), kb = spot(P, b), k = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`; rim.has(k) ? rim.set(k, null) : rim.set(k, [a, b]); }
     for (const e of rim.values()) {
       if (!e) continue; const [a, b] = e, dx = P[b * 3] - P[a * 3], dz = P[b * 3 + 2] - P[a * 3 + 2], l = Math.hypot(dx, dz); if (l < 0.05) continue; const nx = dz / l, nz = -dx / l, x = (P[a * 3] + P[b * 3]) / 2, y = (P[a * 3 + 1] + P[b * 3 + 1]) / 2, z = (P[a * 3 + 2] + P[b * 3 + 2]) / 2;
-      if (wall(x, y - deep / 2, z, nx, nz) || wall(x, y + 0.04, z, nx, nz)) continue; for (const [v, d] of [[a, 0], [b, 0], [b, deep], [a, deep]]) more.push([v, d, nx, nz, (P[v * 3] * dx + P[v * 3 + 2] * dz) / l]);
+      if (wall(x, y - deep / 2, z, nx, nz) || wall(x, y + 0.04, z, nx, nz)) continue;
+      const u = (v) => (P[v * 3] * dx + P[v * 3 + 2] * dz) / l, far = r.em[a * 4] >= 200 && Math.max(Math.abs(u(a)), Math.abs(u(b))) > 250 ? Math.round((u(a) + u(b)) / 192) * 96 : 0; /* beyond 256 m the short program takes a material from 200 on for a pane (format.ts) */
+      for (const [v, d] of [[a, 0], [b, 0], [b, deep], [a, deep]]) more.push([v, d, nx, nz, u(v) - far]);
     }
   }
   if (!from.length) return r; const n = P.length / 3, m = n + from.length, every = [...from, ...more.map((q) => q[0])], grow = (a, c) => { const b = new a.constructor(a.length + every.length * c); b.set(a); every.forEach((v, i) => b.set(a.subarray(v * c, v * c + c), a.length + i * c)); return b; }, all = new Uint32Array(I.length + (more.length / 4) * 6), o = { ...r, pos: grow(P, 3), nrm: grow(r.nrm, 3), uv: grow(r.uv, 2), em: grow(r.em, 4), all, sunk, sides: more.length / 4 };

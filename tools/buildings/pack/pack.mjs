@@ -89,6 +89,7 @@ async function main() {
   }
   // ---- pages
   const core = C.world.core, inCore = (b) => { const x = (b.box[0] + b.box[3]) / 2, y = -(b.box[2] + b.box[5]) / 2; return x > core[0] - 60 && x < core[2] + 60 && y > core[1] - 60 && y < core[3] + 60; }, tile = (b, s, off = 0) => `${Math.floor(((b.box[0] + b.box[3]) / 2 - off) / s)}_${Math.floor(((b.box[2] + b.box[5]) / 2 - off) / s)}`;   // off: no border runs across the Quadrangle
+  const like = new Map();   // solid faces of materials from 200 on that lie more than 256 m along: phones and old laptops would see glass there (format.ts, bSash)
   const pages = new Map(), add = (name, level, i) => { let p = pages.get(name); if (!p) pages.set(name, p = { name, level, list: [] }); p.list.push(i); };
   // neighbours stay neighbours in the file: order along a Morton curve
   const morton = (b) => { let x = Math.floor(((b.box[0] + b.box[3]) / 2 + 2048) / 48), y = Math.floor(((b.box[2] + b.box[5]) / 2 + 2560) / 48), m = 0; for (let k = 0; k < 8; k++) m |= ((x >> k) & 1) << (2 * k) | ((y >> k) & 1) << (2 * k + 1); return m; }; B.sort((a, b) => morton(a) - morton(b));
@@ -103,6 +104,7 @@ async function main() {
       for (const s of S) s.a.set(s.k === 'aNrm' ? new Uint16Array(l.aNrm.buffer, l.aNrm.byteOffset, l.aNrm.length) : l[s.k].subarray(0, l.n * s.c), v0 * s.c); for (let i = 0; i < l.idx.length; i++) idx[i0 + i] = l.idx[i] + v0;
       for (const c of l.chunks) { if (!own.parts) index.chunks.push([f, l.of, c[0] + i0, c[1], c[2], c[3], ...(p.level === 0 || (p.level === 1 && l.chunks.length > 1) ? c.slice(4).map(r2) : [])]); else if (last?.[1] === l.of && last[0] === f) last[3] += c[1] + c[2]; else index.chunks.push([f, l.of, c[0] + i0, c[1] + c[2], 0, 0]); for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], c[4 + k]); box[k + 3] = Math.max(box[k + 3], c[7 + k]); } } v0 += l.n; i0 += l.idx.length;
     });
+    if (p.level < 3) for (const l of src) for (const c of l.chunks) for (let t = c[0]; t < c[0] + c[1] + c[2]; t += 3) { const v = l.idx[t] * 4, far = l.aUv[v + 2] & 255; if (l.aEm[v] >= F.SASH.first && far && Math.abs(far - 127.5) > 2) { const s = B[l.of].slug; like.set(s, (like.get(s) ?? 0) + 1); } }
     const gz = gzipSync(encodePage(S, n, idx, p.level === 3, frames), { level: 9 }); writeFileSync(join(OUT, `${p.name}.bin.gz`), gz); hash.update(gz); index.files.push([p.name, p.level, gz.length, n, m, ...box.map(r2), ...(src.some((l) => l.water) ? [1] : [])]); const s = (size[p.level] ??= { files: 0, bytes: 0, tris: 0, verts: 0, max: 0 }); s.files++; s.bytes += gz.length; s.tris += m / 3; s.verts += n; s.max = Math.max(s.max, gz.length);
     const t = F.decodePage(gunzipSync(gz).buffer.slice(0)); check(F, t, S, idx, frames, p.name);
   }
@@ -115,6 +117,7 @@ async function main() {
     }
     const gz = gzipSync(encodePage(S, n, idx, false, frames), { level: 9 }); writeFileSync(join(OUT, 'panes.bin.gz'), gz); hash.update(gz); index.panes = ['panes', gz.length, n, m, box.map(r2), list]; check(F, F.decodePage(gunzipSync(gz).buffer.slice(0)), S, idx, frames, 'panes');
   }
+  if (like.size) { console.error(`! ${[...like].map(([s, n]) => `${s} (${n})`).join(', ')}: solid faces that the short program takes for glass; their texture coordinate u has to stay within 250 m`); process.exitCode = 1; }
   index.stamp = hash.digest('hex').slice(0, 8); writeFileSync(join(OUT, 'index.json'), JSON.stringify(index));
   // ---- metadata for everybody else
   writeFileSync(join(OUT, 'buildings.json'), JSON.stringify(B.filter((b) => b.meta.name || (b.meta.doors?.length && !b.meta.massing) || b.meta.lights?.length || b.meta.seats?.length).map((b) => ({ slug: b.meta.slug ?? b.slug, name: b.meta.name, osmIds: b.meta.osmIds, bbox: b.box.map(r2), doors: b.meta.doors ?? [], lights: b.meta.lights ?? [], seats: b.meta.seats ?? [], views: b.meta.views ?? [] }))));
