@@ -52,8 +52,6 @@ export class Habitat {
   may(spare = 0): boolean { if (this.purse <= spare) return false; this.purse--; this.asked++; return true; }
   /** Height of the highest surface to stand on below `from`. Costs one. */
   floor(x: number, z: number, from: number): number { return this.ctx.world.floorHeight(x, z, from); }
-  /** Does something to stand on lie over the ground there, no higher than a table: the top of a low wall, a step, a kerb? */
-  under(x: number, z: number): boolean { const y = this.height(x, z); return this.ctx.world.floorHeight(x, z, y + 0.8) > y + 0.07; }
   /** Metres to a wall, trunk or bench between two points on the ground (at the height of a small animal), Infinity when the way is free. Costs one, over a hump or a hollow two. */
   blocked(x0: number, z0: number, x1: number, z1: number, up = 0.1): number {
     const y0 = this.height(x0, z0) + up, y1 = this.height(x1, z1) + up, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, ym = this.height(xm, zm) + up; if (Math.abs(ym - (y0 + y1) / 2) < 0.08 || !this.may()) return this.line(x0, y0, z0, x1, y1, z1);

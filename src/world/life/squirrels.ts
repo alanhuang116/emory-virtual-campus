@@ -20,11 +20,11 @@ const F9 = new Float64Array(9), P3 = new Float64Array(3), W3 = new Float64Array(
 
 export class Squirrel {
   place = AWAY; plan: Plan = 'live'; /** ground: heading; bark: direction, 0 = up the trunk */ a = 0; x = 0; y = 0; z = 0; h = 0; az = 0; v = 0; readonly bark = new Bark(); /** frame (columns left, up, forward) and origin in the world */ readonly E: Mat = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]); readonly O = new Float64Array(3);
-  scale: number; readonly tone: number; readonly bold: number; fade = 0; private vanish = false;
+  readonly scale: number; readonly tone: number; readonly bold: number; fade = 0; private vanish = false;
   clip: Clip; t = 0; q: Pose = new Float32Array(CHANNELS); private base: Pose = new Float32Array(CHANNELS); private off: Pose = new Float32Array(CHANNELS); private offT = 1; private offD = 1;
   private over: Clip | null = null; private overT = 0; private flickIn = 3;
   /** going somewhere: goal in the plane (ground x, z; bark height, azimuth), strides still to make */ private moving = false; private gx = 0; private gz = 0; private left = 0; private phase = 0; private pace = 1; private then: (() => void) | null = null; private swerve = 0; private late = 0;
-  private leapT = 0; private leapD = 0; private O0 = new Float64Array(3); private E0: Mat = new Float64Array(9); private O1 = new Float64Array(3); private E1: Mat = new Float64Array(9); private arc = 0; /** How far it lifts its nose in a real jump, and how far it drops it before it lands; 0: only a spring to a trunk or off it. */ private nose = 0; private land: (() => void) | null = null;
+  private leapT = 0; private leapD = 0; private O0 = new Float64Array(3); private E0: Mat = new Float64Array(9); private O1 = new Float64Array(3); private E1: Mat = new Float64Array(9); private arc = 0; private land: (() => void) | null = null;
   /** seconds until the present action ends */ timer = 0; private tree = -1; private home = -1; private near: number[] = []; private nearT = 0; private calm = 0; private side = 1; private barks = 0; private spin = 0; tired = 0; /** the one it runs from */ private ox = 0; private oz = 0;
   // gaze, tail and feet
   private look = 0; private lookTo = 0; private gy = 0; private gp = 0; private gvy = 0; private gvp = 0; private ty = 0; private tp = 0; private gazeT = 0; private lag = new Float64Array(14); private pa = 0; private pf = 0; private breath = 0; private pant = 0;
@@ -39,66 +39,12 @@ export class Squirrel {
 
   // ---- playing clips ---------------------------------------------------------------------------------------------------
   play(name: string, fade = 0.18, t = 0): void { const c = this.s.clips[name]; if (c === this.clip && c.loop) return; sample(c, t, TMP); for (let i = 0; i < CHANNELS; i++) this.off[i] = this.base[i] - TMP[i]; this.offT = 0; this.offD = fade; this.clip = c; this.t = t; }
-  private act(name: string, seconds: number, fade = 0.18): void { this.moving = this.races = false; this.v = 0; const c = this.s.clips[name]; this.play(name, fade, c.loop ? this.s.hab.rnd() * c.dur : 0); this.timer = c.loop ? seconds : c.dur; }
+  private act(name: string, seconds: number, fade = 0.18): void { this.moving = false; this.v = 0; const c = this.s.clips[name]; this.play(name, fade, c.loop ? this.s.hab.rnd() * c.dur : 0); this.timer = c.loop ? seconds : c.dur; }
   flick(name: 'flick' | 'bark' = 'flick'): void { this.over = this.s.clips[name]; this.overT = 0; }
-
-  // ---- on loan ---------------------------------------------------------------------------------------------------------
-  /** A game has borrowed it (src/play/games/squirrel.ts): the game says where to and in what mood, and how a squirrel does that, the animal knows by itself. Meanwhile it fears nobody, minds neither the weather nor how far away anybody is, and thinks and moves in every frame. */
-  lent = false; /** It runs on and on, by what it was told last: heading, m/s. */ private races = false; private to = 0; private rush = 0; /** How far it leans into the curve, to its left; how fast it turns, both smoothed. */ private lean = 0; /** What comes when it is on the bark. */ private aloft: (() => void) | null = null; /** An edge or a step was in its way. */ stopped = false;
-  /** It has done what it was told. */
-  get idle(): boolean { return !this.moving && this.place !== AIR && this.timer <= 0; }
-  get running(): boolean { return this.moving; }
-  get leaping(): boolean { return this.place === AIR; }
-  borrow(): void { this.unpair(); this.lent = true; this.vanish = false; this.trek = this.barks = this.lookTo = 0; this.aloft = null; this.plan = this.place === BARK ? 'hold' : 'live'; if (!this.moving) this.timer = Math.min(this.timer, 0.6); else if (this.place === GROUND && this.tree >= 0) { this.tree = -1; this.act('alert', 0.9, 0.12); } /* it was on its way up a tree */ }
-  /** Its own life goes on where it is. */
-  giveBack(): void { if (!this.lent) return; this.lent = false; this.aloft = null; this.calm = 0; this.tree = this.place === BARK ? this.bark.id : -1; if (this.place === GROUND) { this.plan = 'live'; this.act('crouch', 0.4); } else if (this.place === BARK && !this.moving) { this.plan = 'hold'; this.timer = 1.5; } }
-  /** One of its ways to be where it is, for so many seconds; and how much it minds the visitor, 0 … 1. */
-  does(name: string, seconds: number, fade?: number): void { this.act(name, seconds, fade); }
-  minds(k: number): void { this.lookTo = k; }
-  /** A few hops to a place close by. false: something is in the way. */
-  hops(x: number, z: number): boolean { return this.hopTo(x, z, 'hop'); }
-  /** Off, and on without an end: to be told anew in every frame where to (heading) and how fast (m/s). */
-  runs(to: number, rush: number): void { this.to = to; this.rush = rush; if (this.races) return; this.races = this.moving = true; this.stopped = false; this.plan = 'flee'; this.then = null; this.tree = -1; this.timer = 1e9; }
-  /** Runs to a trunk, at so many m/s, and up; `then`: it has the bark under its feet. */
-  climbs(t: number, then: () => void, rush: number): void { const c = this.s.clips.sprint; this.plan = 'flee'; this.aloft = then; this.mount(t, 'sprint', (rush * c.dur) / (c.stride * this.scale)); }
-  /** Along the bark to a height and a side. */
-  scales(h: number, az: number, then: () => void, pace = 1): void { this.go(h >= this.h ? 'climb' : 'descend', h, az, then, pace); }
-  /** Over a stone or whatever else is low, to a place behind it: up to `rise` metres above where it stands, and as fast as anything that is thrown. Grey squirrels jump higher than a metre. `then`: its hands touch the ground. */
-  vaults(x: number, z: number, rise: number, then: () => void): void {
-    const a = Math.atan2(x - this.x, z - this.z), y = this.O[1]; this.plan = 'flee'; this.tree = -1; this.frameGround(x, z, a, this.O1, this.E1); const T = Math.sqrt(rise / 4.9) + Math.sqrt(Math.max(0.03, rise - this.O1[1] + y) / 4.9);
-    this.leap(T, 0.613 * T * T, 'bound', 0.2, 0.62, () => { this.place = GROUND; this.x = x; this.z = z; this.a = wrap(a); this.y = this.O[1]; if (!this.lent) { this.plan = 'live'; this.act('crouch', 0.6, 0.12); return; } this.v = 2.4; this.phase = 0.62; this.t = 0.62 * this.clip.dur; then(); }); this.nose = 0.5;
-  }
-  /** Can it go up there: bark enough, and a foot that stands free? */
-  fits(t: number): boolean { const T = this.s.hab.trunks; return T.bare[t] >= 2.6 && T.girth[t] >= 0.1 && this.even(t); }
-  /** It stands there at once, as if it had always been there. */
-  appear(x: number, z: number, a: number): void { this.place = GROUND; this.plan = 'live'; this.vanish = false; this.fade = 1; this.x = x; this.z = z; this.a = a; this.v = 0; this.calm = 9; this.tree = this.home = -1; this.s.hab.trunks.near(x, z, 34, this.near); this.state.fill(0); this.stepT.fill(9); this.frameGround(x, z, a, this.O, this.E); this.y = this.O[1]; this.act('forage', 1.5, 0.01); }
-  /** Nobody has it run between his feet. Where its way leads through the place where he will be by then it goes round that in a bend, two hands from his shoes: on the side where he leaves more room, else on the one on which it is going past him already. */
-  private round(to: number): number {
-    const H = this.s.hab, go = H.speed * Math.min(0.25, len2(H.px - this.x, H.pz - this.z) / (this.v + H.speed + 1)), px = H.px + H.vx * go, pz = H.pz + H.vz * go, x = px - this.x, z = pz - this.z, D = len2(x, z); if (!H.here || D > 2.3 || D < 0.01) return to; const at = Math.atan2(x, z), wide = Math.asin(Math.min(1, 0.6 / D)), off = wrap(to - at); if (off >= wide || off <= -wide) return to;
-    const room = (r: number): number => Math.min(1.2, H.blocked(px, pz, px + cos(at) * r, pz - sin(at) * r, 0.13)), l = room(1.2), r = room(-1.2); return at + ((Math.abs(l - r) > 0.25 ? l > r : off >= 0) ? wide : -wide);
-  }
-  /** As sharply as its feet hold; before a sharp corner it brakes with its hands, to turn right round it all but stops, before a wall as well, and its strides go with its speed. */
-  private race(dt: number): void {
-    const H = this.s.hab, err = wrap(this.round(this.to) - this.a), bar = (H.may(), H.blocked(this.x, this.z, this.x + sin(this.a) * 0.7, this.z + cos(this.a) * 0.7, 0.13)) /* with or without a purse: one that has got into a stone does not come out again */, want = Math.min(Math.sqrt(60 * Math.max(0, bar - 0.16)), this.rush * (1 - 0.55 * smooth((Math.abs(err) - 0.5) / 1.3) - 0.36 * smooth((Math.abs(err) - 1.75) / 0.6))); this.v = Math.max(0, this.v + clamp(want - this.v, -32 * dt, 21 * dt)); const agile = 5.2 + 5.2 / (0.35 + this.v), turn = clamp(err, -agile * dt, agile * dt); this.a = wrap(this.a + turn); if (dt > 0) this.lean += (clamp((turn / dt) * this.v * 0.017, -0.42, 0.42) - this.lean) * ease1(dt * 13);
-    if (H.cliff(this.x, this.z, this.x + sin(this.a) * 0.25, this.z + cos(this.a) * 0.25) < 1) { this.stopped = true; this.v = 0; return; } this.stopped = false; const was = this.clip.name, gait = this.v > (was === 'sprint' ? 3.1 : 3.8) ? 'sprint' : this.v > (was === 'hop' ? 1.7 : 1.15) ? 'bound' : 'hop'; if (was !== gait) { const on = was === 'sprint' || was === 'bound' || was === 'hop'; if (!on) this.phase = 0; this.play(gait, on ? 0.14 : 0.1, this.phase * this.s.clips[gait].dur); }
-    // In a bend it does not go where it looked just now, and the end of a low wall may be right beside it. There it runs along the stone and turns with it; and whoever comes straight at it stops.
-    let u = sin(this.a), w = cos(this.a), move = this.v * dt; const up = H.height(this.x, this.z) + 0.13, h = H.ray(this.x, up, this.z, u, 0, w, move + 0.16), l = h ? len2(h.normal.x, h.normal.z) : 0; let nx = 0, nz = 0, d = 0; if (h && l > 0.3) { d = h.distance; nx = h.normal.x / l; nz = h.normal.z / l; } else {
-      /* some of them are only a top to stand on, and no ray from the side ever meets it */ const x = this.x + u * (move + 0.16), z = this.z + w * (move + 0.16); if (H.under(x, z) && !H.under(this.x, this.z)) { let e = move + 0.16; for (let i = 0; i < 3; i++) { const m = (d + e) / 2; if (H.under(this.x + u * m, this.z + w * m)) e = m; else d = m; } d = Math.max(d, 0.01); for (let i = 0; i < 8; i++) { const a = this.a + i * 0.785; if (!H.under(x + sin(a) * 0.14, z + cos(a) * 0.14)) { nx += sin(a); nz += cos(a); } } const k = len2(nx, nz); if (k > 0.2) { nx /= k; nz /= k; } else { nx = -u; nz = -w; } }
-    }
-    if (d) {
-      let into = u * nx + w * nz; if (into > 0) { nx = -nx; nz = -nz; into = -into; } const along = Math.sqrt(Math.max(0, 1 - into * into)); if (along < 0.4) { move = Math.max(0, Math.min(move, d - 0.16)); this.v *= 0.7; } else {
-        u = (u - into * nx) / along; w = (w - into * nz) / along; move *= along; const on = H.ray(this.x, up, this.z, u, 0, w, move + 0.12); if (on) move = Math.max(0, Math.min(move, on.distance - 0.12)); if (H.under(this.x + u * (move + 0.05), this.z + w * (move + 0.05)) && !H.under(this.x, this.z)) move = 0;
-        this.v *= 0.9 + 0.1 * along; this.a = wrap(this.a + clamp(wrap(Math.atan2(u, w) - this.a), -2 * agile * dt, 2 * agile * dt)); const off = clamp(0.06 + d * into, 0, 0.012); if (off && !H.ray(this.x, up, this.z, nx, 0, nz, 0.08)) { this.x += nx * off; this.z += nz * off; } /* in a sharp corner there is another wall on that side */
-      }
-    }
-    this.x += u * move; this.z += w * move; this.phase = (this.phase + move / (this.clip.stride * this.scale)) % 1; this.t = this.phase * this.clip.dur;
-    // And if they still meet, both at full speed: a foot and a half round him is no way for it, there it slips past.
-    if (H.here) { const x = this.x - H.px, z = this.z - H.pz, D = len2(x, z); if (D < 0.45) { const out = Math.min(0.45 - D, 5.5 * dt), k = D > 0.02 ? 1 / D : 0, a = k ? x * k : cos(this.a), b = k ? z * k : -sin(this.a); if (!H.ray(this.x, up, this.z, a, 0, b, out + 0.1)) { this.x += a * out; this.z += b * out; } } }
-  }
 
   // ---- going places ----------------------------------------------------------------------------------------------------
   /** Sets off for a point: ground (x, z) or bark (height, azimuth). The last stride ends exactly there. */
-  private go(gait: string, gx: number, gz: number, then: () => void, pace = 1): void { const c = this.s.clips[gait], d = this.rest(gx, gz); this.gx = gx; this.gz = gz; this.pace = pace; this.then = then; this.left = Math.max(1, Math.round(d / (c.stride * this.scale))); this.moving = true; this.races = false; this.swerve = 0; this.late = this.s.hab.now + (d / (c.stride * this.scale)) * c.dur * 1.9 / pace + 1.6; if (this.clip !== c) { this.play(gait, 0.11, 0); this.phase = 0; } this.timer = 1e9; }
+  private go(gait: string, gx: number, gz: number, then: () => void, pace = 1): void { const c = this.s.clips[gait], d = this.rest(gx, gz); this.gx = gx; this.gz = gz; this.pace = pace; this.then = then; this.left = Math.max(1, Math.round(d / (c.stride * this.scale))); this.moving = true; this.swerve = 0; this.late = this.s.hab.now + (d / (c.stride * this.scale)) * c.dur * 1.9 / pace + 1.6; if (this.clip !== c) { this.play(gait, 0.11, 0); this.phase = 0; } this.timer = 1e9; }
   private du = 0; private dv = 0;
   private rest(gx: number, gz: number): number { if (this.place === BARK) { this.du = -wrap(gz - this.az) * Math.max(0.06, this.bark.radius(this.h)); this.dv = gx - this.h; } else { this.du = gx - this.x; this.dv = gz - this.z; } return len2(this.du, this.dv); }
   private advance(dt: number): void {
@@ -130,7 +76,7 @@ export class Squirrel {
     this.bark.frame(h, az, F9); const nx = F9[3], ny = F9[4], nz = F9[5], ux = F9[6], uy = F9[7], uz = F9[8], ax = uy * nz - uz * ny, ay = uz * nx - ux * nz, a_ = ux * ny - uy * nx, s = sin(a), c = cos(a); O[0] = F9[0]; O[1] = F9[1]; O[2] = F9[2]; axes(E, nx, ny, nz, -s * ax + c * ux, -s * ay + c * uy, -s * a_ + c * uz);
   }
   /** A jump to the frame in O1, E1. */
-  private leap(seconds: number, arc: number, clip: string, from: number, to: number, land: () => void): void { this.O0.set(this.O); this.E0.set(this.E); this.leapT = 0; this.leapD = seconds; this.arc = arc; this.nose = 0; this.land = land; this.place = AIR; this.moving = this.races = false; this.play(clip, 0.08, from * this.s.clips[clip].dur); this.phase = from; this.spin = (to - from) / seconds; this.timer = 1e9; }
+  private leap(seconds: number, arc: number, clip: string, from: number, to: number, land: () => void): void { this.O0.set(this.O); this.E0.set(this.E); this.leapT = 0; this.leapD = seconds; this.arc = arc; this.land = land; this.place = AIR; this.moving = false; this.play(clip, 0.08, from * this.s.clips[clip].dur); this.phase = from; this.spin = (to - from) / seconds; this.timer = 1e9; }
 
   // ---- what it does ----------------------------------------------------------------------------------------------------
   /** How near the visitor may come before the animal runs, metres. Somebody who sits or stands still is soon part of the lawn. */
@@ -159,14 +105,13 @@ export class Squirrel {
     const rest = (): void => { this.plan = 'freeze'; this.act('alert', H.between(1.5, 3)); }; this.tree = -1; if (far < 0.6) rest(); else this.go('sprint', this.x + sin(a) * far, this.z + cos(a) * far, rest);
   }
   /** Runs to a trunk and up. */
-  private mount(t: number, gait: string, pace = 1): void {
+  private mount(t: number, gait: string): void {
     const T = this.s.hab.trunks; this.tree = t; const R = T.girth[t] * 1.45, dx = this.x - T.x[t], dz = this.z - T.z[t], D = len2(dx, dz) || 1, to = R + 0.30; const jump = (): void => {
       this.bark.set(T, t); this.place = GROUND; const az = Math.atan2(this.x - T.x[t], this.z - T.z[t]), h = 0.30 + 0.05 * this.pace + (gait === 'sprint' ? 0.12 : 0) + this.foot(az); this.h = h; this.az = az; this.frameBark(h, az, 0, this.O1, this.E1); this.leap(0.17, 0.03, 'bound', 0.2, 0.52, () => { this.place = BARK; this.a = 0; this.y = this.O[1]; this.up(); });
-    }; if (D < to + 0.06) jump(); else this.go(gait, T.x[t] + (dx / D) * to, T.z[t] + (dz / D) * to, jump, pace);
+    }; if (D < to + 0.06) jump(); else this.go(gait, T.x[t] + (dx / D) * to, T.z[t] + (dz / D) * to, jump);
   }
   /** Just landed on bark. */
   private up(): void {
-    if (this.aloft) { const f = this.aloft; this.aloft = null; f(); return; }
     const H = this.s.hab, afraid = this.plan === 'flee', top = Math.max(1.4, this.bark.top); if (this.plan === 'chase') { this.whirl(); return; } if (this.plan === 'leave') { this.go('climb', Math.min(top, H.between(5, 8)), wrap(this.bearing() + PI), () => { this.vanish = true; this.act('cling', 2); }, 1); return; }
     const h = Math.min(top, afraid ? H.between(1.5, 3.4) : H.between(1.1, 2.4)), az = afraid ? wrap(this.bearing(this.ox, this.oz) + this.side * H.between(2.3, 3.1)) : this.az + H.between(-0.8, 0.8); this.go('climb', h, az, () => { this.plan = 'hold'; this.act('cling', H.between(1.2, 3), 0.14); }, afraid ? 1.25 : 0.95);
   }
@@ -251,14 +196,14 @@ export class Squirrel {
   update(dt: number): void {
     const H = this.s.hab; if (this.place === AWAY) { if (this.s.wanted > this.s.present && this.timer < H.now && this.spawn()) this.s.present++; return; }
     if (this.vanish) { this.fade -= dt * 1.4; if (this.fade <= 0) { this.leave(H.between(4, 25)); return; } } else if (this.fade < 1) this.fade = Math.min(1, this.fade + dt * 2);
-    const away = len2(this.O[0] - H.fx, this.O[2] - H.fz); if (!this.lent && (away > 95 || (away > 62 && !this.seen && H.rnd() < dt * 0.15) || (this.id >= this.s.limit && !this.seen))) { this.unpair(); this.leave(0); return; }
+    const away = len2(this.O[0] - H.fx, this.O[2] - H.fz); if (away > 95 || (away > 62 && !this.seen && H.rnd() < dt * 0.15) || (this.id >= this.s.limit && !this.seen)) { this.unpair(); this.leave(0); return; }
     if ((this.nearT -= dt) < 0) { this.nearT = 0.8 + H.rnd() * 0.4; if (this.place !== AIR) H.trunks.near(this.O[0], this.O[2], 34, this.near); }
-    const d = this.distance(), fly = this.flight(); let danger = !this.lent && H.here && d < fly && !this.vanish; if (danger || this.plan !== 'flee') { this.ox = H.px; this.oz = H.pz; } if (!danger && !this.lent && !this.vanish && this.plan !== 'flee') danger = this.crowded(); this.timer -= dt; this.calm = danger ? 0 : this.calm + dt; const t0 = this.clip, moved = this.O[0] + this.O[1] + this.O[2] + this.a;
+    const d = this.distance(), fly = this.flight(); let danger = H.here && d < fly && !this.vanish; if (danger || this.plan !== 'flee') { this.ox = H.px; this.oz = H.pz; } if (!danger && !this.vanish && this.plan !== 'flee') danger = this.crowded(); this.timer -= dt; this.calm = danger ? 0 : this.calm + dt; const t0 = this.clip, moved = this.O[0] + this.O[1] + this.O[2] + this.a;
     if (this.plan === 'follow') { const p = this.partner; if (!p || p.plan !== 'chase' || (danger && d < 2.6)) { if (p) this.unpair(); else this.loose(); } else if (!this.replay() && this.place === GROUND) { if (this.moving) this.advance(dt); this.settle(dt, false); } }
     if (this.plan !== 'follow') {
-      if (this.lent) { if (!this.races && this.lean) this.lean *= 1 - ease1(dt * 13); if (!this.moving && this.scale < 1.2) this.scale += Math.min(0.025 * dt, 1.2 - this.scale); /* a well fed one, 48 cm with its tail: who is to be followed over a lawn on a telephone must be seen; nobody sees it grow */ } else if (this.place === GROUND) this.onGround(dt, d, fly, danger); else if (this.place === BARK) this.onBark(dt, d, danger);
-      if (this.place === AIR) { this.leapT += dt; const u = Math.min(1, this.leapT / this.leapD), k = this.nose ? u : u * (1.35 - 0.35 * u), b = (this.nose ? 4 * u * (1 - u) : sin(u * PI)) * this.arc; for (let c = 0; c < 3; c++) this.O[c] = this.O0[c] + (this.O1[c] - this.O0[c]) * k + b * (this.E0[c * 3 + 1] + this.E1[c * 3 + 1]); mix3(this.E, 0, this.E0, 0, this.E1, 0, smooth(u * 1.1)); if (this.nose) rear(this.E, this.nose * sin(u * 2 * PI)); this.phase += this.spin * dt; this.t = this.phase * this.clip.dur; if (u >= 1) { this.O.set(this.O1); this.E.set(this.E1); const f = this.land; this.land = null; this.phase = 0; f?.(); } }
-      else { if (this.races) this.race(dt); else if (this.moving) this.advance(dt); if (this.place === GROUND) { if (this.moving || this.sat < 1.2) this.clear(); this.settle(dt, false); } else if (this.place === BARK) this.settle(dt, true); } if (this.plan === 'chase') this.record();
+      if (this.place === GROUND) this.onGround(dt, d, fly, danger); else if (this.place === BARK) this.onBark(dt, d, danger);
+      if (this.place === AIR) { this.leapT += dt; const u = Math.min(1, this.leapT / this.leapD), k = u * (1.35 - 0.35 * u), b = sin(u * PI) * this.arc; for (let c = 0; c < 3; c++) this.O[c] = this.O0[c] + (this.O1[c] - this.O0[c]) * k + b * (this.E0[c * 3 + 1] + this.E1[c * 3 + 1]); mix3(this.E, 0, this.E0, 0, this.E1, 0, smooth(u * 1.1)); this.phase += this.spin * dt; this.t = this.phase * this.clip.dur; if (u >= 1) { this.O.set(this.O1); this.E.set(this.E1); const f = this.land; this.land = null; this.phase = 0; f?.(); } }
+      else { if (this.moving) this.advance(dt); if (this.place === GROUND) { if (this.moving || this.sat < 1.2) this.clear(); this.settle(dt, false); } else if (this.place === BARK) this.settle(dt, true); } if (this.plan === 'chase') this.record();
     }
     if (!this.moving && this.place !== AIR && this.plan !== 'follow') this.t += dt; if (this.over && (this.overT += dt) > this.over.dur) this.over = null;
     this.rigid = t0 !== this.clip || Math.abs(this.O[0] + this.O[1] + this.O[2] + this.a - moved) > 1e-5 || this.over ? 0 : this.rigid + dt;
@@ -266,7 +211,7 @@ export class Squirrel {
   private su = 0; private sv = 0; private sa = 9; private sat = 0;
   private leave(after: number): void { this.sa = 9; this.tries = this.trek = 0; this.place = AWAY; this.moving = false; this.plan = 'live'; this.timer = this.s.hab.now + after; this.s.present--; this.unpair(); }
   /** Follows the plane of the ground or of the bark, a little softened. */
-  private settle(dt: number, bark: boolean): void { const u = bark ? this.h : this.x, v = bark ? this.az : this.z; if (u !== this.su || v !== this.sv || this.a !== this.sa) { this.su = u; this.sv = v; this.sa = this.a; this.sat = 0; } else if ((this.sat += dt) > 0.4) return; /* it sits still and lies flat already */ if (bark) this.frameBark(this.h, this.az, this.a, this.O, this.E1); else { this.frameGround(this.x, this.z, this.a, this.O, this.E1); this.y = this.O[1]; if (this.lent && (this.lean > 0.004 || this.lean < -0.004)) tip(this.E1, this.lean); } mix3(this.E, 0, this.E, 0, this.E1, 0, ease1(dt * (bark ? 26 : 34))); }
+  private settle(dt: number, bark: boolean): void { const u = bark ? this.h : this.x, v = bark ? this.az : this.z; if (u !== this.su || v !== this.sv || this.a !== this.sa) { this.su = u; this.sv = v; this.sa = this.a; this.sat = 0; } else if ((this.sat += dt) > 0.4) return; /* it sits still and lies flat already */ if (bark) this.frameBark(this.h, this.az, this.a, this.O, this.E1); else { this.frameGround(this.x, this.z, this.a, this.O, this.E1); this.y = this.O[1]; } mix3(this.E, 0, this.E, 0, this.E1, 0, ease1(dt * (bark ? 26 : 34))); }
 
   private onGround(_dt: number, d: number, fly: number, danger: boolean): void {
     const H = this.s.hab; if (this.plan === 'flee' || this.plan === 'chase' || this.plan === 'leave') return; if (danger) { if (this.tired < H.now) { this.tired = H.now + 1; this.flee(); } return; }
@@ -297,7 +242,7 @@ export class Squirrel {
     q.set(base); if (this.over) { sample(this.over, this.overT, TMP); for (let i = 0; i < C.ON; i++) q[i] += TMP[i]; for (let i = C.TP; i < C.NUT; i++) q[i] += TMP[i]; q[C.BELLY] += TMP[C.BELLY]; }
     if ((this.flickIn -= dt) < 0) { const tense = this.lookTo > 0.5; this.flickIn = tense ? H.between(0.7, 2.6) : H.between(4, 14); if (!this.over && !this.moving && this.place !== AIR) this.flick(); }
     // gaze: jumps from one thing to the next, then rests; the eyes sit at the sides, so it need not face what it watches
-    this.look += (this.lookTo * (this.moving ? 0.35 : 1) - this.look) * (ease1(dt * 7)); if ((this.gazeT -= dt) < 0 || this.gazeT > 9) { this.gazeT = H.between(0.35, 1.7); const own = this.lent && H.here, dx = (own ? H.px : H.cx) - O[0], dy = (own ? H.py + 1.6 : H.cy) - O[1] - 0.1, dz = (own ? H.pz : H.cz) - O[2], l = len3(dx, dy, dz) || 1, f = (E[2] * dx + E[5] * dy + E[8] * dz) / l, s = (E[0] * dx + E[3] * dy + E[6] * dz) / l, u = (E[1] * dx + E[4] * dy + E[7] * dz) / l, yaw = Math.atan2(s, f); this.ty = Math.abs(yaw) > 1.0 ? Math.sign(yaw) * Math.min(1.15, Math.abs(yaw) - 0.85) : this.id % 2 ? yaw : yaw * 0.4; this.tp = clamp(Math.asin(clamp(u, -1, 1)) * 0.7, -0.5, 0.8) + 0.05; }
+    this.look += (this.lookTo * (this.moving ? 0.35 : 1) - this.look) * (ease1(dt * 7)); if ((this.gazeT -= dt) < 0 || this.gazeT > 9) { this.gazeT = H.between(0.35, 1.7); const dx = H.cx - O[0], dy = H.cy - O[1] - 0.1, dz = H.cz - O[2], l = len3(dx, dy, dz) || 1, f = (E[2] * dx + E[5] * dy + E[8] * dz) / l, s = (E[0] * dx + E[3] * dy + E[6] * dz) / l, u = (E[1] * dx + E[4] * dy + E[7] * dz) / l, yaw = Math.atan2(s, f); this.ty = Math.abs(yaw) > 1.0 ? Math.sign(yaw) * Math.min(1.15, Math.abs(yaw) - 0.85) : this.id % 2 ? yaw : yaw * 0.4; this.tp = clamp(Math.asin(clamp(u, -1, 1)) * 0.7, -0.5, 0.8) + 0.05; }
     const w = 24, ey = this.ty - this.gy, ep = this.tp - this.gp; this.gvy += (ey * w * w - this.gvy * 2 * w * 0.8) * Math.min(dt, 0.03); this.gvp += (ep * w * w - this.gvp * 2 * w * 0.8) * Math.min(dt, 0.03); this.gy += this.gvy * Math.min(dt, 0.03); this.gp += this.gvp * Math.min(dt, 0.03); const L = this.look; if (L > 0.01) { q[C.HW] += (this.gy - q[C.HW]) * L; q[C.HP] += (this.gp - q[C.HP]) * L * 0.8; q[C.HR] += this.gy * -0.12 * L; q[C.S2W] += this.gy * 0.16 * L; }
     // breath: quick, and quicker after a run
     this.pant += ((this.v > 1.5 ? 1 : 0) - this.pant) * (ease1(dt * (this.v > 1.5 ? 1.2 : 0.12))); this.breath += dt * (2.2 + 2.2 * this.pant); q[C.BREATH] = sin(this.breath * 2 * PI) * (0.016 + 0.016 * this.pant);
@@ -322,22 +267,18 @@ export class Squirrel {
     }
   }
   draw(dt: number, frame: number): void {
-    if (this.place === AWAY) { this.seen = 0; this.drawn = false; return; } const S = this.s, H = S.hab, O = this.O, d = len3(O[0] - H.cx, O[1] - H.cy, O[2] - H.cz), z = d * H.zoom, vis = (d < S.range || this.lent) && H.sees(O[0], O[1] + 0.1, O[2], 0.4); this.seen = vis ? 1 : 0; if (!vis && !S.probe) { this.every = this.lively() ? 2 : 4; if (this.drawn) { this.state.fill(0); this.drawn = false; this.owed = 0; } return; }
+    if (this.place === AWAY) { this.seen = 0; this.drawn = false; return; } const S = this.s, H = S.hab, O = this.O, d = len3(O[0] - H.cx, O[1] - H.cy, O[2] - H.cz), z = d * H.zoom, vis = d < S.range && H.sees(O[0], O[1] + 0.1, O[2], 0.4); this.seen = vis ? 1 : 0; if (!vis && !S.probe) { this.every = this.lively() ? 2 : 4; if (this.drawn) { this.state.fill(0); this.drawn = false; this.owed = 0; } return; }
     const lod = z < S.near && S.closeups < 2 ? 0 : z < S.mid ? 1 : 2; if (!lod) S.closeups++;
     // what is far away gets a new pose every second or third frame and is only pushed along in between
-    const lively = this.lively(), every = (this.every = S.probe || this.lent || z < (lively ? 13 : 6.5) ? 1 : z < (lively ? 32 : 15) ? 2 : z < 30 || lively ? 3 : 4), D = this.drawnAt; this.owed += dt; if ((frame + this.id) % every === 0 || !this.drawn) { this.pose(this.owed, z < 14 || this.lent || S.probe); this.owed = 0; } else if (O[0] !== D[0] || O[1] !== D[1] || O[2] !== D[2]) S.herd.shift(this.slot, S.rig.n, O[0] - D[0], O[1] - D[1], O[2] - D[2]); D[0] = O[0]; D[1] = O[1]; D[2] = O[2]; this.drawn = true; if (!vis) return; if (d < 40 && this.place === GROUND) S.unseen = 0;
+    const lively = this.lively(), every = (this.every = S.probe || z < (lively ? 13 : 6.5) ? 1 : z < (lively ? 32 : 15) ? 2 : z < 30 || lively ? 3 : 4), D = this.drawnAt; this.owed += dt; if ((frame + this.id) % every === 0 || !this.drawn) { this.pose(this.owed, z < 14 || S.probe); this.owed = 0; } else if (O[0] !== D[0] || O[1] !== D[1] || O[2] !== D[2]) S.herd.shift(this.slot, S.rig.n, O[0] - D[0], O[1] - D[1], O[2] - D[2]); D[0] = O[0]; D[1] = O[1]; D[2] = O[2]; this.drawn = true; if (!vis) return; if (d < 40 && this.place === GROUND) S.unseen = 0;
     const m = S.meta, taa = this.v > 0.3 || this.place === AIR ? 0.93 : 0.965, fade = this.fade >= 1 ? 0 : Math.max(0.001, 1 - this.fade); S.herd.add(m.lods, lod, this.slot, taa, H.ctx.env.wetness * 0.6, this.tone, fade); if (d < 30) S.herd.add(m.lods, Math.max(1, lod), this.slot, 1, 0, 1, 0, true);
   }
   /** Moves its place, not only its limbs. */
   private lively(): boolean { return this.moving || this.place === AIR || this.plan === 'follow'; }
   /** Those far off or out of sight think and move in longer strides, as often as they get a new pose. */
-  tick(dt: number, frame: number): void { this.wait += dt; if (this.every > 1 && !this.lent && (frame + this.id) % this.every && this.place !== AWAY && this.plan !== 'chase') return; const t = this.wait; this.wait = 0; this.update(t); }
+  tick(dt: number, frame: number): void { this.wait += dt; if (this.every > 1 && (frame + this.id) % this.every && this.place !== AWAY && this.plan !== 'chase') return; const t = this.wait; this.wait = 0; this.update(t); }
   private every = 1; private wait = 0; private drawn = false; private owed = 0; private drawnAt = new Float64Array(3);
 }
-/** Leans over to its left by so many radians, about the line on which its feet stand. */
-function tip(E: Mat, r: number): void { const s = sin(r), c = cos(r); for (let i = 0; i < 9; i += 3) { const l = E[i], u = E[i + 1]; E[i] = l * c - u * s; E[i + 1] = u * c + l * s; } }
-/** Lifts its nose by so many radians. */
-function rear(E: Mat, r: number): void { const s = sin(r), c = cos(r); for (let i = 0; i < 9; i += 3) { const u = E[i + 1], f = E[i + 2]; E[i + 1] = u * c - f * s; E[i + 2] = f * c + u * s; } }
 /** Columns left, up, forward. */
 function axes(E: Mat, nx: number, ny: number, nz: number, fx: number, fy: number, fz: number): void { E[0] = ny * fz - nz * fy; E[3] = nz * fx - nx * fz; E[6] = nx * fy - ny * fx; E[1] = nx; E[4] = ny; E[7] = nz; E[2] = fx; E[5] = fy; E[8] = fz; }
 
@@ -347,15 +288,13 @@ export class Squirrels {
   constructor(readonly hab: Habitat, readonly herd: Herd, data: LifeData, max: number, rig?: SquirrelRig, clips?: Record<string, Clip>) {
     this.meta = data.meta.models.squirrel; this.rig = rig ?? new SquirrelRig(this.meta); this.clips = clips ?? compile(this.rig); this.order = Object.values(this.clips); const b = this.rig.bone; this.ends = [b.handL, b.handR, b.footL, b.footR]; for (let i = 0; i < max; i++) this.all.push(new Squirrel(this, i, herd.reserve(this.meta.bones.length)));
   }
-  /** One for a game that finds none here: it stands there at once, so nobody may be looking. It is borrowed already. null: there are too many about. */
-  bring(x: number, z: number, a: number): Squirrel | null { const q = this.all.find((o) => o.place === AWAY) ?? null; if (!q) return null; this.present++; q.appear(x, z, a); q.borrow(); return q; }
   /** The visitor was put somewhere else: start over around the new place. */
   renew(): void { this.scanT = 0; this.unseen = 6; }
   update(dt: number): void {
     const H = this.hab; if ((this.scanT -= dt) < 0) { this.scanT = 1.5; H.trunks.near(H.fx, H.fz, 74, this.scan); }
     const s = H.ctx.env.season; this.wanted = Math.round(this.limit * (s === 'autumn' ? 1 : s === 'winter' ? 0.62 : 0.8) * smooth(H.day * 1.5) * (1 - 0.72 * smooth((H.rain - 0.2) * 3)) * (1 - smooth((H.rain - 0.7) * 6)));
     this.unseen += dt; for (const o of this.all) o.tick(dt, H.frame);
-    if ((this.chaseT -= dt) < 0) { this.chaseT = H.between(6, 16); for (const p of this.all) { if (p.place !== GROUND || p.lent || p.partner || p.plan !== 'live' || p.distance() < 7) continue; const l = this.all.find((o) => o !== p && !o.lent && o.place === GROUND && !o.partner && o.plan === 'live' && len2(o.x - p.x, o.z - p.z) < 5 && o.distance() > 7); if (l && l.startChase(p)) break; } }
+    if ((this.chaseT -= dt) < 0) { this.chaseT = H.between(6, 16); for (const p of this.all) { if (p.place !== GROUND || p.partner || p.plan !== 'live' || p.distance() < 7) continue; const l = this.all.find((o) => o !== p && o.place === GROUND && !o.partner && o.plan === 'live' && len2(o.x - p.x, o.z - p.z) < 5 && o.distance() > 7); if (l && l.startChase(p)) break; } }
   }
   draw(dt: number, frame: number): void { this.closeups = 0; for (const o of this.all) o.draw(dt, frame); }
 }

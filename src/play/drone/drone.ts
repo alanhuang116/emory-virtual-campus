@@ -35,8 +35,8 @@ const P = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quater
 /** Radians: how the lens looks over the campus when the drone has come up, a little down and level enough to fly ahead. */
 const OVER = -10 * DEG;
 /** The mouse has every direction. Up and down have their keys as well, straight and without turning the lens, and whoever flies shall know of them: out of its lens, and from beside him. */
-type Hint = { key: string; pad?: string; text: Text };
-const AHEAD: Hint = { key: 'key.left', pad: '', text: { en: 'ahead', zh: '前进' } }, FLY: Hint = { key: 'W A S D', text: { en: 'fly', zh: '飞行' } }, HIGHER: Hint = { key: 'key.space', pad: 'RT', text: { en: 'up', zh: '上升' } }, LOWER: Hint = { key: 'C', pad: 'LT', text: { en: 'down', zh: '下降' } }, FAST: Hint = { key: 'Shift', pad: 'L ↓', text: { en: 'faster', zh: '加速' } }, HOME: Hint = { key: 'F', pad: 'B', text: { en: 'fly home', zh: '返航' } };
+type Hint = { key: string; pad?: string; text: Text; out?: true };
+const AHEAD: Hint = { key: 'key.left', pad: '', text: { en: 'ahead', zh: '前进' } }, FLY: Hint = { key: 'W A S D', text: { en: 'fly', zh: '飞行' } }, HIGHER: Hint = { key: 'key.space', pad: 'RT', text: { en: 'up', zh: '上升' } }, LOWER: Hint = { key: 'C', pad: 'LT', text: { en: 'down', zh: '下降' } }, FAST: Hint = { key: 'Shift', pad: 'L ↓', text: { en: 'faster', zh: '加速' } }, /** Whoever has had enough looks for a word that says so; that it flies home by itself then is the second half of it. */ HOME: Hint = { key: 'F', pad: 'B', text: { en: 'exit and fly home', zh: '退出并返航' }, out: true };
 const INSIDE: Hint[] = [{ key: 'key.mouse', text: { en: 'turn, climb, dive', zh: '转向、升降' } }, AHEAD, FLY, HIGHER, LOWER, FAST, { key: 'E', text: { en: 'laser scan', zh: '激光扫描' } }, { key: 'V', text: { en: 'pilot’s view', zh: '操控者' } }, HOME], BESIDE: Hint[] = [{ key: 'key.mouse', text: { en: 'turn, higher, lower', zh: '转向、升降' } }, AHEAD, FLY, HIGHER, LOWER, FAST, { key: 'V', text: { en: 'back to its lens', zh: '回到镜头' } }, HOME];
 
 /**
@@ -68,7 +68,7 @@ export class DroneSystem implements GameSystem, Pastime {
   /** Something is going on with it. */ get active(): boolean { return this.phase !== 'off'; }
   /** The wind in its microphone and the voice of its blades, 0 … 1, for the ear; how far away it is. */
   get heard(): { x: number; y: number; z: number; power: number; load: number; far: number; through: boolean; rush: number } | null { if (this.phase === 'off' || this.power <= 0) return null; const c = this.through ? 0 : this.craft.object.position.distanceTo(this.ctx.camera.position), f = this.flight, v = f.vel.length(); const { x, y, z } = this.craft.object.position; return { x, y, z, power: this.power, load: this.phase === 'fly' || this.phase === 'home' || (this.phase === 'launch' && this.gone) ? clamp(0.25 + v * 0.02 + Math.max(0, f.vel.y) * 0.06 + Math.hypot(f.lean.x, f.lean.y) * 0.5, 0, 1) : 0.25, far: c, through: this.through, rush: this.through ? clamp(v / 26, 0, 1) : 0 }; }
-  private inside = { id: 'drone' as const, hints: INSIDE, thumbs: [{ id: 'view', icon: 'eye', text: { en: 'View', zh: '视角' } }, { id: 'scan', icon: 'scan', text: { en: 'Scan', zh: '扫描' } }, { id: 'home', icon: 'home', text: { en: 'Home', zh: '返航' } }] };
+  private inside = { id: 'drone' as const, hints: INSIDE, thumbs: [{ id: 'view', icon: 'eye', text: { en: 'View', zh: '视角' } }, { id: 'scan', icon: 'scan', text: { en: 'Scan', zh: '扫描' } }, { id: 'home', icon: 'home', text: { en: 'Exit', zh: '退出' }, out: true as const }] };
   private beside = { id: 'drone' as const, hints: BESIDE, thumbs: this.inside.thumbs.filter((b) => b.id !== 'scan') };
   activity(): ReturnType<Play['activity']> { return this.phase === 'fly' || this.phase === 'home' ? (this.outside ? this.beside : this.inside) : null; }
   /** A button at the right thumb. */
