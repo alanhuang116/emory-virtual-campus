@@ -19,7 +19,7 @@ export function write(key: string, value: unknown): void {
 export interface Settings {
   lang: Lang; quality: QualityTier | 'auto'; fov: number; sensitivity: number; invertY: boolean;
   volume: Record<AudioBus | 'music', number>; /** The quick switch in the menu; the slider keeps its place. */ music: boolean; motion: 'auto' | 'reduced' | 'full'; text: number; /** auto: feet for English readers in the United States, metres for everybody else. */ units: 'auto' | 'm' | 'ft'; /** On-screen help. */ hud: 'full' | 'quiet' | 'off'; names: 'hold' | 'always';
-  avatar: string | null; stepFree: boolean; /** The campus keeps the hour, the day and the weather of Atlanta (live.ts). */ live: boolean;
+  avatar: string | null; stepFree: boolean; /** The campus keeps the hour, the day and the weather of Atlanta (live.ts). Only for this visit, so it is never stored: whoever opens the site again starts on the usual fine morning. `Here` carries it on when a phone has closed the page. */ live: boolean;
 }
 const first = (): string => (typeof navigator === 'undefined' ? 'en' : navigator.languages?.[0] ?? navigator.language ?? 'en').toLowerCase();
 export const unitsOf = (s: Settings): 'm' | 'ft' => (s.units !== 'auto' ? s.units : s.lang === 'en' && first() === 'en-us' ? 'ft' : 'm');
@@ -35,6 +35,6 @@ export function loadSettings(): Settings {
   const d = defaults(), s = read<Partial<Settings>>('settings', {}); if (read('v', 1) < 2) { delete s.hud; write('v', 2); } // "Full" is a new mode and the new default
   if ((s.quality as string) === 'pictures') delete s.quality; // until 23 December 2026 one could choose the campus in pictures here
   const ask = typeof location === 'undefined' ? null : /[?&]lang=(en|zh)\b/.exec(location.search)?.[1] as Lang | undefined; // a link to share in one language
-  return { ...d, ...s, ...(ask ? { lang: ask } : {}), volume: { ...d.volume, ...s.volume } };
+  return { ...d, ...s, ...(ask ? { lang: ask } : {}), volume: { ...d.volume, ...s.volume }, live: false }; // until 29 December 2026 `live` was stored as well
 }
-export const saveSettings = (s: Settings): void => write('settings', s);
+export const saveSettings = (s: Settings): void => write('settings', { ...s, live: undefined });

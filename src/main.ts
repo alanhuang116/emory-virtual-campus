@@ -81,7 +81,7 @@ function home(): void { here = null; forget(); game?.begin(); const v = open(); 
 const remembers = !q.has('test') || q.get('test') === 'back', /** Noted in this tab: why it has to make do with the pictures. src/views/first.ts reads it too. */ WHY = 'campus.why';
 /** Keeps in this tab where he is and what hangs in the sky. `picture`: also what he sees. */
 function remember(g: Game, picture = false): void {
-  const { env, player: { position: p } } = g.engine.ctx, { yaw, pitch } = g.campus.player; if (ui.started && stands) keep({ x: p.x, y: p.y, z: p.z, yaw, pitch, hour: env.hour, day: env.dayOfYear, season: env.season, weather: env.weather, timeScale: g.sky?.timeScale ?? 1, playing: true }, picture ? g.glimpse() : undefined);
+  const { env, player: { position: p } } = g.engine.ctx, { yaw, pitch } = g.campus.player; if (ui.started && stands) keep({ x: p.x, y: p.y, z: p.z, yaw, pitch, hour: env.hour, day: env.dayOfYear, season: env.season, weather: env.weather, timeScale: g.sky?.timeScale ?? 1, live: ui.settings.live, playing: true }, picture ? g.glimpse() : undefined);
 }
 /** What is still to be noted when he leaves. The engine gives the graphics card back right after that (Engine.leave), and the note holds a picture: so this has to hear of it first. */
 let gone = (): void => undefined; addEventListener('pagehide', () => gone());
@@ -119,7 +119,7 @@ async function takeOver(g: Game, usual: Light | null): Promise<void> {
 
 // ---- the campus in pictures: where there can be no living one ----
 /** Before the campus stands: where he is among the pictures, for the page that comes next. */
-function noteView(): void { const v = view; if (v && ui.el.dataset.screen === 'look') keep({ x: v.pose.x, z: v.pose.z, yaw: v.pose.yaw, pitch: v.pose.pitch, hour: 10.5, day: 295, season: 'autumn', weather: 'partly', timeScale: 1, playing: true }, lost ? undefined : v.glimpse()); }
+function noteView(): void { const v = view; if (v && ui.el.dataset.screen === 'look') keep({ x: v.pose.x, z: v.pose.z, yaw: v.pose.yaw, pitch: v.pose.pitch, hour: 10.5, day: 295, season: 'autumn', weather: 'partly', timeScale: 1, live: ui.settings.live, playing: true }, lost ? undefined : v.glimpse()); }
 /** The page starts again, in pictures: what the living campus holds of the memory has to go first. This tab stays with them, also when a telephone has closed it in the background, until he asks for the living campus. The address does not say so: whoever gets it from him comes to the living one. */
 function toPictures(why: Reason): void {
   const u = new URL(location.href), p = u.searchParams; p.delete('quality'); write('walk', false); try { sessionStorage.setItem(WHY, why); } catch { p.set('view', 'pictures'); /* nothing can be noted here */ }
@@ -138,7 +138,7 @@ async function pictures(reason: Reason): Promise<void> {
 }
 
 async function run(): Promise<void> {
-  await served; const asks = asksForPictures(); if (asks) { await pictures(asks).catch((e: unknown) => { console.error(e); ui.fail('network'); }); return; } if (ui.settings.live) ui.live.start(); const world = part(() => import('./game.ts')); world.catch(() => undefined); // the picture comes first, then three.js and the world
+  await served; if (here?.live) ui.settings.live = true; /* the same visit goes on */ const asks = asksForPictures(); if (asks) { await pictures(asks).catch((e: unknown) => { console.error(e); ui.fail('network'); }); return; } if (ui.settings.live) ui.live.start(); const world = part(() => import('./game.ts')); world.catch(() => undefined); // the picture comes first, then three.js and the world
   // While that is on its way: how fast is this device? The answer chooses the quality, and the make of one that the visitor has chosen himself. (Tools name one in the address, and get it as it is, or with &light as weaker devices do.)
   if (q.has('light')) device.light = q.get('light') !== '0'; let no: Reason | null = null; if (asked.tier === 'auto' || !q.has('quality')) { device.speed = await speed(); if (!device.speed) no = 'webgl'; else if (spare() && (fitTier(device.speed).weak || Date.now() - read('slow', 0) < 7 * 864e5 /* it has been tried here */)) no = 'weak'; } else if (!view?.modern && !webgl2()) no = 'webgl'; if (typeof WebAssembly !== 'object') no = 'webgl'; // the pictures on walls and lawns are unpacked by such a program
   if (no) { await pictures(no).catch((e: unknown) => { console.error(e); ui.fail('webgl'); }); return; }

@@ -104,7 +104,7 @@ export class LampShadows {
     for (const i of best) if (i >= 0 && !cells.some((c) => c.lamp === i)) { const c = cells.find((k) => k.lamp < 0); if (!c) break; this.place(c, i); }
   }
   private place(c: Cell, i: number): void {
-    const o = i * W, T = table, cam = c.camera, r = T[o + 4]; c.free(); c.lamp = i; c.still = -1; c.age = 0; c.tan = T[o + 6]; c.reach = Math.min(r, 34); cam.position.set(T[o], T[o + 1], T[o + 2]); cam.fov = (2 * Math.atan(c.tan) * 180) / Math.PI; cam.lookAt(T[o], T[o + 1] - 1, T[o + 2]); cam.updateMatrix(); cam.updateMatrixWorld(true); cam.updateProjectionMatrix();
+    const o = i * W, T = table, cam = c.camera, r = T[o + 4]; c.free(); c.lamp = i; c.still = -1; c.age = 0; c.tan = T[o + 6]; c.reach = Math.min(r, 34); cam.position.set(T[o], T[o + 1], T[o + 2]); cam.updateMatrix(); /* lookAt() asks the matrix where the lens hangs: with that of the lamp before, it would look across from there and see walls instead of the ground */ cam.fov = (2 * Math.atan(c.tan) * 180) / Math.PI; cam.lookAt(T[o], T[o + 1] - 1, T[o + 2]); cam.updateMatrix(); cam.updateMatrixWorld(true); cam.updateProjectionMatrix();
     c.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   }
   private shot(c: Cell, layer: number): LampShot { return { at: c.camera.position, reach: c.reach, tan: c.tan, layers: this.layers[layer] }; }

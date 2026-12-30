@@ -36,7 +36,7 @@ export class Roofs {
   /** Metres from o along d (of length 1) to the first house, at most `far`; `n`: which way its surface looks there. */
   meets(o: THREE.Vector3, d: THREE.Vector3, far: number, n?: THREE.Vector3): number {
     if (!this.ready) return far; const [S, U, O] = this.layers, x = o.x - this.x0, z = o.z - this.z0, sx = d.x > 0 ? 1 : -1, sz = d.z > 0 ? 1 : -1, ix = Math.abs(d.x) > 1e-9 ? 1 / Math.abs(d.x) : 1e30, iz = Math.abs(d.z) > 1e-9 ? 1 / Math.abs(d.z) : 1e30; let c = Math.floor(x), r = Math.floor(z), t = 0, nx = (d.x > 0 ? c + 1 - x : x - c) * ix, nz = (d.z > 0 ? r + 1 - z : z - r) * iz;
-    for (let k = 0; k < 400 && t < far; k++) {
+    for (let k = 0; k < 1600 && t < far; k++) {
       const e = Math.min(nx, nz, far), i = this.at(c, r); if (i >= 0) {
         const a = o.y + d.y * t, b = o.y + d.y * e; let hit = Infinity, up = 0; if (S[i] !== NOTHING) { const h = S[i] * UNIT + AIR; if (a < h) hit = t; else if (b < h) { hit = (h - o.y) / d.y; up = 1; } }
         if (O[i] !== NOTHING) { const u = U[i] * UNIT - AIR, h = O[i] * UNIT + AIR; if (a > u && a < h) { hit = t; up = 0; } else if (a >= h && b < h) { const q = (h - o.y) / d.y; if (q < hit) { hit = q; up = 1; } } else if (a <= u && b > u) { const q = (u - o.y) / d.y; if (q < hit) { hit = q; up = -1; } } }

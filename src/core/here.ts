@@ -6,7 +6,7 @@ import type { Season, WeatherId } from './types.ts';
  */
 export interface Here {
   x: number; /** His feet: a bridge has a floor above and one below. */ y?: number; z: number; /** Radians, as the player has them. */ yaw: number; pitch: number;
-  hour: number; day: number; season: Season; weather: WeatherId; /** Campus seconds per real second. */ timeScale: number;
+  hour: number; day: number; season: Season; weather: WeatherId; /** Campus seconds per real second. */ timeScale: number; /** In this visit the campus keeps the time and weather of Atlanta. Left out: as it was noted last. */ live?: boolean;
   /** He had left the start page. */ playing: boolean; /** `Date.now()` */ at: number; /** The address behind the question mark: a new link wins over the old place. */ from: string;
 }
 const HERE = 'campus.here', SEEN = 'campus.here.seen', LOST = 'campus.lost';
@@ -14,14 +14,16 @@ const HERE = 'campus.here', SEEN = 'campus.here.seen', LOST = 'campus.lost';
 interface Seen { x: number; z: number; yaw: number; picture: string }
 const read = <T>(key: string): T | null => { try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as T | null; } catch { return null; } }, put = (key: string, v: unknown): void => { try { sessionStorage.setItem(key, JSON.stringify(v)); } catch { /* blocked or full: then he starts at the beginning */ } };
 
+/** Whether this visit keeps the weather of Atlanta: the campus in pictures cannot, but it passes it on. */
+let live = false;
 /** `picture`: what he sees now (a data URL), null when it could not be taken. Left out, the last one stays as long as it still shows about the same. */
 export function keep(h: Omit<Here, 'at' | 'from'>, picture?: string | null): void {
-  put(HERE, { ...h, at: Date.now(), from: location.search }); if (picture) { put(SEEN, { x: h.x, z: h.z, yaw: h.yaw, picture } satisfies Seen); return; }
+  put(HERE, { ...h, live: (live = h.live ?? live), at: Date.now(), from: location.search }); if (picture) { put(SEEN, { x: h.x, z: h.z, yaw: h.yaw, picture } satisfies Seen); return; }
   const s = read<Seen>(SEEN); if (s && (picture === null || Math.hypot(s.x - h.x, s.z - h.z) > 12 || Math.cos(s.yaw - h.yaw) < 0.7)) sessionStorage.removeItem(SEEN);
 }
 export function forget(): void { try { for (const k of [HERE, SEEN]) sessionStorage.removeItem(k); } catch { /* there was nothing */ } }
 /** Null: this visit begins at the start page. */
-export function recall(): Here | null { const h = document.documentElement.classList.contains('back') ? read<Here>(HERE) : null; return h && [h.x, h.z, h.yaw, h.pitch, h.hour, h.day].every(Number.isFinite) ? h : null; }
+export function recall(): Here | null { const h = document.documentElement.classList.contains('back') ? read<Here>(HERE) : null; if (!h || ![h.x, h.z, h.yaw, h.pitch, h.hour, h.day].every(Number.isFinite)) return null; live = h.live === true; return h; }
 
 /** What he saw last, a little soft, in front of everything until the campus stands again. */
 export function curtain(): { fade(seconds: number): Promise<void> } {

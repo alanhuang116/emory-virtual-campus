@@ -210,16 +210,17 @@ void main() {
 
 const GLOW = /* glsl */ `uniform sampler2D tSrc; uniform vec4 uB[ 2 ];
 #define uTo uB[ 0 ] // 1 / target size; brightest value that is let through, or the share of the middle; 1: the picture is kept in ten bits
-#define uFrom uB[ 1 ] // distance between the looks zw
+#define uFrom uB[ 1 ] // for the brightness round about nothing counts for more than x; distance between the looks zw
 `;
 /**
  * Light that spreads in the lens, in three passes: an eighth of the size (16 looks, every pixel counts), wide and soft across at a sixteenth, then up and down, with the eighth as its bright middle.
+ * The fourth channel goes along without that middle: how bright it is round about, where a lamp by itself hardly counts. The final pass asks for it by night.
  */
 const GLEAM_FRAG = /* glsl */ `${GLOW}
 void main() {
-	vec3 s = vec3( 0.0 ); vec2 u = gl_FragCoord.xy * uTo.xy;
-	for ( int i = 0; i < 16; i ++ ) { vec3 c = textureLod( tSrc, u + ( vec2( i & 3, i >> 2 ) * 2.0 - 3.0 ) * uFrom.zw, 0.0 ).rgb; if ( uTo.w > 0.5 ) { c *= c; c /= max( 1.0 - max( c.r, max( c.g, c.b ) ), 2e-3 ); } s += min( c, vec3( uTo.z ) ); }
-	outColor = vec4( s / 16.0, 1.0 );
+	vec4 s = vec4( 0.0 ); vec2 u = gl_FragCoord.xy * uTo.xy;
+	for ( int i = 0; i < 16; i ++ ) { vec3 c = textureLod( tSrc, u + ( vec2( i & 3, i >> 2 ) * 2.0 - 3.0 ) * uFrom.zw, 0.0 ).rgb; if ( uTo.w > 0.5 ) { c *= c; c /= max( 1.0 - max( c.r, max( c.g, c.b ) ), 2e-3 ); } s += vec4( min( c, vec3( uTo.z ) ), min( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), uFrom.x ) ); }
+	outColor = s / 16.0;
 }`;
 /**
  * Lamps in fog and rain: the light that the air throws towards the eyes, added up along the way of a look as far as the next surface. For one lamp in even air that sum is an angle divided by the distance between the lamp and that way.
@@ -240,9 +241,9 @@ void main() {
 }`;
 const SPREAD_FRAG = /* glsl */ `${GLOW} uniform sampler2D tCore;
 void main() { // from one look to the next it is as far as a look is wide: with gaps in between a lamp would fall apart into spots
-	vec2 u = gl_FragCoord.xy * uTo.xy; vec3 s = textureLod( tSrc, u, 0.0 ).rgb * 0.164;
-	for ( int i = 1; i < 6; i ++ ) { float x = float( i ); s += ( textureLod( tSrc, u + uFrom.zw * x, 0.0 ).rgb + textureLod( tSrc, u - uFrom.zw * x, 0.0 ).rgb ) * ( 0.164 * exp( - 0.08 * x * x ) ); }
-	if ( uTo.z > 0.0 ) s = mix( s, textureLod( tCore, u, 0.0 ).rgb, uTo.z ); outColor = vec4( s, 1.0 );
+	vec2 u = gl_FragCoord.xy * uTo.xy; vec4 s = textureLod( tSrc, u, 0.0 ) * 0.164;
+	for ( int i = 1; i < 6; i ++ ) { float x = float( i ); s += ( textureLod( tSrc, u + uFrom.zw * x, 0.0 ) + textureLod( tSrc, u - uFrom.zw * x, 0.0 ) ) * ( 0.164 * exp( - 0.08 * x * x ) ); }
+	if ( uTo.z > 0.0 ) s.rgb = mix( s.rgb, textureLod( tCore, u, 0.0 ).rgb, uTo.z ); outColor = s;
 }`;
 
 /** Coarse picture for eye adaptation: Σ log₂ luminance and number of samples, for things on the ground (xy) and for open sky (zw). */
@@ -322,6 +323,7 @@ const FINAL_FRAG = /* glsl */ `uniform sampler2D tColor, tBloom, tShaft; uniform
 #define uFade uF[ 1 ].w
 #define uShaftUsed uF[ 2 ] // used fraction, last valid coordinate
 #define uBloom uF[ 3 ].x
+#define uHold uF[ 3 ].y // by night: how far what the lamps light up is held back
 #define uSharpen uF[ 3 ].z
 #define uContrast uF[ 3 ].w
 #define uShaft uF[ 4 ].rgb
@@ -334,12 +336,25 @@ void main() {
 	#ifdef LEAN
 		c *= c; c /= max( 1.0 - max( c.r, max( c.g, c.b ) ), 2e-3 );
 		#ifdef DEEP
-			if ( uBloom > 0.0 ) c = mix( c, textureLod( tBloom, uv, 0.0 ).rgb, uBloom );
+			vec4 b = vec4( 0.0 ); if ( uBloom > 0.0 ) { b = textureLod( tBloom, uv, 0.0 ); c = mix( c, b.rgb, uBloom ); }
 		#endif
+		#define GAIN 1.0
 	#else
-		if ( uBloom > 0.0 ) c = mix( c, textureLod( tBloom, uv, 0.0 ).rgb, uBloom );
+		vec4 b = vec4( 0.0 ); if ( uBloom > 0.0 ) { b = textureLod( tBloom, uv, 0.0 ); c = mix( c, b.rgb, uBloom ); }
 		if ( uShaft.r + uShaft.g + uShaft.b > 0.0 ) c += uShaft * textureLod( tShaft, min( uv * uShaftUsed.xy, uShaftUsed.zw ), 0.0 ).r;
+		#define GAIN vGain.g
 	#endif
+	// By night the eyes are open for what lies in the dark, and from across the lawn a wall under a lamp would be white. So an area of light is held back as a whole, by the brightness round about: its stones keep their veins, a lit window its room, and there is still more light near the lamp than far from it.
+	// What is dark itself in front of it stays as it is. Eyes lose the colours in the dark, but not where it is light. The smallest devices know nothing of the round about: there what is bright gives way by itself, all but the globes of the lamps.
+	if ( uHold > 0.0 ) {
+		float y = max( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-6 );
+		#if defined( LEAN ) && ! defined( DEEP )
+			float l = y, k = 1.0, soft = 0.7 / ( 1.0 + y * y * 0.0016 ); const float colour = 0.9;
+		#else
+			float v = y * GAIN, l = clamp( b.a * GAIN, min( v * 0.5, 2.5 ), v * 4.0 ) /* the globe of a lamp shines all the same */, o = max( l - 0.22, 0.0 ) / 0.53, k = mix( 1.0, min( 1.0, ( 0.22 + 0.53 * o / ( 1.0 + o ) ) / l ), uHold ); const float soft = 0.2, colour = 0.6;
+		#endif
+		c = max( y + ( c - y ) * ( 1.0 + colour * ( uF[ 6 ].w / vSaturation - 1.0 ) * clamp( ( l - 0.2 ) * 2.5, 0.0, 1.0 ) * uHold ), vec3( 0.0 ) ) * k; c /= 1.0 + soft * uHold * max( GAIN * max( c.r, max( c.g, c.b ) ) - 0.15, 0.0 );
+	}
 	c = grade( c * vGain ); vec2 q = uv - 0.5; c *= 1.0 - uVignette * smoothstep( 0.12, 0.75, dot( q, q ) * 1.6 ); c *= uFade;
 	c = mix( c * 12.92, 1.055 * pow( max( c, vec3( 0.0 ) ), vec3( 1.0 / 2.4 ) ) - 0.055, step( vec3( 0.0031308 ), c ) );
 	// Triangular dither, one step wide, keeps skies free of bands.
@@ -433,19 +448,21 @@ export class PostChain {
     const old = this.p.copy(this.stood); if (box.determinant() !== 0) this.stood.set(0, 0, 0).applyMatrix4(X.copy(box).invert()); this.stride = Math.max(Math.min(1, old.distanceTo(this.stood) / 0.008), this.stride * 0.85); if (this.valid) V[14] = 1 + (this.stride > 0.02 ? this.stride : 0);
     passes.next(m.resolve, b, kw, kh); this.valid = true; this.before.copy(this.now); this.timeBefore = G.uEmTime.value;
 
-    F.fill(0, 8, 20); if (m.glow && (q.bloom || daylight.night > 0.01 || rehearsal.on)) this.gleam(b, lean ? 60 : 60 / x); if (!lean) {
+    F.fill(0, 8, 20); if (m.glow && (q.bloom || daylight.night > 0.01 || rehearsal.on)) this.gleam(b, lean ? 60 : 60 / x, lean ? 3 : 1.2 / x); F[13] = Math.min(1, Math.max(0, daylight.night - 0.05) * 3) * (1 - Math.min(1, daylight.flash * 2)); /* lightning may dazzle */ if (!lean) {
       if (this.shaft.length && (daylight.shafts > 0.001 || rehearsal.on)) this.shafts(w, h, far); this.adapt(b, far, this.w / w, this.h / h);
     }
     const f = m.final.uniforms; f.tColor.value = b.texture; f.tEye.value = this.eyes[this.eye].texture; F[0] = kw / this.w; F[1] = kh / this.h; F[2] = F[4] = 1 / this.w; F[3] = F[5] = 1 / this.h; F[6] = this.frame % 64; F[7] = this.fade; F[14] = look.sharpen * (s < 1 ? 1.4 : 1); F[15] = look.contrast; F[19] = look.vignette;
     daylight.balance.toArray(F, 20); F[23] = daylight.night; daylight.shade.toArray(F, 24); F[27] = look.saturation * daylight.saturation; this.way(eye, x, metered).toArray(F, 28); passes.next(m.final, null); this.over?.draw(passes, { depth: depth!, color: b.texture, used: [kw / this.w, kh / this.h], lens: A, camera: cam, w: this.w, h: this.h, lean, exposure: x, far, look: { uF: F, tEye: f.tEye.value as THREE.Texture } });
   }
   /** For eye() in the shaders: seconds since the last look, whether anybody meters the light, exposure without the eyes. */
-  private way(v: THREE.Vector4, exposure: number, on: boolean): THREE.Vector4 { return v.set(this.since, on ? 1 : 0, 0, exposure); }
+  private way(v: THREE.Vector4, exposure: number, on: boolean): THREE.Vector4 { return v.set(this.since * this.haste, on ? 1 : 0, 0, exposure); }
+  /** Between a lit wall and the woods it is three stops and more, by day hardly one: by night the eyes hurry, so that they are there after about a second as well. */
+  private get haste(): number { return 1 + daylight.night; }
 
-  /** Light that spreads in the lens. Tiers without bloom have it by night only, round the lamps. `most`: nothing counts for more than this. */
-  private gleam(src: THREE.WebGLRenderTarget, most: number): void {
+  /** Light that spreads in the lens. Tiers without bloom have it by night only, round the lamps. `most`: nothing counts for more than this, and `wide`: for the brightness round about. */
+  private gleam(src: THREE.WebGLRenderTarget, most: number, wide: number): void {
     const { gleam, spread, halo } = this.m.glow!, { B, F } = this.n, [core, across, along] = this.bloom, go = (to: THREE.WebGLRenderTarget, from: THREE.WebGLRenderTarget, x: number, y: number, k: number): void => { B[0] = 1 / to.width; B[1] = 1 / to.height; B[2] = k; B[6] = x; B[7] = y; spread.uniforms.tSrc.value = from.texture; spread.uniforms.tCore.value = core.texture; this.passes.next(spread, to, to.width, to.height); };
-    B[0] = 1 / core.width; B[1] = 1 / core.height; B[2] = most; B[3] = this.lean ? 1 : 0; B[6] = 1 / src.width; B[7] = 1 / src.height; gleam.uniforms.tSrc.value = src.texture; this.passes.next(gleam, core, core.width, core.height);
+    B[0] = 1 / core.width; B[1] = 1 / core.height; B[2] = most; B[3] = this.lean ? 1 : 0; B[4] = wide; B[6] = 1 / src.width; B[7] = 1 / src.height; gleam.uniforms.tSrc.value = src.texture; this.passes.next(gleam, core, core.width, core.height);
     F[12] = this.look.bloom * (this.q.bloom ? 1 : daylight.night); const thick = -G.uEmHaze.value.x + 0.0022 * G.uEmWeather.value.w; /* the drops that fall through the light */ if (this.air.update(this.camera, thick, this.cut > 0) || rehearsal.on) { const { L, R } = this.n, c = G.uEmLampNow.value, k = (thick * HAZY) / F[12]; L.set(this.air.at); R[0] = 1 / core.width; R[1] = 1 / core.height; R[2] = this.air.count; R[4] = c.x * k; R[5] = c.y * k; R[6] = c.z * k; R[8] = R[4] * 0.93; R[9] = R[5] * 1.12; R[10] = R[6] * 1.55; halo.uniforms.tDepth.value = this.sceneRT.depthTexture; if (this.lean) halo.uniforms.tEye.value = this.eyes[this.eye].texture; this.passes.next(halo, core, core.width, core.height, true); }
     go(across, core, 1 / across.width, 0, 0); go(along, across, 0, 1 / across.height, 0.5); this.m.final.uniforms.tBloom.value = along.texture;
   }
@@ -458,7 +475,7 @@ export class PostChain {
   /** Measures the light every sixth frame (small devices: every 15th) and tells the eyes where to go; after a cut they are there at once. */
   private adapt(src: THREE.WebGLRenderTarget, far: number, kx: number, ky: number): void {
     if (daylight.exposure <= 0 || daylight.flash >= 0.01 || (this.frame % (this.lean ? 15 : 6) !== 0 && this.cut <= 0)) return; const { A, E } = this.n, m = this.m, u = m.eye.uniforms, v = m.meter.uniforms; A[12] = far; A[13] = kx; A[14] = ky; v.tColor.value = src.texture; v.tDepth.value = this.sceneRT.depthTexture; this.passes.next(m.meter, this.meterRT, 32, 18); u.tMeter.value = this.meterRT.texture;
-    E[0] = daylight.key; E[1] = daylight.reach; E[2] = daylight.skyKey; E[3] = daylight.exposure; E[4] = this.since; E[5] = this.cut > 0 ? 1 : 0; E[7] = daylight.follow; if (this.cut > 0) this.cut--;
+    E[0] = daylight.key; E[1] = daylight.reach; E[2] = daylight.skyKey; E[3] = daylight.exposure; E[4] = this.since * this.haste; E[5] = this.cut > 0 ? 1 : 0; E[7] = daylight.follow; if (this.cut > 0) this.cut--;
     u.tWas.value = this.eyes[this.eye].texture; this.eye ^= 1; this.passes.next(m.eye, this.eyes[this.eye], 1, 1); this.since = 0;
   }
 }
