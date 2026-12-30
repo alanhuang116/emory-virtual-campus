@@ -35,13 +35,15 @@ export interface Fact { title?: string; text: string }
 export class StartPage {
   readonly el: HTMLElement; private words: HTMLElement; private row = h('div', { class: 'faces', role: 'radiogroup' }); private who = h('p', { class: 'who', 'aria-live': 'polite' }); private list: AvatarOption[] = []; private chosen = ''; private go: HTMLButtonElement;
   private waiting = true; private way = new Way('st-way'); /** The same line at the lower edge, for whoever is in the picture already. */ readonly coming = new Way('coming'); /** Leads from there to this page. */ private home = h('button', { type: 'button', class: 'link home', hidden: true, onclick: () => this.on.home() }); private why: Key | null = null; private tell = h('p', { class: 'sr', role: 'status' }); private hint = h('p', { class: 'st-warn', role: 'note', hidden: true }); private got = { done: 0, all: 0 }; private last = false; private away = false;
-  /** The film has a page of its own (public/year: 1080p, and there also 2K and the files to keep), which leads back here. It is not kept with the campus (public/sw.js), so without a connection it is not offered. */
-  private film = h('a', { class: 'btn film', href: `${import.meta.env.BASE_URL}year/`, draggable: 'false', 'data-ta': 'film.name', 'aria-label': t('film.name') }, icon('play'), tx('span', 'film.watch', { class: 'film-all' }), h('span', { class: 'film-time' }, '2:04'), tx('span', 'film.short', { class: 'film-word' }));
+  /** The two films have pages of their own (public/year, public/drone: there are also the files to keep), which lead back here. They are not kept with the campus (public/sw.js), so without a connection they are not offered. */
+  private films: HTMLElement[];
   private fact = h('div', { class: 'st-fact' }); private facts: Fact[] = []; private fi = 0; private timer = 0;
-  constructor(private on: StartEvents, touch: boolean) {
+  /** `stills`: a small picture out of each film. */
+  constructor(private on: StartEvents, touch: boolean, stills: { film: string; drone: string }) {
+    this.films = ([['film', 'year', '2:04'], ['drone', 'drone', '1:06']] as const).map(([k, page, time]) => h('a', { class: 'btn film', href: `${import.meta.env.BASE_URL}${page}/`, draggable: 'false', 'data-ta': `${k}.name`, 'aria-label': t(`${k}.name`) }, h('span', { class: 'film-still', style: { 'background-image': `url("${stills[k]}")` } }, icon('play')), h('span', { class: 'film-words' }, tx('span', `${k}.watch`, { class: 'film-all' }), tx('span', `${k}.short`, { class: 'film-word' }), h('span', { class: 'film-time' }, time))));
     const key = (k: HTMLElement, l: Parameters<typeof tx>[1]) => h('span', null, k, tx('span', l)), nudge = (d: number) => h('button', { type: 'button', class: 'nudge', 'data-ta': d < 0 ? 'start.previous' : 'start.next', 'aria-label': t(d < 0 ? 'start.previous' : 'start.next'), onclick: () => this.step(d) }, icon(d < 0 ? 'prev' : 'next'));
     this.go = h('button', { type: 'button', class: 'btn main big go', onclick: () => this.on.start() }, h('span', { class: 'go-on' }, tx('span', 'start.go'), icon('arrow')));
-    this.words = h('div', { class: 'st-words' }, tx('p', 'title', { class: 'st-name' }), tx('h1', 'headline'), tx('p', 'tagline', { class: 'st-tag' }), h('div', { class: 'st-go' }, h('div', { class: 'st-in' }, this.go, this.film), this.way.el), this.hint, this.tell);
+    this.words = h('div', { class: 'st-words' }, tx('p', 'title', { class: 'st-name' }), tx('h1', 'headline'), tx('p', 'tagline', { class: 'st-tag' }), h('div', { class: 'st-go' }, h('div', { class: 'st-in' }, this.go, h('div', { class: 'st-films' }, ...this.films)), this.way.el), this.hint, this.tell);
     this.el = h('main', { class: 'start nobody' }, h('header', { class: 'st-bar bar' }, logo(), tx('p', 'model', { class: 'st-note' })),
       h('div', { class: 'st-body' }, this.words, h('div', { class: 'st-side' }, this.fact, h('div', { class: 'st-people' }, h('div', { class: 'st-who' }, h('div', null, tx('h2', 'start.choose', { class: 'cap' }), this.who), h('div', { class: 'st-step' }, nudge(-1), nudge(1))), this.row))),
       h('footer', { class: 'st-foot' }, touch ? h('p') : h('p', { class: 'hints' }, key(kbd('W A S D'), 'hint.walk'), key(tx('kbd', 'key.mouse'), 'hint.look'), key(kbd('Shift'), 'hint.run'), key(tx('kbd', 'key.space'), 'hint.jump'), key(kbd('M'), 'hint.map'), key(kbd('H'), 'hint.help')), h('p', { class: 'st-links' }, h('button', { type: 'button', class: 'link', onclick: () => this.on.settings() }, tx('span', 'set.title')), h('button', { type: 'button', class: 'link', onclick: () => this.on.credits() }, tx('span', 'credits')))));
@@ -58,7 +60,7 @@ export class StartPage {
   returning(on: boolean): void { this.waiting ||= on; this.home.hidden = !on; this.home.textContent = pick(WORDS.home); this.coming.el.classList.toggle('back', on); if (on) { this.coming.el.classList.remove('gone'); this.coming.el.append(this.home); } this.progress(this.got.done, this.got.all); }
   /** The connection has gone (`down`), or is back. */
   line(down: boolean): void { this.away = down; this.offer(); this.progress(this.got.done, this.got.all); }
-  private offer(): void { this.film.hidden = this.away || navigator.onLine === false; }
+  private offer(): void { for (const f of this.films) f.hidden = this.away || navigator.onLine === false; }
   /** Everything has arrived; now the campus is put together, which nobody can count. */
   almost(): void { if (!this.waiting || this.last) return; this.last = true; for (const w of [this.way, this.coming]) w.el.classList.add('last'); this.progress(this.got.done, this.got.all); }
   /** The living campus is there. */

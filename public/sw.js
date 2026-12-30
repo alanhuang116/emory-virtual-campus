@@ -6,7 +6,9 @@ const fixed = (u) => /^\?[\w-]{8}$/.test(u.search) || /[-.][\w-]{8}\.(js|css|wof
 const good = (r) => r.ok && r.status === 200 && r.type === 'basic';
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil(Promise.all([self.clients.claim(), heal().catch(() => {})])));
+/** The worker of before 30 December 2026 took every page for the campus, also the new one of the drone's film, and kept it under the address of the campus: such a page goes away again. */
+async function heal() { const box = await caches.open(BOX), s = await box.match(HERE); if (s && /<title>Drone View/.test(await s.text())) await box.delete(HERE); }
 
 async function kept(request) {
   const box = await caches.open(BOX), hit = await box.match(request.url, { ignoreVary: true }); if (hit) return hit;
@@ -26,7 +28,7 @@ async function words(request) {
   const box = await caches.open(VOICE); try { const r = await fetch(request); if (good(r)) box.put(request.url, r.clone()).then(async () => { const l = (await box.keys()).filter((q) => q.url.endsWith('.mp3')); for (const q of l.slice(0, Math.max(0, l.length - MOST))) await box.delete(q); }).catch(() => {}); return r; } catch (e) { const s = await box.match(request.url, { ignoreVary: true }); if (s) return s; throw e; }
 }
 self.addEventListener('fetch', (e) => {
-  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || !u.href.startsWith(HERE) || /^(film|year)\//.test(u.href.slice(HERE.length)) || r.headers.has('range')) return; // music is played in pieces, straight from the network; the films (public/film, public/year) have pages of their own
+  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || !u.href.startsWith(HERE) || /^(film|year|drone)\//.test(u.href.slice(HERE.length)) || r.headers.has('range')) return; // music is played in pieces, straight from the network; the films (public/film, public/year, public/drone) have pages of their own
   e.respondWith(r.mode === 'navigate' ? page(r) : u.href.startsWith(`${HERE}voice/`) ? words(r) : fixed(u) ? kept(r) : other(r));
 });
 

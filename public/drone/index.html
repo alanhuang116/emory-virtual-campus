@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Drone View: one minute in the air over the Emory Virtual Campus</title>
+  <meta name="description" content="Out of the hand, low over the Quadrangle, under a glass bridge and round a steeple through four seasons. Then fly it yourself, free, in any browser.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://alanhuang116.github.io/emory-virtual-campus/drone/">
+  <meta property="og:type" content="video.other">
+  <meta property="og:title" content="Drone View: one minute in the air over the Emory Virtual Campus">
+  <meta property="og:description" content="Out of the hand, low over the Quadrangle, under a glass bridge and round a steeple through four seasons. Then fly it yourself, free, in any browser.">
+  <meta property="og:url" content="https://alanhuang116.github.io/emory-virtual-campus/drone/">
+  <meta property="og:image" content="https://alanhuang116.github.io/emory-virtual-campus/drone/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:video" content="https://alanhuang116.github.io/emory-virtual-campus/drone/drone-view-1080p.mp4">
+  <meta property="og:video:type" content="video/mp4">
+  <meta property="og:video:width" content="1920">
+  <meta property="og:video:height" content="1080">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/ui/fonts/crimson.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face { font-family: 'Crimson Pro'; src: url('../assets/ui/fonts/crimson.woff2') format('woff2'); font-weight: 200 500; font-display: swap; }
+    @font-face { font-family: 'Crimson Pro'; src: url('../assets/ui/fonts/crimson-italic.woff2') format('woff2'); font-style: italic; font-weight: 200 500; font-display: swap; }
+    @font-face { font-family: 'Open Sans'; src: url('../assets/ui/fonts/opensans.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #fff; color: #2b3442; font: 16px/1.65 'Open Sans', system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+    .stage { background: #000; border-bottom: 5px solid #F2A900; }
+    .screen { position: relative; width: 100%; max-width: 146vh; margin: 0 auto; aspect-ratio: 16 / 9; background: #000 url('poster.jpg') center / cover; }
+    @supports not (aspect-ratio: 1) { .screen::before { content: ''; display: block; padding-top: 56.25%; } }
+    video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; background: #000; }
+    .still { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    .bar { display: flex; flex-wrap: wrap; justify-content: space-between; width: 100%; max-width: 146vh; margin: 0 auto; padding: 5px 14px 6px; color: #fff; font-size: 14px; line-height: 1.4; }
+    .bar p { display: flex; flex-wrap: wrap; align-items: center; margin: 0; } .bar span { margin-right: 6px; color: #b4bccb; } .bar a { display: inline-block; padding: 12px 10px 9px; color: #fff; border-bottom: 3px solid transparent; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; } .bar small { margin-left: 3px; color: #b4bccb; font-size: 12px; }
+    .bar .note { width: 100%; } .bar .note a { padding: 9px 0 0; border: 0; text-decoration: underline; text-underline-offset: 3px; white-space: normal; } .bar .note small { margin-left: 8px; padding-top: 9px; }
+    .bar a:hover { text-decoration: underline; } .bar a[aria-current] { border-color: #F2A900; font-weight: 700; text-decoration: none; } .bar a:focus-visible { outline: 2px solid #F2A900; outline-offset: -2px; } .bar .pick { margin-right: 24px; } @media (max-width: 760px) { .bar { padding: 2px 10px 4px; font-size: 13px; } .bar span { min-width: 60px; } .bar a { padding: 13px 8px 9px; } .bar small { font-size: 11px; } }
+    .play { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .play i { position: absolute; top: 45%; left: 44%; width: clamp(64px, 7.5vw, 116px); height: clamp(64px, 7.5vw, 116px); transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #fff; background: rgba(12, 35, 64, .5); transition: background .25s, border-color .25s; }
+    .play i::after { content: ''; position: absolute; top: 50%; left: 54%; width: 30%; height: 36%; transform: translate(-50%, -50%); background: #fff; -webkit-clip-path: polygon(0 0, 100% 50%, 0 100%); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .play:hover i, .play:focus-visible i { background: #002F6C; border-color: #F2A900; } .play:focus { outline: none; }
+    .play.busy i { border-color: rgba(255, 255, 255, .3); border-top-color: #fff; animation: turn 1s linear infinite; } .play.busy i::after { display: none; } @keyframes turn { to { transform: translate(-50%, -50%) rotate(360deg); } }
+    .end { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000 url('end.jpg') center / contain no-repeat; animation: come .8s both; } @keyframes come { from { opacity: 0; } } .end p { position: absolute; top: 67.5%; left: 0; width: 100%; height: 13%; margin: 0; display: flex; align-items: center; justify-content: center; } .end .go { margin: 0 28px 0 0; } .end button { padding: 14px 0; border: 0; background: none; color: #fff; font: 600 15px/1.4 'Open Sans', system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; } .end button:hover { color: #F2A900; } .end :focus-visible { outline: 2px solid #F2A900; outline-offset: 3px; } @media (max-width: 760px) { .end .go { margin-right: 18px; padding: 5px 12px; font-size: 11px; } .end button { padding: 5px 0; font-size: 12px; } }
+    [hidden] { display: none !important; }
+    main { max-width: 1080px; margin: 0 auto; padding: clamp(28px, 5vw, 64px) clamp(20px, 5vw, 40px) 40px; }
+    h1 { margin: 0; font: 300 clamp(38px, 6vw, 68px)/1.05 'Crimson Pro', Georgia, serif; letter-spacing: -.02em; color: #002F6C; }
+    .lead { max-width: 34em; margin: 18px 0 0; font: 300 clamp(20px, 2.4vw, 26px)/1.4 'Crimson Pro', Georgia, serif; color: #002F6C; } .lead em { font-weight: 300; }
+    .how { max-width: 46em; margin: 14px 0 0; }
+    .ways { display: flex; flex-wrap: wrap; align-items: center; margin: 26px -10px 0; } .ways > * { margin: 6px 10px; }
+    a { color: #0033A0; text-underline-offset: 3px; }
+    .other { display: inline-flex; align-items: center; color: #002F6C; border: 1px solid #c4ccd9; border-radius: 2px; background: #fff; font-size: 14px; line-height: 1.45; text-decoration: none; } .other:hover { border-color: #002F6C; background: #f3f5f9; } .other:focus-visible { outline: 2px solid #F2A900; outline-offset: 2px; }
+    .other i { position: relative; flex: none; width: 116px; height: 66px; background: #0C2340 center / cover; } .other i::before { content: ''; position: absolute; top: 50%; left: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: rgba(12, 35, 64, .62); } .other i::after { content: ''; position: absolute; top: 50%; left: 50%; width: 11px; height: 13px; margin: -6.5px 0 0 -4px; background: #fff; -webkit-clip-path: polygon(0 0, 100% 50%, 0 100%); clip-path: polygon(0 0, 100% 50%, 0 100%); } .other span { padding: 6px 20px 6px 16px; } .other b { display: block; font-size: 15px; }
+    .go { display: inline-block; padding: 14px 26px; border-radius: 2px; background: #F2A900; color: #0C2340; font-weight: 700; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; } .go:hover, .go:focus-visible { background: #ffbd22; }
+    .words { margin-top: 34px; border-top: 1px solid #d5dae3; padding-top: 18px; } summary { cursor: pointer; color: #0033A0; font-weight: 600; } details + details { margin-top: 12px; } details p { max-width: 46em; margin: 12px 0 0; }
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: clamp(36px, 6vw, 72px); padding-top: 28px; border-top: 1px solid #d5dae3; }
+    footer img { display: block; width: 300px; max-width: 78vw; height: auto; margin: 6px 40px 18px 0; }
+    footer p { flex: 1 1 420px; margin: 0 0 18px; font-size: 13px; line-height: 1.7; color: #566173; }
+  </style>
+</head>
+<body>
+  <div class="stage"><div class="screen">
+    <video id="film" preload="none" playsinline poster="poster.jpg" controls>
+      <source src="drone-view-1080p.mp4" type="video/mp4">
+      <a href="drone-view-1080p.mp4">Download the film</a>
+    </video>
+    <button class="play" id="play" type="button" aria-label="Play the film, 1 minute 6 seconds, with music and the sound of the drone" hidden><i></i></button>
+    <div class="end" id="end" hidden><p><a class="go" href="../">Fly it yourself</a><button type="button" id="again">Watch again</button></p></div>
+  </div>
+  <div class="bar">
+    <p class="pick" id="pick" hidden><a href="./" data-size="1080" aria-current="true">1080p</a></p>
+    <p class="note" id="note" hidden><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/drone/drone-view-1080p-phone.mp4">Does the film not start? Open it on its own page.</a><small></small></p>
+    <p class="take"><span>Download</span><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/drone/drone-view-1080p-best.mp4">1080p <small>265 MB</small></a><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/drone/drone-view-2k-best.mp4">2K <small>381 MB</small></a><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/drone/drone-view-1080p-phone.mp4">For a phone <small>81 MB</small></a></p>
+  </div></div>
+  <main>
+    <h1>Drone View</h1>
+    <p class="lead">One minute in the air over the Emory virtual campus: out of the hand, low over the Quadrangle, under a glass bridge, and round a steeple through four seasons. <em>From the Department of Environmental Sciences.</em></p>
+    <div class="ways"><a class="go" href="../">Fly it yourself</a><a class="other" href="../year/"><i style="background-image: url('../assets/ui/film-year.webp')"></i><span><b>A Year in One Day</b>The film of the campus, two minutes</span></a></div>
+    <p class="how">In the campus press F, or on a phone open the gestures and choose the drone at their end. You sit down, it leaves your hand, and it is yours.</p>
+    <div class="words">
+      <details><summary>What can be seen, in words</summary>
+        <p>A summer sunrise over the campus. Title: Emory Virtual Campus, Drone View. A virtual world, live in your web browser. From now on the instruments of the drone stand in the picture: heading, speed, height, battery.</p>
+        <p>A student in the grass of the Quadrangle lets the drone go. It turns left and right before our eyes; then we look through its lens. Low over the lawn, leaning into one curve after the other, up the marble front of Candler Library and over its red roof.</p>
+        <p>Down beside the tower of Emory University Hospital to Clifton Road, along the road an arm’s length above it, and on its side under the glass bridge.</p>
+        <p>Straight up the front of Woodruff Library, from side to side before its balconies, and over the edge of the roof. Low across the plaza, through the open stairs of the Student Center, over Alumni Memorial Building.</p>
+        <p>Then one line without a cut, through the gate and round the steeple of Glenn Memorial, and on the way the year goes by: spring blossom, autumn leaves, snow, a thunderstorm, an autumn afternoon, sunset, morning mist, summer again.</p>
+        <p>High over the Quadrangle the laser scan runs out over trees and roofs. The drone comes down straight to the grass, turns home by itself and lies in the student’s hand. “Fly it yourself. Emory Virtual Campus, free, in any browser.”</p>
+      </details>
+    </div>
+    <footer>
+      <img src="../assets/ui/logo-ink.png" alt="Emory University, Department of Environmental Sciences, Emory College of Arts and Sciences">
+      <p>Developed by Xiao Huang, Assistant Professor. Every picture comes from the virtual campus and was recorded one by one along a planned flight. The drone, its instruments, the seasons, the weather and the laser scan are all there when you fly yourself; only the cameras beside the drone and its steepest turns belong to the film. Music: “The Climb” by <a href="https://www.scottbuckley.com.au">Scott Buckley</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shortened and rearranged, with sound effects added. Drone recordings: Joseph Sardin, <a href="https://bigsoundbank.com">BigSoundBank.com</a> (CC0). Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Laser survey: U.S. Geological Survey, 3D Elevation Program. All other credits: on the campus page, under “Credits”.</p>
+    </footer>
+  </main>
+  <script>
+    // One large button over the first picture; from the first second on the browser's own controls; after the last picture the way in. Without this script there is the plain 1080p file, with its controls.
+    // The film comes as it was finished, thirty-two million bits a second, in pieces of some four seconds. A lighter one, of 1080 lines too, takes over only while a line cannot keep up. Safari plays the list of pieces itself, everybody else through hls.js. If neither works there is the one file.
+    (function () {
+      var film = document.getElementById('film'), play = document.getElementById('play'), end = document.getElementById('end'), pick = document.getElementById('pick'), ways = pick.getElementsByTagName('a'), UP = '', HERE = '', FILE = UP + 'drone-view-1080p.mp4', LISTS = { '1080': HERE + 'v1/film.m3u8' }, ONE = { '1080': FILE }, REL = 'https://github.com/alanhuang116/emory-virtual-campus/releases/download/drone/drone-view-';
+      var size = '1080', begunOnce = false, byHand = false, apple = false, alone = false, hls = null, tries = 0, wanted = false, better = false, faults = [], ready = false, asked = 0, outside = false, self = false, note = document.getElementById('note');
+      if (!film.play) return; film.removeAttribute('controls'); play.hidden = false;
+      var one = film.getElementsByTagName('source')[0]; if (one) { film.removeChild(one); film.load(); } film.preload = 'metadata';
+      function go() { var p = film.play(); if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotAllowedError' && wanted && !outside) { bars(); faults.push('N'); help(); } /* then he presses the button of the browser; if that is refused too, there is the line under the film */ }); }
+      function drop() { if (hls) { hls.destroy(); hls = window.__hls = null; } if (film.srcObject) film.srcObject = null; }
+      // Another list, or the one file, from the same second on.
+      function load(src) { var at = end.hidden ? film.currentTime || 0 : 0, on = wanted && (!film.paused || !begunOnce); asked = Date.now(); if (at && film.videoWidth) hold(); drop(); film.src = src; if (at) film.addEventListener('loadedmetadata', function once() { film.removeEventListener('loadedmetadata', once); try { film.currentTime = at; } catch (e) {} }); if (on) go(); }
+      function plain() { pick.hidden = true; load(FILE); }
+      // What the browser has said, in short, for the one who has to find out why: ~ before the button was pressed, the number of the error, the first words of its text.
+      function fault() { var e = film.error; faults.push((wanted ? '' : '~') + (e ? e.code + (e.message || '').replace(/[^A-Za-z]+/g, '').slice(0, 6) : 0)); }
+      // Refused. Some apps open links in a browser of their own (LinkedIn on an iPhone) with a rule that forbids films inside pages, for good or only while the page is loaded: what is refused before the button is pressed does not count, and the button begins anew. What is refused after that is tried as one file, then as pieces that the page fetches itself.
+      // If all that is refused, this browser plays nothing inside a page, but perhaps a film that is opened by itself.
+      function refused() {
+        if (outside) return; var file = film.getAttribute('src') === FILE; fault(); if (!wanted) { drop(); film.removeAttribute('src'); film.load(); if (apple) player(function () {}); } else if (file) own(); else plain();
+      }
+      // The player that fetches the pieces itself: the way of every browser but Safari, and in Safari the last one inside the page, for an app that keeps the system from fetching films.
+      function player(then) { if (window.Hls) return then(); var s = document.createElement('script'); s.src = '../year/2k/hls.light.min.js'; s.onload = s.onerror = then; document.head.appendChild(s); }
+      function own() {
+        if (!apple || !(window.ManagedMediaSource || window.MediaSource)) return open(); apple = false; self = true; film.removeAttribute('src'); film.load(); setInterval(fit, 1000); words(); player(function () { if (outside) return; pieces(speed()); if (!outside) go(); });
+      }
+      // The rule that forbids films forbids their subtitles too: the page fetches them and hands them over as text.
+      function words() {
+        for (var t = film.getElementsByTagName('track'), i = 0; window.fetch && i < t.length; i++) (function (k) { if (k.readyState !== 2) fetch(k.src).then(function (r) { return r.text(); }).then(function (s) { if (/^﻿?WEBVTT/.test(s)) k.src = 'data:text/vtt;charset=utf-8,' + encodeURIComponent(s); }).catch(function () {}); })(t[i]);
+      }
+      function lost() { if (self) { faults.push('P'); open(); } else plain(); }
+      // The film by itself: an ordinary file of 1080 lines that every phone opens.
+      function byItself() { return REL + '1080p-phone.mp4'; }
+      function help() { note.hidden = false; note.getElementsByTagName('a')[0].href = byItself(); note.getElementsByTagName('small')[0].textContent = (self ? 'S' : apple ? 'A' : 'J') + (film.canPlayType('application/vnd.apple.mpegurl') || 'no') + (window.ManagedMediaSource ? 'M' : '') + ' ' + faults.slice(-6).join(' '); }
+      function open() {
+        var a = document.createElement('a'), now = !(film.played && film.played.length); outside = true; wanted = false; drop(); a.className = 'play'; a.href = byItself(); a.setAttribute('aria-label', play.getAttribute('aria-label')); a.innerHTML = '<i></i>'; help();
+        film.removeAttribute('controls'); film.removeAttribute('src'); film.load(); play.parentNode.insertBefore(a, play); play.hidden = true; if (now) location.href = a.href;
+      }
+      // The picture that stands, until the new pieces show theirs.
+      function hold() {
+        var c = document.createElement('canvas'), off = function () { film.removeEventListener('playing', off); film.removeEventListener('seeked', late); if (c.parentNode) c.parentNode.removeChild(c); }, late = function () { if (film.paused) setTimeout(off, 150); };
+        c.width = film.videoWidth; c.height = film.videoHeight; c.className = 'still'; try { c.getContext('2d').drawImage(film, 0, 0, c.width, c.height); } catch (e) { return; } film.parentNode.insertBefore(c, play); film.addEventListener('playing', off); film.addEventListener('seeked', late); setTimeout(off, 8000);
+      }
+      // What this connection carried so far, in bits a second: the first picture and the player are large enough to tell.
+      function speed() { var most = 0; try { performance.getEntriesByType('resource').forEach(function (r) { if (r.transferSize > 60000) most = Math.max(most, r.transferSize * 8000 / Math.max(r.responseEnd - r.responseStart, 2)); }); } catch (e) {} return most ? Math.max(8e5, Math.min(most * 1.3, 4e7)) : 4e7; }
+      // The best that may come: the finished film, for whoever has asked his browser to save data the lighter one.
+      function top(h) { return navigator.connection && navigator.connection.saveData ? 0 : h.levels.length - 1; }
+      // From now on up to this size, without a stop: the piece that plays is played to its end.
+      function fit(now) { if (!hls || !hls.levels || !hls.levels.length) return; var n = top(hls), was = hls.autoLevelCapping; if (n === was) return; hls.autoLevelCapping = n; if (wanted && (now || n > was)) hls.nextLevel = -1; }
+      // Seconds in store. A browser keeps about 150 MB of a film, an app on a phone less, and some pieces have thirty.
+      function room() { return self ? 14 : 22; }
+      function pieces(bits, at) {
+        var H = window.Hls; if (!H || !H.isSupported()) return lost();
+        if (navigator.connection && navigator.connection.saveData) { bits = Math.min(bits, 1.5e6); better = true; }
+        var h = hls = window.__hls = new H({ autoStartLoad: false, testBandwidth: false, abrEwmaDefaultEstimate: bits, abrEwmaDefaultEstimateMax: 4e7, maxBufferLength: wanted ? room() : 4, maxMaxBufferLength: 40, backBufferLength: 10, abrBandWidthUpFactor: .9, abrBandWidthFactor: .98 });
+        h.on(H.Events.MANIFEST_PARSED, function () { var n = h.autoLevelCapping = top(h); while (n > 0 && h.levels[n].maxBitrate > bits * 2.5) n--; h.startLevel = n; h.startLoad(at || -1); });
+        // Before the film is started: if the first piece came much faster than thought, begin again with sharper ones.
+        h.on(H.Events.FRAG_BUFFERED, function (e, d) { var now = h.bandwidthEstimate * .9, n = top(h), was = d.frag ? d.frag.level : n; if (wanted || better || !(now > 0)) return; while (n > was && h.levels[n].maxBitrate > now) n--; if (n <= was) return; better = true; setTimeout(function () { if (wanted || hls !== h) return; drop(); pieces(now); }, 0); });
+        h.on(H.Events.ERROR, function (e, d) { if (!d.fatal || hls !== h) return; if (tries++ > 4) return lost(); if (d.type === H.ErrorTypes.NETWORK_ERROR && d.details !== 'manifestLoadError' && d.details !== 'manifestParsingError') setTimeout(function () { if (hls === h) h.startLoad(); }, 400 * tries); else if (d.type === H.ErrorTypes.MEDIA_ERROR) { var second = film.currentTime || 0, on = wanted && !film.paused, line = h.bandwidthEstimate || 1.2e7; if (second && film.videoWidth) hold(); drop(); pieces(line, second); if (on) go(); } else lost(); });
+        h.loadSource(HERE + 'v1/film-js.m3u8'); attach(h);
+      }
+      // LinkedIn's browser on an iPhone forbids every address of a film inside a page, also one that the page has made itself. Safari takes the source as an object too, without an address, and that plays there.
+      function attach(h) {
+        var M = window.ManagedMediaSource || window.MediaSource, m;
+        if (self) try { m = new M(); film.disableRemotePlayback = true; film.srcObject = m; return h.attachMedia({ media: film, mediaSource: m }); } catch (e) { try { film.srcObject = null; } catch (x) {} }
+        h.attachMedia(film);
+      }
+      // Safari chooses among the sizes of a list by itself: on iPhone and iPad well, on a Mac only what just fills the window, whatever is marked. So a Mac gets the marked size alone, and the whole list when the film has stood for four seconds (eight after a jump, or when somebody has marked the size by hand), because the line is too slow for it.
+      if (/Apple/.test(navigator.vendor || '') && film.canPlayType('application/vnd.apple.mpegurl')) {
+        apple = ready = true; alone = !(navigator.maxTouchPoints > 1); load((alone ? ONE : LISTS)[size]); var was = -1, stood = 0;
+        setInterval(function () { if (!alone || !wanted || film.paused || film.currentTime !== was) { was = film.currentTime; stood = 0; } else if (++stood > (byHand || film.seeking ? 15 : 7)) { stood = 0; alone = false; load(LISTS[size]); } }, 500);
+      }
+      else { player(function () { ready = true; pieces(speed()); if (wanted) go(); }); setInterval(fit, 1000); }
+      function choose(q) {
+        var same = q === size; if (same && byHand) return; size = q; byHand = true; for (var i = 0; i < ways.length; i++) if (ways[i].getAttribute('data-size') === q) ways[i].setAttribute('aria-current', 'true'); else ways[i].removeAttribute('aria-current');
+        if (apple) { if (same) return; alone = !(navigator.maxTouchPoints > 1); load((alone ? ONE : LISTS)[q]); } else if (hls && !wanted) { drop(); better = false; pieces(speed()); } else fit(true);
+      }
+      for (var i = 0; i < ways.length; i++) ways[i].onclick = function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); choose(this.getAttribute('data-size')); };
+      film.addEventListener('error', function (e) { var who = e.target.tagName; if (who === 'TRACK') return; if (apple || film.getAttribute('src') === FILE) { if (who !== 'SOURCE') refused(); } else if (self && !begunOnce && !outside) { fault(); lost(); } }, true);
+      // The browser's own controls come with the first picture that moves: before that they would only say that something is wrong while there is still another way.
+      function begun() { begunOnce = note.hidden = true; bars(); }
+      function bars() { play.hidden = end.hidden = true; play.className = 'play'; film.setAttribute('controls', ''); }
+      function start() {
+        if (outside) return; if (wanted && !note.hidden) { location.href = byItself(); return; } wanted = better = true; end.hidden = true; play.hidden = false; play.className = 'play busy'; if (ready && !hls && (!film.getAttribute('src') || (!film.readyState && Date.now() - asked > 1500))) load(apple ? (alone ? ONE : LISTS)[size] : FILE);
+        setTimeout(function () { if (wanted && !outside && !play.hidden) help(); }, 9000); if (hls) { hls.config.maxBufferLength = room(); setTimeout(function () { if (hls && film.readyState < 3 && !film.currentTime) { drop(); pieces(1e6); go(); } }, 4500); } go(); film.focus();
+      }
+      play.onclick = start; film.addEventListener('playing', begun);
+      var over = function () { if (!end.hidden) return; try { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); else if (film.webkitDisplayingFullscreen) film.webkitExitFullscreen(); } catch (e) {} film.removeAttribute('controls'); end.hidden = wanted = false; }; film.addEventListener('ended', over); setInterval(function () { if (film.ended) over(); }, 500); /* some players do not say that they have come to the end */
+      film.addEventListener('timeupdate', function ahead() { if (film.currentTime > 30) { film.removeEventListener('timeupdate', ahead); new Image().src = UP + 'end.jpg'; } }); /* the picture that stays when the film is over */
+      document.getElementById('again').onclick = function () { film.currentTime = 0; start(); };
+    })();
+  </script>
+</body>
+</html>

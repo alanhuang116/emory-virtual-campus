@@ -92,7 +92,7 @@ export class UISystem implements GameSystem, App {
 
   constructor(readonly host: UIHost, private opts: UIOptions = {}) {
     this.live = new Live(host.sky, () => this.ctx?.env ?? null); setLang(this.settings.lang); setUnits(unitsOf(this.settings)); this.lang = langSwitch((l) => this.setLanguage(l));
-    this.start = new StartPage({ start: () => this.begin(), home: () => this.act('pause'), avatar: (id) => { this.host.setAvatar(id); this.save((s) => { s.avatar = id; }); }, credits: () => this.openPage('credits'), settings: () => this.openPage('settings'), tick: () => this.sound('tick') }, this.touch);
+    this.start = new StartPage({ start: () => this.begin(), home: () => this.act('pause'), avatar: (id) => { this.host.setAvatar(id); this.save((s) => { s.avatar = id; }); }, credits: () => this.openPage('credits'), settings: () => this.openPage('settings'), tick: () => this.sound('tick') }, this.touch, { film: at('ui/film-year.webp'), drone: at('ui/film-drone.webp') });
     this.expected = read('bytes', 0) || expect(this.settings.quality); this.start.progress(0, this.expected);
     this.nav = new PadNav({ root: () => ({ start: this.start.el, finest: this.finest?.el, menu: this.menu?.el, book: this.book?.el, pins: this.pins?.el, sheet: this.sheet, sky: this.sky?.el })[this.screen as 'start'] ?? null, back: () => { if (this.screen !== 'start') this.act('pause'); }, tab: (d) => this.book?.turn(d) });
     this.content0 = opts.content ? Promise.resolve(opts.content) : loadContent(); this.files = this.content0.then((c) => Promise.all([Atlas.load({ json }, c), maybe<NavFile>('world/nav.json'), maybe<NamesFile>('world/names.json')])); void Doors.load({ json }).then((d) => { this.doors = d; });

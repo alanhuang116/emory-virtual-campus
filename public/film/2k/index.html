@@ -7,7 +7,7 @@
   <meta name="description" content="Four seasons, sun, storm and snow, and the life of a campus, in two minutes. A gift from the Department of Environmental Sciences.">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
-  <link rel="canonical" href="https://alanhuang116.github.io/emory-virtual-campus/film/2k/">
+  <link rel="canonical" href="https://alanhuang116.github.io/emory-virtual-campus/year/">
   <meta property="og:type" content="video.other">
   <meta property="og:title" content="A Year in One Day: the film of the Emory Virtual Campus">
   <meta property="og:description" content="Four seasons, sun, storm and snow, and the life of a campus, in two minutes. A gift from the Department of Environmental Sciences.">
@@ -49,6 +49,8 @@
     .lead { max-width: 34em; margin: 18px 0 0; font: 300 clamp(20px, 2.4vw, 26px)/1.4 'Crimson Pro', Georgia, serif; color: #002F6C; } .lead em { font-weight: 300; }
     .ways { display: flex; flex-wrap: wrap; align-items: center; margin: 26px -10px 0; } .ways > * { margin: 6px 10px; }
     a { color: #0033A0; text-underline-offset: 3px; }
+    .other { display: inline-flex; align-items: center; color: #002F6C; border: 1px solid #c4ccd9; border-radius: 2px; background: #fff; font-size: 14px; line-height: 1.45; text-decoration: none; } .other:hover { border-color: #002F6C; background: #f3f5f9; } .other:focus-visible { outline: 2px solid #F2A900; outline-offset: 2px; }
+    .other i { position: relative; flex: none; width: 116px; height: 66px; background: #0C2340 center / cover; } .other i::before { content: ''; position: absolute; top: 50%; left: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: rgba(12, 35, 64, .62); } .other i::after { content: ''; position: absolute; top: 50%; left: 50%; width: 11px; height: 13px; margin: -6.5px 0 0 -4px; background: #fff; -webkit-clip-path: polygon(0 0, 100% 50%, 0 100%); clip-path: polygon(0 0, 100% 50%, 0 100%); } .other span { padding: 6px 20px 6px 16px; } .other b { display: block; font-size: 15px; }
     .go { display: inline-block; padding: 14px 26px; border-radius: 2px; background: #F2A900; color: #0C2340; font-weight: 700; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; } .go:hover, .go:focus-visible { background: #ffbd22; }
     .words { margin-top: 34px; border-top: 1px solid #d5dae3; padding-top: 18px; } summary { cursor: pointer; color: #0033A0; font-weight: 600; } details + details { margin-top: 12px; } details p { max-width: 46em; margin: 12px 0 0; }
     footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: clamp(36px, 6vw, 72px); padding-top: 28px; border-top: 1px solid #d5dae3; }
@@ -68,14 +70,14 @@
     <div class="end" id="end" hidden><a class="go" href="../../">Walk in</a><button type="button" id="again">Watch again</button></div>
   </div>
   <div class="bar">
-    <p class="pick" id="pick"><span>Quality</span><a href="../" data-size="1080">1080p</a><a href="./" data-size="2k" aria-current="true">2K</a></p>
+    <p class="pick" id="pick" hidden><a href="./" data-size="1080" aria-current="true">1080p</a></p>
     <p class="note" id="note" hidden><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-720p.mp4">Does the film not start? Open it on its own page.</a><small></small></p>
     <p class="take"><span>Download</span><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-1080p-best.mp4">1080p <small>300 MB</small></a><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-2k-best.mp4">2K <small>432 MB</small></a><a href="https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-720p.mp4">720p <small>33 MB</small></a></p>
   </div></div>
   <main>
     <h1>A Year in One Day</h1>
     <p class="lead">Four seasons, sun, storm and snow, and the life of the Emory virtual campus, in two minutes. <em>A gift from the Department of Environmental Sciences.</em></p>
-    <div class="ways"><a class="go" href="../../">Walk in</a></div>
+    <div class="ways"><a class="go" href="../../">Walk in</a><a class="other" href="../../drone/"><i style="background-image: url('../../assets/ui/film-drone.webp')"></i><span><b>Drone View</b>One minute in the air</span></a></div>
     <div class="words">
       <details><summary>What is said</summary>
         <p>It begins with a drop of dew, and a whole campus inside it. This is Emory University, in Atlanta. Nothing you see was filmed. Everything was built.</p>
@@ -102,11 +104,10 @@
   </main>
   <script>
     // One large button over the first picture; from the first second on the browser's own controls; after the last picture the way in. Without this script there is the plain 1080p file, with its controls.
-    // The film comes in pieces of four seconds and in five sizes, so that it does not stop on a slow line: Safari plays the list of pieces itself, everybody else through hls.js. If neither works there is the one file.
-    // “Quality” says how large the pieces may become. It changes while the film goes on.
+    // The film comes in pieces of four seconds and in four sizes, so that it does not stop on a slow line: Safari plays the list of pieces itself, everybody else through hls.js. If neither works there is the one file.
     (function () {
-      var film = document.getElementById('film'), play = document.getElementById('play'), end = document.getElementById('end'), pick = document.getElementById('pick'), ways = pick.getElementsByTagName('a'), UP = '../../year/', HERE = '../../year/2k/', FILE = UP + 'a-year-in-one-day-1080p.mp4', LISTS = { '1080': HERE + 'film-1080.m3u8', '2k': HERE + 'v1/film.m3u8' }, ONE = { '1080': FILE, '2k': HERE + 'v1/1440.m3u8' }, REL = 'https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-';
-      var size = '2k', begunOnce = false, byHand = false, apple = false, alone = false, hls = null, tries = 0, wanted = false, better = false, faults = [], ready = false, asked = 0, outside = false, self = false, note = document.getElementById('note');
+      var film = document.getElementById('film'), play = document.getElementById('play'), end = document.getElementById('end'), pick = document.getElementById('pick'), ways = pick.getElementsByTagName('a'), UP = '../../year/', HERE = '../../year/2k/', FILE = UP + 'a-year-in-one-day-1080p.mp4', LISTS = { '1080': HERE + 'film-1080.m3u8' }, ONE = { '1080': FILE }, REL = 'https://github.com/alanhuang116/emory-virtual-campus/releases/download/year/a-year-in-one-day-';
+      var size = '1080', begunOnce = false, byHand = false, apple = false, alone = false, hls = null, tries = 0, wanted = false, better = false, faults = [], ready = false, asked = 0, outside = false, self = false, note = document.getElementById('note');
       if (!film.play) return; film.removeAttribute('controls'); play.hidden = false; if (/^zh/i.test(navigator.language || '')) try { film.textTracks[1].mode = 'showing'; } catch (e) {} /* whoever reads Chinese finds the Chinese subtitles on; the player switches both on and off */
       var one = film.getElementsByTagName('source')[0]; if (one) { film.removeChild(one); film.load(); } film.preload = 'metadata';
       function go() { var p = film.play(); if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotAllowedError' && wanted && !outside) { bars(); faults.push('N'); help(); } /* then he presses the button of the browser; if that is refused too, there is the line under the film */ }); }
@@ -124,7 +125,7 @@
       // The player that fetches the pieces itself: the way of every browser but Safari, and in Safari the last one inside the page, for an app that keeps the system from fetching films.
       function player(then) { if (window.Hls) return then(); var s = document.createElement('script'); s.src = HERE + 'hls.light.min.js'; s.onload = s.onerror = then; document.head.appendChild(s); }
       function own() {
-        if (!apple || !(window.ManagedMediaSource || window.MediaSource)) return open(); apple = false; self = true; film.removeAttribute('src'); film.load(); pick.hidden = false; setInterval(fit, 1000); words(); player(function () { if (outside) return; pieces(speed()); if (!outside) go(); });
+        if (!apple || !(window.ManagedMediaSource || window.MediaSource)) return open(); apple = false; self = true; film.removeAttribute('src'); film.load(); setInterval(fit, 1000); words(); player(function () { if (outside) return; pieces(speed()); if (!outside) go(); });
       }
       // The rule that forbids films forbids their subtitles too: the page fetches them and hands them over as text.
       function words() {
@@ -145,11 +146,8 @@
       }
       // What this connection carried so far, in bits a second: the first picture and the player are large enough to tell.
       function speed() { var most = 0; try { performance.getEntriesByType('resource').forEach(function (r) { if (r.transferSize > 60000) most = Math.max(most, r.transferSize * 8000 / Math.max(r.responseEnd - r.responseStart, 2)); }); } catch (e) {} return most ? Math.max(8e5, Math.min(most * 1.3, 4e7)) : 1.2e7; }
-      // The largest pieces that are of use now: no larger than the quality that is marked, and on a phone no larger than its screen, unless somebody has marked it by hand.
-      function top(h) {
-        var n = h.levels.length - 1, m = 0, w = film.clientWidth * (window.devicePixelRatio || 1); while (n > 0 && size === '1080' && h.levels[n].height > 1080) n--;
-        if (!byHand && Math.min(screen.width, screen.height) < 600) { while (m < n && h.levels[m].width < w - 1) m++; n = m; } return n;
-      }
+      // The largest pieces that may come: 1080 lines, on a phone too. Smaller ones come only while a line cannot keep up.
+      function top(h) { var n = h.levels.length - 1; while (n > 0 && h.levels[n].height > 1080) n--; return n; }
       // From now on up to this size, without a stop: the piece that plays is played to its end.
       function fit(now) { if (!hls || !hls.levels || !hls.levels.length) return; var n = top(hls), was = hls.autoLevelCapping; if (n === was) return; hls.autoLevelCapping = n; if (wanted && (now || n > was)) hls.nextLevel = -1; }
       function pieces(bits, at) {
@@ -160,7 +158,7 @@
         // Before the film is started: if the first piece came much faster than thought, begin again with sharper ones.
         h.on(H.Events.FRAG_BUFFERED, function (e, d) { var now = h.bandwidthEstimate * .9, n = top(h), was = d.frag ? d.frag.level : n; if (wanted || better || !(now > 0)) return; while (n > was && h.levels[n].maxBitrate > now) n--; if (n <= was) return; better = true; setTimeout(function () { if (wanted || hls !== h) return; drop(); pieces(now); }, 0); });
         h.on(H.Events.ERROR, function (e, d) { if (!d.fatal || hls !== h) return; if (tries++ > 4) return lost(); if (d.type === H.ErrorTypes.NETWORK_ERROR && d.details !== 'manifestLoadError' && d.details !== 'manifestParsingError') setTimeout(function () { if (hls === h) h.startLoad(); }, 400 * tries); else if (d.type === H.ErrorTypes.MEDIA_ERROR) { var second = film.currentTime || 0, on = wanted && !film.paused, line = h.bandwidthEstimate || 1.2e7; if (second && film.videoWidth) hold(); drop(); pieces(line, second); if (on) go(); } else lost(); });
-        h.loadSource(HERE + 'v1/film-js.m3u8'); attach(h);
+        h.loadSource(HERE + 'film-js-1080.m3u8'); attach(h);
       }
       // LinkedIn's browser on an iPhone forbids every address of a film inside a page, also one that the page has made itself. Safari takes the source as an object too, without an address, and that plays there.
       function attach(h) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Second visits: what comes over the line the first time, the second time, and whether the campus opens without any connection (public/sw.js, src/core/offline.ts).
-// The film has a page of its own that is not kept: the start page leads there and the page leads back, and without a connection it is not offered.
+// The two films have pages of their own that are not kept: the start page leads there and the pages lead back, and without a connection they are not offered.
 //   node tools/again.mjs [--dist .cache/dist_b] [--quality low]
 import { preview } from 'vite'; import { chromium } from 'playwright-core'; import { resolve } from 'node:path';
 const arg = {}, argv = process.argv.slice(2); for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) { const n = argv[i + 1]; arg[argv[i].slice(2)] = n === undefined || n.startsWith('--') ? true : (i++, n); }
@@ -17,9 +17,9 @@ const visit = async (name, keep) => {
     console.log(`  kept: ${await page.evaluate(async () => { const e = await navigator.storage.estimate(); return `${(await (await caches.open('campus')).keys()).length} files, ${(e.usage / 1e6).toFixed(1)} MB used of ${(e.quota / 1e9).toFixed(1)} GB`; })}`);
     if (same < 3) fail.push(`${name}: the store was not finished`);
   }
-  const film = await page.evaluate(() => { const e = document.querySelector('.start .film'); return !!e && !e.hidden; }), online = name !== 'no connection'; if (film !== online) fail.push(`${name}: the film is ${film ? '' : 'not '}offered`);
-  if (name === 'second visit') try {
-    await page.reload({ waitUntil: 'commit' }); await page.click('.start .film', { timeout: 30000 }); await page.waitForURL('**/year/', { timeout: 15000 }); const title = await page.title(), worker = await page.evaluate(() => !!navigator.serviceWorker?.controller); if (!/^A Year in One Day/.test(title)) fail.push(`the film: “${title}”`);
+  const films = await page.evaluate(() => [...document.querySelectorAll('.start .film')].map((e) => !e.hidden)), online = name !== 'no connection'; if (films.length !== 2 || films.some((f) => f !== online)) fail.push(`${name}: films offered: ${films}`);
+  if (name === 'second visit') for (const [dir, called] of [['year', 'A Year in One Day'], ['drone', 'Drone View']]) try {
+    await page.reload({ waitUntil: 'commit' }); await page.click(`.start .film[href$="/${dir}/"]`, { timeout: 30000 }); await page.waitForURL(`**/${dir}/`, { timeout: 15000 }); const title = await page.title(), worker = await page.evaluate(() => !!navigator.serviceWorker?.controller); if (!title.startsWith(called)) fail.push(`the film: “${title}”`);
     await page.locator('a[href="../"]:visible').first().click({ timeout: 15000 }); await page.waitForSelector('.em-ui[data-screen=start] .start .go', { timeout: 30000 }); console.log(`  the film and back: “${title}”${worker ? ', past the worker' : ''}, then ${page.url().replace(base, '')}`);
   } catch (e) { fail.push(`the film and back: ${String(e).split('\n')[0]}`); }
   await page.close();

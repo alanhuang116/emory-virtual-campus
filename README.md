@@ -5,7 +5,7 @@
 
 # Emory Virtual Campus
 
-**[Open the campus](https://alanhuang116.github.io/emory-virtual-campus/)** · [Watch the film, two minutes](https://alanhuang116.github.io/emory-virtual-campus/year/) ([2K](https://alanhuang116.github.io/emory-virtual-campus/year/2k/)) · [中文说明](README.zh-CN.md)
+**[Open the campus](https://alanhuang116.github.io/emory-virtual-campus/)** · [Watch the film, two minutes](https://alanhuang116.github.io/emory-virtual-campus/year/) · [Drone View, one minute](https://alanhuang116.github.io/emory-virtual-campus/drone/) · [中文说明](README.zh-CN.md)
 
 Walk the Emory University campus in Atlanta in your browser. The ground, the buildings, the paths and the trees stand where surveys put them; you choose the hour, the season and the weather, and go wherever you like. There are no tasks. It is meant for people who think of visiting Emory and want to know what being there feels like.
 
