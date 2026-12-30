@@ -1,6 +1,7 @@
 import type { Text } from '../../../ui/host.ts';
 import { height } from '../../../ui/i18n.ts';
 import type { Activity } from '../../contracts.ts';
+import { EXIT } from '../../exit.ts';
 import type { Why } from './survey.ts';
 
 const T = (en: string, zh: string): Text => ({ en, zh });
@@ -14,8 +15,7 @@ export const both = (a: Text, b: Text): Text => T(`${a.en} ${b.en}`, a.zh + b.zh
 export const NAME = T('How tall is this tree?', '测树员');
 /** Keys and buttons. The first five stand in the black beside the eyepiece as long as it is before his eye. */
 export const MEASURE = T('measure', '测'), REDO = T('start this tree over', '这棵重新测'), LET_GO = T('let go to lower it', '松开就放下'), PRESS = T('press again to lower it', '再按一下就放下'), SPACE = T('Space', '空格'), MOUSE = T('Mouse', '鼠标');
-const STOP = { key: 'G', text: T('Stop playing', '不玩了') };
-export const KEYS_DOWN: Activity['hints'] = [{ key: 'key.mouse', pad: 'RT', text: T('Hold the button: to your eye', '按住左键，举到眼前') }, STOP]; /** While the numbers of a tree are on the screen. */ export const KEYS_SHOWN: Activity['hints'] = [STOP];
+export const KEYS_DOWN: Activity['hints'] = [{ key: 'key.mouse', pad: 'RT', text: T('Hold the button: to your eye', '按住左键，举到眼前') }, EXIT]; /** With the instrument at his eye, where its own picture names the keys, and while the numbers of a tree are on the screen. */ export const KEYS_SHOWN: Activity['hints'] = [EXIT];
 const UP = { id: 'up', icon: 'measure', text: T('Raise', '举起') }, DOWN = { id: 'down', icon: 'down', text: T('Lower', '放下') }, FIRE = { id: 'fire', icon: 'locate', text: T('Measure', '测'), hold: true }, AGAIN_ = { id: 'redo', icon: 'undo', text: T('Redo', '重来') };
 /** Buttons: walking about; at the eye before the first number, after it, and when all is read. */
 export const THUMBS_DOWN: Activity['thumbs'] = [UP], THUMBS_FIRST: Activity['thumbs'] = [DOWN, FIRE], THUMBS_UP: Activity['thumbs'] = [AGAIN_, DOWN, FIRE], THUMBS_DONE: Activity['thumbs'] = [AGAIN_, { ...FIRE, text: T('Top again', '重测树顶') }, { id: 'down', icon: 'check', text: T('Result', '看结果') }];
@@ -62,7 +62,7 @@ export const WHENCE: Readonly<Record<Cause, (near: number, lost: number) => Text
 };
 
 /** All five. */
-export const AVERAGE = T('Off by on average', '平均误差'), BEST = T('Best one', '最准的一棵'), TALLEST = T('Tallest', '最高的一棵'), AGAIN = T('Five more trees', '再量五棵'), ENOUGH = T('That will do', '不量了');
+export const AVERAGE = T('Off by on average', '平均误差'), BEST = T('Best one', '最准的一棵'), TALLEST = T('Tallest', '最高的一棵'), AGAIN = T('Five more trees', '再量五棵'), ENOUGH = EXIT.text;
 /** What is said to all five, up to so many percent. The ten percent: National Core Field Guide 9.5 of the Forest Service, appendix 7, "total length" (data/content/trees.json, source `fia`). */
 export const TOTAL: readonly (readonly [number, Text])[] = [
   [2, T('When the Forest Service surveys the woods of the nation, a height within ten percent will pass. You are far inside that.', '美国林务局清查全国的森林，树高误差在 10% 以内就算合格。你可比这准多了。')],

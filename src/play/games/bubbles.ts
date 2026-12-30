@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { GameContext } from '../../core/types.ts';
 import { SHOTS } from '../../player/camera.ts';
 import type { Spot3, Usable } from '../contracts.ts';
-import type { Core } from '../play.ts';
 import { Acts } from './bubbles/acting.ts';
 import { Drift } from './bubbles/drift.ts';
 import { Eyes } from './bubbles/eyes.ts';
@@ -58,18 +57,16 @@ export default class Bubbles extends Toy {
   override get storing(): boolean { return this.phase === 'puts'; }
   /** Put away first, then the end; at once only when he is somewhere else already. */
   override quit(cut = false): boolean {
-    if (!this.on) return false; if (cut || this.phase === 'waits' || this.acts.doing === 'nothing') return super.quit(cut); if (this.phase !== 'puts') { this.phase = 'puts'; this.t = 0; this.T = this.acts.puts(); this.film.stop(); this.acts.blows = 0; this.breath.stop(); this.wish = null; this.shows({ hints: [], thumbs: undefined, board: undefined }); } return true;
+    if (!this.on) return false; if (cut || this.phase === 'waits' || this.acts.doing === 'nothing') return super.quit(cut); if (this.phase !== 'puts') { this.phase = 'puts'; this.t = 0; this.T = this.acts.puts(); this.film.stop(); this.acts.blows = 0; this.breath.stop(); this.wish = null; this.shows({ hints: [], thumbs: undefined, board: undefined }); this.sums(); } return true;
   }
   protected end(cut: boolean): void {
-    const { player: p, interact } = this.d; p.aim(false); p.limit = Infinity; if (interact.only === NOBODY) interact.only = null; this.acts.drop(); this.breath.stop(); this.film.drop(); this.eyes.off(); this.phase = 'waits'; this.side = 0; this.trail.on = false; if (cut) { this.settles(); this.gone(); return; } if (this.n) this.card();
+    const { player: p, interact } = this.d; p.aim(false); p.limit = Infinity; if (interact.only === NOBODY) interact.only = null; this.acts.drop(); this.breath.stop(); this.film.drop(); this.eyes.off(); this.phase = 'waits'; this.side = 0; this.trail.on = false; if (cut) { this.settles(); this.gone(); }
   }
   /** Those that are still in the air go on for a while after he has stopped: they do not know about games. */
   private gone(): void { this.folk?.clear(); this.drift?.clear(); this.shown(false); }
   private shown(on: boolean): void { if (on === this.seen || !this.look) return; this.seen = on; if (on) this.look.forget(); this.d.over?.(this.look, on); }
-  private card(): void {
-    const core = this.d.core(), { most, largest, lasted } = this.drift, cm = largest * 100, s = Math.round(lasted); if (!core) return; const best = core.save.beat('bubbles', most), line = W.LINES.find((l) => l.when(most, cm, s))!;
-    core.show({ name: W.NAME, line: line.text(most, cm, s), figures: [{ label: W.FIGURES.most, value: String(most), best }, { label: W.FIGURES.size, value: `${cm.toFixed(0)} cm` }, { label: W.FIGURES.long, value: `${s} s` }], choices: [{ text: W.AGAIN, go: () => (core as Core & { start?(id: string): void }).start?.('bubbles') }, { text: W.ENOUGH }] });
-  }
+  /** He wants to go, so nothing asks him anything now: what there was is kept, and if it was much, one line says so and goes by itself. */
+  private sums(): void { if (!this.n) return; const { most, largest, lasted } = this.drift, cm = largest * 100, s = Math.round(lasted); this.d.core()?.save.beat('bubbles', most); if (this.told) return; /* it is thundering, and he has been told that */ const line = W.LINES.find((l) => l.when(most, cm, s)); if (line) this.d.tell(line.text(most, cm, s)); }
 
   // ---- what he asks for ------------------------------------------------------------------------------------------------------------
   override button(id: string, down: boolean): void { if (id === 'blow') this.finger = down; }
@@ -111,7 +108,7 @@ export default class Bubbles extends Toy {
       if (this.phase === 'waits') { if (p.handsFree && !p.seated && !p.falling && p.figure) { this.keys(dt); this.go('takes', acts.takes()); } else this.keys(dt); }
       else {
         if (env.weather === 'storm' && this.phase !== 'puts' && !this.told) { this.told = true; d.tell(W.SAYS.thunder); this.quit(); } if (acts.doing === 'nothing') super.quit(false);
-        else { this.keys(dt); this.plays(dt); this.turns(dt); acts.lens = this.eyes.see(dt, p.firstPerson && !d.lent() && p.cameraEnabled); this.gazes(dt); this.follows(dt); acts.update(dt); this.things.level(this.level); film.env = env; film.update(Math.min(dt, 0.05), env, acts.ring, acts.axis, this.push); this.board(false); this.notes(dt); }
+        else { this.keys(dt); this.plays(dt); this.turns(dt); acts.lens = this.eyes.see(dt, p.firstPerson && !d.lent() && p.cameraEnabled); this.gazes(dt); this.follows(dt); acts.update(this.phase === 'puts' ? 1.5 * dt : dt); /* nobody dawdles over putting things away */ this.things.level(this.level); film.env = env; film.update(Math.min(dt, 0.05), env, acts.ring, acts.axis, this.push); this.board(false); this.notes(dt); }
       }
     }
     this.glides(dt); this.people(dt); drift.update(dt, env, ctx.camera.position, p.rig.crowns); drift.write(look, dt); this.folk.update(dt, ctx.player.position, ctx.camera.position, ctx.camera.getWorldDirection(U), this.on && this.phase !== 'puts'); if (!this.on && !drift.n && !this.folk.now && !this.lens.on) this.shown(false);

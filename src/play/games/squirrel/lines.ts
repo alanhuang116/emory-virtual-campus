@@ -1,5 +1,6 @@
 import type { Text } from '../../../ui/host.ts';
 import { getLang, height } from '../../../ui/i18n.ts';
+import { EXIT } from '../../exit.ts';
 
 export const T = (en: string, zh: string): Text => ({ en, zh });
 /** The visitor counts in feet: his own setting (src/ui/i18n.ts). */ const feet = (): boolean => /ft|英尺/.test(height(10));
@@ -17,11 +18,11 @@ export const SAYS = {
   none: T('No squirrel to be found just now.', '现在找不到松鼠。'), coming: T('One moment, the squirrels are on their way …', '稍等，松鼠马上就来……'), riding: T('Get off first, then go after it.', '先下来，再去追松鼠。'),
   left: T('You walked off, and the squirrel goes on with its lunch.', '你走远了，松鼠接着吃它的午饭。'),
 };
-export const NAME = T('Squirrel chase', '追松鼠'), AWAY = T('Distance', '离它'), WITH = T('Kept up', '跟着它'), NEAREST = T('Closest', '最近时'), CAME = T('Crept up to', '悄悄走到'), AGAIN = T('Another one', '再追一只'), ENOUGH = T('Let it be', '放过它'), FREEZE = T('Don’t move', '别动');
+export const NAME = T('Squirrel chase', '追松鼠'), AWAY = T('Distance', '离它'), WITH = T('Kept up', '跟着它'), NEAREST = T('Closest', '最近时'), CAME = T('Crept up to', '悄悄走到'), AGAIN = T('Another one', '再追一只'), ENOUGH = EXIT.text, FREEZE = T('Don’t move', '别动');
 export const NOTES = {
   seek: T('A squirrel is a few steps away. Follow the mark.', '附近有只松鼠，跟着标记走过去。'), steal: T('Slowly. When it looks up, stand still.', '慢慢靠近。它抬头时，站住别动。'), stared: T('It is looking at you. Don’t move.', '它在看你，别动。'), get run() { return T(`After it! Stay within ${metres(9, false, 0)}, and cut the corners.`, `追！别落后 ${metres(9, true, 0)}，抄近路。`); }, trip: T('Off to where the squirrels are.', '去松鼠多的地方。'),
 };
-export const HINTS = [{ key: 'W A S D', text: T('Steal up to it', '悄悄靠近') }, { key: 'Shift', text: T('Run, once it runs', '它一跑，你就追') }, { key: 'G', text: T('Stop playing', '不玩了') }];
+export const HINTS = [{ key: 'W A S D', text: T('Steal up to it', '悄悄靠近') }, { key: 'Shift', text: T('Run, once it runs', '它一跑，你就追') }, EXIT];
 
 /** What is said at the end. The numbers and habits are from the sources named; nothing here is about Emory's own squirrels, for nobody has counted those. */
 interface Line { when(r: Run): boolean; text(r: Run): Text }

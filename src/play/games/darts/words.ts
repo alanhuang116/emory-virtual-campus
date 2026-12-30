@@ -1,12 +1,13 @@
 import type { Text } from '../../../ui/host.ts';
 import type { Activity } from '../../contracts.ts';
+import { AT_ONCE, EXIT } from '../../exit.ts';
 
 const T = (en: string, zh: string): Text => ({ en, zh });
-export const HINTS: Activity['hints'] = [{ key: 'key.mouse', pad: 'RT', text: T('Hold to aim, let go to throw', '按住瞄准，松开出手') }, { key: 'V', text: T('Over the shoulder or your own eyes', '换个视角') }, { key: 'G', text: T('Put the darts back', '放回飞镖，不玩了') }];
+export const HINTS: Activity['hints'] = [{ key: 'key.mouse', pad: 'RT', text: T('Hold to aim, let go to throw', '按住瞄准，松开出手') }, { key: 'V', text: T('Over the shoulder or your own eyes', '换个视角') }, EXIT], /** While he hangs his darts into the shelf. */ LEAVING: Activity['hints'] = [AT_ONCE];
 /** The large button on the glass: what it does now. */
 export const THUMBS = { aim: [{ id: 'throw', icon: 'dart', text: T('Hold', '按住'), hold: true, big: true }], skip: [{ id: 'throw', icon: 'next', text: T('Faster', '快进'), hold: true, big: true }] } as const;
 export const W = {
-  name: T('Darts', '投飞镖'), you: T('You', '你'), them: T('Student', '同学'), turn: T('This round', '本轮'), again: T('One more game', '再来一局'), stop: T('That’s it for today', '不玩了'),
+  name: T('Darts', '投飞镖'), you: T('You', '你'), them: T('Student', '同学'), turn: T('This round', '本轮'), again: T('One more game', '再来一局'), stop: EXIT.text,
   total: T('Your total', '你的总分'), best: T('Best round', '最好的一轮'), good: T('Trebles and bulls', '三倍和牛眼'), theirs: T('Student', '同学'),
   aim: T('Hold, aim, let go', '按住瞄准，松开出手'), skip: T('Press once to go faster', '按一下可以快进'), home: T('Darts back into the shelf', '先把飞镖放回搁架'), leave: T('Keep pushing to leave', '继续推着就离开'),
 } as const;

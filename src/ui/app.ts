@@ -37,6 +37,8 @@ export interface App {
   travel(to: Arrival, id?: string): void;
   /** Back to the campus, and there he begins with one of the things there are to do. */
   play(id: Activity['id']): void;
+  /** Out of the one that is going on, and back to the campus. */
+  quits(): void;
   /** The game has changed what the big map is wanted for (pinmap.ts), or does not want it any more. */
   pinned(): void;
   /** What people call the ground at this spot; campus metres. */

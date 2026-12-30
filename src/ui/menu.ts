@@ -12,12 +12,12 @@ export function musicRow(on: boolean, set: (on: boolean) => void, audio: UIHost[
   const look = () => { const p = box.checked ? audio?.piece?.() ?? null : null, k = p ? p.source + p.title : ''; if (k === shown) return; shown = k; line.replaceChildren(...(p ? [outLink(`${p.title} – ${p.author}`, p.source, 'plain')] : [])); }; look(); const timer = setInterval(look, 1000);
   return { el: h('div', { class: 'menu-music' }, icon('music'), h('div', null, h('label', { for: 'menu-music' }, t('pause.music')), line), h('label', { class: 'check' }, box, h('i', { 'aria-hidden': 'true' }))), free: () => clearInterval(timer) };
 }
-export interface MenuItem { key: Key; icon: IconName; hint?: string; go: () => void }
+export interface MenuItem { key: Key; /** In place of the words of the key. */ text?: string; icon: IconName; hint?: string; go: () => void }
 /** The menu over the living view: a white page at the left edge under the blue bar. `here`: where one is and what the sky does. */
 export class Menu {
   readonly el: HTMLElement; private free: () => void = () => undefined;
   constructor(items: MenuItem[], foot: HTMLElement[], here: [IconName, string] | null, private gone: () => void) {
-    const list = h('nav', { class: 'menu-list' }, items.map((i, n) => h('button', { type: 'button', class: n ? (n === 1 ? 'after' : '') : 'first', 'data-key': i.key, onclick: i.go }, icon(i.icon), h('span', null, t(i.key)), i.hint ? kbd(i.hint) : null))); roving(list, 'button', false);
+    const list = h('nav', { class: 'menu-list' }, items.map((i, n) => h('button', { type: 'button', class: n ? (n === 1 ? 'after' : '') : 'first', 'data-key': i.key, onclick: i.go }, icon(i.icon), h('span', null, i.text ?? t(i.key)), i.hint ? kbd(i.hint) : null))); roving(list, 'button', false);
     this.el = h('section', { class: 'menu', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('hud.menu') }, h('header', { class: 'bar' }, logo(), h('h1', null, t('title')), here ? h('p', { class: 'menu-here' }, icon(here[0]), h('span', null, here[1])) : null), list, h('footer', null, foot));
   }
   open(): void { this.free = trap(this.el, this.el.querySelector<HTMLElement>('.first')); }

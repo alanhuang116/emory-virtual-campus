@@ -6,6 +6,7 @@ import type { Text } from '../../ui/host.ts';
 import { height } from '../../ui/i18n.ts';
 import type { PinJob } from '../../ui/pinmap.ts';
 import type { Board, PinMap } from '../contracts.ts';
+import { EXIT } from '../exit.ts';
 import type { InteractSystem } from '../interact.ts';
 import { Lander } from '../landing.ts';
 import { Acting } from './guess/acting.ts';
@@ -14,9 +15,9 @@ import { Nooks, type Nook } from './guess/places.ts';
 import { Toy } from './kit.ts';
 
 const T = (en: string, zh: string): Text => ({ en, zh });
-const NAME = T('Where am I?', '校园猜猜看'), OPEN = T('Open the map', '打开地图'), MAP = T('Map', '地图'), STOP = T('Stop playing', '不玩了'), FIRST = T('Look round, walk about. Once you have an idea, open the map.', '四处看看，随便走走。心里有数了，就打开地图。'), PLACE = T('Place', '地点'), POINTS = T('Points', '得分');
+const NAME = T('Where am I?', '校园猜猜看'), OPEN = T('Open the map', '打开地图'), MAP = T('Map', '地图'), FIRST = T('Look round, walk about. Once you have an idea, open the map.', '四处看看，随便走走。心里有数了，就打开地图。'), PLACE = T('Place', '地点'), POINTS = T('Points', '得分');
 const ASK = T('Where are you?', '你在哪里？'), OFF = T('Off by', '相距'), WALKED = T('You walked', '你走了'), NEXT = T('Next place', '下一个地方'), SUM = T('See the total', '看总分');
-const TOTAL = T('Total', '总分'), CLOSEST = T('Closest', '最准的一次'), MEAN = T('Off by on average', '平均相距'), AGAIN = T('Five more places', '再来五个地方'), DONE = T('That will do', '就到这里');
+const TOTAL = T('Total', '总分'), CLOSEST = T('Closest', '最准的一次'), MEAN = T('Off by on average', '平均相距'), AGAIN = T('Five more places', '再来五个地方'), DONE = EXIT.text;
 /** What is said to the total, from this many points on. */
 const WORDS: readonly (readonly [number, Text])[] = [
   [4700, T('You did not need the map to know where you were, only to say so.', '你早就知道自己在哪儿，地图只是用来说一声的。')],
@@ -56,7 +57,7 @@ export default class Guess extends Toy {
     if (!this.nooks) { const green = systems.vegetation as Green, crowd = this.d.crowd as Crowd; this.nooks = new Nooks(atlas, new Lander(world, () => player.bounds, () => player.rig.crowns, (x, z, r) => green?.bushes?.(x, z, r) ?? [], (x, z, r) => crowd?.stays?.(x, z, r) ?? false), world, () => player.rig.crowns, () => (this.ctx.env.night > 0.5 && lampLight(0, 0) !== null ? lampLight : null)); this.names = new Namer(c, atlas); void this.names.load(); }
     this.page = part(() => import('../../ui/pinmap.ts')).catch(() => null); this.carto = c.deps.carto ?? null; this.due = true; this.keep(); // so that the map is there at once when he asks for it
     c.deps.guide?.stop(); this.run++; this.n = 0; this.places = []; this.turns = []; this.search = this.nooks.five([him.position.x, -him.position.z], this.places); this.step = 'away'; this.map = this.open = this.ahead = null; this.lifts = false;
-    this.start({ id: 'guess', view: 'blind', afoot: true, thumbs: [{ id: 'map', icon: 'map', text: MAP, big: true }], hints: [{ key: 'M', text: OPEN }, { key: 'G', text: STOP }] }); player.busy = player.patient = false; /* he needs one hand only, so in the rain he keeps his umbrella */ interact.only = this.nothing; this.board(); void this.go(0, false); return true;
+    this.start({ id: 'guess', view: 'blind', afoot: true, thumbs: [{ id: 'map', icon: 'map', text: MAP, big: true }], hints: [{ key: 'M', text: OPEN }, EXIT] }); player.busy = player.patient = false; /* he needs one hand only, so in the rain he keeps his umbrella */ interact.only = this.nothing; this.board(); void this.go(0, false); return true;
   }
   protected end(cut: boolean): void { const { open } = this; this.run++; this.search = this.map = this.open = this.ahead = null; this.lifts = false; this.step = 'away'; if (this.d.interact.only === this.nothing) this.d.interact.only = null; if (cut) this.acts?.drop(); else this.acts?.away(); open?.over?.(); this.rest(); }
   /** The ground of the map is painted beforehand, a little at a time while he looks round: once for every place, and again when he has closed the map to look round again. Otherwise the first look at it would take a telephone some seconds, and every later one, too, half a minute after the last. */

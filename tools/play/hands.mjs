@@ -60,7 +60,7 @@ class Thumbs {
   /** Aims with the finger that holds the prompt. */ async slide(e, p = 0) { if (!this.on.has(8)) return; this.hx += clamp(e * 60, -20, 20); this.hy += clamp(-p * 50, -12, 12); await this.move(8, this.hx, this.hy); }
   letGo() { return this.up(8); }
   bell() { return this.tap('.em-ui [data-hand=bell], .em-ui .tb.bell'); }
-  off() { return this.tap('.em-ui [data-hand=off], .em-ui .tb.off'); }
+  off() { return this.tap('.em-ui .quit.on, .em-ui [data-hand=off], .em-ui .tb.off'); } /* out of a game above at the right, off the bicycle beside the thumb */
   gestures() { return this.tap('.em-ui [data-hand=gesture]'); }
   gesture(i, id) { return this.tap(`.em-ui .gestures [data-gesture=${id}]`); }
   answer(i) { return this.tap(`.em-ui .tk-answers li:nth-child(${i + 1}) button`); }

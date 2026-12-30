@@ -34,10 +34,10 @@ const WAYS = [[22, 17, 0], [16, 19, 0], [20, 18, 9], [20, 18, -9], [9, 21, 0], [
 const P = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), S = new THREE.Vector3(), M = new THREE.Matrix4(), V = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'), F = new THREE.Vector3(), ME = new THREE.Vector3();
 /** Radians: how the lens looks over the campus when the drone has come up, a little down and level enough to fly ahead. */
 const OVER = -10 * DEG;
-/** The mouse has every direction, so the list of keys is short: out of its lens, and from beside him. */
+/** The mouse has every direction. Up and down have their keys as well, straight and without turning the lens, and whoever flies shall know of them: out of its lens, and from beside him. */
 type Hint = { key: string; pad?: string; text: Text };
-const AHEAD: Hint = { key: 'key.left', pad: '', text: { en: 'ahead', zh: '前进' } }, FLY: Hint = { key: 'W A S D', text: { en: 'fly', zh: '飞行' } }, FAST: Hint = { key: 'Shift', pad: 'L ↓', text: { en: 'faster', zh: '加速' } }, HOME: Hint = { key: 'F', pad: 'B', text: { en: 'fly home', zh: '返航' } };
-const INSIDE: Hint[] = [{ key: 'key.mouse', text: { en: 'turn, climb, dive', zh: '转向、升降' } }, AHEAD, FLY, FAST, { key: 'E', text: { en: 'laser scan', zh: '激光扫描' } }, { key: 'V', text: { en: 'pilot’s view', zh: '操控者' } }, HOME], BESIDE: Hint[] = [{ key: 'key.mouse', text: { en: 'turn, higher, lower', zh: '转向、升降' } }, AHEAD, FLY, FAST, { key: 'V', text: { en: 'back to its lens', zh: '回到镜头' } }, HOME];
+const AHEAD: Hint = { key: 'key.left', pad: '', text: { en: 'ahead', zh: '前进' } }, FLY: Hint = { key: 'W A S D', text: { en: 'fly', zh: '飞行' } }, HIGHER: Hint = { key: 'key.space', pad: 'RT', text: { en: 'up', zh: '上升' } }, LOWER: Hint = { key: 'C', pad: 'LT', text: { en: 'down', zh: '下降' } }, FAST: Hint = { key: 'Shift', pad: 'L ↓', text: { en: 'faster', zh: '加速' } }, HOME: Hint = { key: 'F', pad: 'B', text: { en: 'fly home', zh: '返航' } };
+const INSIDE: Hint[] = [{ key: 'key.mouse', text: { en: 'turn, climb, dive', zh: '转向、升降' } }, AHEAD, FLY, HIGHER, LOWER, FAST, { key: 'E', text: { en: 'laser scan', zh: '激光扫描' } }, { key: 'V', text: { en: 'pilot’s view', zh: '操控者' } }, HOME], BESIDE: Hint[] = [{ key: 'key.mouse', text: { en: 'turn, higher, lower', zh: '转向、升降' } }, AHEAD, FLY, HIGHER, LOWER, FAST, { key: 'V', text: { en: 'back to its lens', zh: '回到镜头' } }, HOME];
 
 /**
  * A drone of one's own.  He sits down, takes it out of his bag and lets it go from his open hand; the lens follows it, goes in at its camera, and from then on the visitor sees what it sees and flies it.

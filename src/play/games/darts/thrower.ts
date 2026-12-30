@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { Grasp, Handling, Spot3 } from '../../contracts.ts';
-import { frameOf } from '../../hands.ts';
+import type { Grasp, Handling, Spot3, Trio } from '../../contracts.ts';
+import { frameOf, type Hold } from '../../hands.ts';
 import { BUILDS, shoulder, thumbTip, type Build } from './figure.ts';
 import { Flight, SPEED } from './flight.ts';
 import { ease, Flow, hump, type Lead } from './flow.ts';
@@ -35,18 +35,21 @@ const M = new THREE.Matrix4(), N = new THREE.Matrix4(), BACK = new THREE.Matrix4
 const put = (o: Float64Array, i: number, x: number, y: number, z: number): void => { o[i] = x; o[i + 1] = y; o[i + 2] = z; };
 const grasp = (): Grasp & { curl: [number, number, number]; elbow: [number, number, number] } => ({ from: 'body', at: [0, 0, 0], fingers: [0, 0, 1], palm: [0, 1, 0], curl: [0.2, 0.2, 0.2], elbow: [0, -1, 0], w: 0 });
 
+/** One of the two ways to have a dart between the fingers of the right hand (figure.ts: `pinch`, `draw`). */
+interface Grip { hold: Hold; /** The dart in the frame of the hand. */ readonly lies: THREE.Matrix4; /** From where the tip of the thumb would be by itself to where it touches. */ readonly press: THREE.Vector3 }
+const grip = (hold: Hold): Grip => ({ hold, lies: new THREE.Matrix4(), press: new THREE.Vector3() });
 /** A dart, or the chalk, that one of his hands has: how it lies there, easing from how it was taken to how it is held. */
-interface Held { dart: Thing; side: 'left' | 'right'; /** In the left hand: which of the three places. */ place: number; p0: THREE.Vector3; q0: THREE.Quaternion; p1: THREE.Vector3; q1: THREE.Quaternion; t: number; span: number }
+interface Held { dart: Thing; side: 'left' | 'right'; /** In the left hand: which of the three places. */ place: number; /** In the right one: how. */ grip: Grip; p0: THREE.Vector3; q0: THREE.Quaternion; p1: THREE.Vector3; q1: THREE.Quaternion; t: number; span: number }
 
 /** The place and the way of a dart, whichever feather is on top. */
 const plain = (m: THREE.Matrix4): THREE.Matrix4 => { const e = m.elements; Z.set(e[8], e[9], e[10]).normalize(); X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); return new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(e[12], e[13], e[14]); };
-/** The three darts in his left fist: the points are in it, barrels and feathers stand out over the thumb. In the frame of that hand, whose +X goes to the little finger; how far each leans away from the middle. */
+/** The three darts in his left hand: they lie across the fingers, the tips out beside the thumb, the feathers behind the little finger. In the frame of that hand, whose +X goes to the little finger: how far along the fingers and out of the palm the middle of each is, and how much it leans to the finger tips and out of the palm. Place 0 lies deepest. */
 /** How far his left thumb is bent over them. */ const SHUT = 0.25;
-const FIST = [[-0.036, 0.006, 0.006, 0.02, 0.1], [-0.036, 0.013, 0.012, -0.13, -0.02], [-0.036, 0.002, 0.016, 0.12, -0.11]] as const;
-const slot = (i: number, out: THREE.Matrix4): THREE.Matrix4 => { const [x, y, z, a, b] = FIST[i]; return out.compose(P.set(x, y, z), Q.setFromEuler(EU.set(a, Math.PI / 2 + b, 0, 'XYZ')), ONE); }, EU = new THREE.Euler();
+const FIST = [[-0.0007, -0.0053, 0.47, -0.02], [0.0083, -0.0035, 0.37, 0.09], [0.0023, 0.0029, 0.33, -0.06]] as const;
+const slot = (i: number, out: THREE.Matrix4): THREE.Matrix4 => { const [y, z, a, b] = FIST[i]; Z.set(-1, Math.tan(a), Math.tan(b)).normalize(); X.set(0, 0, 1).cross(Z).normalize(); Y.crossVectors(Z, X); return out.makeBasis(X, Y, Z).setPosition(0, y, z); };
 
 export class Thrower {
-  readonly plan: Handling & { left: Grasp | null; right: Grasp | null }; private rg = grasp(); private lg = grasp(); private build: Build; private pressed = new THREE.Vector3(); /** The left thumb from where it is by itself onto each of the three places in the fist, in the frame of that hand; and how far it has gone. */ private onto = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; private thumb = new THREE.Vector3(); private soon = 0; /** The dart in the frame of the hand that pinches it. */ private lies = new THREE.Matrix4();
+  readonly plan: Handling & { left: Grasp | null; right: Grasp | null }; private rg = grasp(); private lg = grasp(); private build: Build; /** The right hand on a dart that is to be thrown, and on one that goes from hand to hand. */ private thrown: Grip; private drawn: Grip; /** The left thumb from where it is by itself onto each of the three places in the fist, in the frame of that hand; and how far it has gone. */ private onto = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; private thumb = new THREE.Vector3(); private soon = 0;
   readonly right: Flow; readonly left: Flow; readonly trunk: Flow; readonly arm: Flow; private feet = new Float64Array(4); private stand = 0; private heels = new Float64Array(2); /** Where the feet belong, for which stand and which way to the board that was worked out, and whether they are there. */ private goes = new Float64Array(4); private went = -1; private way = new Float64Array(2); private rests = false; private stepping: { foot: 0 | 1; t: number; from: [number, number]; to: [number, number] } | null = null;
   /** Lane → his own frame. */ private into = new THREE.Matrix4(); /** The point he aims at, in the lane. */ readonly goal = new THREE.Vector3(0, 1.73, 0); /** Seconds since he let go; below 0 he has not. */ tau = -1; private style: Style; /** How steeply it leaves this time, radians. */ private climb = 0.25;
   readonly held: Held[] = []; private cues: { t: number; f: () => void }[] = []; private clock = 0; /** Faster or slower than others. */ tempo = 1; /** What his eyes are on, in the lane; null: he looks about. */ private look: THREE.Vector3 | null = null; private eye: Spot3 = { x: 0, y: 0, z: 0 };
@@ -54,7 +57,7 @@ export class Thrower {
   /** The dart has left the hand: where it was. */ onOff: ((d: Thing, m: THREE.Matrix4) => void) | null = null; /** A dart goes into the hand that holds others, or comes out of it: they touch. */ onClick: (() => void) | null = null;
 
   constructor(readonly doll: Doll, o: Partial<Style> = {}) {
-    this.build = BUILDS[doll.build]; this.style = { ...PLAIN, ...o }; this.fit();
+    this.build = BUILDS[doll.build]; this.thrown = grip(this.build.pinch); this.drawn = grip(this.build.draw); this.style = { ...PLAIN, ...o }; this.fit();
     this.trunk = new Flow(TRUNK, this.easy); this.arm = new Flow(ARM, this.low); this.right = new Flow(HAND, this.free); this.left = new Flow(HAND, this.freeL); this.plan = { left: this.lg, right: this.rg, lean: 0, twist: 0, side: 0, head: [0, 0, 0], gaze: null, shift: [0, 0, 0], feet: [0, 0, 0, 0], step: [0, 0], heel: [0, 0], face: [0, 0, 0] };
   }
   private get size(): number { const e = this.doll.at.elements; return Math.hypot(e[0], e[1], e[2]); }
@@ -68,14 +71,15 @@ export class Thrower {
   /** The next dart comes from the left hand into the right one. */
   next(then?: () => void): void {
     const d = this.last('left'); if (!d) return; const p = d.place; this.tau = -1; this.script(
-      [0, () => { this.arm.follow(this.low, 0.5); this.right.follow((o) => this.atSlot(p, 0.05, 0, o), 0.36); this.left.follow(this.offer, 0.32); this.eyes(this.mine); }],
-      [0.32, () => this.right.follow((o) => this.atSlot(p, 0, 1, o), 0.15)], [0.47, () => { this.pass(d, 'right', 0.3); this.right.follow(this.cast, 0.5); this.left.follow(this.fist, 0.45); }], [0.62, () => this.eyes(this.goal)], [0.9, () => then?.()]);
+      [0, () => { this.arm.follow(this.low, 0.5); this.right.follow((o) => this.atSlot(p, 0.045, 0, TAKE_ROLL, o), 0.36); this.left.follow(this.offer, 0.32); this.eyes(this.mine); }],
+      [0.32, () => this.right.follow((o) => this.atSlot(p, 0, 1, TAKE_ROLL, o), 0.15)], [0.47, () => { this.pass(d, 'right', 0.3); /* on the way up it turns between his fingers until it lies as it is thrown */ this.right.follow(this.cast, 0.5); this.left.follow(this.fist, 0.45); }], [0.62, () => this.eyes(this.goal)], [0.9, () => then?.()]);
   }
   /** Up before the eye. */
   raise(): void { this.tau = -1; this.eyes(this.goal); this.arm.follow(this.high, 0.42); this.right.follow(this.cast, 0.3); this.trunk.follow(this.keen, 0.45); }
   lower(): void { this.arm.follow(this.low, 0.45); this.trunk.follow(this.stance, 0.5); }
   /** He lets go of the button: back, forward, and off it goes. `far`, `rise`: from the hand to where it will strike. */
   loose(): void { this.tau = 0; const e = this.doll.at.elements, z = e[14] + 0.42 * this.size; this.climb = Flight.climb(Math.max(1.2, -z), this.goal.y - (this.build.eye[1] + 0.03) * this.size, SPEED); }
+  /** The last dart has struck: the arm comes down before he turns to go. */ sink(): void { this.right.follow(this.free, 0.6); }
   /** Nothing in the right hand and nothing to do for it. */
   rest(): void { this.right.follow(this.free, 0.55); this.trunk.follow(this.easy, 0.6); this.stand = 0; }
   /** The left hand goes on holding what it has while he walks and waits; empty, it hangs like the other one. */
@@ -86,35 +90,39 @@ export class Thrower {
   /** Glad for somebody: a smile and a nod. Rueful: the eyebrows up, the head to one side, and, when his right hand is free, its palm turned up. */
   feel(how: 'glad' | 'rueful', seconds: number): void { const m = this.mood; m.glad = how === 'glad'; m.t = 0; m.span = seconds; m.palm = !m.glad && !this.armed && !this.cues.length; if (m.palm) this.right.follow(this.palmUp, 0.4); } private mood = { glad: true, t: 9, span: 1, palm: false };
   /** He has become somebody else meanwhile: other lengths, and another grip. */
-  grow(): void { const b = BUILDS[this.doll.build]; if (b === this.build) return; this.build = b; this.went = -1; this.fit(); this.doll.use(this.plan); for (const h of this.held) if (h.side === 'right') { this.lies.decompose(h.p1, h.q1, T); h.t = h.span; } }
-  private fit(): void { const b = this.build, h = b.pinch; frameOf(h, this.lies); this.lies.invert(); thumbTip(b, h.curl[0], T); this.pressed.set(...b.touch).applyMatrix4(this.lies).sub(T);
+  grow(): void { const b = BUILDS[this.doll.build]; if (b === this.build) return; this.build = b; this.went = -1; this.fit(); this.doll.use(this.plan); for (const h of this.held) if (h.side === 'right') { h.grip.lies.decompose(h.p1, h.q1, T); h.t = h.span; } }
+  private fit(): void { const b = this.build, one = (g: Grip, h: Hold, touch: Trio): void => { g.hold = h; frameOf(h, g.lies); g.lies.invert(); thumbTip(b, h.curl[0], T); g.press.set(...touch).applyMatrix4(g.lies).sub(T); }; one(this.thrown, b.pinch, b.touch); one(this.drawn, b.draw, b.grab);
     thumbTip(b, SHUT, T); T.x = -T.x; this.onto.forEach((v, i) => { slot(i, M); P.setFromMatrixPosition(M); Z.setFromMatrixColumn(M, 2).normalize(); P.addScaledVector(Z, clamp(v.copy(T).sub(P).dot(Z), -0.06, 0.02)); /* the nearest point of the dart; the flesh of a thumb is a finger's breadth thick */ v.copy(T).sub(P).setLength(0.0115).add(P).sub(T); }); }
 
-  /** Pulls the darts out of the board, one after the other, and puts them into his left hand. `where`: how each sits there. */
+  /** Pulls the darts out of the board, one after the other, and lays them into his left hand. `m`: how each sits there. The hand comes from below and behind, as it would to write on a wall, and draws the dart straight out; the elbow stays under it and goes back with it. His left hand waits open before him. */
   pull(list: readonly { dart: Thing; m: THREE.Matrix4 }[], got: (d: Thing) => void, then: () => void): void {
-    const free = !this.count, cues: [number, () => void][] = [[0, () => { this.left.follow(free ? this.rim : this.receive, 0.42); this.touch.left = free; }]]; /* with darts in it already, his left hand does not lean on the board */ let t = 0.05; const rolls = [0.1, 0, -0.1], had = this.count;
+    if (!list.length) { then(); return; } const cues: [number, () => void][] = [[0, () => this.left.follow(this.receive, 0.6)]], had = this.count; let t = 0.04;
     list.forEach(({ dart, m }, i) => {
-      const from = plain(m), roll = rolls[i % 3], place = i + had, start = { t: 0 }, at = new THREE.Vector3().setFromMatrixPosition(m), far = i ? 0 : 0.15; /* the first time the hand comes all the way from beside the leg */ cues.push(
-        [t, () => { this.eyes(at); this.trunk.follow((o) => this.reach(at, o), 0.42 + far); this.right.follow((o) => this.onDart(from, 0.055, 0, roll, o), 0.4 + far); }]); t += far; cues.push(
-        [t + 0.36, () => { this.touch.right = true; this.right.follow((o) => this.onDart(from, 0, 1, roll, o), 0.17); }],
-        [t + 0.55, () => { this.pass(dart, 'right', 0.12); got(dart); start.t = this.clock; this.right.follow((o) => { const s = this.clock - start.t; M.copy(from).multiply(N.makeRotationZ(-0.75 * ease(0, 0.17, s))).multiply(N.makeTranslation(0, 0, -0.085 * ease(0.07, 0.3, s))); this.onDart(M, 0, 1, roll, o); }, 0.05); if (!i) { this.touch.left = false; this.left.follow(this.receive, 0.45); } }],
-        [t + 0.8, () => { this.touch.right = false; this.eyes(this.mine); this.trunk.follow(this.atBoard, 0.45); this.right.follow((o) => this.atSlot(place, 0, 1, o, 0.045), 0.32); }],
-        [t + 1.08, () => this.right.follow((o) => this.atSlot(place, 0, 1, o), 0.12)], [t + 1.2, () => { this.pass(dart, 'left', 0.12, place); if (i === list.length - 1) this.right.follow(this.free, 0.6); }]); t += 1.17;
+      const from = plain(m), place = i + had, last = i === list.length - 1, start = { t: 0 }, at = new THREE.Vector3().setFromMatrixPosition(m), next = last ? null : new THREE.Vector3().setFromMatrixPosition(list[i + 1].m), roll = clamp((at.y - 1.7) * 2, 0, 0.4) + [0, 0.08, -0.06][i % 3], far = i ? 0 : 0.14; /* the first time the hand comes all the way from beside the leg */ cues.push(
+        [t, () => { this.eyes(at); this.trunk.follow((o) => this.reach(at, o), 0.5 + far); this.right.follow((o) => this.onDart(from, 0.05, 0, roll, o, this.drawn), 0.4 + far); }]); t += far; cues.push(
+        [t + 0.36, () => { this.touch.right = true; this.right.follow((o) => this.onDart(from, 0, 1, roll, o, this.drawn), 0.16); }],
+        [t + 0.53, () => { this.pass(dart, 'right', 0.12, 0, this.drawn); got(dart); start.t = this.clock; this.right.follow((o) => { const s = this.clock - start.t; M.copy(from).multiply(N.makeRotationZ(-0.4 * ease(0, 0.2, s))).multiply(N.makeTranslation(0, 0, -0.045 * ease(0, 0.18, s))); this.onDart(M, 0, 1, roll, o, this.drawn); }, 0.05); }],
+        [t + 0.66, () => { this.touch.right = false; this.trunk.follow(this.atBoard, 0.5); this.right.follow((o) => this.atSlot(place, 0.035, 1, LAY_ROLL, o), 0.45); }], /* he looks at his hand when it has all of them; before that his eyes are half with the next one */ [t + 0.76, () => this.eyes(next ? this.half.addVectors(this.mine, next).multiplyScalar(0.5) : this.mine)],
+        [t + 1.07, () => this.right.follow((o) => this.atSlot(place, 0.003, 1, LAY_ROLL, o), 0.12)], [t + 1.18, () => { this.pass(dart, 'left', 0.12, place); if (last) this.right.follow(this.free, 0.6); }]); t += 1.16;
     });
-    cues.push([t + 0.12, () => { this.carry(); then(); }]); if (!list.length) { this.touch.left = false; then(); return; } this.script(...cues.sort((a, b) => a[0] - b[0]));
+    cues.push([t + 0.16, () => { this.carry(); then(); }]); this.script(...cues.sort((a, b) => a[0] - b[0]));
+  }
+  /** Where he stands best to take these darts out of the board, x and z of his feet in the lane: they are before his right shoulder, and he has room for his arm: it goes up to them in one long line, a little bent. The points count from the middle of the board, `high` metres over the ground. */
+  before(list: readonly { x: number; y: number }[], high: number): [number, number] {
+    const b = this.build, k = this.size, arm = (b.upper + b.fore) * k * 0.94, s = b.shoulder; let x = 0, up = high - 0.073 - s[1] * k; for (const q of list) { x += q.x / list.length; up += q.y / list.length; } return [x + (-s[0] - 0.045) * k, -clamp(Math.sqrt(Math.max(0.01, arm * arm - up * up)) + 0.09 + (s[2] + 0.05) * k, 0.52 * k, 0.6 * k)];
   }
   /** Picks one up that lies on the ground before him: down in the knees, thumb and two fingers from above, up again, and over into the left hand. */
   lift(dart: Thing, m: THREE.Matrix4, got: () => void, then: () => void): void {
     const lies = plain(m), at = new THREE.Vector3().setFromMatrixPosition(m), place = this.count; this.stand = 2; this.script(
       [0, () => { this.eyes(at); this.trunk.follow((o) => this.crouch(at, o), 0.66); this.left.follow(this.aside, 0.5); this.right.follow((o) => this.onDart(lies, 0.13, 0, Math.PI, o), 0.62); }],
-      [0.6, () => { this.touch.right = true; this.right.follow((o) => this.onDart(lies, this.above, 0.36, Math.PI, o), 0.2); }], [0.82, () => { this.touch.right = false; this.pass(dart, 'right', 0.4); got(); this.trunk.follow(this.atBoard, 0.72); this.left.follow(this.receive, 0.6); this.right.follow((o) => this.atSlot(place, 0, 1, o, 0.05), 0.66); }],
-      [1.0, () => this.eyes(this.mine)], [1.2, () => { this.stand = 0; }], [1.48, () => this.right.follow((o) => this.atSlot(place, 0, 1, o), 0.12)], [1.6, () => { this.pass(dart, 'left', 0.14, place); this.right.follow(this.free, 0.5); }], [1.72, () => { this.carry(); then(); }]);
+      [0.6, () => { this.touch.right = true; this.right.follow((o) => this.onDart(lies, this.above, 0.36, Math.PI, o), 0.2); }], [0.82, () => { this.touch.right = false; this.pass(dart, 'right', 0.4); got(); this.trunk.follow(this.atBoard, 0.72); this.left.follow(this.receive, 0.6); this.right.follow((o) => this.atSlot(place, 0.04, 1, LAY_ROLL, o), 0.66); }],
+      [1.0, () => { this.eyes(this.mine); this.settle(this.drawn, 0.4); }], [1.2, () => { this.stand = 0; }], [1.48, () => this.right.follow((o) => this.atSlot(place, 0.003, 1, LAY_ROLL, o), 0.12)], [1.6, () => { this.pass(dart, 'left', 0.14, place); this.right.follow(this.free, 0.5); }], [1.72, () => { this.carry(); then(); }]);
   }
   /** Hangs his darts into the shelf, the one that is still in his right hand first. */
   store(rests: readonly THREE.Matrix4[], put: (d: Thing, i: number) => void, then: () => void): void {
     const mine = this.held.filter((h) => h.side === 'left').sort((a, b) => b.place - a.place), cues: [number, () => void][] = [], first = this.held.find((h) => h.side === 'right'); let t = 0.05, n = 0; this.trunk.follow(this.atBoard, 0.4); this.left.follow(this.receive, 0.4);
     const hang = (h: Held, from: number): number => { const i = n++, hole = rests[i], up = hole.clone(), at = new THREE.Vector3().setFromMatrixPosition(hole); up.elements[13] += 0.075; cues.push([from, () => { this.eyes(at); this.right.follow((o) => this.onDart(up, 0, 1, HANG_ROLL, o), 0.34); }], [from + 0.33, () => { this.touch.right = true; this.right.follow((o) => this.onDart(hole, 0, 1, HANG_ROLL, o), 0.18); }], [from + 0.52, () => { this.touch.right = false; this.let(h); put(h.dart, i); }]); return from + 0.53; };
-    if (first) t = hang(first, t); for (const h of mine) { const s = t; cues.push([s, () => { this.eyes(this.mine); this.right.follow((o) => this.atSlot(h.place, 0.045, 0, o), 0.27); }], [s + 0.25, () => this.right.follow((o) => this.atSlot(h.place, 0, 1, o), 0.12)], [s + 0.38, () => this.pass(h.dart, 'right', 0.2)]); t = hang(h, s + 0.39); }
+    if (first) t = hang(first, t); for (const h of mine) { const s = t; cues.push([s, () => { this.eyes(this.mine); this.right.follow((o) => this.atSlot(h.place, 0.04, 0, TAKE_ROLL, o), 0.27); }], [s + 0.25, () => this.right.follow((o) => this.atSlot(h.place, 0, 1, TAKE_ROLL, o), 0.12)], [s + 0.38, () => this.pass(h.dart, 'right', 0.2)]); t = hang(h, s + 0.39); }
     cues.push([t + 0.03, () => { this.right.follow(this.free, 0.5); }], [t + 0.2, () => { this.carry(); then(); }]); this.script(...cues);
   }
   /** Takes a small thing that lies before him with his right hand, `m`: where, in the lane; or lays down there what he has in it. */
@@ -126,50 +134,54 @@ export class Thrower {
 
   // ---- what his hands have ---------------------------------------------------------------------------------------------------------
   /** So many darts are in his left hand from the beginning. */
-  give(darts: readonly Thing[]): void { this.held.length = 0; darts.forEach((dart, i) => { slot(i, M); const h: Held = { dart, side: 'left', place: i, p0: new THREE.Vector3(), q0: new THREE.Quaternion(), p1: new THREE.Vector3(), q1: new THREE.Quaternion(), t: 1, span: 0.1 }; M.decompose(h.p1, h.q1, T); h.p0.copy(h.p1); h.q0.copy(h.q1); this.held.push(h); }); }
+  give(darts: readonly Thing[]): void { this.held.length = 0; darts.forEach((dart, i) => { slot(i, M); const h: Held = { dart, side: 'left', place: i, grip: this.thrown, p0: new THREE.Vector3(), q0: new THREE.Quaternion(), p1: new THREE.Vector3(), q1: new THREE.Quaternion(), t: 1, span: 0.1 }; M.decompose(h.p1, h.q1, T); h.p0.copy(h.p1); h.q0.copy(h.q1); this.held.push(h); }); }
   private last(side: 'left' | 'right'): Held | null { let b: Held | null = null; for (const h of this.held) if (h.side === side && (!b || h.place > b.place)) b = h; return b; }
   get count(): number { let n = 0; for (const h of this.held) if (h.side === 'left') n++; return n; }
   get armed(): Thing | null { return this.last('right')?.dart ?? null; }
   private let(h: Held): void { const i = this.held.indexOf(h); if (i >= 0) this.held.splice(i, 1); }
   /** From one hand, or from where it is, into the other one: it stays where it is and settles between the fingers. */
-  private pass(d: Thing | Held, side: 'left' | 'right', span: number, place = 0): void {
-    if (this.count > (side === 'left' ? 0 : 1)) this.onClick?.();
-    const dart = 'dart' in d ? d.dart : d; let h = this.held.find((x) => x.dart === dart); if (!h) this.held.push((h = { dart, side, place, p0: new THREE.Vector3(), q0: new THREE.Quaternion(), p1: new THREE.Vector3(), q1: new THREE.Quaternion(), t: 0, span })); h.side = side; h.place = place; h.t = 0; h.span = span;
-    this.doll.hand(side, M).invert().multiply(this.laneOf(dart.at, N)); M.decompose(h.p0, h.q0, T); if (side === 'right') this.lies.decompose(h.p1, h.q1, T); else slot(place, M).decompose(h.p1, h.q1, T); /* how far it is turned about its own length nobody sees, so it stays as it is */ Q2.copy(h.q1).invert().multiply(h.q0); const l = Math.hypot(Q2.z, Q2.w) || 1; h.q1.multiply(Q2.set(0, 0, Q2.z / l, Q2.w / l));
+  private pass(d: Thing | Held, side: 'left' | 'right', span: number, place = 0, how = this.thrown): void {
+    if (!('dart' in d && d.side === side) && this.count > (side === 'left' ? 0 : 1)) this.onClick?.();
+    const dart = 'dart' in d ? d.dart : d; let h = this.held.find((x) => x.dart === dart); if (!h) this.held.push((h = { dart, side, place, grip: how, p0: new THREE.Vector3(), q0: new THREE.Quaternion(), p1: new THREE.Vector3(), q1: new THREE.Quaternion(), t: 0, span })); h.side = side; h.place = place; h.grip = how; h.t = 0; h.span = span;
+    this.doll.hand(side, M).invert().multiply(this.laneOf(dart.at, N)); M.decompose(h.p0, h.q0, T); if (side === 'right') how.lies.decompose(h.p1, h.q1, T); else slot(place, M).decompose(h.p1, h.q1, T); /* how far it is turned about its own length nobody sees, so it stays as it is */ Q2.copy(h.q1).invert().multiply(h.q0); const l = Math.hypot(Q2.z, Q2.w) || 1; h.q1.multiply(Q2.set(0, 0, Q2.z / l, Q2.w / l));
   }
+  /** The dart in his right hand turns between the fingers until it lies in them that way. */
+  private settle(how: Grip, span: number): void { const h = this.last('right'); if (h) this.pass(h, 'right', span, 0, how); }
   /** World → lane, as the game has it. */ laneOf: (m: THREE.Matrix4, out: THREE.Matrix4) => THREE.Matrix4 = (m, out) => out.copy(m); /** Lane → world. */ worldOf: (m: THREE.Matrix4, out: THREE.Matrix4) => THREE.Matrix4 = (m, out) => out.copy(m);
 
   // ---- where the hands belong ------------------------------------------------------------------------------------------------------------
   private free: Lead = (o) => { this.hang(o, -1); }; private freeL: Lead = (o) => { this.hang(o, 1); };
   /** Beside the leg, and nothing of the arm is taken. */
   private hang(o: Float64Array, s: number): void { put(o, AT, 0.27 * s, 0.84, 0.05); put(o, FI, 0.05 * s, -1, 0.15); put(o, PA, -s, 0, 0.1); put(o, CU, 0.25, 0.25, 0.3); put(o, EL, 0.4 * s, 0, -1); put(o, TH, 0, 0, 0); o[WE] = 0; }
-  /** The fist with the darts, on the way from the elbow to before the belly; while he throws it stays there and keeps the balance. */
-  private belly(o: Float64Array, x: number, y: number, z: number, open: number): void { put(o, AT, x, y, z); put(o, FI, -0.72, 0.16, 0.62); put(o, PA, -0.5, -0.22, -0.62); put(o, CU, SHUT - 0.1 * open, 0.86 - 0.3 * open, 0.98 - 0.25 * open); put(o, EL, 0.7, -0.75, -0.35); put(o, TH, 0, 0, 0); o[WE] = 1; }
-  private fist: Lead = (o) => this.belly(o, 0.11, 1.03 * this.tall, 0.235, 0); /** Before the breast bone, where the other hand gets at it without going through his shirt. */ private offer: Lead = (o) => this.belly(o, 0.045 * this.reachy, 1.15 * this.tall, 0.375 * this.reachy, 0); /** At the board, open for the next one. */ private receive: Lead = (o) => this.belly(o, 0.045 * this.reachy, 1.2 * this.tall, 0.365 * this.reachy, 0.35); private bears: Lead = (o) => { this.belly(o, 0.2, 0.98 * this.tall, 0.2, 0); put(o, FI, -0.5, -0.05, 0.86); };
-  /** The left hand with its darts beside the knee, out of the way. */ private aside: Lead = (o) => { this.belly(o, 0.22, 0.9 * this.tall + this.trunk.v[HIPS + 1] * 0.75, 0.3, 0); put(o, FI, -0.45, -0.1, 0.88); };
+  /** The left hand with the darts, `open`: how far the fingers have let go of them for the next one. */
+  private holds(o: Float64Array, x: number, y: number, z: number, open: number): void { put(o, AT, x, y, z); put(o, CU, SHUT - 0.15 * open, 0.61 - 0.27 * open, 0.79 - 0.36 * open); put(o, EL, 0.38, -0.92, -0.1); put(o, TH, 0, 0, 0); o[WE] = 1; }
+  /** While he throws: at ease beside the belly, the thumb up, and it keeps the balance. */ private fist: Lead = (o) => { this.holds(o, 0.11 * this.reachy, 1.06 * this.tall, 0.28 * this.reachy, 0); put(o, FI, -0.31, -0.35, 0.88); put(o, PA, -0.94, 0.26, -0.22); };
+  /** Before him, palm up, where the other hand finds the next dart. */ private offer: Lead = (o) => { this.holds(o, 0.01 * this.reachy, 1.14 * this.tall, 0.31 * this.reachy, 0.45); put(o, FI, -0.75, -0.24, 0.62); put(o, PA, -0.46, 0.86, -0.23); };
+  /** At the board: palm up and open, a hand's breadth higher. */ private receive: Lead = (o) => { this.holds(o, 0.02 * this.reachy, 1.22 * this.tall, 0.31 * this.reachy, 0.8); put(o, FI, -0.77, -0.03, 0.64); put(o, PA, -0.36, 0.85, -0.39); };
+  /** On the way: the arm almost hangs, the tips of the darts look ahead. */ private bears: Lead = (o) => { this.holds(o, 0.235, 0.93 * this.tall, 0.16, 0); put(o, FI, -0.05, -0.72, 0.69); put(o, PA, -0.98, 0, -0.1); };
+  /** Beside the knee, out of the way. */ private aside: Lead = (o) => { this.holds(o, 0.22, 0.92 * this.tall + this.trunk.v[HIPS + 1] * 0.75, 0.27, 0); put(o, FI, -0.1, -0.5, 0.86); put(o, PA, -0.98, 0.1, -0.1); };
   private get tall(): number { return this.build.shoulder[1] / 1.4281; } private get reachy(): number { return (this.build.upper + this.build.fore) / 0.5569; }
   /** What can one do? */ private palmUp: Lead = (o) => { put(o, AT, -0.33, 1.06 * this.tall, 0.27); put(o, FI, -0.42, 0.08, 0.9); put(o, PA, 0.12, 0.98, 0.05); put(o, CU, 0.12, 0.18, 0.3); put(o, EL, -0.25, -0.85, -0.45); put(o, TH, 0, 0, 0); o[WE] = 1; };
-  /** Flat on the soft ring, below and left of the board. */
-  private rim: Lead = (o) => { M.identity().setPosition(0.235, 1.53, 0.004); this.local(M); P.setFromMatrixPosition(M); put(o, AT, P.x, P.y, P.z); Y.set(-0.35, 0.93, 0.02).transformDirection(this.into); put(o, FI, Y.x, Y.y, Y.z); Z.set(0, 0, 1).transformDirection(this.into); put(o, PA, Z.x, Z.y, Z.z); put(o, CU, 0.12, 0.06, 0.08); put(o, EL, 0.6, -0.9, -0.2); put(o, TH, 0, 0, 0); o[WE] = 1; };
   /** From the lane into his own frame: without his size, for a dart is as long in everybody's hand. */
   private local(m: THREE.Matrix4): THREE.Matrix4 { m.premultiply(this.into); const e = m.elements, k = 1 / (Math.hypot(e[0], e[1], e[2]) || 1); for (let i = 0; i < 11; i++) if (i % 4 !== 3) e[i] *= k; return m; }
   /** The right hand at a dart in the lane; `off`: so far before it, on the way the fingers point; `shut`: how far they have closed on it. */
-  private onDart(m: THREE.Matrix4, off: number, shut: number, roll: number, o: Float64Array): void { DM.copy(m); this.local(DM); this.pinch(DM, off, shut, roll, 0, o); }
-  /** The right hand at one of the darts in the left one, or at the place for it; `up`: so far over it. It takes it by the end of the barrel. */
-  private atSlot(i: number, off: number, shut: number, o: Float64Array, up = 0): void {
-    const v = this.left.v; Y.set(v[FI], v[FI + 1], v[FI + 2]).normalize(); Z.set(v[PA], v[PA + 1], v[PA + 2]).addScaledVector(Y, -(v[PA] * Y.x + v[PA + 1] * Y.y + v[PA + 2] * Y.z)).normalize(); X.crossVectors(Y, Z); BACK.makeBasis(X, Y, Z).setPosition(v[AT], v[AT + 1], v[AT + 2]); DM.multiplyMatrices(BACK, slot(i, M)); if (up) DM.multiply(M.makeTranslation(0, 0, -up)); this.pinch(DM, off, shut, SLOT_ROLL, -0.019, o); put(o, EL, -0.85, -0.5, 0.18);
+  private onDart(m: THREE.Matrix4, off: number, shut: number, roll: number, o: Float64Array, how = this.thrown): void { DM.copy(m); this.local(DM); this.pinch(DM, off, shut, roll, o, how); if (how === this.drawn) put(o, EL, -0.22, -1, 0); /* the elbow hangs under the hand */ }
+  /** The right hand at one of the darts in the left one, or at the place for it, from above, the palm down; `up`: so far over it. */
+  private atSlot(i: number, up: number, shut: number, roll: number, o: Float64Array): void {
+    const v = this.left.v; Y.set(v[FI], v[FI + 1], v[FI + 2]).normalize(); Z.set(v[PA], v[PA + 1], v[PA + 2]).addScaledVector(Y, -(v[PA] * Y.x + v[PA + 1] * Y.y + v[PA + 2] * Y.z)).normalize(); X.crossVectors(Y, Z); BACK.makeBasis(X, Y, Z).setPosition(v[AT], v[AT + 1], v[AT + 2]); DM.multiplyMatrices(BACK, slot(i, M)); if (up) DM.premultiply(M.makeTranslation(v[PA] * up, v[PA + 1] * up, v[PA + 2] * up)); this.pinch(DM, 0, shut, roll, o, this.drawn); put(o, EL, -0.79, -0.62, 0);
   }
-  /** Thumb, index and middle finger at a dart that lies so in his own frame: turned about its length by `roll`, `slide` metres nearer to its tip. */
-  private pinch(m: THREE.Matrix4, off: number, shut: number, roll: number, slide: number, o: Float64Array): void {
-    const h = this.build.pinch, c = Math.cos(roll), s = Math.sin(roll); rolled(h.fingers, c, s, F).transformDirection(m); rolled(h.palm, c, s, Z).transformDirection(m); rolled(h.at, c, s, P); P.z += slide; P.applyMatrix4(m).addScaledVector(F, -off - 0.012 * (1 - shut));
-    put(o, AT, P.x, P.y, P.z); put(o, FI, F.x, F.y, F.z); put(o, PA, Z.x, Z.y, Z.z); this.close(o, shut); put(o, EL, -0.55, -0.8, -0.25); o[WE] = 1;
+  /** Thumb, index and middle finger at a dart that lies so in his own frame: turned about its length by `roll`. */
+  private pinch(m: THREE.Matrix4, off: number, shut: number, roll: number, o: Float64Array, how: Grip): void {
+    const h = how.hold, c = Math.cos(roll), s = Math.sin(roll); rolled(h.fingers, c, s, F).transformDirection(m); rolled(h.palm, c, s, Z).transformDirection(m); rolled(h.at, c, s, P).applyMatrix4(m).addScaledVector(F, -off - 0.012 * (1 - shut));
+    put(o, AT, P.x, P.y, P.z); put(o, FI, F.x, F.y, F.z); put(o, PA, Z.x, Z.y, Z.z); this.close(o, shut, how); put(o, EL, -0.55, -0.8, -0.25); o[WE] = 1;
   }
-  private close(o: Float64Array, k: number): void { const c = this.build.pinch.curl, p = this.pressed; put(o, CU, 0.1 + (c[0] - 0.1) * k, 0.34 + (c[1] - 0.34) * k, 0.3 + (c[2] - 0.3) * k); put(o, TH, p.x * k, p.y * k, p.z * k); }
+  private close(o: Float64Array, k: number, how = this.thrown): void { const c = how.hold.curl, p = how.press; put(o, CU, 0.1 + (c[0] - 0.1) * k, 0.34 + (c[1] - 0.34) * k, 0.3 + (c[2] - 0.3) * k); put(o, TH, p.x * k, p.y * k, p.z * k); }
 
   /** The throwing arm: shoulder, elbow and wrist in the plane that stands on the line to the point he aims at; the dart in his fingers, or, when it has gone, the hand that points after it. */
   private cast: Lead = (o) => {
     const b = this.build, t = this.trunk.v, a = this.arm.v, th = a[FORE], up = a[UPPER], nose = a[NOSE], gone = this.tau - THROW.off, snap = ease(-0.01, 0.15, gone), open = ease(0, 0.06, gone); shoulder(b, true, t[LEAN], t[TWIST], t[SIDE], t, HIPS, S); G.copy(this.goal).applyMatrix4(this.into);
     D.set(G.x - S.x, 0, G.z - S.z).normalize(); L.set(D.z, 0, -D.x); E.copy(S).addScaledVector(D, b.upper * Math.cos(up)); E.y += b.upper * Math.sin(up); W.copy(E).addScaledVector(D, b.fore * Math.cos(th)).addScaledVector(L, b.fore * Math.sin(th) * Math.sin(a[IN])); W.y += b.fore * Math.sin(th) * Math.cos(a[IN]);
+    { const l = b.upper + b.fore, d = W.distanceTo(S), most = 0.975 * l, from = 0.9 * l; if (d > from) W.sub(S).multiplyScalar((from + (most - from) * Math.tanh((d - from) / (most - from))) / d).add(S); } /* out it goes softly and not quite straight: an arm at its very end stands still until what it follows has come back to it */
     P.set(G.x - W.x, 0, G.z - W.z).normalize(); L.set(P.z, 0, -P.x); const cn = Math.cos(nose), sn = Math.sin(nose); Z.copy(P).multiplyScalar(cn); Z.y = sn; Y.copy(P).multiplyScalar(-sn); Y.y = cn; DM.makeBasis(L, Y, Z); const h = b.pinch; F.fromArray(h.fingers).transformDirection(DM); X.fromArray(h.palm).transformDirection(DM);
     if (snap > 0) { const q = th - 0.2; T.copy(P).multiplyScalar(Math.cos(q)); T.y = Math.sin(q); F.lerp(T, snap).normalize(); T.copy(P).multiplyScalar(Math.sin(q)).addScaledVector(L, 0.35); T.y = -Math.cos(q); X.lerp(T, snap).normalize(); }
     /* the palm lies before the wrist */ X.addScaledVector(F, -X.dot(F)).normalize(); T.copy(W).addScaledVector(F, b.palm[0]).addScaledVector(X, b.palm[1]); put(o, AT, T.x, T.y, T.z); put(o, FI, F.x, F.y, F.z); put(o, PA, X.x, X.y, X.z); this.close(o, 1 - open); if (open > 0) { o[CU] += (0.12 - o[CU]) * snap; o[CU + 1] += (0.1 - o[CU + 1]) * snap; o[CU + 2] += (0.16 - o[CU + 2]) * snap; }
@@ -191,10 +203,10 @@ export class Thrower {
   /** Behind the line: leaning a little to the board, his weight on the foot ahead. */
   private stance: Lead = (o) => { this.bend(o, 0.11, 0.06); }; private keen: Lead = (o) => { const t = this.tau, k = t < 0 ? 0 : ease(THROW.back - 0.04, THROW.off + 0.1, t) - ease(0.6, 1.1, t); this.bend(o, 0.15 + 0.03 * k, 0.085 + 0.015 * k); o[HEAD] = 0.03; o[HEAD + 2] = -0.07; };
   private bend(o: Float64Array, tip: number, on: number): void { this.ahead(); o.fill(0); o[LEAN] = tip * D.z; o[SIDE] = tip * D.x; o[TWIST] = 0.05; o[HIPS] = D.x * on; o[HIPS + 1] = -0.012; o[HIPS + 2] = D.z * on; }
-  private atBoard: Lead = (o) => { o.fill(0); o[LEAN] = 0.05; o[HEAD] = 0.12; };
-  /** Near enough to reach a point of the lane with the right hand: hips and back towards it, and on tiptoe when it is high. */
+  private atBoard: Lead = (o) => { o.fill(0); o[LEAN] = 0.04; o[TWIST] = -0.03; o[HEAD] = 0.06; };
+  /** Near enough to reach a point of the lane with the right hand: that shoulder ahead, hips and back towards it, and on tiptoe when it is high. */
   private reach(p: THREE.Vector3, o: Float64Array): void {
-    o.fill(0); o[LEAN] = 0.09; const b = this.build, most = (b.upper + b.fore) * 0.93; T.copy(p).applyMatrix4(this.into); T.y -= 0.085; T.z -= 0.05; for (let i = 0; i < 5; i++) {
+    o.fill(0); o[LEAN] = 0.08; o[TWIST] = 0.13; const b = this.build, most = (b.upper + b.fore) * 0.93; T.copy(p).applyMatrix4(this.into); T.y -= 0.085; T.z -= 0.05; for (let i = 0; i < 5; i++) {
       shoulder(b, true, o[LEAN], o[TWIST], o[SIDE], o, HIPS, S); W.copy(T).sub(S); const d = W.length(), lack = d - most; if (lack <= 0) break; W.multiplyScalar(lack / d); o[HIPS] = clamp(o[HIPS] + W.x * 0.8, -0.13, 0.13); o[HIPS + 2] = clamp(o[HIPS + 2] + W.z * 0.8, 0, 0.12); o[HIPS + 1] = clamp(o[HIPS + 1] + Math.max(0, W.y) * 0.9, 0, 0.065); o[SIDE] = clamp(o[SIDE] + Math.max(0, W.y) * 1.2, 0, 0.22); o[LEAN] = clamp(o[LEAN] + W.z * 0.5, 0, 0.2);
     }
   }
@@ -203,7 +215,7 @@ export class Thrower {
   private crouch(p: THREE.Vector3, o: Float64Array): void {
     const b = this.build, most = (b.upper + b.fore) * 0.965; T.copy(p).applyMatrix4(this.into); T.y += this.above + 0.085; let lo = 0, hi = 1; for (let i = 0; i < 8; i++) { const k = i < 7 ? (lo + hi) / 2 : hi; o.fill(0); o[LEAN] = 0.84 + 0.44 * k; o[TWIST] = 0.12 + 0.36 * k; o[SIDE] = -0.08 - 0.34 * k; o[HEAD] = -0.12; o[HEAD + 2] = 0.12 + 0.2 * k; o[HIPS] = 0.015; o[HIPS + 1] = -0.36 - 0.22 * k; o[HIPS + 2] = -0.07; shoulder(b, true, o[LEAN], o[TWIST], o[SIDE], o, HIPS, S); if (W.copy(T).sub(S).length() > most) lo = k; else hi = k; }
   }
-  /** Between his hands. */ private mine = new THREE.Vector3();
+  /** Between his hands. */ private mine = new THREE.Vector3(); private half = new THREE.Vector3();
 
   // ---- every frame ---------------------------------------------------------------------------------------------------------------------------
   /** First: the figure as it is drawn now shows what was planned last. His darts go where its hands are. */
@@ -237,7 +249,7 @@ export class Thrower {
     this.fill(this.left.v, this.lg, 'left'); this.fill(this.right.v, this.rg, 'right'); if (this.stepping) p.shift![0] += (this.stepping.foot ? 0.02 : -0.02) * hump(0, 0.36, this.stepping.t);
   }
   private fill(v: Float64Array, g: ReturnType<typeof grasp>, side: 'left' | 'right'): void {
-    const m = this.miss[side], c = side === 'right'; g.w = clamp(v[WE], 0, 1); this.wanted[side].set(v[AT], v[AT + 1], v[AT + 2]); g.at[0] = v[AT] + m.x; g.at[1] = v[AT + 1] + m.y; g.at[2] = v[AT + 2] + m.z; for (let i = 0; i < 3; i++) { g.fingers[i] = v[FI + i]; g.palm[i] = v[PA + i]; g.curl[i] = clamp(v[CU + i], 0, 1.05); g.elbow[i] = v[EL + i]; }
+    const m = this.miss[side], c = side === 'right', free = 1 - clamp(v[WE], 0, 1); /* the arm goes back to the walk only when the hand is nearly beside the leg again: half way up it is turned so far from there that it would flip round */ g.w = 1 - free * free * free; this.wanted[side].set(v[AT], v[AT + 1], v[AT + 2]); g.at[0] = v[AT] + m.x; g.at[1] = v[AT + 1] + m.y; g.at[2] = v[AT + 2] + m.z; for (let i = 0; i < 3; i++) { g.fingers[i] = v[FI + i]; g.palm[i] = v[PA + i]; g.curl[i] = clamp(v[CU + i], 0, 1.05); g.elbow[i] = v[EL + i]; }
     if (!c && !this.count) { g.thumb = undefined; this.thumb.set(0, 0, 0); return; } Y.set(v[FI], v[FI + 1], v[FI + 2]).normalize(); Z.set(v[PA], v[PA + 1], v[PA + 2]).addScaledVector(Y, -(v[PA] * Y.x + v[PA + 1] * Y.y + v[PA + 2] * Y.z)).normalize(); X.crossVectors(Y, Z); thumbTip(this.build, g.curl[0], T); if (c) { T.x += v[TH]; T.y += v[TH + 1]; T.z += v[TH + 2]; } else { let i = 1; for (const h of this.held) if (h.side === 'left' && (h.place === 2 || (h.place === 0 && i === 1))) i = h.place; /* the nearest dart, unless he has opened his hand for the next one */ W.copy(this.onto[i]).multiplyScalar(clamp((v[CU] - SHUT) / 0.03 + 1, 0, 1)); T.x = -T.x; T.add(this.thumb.lerp(W, this.soon)); } const q = (g.thumb ??= [0, 0, 0]); q[0] = g.at[0] + X.x * T.x + Y.x * T.y + Z.x * T.z; q[1] = g.at[1] + X.y * T.x + Y.y * T.y + Z.y * T.z; q[2] = g.at[2] + X.z * T.x + Y.z * T.y + Z.z * T.z;
   }
 }
@@ -245,4 +257,4 @@ export class Thrower {
 /** From which side the hand comes to a dart that hangs in the shelf. */ const HANG_ROLL = 0.9; /** And how it holds a piece of chalk. */ const PEN_ROLL = 0.15;
 /** A stick of chalk whose end is on a slate: a little from below, a little from the right. */
 export function chalkAt(pen: THREE.Vector3, face: THREE.Vector3, long: number, out: THREE.Matrix4): THREE.Matrix4 { Z.set(face.x + face.z * 0.3, 0.55, face.z - face.x * 0.3).normalize(); X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X); return out.makeBasis(X, Y, Z).setPosition(pen.x - Z.x * long, pen.y - Z.y * long, pen.z - Z.z * long); }
-/** As Math.hypot, which makes an array of its own each time. */ const far = (x: number, z: number): number => Math.sqrt(x * x + z * z); const SIDES = ['left', 'right'] as const; /** How the right hand comes to a dart that stands in the left fist. */ const SLOT_ROLL = 0;
+/** As Math.hypot, which makes an array of its own each time. */ const far = (x: number, z: number): number => Math.sqrt(x * x + z * z); const SIDES = ['left', 'right'] as const; /** How the right hand lays a dart into the left one, and how it takes one out of it. */ const LAY_ROLL = -1.69, TAKE_ROLL = -1.92;

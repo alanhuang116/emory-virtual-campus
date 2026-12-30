@@ -16,7 +16,7 @@ import { BOARDED, chalked, CLICKED, FALLEN, HUNG, PADDED, PULLED, SWUNG, WIRED, 
 import { Scribe, WATCH } from './darts/scribe.ts';
 import { BEHIND, STANCE, THROW, Thrower, type Thing } from './darts/thrower.ts';
 import { NEAR, View } from './darts/view.ts';
-import { ALSO, END, HINTS, NOT, ROUND, SAYS, THUMBS, W } from './darts/words.ts';
+import { ALSO, END, HINTS, LEAVING, NOT, ROUND, SAYS, THUMBS, W } from './darts/words.ts';
 
 /** On the south terrace of the Student Center, a hedge behind the board. World metres; degrees: the way the darts fly. */
 const PLACE = { x: 17.5, z: -257, heading: 345 };
@@ -32,7 +32,7 @@ const M = new THREE.Matrix4(), P = new THREE.Vector3(), SPOT: [number, number, n
 
 /** One of the two who play. */
 class Side {
-  does: Does = 'waits'; /** Seconds since. */ t = 0; total = 0; turns: number[] = []; /** Of this turn. */ hits: Hit[] = []; /** Trebles and bulls. */ marks = 0; /** Seconds until he raises the arm, and how long he aims; only the student needs them. */ pause = 0; hold = 0; /** He has let go of the button, and where the dart will strike. */ gone = false; readonly shot = { x: 0, y: 0 };
+  does: Does = 'waits'; /** Seconds since. */ t = 0; total = 0; turns: number[] = []; /** Of this turn. */ hits: Hit[] = []; /** Trebles and bulls. */ marks = 0; /** Seconds until he raises the arm, and how long he aims; only the student needs them. */ pause = 0; hold = 0; /** He has let go of the button, and where the dart will strike. */ gone = false; /** His last dart has struck, and his arm comes down. */ sinks = false; readonly shot = { x: 0, y: 0 };
   /** Nobody would be hit who throws now. */ clear = true; /** He has had enough: his darts go back into the shelf. */ leaves = false; hangs = false;
   constructor(readonly who: 0 | 1, readonly doll: Visitor | Student, readonly body: Thrower, readonly darts: readonly Dart[]) {}
   is(d: Does): void { this.does = d; this.t = 0; }
@@ -123,8 +123,8 @@ export default class Darts extends Toy {
       case 'aims':
         if (mine && !s.gone && this.missed && this.d.lent()) break; /* he stands still for the photograph */ if (mine && !s.gone) this.point(dt); if (!s.gone && (mine ? !main : s.t > s.hold)) { if (mine && (s.t < 0.17 || this.missed)) { body.lower(); this.aim.held = -1; s.is('ready'); this.look('ready', 0.5); break; } s.gone = true; if (mine) { const r = this.aim.release(this.d.player.keys.device === 'touch'); s.shot.x = r.x; s.shot.y = r.y; } }
         if (s.gone && s.t > (mine ? 0.36 : 0.3)) { body.loose(); s.is('throws'); this.noise(SWUNG, s.x, 1.6, s.z + 0.4, 0.5); } break;
-      case 'throws': this.toward(s, dt); if (body.tau > THROW.off + 0.26 && !(mine && this.flying(s))) s.is('looks'); break;
-      case 'looks': this.toward(s, dt); if (body.count) { if (s.t > (mine ? 0.32 : 0)) this.fetch(s); } else if (!this.flying(s) && s.t > (mine ? 0.75 : 0.6)) this.toBoard(s); break;
+      case 'throws': this.toward(s, dt); if (body.tau > THROW.off + 0.26 && !(mine && this.flying(s))) { s.sinks = false; s.is('looks'); } break;
+      case 'looks': this.toward(s, dt); if (body.count) { if (s.t > (mine ? 0.32 : 0)) this.fetch(s); } else if (!this.flying(s)) { if (s.t > (mine ? 0.75 : 0.6)) this.toBoard(s); else if (s.t > 0.2 && !s.sinks) { s.sinks = true; body.sink(); } } break;
       case 'goes': if (doll.there) this.arrive(s); break;
       case 'backs': if (!s.clear && s.z < -1.45) s.clear = true; if (doll.there) { s.clear = true; s.is('waits'); } break;
       case 'stores': if (doll.there && !s.hangs) { s.hangs = true; body.store(this.stand!.rests.slice(s.who ? 0 : 3, s.who ? 3 : 6), (d) => { const f = this.flies.find((q) => q.dart === d)!; f.state = 4; P.setFromMatrixPosition(d.at).applyMatrix4(this.lane.into); this.noise(HUNG, P.x, P.y, P.z, 0.6); }, () => this.done(s)); } break;
@@ -167,7 +167,7 @@ export default class Darts extends Toy {
     if (!s.leaves && s.turns.length && this.me) this.due = s.who === 0 && this.other ? this.other : this.me.turns.length < 3 ? this.me : null; this.tell();
   }
   /** Where he stands for what he has to do next: before a dart on the ground, or before the board. */
-  private spot(s: Side): [number, number] { const f = this.fallen(s), k = mix(1, s.size, 0.6); if (f) { const e = f.flight.pose(M).elements; return [e[12] + 0.13 * k, Math.min(e[14] - 0.4 * k, -0.42)]; } const l = this.stuck(s); let x = 0; for (const q of l) x += q.hit.x / l.length; return [clamp(x + 0.17, -0.12, 0.3), -0.5 * k]; }
+  private spot(s: Side): [number, number] { const f = this.fallen(s), k = mix(1, s.size, 0.6); if (f) { const e = f.flight.pose(M).elements; return [e[12] + 0.13 * k, Math.min(e[14] - 0.4 * k, -0.42)]; } const [x, z] = s.body.before(this.stuck(s).map((q) => q.hit), BOARD.height); return [clamp(x, -0.12, 0.3), z]; }
   private arrive(s: Side): void {
     const f = this.fallen(s); if (!f) { this.strip(s); return; } if (!f.flight.lies) return; s.is('lifts'); s.body.lift(f.dart, f.flight.pose(new THREE.Matrix4()), () => { f.state = 0; f.still = 0; }, () => { s.is('goes'); if (!this.fallen(s) && !this.stuck(s).length) { this.finished(s); return; } const to = this.spot(s); s.doll.walk(to, 0, 1.2); });
   }
@@ -206,7 +206,7 @@ export default class Darts extends Toy {
   override get storing(): boolean { return !!this.me?.leaves; }
   /** What is his is fetched and hung into the shelf first, three times as fast; asked for a second time, or when he is somewhere else already, he is free at once. The card with the result goes with the game: nothing on it would answer any more. */
   override quit(cut = false): boolean {
-    const { me, other } = this; if (this.card) { this.card = false; (this.d.core() as { results?: { drop(): void } } | null)?.results?.drop(); } if (!this.on || cut || !me || !this.stand || me.leaves || this.arriving) return super.quit(cut); this.due = null; this.over = 0; me.leaves = true; if (other) other.leaves = true; this.signs = THUMBS.skip; this.haste(true); this.look('wide', 1.4); this.tell(); return true;
+    const { me, other } = this; if (this.card) { this.card = false; (this.d.core() as { results?: { drop(): void } } | null)?.results?.drop(); } if (!this.on || cut || !me || !this.stand || me.leaves || this.arriving) return super.quit(cut); this.due = null; this.over = 0; me.leaves = true; if (other) other.leaves = true; this.shows({ hints: LEAVING }); this.signs = THUMBS.skip; this.haste(true); this.look('wide', 1.4); this.tell(); return true;
   }
   /** He has had enough: what he is about is brought to a proper end, what is out is fetched, and all of it goes into the shelf. Returns true while nothing else is to be done. */
   private leave(s: Side): boolean {

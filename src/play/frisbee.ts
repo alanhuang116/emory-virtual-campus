@@ -6,6 +6,7 @@ import { clamp, damp, smooth, TICK, wrap } from '../player/motor.ts';
 import type { PlayerSystem } from '../player/player.ts';
 import type { Text } from '../ui/host.ts';
 import type { Actor, Game, Marker, Play, PropSpots, Stage, Usable } from './contracts.ts';
+import { EXIT } from './exit.ts';
 import type { InteractSystem } from './interact.ts';
 import type { Pastime } from './play.ts';
 
@@ -19,9 +20,9 @@ export interface FrisbeeDeps {
 
 const T = {
   join: { en: 'Join in', zh: '一起玩' }, grab: { en: 'Catch', zh: '接住' }, send: { en: 'Throw (hold to aim)', zh: '扔出（按住瞄准）' }, let: { en: 'Let go to throw', zh: '松开扔出' }, pick: { en: 'Pick up the disc', zh: '捡起飞盘' },
-  name: { en: 'Frisbee', zh: '飞盘' }, bend: { en: 'Curve while aiming', zh: '瞄准时控制弧线' }, stop: { en: 'Stop playing', zh: '不玩了' },
+  name: { en: 'Frisbee', zh: '飞盘' }, bend: { en: 'Curve while aiming', zh: '瞄准时控制弧线' },
 } satisfies Record<string, Text>;
-const HINTS = [{ key: 'A D', text: T.bend }, { key: 'G', text: T.stop }];
+const HINTS = [{ key: 'A D', text: T.bend }, EXIT];
 /** Metres: the ring of three, the ring with the visitor; where people come, and where the game ends because nobody is there to see it. */
 const RING = 8, ROUND = 8.5, NEAR = 150, FAR = 190;
 /** From the middle of the game to where the visitor has plainly walked away. */ const GONE = 27;

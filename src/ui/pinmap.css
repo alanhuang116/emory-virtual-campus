@@ -19,6 +19,11 @@
 .em-ui .pn-line { width: 1px; height: 1px; fill: none; stroke-linecap: round; } .em-ui .pn-line .under { stroke: #fff; stroke-width: 7.5; stroke-opacity: .92; } .em-ui .pn-line .over { stroke: var(--blue); stroke-width: 3; }
 .em-ui .pn-far { padding: .22rem .6rem; font: 700 .95rem/1.3 var(--text); color: #fff; background: var(--blue); border: 2px solid #fff; border-radius: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
+/* ---- out of the game ----
+   Above at the right, where it is while he walks. In a small window and on a telephone the card leaves no room for it there, so it stands over the map, across from its two buttons. */
+.em-ui .pn-exit { position: absolute; z-index: 4; right: calc(1rem + var(--sr)); top: calc(1.15rem + var(--st)); display: flex; align-items: center; gap: .45rem; padding: .32rem .45rem .38rem .5rem; color: #fff; font: 600 var(--small)/1.35 var(--text); white-space: nowrap; cursor: pointer; touch-action: none; --ring: var(--yellow); } .em-ui .pn-exit:is(:hover, .held) { background: rgb(255 255 255 / .16); } .em-ui .pn-exit .ico { flex: none; width: 1.15rem; height: 1.15rem; } .em-ui .pn-exit kbd { color: var(--eagle); background: var(--yellow); border-color: var(--yellow); }
+.em-ui.is-touch .pn-exit { min-height: 46px; padding-inline: 11px 13px; } .em-ui:is(.flat, .tall, .w66) .pn-exit { right: auto; left: calc(.9rem + var(--sl)); top: calc(.9rem + var(--st)); background: rgb(var(--night) / .88); border-top: 3px solid var(--yellow); } .em-ui:is(.flat, .tall, .w66) .pn-exit:is(:hover, .held) { background: var(--blue); }
+
 /* ---- the card ---- */
 .em-ui .pn-card { position: relative; z-index: 3; display: flex; flex-direction: column; flex: none; width: calc(var(--side) + var(--sr)); padding-right: var(--sr); background: #fff; border-left: 1px solid var(--line2); }
 .em-ui .pn-card .bar { display: flex; flex-direction: column-reverse; gap: .25rem; margin-right: calc(-1 * var(--sr)); padding: calc(1.5rem + var(--st)) calc(1.6rem + var(--sr)) 1.35rem 1.6rem; } .em-ui .pn-card h2 { font-size: 2.3rem; } .em-ui .pn-card .bar .cap { color: rgb(255 255 255 / .84); }
