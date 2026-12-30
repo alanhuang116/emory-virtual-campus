@@ -208,7 +208,7 @@ export class Wardrobe {
       if (!a.alive || !a.dressed || a.shade <= 0.5 || (a.carried && (cascade || a.dist > 6)) || !this.sees(a)) continue; this.push(l, a, cascade === 0 ? (poor ? (a.dist < 4 ? 2 : 3) : a.dist < (rich ? 12 : 4.5) ? 1 : 2) : !poor && a.dist > 8 && a.dist < (rich ? 40 : 18) ? 2 : 3);
       if (style.merged && style.tress && cascade === 0 && a.dist < 4.5) { const m = this.members[a.who]; if (m.info.hair && m.slot) l.cards(m.slot.lods[0].cards, a.row, m.hair); }
     }
-    const p = this.ctx.player.position; this.things?.cast(l, this.frustum, p.x, p.z, cascade === 0 ? 26 : 45, cascade === 0 && !poor ? 2 : 3, LAYERS); l.commit(); return l;
+    const p = this.ctx.gaze ?? this.ctx.player.position; this.things?.cast(l, this.frustum, p.x, p.z, cascade === 0 ? 26 : 45, cascade === 0 && !poor ? 2 : 3, LAYERS); l.commit(); return l;
   }
   /** Who walks or sits round the lamp whose picture is taken (src/render/lamps.ts): the distant bodies do. */
   private fillLamp(c: THREE.Camera): DrawList {

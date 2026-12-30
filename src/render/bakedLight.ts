@@ -26,7 +26,7 @@ function volume(b: ArrayBuffer, [w, h, d]: [number, number, number], step: [numb
   return new Uint8Array(out.buffer);
 }
 
-interface Lamps { file: string; size: [number, number]; /** Grid of the direction and of the height, half as fine. */ way: [number, number]; boxXZ: [number, number, number, number] }
+interface Lamps { file: string; size: [number, number]; /** Grid of the direction and of the height, half as fine. */ way: [number, number]; boxXZ: [number, number, number, number]; /** So many lines are the ground; below them are the pages of the parking decks, see uEmDeckBox and uEmDeckAt in globals.ts: middle, half size, way to the page, height at 0, metres from 0 to 255. */ rows?: number; decks?: [number, number, number, number, number, number, number, number][] }
 
 /** How light the ground is at night, once more, for the processor: the sum over every four metres. */
 const lit: { a: Uint16Array | null; w: number; k: number; box: [number, number, number, number] } = { a: null, w: 1, k: 0, box: [0, 0, 1, 1] };
@@ -48,6 +48,7 @@ export async function loadLamps(assets: Pick<AssetLoader, 'json' | 'bytes'>, sma
   }
   lit.a = sum; lit.w = w4; lit.k = 1 / (255 << (2 * half)); lit.box = l.boxXZ;
   if (!small) setLamps(await assets.json('props/lamps.json')); // those near by shine by themselves
+  for (let i = 0; i < 8; i++) { const d = l.decks?.[i] ?? [0, 0, 0, 0, 0, 0, 0, 0]; for (let k = 0; k < 4; k++) G.uEmDeckBox.value[k * 2 + (i >> 2)].setComponent(i & 3, d[k]); G.uEmDeckAt.value[i].set(d[4], d[5], d[6], d[7]); } G.uEmLampEnd.value = l.rows ? (l.rows - 1) / m : 1;
   G.uEmLampTex.value = rgba(out, W, H); G.uEmLampBox.value.set(l.boxXZ[0], l.boxXZ[1], 1 / (l.boxXZ[2] - l.boxXZ[0]), 1 / (l.boxXZ[3] - l.boxXZ[1]));
 }
 

@@ -164,7 +164,7 @@ Setting the same uniforms again for 40 to 80 programs in every frame took a slow
 * A new shared value goes into `G` **and** into `BLOCK`; both in `globals.ts`.
 * A hand-written material that is drawn with the visitor's lens only, never into a shadow map or a flat picture, puts `EM_LENS_VERTEX` (vertex) and `EM_LENS` (fragment) after `EM_PARS`: `viewMatrix`, `projectionMatrix`,
   `cameraPosition` then come from the block and three.js no longer sets them. Materials that go through `injectCore` have that already.
-* Shadow matrices are `uEmCascade[ i ]`, with bias, lift and size in `uEmCascadeFit[ i ].xyz`; do not declare `directionalShadowMatrix`.
+* Shadow matrices are `uEmCascade[ i ]`, with bias, lift, size and the lift of houses in `uEmCascadeFit[ i ].xyzw`; do not declare `directionalShadowMatrix`.
 * Objects with nothing to draw (`_multiDrawCount`, `instanceCount`, `count` or `drawRange.count` of 0) cost nothing: `share.ts` drops them before a program is set up.
 * `flat` values must be the same at all three corners (Direct3D takes the first, WebGL the last; asking for the last costs a fifth of the frame on every Windows machine).
 

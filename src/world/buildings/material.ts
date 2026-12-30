@@ -160,7 +160,7 @@ const SHADOW = /* glsl */ `
 	float bSunShadow( vec3 wp, vec3 n ) {
 		float lit = 0.0, left = 1.0;
 		for ( int k = 0; k < NUM_DIR_LIGHT_SHADOWS; k ++ ) if ( left > 0.0 ) {
-			vec3 c = ( uEmCascade[ k ] * vec4( wp + n * ( k > 1 ? 0.55 : 0.0 ), 1.0 ) ).xyz; vec2 d = abs( c.xy - 0.5 ); float rim = c.z > 1.0 ? 1.0 : clamp( max( d.x, d.y ) * 20.0 - 8.7, 0.0, 1.0 );
+			vec3 c = ( uEmCascade[ k ] * vec4( wp + n * uEmCascadeFit[ k ].w, 1.0 ) ).xyz; vec2 d = abs( c.xy - 0.5 ); float rim = c.z > 1.0 ? 1.0 : clamp( max( d.x, d.y ) * 20.0 - 8.7, 0.0, 1.0 );
 			if ( rim < 1.0 ) { lit += left * ( 1.0 - rim ) * bRead( k, c, n ); left *= rim; }
 		}
 		return lit + left;

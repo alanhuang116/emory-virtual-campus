@@ -45,7 +45,7 @@ export function labWorld(): World {
 
 export function labContext(world: World): GameContext {
   const env = { hour: 14, dayOfYear: 280, season: 'autumn', weather: 'clear', lightDir: new THREE.Vector3(0.4, 0.8, 0.3), sunElevation: 0.9, night: 0, cloudCover: 0, rain: 0, snowfall: 0, wetness: 0, snowCover: 0, fog: 0, wind: new THREE.Vector3(), exposure: 1 } as EnvironmentState;
-  return { renderer: null as never, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(62, 16 / 9, 0.12, 3500), quality: { ...QUALITY.medium }, env, world, player: { position: new THREE.Vector3(), velocity: new THREE.Vector3(), heading: 0, mode: 'walk', grounded: true, avatar: '' }, assets: null as never, events: new Events(), time: { now: 0, dt: 0, frame: 0 } };
+  return { renderer: null as never, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(62, 16 / 9, 0.12, 3500), quality: { ...QUALITY.medium }, env, world, player: { position: new THREE.Vector3(), velocity: new THREE.Vector3(), heading: 0, mode: 'walk', grounded: true, avatar: '' }, assets: null as never, events: new Events(), gaze: null, time: { now: 0, dt: 0, frame: 0 } };
 }
 /** A plain figure: the controller must be right without any help from the avatar. */
 export const plain = (): AvatarLike => ({ object3D: new THREE.Group(), update() {} });

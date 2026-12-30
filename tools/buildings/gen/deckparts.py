@@ -118,6 +118,25 @@ def lattice(g, t, mat, tint):
             for z in Z[1::3]: f.box(u - .03, u + .03, o, .06, z - .03, z + .03, m, skip="FB", lod=(0,), bevel=0)
 
 
+def crops(p, x, y, z, i, row, w=1.1, d=1.16):
+    """What stands on a table of a greenhouse: a dark tray with young plants, leaf by leaf. By turns broad-leaved ones, tufts of grass and flat rosettes, as they are raised for experiments; which plants grow there is not known."""
+    g = np.random.default_rng(1000 * row + i + 77); k = (row + i // 4) % 3; age = g.uniform(.8, 1.25); P, N, I, C = [], [], [], []; p.box(x, x + w, y, y + d, z, z + .07, "metal_panel_dark", skip="D", tint=70, lod=(0,), bevel=0)
+    p.quad((x + .04, y + .04, z + .085), (x + w - .04, y + .04, z + .085), (x + w - .04, y + d - .04, z + .085), (x + .04, y + d - .04, z + .085), "leaf_green", tint=96, seed=int(g.integers(20, 60)), lod=(0,))  # the shade between the leaves
+    def leaf(o, a, up, l, m, c, both=False):  # from its foot o in the direction a (seen from above) and up, l long, m = half its width; folded along the middle
+        h = np.array([np.cos(a) * np.cos(up), np.sin(a) * np.cos(up), np.sin(up)]); s = np.array([-np.sin(a), np.cos(a), 0.0]); n = np.cross(h, s); n = n if n[2] > 0 else -n; j = len(P); v = np.array([0, 0, 1.0]) + n * .5 + h * .3
+        if both: P.extend([o - s * m, o + s * m, o + h * l]); T = [(j, j + 1, j + 2), (j, j + 2, j + 1)]; N.extend([v] * 3); C.extend([c] * 3)
+        else: P.extend([o, o + h * l * .5 + s * m + n * l * .07, o + h * l - np.array([0, 0, l * .2]), o + h * l * .5 - s * m + n * l * .07]); T = [(j, j + 1, j + 2), (j, j + 2, j + 3)]; T = [q if np.cross(P[q[1]] - P[q[0]], P[q[2]] - P[q[0]])[2] > 0 else q[::-1] for q in T]; N.extend([v + s * .4, v + s * .4, v, v - s * .4]); C.extend([c] * 4)
+        I.extend(T)
+    c = lambda b: int(np.clip(g.normal(b, 30), 0, 255)); q = (4, 6, 6)[k]
+    for u in range(q):
+        for v in range(q):
+            o = np.array([x + w * (u + .5 + g.uniform(-.1, .1)) / q, y + d * (v + .5 + g.uniform(-.1, .1)) / q, z + .06]); t = g.uniform(.8, 1.2) * age; a0 = g.uniform(0, 6.28)
+            if k == 0: [leaf(o + (0, 0, (.05 + .05 * e) * t), a0 + 2.4 * e, np.radians(6 + 8 * e), g.uniform(.19, .26) * t * (1 - .05 * e), .07 * t, c(105 + 15 * e)) for e in range(7)]
+            elif k == 1: [leaf(o + (g.uniform(-.04, .04), g.uniform(-.04, .04), 0), a0 + 2.4 * e, np.radians(g.uniform(48, 80)), g.uniform(.26, .42) * t, .015, c(140), both=True) for e in range(5)]
+            else: [leaf(o + (0, 0, .012 * e), a0 + 2.4 * e, np.radians(4 + 9 * e), (.12 - .011 * e) * t, .04 * t, c(100 + 14 * e)) for e in range(5)]
+    P = np.array(P); N = np.array(N); p.emit(P, np.array(I), N / np.linalg.norm(N, axis=1, keepdims=True), P[:, :2], "leaf_bright" if k == 2 or k == 1 and i % 2 else "leaf_green", None, np.array(C), (0,))
+
+
 def shed(g, t, mat, tint):
     """Gable roof: ring[0] > ring[1] runs along the ridge. Glass: bays with white bars, some panes whitewashed; `half`: bays that are open or dark."""
     b = g.b; r = b.local(np.array(t["ring"], float)); flip = Polygon(r).exterior.is_ccw; r = r if flip else r[[1, 0, 3, 2]]; x = r[1] - r[0]; n = float(np.hypot(*x)); x = x / n; y = np.array([-x[1], x[0]]); d = float((r[2] - r[1]) @ y); z0 = float(t["foot"]); R, H = float(t["ridge"]) - z0, float(t["eave"]) - z0; H2 = float(t.get("eave2", t["eave"])) - z0; c = d * float(t.get("at", .5)); glass = t.get("mat", "glass") == "glass"; rm = t.get("roof", "glass_clear"); m = "glass_clear" if glass else t["mat"]; tt = t.get("tint", 128)
@@ -144,14 +163,18 @@ def shed(g, t, mat, tint):
             for a in np.linspace(.04, n - .04, N + 1):  # posts and the bars of the gables
                 for e, k, sy in ((-.02, H, -1), (d + .02, H2, 1)): q = [(a - .04, e, 0), (a + .04, e, 0), (a + .04, e, k), (a - .04, e, k)]; p.poly(q if sy < 0 else q[::-1], "paint_white", lod=(0,))
             for v in ((1.5,) if t.get("bench", True) else ()):  # tables with plants
-                for yy in np.arange(1.0, d - 1.4, 2.3): p.box(.8, n - .8, yy, yy + 1.4, .78, .86, "aluminium", lod=(0, 1), skip="D", bevel=0); a = np.arange(1.0, n - 1.6, 1.5); [p.box(u, u + 1.1, yy + .12, yy + 1.28, .86, 1.06 + .34 * ((i * 7 + int(yy * 3)) % 5) / 4, "leaf_green" if (i + int(yy)) % 4 else "leaf_bright", skip="D", tint=90 + 12 * ((i * 5) % 4), lod=(0,), bevel=0) for i, u in enumerate(a) if (i * 3 + int(yy)) % 7]; p.quad((1.0, yy + .12, 1.2), (n - 1.0, yy + .12, 1.2), (n - 1.0, yy + 1.28, 1.2), (1.0, yy + 1.28, 1.2), "leaf_green", tint=96, lod=(1,))
+                for yy in np.arange(1.0, d - 1.4, 2.3): p.box(.8, n - .8, yy, yy + 1.4, .78, .86, "aluminium", lod=(0, 1), skip="D", bevel=0); a = np.arange(1.0, n - 1.6, 1.5); [crops(p, u, yy + .12, .86, i, int(round(yy / 2.3))) for i, u in enumerate(a) if (i * 3 + int(yy)) % 7]; p.quad((1.0, yy + .12, 1.2), (n - 1.0, yy + .12, 1.2), (n - 1.0, yy + 1.28, 1.2), (1.0, yy + 1.28, 1.2), "leaf_green", tint=96, lod=(1,))
         for q in ([(0, 0), (n, 0)], [(n, 0), (n, d)], [(n, d), (0, d)], [(0, d), (0, 0)]): p.collide_quad((*q[0], 0), (*q[1], 0), (*q[1], H), (*q[0], H))
 
 
 def drum(g, t, mat, tint):
-    b = g.b; c = b.local(np.array(t[:2], float)); r, z0, z1, m = t[2:6]
-    for n, lod in ((12, (0,)), (7, (1,))):
-        q = [(c[0] + r * np.cos(a), c[1] + r * np.sin(a)) for a in np.arange(n) * 2 * np.pi / n]; [face(b, q[i], q[(i + 1) % n], z0, z1, m, 128, lod) for i in range(n)]; b.poly([(*v, z1) for v in q], m, tint=140, lod=lod)
+    """A barrel or tank, a flat round cover, or, of bare metal, a vent under its hood."""
+    b = g.b; c = b.local(np.array(t[:2], float)); r, z0, z1, m = t[2:6]; h = z1 - z0
+    if m == "aluminium": pr = Profile(r * .66, 0).to(r * .66, h * .52).to(r, h * .46).to(r, h * .74).curve(-r * .82, h * .26, True, 4)
+    elif h < r: pr = Profile(r, 0).to(r, h * .72).curve(-r * .09, h * .28, True, 3).to(r * .8, h * .93)
+    else: pr = Profile(r * .97, 0).to(r, h * .04).to(r, h * .31).to(r * 1.03, h * .33).to(r * 1.03, h * .37).to(r, h * .39).to(r, h * .63).to(r * 1.03, h * .65).to(r * 1.03, h * .69).to(r, h * .71).to(r, h * .92).curve(-r * .1, h * .05, True, 3).to(r * .8, h * .97).to(r * .78, h)
+    with b.at(c[0], c[1], z0) as p: p.revolve(pr, m, n=(22, 0, 0), tint=134, lod=(0,))
+    q = [(c[0] + r * np.cos(a), c[1] + r * np.sin(a)) for a in np.arange(7) * 2 * np.pi / 7]; [face(b, q[i], q[(i + 1) % 7], z0, z1, m, 128, (1,)) for i in range(7)]; b.poly([(*v, z1) for v in q], m, tint=140, lod=(1,))
     b.collide_box(c[0] - r * .8, c[0] + r * .8, c[1] - r * .8, c[1] + r * .8, z0, z1)
 
 

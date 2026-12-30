@@ -12,7 +12,7 @@ import { flushShared } from './share.ts';
  */
 
 /** Power, reach (m) and share of the light that goes upwards, as in tools/geo/bake_lamps.py: otherwise a lamp near by would not take out of the map what is its own. Then the width of its picture, as tangent of half the angle. */
-const KINDS: Record<string, [power: number, reach: number, up: number, tan: number]> = { walk: [15, 22, 0.45, 4.5], road: [60, 40, 0.06, 3], sconce: [6, 13, 0.7, 4] };
+const KINDS: Record<string, [power: number, reach: number, up: number, tan: number]> = { walk: [15, 22, 0.45, 4.5], road: [60, 40, 0.06, 3], sconce: [6, 13, 0.7, 4], deck: [34, 36, 0.04, 3.5] };
 /** Nearest and farthest that a lamp sees (m); the numbers in `emLampShade` follow from them. What is nearer is the lamp itself. */
 const NEAR = 0.35, FAR = 45;
 /** Edge of the texture, lamps, and pictures of moving things in one frame. A light make of `high` or `ultra` has the second line. */
@@ -38,7 +38,7 @@ type Draw = (lights: THREE.Light[], root: THREE.Scene, camera: THREE.Camera) => 
 let table = new Float32Array(0);
 /** Where the lamps of the campus hang (public/assets/props/lamps.json): x, y, z, kind. */
 export function setLamps(list: [number, number, number, string][]): void {
-  const l = list.filter((p) => KINDS[p[3]]); table = new Float32Array(l.length * W); l.forEach(([x, y, z, kind], i) => { const [p, r, up, tan] = KINDS[kind]; table.set([x, y, z, p, r, up, tan, kind === 'road' ? 1 : 0], i * W); });
+  const l = list.filter((p) => KINDS[p[3]]); table = new Float32Array(l.length * W); l.forEach(([x, y, z, kind], i) => { const [p, r, up, tan] = KINDS[kind]; table.set([x, y, z, p, r, up, tan, kind === 'road' || kind === 'deck' ? 1 : 0], i * W); });
 }
 
 /** How many lamps shine through the air before the eyes. */
@@ -76,6 +76,7 @@ export class LampShadows {
   setQuality(q: QualitySettings): void {
     const p = PLAN[q.tier], [size, lamps, pace] = q.light && p[1] ? p[1] : p[0]; this.off(); if (size !== this.size) { this.map?.depthTexture?.dispose(); this.map?.dispose(); this.map = null; this.size = size; } this.pace = pace; this.best = new Int32Array(lamps); this.cells = Array.from({ length: lamps }, (_, i) => new Cell(i));
   }
+  /** So many metres below the point of interest a lamp may hang: from high above one sees those in the street. */ under = 2;
   /** Everything anew, after a jump. */
   forget(): void { this.at.set(1e9, 0, 0); }
   private off(): void { this.on = false; this.due = null; this.turns.length = 0; for (const c of this.cells) c.free(); G.uEmLampSet.value.set(0, 1, 1, 0); this.forget(); }
@@ -97,7 +98,7 @@ export class LampShadows {
   private choose(x: number, y: number, z: number): void {
     const { best, worth, cells } = this, T = table, n = best.length; best.fill(-1); worth.fill(0);
     for (let i = 0, o = 0; o < T.length; i++, o += W) {
-      const dx = T[o] - x, dz = T[o + 2] - z, d = dx * dx + dz * dz, h = T[o + 1] - y; if (d > 4000 || h < -2 || h > 16) continue; let s = T[o + 3] / (h * h + 0.6 * d + 4); if (s < 0.012) continue; for (const c of cells) if (c.lamp === i && !c.leaving) s *= 1.25;
+      const dx = T[o] - x, dz = T[o + 2] - z, d = dx * dx + dz * dz, h = T[o + 1] - y; if (d > 4000 || h < -this.under || h > 16) continue; let s = T[o + 3] / (h * h + 0.6 * d + 4); if (s < 0.012) continue; for (const c of cells) if (c.lamp === i && !c.leaving) s *= 1.25;
       if (s <= worth[n - 1]) continue; let k = n - 1; for (; k > 0 && s > worth[k - 1]; k--) { worth[k] = worth[k - 1]; best[k] = best[k - 1]; } worth[k] = s; best[k] = i;
     }
     for (const c of cells) if (c.lamp >= 0) c.leaving = !best.includes(c.lamp);

@@ -8,6 +8,8 @@ export const LAYER_SHADOW_PROXY = 9;
 export const LAYER_SHADOW_MOVING = 10;
 /** Does it move by itself, or hang on something that does? */
 export const goes = (o: THREE.Object3D | null): boolean => { for (; o; o = o.parent) if (o.userData.moves || o.name.startsWith('avatar-')) return true; return false; };
+/** What the farthest map of the sun shows as well while somebody flies: the houses themselves instead of their plain solids. From the air one sees the shadows of chimneys and machines on roofs far away. */
+export const LAYER_SHADOW_ROOFS = 12;
 /** Shadow-only geometry of what stands round a lamp; see src/render/lamps.ts. */
 export const LAYER_SHADOW_LAMP = 11;
 /** While the shadows of a lamp are drawn: which lamp it is, how many metres round it count. Whoever makes a list of casters for one lens looks here; `id` is 0 the rest of the time and changes with every map. */
@@ -71,6 +73,8 @@ export const G = {
   /** Baked light of all lamps on the ground: r = sqrt(irradiance / 2), g, b the way it comes (east, south), a how high the lamps hang. Same box convention as uEmBounceBox. */
   uEmLampTex: { value: solid(0, 0, 0) as THREE.Texture },
   uEmLampBox: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** Below the ground, whose last line lies at uEmLampEnd, that map holds a page for the open top of every parking deck. Box, four decks to a vector: their middles along x in the first two, along z in the next two, then half their sizes along x and along z. At, one deck to a vector: the way from there to the page, height of the floor where a is 0, metres from there to a = 1. */
+  uEmLampEnd: { value: 1 }, uEmDeckBox: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uEmDeckAt: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
   uEmLampColor: { value: new THREE.Color(1.0, 0.68, 0.36) },
   /** The lamps next to the visitor (lamps.ts). At: place, 1 / reach². Lit: how strong now, share of the light that goes upwards (+ 1: whiter light), cell of the shadow map or -1, half the width of the cell over its depth. Set: how many, 1 / texels along the edge of a cell, texels along the edge of the map. */
   uEmLampAt: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uEmLampLit: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uEmLampSet: { value: new THREE.Vector4(0, 1, 1, 0) },
@@ -102,8 +106,8 @@ export type GlobalUniforms = typeof G;
  * std140: a vec3 is followed by a single number. In shaders they keep their names; nobody may declare one of them again. The textures of `G` stay ordinary uniforms.
  */
 const BLOCK: readonly (readonly [name: keyof typeof G, type: 'mat4' | 'vec4' | 'vec3' | 'float' | 'vec3[9]' | 'mat4[3]' | 'vec4[3]' | 'vec4[8]'])[] = [
-  ['uEmView', 'mat4'], ['uEmProj', 'mat4'], ['uEmCascade', 'mat4[3]'], ['uEmCascadeFit', 'vec4[3]'], ['uEmCarried', 'mat4'], ['uEmMoversXf', 'mat4'], ['uEmWind', 'vec4'], ['uEmWeather', 'vec4'], ['uEmSeason', 'vec4'], ['uEmBounceBox', 'vec4'], ['uEmVisGround', 'vec4'], ['uEmSunMapOn', 'vec4'], ['uEmNear', 'vec4'], ['uEmCloudXf', 'vec4'], ['uEmFog', 'vec4'], ['uEmLampBox', 'vec4'], ['uEmLampSet', 'vec4'], ['uEmLampAt', 'vec4[8]'], ['uEmLampLit', 'vec4[8]'], ['uEmHaze', 'vec4'], ['uEmCloudAt', 'vec4'], ['uEmRimAt', 'vec4'],
-  ['uEmSunDir', 'vec3'], ['uEmTime', 'float'], ['uEmSunColor', 'vec3'], ['uEmNight', 'float'], ['uEmFogColor', 'vec3'], ['uEmDry', 'float'], ['uEmFogSun', 'vec3'], ['uEmLampColor', 'vec3'], ['uEmEye', 'vec3'], ['uEmSH', 'vec3[9]'], ['uEmSky', 'vec3[9]'], ['uEmLampNow', 'vec3'], ['uEmGroundSun', 'vec3'], ['uEmGroundSky', 'vec3'],
+  ['uEmView', 'mat4'], ['uEmProj', 'mat4'], ['uEmCascade', 'mat4[3]'], ['uEmCascadeFit', 'vec4[3]'], ['uEmCarried', 'mat4'], ['uEmMoversXf', 'mat4'], ['uEmWind', 'vec4'], ['uEmWeather', 'vec4'], ['uEmSeason', 'vec4'], ['uEmBounceBox', 'vec4'], ['uEmVisGround', 'vec4'], ['uEmSunMapOn', 'vec4'], ['uEmNear', 'vec4'], ['uEmCloudXf', 'vec4'], ['uEmFog', 'vec4'], ['uEmLampBox', 'vec4'], ['uEmLampSet', 'vec4'], ['uEmLampAt', 'vec4[8]'], ['uEmLampLit', 'vec4[8]'], ['uEmDeckBox', 'vec4[8]'], ['uEmDeckAt', 'vec4[8]'], ['uEmHaze', 'vec4'], ['uEmCloudAt', 'vec4'], ['uEmRimAt', 'vec4'],
+  ['uEmSunDir', 'vec3'], ['uEmTime', 'float'], ['uEmSunColor', 'vec3'], ['uEmNight', 'float'], ['uEmFogColor', 'vec3'], ['uEmDry', 'float'], ['uEmFogSun', 'vec3'], ['uEmLampColor', 'vec3'], ['uEmEye', 'vec3'], ['uEmSH', 'vec3[9]'], ['uEmSky', 'vec3[9]'], ['uEmLampNow', 'vec3'], ['uEmLampEnd', 'float'], ['uEmGroundSun', 'vec3'], ['uEmGroundSky', 'vec3'],
 ];
 /** The block alone, for shaders that need a value but none of the functions. */
 export const EM_SHARED = `
@@ -181,7 +185,15 @@ vec3 emAmbientIrradiance( vec3 wp, vec3 n, vec4 c ) {
 	return emSkyIrradiance( n ) * clamp( v / max( vo, 0.08 ), 0.0, 1.15 ) + emBounceRadiance( wp, c ) * 3.14159 * ( 1.0 - v );
 }
 /** The lamps of the campus as the ground sees them (tools/geo/bake_lamps.py): the vector towards their light, as long as it is strong there (y: on level ground), and how high they hang. */
-vec4 emLampMap( vec2 at ) { vec4 m = textureLod( uEmLampTex, ( at - uEmLampBox.xy ) * uEmLampBox.zw, 0.0 ); vec2 g = m.gb * 2.05645 - 1.03226; float e = 2.0 * m.r * m.r, k = e * inversesqrt( max( 1.0 - dot( g, g ), 0.008 ) ); return vec4( g.x * k, e, g.y * k, m.a * 16.4516 + 0.5 ); }
+vec4 emLampMap( vec2 at, float end ) { at = ( at - uEmLampBox.xy ) * uEmLampBox.zw; vec4 m = textureLod( uEmLampTex, vec2( at.x, min( at.y, end ) ), 0.0 ); vec2 g = m.gb * 2.05645 - 1.03226; float e = 2.0 * m.r * m.r, k = e * inversesqrt( max( 1.0 - dot( g, g ), 0.008 ) ); return vec4( g.x * k, e, g.y * k, m.a * 16.4516 + 0.5 ); }
+vec4 emLampMap( vec2 at ) { return emLampMap( at, uEmLampEnd ); }
+/** The same for something at the height y above a ground at the height foot. What is more than a metre above it and stands on the open top of a parking deck gets the light on that floor, and foot becomes the height of it. */
+vec4 emLampAt( vec2 at, float y, inout float foot ) {
+	vec4 a = step( abs( at.x - uEmDeckBox[ 0 ] ), uEmDeckBox[ 4 ] ) * step( abs( at.y - uEmDeckBox[ 2 ] ), uEmDeckBox[ 6 ] ), b = step( abs( at.x - uEmDeckBox[ 1 ] ), uEmDeckBox[ 5 ] ) * step( abs( at.y - uEmDeckBox[ 3 ] ), uEmDeckBox[ 7 ] );
+	vec4 s = mat4( uEmDeckAt[ 0 ], uEmDeckAt[ 1 ], uEmDeckAt[ 2 ], uEmDeckAt[ 3 ] ) * a + mat4( uEmDeckAt[ 4 ], uEmDeckAt[ 5 ], uEmDeckAt[ 6 ], uEmDeckAt[ 7 ] ) * b;
+	float h = y - s.z - textureLod( uEmLampTex, ( at + s.xy - uEmLampBox.xy ) * uEmLampBox.zw, 0.0 ).a * s.w; bool deck = y - foot > 1.0 && s.w > 0.0 && h > - 0.4;
+	if ( deck ) { at += s.xy; foot = y - max( h, 0.0 ); } vec4 m = emLampMap( at, deck ? 1.0 : uEmLampEnd ); if ( deck ) m.w = 8.0; return m; // read once: a second reading would cost every program 40 ms when it is compiled
+}
 /** The same vector close by, as if one lamp hung there: "to" leads to that place from the ground that was looked up. A wall is looked up a little in front of it. */
 vec3 emLampUp( vec4 g, vec3 to ) {
 	float s = g.w / max( g.y, 1e-6 ); vec3 v = g.xyz * s; float a = dot( v, v ); v -= to; float b = dot( v, v ), r = inversesqrt( max( b, 0.01 ) );
@@ -195,7 +207,7 @@ vec3 emLampHue( float high ) { return uEmLampNow * mix( vec3( 1.0 ), EM_LAMP_WHI
 /** Their light on a surface that looks towards n, without shadows of what stands near by. */
 vec3 emLampOn( vec3 wp, vec3 n, float above ) { vec4 g = emLampMap( wp.xz + n.xz * 0.7 ); vec3 v = emLampUp( g, vec3( - 0.7 * n.x, above, - 0.7 * n.z ) ); return emLampHue( g.w ) * ( max( dot( v, n ), 0.0 ) + 0.08 * length( v ) ); }
 /** And on what has no sides: drops, dust, bubbles. */
-vec3 emLampIrradiance( vec3 wp ) { vec4 g = emLampMap( wp.xz ); vec3 v = emLampUp( g, emHeight ); return emLampHue( g.w ) * ( 0.65 * max( v.y, 0.0 ) + 0.35 * length( v ) ); }
+vec3 emLampIrradiance( vec3 wp ) { float foot = wp.y - emHeight; vec4 g = emLampAt( wp.xz, wp.y, foot ); vec3 v = emLampUp( g, wp.y - foot ); return emLampHue( g.w ) * ( 0.65 * max( v.y, 0.0 ) + 0.35 * length( v ) ); }
 /** Share of the sun that the clouds 900 m above let through. */
 float emCloudShadow( vec3 wp ) { return emShade = mix( 1.0, textureLod( uEmCloudTex, wp.xz * uEmCloudXf.x + wp.y * uEmCloudAt.zw + uEmCloudAt.xy, 0.0 ).r, uEmCloudXf.w ); }
 /** Share of the sun that reaches a point with the normal n, as the map of the whole campus knows it: buildings, hills and crowns, softly. For what lies beyond the shadow maps round the visitor; also for vertex shaders. */
@@ -244,11 +256,11 @@ export const EM_LAMPS = /* glsl */ `
 #endif
 /** foot: height of the ground below; g: normal of the surface, n: the same with its small bumps. */
 vec3 emLamps( vec3 wp, float foot, vec3 g, vec3 n EM_LAMP_ASKS ) {
-	vec3 o = vec3( wp.x + g.x * 0.7, foot, wp.z + g.z * 0.7 ), sum = vec3( 0.0 ), known = vec3( 0.0 ); vec4 m = emLampMap( o.xz );
+	vec4 m = emLampAt( wp.xz + g.xz * 0.7, wp.y, foot ); vec3 o = vec3( wp.x + g.x * 0.7, foot, wp.z + g.z * 0.7 ), sum = vec3( 0.0 ), known = vec3( 0.0 ); float above = max( wp.y - foot, 0.0 );
 	#ifdef EM_LAMP_READ
 		int many = int( uEmLampSet.x );
 		for ( int i = 0; i < many; i ++ ) {
-			vec4 at = uEmLampAt[ i ], lit = uEmLampLit[ i ]; vec3 d = at.xyz - o; d.y = max( d.y, 0.4 ); float q = dot( d, d ), w = min( q * at.w, 1.0 ); w = 1.0 - w * w; known += d * ( lit.x * w * w / ( ( q + 0.06 ) * sqrt( q ) ) ); // so much of the map comes from this lamp
+			vec4 at = uEmLampAt[ i ], lit = uEmLampLit[ i ]; vec3 d = at.xyz - o; lit.x *= step( d.y, 12.0 ); /* a lamp on a deck far overhead is none of ours */ d.y = max( d.y, 0.4 ); float q = dot( d, d ), w = min( q * at.w, 1.0 ); w = 1.0 - w * w; known += d * ( lit.x * w * w / ( ( q + 0.06 ) * sqrt( q ) ) ); // so much of the map comes from this lamp
 			d = at.xyz - wp; q = dot( d, d ); w = min( q * at.w, 1.0 ); w = 1.0 - w * w; float r = inversesqrt( max( q, 0.01 ) ), e = lit.x * w * w / ( q + 0.6 + 0.6 / ( q + 1.0 ) ) * mix( fract( lit.y ), 1.0, clamp( d.y * r * 3.0 + 0.7, 0.0, 1.0 ) ), nl = dot( d, n ) * r * clamp( dot( d, g ) * r * 8.0, 0.0, 1.0 ), s = e * nl;
 			if ( s > 0.002 ) s *= emLampShade( lit, at.xyz - wp - g * ( 0.012 + d.y / lit.w * uEmLampSet.y * 1.5 * ( 1.0 - 0.85 * max( g.y, 0.0 ) ) ) ); else s = 0.0; // level ground lies level in the shadow map too and need not be lifted
 			vec3 hue = lit.y < 1.0 ? vec3( 1.0 ) : EM_LAMP_WHITE; sum += hue * ( s + 0.05 * e );
@@ -258,7 +270,7 @@ vec3 emLamps( vec3 wp, float foot, vec3 g, vec3 n EM_LAMP_ASKS ) {
 		}
 	#endif
 	vec3 rest = m.xyz - known; rest *= smoothstep( 0.05, 0.35, rest.y / max( m.y, 1e-5 ) ); rest.xz *= min( 1.0, 4.0 * rest.y / max( length( rest.xz ), 1e-5 ) ); // the map is a little coarser than the lamps themselves: a small rest is no light
-	vec3 up = vec3( - 0.7 * g.x, max( wp.y - foot, 0.0 ), - 0.7 * g.z ); float a = length( emLampUp( m, up ) ), b; vec3 v = emLampUp( vec4( rest, m.w ), up ), hue = mix( vec3( 1.0 ), EM_LAMP_WHITE, clamp( m.w * 0.5 - 3.0, 0.0, 1.0 ) ); b = max( dot( v, n ), 0.0 );
+	vec3 up = vec3( - 0.7 * g.x, above, - 0.7 * g.z ); float a = length( emLampUp( m, up ) ), b; vec3 v = emLampUp( vec4( rest, m.w ), up ), hue = mix( vec3( 1.0 ), EM_LAMP_WHITE, clamp( m.w * 0.5 - 3.0, 0.0, 1.0 ) ); b = max( dot( v, n ), 0.0 );
 	#ifdef EM_LAMP_SHINE
 		if ( b > 1e-4 ) { float l = length( v ); shine += hue * ( b * emShine( v / l, eye, n, rough, 0.08 ) ); } shine *= uEmLampNow;
 	#endif

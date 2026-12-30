@@ -57,6 +57,7 @@ export class DroneSystem implements GameSystem, Pastime {
   dispose(): void { this.stop(); const l = this.d.player.lenses, i = l.indexOf(this.leads); if (i >= 0) l.splice(i, 1); this.craft.dispose(); this.remote.dispose(); this.panel?.dispose(); this.scan?.dispose(); }
   /** The visitor sees out of the drone. */
   private get through(): boolean { return (this.phase === 'fly' || this.phase === 'home') && !this.outside; }
+  /** The houses for somebody who flies, once they are known. */ get houses(): Roofs | null { return this.roofs?.ready ? this.roofs : null; }
   /** Something is going on with it. */ get active(): boolean { return this.phase !== 'off'; }
   /** The wind in its microphone and the voice of its blades, 0 … 1, for the ear; how far away it is. */
   get heard(): { x: number; y: number; z: number; power: number; load: number; far: number; through: boolean; rush: number } | null { if (this.phase === 'off' || this.power <= 0) return null; const c = this.through ? 0 : this.craft.object.position.distanceTo(this.ctx.camera.position), f = this.flight, v = f.vel.length(); const { x, y, z } = this.craft.object.position; return { x, y, z, power: this.power, load: this.phase === 'fly' || this.phase === 'home' ? clamp(0.25 + v * 0.02 + Math.max(0, f.vel.y) * 0.06 + Math.hypot(f.lean.x, f.lean.y) * 0.5, 0, 1) : 0.25, far: c, through: this.through, rush: this.through ? clamp(v / 26, 0, 1) : 0 }; }

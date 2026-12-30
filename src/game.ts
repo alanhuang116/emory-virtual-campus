@@ -160,10 +160,26 @@ export class Game {
   }
 
   private frame(dt: number): void {
-    const { camera, focus, ctx, post } = this.engine;
+    const { focus, ctx, post, shadows } = this.engine;
     const down = this.campus.player.falling; if (down) this.engine.rest(0.5); if (this.free.active) this.free.update(dt); if (this.hold > 0) { if (performance.now() > this.hold) this.open(); } else this.cut = Math.max(0, this.cut - dt); const lid = this.trips(dt); this.bridge?.frame(); post.fade = lid * (1 - this.cut / 0.28); this.drawn = post.fade < 1 ? 0 : this.drawn + 1; if (down) post.fade *= 1 - down.dark; // through a roof
-    if (this.started && !this.free.active && !this.drone?.sight.lens) focus.copy(ctx.player.position);
-    else { const h = camera.position.y - ctx.world.groundHeight(camera.position.x, camera.position.z); camera.getWorldDirection(this.dir); const l = Math.hypot(this.dir.x, this.dir.z) || 1, k = Math.min(140, 6 + h * 1.6) / l; focus.set(camera.position.x + this.dir.x * k, 0, camera.position.z + this.dir.z * k); focus.y = ctx.world.groundHeight(focus.x, focus.z); }
+    const foot = this.started && !this.free.active && !this.drone?.sight.lens; if (foot) { focus.copy(ctx.player.position); this.eye.on = false; } else this.gaze(dt); ctx.gaze = foot ? null : focus; shadows.lamps.under = foot ? 2 : 40; shadows.aloft = this.started && !foot;
+  }
+  /** Where the fine shadows begin for a lens that flies by itself, from its own place. */ private readonly eye = { on: false, way: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3() };
+  /**
+   * A visitor on foot has the fine shadows round his feet. A lens that flies by itself has them where it sees the nearest thing, at the lower edge of its picture or in the middle: the ground, a roof, a wall high above the street.
+   * What is kept is the way from the lens to there, so that they do not lag behind it; when something else is the nearest, they glide over to that.
+   */
+  private gaze(dt: number): void {
+    const { camera, focus } = this.engine, { way, a, b } = this.eye, p = camera.position; camera.updateMatrixWorld();
+    const s = this.meets(Math.tan((camera.fov * Math.PI) / 360) * 0.9, a), t = this.meets(0, b), near = s < t ? a : b, next = s < t ? b : a, l = near.distanceTo(next);
+    if (l > 1e-3) near.addScaledVector(next.sub(near), Math.min(1, Math.min(11, 4 + Math.min(s, t) * 0.1) / l)); // the maps themselves lie some metres farther ahead (src/render/sunShadows.ts)
+    near.sub(p); if (!this.eye.on || near.distanceToSquared(way) > 6400) way.copy(near); else way.lerp(near, 1 - Math.exp(-6 * dt)); this.eye.on = true; focus.copy(p).add(way);
+  }
+  /** From the lens to what is seen so far under the middle of the picture (the tangent of the angle): metres to a house or to the ground, at most 240, and the place. */
+  private meets(low: number, at: THREE.Vector3): number {
+    const { camera, ctx: { world } } = this.engine, p = camera.position, e = camera.matrixWorld.elements, d = this.dir.set(-e[8] - e[4] * low, -e[9] - e[5] * low, -e[10] - e[6] * low).normalize(), houses = this.drone?.houses; let far = 240, last = 0, over = Math.max(0, p.y - world.groundHeight(p.x, p.z));
+    if (d.y < 0.05) for (let t = 2; ; t = Math.min(far, t * 1.35)) { const h = p.y + d.y * t - world.groundHeight(p.x + d.x * t, p.z + d.z * t); if (h < 0) { far = last + ((t - last) * over) / (over - h); break; } if (t >= far) break; last = t; over = h; }
+    if (houses) far = houses.meets(p, d, far); else far = world.raycast(p, d, far)?.distance ?? far; at.copy(p).addScaledVector(d, far); return far;
   }
 
   // ---- for the interface ------------------------------------------------------------------------------------------

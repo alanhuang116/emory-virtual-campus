@@ -64,6 +64,18 @@ def signs_of_life(types, items):
     return o
 
 
+def masts(q, stalls, glow):
+    """Lamps on the open top of a parking deck: panes that glow and look down, 3.5 to 14 m above the stall next to them; the two or four heads of a mast count as one lamp."""
+    i = q["idx0"].reshape(-1, 3); t = q["pos0"][i[q["em0"][i[:, 0], 0].astype(int) == glow]].astype(float); n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); a = np.linalg.norm(n, axis=1); c = t[(a > 0) & (n[:, 1] < -.95 * a)].mean(1); s = np.array([p[:3] for p in stalls], float); L = []
+    for x, y, z in c:
+        k = np.hypot(s[:, 0] - x, s[:, 1] + z); j = int(k.argmin())
+        if k[j] > 16 or not 3.5 < y - s[j, 2] < 14: continue
+        g = next((g for g in L if np.hypot(g[0][0] - x, g[0][2] - z) < 2.8), None)
+        if g is None: L.append([(x, y, z)])
+        else: g.append((x, y, z))
+    return [[*(round(float(v), 2) for v in np.mean(g, 0)), "deck"] for g in L]
+
+
 def main():
     """With --dry: takes .cache/props/props_dry.json and writes to .cache/props/dry (look at it with tools/shot.mjs --swap places.bin.gz=.cache/props/dry/places.bin.gz)."""
     global OUT; src = os.path.join(ROOT, "data", "geo", "props.json")
@@ -130,10 +142,12 @@ def main():
         l = lib["meta"][p["type"]].get("lamp")
         if not l: continue
         a = np.radians(p["heading"]); sx, sy = p.get("scale") or [1, 1]; lx, lz = l[0] * sx, l[2] * sx; lamps.append([round(p["x"] + lx * np.cos(a) - lz * np.sin(a), 2), round(float(S.height(p["x"], p["y"])) + u + p.get("up", 0) + l[1] * sy, 2), round(-p["y"] + lx * np.sin(a) + lz * np.cos(a), 2), l[3] if sy > .7 else "walk"]) # a street lamp on a short post gives no more light than one beside a walk
-    own = len(lamps); d = os.path.join(ROOT, ".cache", "buildings")
+    own = len(lamps); d = os.path.join(ROOT, ".cache", "buildings"); glow = next(m["id"] for m in json.load(open(os.path.join(ROOT, "tools", "buildings", "materials.json"), encoding="utf8")) if m["name"] == "lamp_glow")
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:                       # wall lamps of the landmark models
         if f.endswith(".npz") and not f.startswith("_"):
-            try: lamps += [[round(q["x"], 2), round(q["y"], 2), round(q["z"], 2), q.get("kind") if q.get("kind") in ("walk", "road", "bollard") else "sconce"] for q in json.loads(str(np.load(os.path.join(d, f), allow_pickle=False)["meta"])).get("lights", [])]
+            try:
+                q = np.load(os.path.join(d, f), allow_pickle=False); m = json.loads(str(q["meta"])); lamps += [[round(l["x"], 2), round(l["y"], 2), round(l["z"], 2), l.get("kind") if l.get("kind") in ("walk", "road", "bollard") else "sconce"] for l in m.get("lights", [])]
+                if len(m.get("cars") or []) > 9: lamps += masts(q, m["cars"], glow)
             except Exception as e: print("lights of", f, "skipped:", e)
     json.dump(lamps, open(os.path.join(OUT, "lamps.json"), "w"), separators=(",", ":")); c = {}
     for l in lamps: c[l[3]] = c.get(l[3], 0) + 1

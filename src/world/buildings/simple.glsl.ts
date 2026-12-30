@@ -17,6 +17,7 @@ varying vec4 vBAmb;         // light from everywhere but the sun / PI, share of 
 varying vec4 vBFog;         // haze between here and the eye: its light, its share
 varying vec4 vBMir;         // sky mirrored by the surface; share of light that a pane mirrors, 0 = no pane
 varying highp vec4 vBAt;    // world x and z a little in front of the wall, share of the light of the lamps that comes back / PI, height above the ground
+varying highp float vBY;    // height in the world
 flat varying highp uvec4 vBK; flat varying highp uvec4 vBG;   // the material: colour, layer | 1/size, contrast, bias, saturation; cell, shift, joint | darkness of the joint, tone, dirt, clouds; glass: colour, -9 | width of the room, head of the window; seed of the room, number of the window
 flat varying vec4 vBFac;    // width of a bay, height of a storey, first row of windows + 4 | rows << 4, style; without windows: 0, seed, roof; glass: -, 1 frosted + 2 lies flat, use
 varying highp vec2 vBPane;  // place in a pane 0…1, for its bars; they are told by vBG: lights across and up, widths of bar and frame | colour, 1 if there are any
@@ -72,7 +73,7 @@ ${LAMP_LEVEL}void main() {
 	bW3 = w > 0.5 || n.y > - 0.5 ? W : normalize( vec3( vis.y, 1e-4, vis.w ) );
 	float lit = max( NL, 0.0 ) * smoothstep( 0.0, 0.09, NL ) * cloud * bShade; float sunny = bSunny( p, emHeight, n, W.xz ); vec3 amb = bAmbient( p, n, vis, sunny ), low = bGround, near = bAmbient( p, bW3, vis, sunny ) + uEmSunColor * ( ( ( n.y < - 0.5 ? 0.6 : 0.3 ) * max( dot( bW3, sun ), 0.0 ) + 0.5 * max( - NL, 0.0 ) * ( 1.0 - flatness ) ) * emShade * smoothstep( 0.25, 0.9, toSun ) );
 	vec3 hue = ${tintOf('tint')}, mean = L4.rgb * hue; float white = 1.12 * max( 1.0, 2.0 - 0.38 / max( dot( mean, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.1 ) );
-	vBAt = vec4( p.xz + W.xz * uEmSunMapOn.y, 0.31831, p.y - emEnv.a * uEmVisGround.y - uEmVisGround.x );
+	vBAt = vec4( p.xz + W.xz * uEmSunMapOn.y, 0.31831, p.y - emEnv.a * uEmVisGround.y - uEmVisGround.x ); vBY = p.y;
 	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 		vBSh0 = bCast( 0, p, n );
 		#if NUM_DIR_LIGHT_SHADOWS > 1
@@ -212,7 +213,7 @@ void main() {
 		{ vec2 d = abs( vBMv.xy - 0.5 ); float e = max( d.x, d.y ); if ( e < 0.49 && vBMv.z < 1.0 ) lit *= mix( textureLod( uEmMovers, vBMv, 0.0 ), 1.0, smoothstep( 0.40, 0.49, e ) ); }
 	#endif
 	vec3 light = vBAmb.rgb + uEmSunColor * ( vBAmb.w * lit );
-	if ( uEmNight > 0.01 ) { vec3 n = normalize( cross( dFdx( vBAt.xwy ), dFdy( vBAt.xwy ) ) ); vec4 g = emLampMap( vBAt.xy ); vec3 v = emLampUp( g, vec3( - n.x * uEmSunMapOn.y, max( vBAt.w, 0.0 ), - n.z * uEmSunMapOn.y ) ); light += emLampHue( g.w ) * ( ( max( dot( v, n ), 0.0 ) + 0.08 * length( v ) ) * vBAt.z ); }
+	if ( uEmNight > 0.01 ) { vec3 n = normalize( cross( dFdx( vBAt.xwy ), dFdy( vBAt.xwy ) ) ); float foot = vBY - max( vBAt.w, 0.0 ); vec4 g = emLampAt( vBAt.xy, vBY, foot ); vec3 v = emLampUp( g, vec3( - n.x * uEmSunMapOn.y, vBY - foot, - n.z * uEmSunMapOn.y ) ); light += emLampHue( g.w ) * ( ( max( dot( v, n ), 0.0 ) + 0.08 * length( v ) ) * vBAt.z ); }
 	gl_FragColor = vec4( ( c * light + glow ) * ( 1.0 - vBFog.w ) + vBFog.rgb, 1.0 );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>

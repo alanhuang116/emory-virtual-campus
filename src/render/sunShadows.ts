@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { QualitySettings, QualityTier } from '../core/types.ts';
-import { CAST, G, goes, LAYER_SHADOW_MOVING, LAYER_SHADOW_PROXY } from './globals.ts';
+import { CAST, G, goes, LAYER_SHADOW_MOVING, LAYER_SHADOW_PROXY, LAYER_SHADOW_ROOFS } from './globals.ts';
 import { setShadowTaps } from './shaderCore.ts';
 import { depthOnly } from '../sky/pass.ts';
 import { flushShared, rehearsal } from './share.ts';
@@ -27,6 +27,8 @@ function shadowTarget(r: THREE.WebGLRenderer, size: number, fine: boolean): THRE
   d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; return depthOnly(r, t);
 }
 
+/** So far off its own surface a house asks the farthest map (metres), because the plain solids drawn there do not agree with the real roofs. For somebody in the air the real houses are drawn there: asked at the surface itself, vents and skylights keep their shadows. */
+const PLAIN = 0.55;
 export class SunShadows {
   readonly sun: THREE.DirectionalLight; readonly map: SunMap; readonly lamps: LampShadows; /** Which map the lamps have at the moment, and what belongs there by day. */ private lent = -1; private kept: THREE.WebGLRenderTarget | null = null; private readonly away = new THREE.Matrix4().makeScale(1e-3, 1e-3, 1e-3).setPosition(1e3, 1e3, 0);
   private cascades: Cascade[] = []; private keep = false; private frame = 0; private still = 0; private comers = 0; private calm = 0;
@@ -44,7 +46,7 @@ export class SunShadows {
     half.forEach((h, i) => {
       let c = this.cascades[i];
       if (!c) { const light = new THREE.DirectionalLight(0xffffff, i === 0 ? 1 : 0); light.name = `sun-cascade-${i}`; light.castShadow = true; light.shadow.autoUpdate = false; c = { light, half: h, every: EVERY[i], center: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3(), age: 1e9, still: 0, again: 0 }; this.cascades[i] = c; this.scene.add(light, light.target); }
-      c.half = h; c.age = 1e9; this.shape(c.light, h, size, !plan.keep); G.uEmCascade.value[i] = c.light.shadow.matrix; G.uEmCascadeFit.value[i].set(c.light.shadow.bias, c.light.shadow.normalBias, size, 0); const cam = c.light.shadow.camera; if (i >= 2) cam.layers.set(LAYER_SHADOW_PROXY); else { cam.layers.set(0); cam.layers.enable(1); if (!plan.keep) cam.layers.enable(LAYER_SHADOW_MOVING); }
+      c.half = h; c.age = 1e9; this.shape(c.light, h, size, !plan.keep); G.uEmCascade.value[i] = c.light.shadow.matrix; G.uEmCascadeFit.value[i].set(c.light.shadow.bias, c.light.shadow.normalBias, size, i < 2 || this.high ? 0 : PLAIN); const cam = c.light.shadow.camera; if (i >= 2) { cam.layers.set(LAYER_SHADOW_PROXY); if (this.high) cam.layers.enable(LAYER_SHADOW_ROOFS); } else { cam.layers.set(0); cam.layers.enable(1); if (!plan.keep) cam.layers.enable(LAYER_SHADOW_MOVING); }
     });
     if (plan.keep) {
       if (!this.movers) { const light = new THREE.DirectionalLight(); light.name = 'sun-movers'; light.castShadow = true; light.shadow.autoUpdate = false; const l = light.shadow.camera.layers; l.set(0); l.enable(1); l.enable(LAYER_SHADOW_MOVING); this.movers = { light, list: [], root: new THREE.Object3D(), at: new THREE.Vector3(1e9, 0, 0), age: 1e9 }; }
@@ -56,6 +58,9 @@ export class SunShadows {
     const s = light.shadow, cam = s.camera, texel = (2 * half) / size; if (s.mapSize.x !== size || !s.map || (s.map.depthTexture!.type === THREE.UnsignedIntType) !== fine) { s.mapSize.set(size, size); s.map?.depthTexture?.dispose(); s.map?.dispose(); s.map = shadowTarget(this.renderer, size, fine); }
     cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.near = 1; cam.far = 700; cam.updateProjectionMatrix(); s.bias = -0.00012 - texel * 0.0004; s.normalBias = Math.max(0.02, texel * 1.6);
   }
+  private high = false;
+  /** Somebody looks down from the air: then the farthest map has everything that stands on the roofs. */
+  set aloft(on: boolean) { if (on === this.high) return; this.high = on; const c = this.cascades[2]; if (!c) return; c.age = 1e9; const l = c.light.shadow.camera.layers; if (on) l.enable(LAYER_SHADOW_ROOFS); else l.disable(LAYER_SHADOW_ROOFS); G.uEmCascadeFit.value[2].w = on ? 0 : PLAIN; }
   /** Draw everything anew, for example after a jump to another place or when much has been added. */
   invalidate(): void { this.lamps.forget(); for (const c of this.cascades) c.age = 1e9; if (this.movers) this.movers.age = 1e9; }
 
@@ -98,9 +103,10 @@ export class SunShadows {
   }
   /** Maps that are drawn all the time, half a map ahead of the visitor. */
   private follow(focus: THREE.Vector3, dir: THREE.Vector3): void {
+    const news = this.high && this.still !== CAST.still && this.cascades[2]?.age > 30; if (news) this.still = CAST.still; // seen from the air, houses that have just been loaded show their machines and chimneys at once
     this.cascades.forEach((c, i) => {
       if (i === this.lent) return; c.age++; this.c.copy(focus); if (i < 2) this.c.addScaledVector(this.f, c.half * AHEAD);
-      const moved = Math.hypot(this.c.x - c.center.x, this.c.z - c.center.z), turned = 1 - c.dir.dot(dir), due = i < 2 ? c.age >= c.every || moved > c.half * 0.12 : moved > c.half * 0.1 || turned > 2e-6 * c.every || c.age > 6e8;
+      const moved = this.c.distanceTo(c.center), turned = 1 - c.dir.dot(dir), jump = i > 1 && (moved > c.half * 0.3 || c.age > 6e8), due = i < 2 ? c.age >= c.every || moved > c.half * 0.12 : jump || news || c.again > 0 || moved > c.half * 0.1 || turned > 2e-6 * c.every; if (jump) c.again = 3; else if (c.again) c.again--;
       if (due) this.move(c, dir); else if (i === 0) this.aim(c.light, c.center, dir);
     });
   }
@@ -108,12 +114,12 @@ export class SunShadows {
   private keepUp(focus: THREE.Vector3, dir: THREE.Vector3): void {
     if (this.still !== CAST.still) { this.still = CAST.still; for (const c of this.cascades) c.still = 1; } let budget = 1; const tip = Math.max(5e-9, 3.6e-6 * dir.y ** 4); // 1 - cosine of the angle by which the shadow of a tree 15 m high grows by 4 cm
     this.cascades.forEach((c, i) => {
-      c.age++; this.c.copy(focus); const far = Math.hypot(focus.x - c.center.x, focus.z - c.center.z) / c.half, turned = 1 - c.dir.dot(dir), jump = c.age > 1e8 || far > 0.3 || turned > 1e-4; if (jump) c.again = 4; else if (c.again) c.again--;
+      c.age++; this.c.copy(focus); const far = focus.distanceTo(c.center) / c.half, turned = 1 - c.dir.dot(dir), jump = c.age > 1e8 || far > 0.3 || turned > 1e-4; if (jump) c.again = 4; else if (c.again) c.again--;
       if (jump || c.again || (budget > 0 && (far > 0.1 || (c.age > 3 && turned > tip) || (c.age > 20 && c.still) || c.age > 400))) { budget--; this.move(c, dir); }
       this.c.copy(focus).applyMatrix4(this.matrix(c.light)); if (i) { this.v.z = this.c.x; this.v.w = this.c.y; } else { this.v.x = this.c.x; this.v.y = this.c.y; }
     });
     G.uEmNear.value.copy(this.v); const m = this.movers!; m.age++; if (m.age > 1e8 || this.frame % 45 === 0 || this.comers !== CAST.comers) { this.comers = CAST.comers; this.collect(); }
-    this.c.copy(focus).addScaledVector(this.f, MOVERS * AHEAD); if (m.age >= (Math.hypot(focus.x - m.at.x, focus.z - m.at.z) > 0.02 ? 1 : 2)) { m.at.copy(focus); m.age = 0; this.snap(m.light, MOVERS, dir); m.light.shadow.needsUpdate = true; }
+    this.c.copy(focus).addScaledVector(this.f, MOVERS * AHEAD); if (m.age >= (focus.distanceTo(m.at) > 0.02 ? 1 : 2)) { m.at.copy(focus); m.age = 0; this.snap(m.light, MOVERS, dir); m.light.shadow.needsUpdate = true; }
   }
   /** World to place in the shadow map, as it will be drawn with the light where it is now. */
   private matrix(light: THREE.DirectionalLight): THREE.Matrix4 { const s = light.shadow; if (s.needsUpdate) s.updateMatrices(light); return s.matrix; }

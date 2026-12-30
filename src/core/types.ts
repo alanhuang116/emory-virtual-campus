@@ -114,6 +114,7 @@ export interface GameContext {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   quality: QualitySettings; env: EnvironmentState; world: WorldQuery; player: PlayerState;
   assets: AssetLoader; events: EventBus;
+  /** What a lens that flies by itself sees first, a roof or a wall or the ground, as of the last picture (src/game.ts); null while the visitor is on foot. Fine things are made ready round this point, else round his feet. */ gaze: THREE.Vector3 | null;
   time: { now: number; dt: number; frame: number; /** So many times as fast as it is everything goes on, while somebody is in a hurry; left out: as fast as it is. Whoever sets it takes it away again. */ haste?: number };
 }
 

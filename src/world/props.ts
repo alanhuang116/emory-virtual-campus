@@ -121,7 +121,7 @@ export class PropSystem implements GameSystem, PropSpots {
 
   setQuality(q: QualitySettings): void { this.q = q; for (const t of Object.values(this.art)) setAnisotropy(this.ctx.renderer, t, this.steep); this.field.setQuality(q); this.traffic.setQuality(q.tier); this.flags?.setQuality(q); this.wires.mesh.visible = q.tier !== 'low' && q.tier !== 'mini'; }
   update(dt: number): void {
-    const { camera, renderer } = this.ctx; if (this.age < 3) this.age += dt; else if (!this.busy && this.done < (this.fine ? 2 : 1)) { this.items = null; void this.refine(this.fine ? 2 : 1); } renderer.getDrawingBufferSize(this.size); camera.updateMatrixWorld(); this.traffic.update(dt); this.flags?.update(dt); this.field.update(camera, this.ctx.player.position.lengthSq() > 0 ? this.ctx.player.position : camera.position, this.size.y);
+    const { camera, renderer } = this.ctx; if (this.age < 3) this.age += dt; else if (!this.busy && this.done < (this.fine ? 2 : 1)) { this.items = null; void this.refine(this.fine ? 2 : 1); } renderer.getDrawingBufferSize(this.size); camera.updateMatrixWorld(); this.traffic.update(dt); this.flags?.update(dt); this.field.update(camera, this.ctx.gaze ?? (this.ctx.player.position.lengthSq() > 0 ? this.ctx.player.position : camera.position), this.size.y, !!this.ctx.gaze);
     if (this.mats.length) this.laid(); if ((this.look -= dt) < 0) { const n = this.ctx.env.night; this.look = 0.5; this.outside(this.age < 3 || this.fresh-- > 0 || Math.abs(n - this.dark) > 0.04); this.dark = n; }
   }
 

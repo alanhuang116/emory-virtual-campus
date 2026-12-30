@@ -54,7 +54,7 @@ export class PropField {
   private solid: PieceList; private thin: PieceList; private veh: PieceList; private lists: PieceList[]; private near: [PieceList, PieceList]; private far: PieceList; /** Shadows of what moves. */ private moves: PieceList; /** What stands round the lamp whose picture is taken in this frame, and what moves round some of them. */ private lampStill: PieceList; private lampMoves: { list: PieceList; only: OnlyFor }[]; /** Kinds that carry a lamp. */ private post: Uint8Array; private lists4 = { still: (l: LampShot): void => this.roundLamp(l), moving: (l: LampShot, k: number): void => this.movingRoundLamp(l, k) }; private only: [OnlyFor, OnlyFor] = [new OnlyFor(), new OnlyFor()]; /** Is there a third map, for what is far away? */ private wide = false;
   private n = 0; private px = new Float32Array(0); private py = new Float32Array(0); private pz = new Float32Array(0); private pr = new Float32Array(0); private ph = new Float32Array(0); private pc = new Float32Array(0); private pt = new Uint16Array(0); private off = new Uint8Array(0); /** 1 = on a high deck. */ private top = new Uint8Array(0); /** Place of item i of the last `set` in the sorted lists. */ private where = new Int32Array(0);
   private cells: { x: number; y: number; z: number; r: number; from: number; to: number }[] = []; /** Those from which something may be seen within the next steps. */ private round: PropField['cells'] = []; private roundAt = new THREE.Vector3(1e9, 0, 0);
-  private lodStart: Int32Array; private lodCount: Int32Array; private lodDist: Float32Array; private lods: Uint8Array; /** Up to here (m) a level serves whatever the scale says: a car of a few dozen faces belongs in the distance, and nothing vanishes before one's eyes. */ private least: Float32Array; private castNear: Uint8Array; private castFar: Uint8Array; private radius: Float32Array; private mid: Float32Array; private high: Float32Array;
+  private lodStart: Int32Array; private lodCount: Int32Array; private lodDist: Float32Array; private lods: Uint8Array; /** Up to here (m) a level serves whatever the scale says: a car of a few dozen faces belongs in the distance, and nothing vanishes before one's eyes. */ private least: Float32Array; private castNear: Uint8Array; private castFar: Uint8Array; private aloft = false; private radius: Float32Array; private mid: Float32Array; private high: Float32Array;
   private planes = new Float32Array(20); private lastPos = new THREE.Vector3(1e9, 0, 0); private lastDir = new THREE.Vector3(); private lastFov = 0; private nearAt = [new THREE.Vector3(1e9, 0, 0), new THREE.Vector3(1e9, 0, 0)]; private farAt = new THREE.Vector3(1e9, 0, 0); /** Half the width of the two near shadow maps, the light of the first, the direction to the sun and that of the last lists. */ private half = [11, 42]; private light: THREE.DirectionalLight | null = null; private sun = new THREE.Vector3(0, 1, 0); private sunAt = new THREE.Vector3(); private u = new THREE.Vector3(); private v = new THREE.Vector3();
   private port = new THREE.Vector4(); private dir = new THREE.Vector3(); private pos = new THREE.Vector3(); private f = new THREE.Vector3(); private m = new THREE.Matrix4(); private scale = 1; /** Not finer than this from here: one step more, and a row of cars would change to its next model and back again and again. */ private lid = 9; /** The finest scale that fitted into the budget here. */ private good = 0; private lidAt = new THREE.Vector3(1e9, 0, 0); private lidDir = new THREE.Vector3(); private tier = 'medium'; private base = 1; private stat = [0, 0, 0]; /** The levels of detail still change, although nobody moves. */ private unsettled = false; private age = 0; dirty = true; showLod = -1;
 
@@ -147,11 +147,12 @@ export class PropField {
   }
   private level(t: number, d: number, k = this.scale): number { const o = t * MAXLOD, n = this.lods[t]; for (let l = 0; l < n; l++) if (d < Math.max(this.lodDist[o + l] * k, this.least[o + l])) return l; return -1; }
 
-  update(cam: THREE.PerspectiveCamera, focus: THREE.Vector3, height: number): void {
+  /** `focus`: where the fine shadows are; `aloft`: somebody looks down from the air, and cars and masts have shadows far away too. */
+  update(cam: THREE.PerspectiveCamera, focus: THREE.Vector3, height: number, aloft = false): void {
     cam.updateMatrixWorld(); cam.getWorldPosition(this.pos); cam.getWorldDirection(this.dir); this.uniforms.uPropView.value.x = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, height); this.uniforms.uPropView.value.y = this.uniforms.uEmTime?.value ?? 0; this.uniforms.uPropView.value.z = (0.13 - 0.05 * daylight.night) / (daylight.exposure || 0.6);
     const moved = this.pos.distanceToSquared(this.lastPos) > 0.06 || this.dir.dot(this.lastDir) < 0.99995 || cam.fov !== this.lastFov || this.dirty || this.unsettled;
     if (moved) { this.lastPos.copy(this.pos); this.lastDir.copy(this.dir); this.lastFov = cam.fov; this.frustum(cam); this.build(); }
-    this.showing(); this.moving(moved); this.shadows(focus); this.dirty = false;
+    this.showing(); this.moving(moved); if (aloft !== this.aloft) { this.aloft = aloft; this.farAt.setX(1e9); } this.shadows(focus); this.dirty = false;
   }
   private build(): void {
     for (const l of this.lists) l.n = 0; let tris = 0; const { x, y, z } = this.pos, S = Math.max(FLOOR, this.scale);
@@ -186,7 +187,7 @@ export class PropField {
     for (const c of this.cells) {
       const a = c.x - x, b = c.y - y, d = c.z - z; if (Math.abs(a * u.x + d * u.z) > H + c.r || Math.abs(a * v.x + b * v.y + d * v.z) > H + c.r || Math.hypot(a, d) > reach + c.r + 70) continue;
       for (let i = c.from; i < c.to; i++) {
-        const t = this.pt[i]; if (this.castNear[t] < need || this.off[i] || (this.top[i] && Math.abs(this.py[i] - y) > 9)) continue; const e = this.px[i] - x, f = this.py[i] - y, g = this.pz[i] - z, r = this.pr[i];
+        const t = this.pt[i]; if (this.castNear[t] < need || this.off[i] || (this.top[i] && !this.aloft && Math.abs(this.py[i] - y) > 9)) continue; const e = this.px[i] - x, f = this.py[i] - y, g = this.pz[i] - z, r = this.pr[i];
         if (Math.abs(e * u.x + g * u.z) < H + r && Math.abs(e * v.x + f * v.y + g * v.z) < H + r && Math.hypot(e, g) < reach + Math.min(70, this.ph[i] * long)) this.castOne(list, t, lod, i);
       }
     }
@@ -199,12 +200,12 @@ export class PropField {
     this.f.copy(this.dir).setY(0).normalize();
     for (let i = 0; i < 2; i++) {
       const l = this.near[i], at = this.nearAt[i]; if (!this.only[i].target) { if (l.n) { l.n = 0; l.commit(); at.setX(1e9); } continue; }
-      const half = this.half[i], ahead = this.lite ? 0 : half * 0.55, x = focus.x + this.f.x * ahead, z = focus.z + this.f.z * ahead; if (!news && Math.hypot(at.x - x, at.z - z) < half * 0.1 && Math.abs(at.y - y) < 3) continue;
+      const half = this.half[i], ahead = this.lite ? 0 : half * 0.55, x = focus.x + this.f.x * ahead, z = focus.z + this.f.z * ahead; if (!news && Math.hypot(at.x - x, at.y - y, at.z - z) < half * 0.1) continue;
       at.set(x, y, z); l.n = 0; this.cast(l, x, y, z, half, i + 1 + coarse, i + 1); l.commit();
     }
     const w = this.moves; w.n = 0; for (let j = 0; j < this.moverCount; j++) this.castMover(this.movers[j], focus, coarse); for (const n of this.live) if (n.shown) this.castMover(n.mover, focus, Math.min(1, coarse)); if (w.n || w.mesh.visible) w.commit();
     const a = this.farAt; if (this.dirty || Math.hypot(a.x - focus.x, a.z - focus.z) > 14 || Math.abs(a.y - y) > 3) {
-      a.copy(focus); const l = this.far; l.n = 0; if (this.wide) for (const c of this.cells) if (Math.abs(c.x - a.x) < 207 && Math.abs(c.z - a.z) < 207) for (let i = c.from; i < c.to; i++) if (this.castFar[this.pt[i]] && !this.off[i] && !(this.top[i] && Math.abs(this.py[i] - y) > 9) && Math.hypot(this.px[i] - a.x, this.pz[i] - a.z) < 175 + Math.min(24, this.ph[i] * 1.6)) this.castOne(l, this.pt[i], 3, i); l.commit();
+      a.copy(focus); const l = this.far; l.n = 0; if (this.wide) for (const c of this.cells) if (Math.abs(c.x - a.x) < 207 && Math.abs(c.z - a.z) < 207) for (let i = c.from; i < c.to; i++) if ((this.castFar[this.pt[i]] || (this.aloft && this.castNear[this.pt[i]] > 1)) && !this.off[i] && !(this.top[i] && !this.aloft && Math.abs(this.py[i] - y) > 9) && Math.hypot(this.px[i] - a.x, this.pz[i] - a.z) < 175 + Math.min(24, this.ph[i] * 1.6)) this.castOne(l, this.pt[i], 3, i); l.commit();
     }
     if (this.dirty) CAST.still++; // a finer model or a hidden thing, not a walk: kept shadow maps are drawn again
   }

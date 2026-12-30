@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameContext, GameSystem, QualitySettings, QualityTier } from '../core/types.ts';
-import { CAST, LAMP, LAYER_SHADOW_PROXY } from '../render/globals.ts';
+import { CAST, LAMP, LAYER_SHADOW_PROXY, LAYER_SHADOW_ROOFS } from '../render/globals.ts';
 import type { PageData } from './buildings/decode.ts';
 import { Echo, Planes, RangeMesh, Shade } from './buildings/draw.ts';
 import { createBuildingMaterial, LONG, type BuildingMaterials, type Long, type Longs, type Veil, type Wanted } from './buildings/material.ts';
@@ -197,6 +197,7 @@ export class BuildingSystem implements GameSystem {
     if (p.level === SHADOW) { p.main = { plain: this.mesh(p, this.materials.simple, 64), special: null, glass: null, cheap: null, house: null, whole: false }; p.main.plain.layers.set(LAYER_SHADOW_PROXY); }
     else if (p.level === PANES) { p.main = { plain: this.mesh(p, this.materials.clear, p.c1), special: null, glass: null, cheap: null, house: null, whole: false }; p.main.plain.renderOrder = 1; return; } else p.main = this.trio(p, this.materials, p.c1);
     p.main.plain.castShadow = true;   // for the whole file
+    p.main.plain.layers.enable(LAYER_SHADOW_ROOFS);
   }
   private trio(p: Page, m: Longs & { simple: THREE.Material }, cap: number): Trio {
     const is = (k: Long): THREE.Material => (this.done.has(k) ? m[k] : m.simple), t: Trio = this.short ? { plain: this.mesh(p, m.simple, cap), special: null, glass: p.water ? this.mesh(p, this.materials.water, cap) : null, cheap: null, house: null, whole: true }
@@ -286,11 +287,11 @@ export class BuildingSystem implements GameSystem {
     for (let i = 0; i < n; i++) { const b = this.seen[i], o = this.occ[b], d = this.dist[b]; if (!o || d > Math.max(this.mid * 1.25, 180)) continue; const s = ((o[2] + o[3]) * (o[6] - Math.max(o[5], y - 2))) / (25 + d * d); let k = 6; while (k > 0 && s > score[k - 1]) k--; if (k === 6) continue; for (let j = 5; j > k; j--) { best[j] = best[j - 1]; score[j] = score[j - 1]; } best[k] = b; score[k] = s; }
     for (const b of best) if (b >= 0 && this.shades[this.shaded].set(this.occ[b]!, 0, x, y, z)) this.shaded++;
   }
-  /** Shadow casters: full detail right around the visitor, up to 42 m the middle level or, for the stand-ins, their only one; simple proxies beyond (their own layer). */
+  /** Shadow casters: every house in the level in which it is seen, simple proxies beyond 42 m (their own layer), but from the air the houses themselves. The middle level has flat walls where the finest one has windows, panels and louvres set back in them: as the caster for a house seen in the finest one it would put all of them into a shade that is not there. */
   private casters(camera: THREE.OrthographicCamera): void {
-    const far = !camera.layers.isEnabled(0), lamp = LAMP.id > 0, fine = lamp || camera.right < 20, { box, chunk, cpage } = this, P = this.planes, { x, y, z: w } = LAMP.at; // of a lamp's surroundings what its light reaches, as it is drawn
+    const far = !camera.layers.isEnabled(0), whole = camera.layers.isEnabled(LAYER_SHADOW_ROOFS), lamp = LAMP.id > 0, { box, chunk, cpage } = this, P = this.planes, { x, y, z: w } = LAMP.at; // of a lamp's surroundings what its light reaches, as it is drawn
     for (let c = 0; c < this.clusters; c++) if (P.box(this.cl, c * 6)) for (let b = c * 24, e = Math.min(this.n, b + 24); b < e; b++) {
-      if (!P.box(box, b * 6) || (lamp && this.away(box, b * 6, x, y, w) > LAMP.reach)) continue; const l = far ? SHADOW : fine && this.lod[b] === NEAR ? NEAR : this.ready(b, MID) ? MID : own(this.lod[b]), k = b * 4 + l;
+      if (!P.box(box, b * 6) || (lamp && this.away(box, b * 6, x, y, w) > LAMP.reach)) continue; const l = far && !whole ? SHADOW : this.lod[b] === NEAR ? NEAR : this.ready(b, MID) ? MID : own(this.lod[b]), k = b * 4 + l;
       for (let q = this.from[k], z = this.to[k]; q < z; q++) { if (z - this.from[k] > 1 && (!P.box(this.cbox, q * 6) || (lamp && this.away(this.cbox, q * 6, x, y, w) > LAMP.reach))) continue; const o = q * 4; const p = this.pages[cpage[q]], m = p.main?.plain, n = chunk[o + 1] + chunk[o + 2] + (p.water ? 0 : chunk[o + 3]); if (m) { if (!p.water && m.spans(chunk[o])) m.extend(chunk[o] + n); else m.push(chunk[o], n); } }
     }
   }
