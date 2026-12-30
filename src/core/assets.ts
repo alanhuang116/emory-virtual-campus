@@ -59,20 +59,22 @@ export class Assets implements AssetLoader {
   private async get(path: string, unpack = false): Promise<ArrayBuffer> {
     const known = MANIFEST[path], size = known?.[0] ?? GUESS; this.asked += size; this.tell(path); let err: unknown = null, got = 0;
     /** What has arrived of it: bytes from the line, where they go, and whether the rest can be asked for alone. */
-    let n = 0, sink: Sink | null = null, gz: WritableStreamDefaultWriter<BufferSource> | null = null, all: Promise<void> | null = null, whole = false, rest = false, slow = false;
+    let n = 0, sink: Sink | null = null, gz: WritableStreamDefaultWriter<BufferSource> | null = null, all: Promise<void> | null = null, whole = false, rest = false, slow = false; /** What the site says about its length (-1: the browser has unpacked it, so nobody can say), and the length of a whole file that was not the one on the list. */ let told = 0, other = 0;
     for (let i = 1; ; i++) {
       const stop = new AbortController(); listen(stop);
       try {
         const from = rest ? n : 0, r = await fetch(this.url(path), from ? { headers: { Range: `bytes=${from}-` }, cache: 'no-store', signal: stop.signal } : known ? { cache: i > 1 ? 'reload' : 'force-cache', signal: stop.signal } : { signal: stop.signal }); heard();
-        if (r.status === 404) { err = new Error(`${path}: HTTP 404`); break; } if (!r.ok || !r.body) throw new Error(`${path}: HTTP ${r.status}`); const read = r.body.getReader(); let { done, value } = await read.read(); heard();
+        if (r.status === 404) { err = new Error(`${path}: HTTP 404`); break; } if (r.status === 416) rest = false; if (!r.ok || !r.body) throw new Error(`${path}: HTTP ${r.status}`); const read = r.body.getReader(); let { done, value } = await read.read(); heard();
         if (!from || r.status !== 206) {
           void gz?.abort().catch(() => {}); gz = all = null; n = 0; while (!done && value!.byteLength < 2) { const q = await read.read(); if (q.done) break; const a = new Uint8Array(value!.byteLength + q.value.byteLength); a.set(value!); a.set(q.value, value!.byteLength); value = a; }
           // Some servers (vite, some networks) have already unpacked .gz files, so look at the first two bytes instead of the name.
-          const plain = !r.headers.get('content-encoding'), packed = unpack && !done && value![0] === 0x1f && value![1] === 0x8b; whole = !!known && !(path.endsWith('.gz') && !plain); rest = !!known && plain; slow = packed && typeof DecompressionStream !== 'function'; const into = (sink = new Sink(packed && !slow ? (known?.[2] ?? 0) : whole ? size : 0));
+          const plain = !r.headers.get('content-encoding'), packed = unpack && !done && value![0] === 0x1f && value![1] === 0x8b; whole = !!known && !(path.endsWith('.gz') && !plain); rest = !!known && plain; told = plain ? Number(r.headers.get('content-length')) || 0 : -1; slow = packed && typeof DecompressionStream !== 'function'; const into = (sink = new Sink(packed && !slow ? (known?.[2] ?? 0) : whole ? size : 0));
           if (packed && !slow) { const d = new DecompressionStream('gzip'), o = d.readable.getReader(); gz = d.writable.getWriter(); all = (async () => { for (;;) { const q = await o.read(); if (q.done) return; into.add(q.value); } })(); all.catch(() => {}); }
         }
         while (!done) { n += value!.byteLength; const now = Math.min(n, size); if (now > got) { this.done += now - got; got = now; this.tell(path); } if (gz) await gz.write(value as Uint8Array<ArrayBuffer>); else sink!.add(value!); ({ done, value } = await read.read()); heard(); }
-        if (whole && n !== size) { if (n > size) rest = false; throw new Error(`${path}: ${n} bytes instead of ${size}`); } if (gz) { await gz.close(); await all; }
+        // All there, only not the file of this program's list: the site has been renewed since the page was opened. When it comes a second time it is taken as it is, for a newer tile is better than a hole.
+        if (whole && n !== size) { const entire = !from && (told < 0 || told === n), again = entire && other === n; if (entire) other = n; if (entire || n > size) rest = false; if (!again) throw new Error(`${path}: ${n} bytes instead of ${size}`); }
+        if (gz) { await gz.close(); await all; }
         const b = sink!.end(), out = slow ? await gunzip(new Uint8Array(b), known?.[2]) : null; this.done += size - got; this.tell(path); return out ? ((out.byteLength === out.buffer.byteLength ? out.buffer : out.slice().buffer) as ArrayBuffer) : b;
       } catch (e) { err = e; if (/decompress|decod|corrupt|incorrect/i.test(String(e))) rest = false; } finally { open.delete(stop); }
       const next = await retry(i); if (next === 'no') break; if (next === 'anew') i = 0;

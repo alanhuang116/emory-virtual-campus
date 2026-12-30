@@ -206,7 +206,7 @@ def main():
     put("gravel", unary_union([O["rail"], *[p for _, t, p in osm.polygons(d, lambda t: t.get("power") == "substation") if p.intersects(CORE_BOX)]])); put("water", edits.water(O["water"].intersection(CORE_BOX.buffer(20))))  # the yards of the three substations are gravel in the photograph
     for m, g in edits.PAINT: put(m, g) if m != "grass" else [P.__setitem__(k, P[k].difference(g)) for k in P if not P[k].is_empty]
     for g in edits.BANDS: put("kerb", g)
-    pit = pits(P); put("bed", pit); lone = [p for p in lone if not any(g.intersects(p) for m, g in edits.PAINT)]; bark = unary_union([pit.buffer(.2), *lone])  # shredded bark in tree pits and rings, pine straw along buildings and in shrub beds
+    pit = pits(P); put("bed", pit); lone = [p for p in lone if not any(g.intersects(p) for m, g in edits.PAINT)]; bark = unary_union([pit.buffer(.2), *lone, *wishes.barks(T)])  # shredded bark in tree pits and rings and where a modeller saw it, pine straw along buildings and in shrub beds
     # ---- what the modellers ask for: surfaces, planting, their own paving (nothing may grow through it), pits; bridges pave themselves, and nothing is paved in the ravine below them
     ask = [*wishes.orders(T), *[("bed", Polygon(q["poly"]).buffer(0), q["what"]) for q in T["planting"]], *[("concrete", g, n + " (paved by the model)") for n, g in wishes.paving(M)], *[("concrete", g, n + " (pit)") for n, g, z, o in wishes.pits(M)]]
     for m, g, what in ask: print(f"  asked for: {m:9s}{g.area:7.1f} m2  {what[:80]}")
@@ -221,7 +221,7 @@ def main():
     # ---- what vehicles drive on: asphalt plus paved crossings and junctions laid in light paving
     foot = [g for m, g, what in wishes.orders(T) if m in ("concrete", "brick", "stone", "grass") and not any(w in what.lower() for w in ("crossing", "drive", "road", "street", "apron", "yard"))] + [g for m, g, what in wishes.orders(T) if any(w in what.lower() for w in ("footway", "footpath", "forecourt"))]  # walks of the modellers stay walks where the ribbon of a street overlaps them
     road = closing(unary_union([P["asphalt"], *edits.DRIVEN, big.difference(unary_union([P["bed"], *foot]))]), .5); road = slivers(road.difference(unary_union([pit, under, *edits.ISLANDS, *edits.CALM, *[g for m, g in edits.PAINT if m == "bed"], *[g for _, g, z, o in wishes.pits(M)]])), walls)[0]
-    pickle.dump(dict(patch=P, road=road, buildings=B, floors=floors, bark=bark, home=home, chains=chains(W), camp=camp, rings=lone, strip=strip, open=wishes.openings(M), under=under, flags=wishes.flags(T)), open(os.path.join(WORK, "final.pkl"), "wb")); print({k: round(g.area) for k, g in P.items()}, "road", round(road.area), round(time.time() - t0, 1), "s")
+    pickle.dump(dict(patch=P, road=road, buildings=B, floors=floors, bark=bark, home=home, chains=chains(W), camp=camp, rings=lone, strip=strip, open=wishes.openings(M), under=under, flags=wishes.flags(T), squares=wishes.squares(T)), open(os.path.join(WORK, "final.pkl"), "wb")); print({k: round(g.area) for k, g in P.items()}, "road", round(road.area), round(time.time() - t0, 1), "s")
     burn({**P, "bed": unary_union([P["bed"], *lone])}, wood, d, home, sports, sh, O, T)
 
 

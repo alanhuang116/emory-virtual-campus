@@ -218,12 +218,17 @@ def signed_distance(poly, res=.25):
     m = fill_poly([poly], res) > 0; return (ndi.distance_transform_edt(~m) - ndi.distance_transform_edt(m)).astype(np.float32) * res - np.where(m, -.5, .5).astype(np.float32) * res
 
 
+def crown(g, h, rise, reach):
+    """Height of a bed that rises behind its walls: h along its edge."""
+    e = g.boundary; shapely.prepare(e); return lambda x, y: h + rise * (1 - np.exp(-shapely.distance(e, shapely.points(x, y)) / reach))
+
+
 def barriers(log=print):
     """Lines along which the ground steps: walls of walls.py, except where a building says itself how the ground lies; and rings [(polygon, height inside, how, name)], how: "max" = not above, "is" = exactly.
     Last result: what lies below bridges [(polygon, height)]: no step there, the ground beside it falls or rises as a bank."""
     import walls, wishes
     M = wishes.models(); T = wishes.terrain(); T["walls"] = [w if w.get("src") == "hand" else {**w, "src": "model"} for w in wishes.centred([w for w in T["walls"] + edits.WALLS if w.get("src") != "hand" and (w.get("src") == "model" or "file" in w)])] + [{"src": "hand", **w} for w in edits.WALLS if w.get("src") != "model"]; T["meet"] = [q for q in T["meet"] + edits.MEET if q["what"] not in edits.NO_BANK]; low = [(shapely.Polygon(q["poly"]).buffer(0), q["max"]) for q in T["lower"] if q["file"].startswith("bridges")]
-    R = [(g, z, "max", n) for n, g, z, _ in wishes.pits(M)] + [(shapely.Polygon(q["poly"]).buffer(0), q["max"], "max", q["what"]) for q in T["lower"] if not q["file"].startswith("bridges")] + [(g, z, "is", n) for n, g, z in edits.SOIL] + [(shapely.Polygon(q["poly"]).buffer(0), q["h"], "is", q["what"]) for q in T["soil"]]; R = [r for r in R if r[0].within(shapely.box(X0 + 3, Y0 + 3, X1 - 3, Y1 - 3))]
+    R = [(g, z, "max", n) for n, g, z, _ in wishes.pits(M)] + [(shapely.Polygon(q["poly"]).buffer(0), q["max"], "max", q["what"]) for q in T["lower"] if not q["file"].startswith("bridges")] + [(g, z, "is", n) for n, g, z in edits.SOIL] + [(g, crown(g, q["h"], *q["crown"]) if "crown" in q else q["h"], "is", q["what"]) for q in T["soil"] for g in [shapely.Polygon(q["poly"]).buffer(0)]]; R = [r for r in R if r[0].within(shapely.box(X0 + 3, Y0 + 3, X1 - 3, Y1 - 3))]
     f = os.path.join(WORK, "stairs.pkl"); ST = pickle.load(open(f, "rb"))["stairs"] if os.path.exists(f) else []; steps = shapely.union_all([u["poly"] for o in ST for u in o["units"]]); shapely.prepare(steps)
     W = pickle.load(open(os.path.join(WORK, "walls.pkl"), "rb")); near = shapely.union_all([g.boundary.buffer(1.0).union(g) for g, *_ in R] + [g.buffer(1.0) for g, _ in low] + [shapely.convex_hull(shapely.multipoints(np.array(q["points"])[:, :2])) for q in T["set"]] + edits.NOT_WALLS + [shapely.LineString(q["xy"]).buffer(1.6) for q in T["walls"]]) if R else shapely.Polygon(); out = []; shapely.prepare(near)
     for w in W:
@@ -439,7 +444,7 @@ def main():
         else: p = np.array(q["point"]); d = np.hypot(x - p[0], y - p[1]); k = np.flatnonzero(d < 4.5); k = k[~cut._blocked(np.c_[x[k], y[k]] - [X0, Y0], np.repeat(p[None] - [X0, Y0], len(k), 0), seg, sst)]; j = k[d[k].argmin()]; H[k] += (q["h"] - H[j]) * np.clip((4.5 - d[k]) / 3, 0, 1); i = np.zeros(len(x), bool); i[k] = d[k] < 1.5; say(q["what"], i)
     i, side, d, top, foot = beside(np.c_[x, y], [w for w in lines if w.get("file")], 1.9); far = .6 * np.maximum(d - .35, 0); v = H[i]; t = np.where(side < 0, np.clip(v, foot - .1 - far, foot + .1 + far), np.minimum(v, top + .03 + far)); k = np.abs(t - v) < 1.5; H[i] = np.where(k, t, v); print("beside walls of the models:", int((np.abs(H[i] - v) > .03).sum()), "points moved, by up to", round(float(np.abs(H[i] - v).max()), 2), "; left alone because it would be more than 1.5 m:", int((~k).sum()))
     for (g, z, how, name), ring in zip(R, C.rings):
-        i = shapely.contains_xy(ring, x, y); z = float(np.median(H[i])) - 2 if z is None and i.any() else z; H[i] = z if how == "is" else np.minimum(H[i], z); say(name + (" (rim)" if how == "is" else " (pit)"), i)
+        i = shapely.contains_xy(ring, x, y); z = float(np.median(H[i])) - 2 if z is None and i.any() else z; H[i] = np.minimum(H[i], z) if how == "max" else z(x[i], y[i]) if callable(z) else z; say(name + (" (rim)" if how == "is" else " (pit)"), i)
     firm = at((fill_poly([F["patch"][m] for m in ("concrete", "brick", "asphalt", "stone")] + [F["road"]], .5) > 0)) > 0
     hold, pin = heads(T, H, x, y, dn, low, seg, sst)
     for g, z in low: i, d = sided(g, x, y, seg, sst, 5.0); k = (d < .05) | ~firm[i]; i, d = i[k], d[k]; H[i] = np.where(d < .05, np.minimum(H[i], z), np.maximum(np.minimum(H[i], z + .05 + .5 * d), np.minimum(H[i], hold[i])))

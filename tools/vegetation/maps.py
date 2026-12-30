@@ -48,8 +48,9 @@ def section(img, t, e, at):
 
 def models():
     """The buildings that were modelled: name, corners of the triangles, their heights above the ground, normals and materials, twice the areas, and corners and heights of the coarsest level."""
+    h = os.path.join(ROOT, '.cache', 'buildings', 'hold.txt'); hold = set(open(h, encoding='utf8').read().split()) if os.path.exists(h) else set()     # models that wait: their stand-ins are drawn
     for p in sorted(glob.glob(os.path.join(ROOT, '.cache', 'buildings', '*.npz'))):
-        if os.path.basename(p).startswith('_') or '.tmp' in p: continue
+        if os.path.basename(p).startswith('_') or '.tmp' in p or os.path.basename(p)[:-4] in hold: continue
         Z = np.load(p, allow_pickle=True); ix = Z['idx0']; t = Z['pos0'].astype(float)[ix]; e = t[:, :, 1] - ground(t[:, :, 0], -t[:, :, 2]); n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); s = np.linalg.norm(n, axis=1); q = Z['pos2'].astype(float)[Z['idx2']]
         yield os.path.basename(p)[:-4], t, e, n / np.maximum(s, 1e-9)[:, None], Z['em0'][ix[:, 0], 0], s, q, q[:, :, 1] - ground(q[:, :, 0], -q[:, :, 2])
 

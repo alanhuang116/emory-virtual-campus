@@ -742,9 +742,10 @@ def surfaces():
     """Points (x, y, height over the ground) strewn over the finest level of every building model, from the ground to 12 m up. The points of a model are kept until it changes: most do not from one run to the next."""
     out = []; keep = os.path.join(ROOT, ".cache", "props", "surf"); os.makedirs(keep, exist_ok=True); old = {}
     for p in glob.glob(os.path.join(keep, "*.npy")): old[os.path.basename(p).split("@")[0]] = p
+    h = os.path.join(ROOT, ".cache", "buildings", "hold.txt"); hold = set(open(h, encoding="utf8").read().split()) if os.path.exists(h) else set()     # models that wait: their stand-ins are drawn
     for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "buildings", "*.npz"))):
         n = os.path.basename(f)[:-4]; st = os.stat(f); p = os.path.join(keep, f"{n}@{int(st.st_mtime)}_{st.st_size}.npy")
-        if n.startswith("_"): continue
+        if n.startswith("_") or n in hold: continue
         if old.get(n) == p: out.append(np.load(p)); continue
         rng = np.random.default_rng(zlib.crc32(n.encode())); d = np.load(f, allow_pickle=False); t = d["pos0"][d["idx0"]].astype(float); g = S.height(t[:, :, 0].mean(1), -t[:, :, 2].mean(1)); t = t[(t[:, :, 1].min(1) < g + 17) & (t[:, :, 1].max(1) > g - 4)]    # the ground may move a little before the model does
         k = np.clip(np.ceil(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) / 2 / .012), 1, 4000).astype(int); i = np.repeat(np.arange(len(t)), k); u, v = rng.random((2, len(i))); m = u + v > 1; u[m], v[m] = 1 - u[m], 1 - v[m]

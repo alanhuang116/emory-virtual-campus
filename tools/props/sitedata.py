@@ -68,7 +68,8 @@ HARRIS = [(285, 30), (297, 30), (297, 80), (285, 80)]                           
 GAMBRELL = [(362, -146), (408, -146), (408, -142), (362, -142)]                      # south front of the law school (009, 012)
 LIBRARY = [(86, 6), (98, 6), (108, 20), (114, 32), (113, 36), (98, 36), (88, 22)]     # forecourt of the Woodruff Library (008, 024, 026, 027)
 PECENTER = [(-80, 294), (-66, 294), (-66, 308), (-80, 308)]                          # arch of the Woodruff P. E. Center (063)
-SEEN_ALL = [QUAD, HOSPITAL, MODLANG, SCHWARTZ, GOIZUETA, HARRIS, GAMBRELL, LIBRARY, PECENTER]                                                           # nothing stands in these areas by rule: some sixty photographs with solved cameras show what there is
+SOUTHWALK = [(92.5, 659.3), (103.9, 665.6), (114.6, 655.5), (118.1, 657.4), (137.1, 621.2), (144.6, 608.1), (174.4, 554.0), (173.8, 548.8), (161.7, 549.0), (151.2, 554.7), (135.3, 583.6), (127.8, 594.3)]      # walk, lawn, terrace and lane beside 1462 Clifton Road (1462clifton/001, 006-010, rsph/047, 085)
+SEEN_ALL = [QUAD, HOSPITAL, MODLANG, SCHWARTZ, GOIZUETA, HARRIS, GAMBRELL, LIBRARY, PECENTER, SOUTHWALK]                                                           # nothing stands in these areas by rule: some sixty photographs with solved cameras show what there is
 PORCH = [(284, 379.5, 5.4), (284, 386, 5.4), (284, 392.5, 5.4), (284, 399, 5.4), (284, 403, 4.5)]    # lawn before the porch of the health sciences administration building: photographs show neither benches nor lamps
 NOLAMP = PORCH + [(-101, -244, 24), (-122, 47, 31), (-241, -177, 24), (-206, -138, 13), (190, 380, 22), (-126, -293, 15), (-146.5, -266, 9), (93, 66, 12), (-111.2, 0, 7), (23.5, 172, 3), (12.7, 178.9, 5), (11.1, 197.4, 4)]                                         # no lamp posts by rule: the photographs show Haygood-Hopkins gate (its lantern hangs in the arch) and Lawley Fountain
 LAMP_AT = [("lamp", 195.5, 383.2, None), ("lamp", 207.2, 393.2, None), ("lamp", 277.02, 366.89, None)]    # beside the big stair behind Lawley Fountain (centre/whscab/001, medicine/037) and before the health sciences administration building: model, x, y, height of the foot where the building model makes the ground
@@ -106,11 +107,10 @@ TABLES = dict(
     cox=[(85.3, 195.3, "aerial"), (88.6, 197.7, "aerial"), (91.8, 199.9, "aerial"), (94.9, 202.1, "aerial"), (66.4, 184.6, "aerial")],
     goizueta=[(256.9, -88.8, "aerial"), (257.1, -92.2, "aerial"), (266.8, -89.6, "aerial"), (257.6, -96.2, "aerial"), (262.8, -94.2, "aerial"), (260.4, -98.0, "aerial"), (264.2, -98.6, "aerial")],
     hall=[(x, y, "lidar") for x, y in ((333.71, 21.68), (333.55, 17.77), (333.02, 12.47), (332.47, 7.76), (331.51, 3.95), (332.36, .46), (330.84, 19.24), (330.88, 15.64), (329.34, 10.62), (329.17, 7.62), (328.45, .91))],     # forecourt of the hospital tower
-    health=[(134.4, 606.2, "aerial"), (128.0, 611.0, "aerial"), (137.6, 601.0, "inferred"), (112.0, 662.0, "aerial"), (118.4, 660.6, "aerial"), (125.0, 659.0, "aerial")],
     teak=[(18.0, 52.0, "inferred")],
     metal=[(x, y, "photo") for x, y in ((-128.6, 43.2), (-130.2, 45.6), (-133.7, 50.0), (-135.7, 52.7), (-138.6, 57.1), (-141.3, 60.6), (-125.7, 43.5), (-129.0, 48.9), (-134.0, 55.5), (-139.0, 62.5), (-126.2, 49.6), (-129.7, 54.0), (-132.2, 58.6), (-135.0, 60.9))], wicker=[(-119.9, 57.2, "photo"), (-113.9, 61.0, "photo")],
     coffee=[(x, y, "photo", *u) for x, y, *u in ((-220.95, -191.6, (.75, -.15)), (-219.1, -187.0, (.35, -.7)), (-219.9, -185.4, (-.75, .65)), (-222.2, -184.7), (-224.3, -190.6, (-.55, .3)), (-224.1, -188.0, (-.8, .1)), (-225.7, -188.6), (-206.2, -148.7), (-203.4, -154.0))])
-PLANTERS = [(47.0, 186.6), (71.6, 195.4), (66.44, 188.98), (291.0, 262.0), (216.6, 283.0), (219.6, 260.8), (101.0, 78.6), (104.4, 74.8), (-14.6, 275.6), (-22.4, 294.0), (260.4, -84.8), (253.4, -84.8), (127.0, 600.0), (141.0, 596.0)]
+PLANTERS = [(47.0, 186.6), (71.6, 195.4), (66.44, 188.98), (291.0, 262.0), (216.6, 283.0), (219.6, 260.8), (101.0, 78.6), (104.4, 74.8), (-14.6, 275.6), (-22.4, 294.0), (260.4, -84.8), (253.4, -84.8)]
 ABOARDS = [(-9.4, 332.8, 200, "open"), (70.6, 187.6, 300, "coffee"), (-236.6, -221.4, 40, "open"), (-206.4, -246.0, 45, "coffee"), (-186.0, -312.6, 340, "open"), (-226.6, -181.6, 45, "coffee"), (95.6, 78.4, 60, "open")]
 
 # Bays of the surface car parks: middle of the first and last bay, number, heading, share filled by chance on top of the cars seen in the photo

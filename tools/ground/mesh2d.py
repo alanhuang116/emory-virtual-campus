@@ -55,11 +55,11 @@ def prep():
     pub = [ribbon(r["line"], r["wid"] + 1) for r in W if r["road"] and not r["hidden"] and r["tags"]["highway"] in ("secondary", "tertiary", "residential", "unclassified")]; f = os.path.join(WORK, "stairs.pkl"); stairs = pickle.load(open(f, "rb"))["footprints"] if os.path.exists(f) else []
     import osm; zone = unary_union([p for i, t, p in osm.polygons(osm.load(), lambda t: t.get("amenity") in ("university", "hospital")) if p.intersects(box(*CORE))]).intersection(box(*CORE)).buffer(30)
     def main_way(g): c = np.concatenate([np.stack([np.asarray(q.coords)[:-1, :2], np.asarray(q.coords)[1:, :2]], 1) for h in parts(g) for q in [h.exterior]]); d = c[:, 1] - c[:, 0]; return float(np.angle((np.linalg.norm(d, axis=1) ** 1.5 * np.exp(4j * np.arctan2(d[:, 1], d[:, 0]))).sum()) / 4)
-    flags = [(k, main_way(g), g) for k, g in F.get("flags", [])]; ring = []
+    flags = [(k, main_way(g), g) for k, g in F.get("flags", [])]; squares = [(main_way(g), g) for g in F.get("squares", [])]; ring = []
     for x, y, r, w in F.get("ring", []):  # bricks set on end round a point: two half circles, each as long as a whole number of bricks, so that no walk ends in itself
         n1 = round(np.pi * r / .1016); r = n1 * .1016 / (36 * np.sin(np.pi / 36))
         for b in (0, np.pi): a = b + np.linspace(0, np.pi, 19); l, d = np.c_[x + r * np.cos(a), y + r * np.sin(a)], np.c_[np.cos(a), np.sin(a)] * w / 2; ch.append((l, np.full(19, w), {})); ring.append((len(ch) - 1, Polygon(np.r_[l + d, (l - d)[::-1]]), [LineString([p - q, p + q]) for p, q in zip(l, d)]))
-    pickle.dump(dict(flags=flags, weave=weave, ring=ring, patch={m: parts(g) for m, g in P.items() if not g.is_empty}, R=[q for r in R for q in parts(r)], seg=np.concatenate(seg), hs=np.concatenate(hs), on=np.concatenate(on), chains=[(l, w, np.r_[0, np.cumsum(np.linalg.norm(np.diff(l, axis=0), axis=1))]) for l, w, _ in ch], rib=rib, pub=pub, build=parts(F["buildings"].buffer(-.12, join_style="mitre")), house=parts(F["buildings"]), floors=parts(F["floors"]), open=parts(F["open"]), bark=parts(F["bark"]), strip=parts(F["strip"]), stairs=stairs, rings=F["rings"], zone=zone, plaza=lab.astype(np.int32), ang=ang), open(os.path.join(WORK, "prep.pkl"), "wb")); print("prep", len(ch), "chains", n, "plazas", round(time.time() - t0, 1), "s")
+    pickle.dump(dict(flags=flags, squares=squares, weave=weave, ring=ring, patch={m: parts(g) for m, g in P.items() if not g.is_empty}, R=[q for r in R for q in parts(r)], seg=np.concatenate(seg), hs=np.concatenate(hs), on=np.concatenate(on), chains=[(l, w, np.r_[0, np.cumsum(np.linalg.norm(np.diff(l, axis=0), axis=1))]) for l, w, _ in ch], rib=rib, pub=pub, build=parts(F["buildings"].buffer(-.12, join_style="mitre")), house=parts(F["buildings"]), floors=parts(F["floors"]), open=parts(F["open"]), bark=parts(F["bark"]), strip=parts(F["strip"]), stairs=stairs, rings=F["rings"], zone=zone, plaza=lab.astype(np.int32), ang=ang), open(os.path.join(WORK, "prep.pkl"), "wb")); print("prep", len(ch), "chains", n, "plazas", round(time.time() - t0, 1), "s")
 
 
 def lines_of(gs, n=24):
@@ -103,7 +103,7 @@ def block(arg):
     strip = lambda m, w, q: unary_union(shapely.buffer(shapely.line_merge(shapely.union_all(ln[m])), w, cap_style="flat", join_style="round", quad_segs=q)) if m.any() else E
     G = snap(strip(on, GUTTER, 3).intersection(R).difference(pads), .05); T = snap(strip(on, KTOP, 2).difference(R)); D = snap(strip(up, FALL, 3).difference(R)); ktree = STRtree(ln[up])
     # ---- paving direction: the widest walk first, plazas by their own outline
-    ch, rib = G_["chains"], G_["rib"]; near = [i for i, r in enumerate(rib) if r.intersects(Bm)]; brick = out.get("brick", E); ring = [(i, g.intersection(brick), c) for i, g, c in G_["ring"] if g.intersects(Bm)]; no = unary_union([g for _, g, _ in ring]); weave = [(a, q) for a, g in G_["weave"] if g.intersects(Bm) for q in parts(snap(g.intersection(brick).difference(no)), .02)]; woven = unary_union([no, *[q for _, q in weave]]); pav = unary_union([out.get("concrete", E), brick]).difference(woven); tr = STRtree([rib[i] for i in near]); own = {}; done = []
+    ch, rib = G_["chains"], G_["rib"]; near = [i for i, r in enumerate(rib) if r.intersects(Bm)]; brick = out.get("brick", E); ring = [(i, g.intersection(brick), c) for i, g, c in G_["ring"] if g.intersects(Bm)]; no = unary_union([g for _, g, _ in ring]); weave = [(a, q) for a, g in G_["weave"] if g.intersects(Bm) for q in parts(snap(g.intersection(brick).difference(no)), .02)]; even = [(a, q) for a, g in G_["squares"] if g.intersects(Bm) for q in parts(snap(g.intersection(out.get("concrete", E))), .02)]; woven = unary_union([no, *[q for _, q in weave], *[q for _, q in even]]); pav = unary_union([out.get("concrete", E), brick]).difference(woven); tr = STRtree([rib[i] for i in near]); own = {}; done = []
     for k, i in enumerate(near):
         g = rib[i].intersection(pav); hi = [rib[near[j]] for j in tr.query(rib[i]) if j < k]
         if not g.is_empty: own[i] = parts(g.difference(unary_union(hi)) if hi else g, .02)
@@ -113,7 +113,7 @@ def block(arg):
         else: plaza.append(p)
     plaza += parts(pads, 1); frames = [(i, unary_union(v)) for i, v in own.items() if v]; lab, ang = G_["plaza"], G_["ang"]
     def pang(p): c = p.representative_point(); return float(ang[lab[int(np.clip((Y1 - c.y) * 2, 0, 2879)), int(np.clip((c.x - X0) * 2, 0, 2879))]])
-    pa = [pang(p) for p in plaza]; flags = [(k, a, q) for k, a, g in G_["flags"] if g.intersects(Bm) for q in parts(g.intersection(out.get("stone", E)), .02)]; plaza += [q for _, _, q in flags]; pa += [a for _, a, _ in flags]; lay = [0] * (len(frames) + len(plaza)) + [1] * len(weave) + [2] * len(ring); plaza += [q for _, q in weave]; pa += [a for a, _ in weave]; frames += [(-1 - j, p) for j, p in enumerate(plaza)] + [(i, g) for i, g, _ in ring]; lay = np.array(lay + [0]); cross = []
+    pa = [pang(p) for p in plaza]; flags = [(k, a, q) for k, a, g in G_["flags"] if g.intersects(Bm) for q in parts(g.intersection(out.get("stone", E)), .02)]; plaza += [q for _, _, q in flags]; pa += [a for _, a, _ in flags]; lay = [0] * (len(frames) + len(plaza)) + [1] * (len(even) + len(weave)) + [2] * len(ring); plaza += [q for _, q in even + weave]; pa += [a for a, _ in even + weave]; frames += [(-1 - j, p) for j, p in enumerate(plaza)] + [(i, g) for i, g, _ in ring]; lay = np.array(lay + [0]); cross = []
     for i in near:
         l, w, _ = ch[i]; d = np.diff(l, axis=0); a = np.unwrap(np.arctan2(d[:, 1], d[:, 0])); last = a[0]
         for k in range(1, len(a)):
@@ -148,7 +148,7 @@ def block(arg):
                         i = fid[fr[n]]; g = i + 1 if i >= 0 else -1 - int(round((pa[-1 - i] % (np.pi / 2)) / (np.pi / 2) * 250))
                         if m == R_["brickRun"] and i < 0: m = R_["brickHerr"]
                     if m == R_["bed"]: g = -1 if dark[n] else -2 if low[n] else 0  # shredded bark; pine straw in the strip along a wall, a little lower than the lawn; pine straw
-                    faces.append((m, g, t.astype(np.uint16), 1 if (dn[n] or k[n] == 0) else 0, 1 if bd[n] else 0, (1 if inn[n] else 0) + 2 * (int(slab[n]) if m == R_["stone"] else 0 if fr[n] < 0 or m not in (R_["brickRun"], R_["brickHerr"]) else int(lay[fr[n]]) if lod == 0 else min(int(lay[fr[n]]), 1))))
+                    faces.append((m, g, t.astype(np.uint16), 1 if (dn[n] or k[n] == 0) else 0, 1 if bd[n] else 0, (1 if inn[n] else 0) + 2 * (int(slab[n]) if m == R_["stone"] else 0 if fr[n] < 0 or m not in (R_["brickRun"], R_["brickHerr"], R_["concrete"]) else int(lay[fr[n]]) if lod == 0 else min(int(lay[fr[n]]), 1))))
                 # kerb faces: vertical strips along the street edge inside this tile
                 kk = up & (seg.max(1) > [tx, ty]).all(1) & (seg.min(1) < [tx + size, ty + size]).all(1); ks = []
                 for s, h in zip(seg[kk], hs[kk]):

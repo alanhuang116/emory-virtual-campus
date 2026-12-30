@@ -187,7 +187,7 @@ def striped(b, path, top, *, cuts=((), ()), foot=None, rows=ROWS, mids=MIDS, far
                 with b.at(*o, 0, rot=float(np.degrees(np.arctan2(t[1], t[0])))) as p: stack(p, 0, deep, sill or Z[i], T[i], mids, FINE, uv=k * 3.1, dark=False)
             m = float(np.hypot(*(q1 - q0))); o = q0 + dp
             with b.at(*o, 0, rot=rot, room=40 + k, use="lobby", floor=z0) as p:
-                zz = [z0] + [v for v in (16.2, 18.1, 19.97, 21.9) if z0 + .6 < v < z1 - .6] + [z1]; p.quad((0, .02, z0 - .05), (m, .02, z0 - .05), (m, .02, T[i]), (0, .02, T[i]), DK, lod=FINE); p.panes([.03, m - .03], zz, 0, "glass_window", lod=FINE)
+                zz = [z0] + [v for v in (16.2, 18.1, 19.97, 21.9) if z0 + .6 < v < z1 - .6] + [z1]; zb, o_ = (z0 - .05, 0) if sill else (Z[i], .04); p.quad((-o_, .02, zb), (m + o_, .02, zb), (m + o_, .02, T[i]), (-o_, .02, T[i]), DK, lod=FINE); p.panes([.03, m - .03], zz, 0, "glass_window", lod=FINE)
                 for v in zz[1:-1]: p.quad((0, -.03, v - .03), (m, -.03, v - .03), (m, -.03, v + .03), (0, -.03, v + .03), DK, lod=FINE)
                 p.box(0, m, -.10, .02, z1, z1 + .07, "cast_stone", skip="BLR", tint=150, lod=FINE, bevel=0)
             if sill: c0, c1, c2, c3 = q0 + dirc * .08, q1 + dirc * .08, q1 + dp, q0 + dp; b.quad((*c0, sill), (*c1, sill), (*c1, z0), (*c0, z0), "cast_stone", tint=90, lod=FINE); b.quad((*c0, z0), (*c1, z0), (*c2, z0), (*c3, z0), "cast_stone", tint=60, lod=FINE)
@@ -361,7 +361,7 @@ def upper(b):
     rim = [(27.72, 48.05), (27.1, 47.9), (26.4, 47.5), (25.7, 47.1), (25, 46.8), (23, 46.2), (21, 45.5), (19, 44.9), (17, 44.2), (15, 43.4), (13, 42.4), (11, 41.3), (9.0, 39.8), (7.7, 37.0)]
     side = LineString([(26.62, 44.4), (27.35, 46.2), (27.7, 48.0)]); drape(b, [(12.4, 36.99), (17, 39.95), (26.62, 43.15), (27.35, 46.1), *rim[:10], (12.4, 42.07)], "mulch_pine", up=lambda x, y: max(20.02 if y < 43 else 20.02 + .30 * min(1, max(0, x - 25.2) / 2), 20.52 - .28 * side.distance(Point(x, y)), low(x, y)), dz=.014, crown=(.10, .20), rim=rim, top=lambda x, y, t=bank(b, rim): max(t(x, y), low(x, y)), step=.45, hem=.25, walk=True)
     # its north end falls to the lawn: there the soil keeps to the ground as it is drawn, which the ground module lets down under the floors of this model
-    out_ = [(13, 42.4), (10.8, 41.7), (8.6, 40.2), (7.05, 37.1), (8.15, 34.29)]; edge = LineString(out_); base = lambda x, y: max(20.02 - .7 * max(0, 12 - x), float(b.ground(x, y)) + .03 + min(.10, .16 * edge.distance(Point(x, y))) + .12 * max(0, 1 - np.hypot(x - 10.0, y - 36.1) / .9) + .22 * max(0, 1 - np.hypot(x - 9.15, y - 35.0) / .7))
+    out_ = [(13, 42.4), (10.8, 41.7), (8.6, 40.2), (7.05, 37.1), (8.15, 34.29)]; edge = LineString(out_); base = lambda x, y: max(20.02 - .7 * max(0, 12 - x), float(b.ground(x, y)) + .03 + min(.10, .16 * edge.distance(Point(x, y))) + .12 * max(0, 1 - np.hypot(x - 10.0, y - 36.1) / .9) + .30 * max(0, 1 - np.hypot(x - 9.10, y - 35.05) / .8))
     soil = lambda x, y, low=cut_floors(b, "grace-rollins", .42): (lambda h: max(h, min(low(x, y) + .02, h + .36)))(base(x, y))      # on a steep bank that upright face stands higher than the floor that it was drawn for
     drape(b, [out_[-1], (8.8, 34.7), (10, 35.45), (13.0, 37.38), *out_[:-1]], "mulch_pine", up=soil, top=soil, step=.4, hem=.35, walk=True)
     V = [(27.69, 25.36, Z - .005), (30.92, 25.36, Z - .005), (31.05, 31.0, Z - .02), (27.15, 31.0, Z - .02)]; b.collide_quad(*V)

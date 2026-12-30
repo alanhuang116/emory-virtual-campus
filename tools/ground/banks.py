@@ -8,7 +8,7 @@ import numpy as np, cv2, shapely
 from shapely.geometry import Polygon, Point
 from shapely.ops import unary_union
 from gcommon import *
-import cut, stairs, surface
+import cut, stairs, surface, wishes
 from ribbon import ribbon
 LIMIT, BESIDE, RES = .42, .25, .25
 PAVED = ("concrete", "brick", "stone")
@@ -57,8 +57,7 @@ def roofs(H, near):
     """Raster of 50 cm: a building model hangs low over the ground (passages, bridges; not the eaves of a high roof).  near: coarse raster of 8 m, the cells one asks for."""
     import glob, numba
     M = np.zeros((2880, 2880), np.uint8); fill = numba.njit(under); H = H.astype(np.float64)
-    for f in glob.glob(os.path.join(ROOT, ".cache", "buildings", "*.npz")):
-        if os.path.basename(f).startswith(("_", "ground-")) or ".tmp" in f: continue
+    for _, f in wishes.files():
         try: d = np.load(f, allow_pickle=False); p = d["pos0"].astype(np.float64); t = np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)[d["idx0"].reshape(-1, 3)]
         except Exception: continue
         lo, hi = np.floor(np.c_[t[..., 0].min(1) - X0, Y1 - t[..., 1].max(1)] / 8).astype(int), np.floor(np.c_[t[..., 0].max(1) - X0, Y1 - t[..., 1].min(1)] / 8).astype(int); k = ((hi - lo) > 2).any(1) | near[np.clip(lo[:, 1], 0, 179), np.clip(lo[:, 0], 0, 179)] | near[np.clip(hi[:, 1], 0, 179), np.clip(hi[:, 0], 0, 179)] | near[np.clip(lo[:, 1], 0, 179), np.clip(hi[:, 0], 0, 179)] | near[np.clip(hi[:, 1], 0, 179), np.clip(lo[:, 0], 0, 179)]
@@ -81,7 +80,7 @@ def main():
     # ---- what keeps its paving
     doors = [Point(q["x"], -q["z"]).buffer(1.7) for q in json.load(open(os.path.join(ROOT, "public", "assets", "buildings", "doors.json"), encoding="utf8"))]
     ways = [ribbon(r["line"], np.minimum(np.asarray(r["wid"], float), 3.0) + .1) for r in W if not r["road"] and not r["hidden"] and r["tags"].get("highway") != "steps" and len(r["line"]) > 1]; walk = unary_union([g if g.is_valid else g.buffer(0) for g in ways])
-    beside = steps.buffer(1.3, **mitre).difference(unary_union([q for _, q in pads])); keep = unary_union([walk, road.buffer(1.4), *doors, *[q for _, q in pads]])
+    beside = steps.buffer(1.3, **mitre).difference(unary_union([q for _, q in pads])); keep = unary_union([walk, road.buffer(1.4), *doors, *[q for _, q in pads], *wishes.firm()])
     print("  what stays", round(time.time() - t0, 1), "s", flush=True)
     # ---- steep parts of the rest
     I = lambda g, a=False: fill_poly(parts(g), RES) > 0; pav = I(U) & ~I(steps) & ~I(unary_union([B, F["floors"]])); w = pav.astype(np.float32); blur = lambda x: cv2.GaussianBlur(x, (0, 0), 1.8); mean = np.where(pav, blur(S * w) / np.maximum(blur(w), 1e-3), 0); near = I(beside)

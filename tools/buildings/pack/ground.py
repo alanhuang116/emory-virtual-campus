@@ -170,11 +170,31 @@ class Frame:
             if f in faces: self.quad(q, n, None if uv is None else [(uv[0] + (a - u0 if f in 'ftb' else b_ - v0), uv[1] + (b_ - v0 if f in 'tb' else (h - h1) % 1.1)) for a, b_, h in q], mat, seed, ao=ao)
 
 
-def nearest_paving(p, o, poly, kinds):
-    """The nearest paving in front of a door, which one can reach in a straight line past the building; a point, or None within 22 m."""
+def trunks():
+    """The trees as they stand in the game (tools/vegetation/planted.py): a search tree, their places, half the thickness of each trunk at its foot. Read once per process."""
+    if 'trunks' not in L:
+        f = f'{ROOT}/tools/vegetation'; sys.path[:0] = [] if f in sys.path else [f]; from planted import planted
+        T = planted(); k = T['model'] != 255; P = np.c_[T['x'], -T['z']][k]; L['trunks'] = shapely.STRtree(shapely.points(P)), P, np.clip(T['h'][k] * .014, .08, .5)
+    return L['trunks']
+
+
+def free(way, b):
+    """No trunk stands in a walk along this line, which reaches b metres to either side."""
+    tree, P, r = trunks(); return not any(way.distance(Point(P[i])) < b + r[i] + .1 for i in tree.query(way, 'dwithin', distance=b + .6))
+
+
+def nearest_paving(p, o, poly, kinds, b):
+    """The nearest paving in front of a door, which one can reach in a straight line past the building and past the trees; a point, or None within 22 m. b: half the width of the walk. Trees stand where the lidar saw them and the walks of
+    the ordinary houses are drawn by rule, so the walk gives way; where every line meets a trunk the shortest one stays."""
     s = np.arange(-22, 22.1, .5); X, Y = np.meshgrid(p[0] + s, p[1] + s); k = np.isin(kind(X, Y), kinds); k[:, 1:] &= k[:, :-1]; k[1:] &= k[:-1]; q = np.c_[X[k], Y[k]]; d = q - p; r = np.hypot(*d.T); f = (d @ o > .15 * r) & (r < 22) & (r > .4); q, r = q[f], r[f]
-    for i in np.argsort(r)[:400:8]:
-        if poly is None or not LineString([p + o * .1, q[i]]).buffer(.7).intersects(poly): return q[i]
+    first = None
+    for n, i in enumerate(np.argsort(r)[:6400:8]):
+        if first is None and n >= 50 or first is not None and r[i] > 1.5 * r[first] + 3: break
+        way = LineString([p + o * .1, q[i]])
+        if poly is not None and way.buffer(.7).intersects(poly): continue
+        if free(way, b): return q[i]
+        first = i if first is None else first
+    return None if first is None else q[first]
 
 
 def split(P, T, most):
@@ -235,8 +255,8 @@ def way_down(F, half, w, poly, mat, rail, leaf):
         t.append(np.nan if r is not None and not r.is_empty and r.distance(p) < v - .3 else v)
     t = np.sort(np.array(t)[~np.isnan(t)]); ln = 1.
     if len(t) >= 4: ln = float(t[t <= t[3] + 1.].max()); path = [at(0, end), at(0, end + ln + .1)]; b = half
-    else:                                                                # round a bend to the nearest paving
-        b = half if end == 0 else min(half, .9); bend = at(0, end + .3 + b); q = nearest_paving(bend, F.o, poly, w); far = q is not None and np.hypot(*(q - bend)); path = [at(0, end), bend] + ([q + (q - bend) / far * .6] if far > .3 else [])
+    if len(t) < 4 or ln > 1.5 and not free(LineString(path), b):         # round a bend to the nearest paving
+        b = half if end == 0 else min(half, .9); bend = at(0, end + .3 + b); q = nearest_paving(bend, F.o, poly, w, b); far = q is not None and np.hypot(*(q - bend)); path = [at(0, end), bend] + ([q + (q - bend) / far * .6] if far > .3 else [])
     done = False
     if ln > .03:
         path = LineString(path); G = path.buffer(b, cap_style='flat', join_style='mitre', mitre_limit=2.); pave = paved(G, codes); G = G.difference(pave); G = G if poly is None else G.difference(poly.buffer(-.02))

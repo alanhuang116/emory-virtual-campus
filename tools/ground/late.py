@@ -41,6 +41,27 @@ def ghosts(floors, res=.125):
     return unary_union(out).intersection(floors) if out else Polygon()
 
 
+def unseen(P, road, hand):
+    """Brick that nobody has seen: the layout took reddish shade and brown tree tops for brick, so that walks under trees changed between concrete and brick every few metres.  A piece counts where sunlit pixels of the aerial (brightness from 125 of 255) show it: at least 15 % of its area, on the mean 0.055 redder than plain paving (red.npy; brick known from photographs: 0.10 in the median, concrete: 0.00).  What a modeller, a photograph or a hand has put there (hand) stays, and so does what lies within 1.5 m of brick that is seen.  The rest: [(concrete, or None = lawn where no other paving touches it, piece)]."""
+    red = np.load(os.path.join(WORK, "red.npy")); lit = photo()[:3].astype(np.float32).mean(0); n = red.shape[0]; res = SIZE / n; shapely.prepare(hand); sure, rest = [], []
+    for g in shapely.get_parts(P["brick"]):
+        if g.area < .5: continue
+        x0, y0, x1, y1 = g.bounds; x, y = (v.ravel() for v in np.meshgrid(np.arange(x0 + .1, x1, .3), np.arange(y0 + .1, y1, .3))); k = shapely.contains_xy(g, x, y); i, j = np.clip(((x[k] - X0) / res).astype(int), 0, n - 1), np.clip(((Y1 - y[k]) / res).astype(int), 0, n - 1); r = red[j, i]; s = np.isfinite(r) & (lit[j, i] >= 125)
+        ok = g.intersection(hand).area > .3 * g.area or len(r) and s.mean() >= .15 and (r[s].mean() >= .055 or r[s].mean() >= .045 and g.area > 500); (sure if ok else rest).append(g)
+    tree = shapely.STRtree(sure); hard = unary_union([P["concrete"], P["stone"], P["asphalt"], road]); shapely.prepare(hard)
+    return [("concrete" if g.buffer(.3).intersection(hard).area > .3 else None, g) for g in rest if not len(tree.query(g, predicate="dwithin", distance=1.5))]
+
+
+def gaps(P, solid, rings=None, thin=.35, small=.8):
+    """Specks of lawn that paving, beds and walls enclose together, mostly at the foot of a house: [(what they become, piece)].  A gap goes to the surface that touches it along the longest line, a street only lends its edge."""
+    own = (*PAVED, "bed"); U = unary_union([*[P[m] for m in (*own, "asphalt")], *solid]); [shapely.prepare(P[m]) for m in own]; tr = shapely.STRtree(rings) if rings else None; out = []
+    for p in [Polygon(r) for g in shapely.get_parts(U) for r in g.interiors]:
+        if not (p.area < small or p.buffer(-thin / 2).is_empty) or (tr is not None and len(tr.query(p, predicate="intersects"))): continue
+        l = p.buffer(.05).exterior; q = shapely.get_coordinates(shapely.line_interpolate_point(l, np.linspace(0, 1, int(np.clip(l.length / .1, 12, 400)), endpoint=False), normalized=True)); s = {m: float(shapely.contains_xy(P[m], q[:, 0], q[:, 1]).mean()) for m in own}; m = max(s, key=s.get)
+        if s[m] > .12: out.append((m, p))
+    return out
+
+
 def main():
     f = os.path.join(WORK, "final.pkl"); start = os.environ.get("LATE_FROM"); F = pickle.load(open(os.path.join(WORK, start) if start else f, "rb")); P = F["patch"]; road = F["road"]; B = F["buildings"]; done = []; clean = lambda g: shapely.multipolygons(parts(g, 1e-4)) if not g.is_empty else g
 
@@ -59,9 +80,15 @@ def main():
     for q in json.load(open(os.path.join(ROOT, "tools", "ground", "places.json"), encoding="utf8"))["places"]:  # single places; the edge of the street stays
         g = Polygon(q["poly"]).buffer(0)
         if q.get("open"): B = F["buildings"] = clean(B.difference(g))
-        put(q["mat"], clean(g.difference(B)), q["what"], keep=True)
+        put(q["mat"], clean(g.difference(B)), q["what"], keep=not q.get("street"))
     g = Polygon([(368.3, 114.0), (369.0, 117.3), (373, 118.9), (380, 120.8), (386.5, 122.2), (396.8, 123.0), (397, 119.5), (388.9, 119.2), (380.9, 110.6), (381, 110.1), (370.9, 110.0), (368.3, 111.5)]).difference(unary_union([road, B])).buffer(0); put("concrete", g, "Clifton Tower, paving under the overhang and the skyway")
     dooley.lay(F, lambda m, g, what: put(m, clean(g.difference(B)), what, keep=True))
+    # ---- brick that only the shade of trees and houses has made
+    H = [shapely.make_valid(q[1]) for q in wishes.orders(wishes.terrain())] + [shapely.make_valid(q[1]) for q in edits.PAINT if hasattr(q[1], "area")] + [g for m, g, *_ in [*EDITS, *gate] if m == "brick"] + [Polygon(q["poly"]).buffer(0) for q in json.load(open(os.path.join(ROOT, "tools", "ground", "places.json"), encoding="utf8"))["places"] if q["mat"] == "brick"]
+    U = unseen(P, road, unary_union(H)); print("  brick without evidence:", len(U), "pieces,", round(sum(g.area for _, g in U)), "m2, of them lawn", sum(m is None for m, _ in U), round(sum(g.area for m, g in U if m is None)), "m2")
+    for m in ("concrete", None):
+        q = [g for k, g in U if k == m]
+        if q: put(m, clean(unary_union(q).difference(B)), keep=True)
     # ---- slivers: beds under .6 m2 or narrower than 25 cm, gaps of lawn in the paving narrower than 35 cm, stripes of one paving in another become what lies round them
     n = {}; todo = {m: [] for m in (*PAVED, "asphalt", None)}; [shapely.prepare(P[m]) for m in (*PAVED, "asphalt")]
     def round_(p, k=None):  # what lies round a sliver: the surface under most points of a line 5 cm outside it
@@ -89,6 +116,9 @@ def main():
                 if s > .5 and m != "asphalt": todo[m].append(p.buffer(.01)); count(k)
     for m, q in todo.items():
         if q: put(m, unary_union(q), keep=True)
+    todo = {}
+    for m, p in gaps(P, [road, B, F["floors"], F["open"]], F["rings"]): todo.setdefault(m, []).append(p.buffer(.01, join_style="mitre").difference(B)); count("speck")
+    for m, q in todo.items(): put(m, clean(unary_union(q)), keep=True)
     at = Point(-206.3, -146.0).buffer(1.8); U = unary_union([P[m].intersection(at.buffer(2)) for m in PAVED]); g = U.buffer(.35).buffer(-.35).intersection(at).difference(unary_union([U, P["bed"], B, road])); put("concrete", clean(g).buffer(.005), "Oxford Road Building, wedge of lawn between terrace and walk")
     print("  slivers", n)
     # ---- pits of the finished models as they are now (new stairs may stand in new pits); tips of old outlines

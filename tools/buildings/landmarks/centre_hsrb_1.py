@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from kit import *
 from kit.mesh import box_mesh, prism_mesh
 from _hsrb_parts import *
+import _hsrb_yard as service
 
 S, MN = 4.2672, 3.20                                        # storey; window axes of the east wing
 L1 = 20.80; L2, L3, L4 = (L1 + S * i for i in range(1, 4))
@@ -197,10 +198,11 @@ def east_wing(b):
         f = w[1]; [(look(f, SMALL, NN - 85.42, z, k + 1), ledge(f, 1.68, 3.18, z)) for k, z in enumerate((25.66, 29.97, 34.28))]; ground_row(f, [(NN - 85.42, Window(1.46, 2.1, Fixed(stile=0), div_z=[1.6], **_w))])
         if w.near: patch(f, FOOT, SOFE, JOINT, 41, share=SHARE); patch(w[0], FOOT, SOFE, JOINT, 42, share=SHARE)
     # --- the foot of rose stone down to the ground; the yard with its two rolling doors lies a storey lower
-    base = b.walls([(PX0, NN), (EWN, NN), (EWN, SY1)], FOOT, None, STONE, closed=False, tint=DUSK, shadow=False); f = base[1]
-    for y0_, y1_ in ((80.05, 86.1), (72.85, 78.9)): 
-        f.put(Panel(y1_ - y0_, 4.40, "metal_pewter", .35), NN - (y0_ + y1_) / 2, 14.25)
-        with f.on(NN - y1_, 0, .345, lod=FINE) as p: [p.quad((.02, 0, z), (y1_ - y0_ - .02, 0, z), (y1_ - y0_ - .02, 0, z + .02), (.02, 0, z + .02), "paint_charcoal") for z in np.arange(14.95, 18.6, .53)]
+    YS = 90.60; base = b.walls([(PX0, 89.40), (service.XE, 89.40), (service.XE, YS), (EWN, YS), (EWN, 70.30)], FOOT, 14.0, STONE, closed=False, tint=DUSK, shadow=False); f = base[3]; b.walls([(EWN, 70.30), (EWN, SY1)], FOOT, None, STONE, closed=False, tint=DUSK, shadow=False)
+    for y0_, y1_ in ((80.05, 86.1), (72.85, 78.9)):
+        f.put(Panel(y1_ - y0_, 4.40, "metal_pewter", .35), YS - (y0_ + y1_) / 2, 14.25)
+        with f.on(YS - y1_, 0, .345, lod=FINE) as p: [p.quad((.02, 0, z), (y1_ - y0_ - .02, 0, z), (y1_ - y0_ - .02, 0, z + .02), (.02, 0, z + .02), "paint_charcoal") for z in np.arange(14.95, 18.6, .53)]
+    f.put(Door(1.1, 2.2, leaves=1, leaf=STEEL, mat="metal_taupe", kind="service", depth=.2), YS - 89.25, service.TERR)          # guessed: the way from the terrace into the low room
     b.walls(B, FOOT, None, STONE, closed=False, tint=DUSK, shadow=False)
     [b.walls(q, FOOT, None, STONE, closed=False, tint=DUSK, shadow=False) for q in (E[:8], [(NE_, 82.88), (NE_, NN), (PX1, NN)], [(WX1, WY1), (34.2, WY1)])]
     b.poly([(EWN, YN, FOOT), (NW_, YN, FOOT), (NW_, NN, FOOT), (EWN, NN, FOOT)], "step_concrete")
@@ -376,40 +378,22 @@ def north_end(b):
 GZ = 19.42                                                 # grating over the shaft behind the north end
 
 
-# wall along the drive, centre line and top, from the yard to the road: aerials of June 2024 (in 2018 the drive still ran eight metres further south); the tops are judged from shadows and from the road, +-.3 m
-DRIVE = [(31.25, 80.0, 18.79), (31.05, 81.6, 18.68), (30.35, 83.7, 18.52), (29.0, 85.35, 18.24), (27.1, 86.55, 17.95), (23.5, 88.1, 17.66), (19.0, 90.0, 17.42), (14.3, 92.0, 17.18)]
+DRIVE = service.DRIVE                                       # wall along the drive, centre line and top
 
 
 def yard(b):
-    """The sunken yard before the rolling doors (floor and south wall from the lidar of 2018, 8 cm; west wall and the curve along the drive from the aerials of June 2024; looks from a photograph of 2013)
+    """The sunken court before the rolling doors (floor and south wall from the lidar of 2018, 8 cm; looks from a photograph of 2013), the service side north of it as it is since 2023/24 (_hsrb_yard.py)
     and the shaft behind the north end, which lies under a grating"""
-    fl = lambda x, y: 14.842 - .0279 * (x - 32) + .005 * (y - 72); up = lambda x: 14.87 + .034 * (x - 31.4); x0, x1, y0, ym, y1 = 31.4, EWN + .34, 70.40, 71.60, 86.9; C = "concrete_formed"
-    b.pit([(x0 + .02, y0 + .02), (EWN + .6, y0 + .02), (EWN + .6, y1 - .02), (x0 + .02, y1 - .02)], 14.4)
-    rim = lambda x: max(b.ground(x, y1 + d) for d in (.0, .1, .3)); xk = 39.0                                  # north edge: the drive comes in west of xk, east of it the lawn lies up to a metre higher
-    q = [(x0 + 1.6, ym), (x1, ym), (x1, y1), (xk, y1), (xk, 84.0), (x0 + 1.6, 84.0)]; b.poly([(x, y, fl(x, y)) for x, y in q], "road_concrete"); b.collide_quad(*[(x, y, fl(x, y)) for x, y in ((x0 + 1.6, ym), (x1, ym), (x1, y1), (x0 + 1.6, y1))])
-    X = np.r_[x0 + 1.6, np.arange(33.5, xk + .1, .5)]; up_ = lambda x: max(rim(x) + .015, fl(x, y1))
-    for a, c in zip(X[:-1], X[1:]): e = (a, 84.0, fl(a, 84.0)), (c, 84.0, fl(c, 84.0)), (c, y1 + .03, up_(c)), (a, y1 + .03, up_(a)); b.quad(*e, "road_concrete"); b.collide_quad(*e)
-    X = np.r_[x0 - .4, x0 + .6, X]
-    for a, c in zip(X[:-1], X[1:]): b.quad((a, y1 + .03, up_(a)), (c, y1 + .03, up_(c)), (c, y1 + .5, b.ground(c, y1 + .5) - .04), (a, y1 + .5, b.ground(a, y1 + .5) - .04), "road_concrete", lod=MID)      # it dives under the drive
-    edge = lambda y: fl(x0 - .4, y) + (min(max(max(b.ground(x0 - v, y) for v in (.4, .2, .02)) + .025 - fl(x0 - .4, y), 0), .3) if y > 81.9 else 0)                                            # the floor meets the drive where the wall turns away
-    inner = lambda y: fl(x0 + 1.6, min(y, 84.0)) + max(0, y - 84.0) / (y1 + .03 - 84.0) * (up_(x0 + 1.6) - fl(x0 + 1.6, 84.0)); ye = (ym, 80.0, 82.0, 82.8, 84.0, 85.0, 86.0, y1 + .03); oz = lambda y: max(edge(y), up_(x0 - .4)) if y > y1 else edge(y)
-    for a, c in zip(ye[:-1], ye[1:]): e = (x0 - .4, a, oz(a)), (x0 + 1.6, a, inner(a)), (x0 + 1.6, c, inner(c)), (x0 - .4, c, oz(c)); b.quad(*e, "road_concrete"); b.collide_quad(*e)
-    for a, c in zip(ye[4:-1], ye[5:]): b.quad((x0 - .4, a, oz(a)), (x0 - .4, c, oz(c)), (x0 - .9, c, b.ground(x0 - .9, c) - .04), (x0 - .9, a, b.ground(x0 - .9, a) - .04), "road_concrete", lod=MID)
+    fl = service.court; up = lambda x: 14.87 + .034 * (x - 31.4); x0, y0, ym = 31.4, 70.40, 71.60; C = "concrete_formed"
+    hole = service.pit(b, y0 + .02); service.drive_floor(b, hole); service.strip_bed(b); service.addition(b); service.machine_yard(b)
     r = [(x0, y0 - .02, up(x0)), (EWN + .02, y0 - .02, up(EWN)), (EWN + .02, ym, up(EWN)), (x0, ym, up(x0))]; b.poly(r, "walk_concrete"); b.collide_quad(*r)                       # a walk that climbs along the wall
     e = [(EWN + .02, ym, fl(EWN, ym)), (x0, ym, fl(x0, ym) - .01), (x0, ym, up(x0)), (EWN + .02, ym, up(EWN))]; b.poly(e, C, lod=MID); b.collide_quad(*e)
-    zk = max(rim(x) for x in np.arange(xk, EWN + .4, .25)) + .06; b.box(xk, EWN + .02, y1 - .11, y1 + .16, 14.0, zk, C, skip="D", bevel=0); b.box(xk - .02, EWN + .02, y1 - .13, y1 + .18, zk, zk + .05, "concrete_smooth", bevel=0)   # low wall that holds the lawn
-    b.collide_quad((xk, y1 - .11, 14.0), (EWN, y1 - .11, 14.0), (EWN, y1 - .11, zk + .05), (xk, y1 - .11, zk + .05))
-    e = [(xk + .01, 84.0, fl(xk, 84.0)), (xk + .01, y1, fl(xk, y1)), (xk + .01, y1, up_(xk))]; b.poly(e, C, lod=MID); b.poly(e[::-1], C, lod=MID)
     h = .09                                                                                                  # the faces stand this far before the rim of the pit: the game draws an upright face of its own there
     for ring, top in (([(x0 - .3, y0 - .3), (EWN + .02, y0 - .3), (EWN + .02, y0 + h), (x0 - .3, y0 + h)], 19.27), ([(x0 - .3, y0), (x0 + h, y0), (x0 + h, DRIVE[0][1]), (x0 - .3, DRIVE[0][1])], 18.72)):
         b.walls(ring, top, 14.0, C, shadow=False); b.box(ring[0][0] - .03, ring[1][0] + (.03 if ring[1][0] < 40 else 0), ring[1][1] - .03, ring[2][1] + .03, top, top + .07, "concrete_smooth", bevel=0)
-    for ring, top in (([(31.2, 79.98), (x0 + h, 79.98), (x0 + h, 82.0), (30.95, 82.0)], 18.42), ([(31.3, 70.3), (32.30, 70.3), (32.30, y0 + h), (x0 + h, 71.17), (31.3, 71.17)], 18.74)):       # pier where the curved wall begins; blunt corner in the south-west
-        b.walls(ring, top, 14.0, C, shadow=False); b.poly([(*q, top) for q in ring], "concrete_smooth")
-    f = [(30.92, 82.0), (30.35, 83.7), (30.0, 84.18)]; n = [(.95, .31), (.88, .47), (.77, .64)]; out = lambda i, r: (f[i][0] + n[i][0] * r, f[i][1] + n[i][1] * r)                      # kerb along the foot of the curved wall
-    for i in range(2): (a, c), (d, e) = (out(i, .1), out(i + 1, .1)), (out(i + 1, .4), out(i, .4)); b.quad((*e, 14.5), (*d, 14.5), (*d, 15.27), (*e, 15.27), C, lod=MID); b.quad((*a, 15.27), (*e, 15.27), (*d, 15.27), (*c, 15.27), "concrete_smooth", lod=MID)
-    b.quad((*out(2, .4), 14.5), (*out(2, .1), 14.5), (*out(2, .1), 15.27), (*out(2, .4), 15.27), C, lod=MID)
+    ring, top = [(31.3, 70.3), (32.30, 70.3), (32.30, y0 + h), (x0 + h, 71.17), (31.3, 71.17)], 18.74; b.walls(ring, top, 14.0, C, shadow=False); b.poly([(*q, top) for q in ring], "concrete_smooth")          # blunt corner in the south-west
     with b.at(0, y0 - .15, 0, lod=FINE) as p: picket(p, (x0 - .1, 19.38), (EWN - .05, 19.38), h=1.5, step=.155, mat="paint_black", both=True); [p.box(x - .025, x + .025, -.025, .025, 19.3, 20.9, "paint_black", skip="D", bevel=0) for x in np.linspace(x0 - .1, EWN - .08, 9)]; p.bar([(x0 - .1, 0, 19.46), (EWN - .05, 0, 19.46)], .035, .035, "paint_black", lod=FINE)
-    with b.at(x0 - .15, 0, 0, rot=90, lod=FINE) as p: picket(p, (y0, 18.84), (80.0, 18.84), h=1.5, step=.155, mat="paint_black", both=True); [p.box(x - .025, x + .025, -.025, .025, 18.75, 20.36, "paint_black", skip="D", bevel=0) for x in np.linspace(y0 + .05, 80.0, 6)]; p.bar([(y0, 0, 18.92), (80.0, 0, 18.92)], .035, .035, "paint_black", lod=FINE)
+    with b.at(x0 - .15, 0, 0, rot=90, lod=FINE) as p: picket(p, (y0, 18.84), (DRIVE[0][1], 18.84), h=1.5, step=.155, mat="paint_black", both=True); [p.box(x - .025, x + .025, -.025, .025, 18.75, 20.36, "paint_black", skip="D", bevel=0) for x in np.linspace(y0 + .05, DRIVE[0][1], 6)]; p.bar([(y0, 0, 18.92), (DRIVE[0][1], 0, 18.92)], .035, .035, "paint_black", lod=FINE)
     b.garden_wall([(x, y) for x, y, _ in DRIVE], [z for *_, z in DRIVE], C, thick=.3, base=14.4, coping=.07, coping_mat="concrete_smooth", over=.03)
     for (xa, ya, za), (xc, yc, zc) in zip(DRIVE[:-2], DRIVE[1:-1]):                                           # the fence runs on as long as the drop is a drop
         L = math.hypot(xc - xa, yc - ya); m = max(1, round(L / 2))
@@ -422,7 +406,7 @@ def yard(b):
     a, c, d = 56.3, 70.0, 96.4; q = [(a, PY1), (c, PY1), (c, d), (a, d)]; b.poly([(x, y, GZ) for x, y in q], "metal_pewter", tint=100); b.collide_quad(*[(x, y, GZ) for x, y in q])
     for i in range(1, 9): x = a + (c - a) * i / 9; b.quad((x - .04, PY1, GZ + .012), (x + .04, PY1, GZ + .012), (x + .04, d, GZ + .012), (x - .04, d, GZ + .012), "metal_panel_dark", lod=FINE)
     for y in np.arange(PY1 + .15, d, .16): b.quad((a, y, GZ + .010), (c, y, GZ + .010), (c, y + .05, GZ + .010), (a, y + .05, GZ + .010), "metal_panel_dark", lod=FINE)
-    w = b.walls([(a - .3, PY1), (a, PY1), (a, d), (c, d), (c, PY1), (c + .3, PY1), (c + .3, d + .3), (a - .3, d + .3)], GZ + .12, None, C, shadow=False, below=.6); w[7].put(Panel(6.2, 2.9, "louver", .1), w[7].L / 2, 15.9)
+    w = b.walls([(a - .3, PY1), (a, PY1), (a, d), (c, d), (c, PY1), (c + .3, PY1), (c + .3, d + .3), (a - .3, d + .3)], GZ + .12, None, C, shadow=False, below=.6); w[7].put(Panel(3.8, 2.9, "louver", .1), d + .3 - 92.68, 16.1)
     ribbon(b, [(a - .3, PY1), (a - .3, d + .3), (c + .3, d + .3), (c + .3, PY1)][::-1], (.02, GZ + .125), (-.32, GZ + .125), "concrete_smooth")
 
 
@@ -658,6 +642,7 @@ def fittings(b):
     for y in (72.6, 78.79, 79.83, 86.35):
         with b.at(EWN - .35, y, 14.38) as p: p.pipe([(0, 0, -.3), (0, 0, 1.05)], .08, "cloth_gold", n=(8, 0, 0)); p.collide_box(-.08, .08, -.08, .08, -.2, 1.05)
     plant(b)
+    for x, y, a in TABLES: cafe(b, x, y, court_floor(x, y), a)                                                # they stand in the court of Building II
     with b.at(0, 0, 0, lod=FINE) as p:                                                                        # photograph by the lighting designers: slats of light timber and a bench below the first flight
         p.quad((46.62, SY0 + .13, 20.92), (46.62, SY0 + .13, 22.98), (46.62, 22.88, 22.98), (46.62, 22.88, 20.92), "wood_soffit", tint=200)
         for i in range(34): y = SY0 + .2 + i * .135; p.quad((46.64, y, 20.92), (46.64, y + .05, 20.92), (46.64, y + .05, 22.98), (46.64, y, 22.98), "paint_umber")
@@ -690,12 +675,14 @@ def notes(b):
               "Rooms behind the glass of the café: the red chairs, white tables, round lamps and the red wall are read through the panes in photographs of 2022 and 2023, their places are free.",
               "The west side of the café south of the wide opening is closed since the passage to HSRB II was built (2023); its joints repeat those of the other sides.",
               "Machines and the white dome on the roof: outlines from aerial photographs of June 2024, heights from the lidar of 2018 (the dome is younger, its height is guessed).",
-              "The shield and the name of the university on the middle windows of the Brumley Bridge are left out on purpose."): b.note(s)
+              "The shield and the name of the university on the middle windows of the Brumley Bridge are left out on purpose.",
+              "Walled yard north of the loading court: outlines and heights of the walls and of every machine come from aerial photographs of June 2024 and October 2025 (.3 m; .4 m). What the machines are, their doors, louvres, feet and pipes, the stairs with the gate and the railing, the doors of the small rooms and the colour of the walls are guessed. From the pavement one sees only the wall, which is higher than the machines.",
+              "Curved wall of the loading court: plan from the same aerials (.3 m), its falling top from the lengths of its shadow (.4 m); the picket fence on it repeats the one of 2013."): b.note(s)
 
 
 def build():
     b = Building("hsrb-1", "Health Sciences Research Building I", osm=["way/167773028", "way/167773027"], origin=ORIGIN, angle=ANGLE, datum=0, floors=[14.2, L1, L2, L3, L4]); b.thrift = "far"
-    west_wing(b); east_wing(b); stair_hall(b); link(b); stair_tower(b); lift_tower(b); north_end(b); yard(b); bridge(b); coffee(b); roofs(b); fittings(b); solids(b); notes(b)
+    west_wing(b); east_wing(b); stair_hall(b); link(b); stair_tower(b); lift_tower(b); north_end(b); yard(b); bridge(b); coffee(b); roofs(b); fittings(b); solids(b); notes(b); unseen(b)
     return b
 
 

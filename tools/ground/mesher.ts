@@ -175,7 +175,7 @@ export class Mesher {
         }
         const per = 13.0048, bu = Math.floor(mu / per) * per, bv = f.frame < 0 ? Math.floor(mv / per) * per : 0; const seen = this.gn; seen.clear(); for (let t = f.t0 * 3; t < f.t1 * 3; t++) { const i = T.tri[t]; if (seen.get(i) < 0) { seen.set(i, 1); pu[i] -= bu; pv[i] -= bv; } } if (c) ang = Math.atan2(y, x);
       }
-      const sunk = bed && f.frame === -2, seed = under ? 76 : bed ? (f.frame === -1 ? 255 : 0) : f.mat === 1 ? this.joints(f.frame) : f.mat === STONE ? f.flag >> 3 : (Math.imul(f.frame * 7919 + f.mat * 131, 2654435761) >>> 24) & 255, a8 = under ? 0 : Math.round(((ang / (2 * Math.PI)) % 1 + 1) * 256) & 255, fl = under ? UNDER : (f.frame > 0 ? 1 : 0) | (f.flag & 2) | (f.frame && !bed ? 8 : 0) | (f.mat === 1 && f.frame > 0 ? this.ground.chains[f.frame - 1].v << 4 : f.mat === 2 || f.mat === 3 ? (f.flag >> 3) << 4 : 0); this.own.clear();
+      const sunk = bed && f.frame === -2, seed = under ? 76 : bed ? (f.frame === -1 ? 255 : 0) : f.mat === 1 ? f.flag >> 3 && f.frame <= 0 ? 8 : this.joints(f.frame) : f.mat === STONE ? f.flag >> 3 : (Math.imul(f.frame * 7919 + f.mat * 131, 2654435761) >>> 24) & 255, a8 = under ? 0 : Math.round(((ang / (2 * Math.PI)) % 1 + 1) * 256) & 255, fl = under ? UNDER : (f.frame > 0 ? 1 : 0) | (f.flag & 2) | (f.frame && !bed ? 8 : 0) | (f.mat === 1 && f.frame > 0 ? this.ground.chains[f.frame - 1].v << 4 : f.mat === 2 || f.mat === 3 ? (f.flag >> 3) << 4 : 0); this.own.clear();
       for (let t = f.t0; t < f.t1; t++) {
         load(t); cut((_c, p) => {
           const ids: number[] = [];

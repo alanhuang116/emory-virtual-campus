@@ -45,5 +45,10 @@
  "ivy": 0.7,
  "sugar_maple_xl": 11.932,
  "maple_young": 1.261,
- "beech_young": 1.418
+ "beech_young": 1.418,
+ "maple_young_l": 1.948,
+ "willow_young": 1.652,
+ "gum_young": 1.491,
+ "tulip_young": 1.649,
+ "pine_young": 1.352
 }

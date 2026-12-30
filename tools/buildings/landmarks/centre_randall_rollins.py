@@ -8,7 +8,7 @@ import sys, os
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from shapely.geometry import Point
+from shapely.geometry import LineString, Point
 from _rsph_parts import *
 from _randall_parts import A0, A1, Airy, BAYS, C, HALF, PR, R, hp, inside, shade
 
@@ -528,37 +528,121 @@ def forecourt(b):
     x1, y0, y1, zt = 60.9, 9.45, 14.2, 15.89; V = [(56.4, y0, Z), (x1, y0, Z), (x1, y1, Z), (56.4, y1, Z)]; b.quad(*V, BR_, tint=235, lod=MID); b.collide_quad(*V); b.quad((57.6, y0, Z + .006), (58.1, y0, Z + .006), (58.1, y1, Z + .006), (57.6, y1, Z + .006), W, tint=170, lod=FINE); V = [(57.0, 8.2, Z), (58.7, 8.2, Z), (58.7, y0, Z), (57.0, y0, Z)]; b.quad(*V, K, tint=140, lod=MID); b.quad((57.0, 8.2, Z - .5), (58.7, 8.2, Z - .5), (58.7, 8.2, Z), (57.0, 8.2, Z), K, lod=MID); b.quad((58.7, 8.2, Z - .5), (58.7, y0, Z - .5), (58.7, y0, Z), (58.7, 8.2, Z), K, lod=MID)
     h = (zt - Z) / 2; xe = x1 + 1.0
     for x, z, w in ((x1, Z, .36), (x1 + .36, Z + h, .64)): b.quad((x, y1, z), (x, y0, z), (x, y0, z + h), (x, y1, z + h), K, tint=100, lod=MID); b.quad((x, y0, z + h), (x + w, y0, z + h), (x + w, y1, z + h), (x, y1, z + h), K, tint=165, lod=MID)
-    drape(b, [(xe, y0), (62.5, y0), (62.5, y0 - .8), (65.0, y0 - 1.0), (65.0, y1 + 1.0), (62.5, y1 + .8), (62.5, y1), (xe, y1)], BR_, up=lambda x, y: 15.888 - .015 * max(0, x - 64), dz=.012, step=.7, hem=.8, walk=True, tint=255); drape(b, [(64.92, 8.0), (65.30, 8.0), (65.30, 17.2), (64.92, 17.2)], K, dz=.022, step=1.2, hem=.12, tint=200); V = [(x1 - .1, y0, Z), (x1 + .4, y0, zt), (x1 + .4, y1, zt), (x1 - .1, y1, Z)]; b.collide_quad(*V); V = [(x1 + .4, y0, zt), (xe, y0, zt), (xe, y1, zt), (x1 + .4, y1, zt)]; b.collide_quad(*V)
+    drape(b, [(xe, y0), (62.55, y0), (62.55, y1), (xe, y1)], BR_, up=lambda x, y: 15.888, dz=.012, step=.7, hem=.5, walk=True, tint=255); drape(b, [(64.92, 8.0), (65.30, 8.0), (65.30, 17.2), (64.92, 17.2)], K, dz=.022, step=1.2, hem=.12, tint=200); V = [(x1 - .1, y0, Z), (x1 + .4, y0, zt), (x1 + .4, y1, zt), (x1 - .1, y1, Z)]; b.collide_quad(*V); V = [(x1 + .4, y0, zt), (xe, y0, zt), (xe, y1, zt), (x1 + .4, y1, zt)]; b.collide_quad(*V)
     for x0, a, c, z in ((57.05, y1, y1 + .55, 16.40), (60.7, y0 - .55, y0, 16.42)): b.box(x0, 62.5, a, c, GND + .4, z - .10, "granite_ashlar", skip="D", lod=ALL, collide=True); b.box(x0, 62.55, a - .05, c + .05, z - .10, z, K, tint=170, skip="L", lod=MID)
     for y in (y0 + .22, (y0 + y1) / 2, y1 - .22): b.handrail([(x1 + .75, y, zt), (x1 - .05, y, Z)], h=.9, r=.03, mat="paint_grey", post=.4, end=.0, n=(8, 5, 5), flange=False)
     # soil between the pad, the landing and the low cheek, which stand a hand's breadth over the ground here
-    drape(b, [(56.6, 8.21), (56.6, 7.0), (62.9, 7.6), (62.6, 8.88), (60.72, 8.88), (60.72, 9.44), (58.71, 9.44), (58.71, 8.21)], "mulch_pine", up=lambda x, y: 15.615 - .20 * max(0, 8.6 - y), dz=.02, step=.5, hem=.2)
+    drape(b, [(56.6, 8.21), (56.6, 7.0), (62.9, 7.6), (62.6, 8.88), (60.72, 8.88), (60.72, 9.44), (58.71, 9.44), (58.71, 8.21)], "mulch_bark", up=lambda x, y: 15.615 - .20 * max(0, 8.6 - y), dz=.02, step=.5, hem=.2)
     # east corner: the drawn ground still shows the drive of the house that stood here before; in truth a planted slope behind the cheek (photograph rsph/048); its plants belong to the game (tools/vegetation/low_plants.json)
-    drape(b, [(51.82, 15.52), (57.02, 15.52), (57.02, 14.78), (62.45, 14.78), (62.3, 20.5), (62.1, 26.6), (57.4, 26.7), (52.2, 25.7), (41.3, 26.0), (41.3, 24.42), (51.82, 24.42)], "mulch_pine", dz=.045, step=.7, hem=.25, walk=True)
+    drape(b, [(51.82, 15.52), (57.02, 15.52), (57.02, 14.78), (62.45, 14.78), (62.3, 20.5), (62.1, 26.6), (57.4, 26.7), (52.2, 25.7), (41.3, 26.0), (41.3, 24.42), (51.82, 24.42)], "mulch_bark", dz=.045, step=.7, hem=.25, walk=True)
     c = lambda q: np.round(b.campus(q), 2).tolist(); b.paving.append([c(q) for q in ((57.0, y0), (xe, y0), (xe, y1), (57.0, y1))]); b.paving.append([c(T(*q)) for q in ((.79, .6), (.79, -.5), (4.81, -.5), (4.81, .6))])
 
 
+# ---- the three raised beds between the house and the plaza walk.  Outer edge of their walls in campus metres, the bed on the left hand: crossed lines of sight of the photographs rsph/047, 084 and 085 (they miss each other by
+# some centimetres), rsph/076 laid onto the ground, the aerial of October 2025.  Tops 15.87, along the walk about .45 m over the ground.
+TB, TS = 15.87, 15.98                                                      # top of the block walls, of the wide seats
+
+
+def curve(q, step=.45):
+    """A smooth line through some points (Catmull-Rom)."""
+    q = np.array(q, float); q = np.vstack([2 * q[0] - q[1], q, 2 * q[-1] - q[-2]]); out = []
+    for i in range(1, len(q) - 2):
+        a, c, d, e = q[i - 1:i + 3]; n = max(1, int(np.ceil(np.hypot(*(d - c)) / step))); t = (np.arange(n) / n)[:, None]; out += (.5 * (2 * c + (d - a) * t + (2 * a - 5 * c + 4 * d - e) * t ** 2 + (3 * c - a - 3 * d + e) * t ** 3)).tolist()
+    return [tuple(p) for p in out] + [tuple(q[-2])]
+
+
+BED_A = [(101.0, 683.2), (96.3, 680.05), (93.65, 678.28), (93.15, 677.85), *curve([(92.98, 677.35), (94.5, 674.75), (96.15, 672.35), (97.7, 670.6)]), (98.0, 670.33), (98.4, 670.3), (101.6, 672.5), (106.75, 676.45)]
+BED_B = [(105.75, 672.55), (100.75, 668.08), (100.42, 667.65), (100.45, 667.2), *curve([(100.7, 666.85), (102.5, 665.2), (105.0, 663.75), (107.2, 662.85), (109.5, 662.2), (111.7, 661.85), (113.5, 661.76)]), (113.95, 662.2)]
+BED_C = [(89.75, 704.3), (88.7, 703.4), *curve([(85.9, 704.3), (82.6, 705.1), (79.9, 703.3)]), (76.75, 701.05), (76.62, 700.75), *curve([(76.75, 700.35), (80.2, 695.2), (83.0, 691.65), (85.05, 689.0)]), (85.45, 688.72), (85.95, 688.8), (88.1, 690.25), (88.5, 690.2), (90.2, 687.95)]
+JOG = [(109.72, 665.98), (111.12, 667.13)]                                 # bed B: between the two wide seats
+KERB = [(93.45, 682.95), (93.95, 684.85), (96.0, 687.05), (98.0, 688.35)]  # bed C towards the brick before the portal: a low edge
+SEATS = [((106.0, 672.35), (110.9, 667.4)), ((109.45, 666.25), (114.45, 661.9)), ((90.55, 687.3), (93.1, 682.9))]   # middle lines of the wide seats, .75 m
+
+
+def block_wall(b, way, top=TB, *, w=.36, foot=14.9, vents=(), course=.2):
+    """A low wall of smooth light grey blocks, two courses with pale joints (rsph/085: units of .61 by .20 m, one over the other); way: its outer edge in local metres, the walk on the right. vents: metres along it."""
+    M, TM = "cast_stone", 96; q = np.array(way, float); b.sweep([tuple(v) for v in q], Profile(0, foot).to(0, top).to(-w, top).to(-w, top - .4), M, tint=TM, lod=MID, tol=(0, .03)); L = length(q); J = dict(tint=205, lod=FINE)
+    for s in np.arange(.61, L - .15, .61):
+        p, a = station(q, s); t = np.array([np.cos(np.radians(a)), np.sin(np.radians(a))]); n = np.array([t[1], -t[0]]); f = lambda u, o, z: (*(p + t * u + n * o), z)
+        b.quad(f(-.004, .0015, foot + .2), f(.004, .0015, foot + .2), f(.004, .0015, top), f(-.004, .0015, top), M, **J); b.quad(f(-.004, 0, top + .0015), f(.004, 0, top + .0015), f(.004, -w, top + .0015), f(-.004, -w, top + .0015), M, **J)
+    o = shift(q, -.0015)
+    for i in range(len(o) - 1):
+        for k in (1, 2): z = top - course * k; b.quad((*o[i], z - .004), (*o[i + 1], z - .004), (*o[i + 1], z + .004), (*o[i], z + .004), M, **J)
+    for s in vents:
+        p, a = station(q, s); t = np.array([np.cos(np.radians(a)), np.sin(np.radians(a))]); n = np.array([t[1], -t[0]]); f = lambda u, z: (*(p + t * u + n * .004), z); b.quad(f(-.15, top - .375), f(.15, top - .375), f(.15, top - .215), f(-.15, top - .215), "louver", tint=70, lod=FINE)
+    c = np.array(LineString(q).simplify(.07).coords); i_ = shift(c, w)
+    for i in range(len(c) - 1): b.collide_quad((*c[i], foot), (*c[i + 1], foot), (*c[i + 1], top), (*c[i], top)); b.collide_quad((*c[i], top), (*c[i + 1], top), (*i_[i + 1], top), (*i_[i], top)); b.collide_quad((*i_[i + 1], foot), (*i_[i], foot), (*i_[i], top), (*i_[i + 1], top))
+
+
+def wide_seat(b, a, c, top=TS, *, w=.75, foot=14.9):
+    """A wide seat: a smooth light slab on split stone (rsph/047 and 085: the rough end beside the walk; the aerial: its broad light top)."""
+    a, c = np.array(a, float), np.array(c, float); t = unit(c - a); n = np.array([-t[1], t[0]]); r = lambda d, e: [tuple(a - t * e - n * d), tuple(c + t * e - n * d), tuple(c + t * e + n * d), tuple(a - t * e + n * d)]
+    R = r(w / 2 - .04, -.04); b.sweep([*R], Profile(0, foot).to(0, top - .10), "granite_ashlar", closed=True, lod=MID, tint=150); R = r(w / 2, 0); b.sweep([*R], Profile(-.05, top - .10).to(0, top - .10).to(0, top).to(-.05, top), "concrete_smooth", closed=True, tint=175, lod=MID); lid(b, R, top, "concrete_smooth", lod=MID, tint=175)
+    L = float(np.hypot(*(c - a)))
+    for s in np.arange(1.52, L - .5, 1.52): p = a + t * s; f = lambda u, o: (*(p + t * u + n * o), top + .0015); b.quad(f(-.004, -w / 2), f(.004, -w / 2), f(.004, w / 2), f(-.004, w / 2), "paint_grey", tint=90, lod=FINE)
+    for i in range(4): p, q = R[i], R[(i + 1) % 4]; b.collide_quad((*p, foot), (*q, foot), (*q, top), (*p, top))
+    b.collide_quad(*[(*p, top) for p in R])
+
+
+def offset(q, e):
+    """Corners of a convex outline (seen from above against the clock) moved outwards by e metres."""
+    q = np.array(q, float); d = np.roll(q, -1, 0) - q; m = np.c_[d[:, 1], -d[:, 0]] / np.hypot(*d.T)[:, None]; c = (m * q).sum(1) + e; return np.array([np.linalg.solve(np.array([m[k - 1], m[k]]), [c[k - 1], c[k]]) for k in range(len(q))])
+
+
+def wedge(b, mid, zh, *, az=62.0, foot=15.95, glass=GL):
+    """A skylight of blue-grey granite over the rooms under the plaza: a body with leaning sides; on it, set back by a hand's breadth, an upright rim that holds one pane of glass. It is highest towards the plaza walk, falls by 15 degrees
+    towards the hall and grows wider on the way. Corners by crossed lines of sight of rsph/047 and 084 (they miss by 1 to 5 cm), the outline of the glass from rsph/076. mid: middle of the high edge of the rim, campus metres; zh: its top."""
+    a = np.array(b.local(mid), float); r = np.radians(az); t = unit(np.array(b.local((mid[0] + np.sin(r), mid[1] + np.cos(r)))) - a); n = np.array([-t[1], t[0]]); P = lambda v: (*(a + t * v[0] + n * v[1]), v[2])
+    L, wh = 1.55, .60; wl = wh + L * np.tan(np.radians(16)); fall = np.tan(np.radians(15)); on = lambda q, dz: np.c_[q, zh - q[:, 0] * fall + dz]; rim = np.array([(0, wh), (0, -wh), (L, -wl), (L, wl)])
+    body, base, top, inn, pane = on(offset(rim, .13), -.17), on(rim, -.17), on(rim, 0), on(offset(rim, -.06), 0), on(offset(rim, -.06), -.035); N = []
+    for k in range(4): u = body[(k + 1) % 4] - body[k]; m = np.array([u[1], -u[0]]) / np.hypot(*u[:2]); N.append(np.cross(u, [*(m * (.30 if k % 2 == 0 else .55)), -1]))
+    foot_ = np.array([np.linalg.solve(np.array([N[k - 1], N[k], [0, 0, 1]]), [N[k - 1] @ body[k], N[k] @ body[k], foot]) for k in range(4)])
+    for k in range(4):
+        q = (k + 1) % 4; f = lambda x, y, tint, lod: b.quad(P(x[k]), P(x[q]), P(y[q]), P(y[k]), GRAN, tint=tint, lod=lod)
+        f(foot_, body, 62, MID); f(body, base, 100, MID); f(base, top, 62, MID); f(top, inn, 100, MID); b.quad(P(pane[q]), P(pane[k]), P(inn[k]), P(inn[q]), GRAN, tint=50, lod=FINE); b.collide_quad(P(foot_[k]), P(foot_[q]), P(top[q]), P(top[k]))
+    b.quad(*[P(v) for v in pane], glass, lod=MID); b.collide_quad(*[P(v) for v in top]); b.paving.append([np.round(b.campus(tuple(a + t * u + n * o)), 2).tolist() for u, o in offset(foot_[:, :2], -.06)])
+
+
+def speaker(b, p, z):
+    """A garden loudspeaker, a green cap on short legs (rsph/047, 085)."""
+    with b.at(*b.local(p), z) as q: q.revolve(Profile(.165, -.25).to(.165, .06).to(.135, .07).to(.135, .15), "paint_green", n=(10, 6, 0), lod=MID, tint=20); q.revolve(Profile(.185, .13).to(.178, .30).to(.155, .385).to(.10, .405).to(0, .41), "paint_green", n=(14, 7, 0), lod=MID, tint=70)
+
+
+WEDGES = [((99.81, 678.33), 16.71), ((105.54, 667.25), 16.71), ((93.73, 688.99), 16.70)]
+SPEAKERS = [((102.52, 674.74), 16.12), ((102.42, 672.73), 16.10), ((111.07, 663.33), 16.0)]
+
+
+def raised_beds(b):
+    """Walls round the beds before the hall and the link, wide seats, skylights; the soil inside belongs to the ground (.cache/work/centre/randall-rollins_terrain.json), the plants to the game (tools/vegetation/low_plants.json)."""
+    at = lambda q: [tuple(b.local(p)) for p in q]
+    block_wall(b, at(BED_A), vents=(13.2, 18.6)); block_wall(b, at(BED_B), vents=(9.0, 14.5, 20.0)); block_wall(b, at(BED_C), vents=(20.5, 26.0)); block_wall(b, at(JOG)); block_wall(b, at(KERB), 15.83, w=.15)
+    for a, c in SEATS: wide_seat(b, b.local(a), b.local(c))
+    for q in WEDGES: wedge(b, *q)
+    for q in SPEAKERS: speaker(b, *q)
+
+
 def seat_walls(b):
-    """The two precast seat walls along the south walk: a rounded cap on a base that stands back, small louvred boxes in it. Photographs rsph2/008 and 009 (older than this house) show their shape, the
-    aerial of 2025 still shows their light tops: they stand where that shows them, good to .7 m. Where they end in the south no photograph tells: they stop where the light lines of the aerial stop."""
-    M, TM = "cast_stone", 15; full = [(-.15, -.6), (-.15, .29), (-.21, .30), (-.225, .345), (-.225, .42), (-.19, .475), (-.12, .50), (.12, .50), (.19, .475), (.225, .42), (.225, .345), (.21, .30), (.15, .29), (.15, -.6)]
-    slim = [(-.225, -.6), (-.225, .46), (-.13, .50), (.13, .50), (.225, .46), (.225, -.6)]
-    for line in ([(91.2, 680.5), (87.9, 685.0), (84.6, 689.4), (80.5, 695.1), (76.5, 700.9)], [(71.6, 699.4), (75.3, 693.9), (79.2, 688.3)]):
-        q = [tuple(b.local(p)) for p in line]; n = int(round(length(q) / 1.83)); P = np.array(resample(q, n)); D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1)[:, None]; N = np.c_[-D[:, 1], D[:, 0]]     # N to the left of the way
-        g = np.array([float(np.mean([level(b, *(p + m * s)) for s in (-.3, .3)])) for p, m in zip(P, N)]); g = np.convolve(np.r_[g[0], g, g[-1]], (.25, .5, .25), "valid"); g[0], g[-1] = g[1] * 2 - g[2], g[-2] * 2 - g[-3]
+    """The precast seat wall on the west side of the south walk: a rounded cap on a base that stands back, small louvred boxes in it. Photographs rsph2/008 and 009 (older than this house) and rsph/084 (2022) show its
+    shape and that it runs straight on along the whole plaza walk; the aerial of 2025 shows its light top where no tree hangs over it. It stands where these show it, good to .7 m."""
+    M, TM = "cast_stone", 15; half = [(.26, .22), (.29, .22), (.345, .238), (.38, .282), (.39, .335), (.382, .385), (.355, .428), (.295, .467), (.22, .49), (.13, .50)]; mirror = lambda q: [(-o, h) for o, h in q] + q[::-1]
+    full, slim = mirror(half), mirror([(.28, .22), (.39, .30), (.39, .42), (.25, .50)])                 # the cap, .78 m wide; its base stands back by .12 m (section of the walls of the south walk, centre_south_walk.py)
+    for line in ([(71.6, 699.4), (75.3, 693.9), (79.2, 688.3), (83.1, 682.6), (86.9, 677.05), (90.4, 671.7), (92.2, 669.0)], [(92.85, 668.05), (95.2, 664.6), (97.36, 661.33)]):
+        q = [tuple(b.local(p)) for p in line]; n = 2 * int(round(length(q) / 3.01)); P = np.array(resample(q, n)); D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1)[:, None]; N = np.c_[-D[:, 1], D[:, 0]]     # N to the left of the way
+        g = np.array([float(np.mean([level(b, *(p + m * s)) for s in (.7, 1.0)])) for p, m in zip(P, N)]); g = np.convolve(np.r_[g[0], g, g[-1]], (.25, .5, .25), "valid"); g[0], g[-1] = g[1] * 2 - g[2], g[-2] * 2 - g[-3]
         for sec, k, lod in ((full, range(len(P)), FINE), (slim, range(0, len(P), 2) if len(P) % 2 else [*range(0, len(P) - 1, 2), len(P) - 1], (1,))):
-            V = np.array([[(*(P[i] + N[i] * -o), g[i] + h) for o, h in sec] for i in k]); b.grid(V, M, sharp_v=[1, 2, len(sec) - 3, len(sec) - 2] if lod == FINE else [1, len(sec) - 2], flip=True, tint=TM, lod=lod)
-            for i, e in ((k[0], 1), (k[-1], -1)): r = [(*(P[i] + N[i] * -o), g[i] + h) for o, h in sec]; b.poly(r[::-1] if e > 0 else r, M, tint=TM, lod=lod)
-        for i in range(1, len(P) - 1):                                                                 # joints between the units
-            for (o0, h0), (o1, h1) in zip(full[3:10], full[4:11]):
+            V = np.array([[(*(P[i] + N[i] * -o), g[i] + h) for o, h in sec] for i in k]); b.grid(V, M, sharp_v=[1, len(sec) - 2] if lod == FINE else None, flip=True, tint=TM, lod=lod)
+            for i, e in ((k[0], 1), (k[-1], -1)):
+                for w, X, t in ((sec, M, TM), ([(-.27, -.6), (-.27, .222), (.27, .222), (.27, -.6)], "cast_stone_tan", 118)): r = [(*(P[i] + N[i] * -o), g[i] + h) for o, h in w]; b.poly(r[::-1] if e > 0 else r, X, tint=t, lod=lod)
+            for w in ([(-.27, -.6), (-.27, .222)], [(.27, .222), (.27, -.6)]): b.grid(np.array([[(*(P[i] + N[i] * -o), g[i] + h) for o, h in w] for i in k]), "cast_stone_tan", flip=True, tint=118, lod=lod)
+        for i in range(2, len(P) - 1, 2):                                                              # joints between the units, ten feet long
+            for (o0, h0), (o1, h1) in zip(full[1:-2], full[2:-1]):
                 a, c = np.array((o0, h0)), np.array((o1, h1)); m = np.array((-(c - a)[1], (c - a)[0])); m = m / np.hypot(*m) * .0015; f = lambda v, s: (*(P[i] + N[i] * -(v + m)[0] + D[i] * s), g[i] + (v + m)[1]); b.quad(f(a, .006), f(a, -.006), f(c, -.006), f(c, .006), "paint_grey", tint=40, lod=FINE)
-        for i in range(1, len(P) - 1, 3):                                                               # louvred boxes towards the walk, one in the middle of every third unit
-            for s in (-1, 1):
-                m = (P[i] + P[i + 1]) / 2 + N[i] * s * .152; z = (g[i] + g[i + 1]) / 2; a, c = m - D[i] * .13, m + D[i] * .13; r = [(*a, z + .05), (*c, z + .05), (*c, z + .24), (*a, z + .24)]; b.quad(*(r if s < 0 else r[::-1]), "metal_panel_dark", tint=60, lod=FINE)
+        for i in range(2, len(P) - 1, 2):                                                               # louvred boxes low on the base towards the walk, one beside every joint
+            m = P[i] + D[i] * .22 + N[i] * .272; z = g[i]; a, c = m - D[i] * .13, m + D[i] * .13; r = [(*a, z + .03), (*c, z + .03), (*c, z + .19), (*a, z + .19)]; b.quad(*r[::-1], "metal_panel_dark", tint=60, lod=FINE)
         K = [*range(0, len(P) - 1, 3), len(P) - 1]
         for i, j in zip(K, K[1:]):
-            c = lambda t, s, h: (*(P[t] + N[t] * s * .225), g[t] + h); b.collide_quad(c(i, -1, -.4), c(j, -1, -.4), c(j, -1, .5), c(i, -1, .5)); b.collide_quad(c(j, 1, -.4), c(i, 1, -.4), c(i, 1, .5), c(j, 1, .5)); b.collide_quad(c(i, -1, .5), c(j, -1, .5), c(j, 1, .5), c(i, 1, .5))
-        for i, s in ((0, 1), (len(P) - 1, -1)): c = lambda e, h: (*(P[i] + N[i] * e * .225), g[i] + h); r = [c(1, -.4), c(-1, -.4), c(-1, .5), c(1, .5)]; b.collide_quad(*(r if s > 0 else r[::-1]))
+            c = lambda t, s, h: (*(P[t] + N[t] * s * .39), g[t] + h); b.collide_quad(c(i, -1, -.4), c(j, -1, -.4), c(j, -1, .5), c(i, -1, .5)); b.collide_quad(c(j, 1, -.4), c(i, 1, -.4), c(i, 1, .5), c(j, 1, .5)); b.collide_quad(c(i, -1, .5), c(j, -1, .5), c(j, 1, .5), c(i, 1, .5))
+        for i, s in ((0, 1), (len(P) - 1, -1)): c = lambda e, h: (*(P[i] + N[i] * e * .39), g[i] + h); r = [c(1, -.4), c(-1, -.4), c(-1, .5), c(1, .5)]; b.collide_quad(*(r if s > 0 else r[::-1]))
 
 
 def far(b):
@@ -610,12 +694,13 @@ def far(b):
 
 def build():
     b = Airy("randall-rollins", "R. Randall Rollins Building", osm=["way/1118927410"], origin=(96.800, 714.2335), angle=-46.85, floors=F); b.thrift = "far"; b.dim = {GL: .55}
-    w, o = body(b); attic(b); roof(b); hall(b); portal(b); inside(b); link(b); street(b, w, o); corner(b, w, o); trellis(b); terrace(b); forecourt(b); seat_walls(b); north(b); far(b)
+    w, o = body(b); attic(b); roof(b); hall(b); portal(b); inside(b); link(b); street(b, w, o); corner(b, w, o); trellis(b); terrace(b); forecourt(b); seat_walls(b); raised_beds(b); north(b); far(b)
     b.foot_ok(4, "the openings of the hall go down to its floor, because four of them hold doors; a granite plinth .45 m high stands in all the others (photographs rsph/047, 048, 085). Inside, the glass of the stairs and of the gallery stands on steps", 33, -8, 28.5)
     b.foot_ok(7, "panels inside the hall, behind its glass: they stand on the floor of the hall, which lies higher than the ground of the campus under the house", 45.2, -5.4, 4)
     b.foot_ok(7, "end of the parapet between the two terraces: it stands on the roof of the link", -5.8, 29.4, 1.5)
     b.foot_ok(11, "level plaza right up to the glass of the hall (photographs rsph/047, 085)", 33, -14, 20)
-    b.note("The two precast seat walls along the south walk stand where the aerial of 2025 shows their light tops, good to .7 m; their shape comes from two photographs older than this house; how far they really go to the south is not known.")
+    b.note("The precast seat wall on the west side of the plaza walk stands where the aerial of 2025 and photograph rsph/084 show it, good to .7 m; its shape comes from two photographs older than this house.")
+    b.note("The raised beds before the hall and the link: walls, wide seats and tops from photographs rsph/047, 076, 084 and 085; guessed: the wall of the bed before the link towards the small paved court, its low edge before the portal.")
     b.note("Guessed: the slope at the east corner, the wall above the second storey on the south-east side near the link, the machines inside the roof screen, the rooms behind the glass except the hall.")
     return b
 

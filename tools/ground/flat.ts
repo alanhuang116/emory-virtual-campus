@@ -6,7 +6,7 @@ interface Head { sections: Record<string, { at: number; n: number; w: number }>;
 /** Maps sampled at the vertices, 0-255 on a coarse grid: litter (leaf fall and woodland floor), wear, sports turf, direction of its mowing bands (half turns); then the depth of hollows that hold rain, 0.25 mm units, on the height grid. */
 export interface Soil { data: Uint8Array; cols: number; rows: number; res: number }
 
-/** One face: triangles from `t0` to `t1` (triangle numbers) of one material. flag: 1 lifted by the kerb, 2 fades into soft ground, 4 under a building, 8 x kind of stone flags or of the pattern of bricks. frame: on beds 0 pine straw, -1 bark, -2 pine straw in the sunk strip along a wall. */
+/** One face: triangles from `t0` to `t1` (triangle numbers) of one material. flag: 1 lifted by the kerb, 2 fades into soft ground, 4 under a building, 8 x kind of stone flags or of the pattern of bricks, on concrete 8 = square pavers. frame: on beds 0 pine straw, -1 bark, -2 pine straw in the sunk strip along a wall. */
 export interface Face { mat: number; flag: number; frame: number; t0: number; t1: number }
 /** x, y in metres from the tile's south-west corner; e = metres to the nearest soft edge (2.55 = far); up = kerb upstand in metres. */
 export interface FlatTile { nv: number; x: Float64Array; y: Float64Array; e: Float32Array; up: Float32Array; tri: Uint16Array; faces: Face[]; kerbs: Float64Array }

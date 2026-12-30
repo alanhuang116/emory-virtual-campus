@@ -56,4 +56,9 @@ export const LATER = [
   // trees planted a few years ago: a thin stem, few boughs, and one sees through the crown (photographs of the research buildings, 2023 and 2024); a large tree made small is a dense ball
   { id: 'maple_young', seed: 12, ...maple, profile: 'column', H: 5.6, R: 1.35, base: 0.3, K: 31, dbh: 0.1, card: 0.75, tip: 0.005, holes: 0.46, clump: 0.7, leader: 0.94, step: 0.18, limbs: { n: 14, from: 0.0, to: 0.86, el: [40, 66], bend: 0.35, rise: 1.4 } },
   { id: 'beech_young', seed: 31, ...beech, profile: 'column', H: 6.2, R: 1.45, base: 0.32, K: 38, dbh: 0.1, card: 0.8, tip: 0.005, holes: 0.42, clump: 0.7, leader: 0.94, step: 0.18, limbs: { n: 16, from: 0.0, to: 0.88, el: [30, 60], bend: 0.35, rise: 1.2 } },
+  { id: 'maple_young_l', seed: 5, ...maple, H: 7.6, R: 2.0, base: 0.32, K: 60, dbh: 0.13, card: 0.95, tip: 0.006, holes: 0.47, clump: 0.6, leader: 0.9, step: 0.2, limbs: { n: 15, from: 0.0, to: 0.82, el: [38, 64], bend: 0.35, rise: 1.5 } },
+  { id: 'willow_young', seed: 5, ...willow, profile: 'oval', H: 6.4, R: 1.7, base: 0.28, K: 50, dbh: 0.11, card: 0.85, tip: 0.005, clump: 0.65, leader: 0.94, step: 0.18, limbs: { n: 18, from: 0.0, to: 0.9, el: [22, 58], bend: 0.3, rise: 1 } },
+  { id: 'gum_young', seed: 23, ...gum, H: 7, R: 1.5, base: 0.22, K: 48, dbh: 0.11, card: 0.85, tip: 0.005, clump: 0.65, step: 0.2, limbs: { n: 20, from: 0.0, to: 0.92, el: [15, 56], bend: 0.35, rise: 0.9 } },
+  { id: 'tulip_young', seed: 5, ...tulip, profile: 'column', H: 8.5, R: 1.65, base: 0.3, K: 50, dbh: 0.12, card: 0.95, tip: 0.006, clump: 0.6, step: 0.2, limbs: { n: 18, from: 0.0, to: 0.9, el: [30, 60], bend: 0.4, rise: 1.1 } },
+  { id: 'pine_young', seed: 5, ...pine, profile: 'cone', H: 7, R: 1.7, base: 0.12, K: 66, dbh: 0.12, card: 0.9, tip: 0.007, holes: 0.42, clump: 0.6, step: 0.2, limbs: { n: 28, whorl: 4, from: 0.0, to: 0.94, el: [14, 52], bend: 0.8, rise: 0.8 } },
 ];

@@ -285,7 +285,7 @@ def low_north(b):
     for u in (3.3, 9.85, 16.15): f.put(Panel(1.5, 4.0, "louver", .25), u, 15.4)
     f = pw[2]; glazing(f, Curtain(4.6, 3.9, cols=3, rows=[.3], cap=(.06, .08), mat="metal_taupe", glass=GLASS, depth=.3, use="lobby"), f.L / 2 - .1, 16.0)
     r = off([NW0, NW1], -.45); u = b.walls([NW0 + (.1, -2.0), r[0], r[1]], FOOT + .02, 21.2, "metal_taupe", closed=False, below=0, shadow=False, thrift=True)[1]; glazing(u, Curtain(u.L - .1, 2.1, cols=14, rows=[.82], cap=(.05, .06), mat="metal_taupe", glass=GLASS, depth=.05, use="office"), u.L / 2, 21.42)
-    top = [tuple(p) for p in (PODE, PODW, LP + (-.25, -.05), LP + (.5, .2), LW + (1.1, -.2), r[1], r[0], NW0 + (1.2, -1.2))]; b.poly([(*p, 21.4) for p in top], "mulch_pine"); P, I = kit_tris(top); b.collide(np.array([(*p, 21.4) for p in P]), I)
+    top = [tuple(p) for p in (PODE, PODW, LP + (-.25, -.05), LP + (.5, .2), LW + (1.1, -.2), r[1], r[0], NW0 + (1.2, -1.2))]; b.poly([(*p, 21.4) for p in top], "mulch_bark"); P, I = kit_tris(top); b.collide(np.array([(*p, 21.4) for p in P]), I)
     b.walls([NW0 + (.1, -.4), PODE], 21.4, 20.6, "granite", closed=False, below=0, tint=140, shadow=False); b.walls([NW0 + (.012, .004), r[0]], FOOT + .02, 21.3, "metal_taupe", closed=False, below=0, shadow=False, collide=False)
     # west face of the louvred block between podium and louvres
     q = off([NW1, LW, LP], -.45); v = b.walls(q, 24.0, 21.3, "metal_taupe", closed=False, below=0, shadow=False, thrift=True)
@@ -557,32 +557,36 @@ def approach(b):
         with b.at(7.06 + i * .24, -8.22 - i * .035, 16.95, rot=78, lod=FINE) as r: r.pipe([(0, .42 * math.cos(t), .42 + .42 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 11)], .024, "paint_charcoal", n=(4, 0, 0), caps=False)
 
 
-FALL = lambda x, y: L1 - .0078 * max(0.0, .5 * x + .87 * y - 36)                                                    # the court falls a little to the north-east
 BEDS = dict(south=[(-5.5, 28.4), (-3.65, 28.3), (3.8, 27.9), (3.9, 28.45), (7.0, 28.45), (7.6, 31.0), (7.9, 33.6), (7.4, 35.7), (6.0, 37.2), (4.7, 37.7), (3.1, 37.8), (1.4, 37.2), (-.4, 36.9), (-2.6, 37.0), (-4.7, 37.4), (-6.3, 38.7), (-7.2, 40.5), (-7.8, 42.1), (-8.3, 44.0), (-9.2, 45.7), (-10.4, 46.4), (-12.0, 46.1), (-13.2, 43.6)],
             north=[(-6.7, 48.4), (-6.2, 47.3), (-5.0, 46.2), (-2.2, 45.6), (1.0, 45.6), (3.5, 46.4), (6.0, 47.5), (8.6, 48.6), (10.6, 49.9), (12.1, 51.7), (12.8, 53.6), (12.6, 55.2), (11.7, 56.5), (10.4, 57.3), (9.6, 57.4), (7.8, 55.4), (5.4, 53.6), (1.0, 51.2), (-2.0, 50.2), (-5.6, 49.3)],
             east=[(9.0, 60.8), (10.4, 60.9), (11.2, 62.4), (10.8, 64.3), (9.4, 66.3), (7.9, 67.6), (6.4, 68.4), (5.4, 67.6), (6.6, 66.0), (7.7, 64.2), (8.8, 62.6)], cafe=[(13.3, 28.45), (17.25, 28.45), (17.25, 41.5), (18.1, 42.4), (17.3, 43.5), (15.8, 43.9), (14.2, 43.4), (13.4, 41.8), (13.2, 38.0)])
 
 
 def court(b):
-    """The garden court between the wings, open to the south-east: pale concrete, four mulched beds, a curved seat wall, tables. Outlines rectified from two solved photographs and two aerials."""
-    from shapely.geometry import LineString, Polygon
-    ring = [(3.82, 28.38), (17.3, 28.38), (17.3, 41.6), (18.8, 41.6), (18.9, 48.6), (17.8, 51.5), (17.6, 55.0), (18.6, 58.4), (21.3, 60.6), (21.3, 62.0), (16.8, 62.6), (15.3, 61.6), (13.6, 64.5), (11.5, 68.5), (9.5, 72.0), (8.6, 76.0), (5.4, 76.0), (5.5, 73.5), (4.2, 71.0), (2.4, 69.8), (2.2, 67.72), (4.2, 58.6), (-12.3, 46.2), *map(tuple, (AT1, AT0)), (-3.65, 28.2), (3.82, 27.75)]
-    whole = Polygon(ring); beds = [Polygon(q).buffer(0) for q in BEDS.values()]; far = lambda s: Polygon([(-60, (36 + 30) / .87), (60, (36 - 30) / .87), (60, 200 * s), (-60, 200 * s)]); free = whole
+    """The garden court between the wings, open to the south-east: pale concrete, four mulched beds, a curved seat wall. Outlines rectified from two solved photographs and two aerials. In the east
+    the paving goes on to the big bed and runs out onto the walk round it (RUNOUT); its tables belong to the script of Building I"""
+    from shapely.geometry import LineString, Polygon, box as rect
+    ring = [(3.82, 28.38), (17.3, 28.38), (17.3, 41.22), *RUNOUT, (16.8, 62.6), (15.3, 61.6), (13.6, 64.5), (11.5, 68.5), (9.5, 72.0), (8.6, 76.0), (5.4, 76.0), (5.5, 73.5), (4.2, 71.0), (2.4, 69.8), (2.2, 67.72), (4.2, 58.6), (-12.3, 46.2), *map(tuple, (AT1, AT0)), (-3.65, 28.2), (3.82, 27.75)]; f = court_floor
+    whole = Polygon(ring); out = LineString(RUNOUT); band = out.buffer(2.4); beds = [Polygon(q).buffer(0) for q in BEDS.values()]; far = lambda s: Polygon([(-60, (36 + 30) / .87), (60, (36 - 30) / .87), (60, 200 * s), (-60, 200 * s)]); free = whole
     for q in beds: free = free.difference(q)
-    for s in (1, -1):                                                                                          # the level half at the house, the sloping half beyond it
-        for g in getattr(free.intersection(far(s)), "geoms", [free.intersection(far(s))]):
-            if g.geom_type == "Polygon" and g.area > .02: P, I = kit_tris(g); b.tris(np.array([(x, y, FALL(x, y)) for x, y in P]), I, PAVE, uv=np.array(P), lod=FINE, tint=PALE)
-    P, I = kit_tris(whole.simplify(.4)); b.tris(np.array([(x, y, FALL(x, y)) for x, y in P]), I, PAVE, uv=np.array(P), lod=COARSE, tint=PALE)
-    joints(b, free.buffer(-.05), FALL, 53.8, 2.44); P, I = kit_tris(whole); b.collide(np.array([(x, y, FALL(x, y)) for x, y in P]), I); e = list(zip(ring, ring[1:]))
-    for a, c in e[2:20]: q = (*a, 17.2), (*c, 17.2), (*c, FALL(*c)), (*a, FALL(*a)); b.quad(*q, STEP, tint=135, lod=FINE); b.collide_quad(*q)
-    # the walk that the ground of the game lays round the big bed in the east lies 4 to 8 cm lower: there the paving runs out to it in a short slope
-    def run(k, z, up=lambda q: b.tris(np.array(q), [list(range(3))] + ([[0, 2, 3]] if len(q) == 4 else []), PAVE, uv=np.array(q)[:, :2], lod=FINE, tint=PALE)):
-        (a, c), u = e[k], np.subtract(e[k][1], e[k][0]); u = u / np.hypot(*u); f = lambda q: (q[0] + u[1], q[1] - u[0], FALL(*q) - z); q = f(a), f(c), (*c, FALL(*c)), (*a, FALL(*a)); up(q); b.collide_quad(*q); return q, up
-    (_, s1, s2, _), up = run(3, .08); up((s2, s1, (*s2[:2], s2[2] - .12))); (n0, n1, n2, n3), up = run(7, .14); up((n0, n3, (*n3[:2], n3[2] - .14))); (t0, t1, t2, _), up = run(8, .14); up((n1, t0, n2)); up((t2, t1, (*t2[:2], t2[2] - .14)))
-    e = list(LineString(ring[2:21]).simplify(.6).coords); [b.quad((*a, 17.2), (*c, 17.2), (*c, FALL(*c)), (*a, FALL(*a)), STEP, tint=135, lod=COARSE) for a, c in zip(e, e[1:])]
-    for (k, q), n in zip(BEDS.items(), (30, 25, 12, 13)): bed(b, q, FALL, rise=dict(south=.3, north=.42, east=.2, cafe=.15)[k], tufts=n, seed=len(k), inset=.8)
+    def lay(g, lod=FINE, collide=False):
+        for q in getattr(g, "geoms", [g]):
+            if q.geom_type == "Polygon" and q.area > .003:
+                P, I = kit_tris(q); P = np.array([(x, y, f(x, y)) for x, y in P])
+                if collide: b.collide(P, I)
+                else: b.tris(P, I, PAVE, uv=P[:, :2], lod=lod, tint=PALE)
+    for s in (1, -1): lay(free.difference(band).intersection(far(s))); lay(whole.difference(band).intersection(far(s)), collide=True)                      # the level half at the house, the sloping half beyond it
+    x0, y0, x1, y1 = band.bounds; n = 1.3
+    for i in range(int((x1 - x0) / n) + 1):                                                                  # the last metres in the east bend down to the walk: small squares
+        for j in range(int((y1 - y0) / n) + 1): c = rect(x0 + i * n, y0 + j * n, x0 + (i + 1) * n, y0 + (j + 1) * n).intersection(band); lay(c.intersection(free)); lay(c.intersection(whole), collide=True)
+    lay(whole.simplify(.4), COARSE); joints(b, free.difference(band).buffer(-.05), f, 53.8, 2.44); joints(b, free.intersection(band).buffer(-.05), f, 53.8, 2.44, piece=1.2, at=free.difference(band).buffer(-.05)); e = list(zip(ring, ring[1:])); k = len(RUNOUT)
+    for a, c in e[k + 2:k + 13]: q = (*a, 17.2), (*c, 17.2), (*c, f(*c)), (*a, f(*a)); b.quad(*q, STEP, tint=100, lod=FINE); b.collide_quad(*q)
+    lip = lambda q, m: (q[0] + m[0] * .03, q[1] + m[1] * .03, f(*q) - .05)                                    # a bevel of 3 cm closes the edge that lies on the ground
+    for a, c in e[2:k + 2]: u = np.subtract(c, a); u = u / np.hypot(*u); m = u[1], -u[0]; b.quad(lip(a, m), lip(c, m), (*c, f(*c)), (*a, f(*a)), PAVE, tint=PALE - 14, lod=FINE)
+    e = list(LineString(ring[k + 2:k + 14]).simplify(.6).coords); [b.quad((*a, 17.2), (*c, 17.2), (*c, f(*c)), (*a, f(*a)), STEP, tint=100, lod=COARSE) for a, c in zip(e, e[1:])]
+    iris = lambda x, y: x > 6.5 + 1.2 * math.sin(y) and y > 47.5 + .35 * (12.8 - x) or 64 < y < 66.4                                         # upright blades at the seat wall, in the photograph on the right
+    for (k, q), n in zip(BEDS.items(), (180, 130, 24, 60)): bed(b, q, f, rise=dict(south=.3, north=.42, east=.2, cafe=.15)[k], tufts=n, seed=len(k), inset=.8, tall=iris, gap=.92, fern=dict(cafe=.25, east=.3).get(k, .03))
     seat = [(12.95, 53.3), (13.05, 54.7), (12.45, 56.1), (11.2, 57.2), (9.7, 57.75)]; b.garden_wall(seat, [21.12, 21.12, 21.1, 21.08, 20.98], STEP, thick=.45, base=20.0, coping=.06, over=0)
-    for x, y, a in ((7.4, 46.2, (20, 200)), (3.5, 45.1, (60, 170, 300)), (5.3, 42.8, (10, 130, 250)), (9.2, 41.4, (80, 200)), (8.9, 37.6, (30, 150, 270)), (.3, 39.0, (0, 180)), (-6.1, 42.1, (100, 280)), (15.6, 46.2, (40, 220)), (14.6, 49.6, (150, 330))): cafe(b, x, y, FALL(x, y), a)
     lamp(b, -.5, 37.0, FALL(0, 37) + .1); lamp(b, 25.4, 62.2, 20.5)
     for x, y in ((5.4, 37.6), (-7.0, 39.6), (6.8, 47.9)): b.box(x - .09, x + .09, y - .09, y + .09, FALL(x, y) - .1, FALL(x, y) + .95, "paint_charcoal", skip="D", lod=MID)
 
@@ -632,7 +636,7 @@ def notes(b):
 
 def build():
     b = Building("hsrb-2", "Health Sciences Research Building II", osm=["way/1268449466"], origin=ORIGIN, angle=ANGLE, datum=0, floors=[13.3, L1, L2, L3, L4, L5, L6]); b.thrift = "far"
-    road_wing(b); strip_and_base(b); north_wing(b); low_north(b); court_side(b); roofs(b); atrium(b); link(b); approach(b); court(b); garden(b); terrace(b); notes(b)
+    road_wing(b); strip_and_base(b); north_wing(b); low_north(b); court_side(b); roofs(b); atrium(b); link(b); approach(b); court(b); garden(b); terrace(b); notes(b); unseen(b)
     return b
 
 

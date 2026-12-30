@@ -11,6 +11,10 @@ from gcommon import *
 import edits
 from ribbon import ribbon
 PUBLIC = ("secondary", "tertiary", "residential", "unclassified")
+# mouths of driveways that the map does not have as a drive of their own: a line across the kerb and the width of the lowered kerb (aerial of October 2025)
+MOUTHS = [([(619.2, 461.8), (620.5, 469.2)], 11.6),  # Andrews Circle, service drive of the Health Sciences Research Building I
+          ([(586.3, 175.0), (586.3, 169.5)], 9.6),  # Ridgewood Drive, concrete driveway beside the parking deck
+          ([(528.0, -124.0), (526.2, -116.5)], 5.0)]  # North Decatur Road, driveway of the houses south of it
 
 
 def ring_stations(r, step=1.0):
@@ -57,7 +61,7 @@ def teeth(p, h, least=4.0):
 def main():
     t0 = time.time(); F = pickle.load(open(os.path.join(WORK, "final.pkl"), "rb")); W = pickle.load(open(os.path.join(WORK, "ways_smooth.pkl"), "rb")); H = np.load(os.path.join(WORK, "heights.npz")); zR, zO = H["zR"].astype(float), H["zO"].astype(float)
     road = F["road"].simplify(.03); pub = shapely.prepare; pubr = shapely.union_all([ribbon(r["line"], r["wid"] + 2.0) for r in W if r["road"] and not r["hidden"] and r["tags"]["highway"] in PUBLIC]); shapely.prepare(pubr); home = F["home"].buffer(4); shapely.prepare(home); flush = shapely.union_all([edits.SCHOOL_TRACK.buffer(1), *[g.buffer(.3) for g in edits.CALM]]); shapely.prepare(flush); under = F["under"].buffer(.08); shapely.prepare(under); lip = shapely.union_all([g.boundary.buffer(.4) for g in edits.APRONS]); shapely.prepare(lip)
-    cross = [(LineString(r["line"]), max(r["width"], 1.8)) for r in W if r["tags"].get("footway") == "crossing" and not r["hidden"] and len(r["line"]) > 1]; walk = [(LineString(r["line"]), r["width"]) for r in W if not r["road"] and r["tags"].get("footway") != "crossing" and r["tags"]["highway"] != "steps" and not r["hidden"] and len(r["line"]) > 1]; drive = [(LineString(r["line"]), r["width"]) for r in W if r["road"] and r.get("mat") == "light" and not r["hidden"] and len(r["line"]) > 1]
+    cross = [(LineString(r["line"]), max(r["width"], 1.8)) for r in W if r["tags"].get("footway") == "crossing" and not r["hidden"] and len(r["line"]) > 1]; walk = [(LineString(r["line"]), r["width"]) for r in W if not r["road"] and r["tags"].get("footway") != "crossing" and r["tags"]["highway"] != "steps" and not r["hidden"] and len(r["line"]) > 1]; drive = [(LineString(r["line"]), r["width"]) for r in W if r["road"] and r.get("mat") == "light" and not r["hidden"] and len(r["line"]) > 1] + [(LineString(l), w) for l, w in MOUTHS]
     out = []; stat = []
     for q in getattr(road, "geoms", [road]):
         if q.area < 20: continue

@@ -325,7 +325,7 @@ def slabs(p, rects, seed=1, *, y=0.0, mats=("marble_blush",), tones=(170, 250), 
 
 
 # ---- outside: paving, steps between free lines, ramps, planting --------------------------------------------------------------------------------------------------
-PAVE, STEP, PALE = "step_concrete", "step_concrete", 70
+PAVE, STEP, PALE = "concrete_walk", "step_concrete", 128     # paving in the colour of the walks that the ground of the game draws
 
 
 def flight(b, l0, r0, l1, r1, n, z0, z1, base, *, rails=(1, 1), h=.9):
@@ -370,15 +370,18 @@ def pave(b, ring, z, base, *, mat=PAVE, holes=(), skirt=None, tint=PALE, lod=ALL
     if collide: P, I = _tris(ring); b.collide(np.array([(x, y, f(x, y)) for x, y in P]), I)
 
 
-def joints(b, free, z, d, step, *, w=.012, lift=.004):
-    """Sawn joints in a paved area (shapely polygon): two families of lines, along and across the direction d (degrees)"""
+def joints(b, free, z, d, step, *, w=.012, lift=.004, piece=None, at=None):
+    """Sawn joints in a paved area (shapely polygon): two families of lines, along and across the direction d (degrees). piece: longest straight piece on a floor that bends; at: the area whose lines
+    these ones carry on"""
     from shapely.geometry import LineString
-    t = np.array([math.cos(math.radians(d)), math.sin(math.radians(d))]); n = np.array([-t[1], t[0]]); f = z if callable(z) else lambda x, y: z; c = np.array(free.centroid.coords[0])
+    t = np.array([math.cos(math.radians(d)), math.sin(math.radians(d))]); n = np.array([-t[1], t[0]]); f = z if callable(z) else lambda x, y: z; c = np.array((at or free).centroid.coords[0])
     for u, v in ((t, n), (n, t)):
         for i in range(-40, 41):
             g = free.intersection(LineString([c + v * i * step - u * 90, c + v * i * step + u * 90]))
             for l in getattr(g, "geoms", [g]):
-                if l.length > .6: a, e = np.array(l.coords)[[0, -1]]; q = v * w / 2; r = [a - q, e - q, e + q, a + q]; r = r if u[0] * v[1] - u[1] * v[0] > 0 else r[::-1]; b.quad(*[(*p, f(*p) + lift) for p in r], "metal_pewter", tint=90, lod=FINE)
+                if l.length < (.6 if piece is None else .2): continue
+                k = 1 if piece is None else math.ceil(l.length / piece); L = [np.array(l.interpolate(m / k, normalized=True).coords[0]) for m in range(k + 1)]
+                for a, e in zip(L[:-1], L[1:]): q = v * w / 2; r = [a - q, e - q, e + q, a + q]; r = r if (e - a)[0] * v[1] - (e - a)[1] * v[0] > 0 else r[::-1]; b.quad(*[(*p, f(*p) + lift) for p in r], "metal_pewter", tint=90, lod=FINE)
 
 
 def _tris(shape):
@@ -391,8 +394,8 @@ def _tris(shape):
     return P, I
 
 
-def bed(b, ring, z, rise=.25, *, tufts=0, seed=1, inset=.7, mat="mulch_pine", tint=None, tall=.75):
-    """Planting bed: pine straw heaped up toward the middle, with day lilies and iris. One walks on the heap, not through it"""
+def bed(b, ring, z, rise=.25, *, tufts=0, seed=1, inset=.7, mat="mulch_bark", tint=None, tall=.75, gap=.95, fern=0.0):
+    """Planting bed: shredded bark heaped up toward the middle, with day lilies and iris in even rows (tufts = how many at most). One walks on the heap, not through it"""
     import shapely
     from shapely.geometry import Polygon, Point
     f = z if callable(z) else lambda x, y: z; q = Polygon(ring).buffer(0); q = max(getattr(q, "geoms", [q]), key=lambda g: g.area); inner = q.buffer(-inset, join_style=2).simplify(.12); parts = [g for g in getattr(inner, "geoms", [inner]) if g.area > .8]
@@ -401,54 +404,130 @@ def bed(b, ring, z, rise=.25, *, tufts=0, seed=1, inset=.7, mat="mulch_pine", ti
         for part in getattr(g, "geoms", [g]):
             if part.geom_type == "Polygon" and part.area > .01: a, t = _tris(part); I += [[k + len(P) for k in u] for u in t]; P += [(x, y, top(x, y)) for x, y in a]
     P = np.array(P); b.collide(P, I); b.tris(P, I, mat, crease=60, uv=P[:, :2], lod=FINE, tint=tint); [b.tris(np.array([(x, y, f(x, y) + .06) for x, y in a]), t, mat, uv=np.array(a), lod=l, tint=tint) for l, (a, t) in (((1,), _tris(q.simplify(.45))), (FAR, _tris(q.simplify(.7))))]
-    if tufts: lilies(b, q.buffer(-.22), top, tufts, seed, tall)
+    if tufts: lilies(b, q.buffer(-.24), top, tufts, seed, tall, gap, fern)
 
 
 SUNNY, SHADY = (91, 31, 208, 46, 232, 15, 183, 76, 173, 97, 120, 211, 53), (135, 136, 248, 17, 24, 229, 87, 126)       # seeds whose random tone is light, and middling ones (cell 0, 0 of the pattern)
 
 
-def lilies(b, area, top, n, seed=1, tall=.75):
-    """Clumps of straps: steep ones that lean out, drawn from their outer side, and low ones one looks down on. The normals point to the sky: leaves let the light through. Where the
-    noise is above `tall` stand iris, taller and upright."""
+def lilies(b, area, top, n, seed=1, tall=.75, gap=.95, fern=0.0):
+    """Low planting as photograph 027 shows it: day lilies in even rows, `gap` metres apart, their straps bending over; iris, upright and closer together, where the slow noise is above `tall`
+    (or where tall(x, y) says so); fern: share of small ferns. Every leaf is drawn from the side one sees it from; the normals point to the sky: leaves let the light through"""
     from shapely.geometry import Point
-    rnd = random.Random(seed); x0, y0, x1, y1 = area.bounds; C = []; Z = np.array([0, 0, 1.0]); P, N, T, I = [], [], [], []
-    for _ in range(n * 60):
-        if len(C) == n: break
-        q = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
-        if area.contains(Point(q)) and all((q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 > .2 for c in C): C.append(q)
+    rnd = random.Random(seed); x0, y0, x1, y1 = area.bounds; C = []; Z = np.array([0, 0, 1.0]); P, N, T, I = [], [], [], []; iris = tall if callable(tall) else lambda x, y: math.sin(x * .8 + seed) + math.sin(y * 1.1 + 2 * seed) > 2 * tall
+    for up, g in ((False, gap), (True, gap * .72)):
+        for r in range(int((y1 - y0) / (g * .866)) + 2):
+            for c in range(int((x1 - x0) / g) + 2):
+                q = x0 + (c + .5 * (r % 2)) * g + rnd.uniform(-.13, .13) * g, y0 + r * g * .866 + rnd.uniform(-.13, .13) * g
+                if iris(*q) == up and area.contains(Point(q)): C.append((*q, up))
+    if len(C) > n: rnd.shuffle(C); C = C[:n]
     def strap(o, a, e, l, w, tone, outer, arch):
         """One leaf from o in the direction a, rising at e: a long thin triangle, or two that bend over at the tip"""
         r = np.array([math.cos(a), math.sin(a), 0]); t = np.array([-r[1], r[0], 0]) * w; d = r * math.cos(e) + Z * math.sin(e); q = r * (.5 if outer else -.2) + Z; q = q / np.linalg.norm(q); j = len(P)
-        if arch: m = o + d * l * .55; k = o + r * l * math.cos(e) * 1.35 + Z * l * math.sin(e) * .86; V = [o + t * .8, m + t, k, m - t]; T3 = [[0, 1, 2], [0, 2, 3]]
+        if arch: m = o + d * l * .6; k = o + r * l * math.cos(e) * 1.5 + Z * l * math.sin(e) * .74; V = [o, m + t, k, m - t]; T3 = [[0, 1, 2], [0, 2, 3]]
         else: V = [o + t, o + d * l, o - t]; T3 = [[0, 1, 2]]
         P.extend(V); I.extend([[j + c for c in (f if outer else f[::-1])] for f in T3]); N.extend([q] * len(V)); T.extend([rnd.choice(SUNNY if rnd.random() < tone else SHADY)] * len(V))
-    for x, y in C:
-        iris = math.sin(x * .8 + seed) + math.sin(y * 1.1 + 2 * seed) > 2 * tall; k = rnd.uniform(.8, 1.2) * (1.6 if iris else 1); tone = rnd.uniform(.5, .95); a0 = rnd.uniform(0, 6.28); o0 = np.array([x, y, top(x, y) - .02])
-        for i in range(8):                                                                                                      # upright straps, seen from their outer side
-            a = a0 + i * 2.4 + rnd.uniform(-.3, .3); strap(o0 + [.05 * math.cos(a), .05 * math.sin(a), 0], a, math.radians(rnd.uniform(74, 88) if iris else rnd.uniform(52, 82)), rnd.uniform(.32, .47) * k, rnd.uniform(.009, .014), tone - .15, True, i % 3 == 0)
-        for i in range(0 if iris else 4): a = a0 + (i + .4) * 1.5708 + rnd.uniform(-.3, .3); strap(o0 + [.03 * math.cos(a), .03 * math.sin(a), .02], a, math.radians(rnd.uniform(24, 48)), rnd.uniform(.26, .38) * k, rnd.uniform(.009, .012), tone + .2, False, True)
+    for x, y, up in C:
+        k = rnd.uniform(.85, 1.2); tone = rnd.uniform(.5, .95); a0 = rnd.uniform(0, 6.28); o0 = np.array([x, y, top(x, y) - .02]); small = not up and rnd.random() < fern; U = lambda a, c: math.radians(rnd.uniform(a, c))
+        if small:                                                                                               # a fern: short broad fronds that lie out flat
+            for i in range(6): a = a0 + i * 1.047 + rnd.uniform(-.2, .2); strap(o0, a, U(28, 50), rnd.uniform(.26, .36) * k, .045, tone, False, True)
+        elif up:                                                                                                # iris: a fan of upright blades
+            for i in range(6): a = a0 + i * 2.4; strap(o0 + [.06 * math.cos(a), .06 * math.sin(a), 0], a, U(76, 88), rnd.uniform(.52, .72) * k, rnd.uniform(.013, .018), tone - .1, True, False)
+        else:
+            for i in range(5): a = a0 + i * 2.4 + rnd.uniform(-.3, .3); strap(o0 + [.05 * math.cos(a), .05 * math.sin(a), 0], a, U(56, 78), rnd.uniform(.42, .58) * k, rnd.uniform(.012, .017), tone - .15, True, i % 2 == 0)      # straps leaning out, seen from their outer side
+            for i in range(2): a = a0 + (i + .4) * 3.1416 + rnd.uniform(-.5, .5); strap(o0 + [.03 * math.cos(a), .03 * math.sin(a), .02], a, U(34, 56), rnd.uniform(.36, .5) * k, rnd.uniform(.012, .016), tone + .2, False, True)      # low ones, seen from above
     if P: P = np.array(P); b.emit(P, np.array(I), np.array(N), np.clip((P[:, :2] + [30, 0]) * .5, .5, 49), "leaf_green", 255, np.array(T), lod=FINE)
 
 
+# where the tables of the court stand: x, y, directions of the chairs (photographs 022, 027, 046 and the aerials of June 2024). The script of Building I draws them, that of Building II has no triangles left
+TABLES = ((7.4, 46.2, (20, 200)), (3.5, 45.1, (60, 170, 300)), (5.3, 42.8, (10, 130, 250)), (9.2, 41.4, (80, 200)), (8.9, 37.6, (30, 150, 270)), (.3, 39.0, (0, 180)), (-6.1, 42.1, (100, 280)), (15.6, 46.2, (40, 220)), (14.6, 49.6, (150, 330)))
+FALL = lambda x, y: GROUND - .0078 * max(0.0, .5 * x + .87 * y - 36)                                                # the court falls a little to the north-east
+# its paving ends along the big bed in the east and, at both ends of that bed, straight across the walk; there it lies on the ground
+RUNOUT = [(21.4, 41.22), (21.3, 47.2), (21.0, 48.1), (20.7, 47.9), (20.3, 47.9), (19.8, 48.6), (19.1, 50.1), (18.6, 51.8), (18.4, 52.4), (18.3, 53.4), (18.3, 54.8), (18.6, 55.8), (19.1, 56.7), (20.0, 57.8), (20.9, 58.4), (21.7, 58.6), (22.4, 58.7), (22.4, 62.9), (21.25, 63.1)]
+
+
+def walk_low(x, y):
+    """How far the walk round the big bed lies below the plane of the court (fitted to the heights of the ground order, 87 nodes, 2.5 cm)"""
+    u, v = x - 21.0, y - 52.0; return .059247 + .006151 * u + .01188 * v + .001419 * u * u + .002813 * u * v - .000233 * v * v - 8.9e-05 * v ** 3
+
+
+def court_floor(x, y):
+    """Paving of the court: the measured plane, running out onto the walk over the last 2.4 m"""
+    from shapely.geometry import LineString, Point
+    d = LineString(RUNOUT).distance(Point(x, y)); t = min(max(1 - d / 2.4, 0), 1); return FALL(x, y) - (walk_low(x, y) - .016) * t * t * (3 - 2 * t)
+
+
+def _shell(cells=28, seed=3):
+    """The open-work shell of the chairs in the court: a seat with arms and back in one piece, a web of branches between a smooth rim (photograph 027, high resolution). Points, normals, triangles,
+    and the points of the rim. The sitter looks along -y"""
+    from scipy.interpolate import PchipInterpolator
+    from scipy.spatial import Voronoi
+    from shapely.geometry import LineString, box as rect
+    v = [0, .13, .3, .44, .58, .74, 1.0]; mid = PchipInterpolator(v, [(-.245, .435), (-.14, .425), (.04, .415), (.17, .43), (.255, .515), (.30, .65), (.345, .825)]); rim = PchipInterpolator(v, [(.215, -.25, .45), (.285, -.20, .575), (.305, -.04, .655), (.30, .10, .685), (.285, .21, .72), (.25, .285, .775), (.165, .34, .825)])
+    def at(u, t): a = abs(u); m, r = mid(t), rim(t); w = 1 - math.cos(a * math.pi / 2); return np.array([math.copysign(r[0] * math.sin(a * math.pi / 2) ** .85, u) if a > 1e-9 else 0.0, m[0] + (r[1] - m[0]) * w, m[1] + (r[2] - m[1]) * w])
+    A, B = .40, .92; rnd = random.Random(seed); g = math.sqrt(2 * A * B / cells / .866); S = []                        # the shell unrolled: 2A wide, B long
+    for r in range(int(B / (g * .866)) + 2):
+        for c in range(int(2 * A / g) + 2):
+            q = -A + (c + .5 * (r % 2)) * g + rnd.uniform(-.27, .27) * g, (r + .35) * g * .866 + rnd.uniform(-.27, .27) * g
+            if abs(q[0]) < A - .02 and .02 < q[1] < B - .02: S.append(q)
+    S = np.array(S); M = np.vstack([S, S * [-1, 1] + [2 * A, 0], S * [-1, 1] - [2 * A, 0], S * [1, -1], S * [1, -1] + [0, 2 * B]]); W = Voronoi(M); D = rect(-A, 0, A, B); V, N, I = [], [], []; hub = np.array([0, .02, .95])
+    def both(q, o):
+        n = np.cross(q[1] - q[0], q[2] - q[0]); n = n / np.linalg.norm(n); n = n if n @ o > 0 else -n
+        for sg in (1, -1):                                                                                  # both sides, 5 mm apart, each with its own light
+            j = len(V); f = [[0, 1, 2], [0, 2, 3]][:len(q) - 2]; f = f if np.cross(q[1] - q[0], q[2] - q[0]) @ (n * sg) > 0 else [k[::-1] for k in f]; m = n * sg + [0, 0, .6]; V.extend(p0 + n * sg * .0025 for p0 in q); N.extend([m / np.linalg.norm(m)] * len(q)); I.extend([j + i for i in k] for k in f)
+    for a, c in W.ridge_vertices:
+        if a < 0 or c < 0: continue
+        l = LineString([W.vertices[a], W.vertices[c]]).intersection(D)
+        if l.geom_type != "LineString" or l.length < .012: continue
+        (ua, ta), (uc, tc) = l.coords[0], l.coords[-1]
+        if max(abs(ua + uc) / 2 / A, abs(ta + tc - B) / B) > .985: continue                                    # an edge that lies on the rim
+        (ua, ta), (uc, tc) = ((ua, ta), (uc, tc)) if rnd.random() < .5 else ((uc, tc), (ua, ta)); p, q = at(ua / A, ta / B), at(uc / A, tc / B); o = (p + q) / 2 - hub; t = np.cross(q - p, o); t *= .0125 / np.linalg.norm(t); both([p - t, q, p + t], o)
+    R = [at(1, t) for t in (0, .13, .3, .46, .64, .82)] + [at(u, 1) for u in (1, .6, 0, -.6)] + [at(-1, t) for t in (1, .82, .64, .46, .3, .13)] + [at(u, 0) for u in (-1, -.45, .45)]
+    return np.array(V), np.array(N), np.array(I), np.array(R), at
+
+
+SHELL = None
+
+
 def cafe(b, x, y, z, chairs, seed=0):
-    """Round steel table with the open-work shell chairs of the terrace: a web of thin straps"""
-    with b.at(x, y, z, lod=FINE) as p:
-        p.revolve(turned((.24, .01), (.04, .045), (.035, .72)), "metal_pewter", n=(8, 0, 0), caps=False); p.revolve(turned((.45, .728), (.455, .752), (.0, .756)), "paint_bluegrey", n=(15, 0, 0), caps=False, tint=60)
-    G = np.array([[(-.30, -.2, .60), (-.24, -.2, .44), (.24, -.2, .44), (.30, -.2, .60)], [(-.33, .06, .66), (-.27, .08, .41), (.27, .08, .41), (.33, .06, .66)], [(-.31, .20, .70), (-.25, .24, .52), (.25, .24, .52), (.31, .20, .70)], [(-.25, .29, .78), (-.21, .30, .80), (.21, .30, .80), (.25, .29, .78)]])
-    rim = [((0, 0), (0, 1)), ((0, 1), (0, 2)), ((0, 2), (0, 3)), ((0, 0), (1, 0)), ((1, 0), (2, 0)), ((2, 0), (3, 0)), ((0, 3), (1, 3)), ((1, 3), (2, 3)), ((2, 3), (3, 3)), ((3, 0), (3, 3))]
-    web = [((0, 0), (1, 1)), ((0, 2), (1, 1)), ((1, 2), (0, 1)), ((0, 3), (1, 2)), ((2, 1), (1, 0)), ((2, 1), (1, 2)), ((1, 1), (2, 2)), ((2, 2), (1, 3)), ((3, 1), (2, 0)), ((2, 1), (3, 2)), ((3, 1), (2, 2)), ((2, 3), (3, 2)), ((1, 1), (1, 2)), ((2, 1), (2, 2))]
-    V, N, I = [], [], []; c0 = np.array([0, .02, .95])
-    for k, (a, c) in enumerate(rim + web):
-        A, C = G[a], G[c]; o = (A + C) / 2 - c0; t = np.cross(C - A, o); t *= (.013 if k < len(rim) else .024) / np.linalg.norm(t); n = np.cross(t, C - A); n /= np.linalg.norm(n) * (1 if n @ o > 0 else -1); q = [A - t, C - t, C + t, A + t] if k < len(rim) else [A - t, C, A + t]
-        for sg in (1, -1):                                                                                  # both sides, 4 mm apart, each with its own light
-            j = len(V); f = [[0, 1, 2], [0, 2, 3]][:len(q) - 2]; f = f if np.cross(q[1] - q[0], q[2] - q[0]) @ (n * sg) > 0 else [g[::-1] for g in f]; m = n * sg + [0, 0, .7]; V += [p0 + n * sg * .002 for p0 in q]; N += [m / np.linalg.norm(m)] * len(q); I += [[j + i for i in g] for g in f]
-    V, N, I = np.array(V), np.array(N), np.array(I)
+    """Round table on a column with four toes, and the open-work shell chairs of the court; from further away the shells are closed"""
+    global SHELL
+    SHELL = SHELL or _shell(); V, N, I, R, at = SHELL; M = "paint_bluegrey"
+    with b.at(x, y, z) as p:
+        p.revolve(turned((.44, .724), (.455, .735), (.45, .752), (.0, .754)), M, n=(14, 7, 0), caps=False, tint=95, lod=MID); p.revolve(turned((.05, .03), (.036, .72)), "metal_pewter", n=(6, 3, 0), caps=False, lod=MID)
+        for k in range(4):
+            with p.at(0, 0, 0, rot=45 + 90 * k, lod=FINE) as q: q.box(.03, .33, -.02, .02, .012, .04, "metal_pewter", skip="LD", bevel=0)
+    F = [[at(u, t) for u in (-1, -.4, .4, 1)] for t in (0, .42, 1)]
     for a in chairs:
-        t = math.radians(a); r = .78
-        with b.at(x + r * math.cos(t), y + r * math.sin(t), z, rot=a - 90, lod=FINE) as p:                             # the sitter looks along -y, to the table
-            p.emit(V, I, N, V[:, :2] + V[:, 2:], "paint_bluegrey", 90, lod=FINE)
+        t = math.radians(a); r = .80
+        with b.at(x + r * math.cos(t), y + r * math.sin(t), z, rot=a - 90) as p:                                         # the sitter looks along -y, to the table
+            p.emit(V, I, N, V[:, :2] + V[:, 2:], M, 90, lod=FINE); p.pipe(np.vstack([R, R[:1]]), .0115, M, n=(3, 0, 0), caps=False, lod=FINE)
             for sx in (-1, 1):
-                for sy, e in ((-.16, -.24), (.14, .24)): p.pipe([(sx * .2, sy, .43), (sx * .25, e, 0)], .011, "paint_bluegrey", n=(3, 0, 0), caps=False, lod=FINE)
+                for sy, e in ((-.17, -.255), (.13, .245)): p.pipe([(sx * .16, sy, .425), (sx * .255, e, 0)], .0115, M, n=(3, 0, 0), caps=False, lod=FINE)
+            for i in range(2):
+                for j in range(3): q = [F[i][j], F[i][j + 1], F[i + 1][j + 1], F[i + 1][j]]; p.poly(q, "metal_pewter", lod=(1,), tint=170); p.poly(q[::-1], "metal_pewter", lod=(1,), tint=170)
+
+
+def unseen(b, reach=1.5):
+    """Takes the triangles out of the near level that nobody can see: from points 2.5 cm apart every ray that leaves their front ends at something solid within `reach` metres (faces between two boards, behind a frame, under a coping).
+    Runs when the walls have been turned into triangles, before the light is baked"""
+    from kit._fast import bvh_build, ray_hits
+    from kit.mesh import GLASS as clear, Geo
+    finish = b.finish
+    def done():
+        finish(); P, N, T, E, I = b.geo[0].arrays(); t = P[I]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); a = np.linalg.norm(n, axis=1); ok = a > 1e-9; n = n / np.maximum(a, 1e-12)[:, None]; S = t[ok & ~np.isin(E[I[:, 0], 0], sorted(clear))]; V0, E1, E2 = S[:, 0], S[:, 1] - S[:, 0], S[:, 2] - S[:, 0]; tree = bvh_build(S[:, 0], S[:, 1], S[:, 2])
+        i = np.arange(48); r = np.sqrt((i + .5) / 48); w = i * 2.399963; D = np.c_[np.cos(w) * r, np.sin(w) * r, np.sqrt(1 - r * r) + .02]; ux = np.cross(np.where(np.abs(n[:, 2:]) < .9, [[0, 0, 1.0]], [[1.0, 0, 0]]), n); ux /= np.maximum(np.linalg.norm(ux, axis=1), 1e-12)[:, None]; uy = np.cross(n, ux); seen = ~ok
+        for c in ((1 / 3, 1 / 3, 1 / 3), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.45, .45, .1), (.1, .45, .45), (.45, .1, .45), (.94, .03, .03), (.03, .94, .03), (.03, .03, .94)):
+            k = np.flatnonzero(~seen)
+            if not len(k): break
+            o = (t[k] * np.array(c)[None, :, None]).sum(1) + n[k] * .004; d = D[None, :, :1] * ux[k][:, None] + D[None, :, 1:2] * uy[k][:, None] + D[None, :, 2:] * n[k][:, None]; d /= np.linalg.norm(d, axis=2)[..., None]; h, _ = ray_hits(np.repeat(o, 48, 0), d.reshape(-1, 3), np.full(len(k) * 48, reach), V0, E1, E2, *tree); seen[k[(h.reshape(len(k), 48) >= reach - 1e-6).any(1)]] = True
+        for j in np.flatnonzero(~seen):                                                                         # what is left once more, at points 2.5 cm apart: a hand's breadth between two blocks is enough to look into the house
+            q = t[j]; e = np.linalg.norm(np.roll(q, -1, 0) - q, axis=1); k = int(e.argmax()); q = np.roll(q, -k, 0); L = e[k]; u = (q[1] - q[0]) / L; w = q[2] - q[0]; c = w @ u; v = w - u * c; h = np.linalg.norm(v); v = v / max(h, 1e-9); o = []
+            for m in range(max(1, math.ceil(h / .025))):
+                y = (m + .5) / max(1, math.ceil(h / .025)); x0, x1 = c * y, L + (c - L) * y; r = max(1, math.ceil((x1 - x0) / .025)); o.append(q[0] + u * (x0 + (x1 - x0) * (np.arange(r) + .5) / r)[:, None] + v * h * y)
+            o = np.vstack(o) + n[j] * .004; d = D[::2, :1] * ux[j] + D[::2, 1:2] * uy[j] + D[::2, 2:] * n[j]; d /= np.linalg.norm(d, axis=1)[:, None]; z, _ = ray_hits(np.repeat(o, len(d), 0), np.tile(d, (len(o), 1)), np.full(len(o) * len(d), reach), V0, E1, E2, *tree); seen[j] = bool((z >= reach - 1e-6).any())
+        g = Geo(); u, inv = np.unique(I[seen], return_inverse=True); g.add(P[u], N[u], T[u], E[u], inv.reshape(-1, 3)); b.geo[0] = g; print(f"  {b.slug}: {int((~seen).sum())} triangles that nobody can see left out")
+    b.finish = done
 
 
 def lamp(b, x, y, z, h=4.1):

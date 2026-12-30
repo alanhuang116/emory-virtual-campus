@@ -24,8 +24,8 @@ def build():
     nodes = lambda s0, s1: np.unique(np.r_[s0, [v for v in SZ if s0 + .05 < v < s1 - .05], s1])
     slope = lambda s: float(h(s + .5) - h(s - .5))
 
-    # ------------------------------------------------------------ deck: from half a metre before the south abutment to 3 m behind the north one
-    S = np.unique(np.r_[-.6, -.3, nodes(0, END), 111, 117.5, 119.5, 119.9]); G = np.stack([P(S, o) for o in (-W - .07, 0, W + .07)], 1)
+    # ------------------------------------------------------------ deck: from half a metre before the south abutment to a foot behind the north one, where the brick ramp of the passage begins (tools/buildings/landmarks/centre_south_walk.py)
+    S = np.unique(np.r_[-.6, -.3, nodes(0, END), 111, END + .15, END + .3]); G = np.stack([P(S, o) for o in (-W - .07, 0, W + .07)], 1)
     for i, s in enumerate(S):
         if s < .1 or s > END + .1: gg = g(G[i, :, 0], G[i, :, 1]); G[i, :, 2] = gg - .04 if i in (0, len(S) - 1) else np.maximum(G[i, :, 2], gg + .012)
     b.grid(G, DECK, lod=(0, 1)); b.grid(G[[0, 1, 2, *range(3, len(S))]][:, [0, 2]], DECK, lod=FAR)
@@ -97,7 +97,7 @@ def build():
             for x in X[:-1] if s1 < END else X: z = float(h(x)); b.box(x - .022, x + .022, o - .022, o + .022, z, z + 1.26, IRON, skip="TD", bevel=0, lod=FINE)
 
     # ------------------------------------------------------------ abutments with wing walls
-    for s, k, back in ((0.0, 1, 5.0), (END, -1, 6.5)):
+    for s, k, back in ((0.0, 1, 5.0), (END, -1, .5)):
         f = s + .55 * k; zt = float(h(s)); o = np.linspace(-OUT, OUT, 7); low = np.array([min(float(g(f + .4 * k, v)), float(g(f + 1.4 * k, v)), zt - DEPTH - .3) for v in o]) - .8
         F = lambda x, z_: np.stack([np.full(len(o), x), o, z_ if np.ndim(z_) else np.full(len(o), z_)], -1)
         b.grid(np.stack([F(f, low), F(f, zt - DEPTH - .02)], 1), "concrete_stained", flip=k < 0); b.grid(np.stack([F(f, zt - DEPTH - .02), F(s + .1 * k, zt - DEPTH - .02)], 1), COL, flip=k < 0, lod=MID); b.grid(np.stack([F(s + .1 * k, zt - DEPTH - .02), F(s + .1 * k, zt - SLAB)], 1), COL, flip=k < 0, lod=MID)

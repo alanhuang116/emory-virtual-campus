@@ -4,8 +4,9 @@ A function works on the Gen object: g.shell("name") finds a piece of own.json, f
 f.bare = True keeps plinth, gravel and bands away from a wall."""
 from __future__ import annotations
 import numpy as np, shapely
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Polygon
 from kit import *
+from kit.mesh import earcut2, unit
 
 SPECIAL = {}
 
@@ -67,17 +68,193 @@ def hood(p, w, z0, z1, ztop, out=1.05, mat="concrete_white", tint=None, cols=5):
     p.box(-a - .02, a + .02, -out - .04, -out + .1, z1 - .12, z1 + .07, "bronze_dark", skip="B", lod=MID)
 
 
-PINK = "granite_pink" if "granite_pink" in MAT else "granite"; SLABS = "slate_paving" if "slate_paving" in MAT else "step_concrete"
+def curve(q, step):
+    """A smooth line through some points (Catmull-Rom), a point about every `step` metres."""
+    q = np.array(q, float); q = np.vstack([2 * q[0] - q[1], q, 2 * q[-1] - q[-2]]); out = []
+    for i in range(1, len(q) - 2):
+        a, c, d, e = q[i - 1:i + 3]; n = max(1, int(np.ceil(np.hypot(*(d - c)) / step))); t = (np.arange(n) / n)[:, None]; out.append(.5 * (2 * c + (d - a) * t + (2 * a - 5 * c + 4 * d - e) * t ** 2 + (3 * c - a - 3 * d + e) * t ** 3))
+    return np.vstack(out + [q[-2:-1]])
 
 
-def granite(b, path, top, thick=.42, base=None, **kw):
-    with b.at(tint=235): b.garden_wall(path, top, PINK, thick=thick, coping=.12, coping_mat=PINK, over=.03, base=base, **kw)
+RED, RT = "granite_pink", 200                                              # speckled dusky red granite of the terrace, its colour as in the shade of photographs 001 and 006
+
+
+def granite(b, p, stone=0, lod=ALL, seen=None, tint=None, strip=False):
+    """A flat polygon of granite in one piece. The material draws a joint every .9 x .6 m by itself, which these stones do not have: for the near stage the polygon is cut into pieces that each stay inside one field of that
+    pattern. stone: which field; every field has a tone of its own, so neighbouring stones differ a little. seen: what lies lower than this is hidden in the ground and stays whole; strip: too narrow for its grain to be read, stays whole."""
+    p = np.asarray(p, float); tint = RT if tint is None else tint; far = tuple(k for k in lod if k); q = p - p[0]
+    if far: b.poly(p, RED, tint=tint, lod=far)
+    if 0 not in lod: return
+    n = unit(np.cross(q, np.roll(q, -1, 0)).sum(0)); e = np.roll(p, -1, 0) - p; h = unit(np.cross([0, 0, 1.0], n)) if abs(n[2]) < .35 else unit(e[np.argmax(np.linalg.norm(e, axis=1))]); up = np.cross(n, h); V = np.c_[q @ h, q @ up]
+    (x0, y0), (x1, y1) = V.min(0), V.max(0); R = Polygon(V); at = np.array([.9 * (stone % 11), 1.8 * (stone % 5)]) + .0075; low = y0 if seen is None else max(y0, seen - p[0, 2]); nx, ny = 1 if strip else int(np.ceil((x1 - x0) / .885 - 1e-6)), int(np.ceil((y1 - low) / .585 - 1e-6)); dx = (x1 - x0) / nx; dy = (y1 - low) / max(ny, 1)
+    if strip: b.poly(p, RED, uv=(V - [x0, y0]) * [min(1, .885 / (x1 - x0)), 1] + at, tint=tint, lod=FINE); return
+    if low > y0 + 1e-6: g = R.intersection(Polygon([(x0, y0), (x1, y0), (x1, low), (x0, low)])); v = np.array(g.exterior.coords)[:-1]; v = v if g.exterior.is_ccw else v[::-1]; b.poly(p[0] + v[:, :1] * h + v[:, 1:] * up, RED, tint=tint, lod=FINE)
+    for k in range(ny):
+        for i in range(nx):
+            u, w = x0 + i * dx, low + k * dy; g = R.intersection(Polygon([(u, w), (u + dx, w), (u + dx, w + dy), (u, w + dy)]))
+            for c in getattr(g, "geoms", [g]):
+                if c.geom_type != "Polygon" or c.area < 1e-5: continue
+                v = np.array(c.exterior.coords)[:-1]; v = v if c.exterior.is_ccw else v[::-1]; b.poly(p[0] + v[:, :1] * h + v[:, 1:] * up, RED, uv=v - [u, w] + at, tint=tint, lod=FINE)
+
+
+def granite_box(b, x0, x1, y0, y1, z0, z1, stone=0, skip="", seen=None):
+    """Block of granite without a bottom; skip: hidden faces, F front (-y), B back, L left, R right, T top."""
+    f = dict(F=[(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], R=[(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], B=[(x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1)], L=[(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)], T=[(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)])
+    for k, p in f.items():
+        if k not in skip: granite(b, p, stone, seen=None if k == "T" else seen)
+    b.collide_box(x0, x1, y0, y1, z0, z1)
+
+
+def red_wall(b, P, top, foot, joints=(), thick=.42, far=None, seen=None, stone=0):
+    """Low wall of dusky red granite along its centre line: a cap .13 m high over a joint of pale sealant, upright joints at these distances along it. far: which points of the line the far stage keeps; seen: lowest height one sees of it."""
+    P = np.asarray(P, float); Z = np.broadcast_to(np.asarray(top, float), len(P)).astype(float); h = thick / 2; n = len(P); S = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; J = np.sort(np.asarray(joints, float)); low = [None] * n if seen is None else np.broadcast_to(np.asarray(seen, float), n)
+    cap = [(h, 0), (h, .108), (h - .02, .13), (-h + .02, .13), (-h, .108), (-h, 0)]
+    for lod, ix in ((FINE, list(range(n))), ((1,), list(range(n))), (FAR, list(range(n) if far is None else far))):
+        q, z = P[ix], Z[ix]; d = unit(np.diff(q, axis=0)); a = np.vstack([d[:1], d]); w = unit(a + np.vstack([d, d[-1:]])); w = np.c_[w[:, 1], -w[:, 0]] / np.maximum((w * a).sum(1), .5)[:, None]; m = len(q); at = lambda k, o, up: (*(q[k] + w[k] * o), z[k] + up)
+        if lod != FINE:                                                    # both sides, the top and the ends
+            for k in range(m - 1):
+                for o, s in ((h, 1), (-h, -1)): i, j = (k, k + 1)[::s]; granite(b, [(*at(i, o, 0)[:2], foot), (*at(j, o, 0)[:2], foot), at(j, o, 0), at(i, o, 0)], lod=lod)
+                granite(b, [at(k, h, 0), at(k + 1, h, 0), at(k + 1, -h, 0), at(k, -h, 0)], lod=lod)
+            for k, s in ((0, 1), (m - 1, -1)): granite(b, [(*at(k, -h * s, 0)[:2], foot), (*at(k, h * s, 0)[:2], foot), at(k, h * s, 0), at(k, -h * s, 0)], lod=lod)
+            continue
+        for k in range(m - 1):
+            t = stone + int(np.searchsorted(J, (S[k] + S[k + 1]) / 2)); cut = [0, *((J[(J > S[k] + .02) & (J < S[k + 1] - .02)] - S[k]) / (S[k + 1] - S[k])), 1]; mix = lambda A, B, f: tuple(np.array(A) + (np.array(B) - np.array(A)) * f)
+            for g, (f0, f1) in enumerate(zip(cut[:-1], cut[1:])):          # stone by stone
+                t = stone + int(np.searchsorted(J, S[k] + (f0 + f1) / 2 * (S[k + 1] - S[k]))); p = lambda o, up: (mix(at(k, o, up), at(k + 1, o, up), f0), mix(at(k, o, up), at(k + 1, o, up), f1))
+                for o, s in ((h, 1), (-h, -1)): A, B = p(o, -.13)[::s]; granite(b, [(*A[:2], foot), (*B[:2], foot), B, A], t, FINE, None if seen is None else min(low[k], low[k + 1]))
+                for (o0, u0), (o1, u1) in zip(cap[:-1], cap[1:]): A, B = p(o0, u0 - .13); C, D = p(o1, u1 - .13); granite(b, [A, B, D, C], t + 3, FINE, strip=abs(o1 - o0) == .02)
+        for k, s, t in ((0, 1, stone), (m - 1, -1, stone + len(J))): granite(b, [(*at(k, -h * s, 0)[:2], foot), (*at(k, h * s, 0)[:2], foot), at(k, h * s, -.13), at(k, -h * s, -.13)], t, FINE, low[k]); granite(b, [at(k, o * -s, u - .13) for o, u in cap], t + 3, FINE)
+        for k in range(m - 1):                                             # the sealant at the bottom of the joint
+            for s in (1, -1): u, v = (q[k] + w[k] * s * (h + .002), q[k + 1] + w[k + 1] * s * (h + .002))[::s]; zu, zv = (z[k], z[k + 1])[::s]; b.quad((*u, zu - .137), (*v, zv - .137), (*v, zv - .122), (*u, zu - .122), "cast_stone", tint=60, lod=FINE)
+        O, I = q + w * h, q - w * h
+        for k in range(m - 1): b.collide_quad((*O[k], foot), (*O[k + 1], foot), (*O[k + 1], z[k + 1]), (*O[k], z[k])); b.collide_quad((*I[k + 1], foot), (*I[k], foot), (*I[k], z[k]), (*I[k + 1], z[k + 1])); b.collide_quad((*O[k], z[k]), (*O[k + 1], z[k + 1]), (*I[k + 1], z[k + 1]), (*I[k], z[k]))
+        b.collide_quad((*I[0], foot), (*O[0], foot), (*O[0], z[0]), (*I[0], z[0])); b.collide_quad((*O[-1], foot), (*I[-1], foot), (*I[-1], z[-1]), (*O[-1], z[-1]))
+    d = np.diff(P, axis=0); l = np.linalg.norm(d, axis=1); d /= l[:, None]; h += .003
+    for s in J:
+        i = int(np.clip(np.searchsorted(S, s, "right") - 1, 0, len(l) - 1)); t = d[i] * .005; m = P[i] + d[i] * (s - S[i]); e = np.array([d[i][1], -d[i][0]]) * h; z = np.interp(s, S, Z)
+        for k in (1, -1): A, B = m + e * k - t * k, m + e * k + t * k; b.quad((*A, foot), (*B, foot), (*B, z - .13), (*A, z - .13), "cast_stone", tint=60, lod=FINE)
+        e *= 1 - .024 / h; b.quad((*(m - t + e), z + .003), (*(m + t + e), z + .003), (*(m + t - e), z + .003), (*(m - t - e), z + .003), "cast_stone", tint=60, lod=FINE)
+
+
+def step_light(b, x, y, z, rot):
+    """White ribbed lens, a half dome on a grey plate, low on the walls beside the stairs and the ramp (photographs 006 and 009); rot 0: on a wall that looks to -y."""
+    with b.at(x, y, z, rot=rot) as c:
+        c.box(-.10, .10, -.014, 0, -.115, .115, "aluminium", skip="B", bevel=0, lod=FINE); e = np.linspace(-1, 1, 5); a = np.radians(np.linspace(0, 180, 6))
+        for u, v in zip(e[:-1], e[1:]):                                    # each rib is wider below than above
+            r0, r1 = np.sqrt(1 - (.88 * u) ** 2), .90 * np.sqrt(1 - (.88 * v) ** 2); c.grid([[(-.098 * r * np.cos(t), -.014 - .115 * r * np.sin(t), .10 * k) for r, k in ((r0, u), (r1, v))] for t in a], "lamp_glow", lod=FINE)
+        c.quad((-.09, -.07, -.10), (.09, -.07, -.10), (.09, -.07, .10), (-.09, -.07, .10), "lamp_glow", lod=(1,)); c.mark("light", 0, -.17, 0, light="wall")
+
+
+def cage_light(b, x, y, z):
+    """Lamp at the edge of the ramp: a granite block, on it an open cage of black bars under a flat grey hood; the bulb sits up in the hood (photograph 009). z: top of the block."""
+    with b.at(x, y, z) as c:
+        granite_box(c, -.21, .21, -.21, .21, -.55, 0, stone=int(x)); c.collide_box(-.21, .21, -.21, .21, 0, .60)
+        for k in range(6): a = np.radians(k * 60 + 30); u, v = .132 * np.cos(a), .132 * np.sin(a); c.box(u - .010, u + .010, v - .010, v + .010, 0, .54, "paint_black", skip="TD", bevel=0, lod=FINE)
+        for h, r, t in ((0, .165, .022), (.262, .152, .034)): c.revolve(Profile(r, h).to(r, h + t).to(r - .042, h + t), "paint_black", n=(12, 0, 0), caps=False)
+        c.revolve(Profile(.05, .47).to(.05, .53), "lamp_glow", n=(8, 0, 0)); c.revolve(Profile(.10, .53).to(.16, .53).to(.16, .55).to(.015, .632).to(0, .636), "paint_grey", n=(14, 6, 0), tint=170); c.box(-.10, .10, -.10, .10, 0, .53, "paint_black", skip="TD", bevel=0, lod=(1,)); c.mark("light", 0, 0, .42)
+
+
+def terrace_1462(g, f):
+    """Terrace before the entrance, the stairs down to the brick passage and what stands on it. Everything in the frame of the house: x along the front to the south-east, y into the house.
+    MEASURED in the raw lidar of 2018 (floors 2 cm, lines 5 to 10 cm) and in photographs 006 (from the head of the stairs), 009 (from the entrance) and 010 (from the bridge), whose cameras are solved to 1 to 3 px:
+    the ramp of slabs, the pavers, all walls and their tops, the flights, every lamp. INFERRED from the aerial of October 2025 and the lidar alone: the sloping glass behind the curved wall."""
+    b = g.b; rng = np.random.default_rng(1462); ZP, ZT = 15.29, 15.75; ramp = lambda x, y: np.minimum(.0304 * np.asarray(x, float) + .0237 * np.asarray(y, float) + 14.452, ZT)
+    xn, xs, ye, yk = 31.9, 47.6, -5.64, -5.22                                   # north edge, head of the stairs, faces of the wall beside the stairs
+    yb, yw0, yf, YI = -5.55, -.72, -.40, (-5.23, -4.91, -4.58, -4.27)            # foot of the granite slope, face of the ledge along the wing, front of the house and edge of the entrance floor, head of the slope between the lamps: 1 in 3 up to the plane of the ramp
+    # ---- pavers: 12 inch squares in half bond, level; their courses run square to the walk, which is 5.8 degrees off the front of the house; the west edge is the curved wall
+    WF = curve([(31.5, -10.15), (33.2, -10.2), (35, -10.6), (37, -10.95), (39, -10.95), (41, -10.6), (42.8, -9.95), (44.4, -9.3), (46, -8.78), (47.2, -8.5), (48.6, -8.6), (49.9, -8.66)], .95); d = np.gradient(WF, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; N = np.c_[d[:, 1], -d[:, 0]]; WC, WB = WF + N * .21, WF + N * .42
+    k = WF[:, 0] < xs - .2; ring = np.vstack([[(xn, -10.22)], WC[k & (WF[:, 0] > xn + .3)], [(xs, -8.7), (xs, yb + .02), (xn, yb + .02)]]); a = np.radians(5.8); e, u = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)]); R = Polygon(ring); o = np.array([xn, yb]); s, gap = .3048, .005; PAVE = "limestone_buff"      # colour: today the pavers are pale beige, a third lighter than those of the walk (aerial of October 2025); in September 2019 both had one colour
+    b.poly(np.c_[ring, np.full(len(ring), ZP)], PAVE, tint=128, lod=COARSE); b.poly(np.c_[ring, np.full(len(ring), ZP - .008)], "road_concrete", tint=40, lod=FINE)
+    for i in range(-4, 56):                                                    # paver by paver, every other course shifted by half a stone, the joints 1 cm wide with their worn edges
+        for j in range(-20, 5):
+            r = (j + .5 * (i % 2)) * s; c = R.intersection(Polygon([o + e * (i * s + a) + u * (r + k) for a, k in ((gap, gap), (s - gap, gap), (s - gap, s - gap), (gap, s - gap))]))
+            for p in getattr(c, "geoms", [c]):
+                if p.geom_type == "Polygon" and p.area > .0015: p = np.array(p.exterior.coords)[:-1]; p = p if Polygon(p).exterior.is_ccw else p[::-1]; b.poly(np.c_[p, np.full(len(p), ZP)], PAVE, uv=p + rng.uniform(0, 1.6, 2), tint=int(np.clip(rng.normal(166, 17), 118, 215)), lod=FINE)
+    b.collide(np.c_[ring, np.full(len(ring), ZP)], earcut2([ring], np.full(len(ring), ZP))); b.quad((xn, yb + .02, ZP - .5), (xn, -10.22, ZP - .5), (xn, -10.22, ZP), (xn, yb + .02, ZP), PAVE, tint=128)
+    # ---- slabs beside the wing: a ramp from the walk up to the door, .46 m over the pavers at its end; toward the pavers a slope of granite 1 in 3, wider at every lamp, from each lamp a band of granite across the slabs
+    XL, xa, xe = (34.9, 39.15, 43.4), xn + .1, 47.45; Y = [-4.19, -3.04, -1.88, yw0]; lines = np.r_[32.95, 34.0, 36.0, 37.0, 38.05, 40.1, 41.1, 42.15, 44.4, 45.45, 46.45]; under = [(xa, YI[0])]
+    seg = list(zip((xa,) + XL, XL + (xe,), YI))
+    for x0, x1, y in seg: under += [(x0, y), (x1, y)]
+    fold = lambda y: (ZT - 14.452 - .0237 * y) / .0304; under = np.array(under[1:] + [(xe, yf), (43.3, yf), (43.3, yw0), (xa, yw0)]); U = Polygon(under)
+    for half, x0, x1 in ((0, xa, None), (1, None, xe)):                         # the plane of the ramp and the level before the door meet in a line that runs a little aslant
+        c = U.intersection(Polygon([(xa - 1, -9), (fold(-9), -9), (fold(1), 1), (xa - 1, 1)] if not half else [(fold(-9), -9), (xe + 9, -9), (xe + 9, 1), (fold(1), 1)])); p = np.array(c.exterior.coords)[:-1]; p = p if Polygon(p).exterior.is_ccw else p[::-1]; z = ramp(p[:, 0], p[:, 1]); b.poly(np.c_[p, z - .03], "road_concrete", tint=40, lod=FINE); b.poly(np.c_[p, z], "step_concrete", tint=118, lod=COARSE); b.collide(np.c_[p, z], earcut2([p], z))
+    flat = lambda q, m, t, **k: b.tris([(x, y, float(ramp(x, y)) + k.get("up", 0)) for x, y in q], [[0, 1, 2], [0, 2, 3]], m, tint=t, lod=k.get("lod", FINE)); cell = lambda x0, x1, y0, y1: [(x0 + .005, y0 + .005), (x1 - .005, y0 + .005), (x1 - .005, y1 - .005), (x0 + .005, y1 - .005)]
+    for x0, x1, yi in seg:
+        cut = [x0 + (.25 if x0 > xa else 0)] + [v for v in lines if x0 + .3 < v < x1 - .3] + [x1 - (.25 if x1 < xe else 0)]
+        for u0, u1 in zip(cut[:-1], cut[1:]):
+            for y0, y1 in zip([yi] + Y[:-1], Y): flat(cell(u0, u1, y0, y1), "step_concrete", int(rng.integers(108, 129)))
+    for u0, u1 in zip((43.3, 43.65, 44.4, 45.45, 46.45), (43.65, 44.4, 45.45, 46.45, xe)): flat(cell(u0, u1, yw0, yf), "step_concrete", int(rng.integers(108, 129)))     # past the end of the ledge the slabs go on to the floor of the entrance
+    for x in (44.4, 45.45, 46.45, 47.5, 48.55, 49.6): b.quad((x - .005, yf, ZT + .003), (x + .005, yf, ZT + .003), (x + .005, 2.0, ZT + .003), (x - .005, 2.0, ZT + .003), "road_concrete", tint=40, lod=FINE)      # their joints on that floor: guess, no photograph shows it
+    for y in (.435, 1.59): b.quad((43.5, y - .005, ZT + .003), (49.97, y - .005, ZT + .003), (49.97, y + .005, ZT + .003), (43.5, y + .005, ZT + .003), "road_concrete", tint=40, lod=FINE)
+    for i, x in enumerate(XL):
+        granite(b, [(a, c, float(ramp(a, c))) for a, c in cell(x - .25, x + .25, YI[i + 1], -2.51)], 2 * i, FINE); flat(cell(x - .25, x + .25, -2.51, Y[2]), "step_concrete", 120); flat(cell(x - .25, x + .25, Y[2], Y[3]), "step_concrete", 114); flat([(x - .25, YI[i + 1]), (x + .25, YI[i + 1]), (x + .25, -2.51), (x - .25, -2.51)], RED, RT, up=.004, lod=(1,))
+        p = np.array([(x - .24, YI[i] - .02), (x + .25, YI[i + 1] - .01)]); n = (p[1] - p[0])[::-1] * (-1, 1) * .012; b.tris([(px, py, float(ramp(px, py)) + .004) for px, py in (p[0] - n, p[1] - n, p[1] + n, p[0] + n)], [[0, 1, 2], [0, 2, 3]], "cast_stone", tint=150, lod=FINE)     # pale joint at the corner of the granite
+    for i, (x0, x1, yi) in enumerate(seg):
+        z0, z1 = float(ramp(x0, yi)), float(ramp(x1, yi)); q = [(x0, yb, ZP + .005), (x1, yb, ZP + .005), (x1, yi, z1), (x0, yi, z0)]; [granite(b, [q[a] for a in f], 5 + i) for f in ((0, 1, 2), (0, 2, 3))]; b.collide_quad(*q)
+        if i: y, z = YI[i - 1], float(ramp(x0, YI[i - 1])); k = (y - yb) / (yi - yb); m = ZP + .005 + k * (z0 - ZP - .005); f = [(x0, yb, ZP + .005), (x0, yi, z0), (x0, y, z)]; granite(b, f, 5 + i); granite(b, f[::-1], 5 + i)
+    for x in XL: cage_light(b, x, -5.43, 15.76)
+    # ---- low walls: north end with its return along the wing, which stands on a ledge of granite with slabs behind it; the curved wall in the west; the parapet over the lower door
+    red_wall(b, [(xn, -5.45), (xn, -.53), (37.3, -.53)], [16.40, 16.40, 16.41], 14.8, joints=(.12, 2.37, 6.4, 8.6), seen=15.2)
+    for k, (x0, x1) in enumerate(((xn + .2, 38.85), (38.85, 41.29), (41.29, 43.3))): granite_box(b, x0, x1, yw0, -.32, 15.2, 15.83, stone=20 + k, skip="BL" + ("" if k == 2 else "R"))
+    for x in (38.85, 41.29): b.quad((x - .004, yw0 - .003, 15.5), (x + .004, yw0 - .003, 15.5), (x + .004, yw0 - .003, 15.815), (x - .004, yw0 - .003, 15.815), "paint_umber", lod=FINE)
+    b.box(xn + .2, 43.5, -.32, .46, 15.35, 15.81, "step_concrete", skip="DBL", tint=96, bevel=0); far = np.unique(np.r_[np.arange(0, len(WC), 3), len(WC) - 1]); top = np.interp(WC[:, 0], [44.4, 47.4], [16.40, 16.30]); red_wall(b, WC, top, 13.6, joints=np.arange(1.2, 18.6, 1.9), far=far, seen=np.where(WC[:, 0] < 47, 15.11, 13.9), stone=30)      # its foot below the steps beside its last two metres
+    for x in (33.0, 35.9): step_light(b, x, yw0, float(ramp(x, yw0)) + .22, 0)
+    i = int(np.argmin(np.abs(WF[:, 0] - 37.0))); step_light(b, *WF[i], ZP + .24, 180 + float(np.degrees(np.arctan2(d[i][1], d[i][0])))); red_wall(b, [(47.61, yk), (47.61, yf - .01)], 16.30, 14.02, joints=(1.46, 3.02), stone=41); b.quad((47.68, yk, 14.02), (47.68, yf - .01, 14.02), (47.82, yf - .01, 14.02), (47.82, yk, 14.02), "concrete_smooth", tint=90, lod=MID)
+    # ---- sloping glass behind the curved wall, light for the rooms below: only the aerial (white bars 1.2 m apart) and the lidar (top 16.3, foot 15.85) know it
+    LE = LineString(curve([(32.2, -11.5), (32.9, -11.75), (34.9, -12.55), (37.9, -13.05), (40.9, -12.75), (43.4, -11.85), (45.9, -10.7), (47.9, -9.5)], .8)); s = np.linspace(.9, float(np.linalg.norm(np.diff(WB, axis=0), axis=1).sum()) - 3.0, 14); S = np.r_[0, np.cumsum(np.linalg.norm(np.diff(WB, axis=0), axis=1))]
+    U = np.c_[np.interp(s, S, WB[:, 0]), np.interp(s, S, WB[:, 1])]; V = np.array([LE.interpolate(v).coords[0] for v in np.linspace(.15, LE.length - .1, len(s))]); zu, zl = 16.24, 15.85
+    for i in range(len(s) - 1): b.quad((*V[i], zl), (*V[i + 1], zl), (*U[i + 1], zu), (*U[i], zu), "glass_dark"); b.quad((*V[i], 15.1), (*V[i + 1], 15.1), (*V[i + 1], zl), (*V[i], zl), "concrete_smooth", tint=120)
+    for i in range(len(s)):
+        t = (V[min(i + 1, len(s) - 1)] - V[max(i - 1, 0)]); t = t / np.linalg.norm(t) * .06; p = [(*(V[i] - t), zl + .03), (*(V[i] + t), zl + .03), (*(U[i] + t), zu + .03), (*(U[i] - t), zu + .03)]; b.quad(*p, "paint_white", lod=MID)
+        for a, c in ((p[3], p[0]), (p[1], p[2])): b.quad((*a[:2], a[2] - .05), (*c[:2], c[2] - .05), c, a, "paint_white", lod=FINE)
+    for i, o in ((0, 1), (-1, -1)): b.poly([(*U[i], 15.1), (*V[i], 15.1), (*V[i], zl), (*U[i], zu)][::o], "concrete_smooth", tint=120)
+    b.collide(np.r_[np.c_[V, np.full(len(V), 15.1)], np.c_[V, np.full(len(V), 16.2)]], [q for i in range(len(V) - 1) for q in ((i, i + 1, i + 1 + len(V)), (i, i + 1 + len(V), i + len(V)))])
+    # ---- the stairs: 9 and 16 risers of exposed aggregate between two walls that are not parallel
+    yw = lambda x: np.interp(x, [47.0, 48.9, 49.9, 51.15, 53, 54.5, 56, 57.5, 59.0, 60.2], [-8.46, -8.63, -8.66, -8.75, -9.4, -9.98, -10.5, -10.95, -11.38, -11.72]); M = "aggregate_tan"; zl = 13.87; r1, t1, r2, t2 = (ZP - zl) / 9, .3625, .16, 6.4 / 15; xl, zf = 52.6, zl - 16 * r2
+    sq = lambda *p, lod, tint=165: b.quad(*p, M, uv=np.array([(v[1], v[0] + v[2]) for v in p]) * 2, lod=lod, tint=tint)          # the grain of the stone is half as coarse as the material by itself
+    for x0, z0, n, r, t in ((xs, ZP, 9, r1, t1), (xl, zl, 16, r2, t2)):
+        for k in range(n):
+            x, z = x0 + k * t, z0 - k * r; lo = z - r - (0 if k < n - 1 else .5); a, c = float(yw(x)) - .06, ye + .06; sq((x, a, lo), (x, c, lo), (x, c, z), (x, a, z), lod=(1,)); sq((x, a, lo), (x, c, lo), (x, c, z - .035), (x, a, z - .035), lod=FINE)
+            sq((x + .02, a, z - .035), (x + .02, c, z - .035), (x + .02, c, z), (x + .02, a, z), lod=FINE, tint=135); sq((x, a, z), (x + .02, a, z), (x + .02, c, z), (x, c, z), lod=FINE); b.quad((x, c, z - .035), (x + .02, c, z - .035), (x + .02, a, z - .035), (x, a, z - .035), "shadow_void", lod=FINE)
+            if k < n - 1: sq((x, a, z - r), (x + t, float(yw(x + t)) - .06, z - r), (x + t, c, z - r), (x, c, z - r), lod=MID)
+        x1, x2 = x0 + (n - 1) * t, x0 + n * t; p = [(x0, float(yw(x0)), z0), (x2, float(yw(x2)), z0 - n * r), (x2, ye, z0 - n * r), (x0, ye, z0)]; sq(*p, lod=FAR); b.collide_quad(*p)
+    x1 = xs + 8 * t1; p = [(x1, float(yw(x1)) - .06, zl), (51.15, float(yw(51.15)) - .06, zl), (xl, float(yw(xl)) - .06, zl), (xl, ye + .06, zl), (x1, ye + .06, zl)]; b.poly(p, M, uv=np.array(p)[:, :2] * 2, tint=165); b.collide(p, [[0, 1, 2], [0, 2, 3], [0, 3, 4]])
+    red_wall(b, [(47.4, -5.43), (49.45, -5.43), (58.45, -5.43), (59.35, -5.43)], [16.30, 16.30, 12.42, 12.42], 10.8, joints=(1.6, 3.5, 5.0, 6.9, 10.3), seen=11.2, stone=44)
+    J = [(49.9, 51.15, 15.50), (51.15, 52.95, 14.88), (52.95, 54.45, 14.25), (54.45, 55.85, 13.65), (55.85, 57.25, 13.08), (57.25, 59.4, 12.52)]
+    for k, (x0, x1, z) in enumerate(J): a, c = np.array([(x0, float(yw(x0))), (x1, float(yw(x1)))]); n = np.array([(c - a)[1], -(c - a)[0]]); n *= .21 / np.linalg.norm(n); red_wall(b, [a + n, c + n], z, 10.8, seen=(13.0, 12.9, 12.4, 11.9, 11.5, 11.2)[k], stone=52 + k)
+    with b.at(59.8, -11.76, 0, rot=-15) as c: granite_box(c, -.42, .42, -.42, .42, 10.8, 12.52, stone=60, seen=11.2)     # the block that ends it
+    line = lambda x: np.interp(x, [xs, xs + 8 * t1, xs + 9 * t1, xl, xl + 15 * t2], [ZP, ZP - 8 * r1, zl, zl, zf + r2]) + .87
+    for s, L in ((1, (47.9, 49.2, 50.6, 51.9, 53.2, 54.6, 56, 57.4, 58.8)), (-1, (48.0, 49.3, 50.6, 52, 53.4, 54.8, 56.2, 57.6, 58.9))):
+        y = (lambda x: ye - .07) if s > 0 else (lambda x: float(yw(x)) + .075); b.pipe([(x, y(x), float(line(x))) for x in (47.3, xs, xs + 8 * t1, xs + 9 * t1, xl, 53, 54.5, 56, 57.5, 59.0, 59.35)], .024, "paint_black")
+        for x in L: b.pipe([(x, y(x), float(line(x)) - .01), (x, y(x), float(line(x)) - .07), (x, y(x) + s * .08, float(line(x)) - .09)], .009, "paint_black", n=(5, 0, 0), lod=FINE)
+    step = lambda x: float(line(x)) - .87 + .40
+    for x in (48.8, 49.9, 51.4, 52.8, 54.6, 57.6): step_light(b, x, ye, step(x), 0)
+    for x in (48.5, 50.5, 52.1, 53.7, 55.1, 56.5, 58.2): step_light(b, x, float(yw(x)), step(x), 180 + float(np.degrees(np.arctan2(yw(x + .3) - yw(x - .3), .6))))
+    # ---- under the terrace, on the level of the passage: a glass front with a double door, over it a planter of the same granite as a roof
+    W = b.walls([(47.7, yk), (47.7, -.42)], 15.4, 11.0, "concrete_smooth", closed=False, tint=110)[0]; W.put(Curtain(3.43, 2.67, cols=[.455, .725], rows=[.805], cap=(.07, .08), mat="aluminium", glass="glass_curtain", depth=.12, doors={1: Leaf("g", (), handle="pull", stile=.09), 2: Leaf("g", (), handle="pull", stile=.09, hand="left")}), 1.735, 11.35, use="lobby", floor=11.35)
+    x0, x1, y0, y1, zb, zt = 47.82, 50.0, yk, -2.95, 14.02, 15.45
+    for f, k in (([(x1, y0, zb), (x1, y1, zb), (x1, y1, zt), (x1, y0, zt)], ALL), ([(x1, y1, zb), (x0, y1, zb), (x0, y1, zt), (x1, y1, zt)], ALL), ([(x1, y0, zt), (x1, y1, zt), (x1 - .13, y1 - .13, zt), (x1 - .13, y0, zt)], MID), ([(x1, y1, zt), (x0, y1, zt), (x0, y1 - .13, zt), (x1 - .13, y1 - .13, zt)], MID),
+                 ([(x1 - .13, y1 - .13, zt - .06), (x1 - .13, y0, zt - .06), (x1 - .13, y0, zt), (x1 - .13, y1 - .13, zt)], FINE), ([(x0, y1 - .13, zt - .06), (x1 - .13, y1 - .13, zt - .06), (x1 - .13, y1 - .13, zt), (x0, y1 - .13, zt)], FINE)): granite(b, f, 63, k)
+    b.quad((x0, y0, zt - .06), (x1 - .13, y0, zt - .06), (x1 - .13, y1 - .13, zt - .06), (x0, y1 - .13, zt - .06), "mulch_bark"); b.quad((x0, y1, zb), (x1, y1, zb), (x1, y0, zb), (x0, y0, zb), "concrete_smooth", tint=90, lod=MID); b.collide_box(x0, x1, y0, y1, zb, zt)
+    z = 15.02; b.quad((x1 + .003, y0, z), (x1 + .003, y1, z), (x1 + .003, y1, z + .014), (x1 + .003, y0, z + .014), "paint_umber", lod=FINE); b.quad((x1, y1 + .003, z), (x0, y1 + .003, z), (x0, y1 + .003, z + .014), (x1, y1 + .003, z + .014), "paint_umber", lod=FINE)
+    for _ in range(26):                                                   # grasses in it
+        x, y, a = rng.uniform(x0 + .15, x1 - .3), rng.uniform(y0 + .15, y1 - .3), rng.uniform(0, 6.28); u = np.array([np.cos(a), np.sin(a)]); h = rng.uniform(.55, .85); m = np.array([x, y])
+        for k in range(3): v = np.array([np.cos(a + 1.05 * k * 2), np.sin(a + 1.05 * k * 2)]); w = np.array([-v[1], v[0]]) * .05; p = m + v * .30; b.tris([(*(m - w), zt - .06), (*(m + w), zt - .06), (*(p + w * .7), zt + h * .8), (*(p + v * .22), zt + h)], [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], "leaf_bright", lod=FINE)
+    b.box(x0 + .1, x1 - .2, y0 + .1, y1 - .2, zt - .06, zt + .5, "leaf_green", skip="D", tint=140, lod=COARSE)
+    b.handrail([(47.6, -.34, ZT), (49.62, -.34, ZT)], h=.97, r=.02, rails=3, posts=[0, .95, 2.02], mat="paint_black"); b.collide_quad((47.6, -.34, ZT - .5), (50.0, -.34, ZT - .5), (50.0, -.34, ZT + .97), (47.6, -.34, ZT + .97)); x, y0, y1 = 43.2, -4.65, -2.03; b.pipe([(x, y1, 15.6), (x, y1, 16.64), (x, y1 - .06, 16.70), (x, y0 + .06, 16.70), (x, y0, 16.64), (x, y0, 15.5)], .03, "paint_black"); b.collide_box(x - .03, x + .03, y0, y1, 15.5, 16.73)
+    with b.at(43.4, -.4, 0) as p:                                         # telephone of the campus police on the last pier: yellow box, round dark sign, blue lamp
+        p.box(-.12, .12, -.13, 0, 16.82, 17.2, "cloth_gold", skip="B", tint=150, lod=MID); p.quad((-.08, -.134, 16.86), (.08, -.134, 16.86), (.08, -.134, 17.0), (-.08, -.134, 17.0), "paint_black", lod=FINE); p.disc(0, -.012, 18.88, .27, .012, "paint_charcoal", 20); p.pipe([(0, -.03, 17.2), (0, -.03, 18.6)], .012, "metal_pewter", lod=FINE)
+        with p.at(-.33, -.12, 18.98) as c: c.revolve(Profile(.05, -.12).to(.07, -.04).to(.07, 0), "paint_black", n=(10, 0, 0)); c.revolve(Profile(.055, 0).to(.055, .10).to(0, .13), "paint_navy", n=(10, 0, 0)); c.box(-.03, .03, .02, .12, -.05, .0, "paint_black", skip="B", lod=FINE)
+    # ---- what the ground must know
+    q = np.vstack([[(xn, -.42), (xn, -10.3)], WB[(WF[:, 0] > xn + .3)], [(51.15, -8.95), (58.95, -11.5), (58.95, yk), (47.45, yk), (47.45, -.42)]]); b.paving.append(np.round(b.campus(q), 2).tolist())
+    g.pads += [Polygon([(31.2, -21.4), (60.3, -21.4), (60.3, 0), (31.2, 0)]), Polygon([(47, 0), (112, 0), (112, -8.4), (47, -8.4)])]
+    b.note("1462 Clifton Road: terrace, stairs and the west front are measured; the lower storey of the south and east sides, the sloping glass behind the curved wall of the terrace (seen from the air only) and what lies behind the glass door under the terrace are guesses.")
 
 
 @special("way/43318134")
 def clifton_1462(g):
     """1462 Clifton Road: white concrete frame, splayed precast panels, hoods over the plaza windows, the deep entrance and the terrace in front of it.
-    Measured in the lidar (terrace 15.4, plaza 11.3, stairs between x 48.6 and 59) and read off photographs 001, 006 to 010; the sides away from the promenade follow the front."""
+    Measured in the lidar and read off photographs 001, 006 to 010; the sides away from the promenade follow the front. The floor of the entrance lies .31 m higher than the walk: a ramp of slabs leads up to it."""
     b, q = g.b, g.sp; T, W = g.shell("tower"), g.shell("wing"); tan = 14; white = q["wall"][0]["tint"]; z1, z2 = 19.85, 31.8
     for f in T.w:  # three storeys of panels on all four sides
         n = round(f.L / 7.31); f.bare = f.head > 200 and f.head < 280
@@ -97,9 +274,9 @@ def clifton_1462(g):
             with f.on(u, zb) as p: p.quad((-w / 2, 0, .004), (w / 2, 0, .004), (w / 2, .85, .004), (-w / 2, .85, .004), "step_concrete", lod=FINE, tint=90)
     b.foot_ok(4, "photographs 008 and 009: the dark slots of the low wing run down to the floor")
     # ------------------------------------------------------------ the plaza side: hoods, dark glass below them, the entrance in the first bay
-    f = front; B = bays(f.L, 9, .6, .47); u, w = B[0]; zf = 15.44; back = f.recess(Void(w, 18.85 - zf, depth=2.4), u, zf); back.zone(-99, 99, "marble_calico", 90); gw = back.L - .45; back.put(Curtain(gw, 2.86, cols=[.13, .29, .45, .52, .68, .84], rows=[.86], cap=(.07, .08), mat="paint_black", glass="glass_curtain", doors={1: Leaf("g", (), handle="pull", stile=.09), 2: Leaf("g", (), handle="pull", stile=.09, hand="left"), 4: Leaf("g", (), handle="pull", stile=.09), 5: Leaf("g", (), handle="pull", stile=.09, hand="left")}), back.L / 2 - .1, zf, use="lobby", floor=zf)
+    f = front; B = bays(f.L, 9, .6, .47); u, w = B[0]; zf = 15.75; back = f.recess(Void(w, 18.85 - zf, depth=2.4), u, zf); back.zone(-99, 99, "marble_calico", 90); gw = back.L - .45; back.put(Curtain(gw, 2.86, cols=[.13, .29, .45, .52, .68, .84], rows=[.86], cap=(.07, .08), mat="paint_black", glass="glass_curtain", doors={1: Leaf("g", (), handle="pull", stile=.09), 2: Leaf("g", (), handle="pull", stile=.09, hand="left"), 4: Leaf("g", (), handle="pull", stile=.09), 5: Leaf("g", (), handle="pull", stile=.09, hand="left")}), back.L / 2 - .1, zf, use="lobby", floor=zf)
     with f.on(u, zf) as p:
-        p.quad((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, 2.5, 0), (-w / 2, 2.5, 0), "step_stone", tint=100); p.collide_quad((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, 2.5, 0), (-w / 2, 2.5, 0)); [p.revolve(Profile(.11, 0).to(.11, .012).to(.08, .012), "lamp_glow", n=(12, 0, 0)) for _ in ()]
+        p.quad((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, 2.5, 0), (-w / 2, 2.5, 0), "step_concrete", tint=118); p.collide_quad((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, 2.5, 0), (-w / 2, 2.5, 0)); [p.revolve(Profile(.11, 0).to(.11, .012).to(.08, .012), "lamp_glow", n=(12, 0, 0)) for _ in ()]
         for x in (-2.0, 0, 2.0):
             with p.at(x, 1.1, 18.835 - zf, tilt=(180, 0)) as c: c.revolve(Profile(.12, 0).to(.12, .012), "paint_white", n=(12, 0, 0)); c.revolve(Profile(.09, .0125).to(.09, .014), "lamp_glow", n=(12, 0, 0)); c.mark("light", 0, 0, .05)
     with f.on(u, 0) as p: p.letters("1462", .62, "sign_dark", z=19.13, raised=.05, width=1.75)
@@ -115,26 +292,7 @@ def clifton_1462(g):
                 for x in (-1.6, 0, 1.6):
                     with p.at(x, -1.054, 16.45) as s: s.wall_light("flood")
     g.done_doors.append(dict(d=dict(kind="main"), f=f, u=B[3][0], z=11.34, op=Door(1.9, 2.4), w=1.9))
-    # ------------------------------------------------------------ the terrace and the stairs to the plaza
-    y0 = float(f.a[1]); x0, x1, ye = 20.0, 48.6, -21.4; zt = 15.42; s0, s1 = y0 - 6.0, y0 - 11.2; low = lambda *P: min(float(b.ground(*p)) for p in P) - .5
-    b.extrude([(x0, ye), (x1, ye), (x1, y0), (x0, y0)], low((x1, ye), (x1, y0), (x1, -10)), zt, PINK, cap_mat=SLABS, collide=True)
-    n = 9; X = np.linspace(x0 - 3.2, x0, 2); Y = np.linspace(ye, y0, n); G = np.array([[(x, y, max(zt if i else -99, float(b.ground(x, y)) + .012)) for y in Y] for i, x in enumerate(X)]); b.grid(G, SLABS, lod=MID)
-    granite(b, [(x1 - .22, y0 - .1), (x1 - .22, s0 + .2)], zt + 1.05, base=11.0); granite(b, [(x1 - .22, s1 - .2), (x1 - .22, ye)], zt + 1.05, base=11.0)
-    r, t, n1, n2, ld = .1555, .33, 10, 16, 1.7; X = x1; Z = zt; w = s0 - s1
-    with b.at(x1, (s0 + s1) / 2, zt, rot=90) as p:
-        p.steps(w, n1, r, t, "step_concrete", landing=0, below=.9)
-        with p.at(0, -(n1 - 1) * t, -n1 * r) as c: c.extrude([(-w / 2, -ld), (w / 2, -ld), (w / 2, 0), (-w / 2, 0)], -2.8, 0, "step_concrete", collide=True)
-        with p.at(0, -(n1 - 1) * t - ld, -n1 * r) as c: c.steps(w, n2, r, t, "step_concrete", landing=0, below=.9)
-        L1 = (n1 - 1) * t; L2 = L1 + ld; L3 = L2 + (n2 - 1) * t; foot = [(0, 0), (L1, -n1 * r), (L2, -n1 * r), (L3, -(n1 + n2) * r), (L3 + .7, -(n1 + n2) * r)]
-        for s in (-1, 1):
-            p.handrail([(s * (w / 2 - .1), -d, h) for d, h in foot[:4]], end=.3, rails=1, post=1.65)
-            for d, h in ((1.2, -.45), (L1 + .8, -n1 * r), (L2 + 1.6, -n1 * r - .75), (L2 + 3.8, -n1 * r - 1.75)):
-                with p.at(s * (w / 2 - .002), -d, h + .42, rot=90 if s < 0 else -90) as c: c.disc(0, 0, 0, .13, .09, "lamp_glow", 10, r1=.05); c.mark("light", 0, -.15, 0)
-    for y in (s0 + .21, s1 - .21): granite(b, [(x1 + d, y) for d, _ in foot], [zt + h + 1.05 for _, h in foot], base=10.9)
-    with b.at(x1 - 2.2, y0 - 5.7, zt) as p: p.handrail([(0, 0, 0), (0, 4.6, 0)], rails=2, h=.95) if False else None
-    b.handrail([(50.4, y0 - .5, zt), (50.4, y0 - .5, zt)], rails=1) if False else None
-    for v in ([(x0, ye), (x1, ye), (x1, y0), (x0, y0)], [(x1 + L3 - .5, y0 - 30), (112, y0 - 30), (112, y0), (50.2, y0), (50.2, s0 + .45), (x1 + L3 - .5, s0 + .45)]): b.paving.append(np.round(b.campus(np.array(v)), 2).tolist())
-    g.pads += [Polygon([(x0 - 3, ye), (x1, ye), (x1, y0), (x0 - 3, y0)]), Polygon([(x1, y0), (112, y0), (112, y0 - 8), (x1, y0 - 8)])]; b.note("1462 Clifton Road: terrace, stairs and the west front are measured; the lower storey of the south and east sides and the far edge of the terrace toward the School of Medicine are guesses.")
+    terrace_1462(g, f)
     q["window"] = None; g.walks = [k for k in g.walks if k["f"] is not front and k["f"] not in list(W.w)]
 
 

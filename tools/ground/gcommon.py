@@ -2,8 +2,8 @@
 import json, os, sys
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-GEO = os.path.join(ROOT, ".cache", "geo"); WORK = os.path.join(ROOT, ".cache", "ground"); WORLD = os.path.join(ROOT, "public", "assets", "world"); SHIP = os.path.join(ROOT, "public", "assets", "ground")
-STAGE = os.path.join(WORK, "stage"); OUT = os.path.join(STAGE, "ground")  # finished files wait here until publish.py puts all of them in place at once
+GEO = os.path.join(ROOT, ".cache", "geo"); WORK = os.environ.get("GROUND_WORK") or os.path.join(ROOT, ".cache", "ground"); WORLD = os.path.join(ROOT, "public", "assets", "world"); SHIP = os.path.join(ROOT, "public", "assets", "ground")
+STAGE = os.path.join(WORK, "stage"); OUT = os.path.join(STAGE, "ground")  # finished files wait here until publish.py puts all of them in place at once; GROUND_WORK = a copy of the folder, to try something while others read the real one
 for p in (WORK, OUT, os.path.join(STAGE, "world"), SHIP): os.makedirs(p, exist_ok=True)
 sys.path.insert(0, os.path.join(ROOT, "tools", "geo"))
 CORE = (-620.0, -480.0, 820.0, 960.0); X0, Y0, X1, Y1 = CORE; SIZE = 1440.0; BASE = 280.0

@@ -54,6 +54,17 @@ One looks in through clear glass, by day and more so in the evening [M, 085; pla
 | Foot of the street wall, x 6 / 46 / 51 / 56 of the frame | 19.0 / 17.45 / 17.0 / 16.1 |
 | Platform before the north doors; foot of its stairs | 20.70; 19.55 |
 
+### The raised beds before the hall
+
+Walls, wide seats, skylights and the six clipped shrubs stand where lines of sight of photographs 047, 084 and 085 cross (they miss each other by 1 to 8 cm); photograph 076 from above and the aerial of October 2025 agree with them [M].
+
+* **Three beds** between the house and the plaza walk: before the link, between the portal and the middle opening, before the doors. Their walls are two courses of smooth light grey blocks, .61 by .20 m, .36 m thick; tops at 15.87, about .45 m above the walk; small louvred vents in them. The brick between the beds is open to the walk, also before the portal.
+* **Two wide seats** beside the brick before the doors: a smooth light slab .75 m wide, top 15.98, on split stone.
+* **Soil** at 15.82 along the walls; it rises quickly behind them and lies at 16.1 to 16.2 round the shrubs and the skylights.
+* **Three skylights** of blue-grey granite over the rooms under the plaza. A body with leaning sides, on it, .13 m back, an upright rim with one pane of glass; the high edge, 1.2 m wide, looks towards the walk (16.71), the top falls by 15 degrees towards the hall and grows wider on the way (outline of the glass from 076).
+* **Three garden loudspeakers**, green caps on short legs, .4 m high.
+* Grey pebbles along the foot of the hall and of the link; plaza walk of light concrete with paler bands; on its west side a precast seat wall with a rounded cap, all along it.
+
 Written out in `.cache/work/centre/randall-rollins_terrain.json` (heights, paving, beds). The model draws its own brick from the south-east steps out to the concrete band, the soil beside the landing, and the planted slope at the east corner, because the ground still shows the drive of the older house there.
 
 ## Not certain, not modelled
@@ -64,7 +75,8 @@ Written out in `.cache/work/centre/randall-rollins_terrain.json` (heights, pavin
 * The narrow windows on the hidden sides (east notch, return of the west block) and those towards the court between the two houses follow the windows that can be seen.
 * The service lane under the street side (plan) has no visible gate in photographs 067 and 082 and is left out.
 * The fan of low steps at the east corner, (157–162, 700–703), is a slope in the ground.
-* The script also builds the two precast seat walls along the south walk (`seat_walls`), because no other house owns them: see "Free-standing things" in `centre-rollins.md`. Their places are good to .7 m, and how far they go to the south is not known.
+* The script also builds the precast seat wall on the west side of the plaza walk (`seat_walls`), because no other house owns it: see "Free-standing things" in `centre-rollins.md`. Its place is good to .7 m. What stands further south belongs to `centre-south-walk.md`.
+* Guessed round the raised beds: the wall of the bed before the link towards the small paved court, the low edge of that bed before the portal, how far the soil rises before the link, and the places of the loose shrubs (only the clipped ones are measured).
 * The glass of the hall is clearly green in photographs 047 and 084; the clear glass of the kit can only be neutral, so the hall looks a little greyer than it is.
 * Shields and emblems are left out on purpose.
 

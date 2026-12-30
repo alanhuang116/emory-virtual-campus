@@ -13,6 +13,7 @@ import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); A = os.path.join(ROOT, 'public', 'assets'); V = os.path.join(A, 'vegetation')
 _f = os.path.join(ROOT, 'tools', 'vegetation', 'edits.json'); EDITS = json.load(open(_f, encoding='utf8')) if os.path.exists(_f) else {}
+YOUNG = 9.0  # m: up to this height a narrow tree may be one that was planted a few years ago
 
 
 def step_back(c, x, z, h, r, y, model, base):
@@ -30,7 +31,13 @@ def step_back(c, x, z, h, r, y, model, base):
 
 def fits(m, r):
     """Whether a tree that stands by itself, with a crown of this radius, may have this model: none out of a forest, and a wide crown is never the thin one of a young tree drawn out."""
-    return 'forest' not in m['id'] and not (m['id'].endswith('_young') and r > 2.2)
+    return 'forest' not in m['id'] and not ('_young' in m['id'] and r > 1.7 * m['rc'])
+
+
+def like(M, names, s, hh, rr, young=False):
+    """The model of the kind `s` that comes nearest to a height and a radius. `young`: one of the young trees, if there is one that fits."""
+    ks = [k for k, m in enumerate(M) if names[m['sp']] == s and m['kind'] == 'tree' and fits(m, rr)]; ks = ([k for k in ks if '_young' in M[k]['id']] or ks) if young else ks
+    return min(ks, key=lambda k: abs(np.log(hh / M[k]['H'])) + abs(np.log(rr / M[k]['rc'])))
 
 
 def planted():
@@ -44,14 +51,18 @@ def planted():
         d = np.where(there, np.hypot(x0 - a, z0 - c), 99); i = int(d.argmin()); assert d[i] < far, f'edits.json: no tree within {far} m of {a}, {c}'; return i
     for a, c, up in EDITS.get('lift', []): lift[at(a, c)] = up
     for a, c, kind, hh, rr, *low in EDITS.get('make', []):
-        i = at(a, c); h[i], r[i] = hh, rr; base[i] = round(low[0] * 255) if low else base[i]; model[i] = min((k for k, m in enumerate(M) if names[m['sp']] == kind and m['kind'] == 'tree' and fits(m, rr)), key=lambda k: abs(np.log(hh / M[k]['H'])) + abs(np.log(rr / M[k]['rc'])))
+        i = at(a, c); h[i], r[i] = hh, rr; base[i] = round(low[0] * 255) if low else base[i]; model[i] = like(M, names, kind, hh, rr)
     for a, c, u, v in EDITS.get('move', []): i = at(a, c); x[i], z[i] = u, v
     for a, c, u, v, rr, low in EDITS.get('crown', []): i = at(a, c); x[i], z[i], r[i], base[i] = u, v, rr, round(low * 255)
     for a, c in EDITS.get('drop', []) + EDITS.get('felled', []): model[at(a, c)] = 255
     for c in EDITS.get('clear', []): step_back(c, x, z, h, r, y, model, base)
+    # a model of a large tree drawn far smaller is a dense ball of leaves: where the survey saw a small, narrow tree it was a young one
+    for i in np.flatnonzero((model[:C] != 255) & (h[:C] < YOUNG)):
+        m = M[model[i]]; k = like(M, names, names[m['sp']], h[i], r[i], True)
+        if m['kind'] == 'tree' and h[i] < .6 * m['H'] and '_young' in M[k]['id'] and r[i] < 1.35 * M[k]['rc']: model[i] = k
     y = y.copy(); new = EDITS.get('add', []); K = len(new)
     if K:
-        kind = lambda s, hh, rr: min((k for k, m in enumerate(M) if names[m['sp']] == s and m['kind'] == 'tree' and fits(m, rr)), key=lambda k: abs(np.log(hh / M[k]['H'])) + abs(np.log(rr / M[k]['rc'])))
+        kind = lambda s, hh, rr: like(M, names, s, hh, rr, hh < YOUNG)  # the survey of 2018 did not see them: what is small among them is young
         put = lambda a, b: np.concatenate([a[:C], np.array(b, a.dtype), a[C:]])
         px, pz = [n[0] for n in new], [n[1] for n in new]; x, z, x0, z0, mx, mz = put(x, px), put(z, pz), put(x0, px), put(z0, pz), put(mx, px), put(mz, pz); h, r, lift = put(h, [n[3] for n in new]), put(r, [n[4] for n in new]), put(lift, [0] * K)
         model, crowd, base, status = put(model, [kind(*n[2:5]) for n in new]), put(crowd, [0] * K), put(base, [round(n[5] * 255) for n in new]), put(status, [2] * K); y = put(y, [0] * K); N += K; C += K

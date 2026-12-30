@@ -303,7 +303,7 @@ void main() {
 				at = home - rim * ( ma.z - 0.02 ) + vec2( - rim.y, rim.x ) * ( r.y - 0.5 ) * 0.07; m = ( at - uWin.xy ) * uWin.z; rim = inward( m ); at -= rim * ( textureLod( tMapA, m, 0.0 ).z - 0.002 - 0.030 * r.z * r.z ); m = ( at - uWin.xy ) * uWin.z; ma = textureLod( tMapA, m, 0.0 );
 				vec2 o = m - rim * 0.09 * uWin.z; mc = textureLod( tMapE, o, 0.0 ); if ( mc.x + mc.y + mc.w < 0.5 || textureLod( tMapC, m, 0.0 ).x > 0.66 || ma.y < 0.25 || ma.z > 0.07 || abs( textureLod( tMapA, o, 0.0 ).x - ma.x ) > 0.05 ) GONE
 			}
-			mi = m + rim * 0.11 * uWin.z; ma.y = textureLod( tMapA, mi, 0.0 ).y;
+			mi = m + rim * 0.11 * uWin.z; vec2 further = textureLod( tMapA, mi, 0.0 ).xy; if ( abs( further.x - ma.x ) > 0.22 ) GONE /* on the way up a wall */ ma.y = further.y;
 		}
 	}
 	vec3 p = vec3( at.x, uWin.w + ma.x, at.y );

@@ -3,7 +3,7 @@
 //   node tools/voice/pack.mjs [--out .cache/voice] [--partly]
 //     voice.tar        the recordings and their two lists, as they lie beside the campus: unpacked in the folder of a finished build it gives voice/index.en.bin, voice/en-f1/….mp3 …
 //     voice-cast.tar   the reference recordings of the fourteen voices and of the understudy of one: without them no line could ever be added in the same voices (put into .cache/voice/cast)
-//     voice-zh-g2.tar  the Chinese pages read by the understudy of the guide (cast.json: `spare`), if she is there (record.py … --site .cache/voice/spare): unpacked over the first she has the part, and nothing else changes
+//     voice-zh-g.tar   the Chinese pages read by the other voice of the guide, a man (cast.json: `spare`; since 29 December 2026 the woman has the part), if he is there (record.py … --site .cache/voice/spare): unpacked over the first he has the part, and nothing else changes
 //     voice.sha256     the sums of all, as `sha256sum -c` reads them
 // The same recordings always give the same file. Before that everything is counted: a line of lines.json without its recording, a recording nobody asks for or one that is missing in the lists stops the work, unless --partly.
 import { createHash } from 'node:crypto'; import { closeSync, existsSync, openSync, readFileSync, readdirSync, writeFileSync, writeSync } from 'node:fs'; import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url';

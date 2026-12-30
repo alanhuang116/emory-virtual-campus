@@ -23,11 +23,13 @@ export class Rotors {
 
 /** What an apparatus says for itself: pure tones that rise, fall and die away, made on the spot. */
 type Tone = readonly [at: number, from: number, to: number, long: number, gain: number, shape?: OscillatorType];
-const SAYS: Record<'spin' | 'link' | 'scan' | 'clear' | 'home', readonly Tone[]> = {
+const SAYS: Record<'spin' | 'link' | 'scan' | 'clear' | 'low' | 'count' | 'home', readonly Tone[]> = {
   spin: [[0, 1046, 1046, 0.09, 0.05, 'triangle'], [0.1, 1318, 1318, 0.09, 0.05, 'triangle'], [0.2, 1568, 1568, 0.16, 0.05, 'triangle']],
   link: [[0, 740, 1480, 0.11, 0.07], [0.1, 2217, 2217, 0.3, 0.045], [0.16, 2960, 2960, 0.34, 0.022]],
   scan: [[0, 168, 46, 1.3, 0.34], [0.02, 420, 3600, 1.05, 0.03], [0.05, 427, 3650, 1.05, 0.026], [0.02, 1976, 1976, 1.5, 0.05], [0.34, 1976, 1976, 1.2, 0.024], [0.68, 1976, 1976, 1, 0.011]],
   clear: [[0, 2800, 380, 0.7, 0.03], [0, 52, 124, 0.6, 0.16], [0.42, 1480, 1480, 0.4, 0.03]],
+  low: [[0, 988, 988, 0.12, 0.07, 'triangle'], [0.15, 784, 784, 0.24, 0.07, 'triangle'], [0.62, 988, 988, 0.12, 0.07, 'triangle'], [0.77, 784, 784, 0.34, 0.07, 'triangle']],
+  count: [[0, 1175, 1175, 0.09, 0.055, 'triangle']],
   home: [[0, 1318, 1318, 0.13, 0.06], [0.14, 988, 988, 0.3, 0.06]],
 };
 export function says(ac: BaseAudioContext, what: string, out: AudioNode, gain = 1): void {

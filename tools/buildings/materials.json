@@ -1210,5 +1210,17 @@
   "name": "aggregate_tan",
   "kind": "ground",
   "note": "washed concrete with brownish yellow pebbles, for garden walks (healing garden of the Winship Cancer Institute)"
+ },
+ {
+  "id": 202,
+  "name": "concrete_walk",
+  "kind": "ground",
+  "note": "broom-finished concrete in the grey-brown of the walks that the ground of the game draws, for paving of a model that meets them (court of the Health Sciences Research Buildings)"
+ },
+ {
+  "id": 203,
+  "name": "mulch_bark",
+  "kind": "ground",
+  "note": "shredded hardwood bark, dark brown, as the ground of the game has it in its bark beds (court of the Health Sciences Research Buildings)"
  }
 ]

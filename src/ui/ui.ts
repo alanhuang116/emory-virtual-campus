@@ -403,7 +403,7 @@ export class UISystem implements GameSystem, App {
   }
   /** While he is busy with a drone: the walker's instruments give way to what its lens shows. */
   private above2(dt: number, hud: Hud): void {
-    const s = this.host.drone; if (!s) return; const on = s.phase !== 'off'; hud.aloft(on, on && s.phase !== 'fly' && s.phase !== 'home'); if (!on && !this.high) return;
+    const s = this.host.drone; if (!s) return; const on = s.phase !== 'off'; hud.aloft(on, on && s.phase !== 'fly' && s.phase !== 'home'); if (on) hud.cell.update(s); hud.el.classList.toggle('homeward', s.phase === 'home'); if (!on && !this.high) return;
     if (!this.asked2) { this.asked2 = true; const { ctx, atlas } = this; if (ctx && atlas) void part(() => import('./drone.ts')).then((m) => { this.high = new m.DroneView({ ctx, atlas, where: this.where, lens: hud.lens, sight: () => this.host.drone, sound: (x) => this.sound(x), keys: () => hud.keysOf(this.host.play?.activity() ?? null) }); hud.el.before(this.high.el); }, (e: unknown) => { this.asked2 = false; console.warn('drone view', e); }); }
     this.high?.update(dt, (this.room ??= this.free()));
   }

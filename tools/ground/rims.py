@@ -31,7 +31,8 @@ def lying(f):
 
 
 def main():
-    files = [f for f in glob.glob(os.path.join(ROOT, ".cache", "buildings", "*.npz")) if not os.path.basename(f).startswith("ground-")]
+    import wishes
+    files = [f for _, f in wishes.files()]
     with Pool(8) as pool: q = [r for r in pool.imap_unordered(lying, files, chunksize=4) if r is not None]
     print("surfaces on the ground:", *write("over.gz", np.concatenate([a for a, _ in q]), np.concatenate([b for _, b in q])))
     import edits; json.dump([dict(p=np.round(shapely.get_coordinates(g.exterior), 3).tolist(), z=z) for g, z in edits.LEVEL], open(os.path.join(WORK, "stage", "flat", "levels.json"), "w"))

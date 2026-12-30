@@ -144,6 +144,18 @@ def read(streets):
     return out
 
 
+BY_HAND = [((172.1, 696.1), (175.35, 689.0), 2.0, True), ((616.7, 461.5), (625.5, 463.1), 2.2, False)]  # ladder crossings that no street of the list has (aerial of October 2025): the middle of both ends, width, red paving between the bars; Rollins School of Public Health, mouth of the brick drive; Health Sciences Research Building I, mouth of the service drive
+
+
+def by_hand():
+    out = []
+    for a, b, w, red in BY_HAND:
+        a, b = np.array(a), np.array(b); l = np.linalg.norm(b - a); d = (b - a) / l; q = np.array([d[1], -d[0]]) * w / 2; n = max(2, int(round(l / 1.15)))
+        if red: out.append(dict(k=4, a=105, f=np.array([a + q, b + q, b - q, a - q])))
+        out += [dict(k=1, a=105, w=HALF.index(.10), p=np.array([a + e, b + e])) for e in (-q, q)] + [dict(k=1, a=105, w=HALF.index(.225), p=np.array([a + d * l * u - q * .9, a + d * l * u + q * .9])) for u in (np.arange(n) + .5) / n]
+    return out
+
+
 def crossings(road, done):
     """Marked crossings of the map where nothing was read: bars along the street over the width of the walk."""
     W = pickle.load(open(os.path.join(WORK, "ways_smooth.pkl"), "rb")); near = shapely.STRtree(done); streets = [LineString(r["line"]) for r in W if r["road"] and not r["hidden"]]; tree = shapely.STRtree(streets); out, seen = [], []
@@ -199,7 +211,7 @@ def younger(road, done):
 
 def main():
     F = pickle.load(open(os.path.join(WORK, "final.pkl"), "rb")); road = F["road"].buffer(-.12); shapely.prepare(road)
-    M = read(json.load(open(os.path.join(ROOT, "tools", "ground", "streets.json"), encoding="utf8"))); M += crossings(F["road"], [LineString(m["p"]) if "p" in m else Polygon(m["f"]) for m in M if m["k"] == 1 and m.get("w", 0) >= 6]); M += bays(); M += younger(road, [LineString(m["p"]) if "p" in m else Polygon(m["f"]) for m in M]); out = []
+    M = read(json.load(open(os.path.join(ROOT, "tools", "ground", "streets.json"), encoding="utf8"))) + by_hand(); M += crossings(F["road"], [LineString(m["p"]) if "p" in m else Polygon(m["f"]) for m in M if m["k"] == 1 and m.get("w", 0) >= 6]); M += bays(); M += younger(road, [LineString(m["p"]) if "p" in m else Polygon(m["f"]) for m in M]); out = []
     for m in M:  # only on the street; a line that runs over an island or the kerb is cut there
         if "p" in m:
             l = LineString(m["p"]).simplify(.01); c = l if road.contains(l) else l.intersection(road)

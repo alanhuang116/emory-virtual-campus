@@ -7,6 +7,7 @@ poses/emory-university-hospital.json, 0.7 to 1.7 px; points .02 to .15 m); ribbo
 import os, sys
 sys.path.insert(0, os.environ.get("EMORY_KIT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from kit import *
+from _hsrb_parts import bed as planting
 import numpy as np
 
 W, COL, STONE, LIME, WHITE, RAW, GRAV, MEMB = "stucco_white", "concrete_white", "limestone", "limestone", "brick_white", "concrete_smooth", "roof_gravel", "roof_membrane"
@@ -213,6 +214,10 @@ def north_court(b):
     for (p, q), (r, t) in zip(zip(G[:-1], G[1:]), zip(i[:-1], i[1:])): f = [p, q, (*t, zp), (*r, zp)]; b.poly(f, "walk_concrete"); b.collide_quad(*f)
     q = i + [(-14.1, y0), (.8, y0), (.8, -14.9), (5.6, -14.9), (5.6, -13.6), (1.85, -13.6)]; level(b, q, zp, "walk_concrete"); b.collide([(*c, zp) for c in q], [[0, 1, 9], [1, 5, 9], [1, 2, 5], [2, 4, 5], [2, 3, 4], [5, 6, 9], [6, 7, 9], [7, 8, 9]])
     b.paving.append(np.round(b.campus(np.array([(-8.6, -10.3), (-4.0, -9.1), (-4.0, -1.9), (-8.6, -3.4)])), 2).tolist())
+    # bed with a kerb round the three trees between the pavement and the railing: the aerial of October 2025 shows leaves and soil there; the kerb is a guess
+    x0, x1, v0, v1, zk = -13.4, -2.9, -14.75, -11.75, 7.42
+    for r in ((x0, x1, v0, v0 + .2), (x0, x1, v1 - .2, v1), (x0, x0 + .2, v0 + .2, v1 - .2), (x1 - .2, x1, v0 + .2, v1 - .2)): b.box(*r, zp - .25, zk, "cast_stone", skip="D", collide=True)
+    planting(b, rect(x0 + .2, x1 - .2, v0 + .2, v1 - .2), zk - .1, .14, tufts=22, seed=5)
     # sunken court, its walls and the stair along the wall
     c = [(-14.1, y0), (-12.6, -21.1), (-10.1, -21.1), (-1.9, -18.66), (-1.9, -20.2), (5.8, -20.2), (5.8, -14.9), (.8, -14.9), (.8, y0)]; b.pit(c, zc - .06); level(b, c, zc, "step_concrete", tint=112); b.collide([(*k, zc) for k in c], [[0, 1, 2], [0, 2, 3], [0, 3, 8], [3, 4, 5], [3, 5, 8], [5, 7, 8], [5, 6, 7]])
     w = run(b, [(-14.1, y0), (.8, y0), (.8, -14.9), (5.6, -14.9)], zp, zc - .4, mat="concrete_formed", closed=False, name="wall of the court", shadow=False, collide=False); w.band(zp - .02, P.coping(.04, .12), "cast_stone", lod=MID)
@@ -250,4 +255,4 @@ def build():
     return b
 
 
-if __name__ == "__main__": build().save(budget=(60000, 9000, 2200), check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(60300, 9000, 2200), check="--check" in sys.argv)

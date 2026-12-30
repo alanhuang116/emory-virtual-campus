@@ -79,8 +79,8 @@ void main() {
 	if ( kind == LAWN ) { float sport = seed / 255.0, turn = sport > 0.5 ? M.y * 0.01232 : 0.62, f = sport > 0.5 ? 0.62 : 2.1; vPar = vec4( sin( turn ) * f, cos( turn ) * f, sport > 0.5 ? 0.3 : 2.5, mix( 0.03, 0.16, sport ) / f ); } // waves across the bands of the mower, how much they waver, how clearly they show
 	else if ( kind == SOFT ) vPar.xyz = row == 17 ? vec3( 0.8 ) : row == 6 ? vec3( 0.43, 0.31, 0.09 ) : vec3( 0.0 ); // here and there its colour is another
 	else if ( kind == SLAB ) { // slabs per metre along and across, shift across, how often one is cracked
-		bool walk = ( flags & 1 ) != 0; float mid = mod( seed, 2.0 ), span = code == 14 || seed < 8.0 ? 3.0480 : ( seed - mid ) * 0.04, old = walk ? float( ( flags >> 4 ) & 3 ) * 0.333 : 0.333; bool net = ! walk && code == 1;
-		vPar = vec4( 1.0 / span, net ? 1.0 / span : 0.001, net || mid > 0.5 && code == 1 ? 0.0 : 0.5, code == 14 || face ? - 1.0 : 0.30 + 0.5 * old ); vTone.rgb = mix( vTone.rgb, vec3( 0.282, 0.246, 0.214 ), old ); if ( face ) { vTone.rgb *= 0.82; vAmp.y += 0.24; vLook.y = 0.3; }
+		bool walk = ( flags & 1 ) != 0; float mid = mod( seed, 2.0 ), span = code == 14 || seed < 8.0 ? 3.0480 : seed < 8.5 ? 0.2032 : ( seed - mid ) * 0.04, old = walk ? float( ( flags >> 4 ) & 3 ) * 0.333 : 0.333; bool net = ! walk && code == 1;
+		vPar = vec4( 1.0 / span, net ? 1.0 / span : 0.001, net || mid > 0.5 && code == 1 ? 0.0 : 0.5, code == 14 || face || span < 1.0 ? - 1.0 : 0.30 + 0.5 * old ); vTone.rgb = mix( vTone.rgb, vec3( 0.282, 0.246, 0.214 ), old ); if ( face ) { vTone.rgb *= 0.82; vAmp.y += 0.24; vLook.y = 0.3; }
 	} else if ( kind == BRICK ) { // rows in the table of stones: pattern, colours; how much lime sits on it; after how many cells the pattern repeats
 		bool run = code == 2, clay = code != 15; int lay = clay && mark == 0 ? ( flags >> 4 ) & 3 : 0; vPar = vec4( run ? 0.0 : 0.25, clay ? 0.75586 : 0.75977, clay ? 0.36 : 0.12, 64.0 ); if ( ! run && lay == 0 ) at = vec2( at.x + at.y, at.y - at.x ) * 0.70711; at /= 0.1016;
 		if ( lay > 0 ) { vPar = vec4( 0.765625 + 0.015625 * float( lay ), lay > 1 ? 0.81445 : 0.77930, 0.36, 4.0 ); vTone.rgb = vec3( ${PINK.join(', ')} ); } // basket weave; bricks on end along a line
@@ -189,8 +189,8 @@ void main() {
 			}
 			f = mix( f, vec3( 0.56, 0.57, 0.58 ), white );
 		} else if ( kind != SETTS ) { // stones: which one, how far to its joints
-			vec2 id, gap, wide = vec2( 0.0026 ); float mean = RAMP( 0.45, 1.7, max( fw.x, fw.y ) ), tint = 0.75195, side = 1.0 - clamp( edge / ( 0.04 + 0.25 * fine.r ), 0.0, 1.0 ); bool tar = false;
-			if ( kind == SLAB ) { vec2 u = p * vPar.xy + vec2( 0.0, vPar.z ); id = floor( u ); u -= id; gap = ( 0.5 - abs( u - 0.5 ) ) / vPar.xy; tar = fract( ( id.x + floor( u.x + 0.5 ) ) * 0.25 ) < 0.1; if ( tar ) wide.x = 0.0060; at = p.yx; } // every fourth joint is wider and filled with tar board
+			vec2 id, gap, wide = vec2( 0.0026 ); float mean = RAMP( 0.45, 1.7, max( fw.x, fw.y ) * ( kind == SLAB ? max( vPar.x, 1.0 ) : 1.0 ) ), tint = 0.75195, side = 1.0 - clamp( edge / ( 0.04 + 0.25 * fine.r ), 0.0, 1.0 ); bool tar = false;
+			if ( kind == SLAB ) { vec2 u = p * vPar.xy + vec2( 0.0, vPar.z ); id = floor( u ); u -= id; gap = ( 0.5 - abs( u - 0.5 ) ) / vPar.xy; tar = vPar.x < 2.0 && fract( ( id.x + floor( u.x + 0.5 ) ) * 0.25 ) < 0.1; if ( tar ) wide.x = 0.0060; at = p.yx; } // every fourth joint is wider and filled with tar board
 			else { float unit = kind == BRICK ? 0.1016 : 0.3048, rows = vPar.w < 9.0 ? 4.0 : 64.0; vec2 i = floor( p ); vec4 b = floor( textureLod( uGrPave, vec2( i.x / 64.0, fract( i.y / rows ) * rows / 256.0 + vPar.x ) + vec2( 0.0078, 0.00195 ), 0.0 ) * 255.0 + 0.5 ); id = i - b.xy; at = p - id - b.zw * 0.5; gap = ( b.zw * 0.5 - abs( at ) ) * unit; at *= unit; fw *= unit; tint = vPar.y; wide = vec2( unit * 0.0148 + 0.0005 + ( fine.g - 0.5 ) * 0.003 ); }
 			dice = gDice( id + vMat.z ); at += dice.xy * 7.0; vec2 l = clamp( ( wide - gap ) / fw + 0.55, 0.0, 1.0 ) * min( vec2( 1.0 ), 2.0 * wide / fw ); joint = mix( max( l.x, l.y ), 0.045, mean ) * 0.88; float d = min( gap.x, gap.y );
 			f *= mix( textureLod( uGrPave, vec2( dice.z, tint ), 0.0 ).rgb * 2.0, vec3( 1.0 ), mean ) * ( 1.0 - side * vec3( 0.22, 0.25, 0.29 ) );

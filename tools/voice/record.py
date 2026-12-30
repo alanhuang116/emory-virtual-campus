@@ -9,8 +9,8 @@
 #   … record.py --table                      how the takes measure, voice by voice
 #   … record.py --proof 10                   of every voice ten finished files, taken at random: is the name that of the words, are the words those of the line, is the voice the right one? A table, and .cache/voice/proof.json
 #   … record.py --readings                   characters with two readings (行, 长, 供 …) and words like read, live, close: in which of them are they heard? Asks about new takes only, and prints where it is not clearly the usual one
-#   … record.py --voice zh-g --by zh-g=zh-g2                               the pages of the guide, spoken by his understudy (cast.json: whoever has `spare`)
-#   … record.py --mix --voice zh-g --by zh-g=zh-g2 --site .cache/voice/spare      and put aside. To give her the part for good: "by": "zh-g2" in the entry zh-g of cast.json, then record.py --mix
+#   … record.py --voice zh-g --by zh-g=zh-g                                the pages of the guide, spoken by the other voice (cast.json: `by` says who has the part, `spare` who could have it)
+#   … record.py --mix --voice zh-g --by zh-g=zh-g --site .cache/voice/spare       and put aside. To change the part for good: another name in `by` of the entry zh-g of cast.json, then record.py --mix
 import argparse, ctypes, hashlib, json, os, random, statistics, struct, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 A = argparse.ArgumentParser(); [A.add_argument(f'--{n}', **k) for n, k in dict(first=dict(type=int), only=dict(default=''), voice=dict(default=''), hours=dict(type=float, default=99), again=dict(default=''), mix=dict(action='store_true'), table=dict(action='store_true'), readings=dict(action='store_true'), tries=dict(type=int, default=6), gb=dict(type=float, default=9.5), rate=dict(default=''), show=dict(default=''), proof=dict(type=int), by=dict(default=''), site=dict(default='')).items()]; A = A.parse_args()

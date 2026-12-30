@@ -9,7 +9,7 @@ shrubs.py calls put() at its end: a complete new planting keeps these beds as th
 import gzip, json, os, pickle, struct, sys
 import numpy as np, shapely
 
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, os.path.join(ROOT, "tools", "ground")); import dooley
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, os.path.join(ROOT, "tools", "ground")); import dooley, wishes
 FILE = os.path.join(ROOT, "public", "assets", "vegetation", "shrubs.bin.gz"); ORDERS = os.path.join(ROOT, ".cache", "work", "quad", "energy_plant_terrain.json")
 BOX, HEDGE, HOLLY, LAUREL, LAUREL_HEDGE, AZALEA, DWARF = range(7)  # KINDS of shrubs.py
 LOW = os.path.join(HERE, "low_plants.json"); LAYOUT = os.path.join(ROOT, ".cache", "ground", "final.pkl")
@@ -59,16 +59,20 @@ def seen(soil, g):
         elif "ball" in k: s = [(one.x, one.y, BOX, h, e["r"], g.random()), (one.x + .05, one.y - .04, BOX, h * .97, e["r"] * .94, g.random())]
         elif "columnar" in k: s = [(one.x, one.y, HOLLY, min(h, 2.54), e["r"], g.random())] if h < 3 else []  # taller ones are trees (edits.json)
         elif "azalea" in k: s = [(one.x, one.y, AZALEA, h, e["r"], g.random())]
+        elif "evergreen shrub" in k: s = [(one.x, one.y, DWARF, h, e["r"], g.random())]
+        elif "lily turf" in k: q = [(x, y, 0, g.uniform(.72, 1.02)) for x, y in spread(p, .29, g)]
         elif "camellia" in k: s = [(one.x, one.y, LAUREL, h, e["r"], g.random())]
         elif "flower bed" in k: q = [(x, y, 2, int(g.integers(1, 7)) + 8 * c) if c < 9 else (x, y, 0, g.uniform(.9, 1.2)) for (x, y), c in ((v, int(g.choice([0, 4, 9]))) for v in spread(p, .275, g))]
         elif k.startswith("flowers"): q = [(x, y, 2, int(g.integers(1, 7)) + 8 * (1 if "yellow" in k else 4)) for x, y in spread(p, .26, g)]
         elif "ground cover" in k: q = [(x, y, 1, g.uniform(.85, 1.2)) for x, y in spread(p, .27, g)]; q += [(x, y, 2, int(g.integers(1, 7)) + 8) for x, y in spread(p, .5, g)] if "flowers" in k else []
         elif "day lil" in k + e.get("seen", ""): q = [(x, y, 0, g.uniform(1.15, 1.5)) for x, y in spread(p, .44, g) if g.random() < .85] + [(x, y, 2, int(g.integers(1, 4)) + 8) for x, y in spread(p, 1.3, g) if g.random() < .6]
+        elif "grasses, tall" in k: q = [(x, y, 0, g.uniform(1.38, 1.57)) for x, y in spread(p, .42, g)]  # ornamental grasses by themselves
         elif "grasses" in k: s = [(x, y, DWARF, h * g.uniform(.85, 1.05), .42, g.random()) for x, y in spread(p, .95, g) if g.random() < .55]; q = [(x, y, 0, g.uniform(1, 1.35)) for x, y in spread(p, .36, g)]
         elif "herb" in k: q = [(x, y, int(g.choice([0, 1])), g.uniform(.8, 1.2)) for x, y in spread(p, .34, g)]
         elif "tall grass" in e.get("seen", ""): q = [(x, y, 0, g.uniform(1.35, 1.57)) for x, y in spread(p, .40, g)]
         elif "juniper" in k or "low shrubs" in k: s = [(x, y, DWARF, h * g.uniform(.9, 1.1), .55, g.random()) for x, y in spread(p, .78, g)]
-        else: r = .62 if w > 2 or h < 1 else max(.6, w / 2); s = [(x, y, DWARF if h < 1 else LAUREL, h * g.uniform(.9, 1.08), r, g.random()) for x, y in (spread(p, r * 1.4, g) if w > 1.7 else [(v.x, v.y) for v in l.interpolate(np.arange(r * .8, l.length - r * .5, r * 1.35))])]
+        elif l is None and not e.get("ring"): s = [(one.x, one.y, DWARF if h < 1.2 else LAUREL, h, e.get("r") or .6, g.random())]  # one shrub by itself
+        else: r = .62 if w > 2 or h < 1 else max(.6, w / 2); s = [(x, y, DWARF if h < 1 else LAUREL, h * g.uniform(.9, 1.08), r, g.random()) for x, y in (spread(p, r * 1.4, g) if w > 1.7 or l is None else [(v.x, v.y) for v in l.interpolate(np.arange(r * .8, l.length - r * .5, r * 1.35))])]
         n = len(s) + len(q); s, q = [[v for v in t if soil.contains(shapely.Point(v[:2]))] for t in (s, q)]; S += s; Q += q; print(f"  {e['place']:10s} {k[:36]:36s} {len(s) + len(q):4d} of {n:4d} plants stand on soil")
     return S, Q
 
@@ -121,7 +125,7 @@ def write(path, S, ks, Q, kq):
 
 def put(path, to=None):
     """The file with these plants in place of all others that stand in their beds."""
-    D = pickle.load(open(LAYOUT, "rb")); b = D["buildings"]; near = shapely.union_all([p for _, _, p in beds()]).buffer(3); hard = shapely.union_all([shapely.make_valid(g).intersection(near) for m, g in D["patch"].items() if m not in ("bed", "grass")] + [shapely.make_valid(h).intersection(near) for h in (b.values() if isinstance(b, dict) else [b])]); soil = near.difference(hard).buffer(.03)  # what is neither paved nor built on
+    D = pickle.load(open(LAYOUT, "rb")); b = D["buildings"]; own = shapely.union_all([shapely.make_valid(shapely.Polygon(q["poly"])) for q in wishes.terrain()["planting"] if "soil of the model" in q["what"]]); near = shapely.union_all([p for _, _, p in beds()]).buffer(3); hard = shapely.union_all([shapely.make_valid(g).intersection(near) for m, g in D["patch"].items() if m not in ("bed", "grass")] + [shapely.make_valid(h).intersection(near) for h in (b.values() if isinstance(b, dict) else [b])]); soil = near.difference(hard).buffer(.03).union(own.intersection(near))  # what is neither paved nor built on, and beds whose soil a model draws (the layout calls that a floor)
     S, ks, ps, Q, kq, pq = read(path); Z = shapely.union_all([zone(), *[p.buffer(.3).intersection(soil) for _, _, p in beds()]]); shapely.prepare(Z); a, b = ~shapely.contains_xy(Z, *ps.T), ~shapely.contains_xy(Z, *pq.T); s, q = plants(); s2, q2 = seen(soil, np.random.default_rng(2026)); (s, js), (q, jq) = coded(s + s2, True), coded(q + q2, False)
     to = to or path; write(to, np.hstack([S[:, a], s]), np.r_[ks[a], js], np.hstack([Q[:, b], q]), np.r_[kq[b], jq])
     return f"known hedges: taken out {int((~a).sum())} shrubs and {int((~b).sum())} clumps, put in {s.shape[1]} and {q.shape[1]}; now {int(a.sum()) + s.shape[1]} shrubs, {int(b.sum()) + q.shape[1]} clumps, {os.path.getsize(to) / 1000:.0f} kB"

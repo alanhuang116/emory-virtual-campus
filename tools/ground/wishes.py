@@ -4,8 +4,8 @@
                                                               paving = polygons that the model paves itself (the ground below is treated as paving: no lawn, no litter)
   public/assets/buildings/doors.json                          doors of buildings that have no model yet
   .cache/work/**/*_terrain.json                               lower = [{what, poly, max}], level = [{what, poly or point, h}], planting = [{what, poly}], set = [{what, points [x, y, z]}],
-                                                              paving = [{what, poly, mat}] to be drawn by the ground, deck = [{what, way, poly}] outline of a bridge model that paves itself,
-                                                              soil = [{what, poly, h}] earth inside planter walls, meet = [{what, line, h}] where road and deck meet, walls = [{what, xy (higher side on the left), top [n], foot [n]}] retaining walls that the model draws
+                                                              paving = [{what, poly, mat, firm}] to be drawn by the ground (mat: the keys of MATS below; firm: true, or the outline of a part = it stays paved beside a wall although the ground under it looks steep to banks.py), deck = [{what, way, poly}] outline of a bridge model that paves itself,
+                                                              soil = [{what, poly, h, crown: [rise, reach]}] earth inside planter walls, h along them; with a crown it rises behind them (rise in all, two thirds of it within `reach`), meet = [{what, line, h}] where road and deck meet, walls = [{what, xy (higher side on the left), top [n], foot [n]}] retaining walls that the model draws
   tools/ground/pits.json                                      pits handed over before their model carried them
 
 Coordinates: campus metres, x east, y north, heights in metres above 280."""
@@ -43,7 +43,7 @@ def terrain():
     return out
 
 
-MATS = dict(brickHerr="brick", brickRun="brick", brick="brick", concrete="concrete", asphalt="asphalt", stone="stone", gravel="gravel", bed="bed", grass="grass", lawn="grass", woodland="wild")
+MATS = dict(brickHerr="brick", brickRun="brick", brick="brick", concrete="concrete", asphalt="asphalt", stone="stone", gravel="gravel", bed="bed", grass="grass", lawn="grass", woodland="wild", squares="concrete", bark="bed")  # squares: concrete pavers of 0.30 m in straight rows; bark: a bed under shredded bark in place of pine straw
 
 
 def bridge(slug): return slug.endswith(("-bridge", "-footbridge"))
@@ -59,9 +59,27 @@ def orders(T):
     return out
 
 
+def firm(T=None):
+    """Paving beside retaining walls that must not be taken for a steep bank (a raster of one metre turns the step at the wall into a slope): the polygons of the entries with "firm": true, or that part of them which `firm` outlines."""
+    out = [(Polygon(q.get("poly") or q["polygon"]).buffer(0), q["firm"]) for q in (T or terrain())["paving"] if q.get("firm")]; return [g if k is True else g.intersection(Polygon(k)) for g, k in out]
+
+
 def flags(T):
     """Among the stone surfaces those of large flags: [(1 blue-grey, tan and pinkish sandstone, 2 dark slate, 3 bluestone, 4 many colours, polygon)], after the words of the modellers; the rest is granite setts."""
     return [(1 if "three colours" in q["what"] else 4 if "many colours" in q["what"] else 3 if "bluestone" in q["what"] else 2, Polygon(q.get("poly") or q["polygon"]).buffer(0)) for q in T["paving"] if MATS.get(q.get("mat") or q.get("surface")) == "stone" and any(w in q["what"].lower() for w in ("flag", "bluestone"))]
+
+
+def _of(T, mat): return [Polygon(q.get("poly") or q["polygon"]).buffer(0) for q in T["paving"] if (q.get("mat") or q.get("surface")) == mat]
+
+
+def squares(T):
+    """Surfaces of square concrete pavers, each with a direction of its own."""
+    return _of(T, "squares")
+
+
+def barks(T):
+    """Beds under shredded bark."""
+    return _of(T, "bark")
 
 
 def decks(T): return shapely.union_all([Polygon(q["poly"]).buffer(0) for q in T["deck"]]) if T["deck"] else Polygon()
