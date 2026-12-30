@@ -29,7 +29,7 @@ function shadowTarget(r: THREE.WebGLRenderer, size: number, fine: boolean): THRE
 
 export class SunShadows {
   readonly sun: THREE.DirectionalLight; readonly map: SunMap; readonly lamps: LampShadows; /** Which map the lamps have at the moment, and what belongs there by day. */ private lent = -1; private kept: THREE.WebGLRenderTarget | null = null; private readonly away = new THREE.Matrix4().makeScale(1e-3, 1e-3, 1e-3).setPosition(1e3, 1e3, 0);
-  private cascades: Cascade[] = []; private keep = false; private frame = 0; private still = 0; private calm = 0;
+  private cascades: Cascade[] = []; private keep = false; private frame = 0; private still = 0; private comers = 0; private calm = 0;
   private movers: { light: THREE.DirectionalLight; list: THREE.Object3D[]; root: THREE.Object3D; at: THREE.Vector3; age: number } | null = null;
   private x = new THREE.Vector3(); private y = new THREE.Vector3(); private c = new THREE.Vector3(); private f = new THREE.Vector3(); private v = new THREE.Vector4(); private readonly up = new THREE.Vector3(0, 1, 0);
 
@@ -112,7 +112,7 @@ export class SunShadows {
       if (jump || c.again || (budget > 0 && (far > 0.1 || (c.age > 3 && turned > tip) || (c.age > 20 && c.still) || c.age > 400))) { budget--; this.move(c, dir); }
       this.c.copy(focus).applyMatrix4(this.matrix(c.light)); if (i) { this.v.z = this.c.x; this.v.w = this.c.y; } else { this.v.x = this.c.x; this.v.y = this.c.y; }
     });
-    G.uEmNear.value.copy(this.v); const m = this.movers!; m.age++; if (m.age > 1e8 || this.frame % 45 === 0) this.collect();
+    G.uEmNear.value.copy(this.v); const m = this.movers!; m.age++; if (m.age > 1e8 || this.frame % 45 === 0 || this.comers !== CAST.comers) { this.comers = CAST.comers; this.collect(); }
     this.c.copy(focus).addScaledVector(this.f, MOVERS * AHEAD); if (m.age >= (Math.hypot(focus.x - m.at.x, focus.z - m.at.z) > 0.02 ? 1 : 2)) { m.at.copy(focus); m.age = 0; this.snap(m.light, MOVERS, dir); m.light.shadow.needsUpdate = true; }
   }
   /** World to place in the shadow map, as it will be drawn with the light where it is now. */
@@ -127,13 +127,14 @@ export class SunShadows {
   private aim(light: THREE.DirectionalLight, at: THREE.Vector3, dir: THREE.Vector3): void { light.position.copy(at).addScaledVector(dir, 350); light.target.position.copy(at); light.updateMatrixWorld(); light.target.updateMatrixWorld(); }
 
   private collect(): void { const l = this.movers!.list; l.length = 0; this.scene.traverse((o) => { if (o.castShadow && (o as THREE.Mesh).isMesh && (MOVING.test(o.name) || goes(o))) l.push(o); }); }
-  private static shown(o: THREE.Object3D | null): boolean { for (; o; o = o.parent) if (!o.visible) return false; return true; }
+  /** Seen, and still a part of the scene: in another quality the crowd may have been changed for a new one since the last look round, and the lists of the old one know nobody any more. */
+  private shown(o: THREE.Object3D | null): boolean { for (; o; o = o.parent) { if (!o.visible) return false; if (o === this.scene) return true; } return false; }
   /** Just before three draws the shadow maps. */
   private before(draw: typeof this.renderer.shadowMap.render, lights: THREE.Light[], camera: THREE.Camera): void {
     this.map.drawSolid(draw as unknown as Parameters<SunMap['drawSolid']>[0], camera); if (this.lent >= 0) { this.cascades[this.lent].light.shadow.needsUpdate = false; this.lamps.draw(draw as unknown as Parameters<LampShadows['draw']>[0], camera); } const m = this.movers; if (!this.keep || !m) return;
     if (this.cascades.some((c) => c.light.shadow.needsUpdate)) { // standing things alone, and in still air: leaves that were caught in a gust would jump with every new map
       const w = G.uEmWind.value, z = w.z; w.z = 0; flushShared(); for (const o of m.list) o.castShadow = false; try { draw(lights, this.scene, camera); } finally { for (const o of m.list) o.castShadow = true; w.z = z; flushShared(); }
     }
-    if (m.light.shadow.needsUpdate) { const r = m.root as { children: THREE.Object3D[] }; r.children = m.list.filter(SunShadows.shown); draw([m.light], m.root as THREE.Scene, camera); r.children = []; }
+    if (m.light.shadow.needsUpdate) { const r = m.root as { children: THREE.Object3D[] }; r.children = m.list.filter((o) => this.shown(o)); draw([m.light], m.root as THREE.Scene, camera); r.children = []; }
   }
 }

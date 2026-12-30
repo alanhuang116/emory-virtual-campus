@@ -1,3 +1,4 @@
+import type { Bank } from './bank.ts';
 import type { Ear } from './birds.ts';
 import type { Forge } from './forge.ts';
 import { clamp } from './scene.ts';
@@ -6,19 +7,19 @@ import { Turn } from './wheels.ts';
 /** What the drone tells of itself; `DroneSystem.heard` fits. `power` 0 … 1 is how fast its blades turn, `load` how hard they work, `far` how many metres it is away; `through`: one looks out of it. */
 export interface Flier { x: number; y: number; z: number; power: number; load: number; far: number; through: boolean }
 
-/** Four small propellers, no two of them equally fast. From beside one hears them come nearer and go away; from inside only a hum remains. */
+/** The recording of a real one (tools/audio/drone.py); as long as it has not arrived, four computed propellers, no two of them equally fast. From beside one hears them come nearer and go away; seen through the drone they are there all the time, duller and quieter. */
 export class Rotors {
   private on: { out: GainNode; pan: StereoPannerNode; turn: Turn } | null = null; private idle = 0; private was = -1;
-  constructor(private ac: BaseAudioContext, private out: AudioNode, private forge: Forge, private random: () => number) {}
+  constructor(private ac: BaseAudioContext, private out: AudioNode, private bank: Bank, private forge: Forge, private random: () => number) {}
 
   update(dt: number, f: Flier | null, e: Ear): void {
     if (!f) { this.was = -1; if (!this.on) return; this.on.turn.set(0, { tc: 0.12 }); if ((this.idle += dt) > 1.2) { this.on.turn.stop(); this.on.out.disconnect(); this.on = null; } return; }
     const n = this.on ?? this.start(), d = Math.max(0.5, f.far), dx = f.x - e.x, dy = f.y - e.y, dz = f.z - e.z, toward = f.through || this.was < 0 ? 0 : clamp((this.was - f.far) / Math.max(dt, 0.02), -30, 30); this.was = f.through ? -1 : f.far; this.idle = 0;
     const rate = (0.2 + 0.8 * f.power ** 0.7) * (0.93 + 0.24 * f.load) * (1 + toward / 343);
-    n.turn.set(f.through ? 0.46 * f.power * (0.5 + 0.5 * f.load) : 2.3 * f.power ** 0.6 * (0.62 + 0.38 * f.load) * (1.3 / Math.max(1.3, d)) ** 0.95, { rate, hz: f.through ? 330 + 260 * f.load : 900 + 9500 * Math.exp(-d / 55), tc: 0.09 });
+    n.turn.set(f.through ? 0.42 * f.power * (0.5 + 0.5 * f.load) : 2.3 * f.power ** 0.6 * (0.62 + 0.38 * f.load) * (1.3 / Math.max(1.3, d)) ** 0.95, { rate, hz: f.through ? 900 + 900 * f.load : 900 + 9500 * Math.exp(-d / 55), tc: 0.09 });
     n.pan.pan.setTargetAtTime(f.through ? 0 : clamp(((dx * e.rx + dy * e.ry + dz * e.rz) / (d + 1)) * 0.85, -0.85, 0.85), this.ac.currentTime, 0.08);
   }
-  private start() { const { ac } = this, out = ac.createGain(), pan = ac.createStereoPanner(); out.connect(pan).connect(this.out); return (this.on = { out, pan, turn: new Turn(ac, this.forge.get('rotor'), out, this.random(), 4000) }); }
+  private start() { const { ac } = this, out = ac.createGain(), pan = ac.createStereoPanner(); out.connect(pan).connect(this.out); return (this.on = { out, pan, turn: new Turn(ac, this.bank.loop('rotor') ?? this.forge.get('rotor'), out, this.random(), 4000) }); }
 }
 
 /** What an apparatus says for itself: pure tones that rise, fall and die away, made on the spot. */

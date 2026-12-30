@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameContext } from '../core/types.ts';
-import { LAMP } from '../render/globals.ts';
+import { CAST, LAMP } from '../render/globals.ts';
 import { fetchMaps, fetchPerson, type AvatarLibrary, type Maps, type PersonFiles } from './avatars.ts';
 import { decodeMesh, type MeshData, type PersonInfo } from './data.ts';
 import type { Agent, Sim } from './npc.ts';
@@ -72,7 +72,7 @@ export class Wardrobe {
   }
   private get stores(): Store[] { return this.near ? [this.main, this.near] : [this.main]; }
   /** Strands have a mesh of their own only where they are not drawn together with everything else. */
-  arrange(): void { this.drawnFrame = -1; for (const s of this.stores) { this.ctx.scene.add(s.body); if (this.lib.style.merged) s.hair.removeFromParent(); else this.ctx.scene.add(s.hair); } }
+  arrange(): void { this.drawnFrame = -1; CAST.comers++; for (const s of this.stores) { this.ctx.scene.add(s.body); if (this.lib.style.merged) s.hair.removeFromParent(); else this.ctx.scene.add(s.hair); } }
   dispose(): void {
     this.closed = true; removeEventListener('online', this.online); for (const s of this.stores) { s.body.removeFromParent(); s.hair.removeFromParent(); this.lib.styled.delete(s.mats); for (const x of [s.tex, s.pool, s.mats, s.colour, s.cards]) x.dispose(); } for (const x of [...this.shadows, ...this.lamps, this.hairShadow, this.none]) x.dispose();
   }

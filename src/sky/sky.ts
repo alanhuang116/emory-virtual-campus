@@ -151,11 +151,14 @@ export class SkySystem implements GameSystem {
     this.stars.update(this.jd, smooth(-this.sunAlt / DEG, 4, 13) * (1 - 0.35 * smooth(this.moonAlt / DEG, 0, 25) * (1 - this.moonPhase / 180)), this.u.uFogSky.value.x); this.numbers.pack();
   }
 
+  /** What the last flash added to the colour of the haze. That colour only drifts towards its aim: without taking the flash away again every frame of it was added to the one before, and the distance stayed white for more than a second. */
+  private flashed = new THREE.Color(0, 0, 0);
+  private unflash(): void { G.uEmFogColor.value.sub(this.flashed); this.flashed.setRGB(0, 0, 0); }
   /** Thunderstorm flashes light the clouds from inside, the ground and the drops for a few tenths of a second. */
   private lightning(dt: number): void {
     const s = this.storm, hit = s.update(dt, this.now.strokes, this.now.base, this.ctx.camera); if (hit) this.ctx.events.emit('env:thunder', { distance: hit });
-    const f = s.strength; this.u.uFlash.value.set(s.dir.x, s.dir.y, s.dir.z, f * 1.6); this.falling.flash.setRGB(0.76 * f, 0.84 * f, f); this.ctx.scene.environmentIntensity = 1 + f * 1.5; if (f === 0) return;
-    const E = f * 0.55, sh = G.uEmSH.value, v = this.tmp, add = (i: number, a: number) => { sh[i].x += 0.76 * a; sh[i].y += 0.84 * a; sh[i].z += a; }; v.copy(s.dir); add(0, E * 0.35); add(1, E * 0.35 * v.y); add(2, E * 0.35 * v.z); add(3, E * 0.35 * v.x); G.uEmFogColor.value.r += E * 0.05; G.uEmFogColor.value.g += E * 0.055; G.uEmFogColor.value.b += E * 0.066;
+    const f = s.strength; this.u.uFlash.value.set(s.dir.x, s.dir.y, s.dir.z, f * 1.6); this.falling.flash.setRGB(0.76 * f, 0.84 * f, f); this.ctx.scene.environmentIntensity = 1 + f * 1.5; this.unflash(); if (f === 0) return;
+    const E = f * 0.55, sh = G.uEmSH.value, v = this.tmp, add = (i: number, a: number) => { sh[i].x += 0.76 * a; sh[i].y += 0.84 * a; sh[i].z += a; }; v.copy(s.dir); add(0, E * 0.35); add(1, E * 0.35 * v.y); add(2, E * 0.35 * v.z); add(3, E * 0.35 * v.x); G.uEmFogColor.value.add(this.flashed.setRGB(E * 0.05, E * 0.055, E * 0.066));
   }
   /** Let lightning strike now (photo mode, tests). */
   strike(km?: number, azimuth?: number): void { const d = this.storm.strike(this.now.base, this.ctx.camera, km, azimuth); this.ctx.events.emit('env:thunder', { distance: d }); }
@@ -250,7 +253,7 @@ export class SkySystem implements GameSystem {
     const base = this.aod / (1000 * 1.6), f = n.fog, w = f / (f + base + 1e-9);
     const lamp = G.uEmNight.value * (0.0025 + 0.0035 * clamp(f / 0.012)) * w; // the lamps of the town light the fog at night; those near by have their own light in it (post.ts, HALO_FRAG)
     C.setRGB(C.r + (fogGlow(un.x, lamp) - C.r) * w, C.g + (fogGlow(un.y, lamp * 0.78) - C.g) * w, C.b + (fogGlow(un.z, lamp * 0.5) - C.b) * w); S.multiplyScalar(1 - w).add(this.col.copy(L).multiplyScalar(0.5 * w));
-    G.uEmFogColor.value.lerp(C, k); G.uEmFogSun.value.lerp(S, k); const fall = (base / 1600 + f * n.fogFall) / (base + f); G.uEmFog.value.set(base + f, fall, this.fogBase, 1);
+    this.unflash(); G.uEmFogColor.value.lerp(C, k); G.uEmFogSun.value.lerp(S, k); const fall = (base / 1600 + f * n.fogFall) / (base + f); G.uEmFog.value.set(base + f, fall, this.fogBase, 1);
     (this.u.uFogC.value as THREE.Color).copy(G.uEmFogColor.value); (this.u.uFogS.value as THREE.Color).copy(G.uEmFogSun.value);
     this.u.uFogSky.value.x = f > 0 ? (f / n.fogFall) * Math.exp(-clamp((this.ctx.camera.position.y - this.fogBase) * n.fogFall, -2, 6)) : 0;
   }

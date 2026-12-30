@@ -91,9 +91,9 @@ export class Flight {
     const l = under.slice(0, -1).reverse(); return l.length < 24 || this.roofs()?.covers(pos) ? l.map((p) => p.clone()) : [];
   }
 
-  /** The way home to `goal`, a place where it has hung before: out from under whatever is above it, up over everything between, across, down to where it first saw the sky, and from there as it came. */
+  /** The way home to `goal`, a place where it has hung before: out from under whatever is above it, up over everything between, across, down to where it first saw the sky, and from there as it came. As long as it has not seen the sky at all, only as it came. */
   home(goal: THREE.Vector3): Way {
-    const out = this.exit(), a = out[out.length - 1] ?? this.pos.clone(), back = this.crumbs.map((c) => c.clone()).reverse(), gate = back[0] ?? goal.clone(), dx = gate.x - a.x, dz = gate.z - a.z, flat = Math.hypot(dx, dz), at = (k: number, y: number): THREE.Vector3 => new THREE.Vector3(a.x + dx * k, y, a.z + dz * k), over: THREE.Vector3[] = []; let high = Math.max(a.y, gate.y);
+    const out = this.open ? this.exit() : [], a = out[out.length - 1] ?? this.pos.clone(), back = this.crumbs.map((c) => c.clone()).reverse(), gate = back[0] ?? goal.clone(), dx = gate.x - a.x, dz = gate.z - a.z, flat = Math.hypot(dx, dz), at = (k: number, y: number): THREE.Vector3 => new THREE.Vector3(a.x + dx * k, y, a.z + dz * k), over: THREE.Vector3[] = []; let high = Math.max(a.y, gate.y);
     if (flat > 6) { const n = Math.ceil(flat / 4), u = Math.min(0.24, 14 / flat); for (let i = 0; i <= n; i++) high = Math.max(high, this.top(a.x + (dx * i) / n, a.z + (dz * i) / n) + 6); if (high > a.y + 1) over.push(this.best(a, [u * 0.4, 0, -u * 0.3].map((k) => at(k, high - 0.5)))); over.push(this.best(gate, [1 - u, 1 - u * 0.4, 1, 1 + u * 0.4].map((k) => at(k, high)))); }
     else if (this.costs(a, gate) >= 100) over.push(at(1, Math.max(high, this.top(gate.x, gate.z) + 3)));
     const end = [...(this.open || flat <= 6 ? back : [gate]), goal.clone()], line = (mid: THREE.Vector3[]): Way => { const pts = [this.pos.clone()]; let last = pts[0]; for (const p of [...out, ...mid, ...end]) if (p.distanceTo(last) > 2.4 || p.equals(goal)) { if (p.equals(goal) && p.distanceTo(last) < 1.6 && pts.length > 1) pts.pop(); pts.push(p); last = p; } return new Way(pts); };

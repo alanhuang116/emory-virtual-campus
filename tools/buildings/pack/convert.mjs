@@ -4,7 +4,7 @@ import { along, tops } from './along.mjs';
 import { double } from './backs.mjs';
 import { apart } from './layers.mjs';
 import { readNpz } from './npz.mjs';
-import { lids } from './lids.mjs';
+import { lids, settle } from './lids.mjs';
 import { occluder, open } from './occluder.mjs';
 import { bars, code, panes, sash } from './sash.mjs';
 import { encodeSheets, sheets } from './sheets.mjs';
@@ -161,9 +161,10 @@ function one(z, L) {
 export function convert(file, F, U, ground, kindOf, move, backs) {
   const z = readNpz(file), meta = JSON.parse(z.meta), kind = kindOf(meta), shift = (p) => { if (move) for (let i = 0; i < p.length; i += 3) { const x = p[i], q = p[i + 2]; p[i] = x * move.c - q * move.s + move.x; p[i + 2] = x * move.s + q * move.c + move.z; p[i + 1] += move.y; } return p; };
   if (move) { meta.datum = (meta.datum ?? 0) + move.y; }
-  let frame = null; const soup = (k) => (z[`${k}_pos`] && z[`${k}_idx`] ? { pos: shift(Float32Array.from(z[`${k}_pos`].data)), idx: Uint32Array.from(z[`${k}_idx`].data) } : { pos: new Float32Array(0), idx: new Uint32Array(0) }), solid = soup('shadow'), near = z.pos1 && z.idx1 ? 1 : 0, shadow = solid.idx.length && z[`pos${near}`] ? lids(solid, shift(Float32Array.from(z[`pos${near}`].data)), z[`idx${near}`].data) : solid; if (move) meta.angle = (meta.angle ?? 0) - (Math.atan2(move.s, move.c) * 180) / Math.PI; const occ = occluder(solid, meta.angle ?? 0); let fine = null, free = null, doubled = null, airy = false, roofs = null;
+  let frame = null; const soup = (k) => (z[`${k}_pos`] && z[`${k}_idx`] ? { pos: shift(Float32Array.from(z[`${k}_pos`].data)), idx: Uint32Array.from(z[`${k}_idx`].data) } : { pos: new Float32Array(0), idx: new Uint32Array(0) }), solid = soup('shadow'), shadow = solid.idx.length && z.pos0 ? lids(solid, shift(Float32Array.from(z.pos0.data)), z.idx0.data) : solid; if (move) meta.angle = (meta.angle ?? 0) - (Math.atan2(move.s, move.c) * 180) / Math.PI; const occ = occluder(solid, meta.angle ?? 0); let finest = null, fine = null, free = null, doubled = null, airy = false, roofs = null;
   const levels = [0, 1, 2].map((L) => {
-    if (!z[`pos${L}`]) return null; const plain = one(z, L); for (let k = 0, elsewhere = new Set([F.CLEAR, ...F.WATER]); k < 2 && apart(plain, elsewhere, false, [1, 4, 8][L]).pairs; k++);   // faces in one plane; the second time for what the first one brought together
+    if (!z[`pos${L}`]) return null; let plain = one(z, L); for (let k = 0, elsewhere = new Set([F.CLEAR, ...F.WATER]); k < 2 && apart(plain, elsewhere, false, [1, 4, 8][L]).pairs; k++);   // faces in one plane; the second time for what the first one brought together
+    if (L === 0) finest = move ? { ...plain, pos: Float32Array.from(plain.pos) } : plain; else if (L === 1 && finest) plain = settle(plain, finest, new Set([F.CLEAR]));
     const twin = backs?.[L]?.length ? double(plain, backs[L]) : null, own = twin ?? plain, pos = shift(own.pos), { nrm, uv, em, all } = own, n = pos.length / 3; if (move) for (let i = 0; i < nrm.length; i += 3) { const x = nrm[i], q = nrm[i + 2]; nrm[i] = x * move.c - q * move.s; nrm[i + 2] = x * move.s + q * move.c; }
     const fr = (frame ??= frameOf(meta, pos)), op = [], gl = [], wa = [], base = twin ? all.subarray(0, twin.first) : all, spot = twin ? new Int32Array(base.length / 3).fill(-1) : null, { drop, keep } = sheets(F, pos, em, base); if (L === 0) airy = open(occ, pos, base, meta.slug); if (keep.length) free ??= encodeSheets(F, { pos, nrm, em, all: base }, keep, fr);   // see-through panes leave all levels
     for (let i = 0; i < base.length; i += 3) { const a = all[i], b = all[i + 1], c = all[i + 2]; if (a === b || b === c || a === c || drop.has(i)) continue; if (spot) spot[i / 3] = op.length / 3; if (L > 0 && em[a * 4] === F.WATER[1] && em[a * 4 + 1] + em[b * 4 + 1] + em[c * 4 + 1] < 300) continue; (F.GLASS.has(em[a * 4]) ? gl : L === 0 && F.WATER.includes(em[a * 4]) ? wa : op).push(a, b, c); }

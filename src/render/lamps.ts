@@ -67,7 +67,7 @@ export class LampAir {
 
 export class LampShadows {
   map: THREE.WebGLRenderTarget | null = null; /** The lamps have the texture now. */ on = false; /** Turned off by hand, for comparing. */ idle = false;
-  private cells: Cell[] = []; private size = 0; private pace = 0; private best: Int32Array = new Int32Array(0); private worth = new Float64Array(LAMPS); private turn = 0; private count = 0; private last = 0; private at = new THREE.Vector3(1e9, 0, 0); private quick = false; private age = 1e9;
+  private cells: Cell[] = []; private size = 0; private pace = 0; private best: Int32Array = new Int32Array(0); private worth = new Float64Array(LAMPS); private turn = 0; private count = 0; private last = 0; private at = new THREE.Vector3(1e9, 0, 0); private quick = false; private age = 1e9; private comers = 0;
   /** What is drawn in this frame: one lamp with what stands, some with what moves. */ private due: Cell | null = null; private turns: Cell[] = [];
   private light = new THREE.DirectionalLight(); private shadow = new CellShadow(new THREE.PerspectiveCamera()); private root = new THREE.Object3D() as unknown as { children: THREE.Object3D[] }; private standing: THREE.Object3D[] = []; private movers: THREE.Object3D[] = [];
   /** Which things belong into which picture: lists that serve one lamp only know it by its layers. */ private layers = Array.from({ length: 5 }, (_, i) => { const l = new THREE.Layers(); l.enable(1); if (!i) l.enable(LAYER_SHADOW_LAMP); return l; });
@@ -86,7 +86,7 @@ export class LampShadows {
     if (!this.map) { const r = this.renderer, was = r.getRenderTarget(); this.map = this.make(this.size); this.shadow.map = this.map; this.shadow.mapSize.set(this.size, this.size); r.setRenderTarget(this.map); r.clear(false, true, false); r.setRenderTarget(was); this.map.scissorTest = true; }
     const jump = Math.hypot(focus.x - this.at.x, focus.z - this.at.z) > 12; if (jump) { this.quick = true; for (const c of cells) c.free(); } if (jump || ++this.turn % 6 === 0) { this.at.copy(focus); this.choose(focus.x + ahead.x * 6, focus.y, focus.z + ahead.z * 6); } this.on = true;
     for (const c of cells) if (c.lamp >= 0) { c.age++; if (c.leaving) { c.lit -= dt / 0.4; if (c.lit <= 0) c.free(); } else if (c.ready) c.lit = this.quick ? 1 : Math.min(1, c.lit + dt / 0.5); } if (this.quick && cells.every((c) => c.lamp < 0 || c.ready)) this.quick = false;
-    if (this.age++ > 45) { this.age = 0; this.collect(); }
+    if (this.age++ > 45 || this.comers !== CAST.comers) { this.age = 0; this.comers = CAST.comers; this.collect(); }
     // the lists of the props and plants serve one lamp in a frame, so one lamp is drawn anew at a time
     const list = cells.filter((c) => c.lamp >= 0 && !c.leaving).sort((a, b) => this.rank(a) - this.rank(b)); this.due = list.find((c) => !c.ready) ?? list.reduce<Cell | null>((a, c) => (c.still !== CAST.still && c.age > 24 && c.age > (a?.age ?? 0) ? c : a), null); if (this.due) for (const l of LAMP_LISTS) l.still(this.shot(this.due, 0));
     const t = this.turns; t.length = 0; if (this.due && !this.due.ready) t.push(this.due); for (const c of list) if (t.length < 2 && c.ready) t.push(c); for (let i = 0; i < list.length && t.length < this.pace; i++) { const c = list[(this.count + i) % list.length]; if (c.ready && !t.includes(c)) { t.push(c); this.count = (this.count + i + 1) % list.length; } }

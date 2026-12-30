@@ -170,7 +170,7 @@ void main() {
 		c = ( mix( vec3( dot( c, vec3( 0.3, 0.55, 0.15 ) ) ), c, b.w ) * b.y + b.z ) * a.rgb; c = mix( c * tone, k.x < 0.0 ? vec3( 0.468, 0.437, 0.385 ) : vec3( 0.0 ), joint * min( abs( k.x ), 1.0 ) );
 		// age: soft clouds, rain runs on walls, splashes at their foot; snow
 		c *= 1.0 + ( m.r - 0.5 ) * 2.0 * k.w + ( m.b - 0.5 ) * vec3( 0.8, 0.1, - 0.7 ) * min( k.w, 0.14 );
-		if ( ! front ) { if ( vBUv.w < 0.0 ) c = mix( c, vec3( 0.86, 0.89, 0.94 ), smoothstep( 0.0, 0.25, - vBUv.w - ( 0.07 + 0.86 * m.b ) * 0.35 * ( 1.0 - uEmWeather.z * 0.6 ) ) ); else c *= 1.0 - vec3( 0.20, 0.215, 0.24 ) * ( smoothstep( 0.50, 0.95, m.g ) * vBUv.w ); }
+		if ( ! front ) { if ( vBUv.w < 0.0 ) c = mix( c, vec3( 0.80, 0.83, 0.88 ) * ( 1.0 + ( m.r - 0.5 ) * 0.30 ), ( 0.92 - 0.14 * smoothstep( 0.4, 0.95, m.b ) ) * smoothstep( 0.0, 0.25, - vBUv.w - ( 0.07 + 0.86 * m.b ) * 0.35 * ( 1.0 - uEmWeather.z * 0.6 ) ) ); else c *= 1.0 - vec3( 0.20, 0.215, 0.24 ) * ( smoothstep( 0.50, 0.95, m.g ) * vBUv.w ); }
 		c *= 1.0 - vec3( 0.155, 0.17, 0.195 ) * min( min( k.z * 2.0, 1.0 ) * smoothstep( 0.12 + 0.75 * m.b, 0.0, vBUv.z ) * ( 0.4 + 1.2 * m.r ), 1.0 );
 		if ( front ) {   // windows drawn on the wall (bFacade in facade.glsl.ts)
 			glow *= 0.3; int s = int( vBFac.w ) * 5; vec4 A = uBFacade[ s ], B = uBFacade[ s + 1 ], C = uBFacade[ s + 2 ], D = uBFacade[ s + 3 ], E = uBFacade[ s + 4 ];

@@ -15,7 +15,7 @@ import { short, type Where } from './where.ts';
 export type { Room };
 
 /** A house the drone can find: what its roof and its walls are, for the frame round it. */
-interface Target { id: string; name: Text; place: Place | null; rank: number; own: readonly Building[]; x: number; z: number; top: number; base: number; tall: number; r: number; /** One short fact about it. */ fact: Text | null }
+interface Target { id: string; name: Text; place: Place | null; rank: number; own: readonly Building[]; /** The ground beside each of them. */ foot: readonly number[]; x: number; z: number; top: number; base: number; tall: number; r: number; /** One short fact about it. */ fact: Text | null }
 interface Box { x0: number; y0: number; x1: number; y1: number }
 /** How many there are within so many steps of STEP metres, and how high the highest of them is. */
 interface Tally { n: Uint32Array; top: Float32Array }
@@ -39,9 +39,9 @@ export class DroneView extends Glass {
   private targets: Target[] = []; private near: Target[] = []; private main: Target | null = null; private box: Box = { x0: 0, y0: 0, x1: 0, y1: 0 }; private was: Box = { x0: 0, y0: 0, x1: 0, y1: 0 }; private lock = 9; private kept = 0; private slow = 0; private place = ''; private stood = { x: 1e9, z: 1e9 }; private o: Seen = { x: 0, y: 0, depth: 0 }; private said = 0; private free = 0; private hid = true; private flicker = 0; private tick = 0; private boots = -1; /** What stands on the glass already: lines and words of the instruments, as they were in the last picture, and the names of this one. */ private fixed: Box[] = []; private taken: Box[] = []; /** What the ring of the laser has come over. */ private count: { trees: Tally | null; houses: Tally } | null = null;
   constructor(private q: DroneOptions) {
     super(q.lens); this.iris = h('div', { class: 'dr-iris' }, h('div', null, ...Array.from({ length: SIDES }, (_, i) => h('i', { style: { '--n': `${(i * 360) / SIDES}deg` } })))); this.el = h('div', { class: 'drone', 'aria-hidden': 'true' }, this.face, this.line, this.iris); this.shut = new Flag(this.iris, 'shut'); this.on = new Flag(this.el, 'on'); this.keyed = new Flag(this.line, 'on');
-    const { atlas, ctx } = q, seen = new Set<string>(), add = (id: string, name: Text, place: Place | null, rank: number, own: readonly Building[]): void => {
-      if (!own.length || own.some((b) => seen.has(b.id))) return; for (const b of own) seen.add(b.id); let x = 0, y = 0, a = 0; for (const b of own) { x += b.cx * b.area; y += b.cy * b.area; a += b.area; } x /= a; y /= a; const base = Math.min(...own.map((b) => ctx.world.groundHeight(b.cx, -b.cy))), top = Math.max(...own.map((b) => ctx.world.groundHeight(b.cx, -b.cy) + b.h)), f = place?.facts.find((f) => pickLength(f.label) + pickLength(f.value) < 46) ?? null;
-      this.targets.push({ id, name, place, rank, own, x, z: -y, top, base, tall: Math.max(...own.map((b) => b.h)), r: Math.max(...own.flatMap((b) => b.ring.map(([u, v]) => Math.hypot(u - x, v - y)))), fact: f && { en: `${f.label.en}: ${f.value.en}`, zh: `${f.label.zh}：${f.value.zh}` } });
+    const { atlas, ctx } = q, seen = new Set<string>(), /* the ground beside a house, from which its height is measured (tools/geo/houses_on_map.py) */ level = (b: Building): number => { const l = b.ring.map(([u, v]) => ctx.world.groundHeight(u, -v)).sort((p, r) => p - r); return l[l.length >> 1]; }, add = (id: string, name: Text, place: Place | null, rank: number, own: readonly Building[]): void => {
+      if (!own.length || own.some((b) => seen.has(b.id))) return; for (const b of own) seen.add(b.id); let x = 0, y = 0, a = 0; for (const b of own) { x += b.cx * b.area; y += b.cy * b.area; a += b.area; } x /= a; y /= a; const foot = own.map(level), base = Math.min(...foot), top = Math.max(...own.map((b, i) => foot[i] + b.h)), f = place?.facts.find((f) => pickLength(f.label) + pickLength(f.value) < 46) ?? null;
+      this.targets.push({ id, name, place, rank, own, foot, x, z: -y, top, base, tall: Math.max(...own.map((b) => b.h)), r: Math.max(...own.flatMap((b) => b.ring.map(([u, v]) => Math.hypot(u - x, v - y)))), fact: f && { en: `${f.label.en}: ${f.value.en}`, zh: `${f.label.zh}：${f.value.zh}` } });
     };
     for (const p of atlas.ranked) add(p.id, short(p), p, p.weight, (atlas.parts.get(p.id) ?? []).filter((b) => b.place === p)); for (const b of atlas.named) if (!b.place && b.area > 260) add(b.id, called(b.name), null, 0, [b]);
   }
@@ -65,7 +65,7 @@ export class DroneView extends Glass {
   }
   /** The frame on the glass round a house: all its corners, below and above. */
   private frame(g: Target, out: Box): boolean {
-    const { lens: L, ctx } = this.q, o = this.o; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false; for (const b of g.own) { const base = ctx.world.groundHeight(b.cx, -b.cy), top = base + b.h, n = b.ring.length, step = Math.max(1, Math.ceil(n / 14)); for (let i = 0; i < n; i += step) { const [x, y] = b.ring[i]; for (const k of [base, top]) { if (!L.at(x, k, -y, o)) continue; any = true; x0 = Math.min(x0, o.x); x1 = Math.max(x1, o.x); y0 = Math.min(y0, o.y); y1 = Math.max(y1, o.y); } } }
+    const L = this.q.lens, o = this.o; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false; for (let j = 0; j < g.own.length; j++) { const b = g.own[j], base = g.foot[j], top = base + b.h, n = b.ring.length, step = Math.max(1, Math.ceil(n / 14)); for (let i = 0; i < n; i += step) { const [x, y] = b.ring[i]; for (const k of [base, top]) { if (!L.at(x, k, -y, o)) continue; any = true; x0 = Math.min(x0, o.x); x1 = Math.max(x1, o.x); y0 = Math.min(y0, o.y); y1 = Math.max(y1, o.y); } } }
     if (!any) return false; const m = this.u * 0.9, { pads: p } = this; out.x0 = clamp(x0 - 6, p.l + m, this.w - m); out.x1 = clamp(x1 + 6, m, this.w - p.r - m); out.y0 = clamp(y0 - 6, m, this.h - m); out.y1 = clamp(y1 + 4, m, this.h - m); return out.x1 - out.x0 > 4 && out.y1 - out.y0 > 4;
   }
 

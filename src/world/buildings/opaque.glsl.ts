@@ -27,7 +27,7 @@ const TABLE_UNPACK = 'uvec4 k0 = vBLook[ 0 ], k1 = vBLook[ 1 ], k2 = vBLook[ 2 ]
 
 const HEAD = /* glsl */ `uniform highp sampler2DArray uBAlbedo; uniform highp sampler2DArray uBNormal; uniform sampler2D uBMacro;
 vec4 bHalf( uvec2 v ) { return vec4( unpackHalf2x16( v.x ), unpackHalf2x16( v.y ) ); }
-float bAO = 1.0, bLit = 0.0, bGlow = 0.0, bSun = 1.0, bPx = 1.0, bPool = 0.0; // openness, light of lamps under the ceiling, light of a glowing lamp by day, share of sunlight that reaches the point past its own relief, size of the pixel (m), standing water
+float bAO = 1.0, bLit = 0.0, bGlow = 0.0, bSun = 1.0, bPx = 1.0, bPool = 0.0, bHigh = 0.0, bBare = 0.0, bRow = 1.0, bWhite = 0.0, bLie = - 1.0; // openness, light of lamps under the ceiling, light of a glowing lamp by day, share of sunlight that reaches the point past its own relief, size of the pixel (m), standing water; for snow: how far the point stands out of a thin cover, where none stays, its own pattern (mean 1), and how white it has become
 `;
 /** After how many cells of this size a wall repeats: only the mosaic has large ones. */
 const CELLS_OF = 'highp vec2 bCells( float c ) { return c > 0.15 ? vec2( 54.0, 27.0 ) : vec2( 512.0, 256.0 ); }\n';
@@ -81,7 +81,7 @@ const TILES = /* glsl */ `
 			float face = min( butt * max( - dot( V, Bt ), 0.0 ) / max( dot( V, n ), 0.08 ), 0.6 * g0.y ), thrown = min( butt * max( s3.y, 0.0 ) / max( s3.z, 0.05 ), 0.3 * g0.y ), gap = 0.004 + 0.010 * crown;
 			vec3 low = vec3( 0.0, face, face ), high = vec3( face, face + thrown, face + gap ), part = mix( clamp( ( min( high, vec3( y + 0.5 * w.y ) ) - max( low, vec3( y - 0.5 * w.y ) ) ) / w.y, 0.0, 1.0 ), ( high - low ) / g0.y, rows );
 			float k = max( s3.z, 0.02 ) / max( abs( s3.x ), 0.02 ), d = fract( s3.x > 0.0 ? 0.5 - f.x : f.x - 0.5 ) * g0.x; bSun = ( 1.0 - part.y ) * ( 1.0 - mix( clamp( 0.5 - 0.7 * k, 0.0, 0.5 ), clamp( ( 0.024 * ( 1.0 + cos( a ) ) - k * d ) / 0.012 + 0.4, 0.0, 1.0 ), seen ) );
-			tl = mix( vec2( - g1.z * sin( a ) * seen, 0.0 ), vec2( 0.0, - 3.0 ), part.x ); tone *= ( 0.80 + 0.40 * crown ) * ( 1.0 - abs( g1.x ) * part.z );`;
+			tl = mix( vec2( - g1.z * sin( a ) * seen, 0.0 ), vec2( 0.0, - 3.0 ), part.x ); bHigh = max( crown, 0.35 * part.x ); tone *= ( 0.80 + 0.40 * crown ) * ( 1.0 - abs( g1.x ) * part.z );`;
 
 /**
  * Mouth of a fan, looked into from above: u and v from -1 to 1. Below a guard of rings and spokes five blades turn over a dark shaft; they lie deeper than the guard, so they shift against it, and the rim throws its shadow
@@ -150,7 +150,7 @@ const CELLS = /* glsl */ `
 		 vec2 ci = floor( q ), f = vec2( q - ci ); e = min( f, 1.0 - f ) * g0.xy;
 		h = emHash12( ci + seed * 91.7 ); vec4 r = fract( h * vec4( 41.3, 71.9, 57.3, 7.31 ) ); v = clamp( 1.4 - 2.0 * max( w.x / g0.x, w.y / g0.y ), 0.0, 1.0 );
 		tone = 1.0 + ( h - 0.5 + ( r.x - 0.5 ) * vec3( 0.3, 0.0, - 0.35 ) ) * ( g1.y * v ); rough += ( r.y - 0.5 ) * min( g1.y * 1.6, 0.3 ) * v; vec2 tl = ( vec2( h, r.z ) - 0.5 ) * ( 2.0 * g1.z * v );
-		if ( kind == ${KIND.LAP} ) { e = vec2( e.x * 2.0, ( 1.0 - f.y ) * g0.y ); tl = vec2( 0.0, g1.z ); thin.x *= 0.35; }
+		if ( kind == ${KIND.LAP} ) { bLie = 0.7; e = vec2( e.x * 2.0, ( 1.0 - f.y ) * g0.y ); tl = vec2( 0.0, g1.z ); thin.x *= 0.35; }
 		else if ( kind == ${KIND.RIB} ) { float a = ( f.x - 0.5 ) * g0.x, s = smoothstep( W, 0.0, abs( a ) - w.x ) * min( 1.0, W / w.x ), one = smoothstep( 0.65, 0.25, w.x / g0.x ); tl = vec2( sign( a ) * s * g1.z * one, 0.0 ); tone *= 1.0 - g1.x * mix( W / g0.x, s, one ); thin = vec2( 0.0 );   // one: seams that are still seen one by one
 			float t1 = min( 0.04 * abs( s3.x ) / max( s3.z, 0.12 ), 0.45 * g0.x ), b1 = a * sign( s3.x ) + 0.5 * W; bSun *= 1.0 - 0.9 * mix( t1 / g0.x, clamp( ( min( b1 + 0.5 * w.x, 0.0 ) - max( b1 - 0.5 * w.x, - t1 ) ) / w.x, 0.0, 1.0 ), one ); }
 		else if ( kind == ${KIND.SLAT} ) { joint = smoothstep( 0.55, 1.0, f.y ) * v + 0.28 * ( 1.0 - v ); tl = vec2( 0.0, g1.z * v ); thin = vec2( 0.0 ); }
@@ -264,7 +264,7 @@ void bSurface( inout vec3 col, inout float rough, inout float metal, inout vec3 
 	if ( C.w > 0.0 ) { vec4 t = textureGrad( uBNormal, vec3( st, D.x ), sx, sy ) * 2.0 - 1.0; tilt += ( B.x < 0.0 ? t.ar : t.ra ) * C.w; }
 	// joints lie a few millimetres back, so the sun reaches only the part of their floor that the edges leave free
 	vec2 cov = clamp( ( W * 0.5 - e ) / w + 0.5, 0.0, 1.0 ) * thin, shade = min( abs( s3.xy ) / max( s3.z, 0.06 ) * ratio, 1.0 ) * cov; bSun *= 1.0 - max( shade.x, shade.y ); float j = max( cov.x, cov.y ); bAO *= 1.0 - min( ratio, 0.4 ) * j; rough += 0.3 * j;
-	${look === 'near' ? '' : 'c = mix( c, vec3( 0.27, 0.255, 0.20 ), lichen ); '}${look === 'special' ? 'tilt += side * cov; joint = max( joint, j + rest );' : 'joint = max( joint, j );'} c = mix( c * tone, J.rgb, joint * J.a );
+	${look === 'near' ? '' : 'c = mix( c, vec3( 0.27, 0.255, 0.20 ), lichen ); '}${look === 'special' ? 'tilt += side * cov; joint = max( joint, j + rest );' : 'joint = max( joint, j );'} c = mix( c * tone, J.rgb, joint * J.a ); bRow = clamp( dot( tone, vec3( 0.3333 ) ), 0.6, 1.4 ) * ( 1.0 - 0.5 * joint * J.a ); if ( kind == ${KIND.FAN} ) bBare = joint;
 	float tint = clamp( vBEm.y, - 3.0, 7.0 ); c *= ${tintOf('tint')}; rough += ( m.b - 0.5 ) * ( C.z > 0.0 ? 0.1 : 0.4 ) * min( D.w * 10.0, 1.0 );
 	// grain, small stains, patches that are smoother or rougher than the rest
 	c *= 1.0 + ( fd.b * 0.24 + fd.r * 0.10 + fd.a * 0.18 ) * mix( 0.2, 1.0, soft ); rough += ( fd.b * 0.45 + fd.a * 0.30 ) * mix( 0.55, 1.0, soft ); tilt += vec2( fd.a + fd.b, fd.a - fd.b ) * mix( 0.018, 0.11, soft );

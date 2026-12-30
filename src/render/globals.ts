@@ -18,8 +18,8 @@ export interface LampShot { at: THREE.Vector3; reach: number; tan: number; layer
 export const LAMP_LISTS: { still(l: LampShot): void; moving(l: LampShot, k: number): void }[] = [];
 /** So many lamps round the visitor have a light and shadows of their own. */
 export const LAMPS = 8;
-/** Count `still` up when standing casters near the visitor have changed although he did not move: a finer model arrived, something was hidden. */
-export const CAST = { still: 0 };
+/** Count `still` up when standing casters near the visitor have changed although he did not move: a finer model arrived, something was hidden. Count `comers` up when something that moves has come into the scene for good, like the crowd of another quality: the lists of moving things are made anew at once. */
+export const CAST = { still: 0, comers: 0 };
 
 function solid(r: number, g: number, b: number, a = 255): THREE.DataTexture {
   const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t;

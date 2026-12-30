@@ -42,7 +42,7 @@ export class AudioSystem implements GameSystem {
   /** Cars and shuttles on the streets, each to be heard for itself as it passes. */
   cars: (() => readonly Vehicle[]) | null = null;
   /** He comes down from high above: how fast, 0–1. */ rush: (() => number) | null = null;
-  /** The visitor's drone, as long as its blades turn. */ drone: (() => Flier | null) | null = null;
+  /** The visitor's drone, as long as its blades turn. */ drone: (() => Flier | null) | null = null; /** He has it in his hands: what it sounds like is fetched before the blades turn. */ out: (() => boolean) | null = null;
   random: () => number = Math.random;
   /** Pieces of light music with pauses between them; `music.now` tells title and author. */ music: Music | null = null;
   /** What is being heard now, for tests. */
@@ -91,7 +91,7 @@ export class AudioSystem implements GameSystem {
     const veil = ac.createBiquadFilter(), duck = node(); veil.type = 'lowpass'; veil.Q.value = 0.2; veil.frequency.value = 19000; veil.connect(duck).connect(master); const bus = { nature: node(), people: node(), steps: node(), ui: node(), music: node() }; bus.nature.connect(veil); bus.people.connect(veil); bus.steps.connect(master); bus.ui.connect(master); bus.music.connect(master); if (ac instanceof AudioContext) { this.music?.attach(ac, bus.music); ac.addEventListener('statechange', () => { if (ac.state === 'running') this.rise(); }); } for (const k of ['nature', 'people', 'steps', 'ui', 'music'] as const) bus[k].gain.value = this.gain(k);
     const n = bus.nature, bed = (o: AudioNode, boost: number, width: number, rate = 1) => new Bed(ac, o, boost, width, rate);
     const beds = { leaves: bed(n, 1.05, 0.85), air: bed(n, 0.72, 0.6), rainLeaves: bed(n, 0.82, 0.9), rainHard: bed(n, 0.6, 0.9), brolly: bed(n, 0.62, 0.45, 0.68), crickets: bed(n, 0.6, 0.9), chorus: bed(n, 0.56, 0.95), cicadas: bed(n, 0.7, 0.8), traffic: bed(bus.people, 1, 0.7), murmur: bed(bus.people, 1, 0.8), brook: bed(n, 1, 0.45), rush: bed(bus.steps, 1, 0.75, 1.25) };
-    const rnd = () => this.random(); this.desk = { ac, master, bus, veil, duck, beds, steps: new Steps(ac, bus.steps, this.bank, this.ctx.env, rnd), birds: new Birds(ac, bus.nature, this.bank, this.place, rnd), spots: new Spots(ac, this.bank, this.ear, rnd), bike: new Bicycle(ac, bus.steps, this.forge, rnd), street: new Street(ac, bus.people, this.forge, rnd), cabin: new Cabin(ac, bus.people, this.forge), rotors: new Rotors(ac, bus.steps, this.forge, rnd), taps: new Map() }; this.desk.birds.hrtf = this.ctx.quality.tier !== 'low'; this.t = this.slow = 0;
+    const rnd = () => this.random(); this.desk = { ac, master, bus, veil, duck, beds, steps: new Steps(ac, bus.steps, this.bank, this.ctx.env, rnd), birds: new Birds(ac, bus.nature, this.bank, this.place, rnd), spots: new Spots(ac, this.bank, this.ear, rnd), bike: new Bicycle(ac, bus.steps, this.forge, rnd), street: new Street(ac, bus.people, this.forge, rnd), cabin: new Cabin(ac, bus.people, this.forge), rotors: new Rotors(ac, bus.steps, this.bank, this.forge, rnd), taps: new Map() }; this.desk.birds.hrtf = this.ctx.quality.tier !== 'low'; this.t = this.slow = 0;
   }
   private gain(b: AudioBus): number { return (this.volume[b] / NEUTRAL[b]) ** 2; }
   setVolume(b: AudioBus, v: number): void { this.volume[b] = clamp(v); const d = this.desk; if (d) (b === 'master' ? d.master : d.bus[b])?.gain.setTargetAtTime(this.gain(b), d.ac.currentTime, 0.04); this.music?.volume(this.volume.music, this.volume.master); }
@@ -119,9 +119,9 @@ export class AudioSystem implements GameSystem {
     b.traffic.set(k.loop('traffic'), q.traffic, { ...o, seconds: 1.5, hz: q.trafficTone, side: side(this.place.roadX, this.place.roadZ) }); b.brook.set(k.loop('brook'), q.brook, { ...o, seconds: 1, side: side(this.place.creekX, this.place.creekZ) }); d.birds.update(step, q.birds, env.dayOfYear, env.sunElevation, env.hour < 12, e);
     const v = Math.hypot(player.velocity.x, player.velocity.z), ride = player.mode === 'ride', p = player.position; d.bike.update(step, ride, this.bike?.speed ?? v, this.bike?.pedalling ?? null, ride ? (world?.surfaceAt(p.x, p.z) ?? 'concrete') : 'concrete', env, ride ? this.under(p, 0, 0.5 + 0.05 * v, 0.02, 0) : this.lie); d.cabin.update(step, v); d.rotors.update(step, this.drone?.() ?? null, e); if (this.cars) d.street.update(step, this.cars(), e, env);
   }
-  /** Sounds of the night, of summer days and of bad weather are fetched when they are first needed. */
+  /** Sounds of the night, of summer days, of bad weather and of the drone are fetched when they are first needed. */
   private fetch(): void {
-    const e = this.ctx.env, need: Pack[] = []; if (e.rain > 0 || e.weather === 'rain' || e.weather === 'storm') need.push('rain'); if (e.weather === 'storm') need.push('thunder'); if (e.sunElevation < 0.06 && foliage(e.dayOfYear) > 0.3) need.push('night'); if (e.dayOfYear > 176 && e.dayOfYear < 268 && e.hour > 9 && e.hour < 21) need.push('day'); for (const n of need) void this.bank.load(n);
+    const e = this.ctx.env, need: Pack[] = []; if (e.rain > 0 || e.weather === 'rain' || e.weather === 'storm') need.push('rain'); if (e.weather === 'storm') need.push('thunder'); if (e.sunElevation < 0.06 && foliage(e.dayOfYear) > 0.3) need.push('night'); if (e.dayOfYear > 176 && e.dayOfYear < 268 && e.hour > 9 && e.hour < 21) need.push('day'); if (this.out?.()) need.push('drone'); for (const n of need) void this.bank.load(n);
   }
 
   /** Thunder comes after the light by the time sound needs, duller and longer the further it is. `metres` as in the event. */

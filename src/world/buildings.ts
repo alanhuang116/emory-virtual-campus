@@ -204,7 +204,7 @@ export class BuildingSystem implements GameSystem {
     each(t, (o) => { o.receiveShadow = true; }); return t;
   }
   private mesh(p: Page, m: THREE.Material, cap: number): RangeMesh {
-    const o = new RangeMesh(p.geometry!, m, Math.max(4, cap), p.vertices > 65535 ? 4 : 2, (camera, shadow) => this.prepare(camera, shadow)); o.name = p.name; o.customDepthMaterial = this.materials.depth; this.group.add(o); return o;
+    const o = new RangeMesh(p.geometry!, m, Math.max(4, cap), p.vertices > 65535 ? 4 : 2, (camera, shadow) => this.prepare(camera, shadow)); o.name = p.name; o.customDepthMaterial = p.level === MID ? this.materials.depthMid : this.materials.depth; this.group.add(o); return o;
   }
   private drop(p: Page): void {
     for (const t of [p.main, ...p.fades]) each(t, (m) => this.group.remove(m)); p.geometry?.dispose(); p.geometry = null; p.main = null; p.fades = [null, null]; p.state = 'none'; p.tried = 0; this.stats.loaded--;

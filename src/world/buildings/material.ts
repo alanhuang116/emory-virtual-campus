@@ -28,7 +28,7 @@ export interface BuildingMaterials extends Longs {
   veil(): Veil;
   /** Nearest level of a fountain, in place of glass (water.glsl.ts). */ water: THREE.MeshStandardMaterial;
   /** Panes without a room behind them, for every class of device (clear.glsl.ts); reach: metres up to which they are drawn. */ clear: THREE.ShaderMaterial; reach: { value: number };
-  depth: THREE.MeshDepthMaterial;
+  depth: THREE.MeshDepthMaterial; /** For the middle level. */ depthMid: THREE.MeshDepthMaterial;
   /** Call when the clock moves: decides which rooms have their lights on. */ setHour(hour: number): void;
   uniforms: Record<string, THREE.IUniform>;
   /** Approximate video memory of all textures, MB. */ readonly textureMB: number;
@@ -113,7 +113,12 @@ const VERTEX = /* glsl */ `
 	vec3 objectNormal = bN;
 `;
 const PLAIN_DECODE = 'attribute vec4 em;\nvec3 bPosition() { return position; }\nvec3 bAxis( vec3 n ) { return abs( n.y ) > 0.985 ? vec3( 1.0, 0.0, 0.0 ) : normalize( vec3( n.z, 0.0, - n.x ) ); }\n';
-const decode = (shader: { vertexShader: string }): void => { shader.vertexShader = DECODE + shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = bPosition();'); };
+/**
+ * Near the visitor the middle level throws the shadows on the finest one. Its flat faces have no joints, pads and falls and lie a finger's breadth higher here and there: decks and roofs were flecked with
+ * their own shadow. In the shadow map they lie this much lower (metres). Walls and parapets keep their height; larger differences are taken away by the packer (settle() in tools/buildings/pack/lids.mjs).
+ */
+const SUNK = 0.12;
+const depthOf = (name: string, more = ''): THREE.MeshDepthMaterial => { const m = new THREE.MeshDepthMaterial(); m.name = name; m.customProgramCacheKey = () => name; m.onBeforeCompile = (shader) => { shader.vertexShader = DECODE + shader.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = bPosition();${more}`); }; return m; };
 
 /**
  * emSunShadow() of the core with a different guard against self-shadowing: every tap is compared with the plane of the surface instead of lifting the whole
@@ -168,8 +173,10 @@ const WEATHER = /* glsl */ `
 		float open = emOpen( vis ) * emNoGlass( wp ), wet = uEmWeather.x * mix( 0.45, 1.0, smoothstep( - 0.1, 0.7, nW.y ) ) * mix( 0.35, 1.0, open ), s = uEmWeather.z;
 		if ( wet > 0.001 ) { albedo *= 1.0 - 0.48 * wet * smoothstep( 0.35, 0.9, rough ) * ( 1.0 - metal ); rough = mix( rough, mix( 0.22, 0.42, rough ), wet ); albedo *= 1.0 - 0.36 * bPool; rough = mix( rough, 0.05, bPool ); }
 		if ( s > 0.001 ) {
-			float n = 0.07 + 0.86 * textureLod( uBMacro, wp.xz * 0.21, log2( max( bPx * 107.0, 1.0 ) ) ).b, k = smoothstep( 0.0, 0.25, s * 1.35 * smoothstep( 0.25, 0.85, nW.y ) * open - n * 0.35 * ( 1.0 - s * 0.6 ) );
-			albedo = mix( albedo, vec3( 0.86, 0.89, 0.94 ), k ); rough = mix( rough, 0.72, k ); metal *= 1.0 - k;
+			// swept together in long soft drifts, thinner over warm rooms; what stands out of it, like the crowns of tiles, is seen first, and courses and laps show through; the butt edges of flat tiles, two centimetres high, are snowed under (bLie)
+			float l = log2( max( bPx * 107.0, 1.0 ) ), n; vec4 z = textureLod( uBMacro, wp.xz * 0.21, l ), y = textureLod( uBMacro, nW.y > 0.98 ? wp.xz * mat2( 0.031, 0.013, - 0.013, 0.031 ) : vBUv.xy * vec2( 0.052, 0.017 ), max( l - 2.0, 0.0 ) ); n = 0.07 + 0.86 * z.b;
+			float thin = ( 0.75 - 0.58 * s ) * smoothstep( 0.42, 0.92, y.b * 0.8 + z.b * 0.2 ), k = smoothstep( 0.0, 0.25, s * 1.35 * smoothstep( 0.25, 0.85, max( nW.y, bLie ) ) * open - n * 0.35 * ( 1.0 - s * 0.6 ) ) * ( 1.0 - bBare ) * ( 1.0 - max( bHigh * ( 0.75 - 0.5 * s + 0.35 * ( y.r - 0.5 ) ), thin ) );
+			albedo = mix( albedo, vec3( 0.80, 0.83, 0.88 ) * ( ( 1.0 + ( y.r - 0.5 ) * 0.30 + ( z.r - 0.5 ) * 0.14 ) * mix( 1.0, bRow, 0.22 ) ), k ); rough = mix( rough, 0.72, k ); metal *= 1.0 - k; bWhite = k; bSun = mix( bSun, 1.0, 0.8 * k ); bAO = mix( bAO, 1.0, 0.5 * k );
 		}
 	}
 `;
@@ -211,7 +218,7 @@ function make(kind: Look | 'glass' | 'water', uniforms: Record<string, THREE.IUn
     shader.vertexShader = defs + shader.vertexShader.replace('#include <begin_vertex>', (plain ? 'vec3 transformed = position;' : 'vec3 transformed = bPosition();') + (water && !plain ? WATER_MOVE : '')).replace('#include <common>', `#include <common>\n${EM_SHARED}\n${vary}uniform sampler2D uEmBounceTex, uEmSunMap;\n${SUNNY}${plain ? PLAIN_DECODE : DECODE + (glass ? SASH_READ : '')}`).replace('#include <beginnormal_vertex>', VERTEX + (glass || water ? '' : tableRead(kind)));
     let f = defs + shader.fragmentShader.replace('#include <map_fragment>', '').replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>${TRUE_SIDE}`).replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${SHADOW}${AMBIENT}${glass ? GLASS_PARS : water ? WATER_PARS : opaquePars(kind) + WEATHER}`);
     f = f.replace('#include <normal_fragment_maps>', glass ? GLASS_NORMAL : water ? WATER_MAIN : OPAQUE_MAIN).replace('#include <aomap_fragment>', glass ? GLASS_END : water ? WATER_END : opaqueEnd(kind));
-    if (!glass && !water) f = swap(f, 'lights_physical_fragment', [[CORE_VIS, OPAQUE_VIS], [CORE_WEATHER, 'bWeather( diffuseColor.rgb, roughnessFactor, metalnessFactor, emWorldPos, emGeoN, emVisC );']], OPAQUE_MATTE);
+    if (!glass && !water) f = swap(f, 'lights_physical_fragment', [[CORE_VIS, OPAQUE_VIS], [CORE_WEATHER, 'bWeather( diffuseColor.rgb, roughnessFactor, metalnessFactor, emWorldPos, emGeoN, emVisC ); normal = normalize( mix( normal, nonPerturbedNormal, bWhite * 0.9 ) );']], OPAQUE_MATTE);
     f = swap(f, 'lights_fragment_begin', [...(water ? [] : [[CORE_SUN, glass ? GLASS_SUN : OPAQUE_SUN]]) as [string, string][], [CORE_SHADOW, 'bSunShadow( emWorldPos, emGeoN )']]); f = swap(f, 'lights_fragment_maps', [[CORE_AMBIENT, `bAmbient( emWorldPos, emN, emVisC, ${glass ? 'vBT.w' : 'vBWall.z'} )`], ...(glass ? [[CORE_MIRROR, GLASS_MIRROR]] : water ? [[CORE_MIRROR, WATER_MIRROR]] : kind === 'house' ? [[CORE_MIRROR, FACADE_MIRROR]] : []) as [string, string][]]);
     shader.fragmentShader = f;
   };
@@ -287,9 +294,9 @@ async function load(assets: AssetLoader, quality: Wanted, renderer?: THREE.WebGL
 
 export async function createBuildingMaterial(assets: AssetLoader, quality: Wanted, renderer?: THREE.WebGLRenderer): Promise<BuildingMaterials> {
   const { uniforms, textureMB, ...more } = await load(assets, quality, renderer);
-  const reach = { value: 200 }, looks = new THREE.DataTexture(simpleData(), 6, COUNT, THREE.RGBAFormat, THREE.FloatType), depth = new THREE.MeshDepthMaterial(); looks.needsUpdate = true; depth.name = 'buildings-depth'; depth.onBeforeCompile = decode; depth.customProgramCacheKey = () => 'buildings-depth';
+  const reach = { value: 200 }, looks = new THREE.DataTexture(simpleData(), 6, COUNT, THREE.RGBAFormat, THREE.FloatType), depth = depthOf('buildings-depth'), depthMid = depthOf('buildings-depth-mid', ` transformed.y -= ${SUNK.toFixed(2)} * step( 0.975, bNormal().y );`); looks.needsUpdate = true;
   return {
-    ...longs(uniforms), water: make('water', uniforms), simple: short(uniforms, looks), clear: clear(reach), reach, depth, uniforms, get textureMB() { return textureMB(); }, ...more, setHour: (h) => writeUses(uniforms.uBUse.value as Float32Array, h),
+    ...longs(uniforms), water: make('water', uniforms), simple: short(uniforms, looks), clear: clear(reach), reach, depth, depthMid, uniforms, get textureMB() { return textureMB(); }, ...more, setHour: (h) => writeUses(uniforms.uBUse.value as Float32Array, h),
     veil: () => { const m = { ...longs(uniforms), simple: short(uniforms, looks) }, all = Object.values(m).map(over); return { ...m, get share() { return all[0].blendAlpha; }, set share(v) { for (const a of all) a.blendAlpha = v; } }; },
   };
 }

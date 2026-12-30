@@ -22,7 +22,8 @@ Every recording used here is in the public domain or under CC0 1.0 (https://crea
 | the same file | bicycle bell, rattle and stand of the bicycle, hands on a flying disc, doors of the shuttle | "100 CC0 SFX" by rubberduck, https://opengameart.org/content/100-cc0-sfx | CC0 1.0 | cut, filtered, laid over each other; thuds and hisses are computed |
 | the same file | a disc that lands in the grass, small feet in dry leaves | "Different steps on wood, stone, leaves, gravel and mud" by TinyWorlds, see below | CC0 1.0 | cut, played faster, filtered |
 | the same file | brakes, the throw of the disc, wings of birds that fly up | computed (`things.py`) | part of this project | |
-| `src/audio/forge.ts` | bicycle tyres on every kind of ground, the freewheel, cars that pass, the engine of the shuttle | computed in the browser | part of this project | |
+| `public/assets/audio/drone.mp3` | the drone | "Drone #3" and "Drone #4", recordings of a small quadcopter by Joseph SARDIN, https://bigsoundbank.com/drone-3-s3547.html and https://bigsoundbank.com/drone-4-s3548.html | CC0 1.0 | two steady parts brought to one pitch and one level and joined into a loop (`drone.py`); speed, load and distance come from the flight |
+| `src/audio/forge.ts` | bicycle tyres on every kind of ground, the freewheel, cars that pass, the engine of the shuttle, the drone until its recording has arrived | computed in the browser | part of this project | |
 | `public/assets/audio/taps.mp3` | pages and book covers | "50 RPG sound effects" by Kenney, https://opengameart.org/content/50-rpg-sound-effects | CC0 1.0 | cut, softened (`taps.py`) |
 | the same file | camera shutter | "100 CC0 SFX" by rubberduck, https://opengameart.org/content/100-cc0-sfx | CC0 1.0 | two switches laid behind each other |
 | the same file | taps and chimes of the interface | computed (`taps.py`) | part of this project | |

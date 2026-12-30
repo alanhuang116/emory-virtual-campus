@@ -7,4 +7,5 @@
 "night":{"file":"audio/night.mp3","rate":32000,"burst":0.05,"items":{"crickets":[0.55,12.55,1], "chorus":[13.17,27.17,1]}},
 "day":{"file":"audio/day.mp3","rate":32000,"burst":0.05,"items":{"cicadas":[0.55,17.55,1]}},
 "town":{"file":"audio/town.mp3","rate":24000,"burst":0.05,"items":{"murmur":[0.55,19.55,1], "traffic":[20.17,34.17,1], "brook":[34.79,44.79,1]}},
-"thunder":{"file":"audio/thunder.mp3","rate":16000,"burst":0.05,"items":{"roll-1":[0.3,11.0], "roll-2":[11.42,9.4], "near-1":[20.94,7.5], "near-2":[28.56,8.0], "mid-1":[36.68,9.0]}}}
+"thunder":{"file":"audio/thunder.mp3","rate":16000,"burst":0.05,"items":{"roll-1":[0.3,11.0], "roll-2":[11.42,9.4], "near-1":[20.94,7.5], "near-2":[28.56,8.0], "mid-1":[36.68,9.0]}},
+"drone":{"file":"audio/drone.mp3","rate":32000,"burst":0.05,"items":{"rotor":[0.55,7.14526,1]}}}

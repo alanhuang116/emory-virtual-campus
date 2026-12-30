@@ -35,7 +35,7 @@ interface Sky extends GameSystem, SkyControl { setWeather(id: WeatherId, seconds
 export interface Light { hour: number; day: number; weather: WeatherId; timeScale: number; /** The real weather of today (src/ui/live.ts). */ air?: Air }
 /** A car or a shuttle on the street, as the ear needs it. */
 interface Passing { x: number; z: number; v: number; on: boolean; k: { name: string } }
-interface Audio extends GameSystem { play(s: UiSound): void; setVolume(b: AudioBus, v: number): void; /** Music steps back while somebody speaks. */ talking(on: boolean): void; cars: (() => readonly Passing[]) | null; bike: { readonly speed: number; readonly pedalling: boolean } | null; crowd: (() => number) | null; rush: (() => number) | null; drone: (() => import('./audio/rotor.ts').Flier | null) | null; piece(): { title: string; author: string; source: string } | null }
+interface Audio extends GameSystem { play(s: UiSound): void; setVolume(b: AudioBus, v: number): void; /** Music steps back while somebody speaks. */ talking(on: boolean): void; cars: (() => readonly Passing[]) | null; bike: { readonly speed: number; readonly pedalling: boolean } | null; crowd: (() => number) | null; rush: (() => number) | null; drone: (() => import('./audio/rotor.ts').Flier | null) | null; out: (() => boolean) | null; piece(): { title: string; author: string; source: string } | null }
 /** Automated checks run without pointer lock: a locked headless Chrome reads the real mouse of whoever sits at the machine. */
 /** About how many bytes a texture sends to the graphics card. */
 const weight = (t: THREE.Texture): number => { const m = (t.mipmaps as { data?: ArrayBufferView | null }[] | null)?.reduce((s, l) => s + (l.data?.byteLength ?? 0), 0) ?? 0, i = t.image as { data?: ArrayBufferView | null; width?: number; height?: number; depth?: number } | null; return m || i?.data?.byteLength || (i?.width ?? 0) * (i?.height ?? 0) * (i?.depth ?? 1) * 4; };
@@ -69,7 +69,7 @@ export class Game {
   /** What passes and who stands near is heard as it is, not as it might be. */
   private listen(a: Audio): void {
     const cars = (this.campus.systems.props as unknown as { traffic?: { list?: readonly Passing[] } } | undefined)?.traffic, crowd = this.crowd, near: number[] = []; let murmur = 0, at = 0;
-    a.cars = this.cars ?? (cars?.list ? () => cars.list! : null); a.bike = this.bike; a.rush = () => this.campus.player.falling?.rush ?? 0.42 * (this.drone?.heard?.rush ?? 0); a.drone = () => this.drone?.heard ?? null;
+    a.cars = this.cars ?? (cars?.list ? () => cars.list! : null); a.bike = this.bike; a.rush = () => this.campus.player.falling?.rush ?? 0.42 * (this.drone?.heard?.rush ?? 0); a.drone = () => this.drone?.heard ?? null; a.out = () => !!this.drone?.active;
     if (crowd) a.crowd = () => { const now = performance.now(), p = this.engine.ctx.player.position; if (now - at > 250) { at = now; murmur += (Math.min(1, crowd.around(p.x, p.z, 18, near) / 22) - murmur) * 0.4; } return murmur; };
   }
   private bike: Audio['bike'] = null; /** Traffic and the shuttle one can ride in. */ private cars: Audio['cars'] = null;

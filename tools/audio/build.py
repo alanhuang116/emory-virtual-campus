@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # runs in isolated mode (-I), which hides this folder
 import numpy as np
 from scipy.io import wavfile
-import birds, nature, steps, taps, things, town
+import birds, drone, nature, steps, taps, things, town
 from dsp import SR, active_rms, rms, todb
 
 FFMPEG = str(Path('.cache/tools/audio/node_modules/ffmpeg-static/ffmpeg.exe').resolve()); OUT = Path('public/assets/audio'); TMP = Path('.cache/audio-work/pack'); META = Path('src/audio/sounds.json')
@@ -18,6 +18,7 @@ PACKS = {  # name: (sounds, sample rate, kbit/s)
     'birds': (shots(birds, 3), 32000, 56), 'steps': (shots(steps, 5), 32000, 64), 'taps': (shots(taps, 31), 32000, 64), 'things': (shots(things, 61), 32000, 56),
     'wind': (loops(nature, ('leaves', 'air'), 41), 32000, 56), 'rain': (loops(nature, ('rain-leaves', 'rain-hard'), 43), 32000, 64), 'night': (loops(nature, ('crickets', 'chorus'), 45), 32000, 64), 'day': (loops(nature, ('cicadas',), 47), 32000, 56),
     'town': (loops(town, ('murmur', 'traffic', 'brook'), 49), 24000, 40), 'thunder': (lambda: [(k, x, False) for k, x, _ in nature.thunder(R(12))], 16000, 32),
+    'drone': (loops(drone, ('rotor',), 51), 32000, 64),
 }
 
 
