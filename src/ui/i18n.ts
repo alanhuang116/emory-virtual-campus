@@ -43,7 +43,7 @@ const S = {
   'lesson.map': ['Open the map and teleport', '打开地图，还能快速传送'], 'lesson.map.mouse': ['Press M to see the whole campus. Click any spot on it to be there at once.', '按 M 查看整个校园，点任\u2060意位\u2060置就能马上传送过去。'], 'lesson.map.pad': ['See the whole campus. Choose any spot on it to be there at once.', '查看整个校园，选中任\u2060意位\u2060置就能马上传送过去。'], 'lesson.map.touch': ['Tap the round map to see the whole campus, then any spot to be there at once.', '点小地图查看整个校园，再点任\u2060意位\u2060置就能马上传送过去。'],
   'lesson.end': ['That is all. Enjoy the campus!', '好了，随处走走吧！'], 'lesson.end.mouse': ['H shows every key.', '按 H 查看全部按键。'], 'lesson.end.pad': ['The menu has everything else.', '其他操作都在菜单里。'], 'lesson.end.touch': ['The menu has everything else.', '其他操作都在菜单里。'],
   'lesson.end.back.mouse': ['V again brings the other view back. H shows every key.', '再按 V 换回另一种视角，按 H 查看全部按键。'], 'lesson.end.back.pad': ['Y again brings the other view back. The menu has everything else.', '再按 Y 换回另一种视角，其他操作都在菜单里。'], 'lesson.end.back.touch': ['The same button brings the other view back. The menu has everything else.', '再点一次换回另一种视角，其他操作都在菜单里。'],
-  'where.at': ['At {name}', '{name}旁'], 'where.near': ['Near {name}', '{name}附近'], 'where.off': ['Beyond the campus', '校园之外'],
+  'where.at': ['At {name}', '{name}旁'], 'where.near': ['Near {name}', '{name}附近'], 'where.over': ['Over {name}', '{name}上空'], 'where.off': ['Beyond the campus', '校园之外'],
   'dir.n': ['N', '北'], 'dir.ne': ['NE', '东北'], 'dir.e': ['E', '东'], 'dir.se': ['SE', '东南'], 'dir.s': ['S', '南'], 'dir.sw': ['SW', '西南'], 'dir.w': ['W', '西'], 'dir.nw': ['NW', '西北'],
 
   'guide.in': ['in {dist}', '{dist} 后'], 'guide.now': ['now', '就在这里'], 'guide.stop': ['Stop', '结束'], 'guide.menu': ['End the route', '结束导航'],
