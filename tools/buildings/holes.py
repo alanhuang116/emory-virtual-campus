@@ -179,7 +179,7 @@ def test(slug, world=None):
 
 
 def main():
-    todo = [a for a in sys.argv[1:] if not a.startswith("-")]; every = not todo; todo = todo or [s for s in slugs() if not s.startswith(("g-", "ground-", "way-")) and box(s)]; W = foot.world(); table = []
+    todo = [a for a in sys.argv[1:] if not a.startswith("-")]; every = not todo; todo = todo or [s for s in slugs() if not s.startswith(("g-", "ground-", "rails-", "way-")) and box(s)]; W = foot.world(); table = []
     for s in todo:
         t = time.time()
         try: free, hollow, F = test(s, W)

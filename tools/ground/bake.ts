@@ -86,15 +86,15 @@ function walk(tri: number[]): [number, number, number, number][] {
   return out;
 }
 
-/** Marks on the streets (markings.py): strips and filled shapes, laid on the triangles of a finished tile, so that they always lie in the plane of what is drawn. */
-export interface Mark { k: number; a: number; w?: number; p?: [number, number][]; f?: [number, number][] }
-interface Shape { mat: number; ang: number; flag: number; /** Corners: metres east and south of the corner of the map, distance to the middle of the line. */ q: number[][]; box: [number, number, number, number] }
+/** Marks on the streets, and on the lawn and the running track of the stadium (markings.py): strips and filled shapes, laid on the triangles of a finished tile, so that they always lie in the plane of what is drawn. */
+export interface Mark { k: number; a: number; w?: number; p?: [number, number][]; f?: [number, number][]; /** 1: on the lawn and on the running track instead of the streets. */ s?: number }
+interface Shape { mat: number; ang: number; flag: number; field: boolean; /** Corners: metres east and south of the corner of the map, distance to the middle of the line. */ q: number[][]; box: [number, number, number, number] }
 const HALF = [0, 0.025, 0.05, 0.075, 0.1, 0.15, 0.225, 0.3];
 export class Marks {
   private readonly at: Map<string, Shape[]>[] = [new Map(), new Map()];
   constructor(marks: Mark[], x0: number, y1: number) {
     for (const lod of [0, 1]) { // seen from afar a line fades out over a wider strip
-      const size = LEVELS[lod].size, wide = lod ? 0.2 : 0.03; const put = (m: Mark, q: number[][], flag: number): void => { const u = q.map((c) => c[0]), v = q.map((c) => c[1]), box: Shape['box'] = [Math.min(...u), Math.min(...v), Math.max(...u), Math.max(...v)], s: Shape = { mat: 32 * m.k + (m.k === 4 ? 15 : 0), ang: m.a, flag, q, box }; for (let i = Math.floor(box[0] / size); i * size < box[2]; i++) for (let j = Math.floor((1440 - box[3]) / size); j * size < 1440 - box[1]; j++) { const k = `${i},${j}`, l = this.at[lod].get(k); if (l) l.push(s); else this.at[lod].set(k, [s]); } };
+      const size = LEVELS[lod].size, wide = lod ? 0.2 : 0.03; const put = (m: Mark, q: number[][], flag: number): void => { const u = q.map((c) => c[0]), v = q.map((c) => c[1]), box: Shape['box'] = [Math.min(...u), Math.min(...v), Math.max(...u), Math.max(...v)], s: Shape = { mat: 32 * m.k + (m.k === 4 ? 3 : 0), ang: m.a, flag, field: m.s === 1, q, box }; for (let i = Math.floor(box[0] / size); i * size < box[2]; i++) for (let j = Math.floor((1440 - box[3]) / size); j * size < 1440 - box[1]; j++) { const k = `${i},${j}`, l = this.at[lod].get(k); if (l) l.push(s); else this.at[lod].set(k, [s]); } };
       for (const m of marks) {
         if (lod && m.k === 7 && m.a > 199) continue; if (m.f) { put(m, m.f.map(([x, y]) => [x - x0, y1 - y, 0]), 0); continue; } const p = m.p!.map(([x, y]) => [x - x0, y1 - y]), w = m.w ?? 0, h = HALF[w] + wide, n = p.length, side: number[][] = [];
         for (let i = 0; i < n; i++) { const a = p[Math.max(i - 1, 0)], b = p[i], c = p[Math.min(i + 1, n - 1)], la = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, lc = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1, d1 = [(b[0] - a[0]) / la, (b[1] - a[1]) / la], d2 = [(c[0] - b[0]) / lc, (c[1] - b[1]) / lc]; let x = d1[0] + d2[0], y = d1[1] + d2[1]; const l = Math.hypot(x, y) || 1; x /= l; y /= l; const e = i ? d1 : d2, k = h / Math.max(Math.abs(x * e[0] + y * e[1]), 0.6); side.push([-y * k, x * k]); }
@@ -106,14 +106,14 @@ export class Marks {
   lay(T: Tile, lod: 0 | 1, ix: number, iy: number, normal: (u: number, v: number) => [number, number, number]): void {
     const shapes = this.at[lod].get(`${ix},${iy}`); if (!shapes) return; const size = LEVELS[lod].size, u0 = ix * size, v1 = 1440 - iy * size, X: number[] = [], Y: number[] = [], H: number[] = [], E: number[] = [], Q: number[] = [], N: number[] = [], faces = new Map<string, FaceOut>(), base = T.x.length;
     for (const f of [...T.faces]) {
-      const street = f.mat === 4 || f.mat === 5; if (!(street || f.mat === 15 || f.mat === 1 || f.mat === 2 || f.mat === 3) || f.flag & (UNDER | 4)) continue;
+      const street = f.mat === 4 || f.mat === 5, lawn = f.mat === 0, field = lawn || f.mat === 9; if (!(street || field || f.mat === 15 || f.mat === 1 || f.mat === 2 || f.mat === 3) || f.flag & (UNDER | 4)) continue;
       for (let t = 0; t < f.tri.length; t += 3) {
         const [a, b, c] = [f.tri[t], f.tri[t + 1], f.tri[t + 2]], ax = u0 + T.x[a] / 256, ay = v1 - T.y[a] / 256, bx = u0 + T.x[b] / 256, by = v1 - T.y[b] / 256, cx = u0 + T.x[c] / 256, cy = v1 - T.y[c] / 256, det = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (Math.abs(det) < 1e-6) continue; const s = Math.sign(det), lo = [Math.min(ax, bx, cx), Math.min(ay, by, cy)], hi = [Math.max(ax, bx, cx), Math.max(ay, by, cy)];
         for (const m of shapes) {
-          if (m.box[0] >= hi[0] || m.box[2] <= lo[0] || m.box[1] >= hi[1] || m.box[3] <= lo[1]) continue; let p = m.q;
+          if (m.field !== field || m.box[0] >= hi[0] || m.box[2] <= lo[0] || m.box[1] >= hi[1] || m.box[3] <= lo[1]) continue; let p = m.q;
           for (const [px, py, qx, qy] of [[ax, ay, bx, by], [bx, by, cx, cy], [cx, cy, ax, ay]]) { const o: number[][] = [], d = p.map((z) => s * ((qx - px) * (z[1] - py) - (qy - py) * (z[0] - px))); for (let i = 0; i < p.length; i++) { const j = (i + 1) % p.length; if (d[i] >= 0) o.push(p[i]); if (d[i] >= 0 !== d[j] >= 0) { const w = d[i] / (d[i] - d[j]); o.push(p[i].map((z, k) => z + (p[j][k] - z) * w)); } } p = o; if (p.length < 3) break; }
           if (p.length < 3) continue; let area = 0; for (let i = 1; i + 1 < p.length; i++) area += (p[i][0] - p[0][0]) * (p[i + 1][1] - p[0][1]) - (p[i][1] - p[0][1]) * (p[i + 1][0] - p[0][0]); if (Math.abs(area) < 1e-3) continue; if (area > 0 !== det > 0) p = [...p].reverse();
-          const code = m.mat & 31 ? m.mat : m.mat + (street ? f.mat : 4), key = `${code},${m.ang},${m.flag}`; let q = faces.get(key); if (!q) { q = { mat: code, ang: m.ang, seed: 0, flag: m.flag, kind: 1, tri: [] }; faces.set(key, q); } const first = base + X.length; let n = 0, was = '';
+          const code = m.mat & 31 ? m.mat : m.mat + (street || field ? f.mat : 4), ang = lawn ? f.ang : m.ang, seed = lawn ? f.seed : 0, key = `${code},${ang},${m.flag},${seed}`; let q = faces.get(key); if (!q) { q = { mat: code, ang, seed, flag: m.flag, kind: 1, tri: [] }; faces.set(key, q); } const first = base + X.length; let n = 0, was = '';
           for (const [u, v, w] of p) { const kb = ((u - ax) * (cy - ay) - (v - ay) * (cx - ax)) / det, kc = ((bx - ax) * (v - ay) - (by - ay) * (u - ax)) / det, x = Math.min(Math.max(Math.round((u - u0) * 256), 0), size * 256), y = Math.min(Math.max(Math.round((v1 - v) * 256), 0), size * 256); if (`${x},${y}` === was) continue; was = `${x},${y}`; X.push(x); Y.push(y); H.push(T.h[a] + (T.h[b] - T.h[a]) * kb + (T.h[c] - T.h[a]) * kc + 0.002); E.push(Math.min(255, Math.max(0, Math.round(T.e[a] + (T.e[b] - T.e[a]) * kb + (T.e[c] - T.e[a]) * kc)))); Q.push(Math.round(w * 256)); N.push(...normal(u, v).map((z) => Math.round(z * 127))); n++; }
           for (let i = 1; i + 1 < n; i++) q.tri.push(first, first + i, first + i + 1);
         }

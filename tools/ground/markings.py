@@ -2,7 +2,8 @@
 
 Input   tools/ground/streets.json: the centre lines the readings refer to (metres, campus frame, one point a metre)
 Output  .cache/ground/marks.json (also stage/flat/marks.json): list of {k kind, a age 0-255, w class of the half width, p [[x, y], ...]} for strips along a line and {k, a, f [[x, y], ...]} for filled convex shapes;
-        kinds as in src/world/terrain/shader.ts: 1 white, 2 yellow, 3 double yellow, 4 red paving, 5 green lane. bake.ts lays them on the triangles of the streets.
+        kinds as in src/world/terrain/shader.ts: 1 white, 2 yellow, 3 double yellow, 4 brick of a crossing (age 0 red, from 100 on brown), 5 green lane, 6 blue coating of a running track, 7 mended asphalt. bake.ts lays them on
+        the triangles of the streets, those with s = 1 on the lawn and on the running track.
 """
 import json, math, os, pickle
 import numpy as np, shapely
@@ -11,10 +12,10 @@ from gcommon import *
 HALF = [0.0, .025, .05, .075, .10, .15, .225, .30]
 # One street a line.  a, b stations; o, p offsets (+ = left of the direction of the line), o:p = changes evenly.
 #  YY a b o   double yellow      Y single yellow   W solid white   D dashed (3 m line, 9 m gap)   d short dashes (0.9 m, 2.7 m gap)
-#  SB a o p   stop bar            LX a b o p  ladder crossing between the offsets;  LX a b o c e p  slanted: a-b at offset o, c-e at offset p;  LXr with red between the bars, BX only bars
+#  SB a o p   stop bar            LX a b o p  ladder crossing between the offsets;  LX a b o c e p  slanted: a-b at offset o, c-e at offset p;  LXr with brown brick between the bars, LXR with red brick, BX only bars, BR brown brick between two lines
 #  A a o kind arrow (l left, r right, s straight, ls, rs; a minus before the station = against the direction)     H a b o p  yellow hatch between two offsets (o:o2 allowed)   G a b o p green lane   HW white hatch
 READ = """
-0  YY 15 58 -2.1; H 58 70 -2.1:-1.4 -1.7:1.6; W 15 55 1.6; d 55 70 1.6; D 15 222 4.8; D 15 222 -4.7; A -19 0 l; A -42 0 l; H 119 149 2.5:4 -.5:1; YY 164 181 .4; YY 181 193 .4:2.4; YY 193 217 2.4; W 164 180 3.5; d 180 192 3.5; A -167 2.1 l; A -177 2.1 l; d 181 195 -1.1; W 195 222 -1.1; A 198 .6 l; A 217 .6 l; SB 13 7.6 -2.9; SB 222.6 2.6 -7.4; G 190 222 -7.1 -8.4; LXr 5.5 9 8 8.5 12 -9; LXr 225.5 229 8 -9
+0  YY 15 58 -2.1; H 58 70 -2.1:-1.4 -1.7:1.6; W 15 55 1.6; d 55 70 1.6; D 15 222 4.8; D 15 222 -4.7; A -19 0 l; A -42 0 l; H 119 149 2.5:4 -.5:1; YY 164 181 .4; YY 181 193 .4:2.4; YY 193 217 2.4; W 164 180 3.5; d 180 192 3.5; A -167 2.1 l; A -177 2.1 l; d 181 195 -1.1; W 195 222 -1.1; A 198 .6 l; A 217 .6 l; SB 13 7.6 -2.9; SB 222.6 2.6 -7.4; G 190 222 -7.1 -8.4; G 222.95 225.3 2.6 -8.4; LXr 5.5 9 8 8.5 12 -9; LXR 225.5 229 8 -9
 2  LXr 8 12 8.5 -8.5; SB 14 9 -1; YY 14 30 -1.2; YY 55 85 .5; YY 85 95 .5:1.6; YY 95 180 1.6; Y 55 125 -1; W 14 30 2; A -22 .4 l; D 14 195 4.3; D 14 195 -4.2; W 128 195 -1.2; SB 195 1.4 -7.9; LX 199 202 8 -8
 4  LXr 5 9 8.5 -8.5; SB 11 8 -2; YY 11 47 -1.8; YY 105 160 -.2:1; YY 160 175 1; A -38 0 l; D 11 178 4.5; D 11 178 -3.5
 5  YY 0 76 -.8; W 0 70 1.6; D 0 76 4.3; D 0 76 -4.3; A 62 .4 l
@@ -44,11 +45,11 @@ READ = """
 67 LX 5 8 3 -3; A 11 0 s
 71 LX 6.5 9 4 -4; YY 13 64 -.6; SB 12.5 4 -.4; LX 65 67 4 -4; HW 68 76 6 3; YY 78 180 -.6; LX 211 213.5 4 212.5 215 -4
 72 LX 2 5 4 -4; YY 68 80 0
-75 YY 5 175 0; YY 192 262 0; LXr 264 272 -4 -8
+75 YY 5 175 0; YY 192 262 0; LX 264 272 -4 -8
 76 YY 58 160 -.3; YY 160 218 -.3:1.8; LX 111 114 4 -4; W 203 218 -2; d 192 203 -2; A 210 -.4 s; A 210 -3.4 r; SB 219 1.5 -5
 78 LX 9 12 3.8 -3.8; YY 12 140 -.3; SB 146 -.3 -3.8
 79 LXr 114 117 4 -4
-80 LX 7.5 10 4.6 -4.6; YY 11 60 -.3; YY 60 92 -.3:1.2; W 45 92 -1.9; A 59 -.4 l; A 83 -.4 l; A 83 -3.2 r; LXr 94 97 4.6 -4.6
+80 LX 7.5 10 4.6 -4.6; YY 11 60 -.3; YY 60 92 -.3:1.2; W 45 92 -1.9; A 59 -.4 l; A 83 -.4 l; A 83 -3.2 r; BR 94 97.6 4.6 -4.6
 81 LX 5 8 3.4 -3.4; SB 9.5 3.4 0; YY 10 20 -.6; LXr 23.5 26 3.4 -3.4
 83 LX 11 15 4 -4; SB 17.5 4 0; YY 18 52 0; YY 53 147 0; LX 148 151 4 -4; YY 152 215 0
 84 LXr 2 5 5.2 -5.2; SB 9 5 .2; YY 10 20 0; HW 10 22 6 3.5; HW 28 40 6 3.5; W 22 130 4.5
@@ -65,12 +66,12 @@ READ = """
 102 LX 30 33 4 -4; W 112 128 -.7; A 102 0 l; A 124 1.6 l; A 124 -2.4 r
 105 LX 14 17 4.6 -4.6; SB 32.5 0 4.6; A -39 0 l; YY 116 240 -.5:.8; W 138 170 -2.5
 106 YY 4 112 -.2; YY 119 224 -.2; LX 113 116 -4.5 116 118 4.5; A 200 .3 l; A 221 .3 l; W 207 225 -1.7; SB 225.5 0 -4.7; LXr 226.5 230 4.6 -4.6; LX 24 31 -4.5 -8; LXr 82 102 -4.6 -6.5
-107 LXr 8.5 11.5 4.5 11 14.5 -7.5; YY 18 175 0
+107 LXR 8.5 11.5 4.5 11 14.5 -7.5; YY 18 175 0
 108 LXr 13.5 16 6 15.5 18 -2; SB 19.5 6 1; A -24 3.4 l; YY 48 82 -.4; LX 138 141 5 139 142 -7; LX 168 171.5 3.5 -4; YY 176 190 -.4; HW 175 190 6 4; LX 199 203 6 -4.5; YY 230 236 -.4; LX 257 260 4.5 -4.5
 112 LX 7.5 11 5 -3; A 15 1.3 s; HW 53 56 -2.5 -5; HW 102 106 -2.5 -5
 122 BX 12 15 9 -6.6; H 28 48 5 2; W 28 48 -3; W 27 44 -6.5; A 29 -4.3 l; A 40 -4.3 l; Y 72 117 -6.8:2.3; A 99 0 l; A 113 0 l; SB 117 1.8 -1.5; LX 138 141 4.5 -6
 124 LX 4 9 2.4 -2.4
-132 A 93 -1.5 s; A 108 -1.3 s; A 143 2 s; LXr 162 165.5 4.5 -5.5; A 200 4.5 l; A -200 1.3 s; A -200 -1.9 s
+132 A 93 -1.5 s; A 108 -1.3 s; A 143 2 s; LX 162 165.5 4.5 -5.5; A 200 4.5 l; A -200 1.3 s; A -200 -1.9 s
 133 YY 45 61 2:.5; A 53 -1.5 r
 134 LXr 17 20.5 2.5 -2.5
 135 LXr 17 21 1.5 -5; SB 15.5 -2 -5; A 7.5 -2.2 l
@@ -113,7 +114,7 @@ def read(streets):
             while t + on * .6 < b: e = min(t + on, b); f = lambda s: o + (p - o) * (s - a) / max(b - a, 1e-6); strip(1, .05, t, e, f(t), f(e)); t += on + off
         def ladder(a, b, o, c, e, p, red, bars=False):
             """Between offset o (stations a to b) and offset p (c to e)."""
-            if red: out.append(dict(k=4, a=age, f=np.concatenate([S.at([a, b], o), S.at([e, c], p)])))
+            if red is not None: out.append(dict(k=4, a=red, f=np.concatenate([S.at([a, b], o), S.at([e, c], p)])))
             if not bars:
                 for u, v in ((a, c), (b, e)): out.append(dict(k=1, a=age, w=HALF.index(.10), p=np.concatenate([S.at(u, o), S.at(v, p)])))
             n = max(2, int(round(abs(p - o) / 1.15)))
@@ -126,13 +127,14 @@ def read(streets):
                 if d > .5 and t + d < b: v = f(t + d)[1]; out.append(dict(k=k, a=age, w=HALF.index(.10), p=np.concatenate([S.at(t, u), S.at(t + d, v)])))
                 t += 3.0
         for it in rest.split(";"):
-            c, *t = it.split(); red = c == "LXr"
+            c, *t = it.split(); red = dict(LXr=max(age, 100), LXR=8, BR=130).get(c)
             if c in ("YY", "Y", "W"):
                 a, b = float(t[0]), min(float(t[1]), L); o, p = pair(t[2])
                 if b > a: strip({"YY": 3, "Y": 2, "W": 1}[c], .05 if c != "YY" else .15, a, b, o, p)
             elif c in ("D", "d"): o, p = pair(t[2]); dashes(float(t[0]), min(float(t[1]), L), o, p, *((3, 9) if c == "D" else (.9, 2.7)))
             elif c == "SB": out.append(dict(k=1, a=age, w=HALF.index(.225), p=S.at([float(t[0])] * 2, [float(t[1]), float(t[2])])))
-            elif c in ("LX", "LXr", "BX"): v = [float(q) for q in t]; ladder(*(v if len(v) == 6 else [v[0], v[1], v[2], v[0], v[1], v[3]]), red, c == "BX")
+            elif c == "BR": a, b, o, p = map(float, t); out += [dict(k=4, a=red, f=np.concatenate([S.at([a, b], o), S.at([b, a], p)])), *[dict(k=1, a=age, w=HALF.index(.10), p=S.at([u, u], [o, p])) for u in (a, b)]]
+            elif c in ("LX", "LXr", "LXR", "BX"): v = [float(q) for q in t]; ladder(*(v if len(v) == 6 else [v[0], v[1], v[2], v[0], v[1], v[3]]), red, c == "BX")
             elif c in ("H", "HW"): hatch(2 if c == "H" else 1, float(t[0]), float(t[1]), t[2], t[3])
             elif c == "G":
                 a, b, o, p = map(float, t); q = np.linspace(a, b, max(1, int((b - a) / 4)) + 1)
@@ -209,6 +211,44 @@ def younger(road, done):
     print(len(own), "pieces of another age"); return out
 
 
+# Running track (edits.py, TRACK): metres along its inner edge, clockwise from the west end of the north straight; one row for every lane, the innermost first: where the bright blue exchange zones of the relays begin and end (aerial of October 2025)
+ZONES = [[(100.4, 128.6), (200.1, 228.4), (300.3, 328.0)], [(100.2, 127.7), (197.3, 225.5), (297.0, 324.0)], [(100.0, 126.6), (194.1, 222.5), (293.7, 320.2)], [(99.8, 125.7), (191.4, 218.9), (290.6, 316.2)],
+         [(99.5, 124.8), (188.7, 215.8), (287.2, 312.6)], [(99.4, 123.8), (186.3, 212.4), (284.0, 309.2)], [(99.1, 122.7), (184.0, 208.5), (280.5, 305.9)], [(98.8, 121.8), (181.4, 206.3), (277.2, 302.7)]]
+RUNWAYS = [(-263.1, 161.9, 200.8, ()), (-257.3, 152.6, 201.6, (191.9, 193.9)), (-254.9, 162.0, 211.8, (170.9, 172.9)), (-136.7, 164.9, 203.2, ())]  # x, from y, to y, boards
+
+
+def sports():
+    """What is painted on the running track and mown lawn of Woodruff Soccer Field; places read from the aerial, sizes by the rules of the games."""
+    import ast
+    for line in open(os.path.join(ROOT, "tools", "ground", "edits.py"), encoding="utf8"):  # read as text: edits.py brings a module village of its own, and by now tools/props with another one stands first in the path
+        if line.startswith("TRACK = dict("): K = {k.arg: ast.literal_eval(k.value) for k in ast.parse(line).body[0].value.keywords}; break
+    cx, cy, h, r, w = K["cx"], K["cy"], K["half"], K["r_in"], K["lane"]; q = math.pi * r; out = []
+    def on(t, d):
+        """Point t metres along the inner edge, d metres outside of it."""
+        t = t % (4 * h + 2 * q); R = r + d
+        if t < 2 * h: return cx - h + t, cy + R
+        if t < 2 * h + q: a = (t - 2 * h) / r; return cx + h + R * math.sin(a), cy + R * math.cos(a)
+        if t < 4 * h + q: return cx + h - (t - 2 * h - q), cy - R
+        a = (t - 4 * h - q) / r; return cx - h - R * math.sin(a), cy - R * math.cos(a)
+    line = lambda p, half=.05: out.append(dict(k=1, a=60, w=HALF.index(half), s=1, p=np.array(p, float))); fill = lambda k, a, p: out.append(dict(k=k, a=a, s=1, f=np.array(p, float))); rect = lambda k, a, x0, y0, x1, y1: fill(k, a, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+    for i, zones in enumerate(ZONES):  # the white lines between the lanes stay free
+        for a, b in zones: u = np.linspace(a, b, int((b - a) / 1.4) + 2); [fill(6, 12, [on(s, i * w + .03), on(e, i * w + .03), on(e, (i + 1) * w - .03), on(s, (i + 1) * w - .03)]) for s, e in zip(u, u[1:])]
+    for x in (cx - h + 9.8, cx - h + 109.8, cx - h + 119.4): line([(x, cy + r + .03), (x, cy + r + 8 * w - .03)], .025)  # finish; start of the 100 m and of the 110 m hurdles in the chute
+    for x, a, b, boards in RUNWAYS:
+        e = [a, *[v for m in boards for v in (m - .16, m + .16)], b]
+        for s, t in zip(e[::2], e[1::2]): rect(6, 178, x - .58, s, x + .58, t)
+        for m in boards: rect(1, 40, x - .58, m - .10, x + .58, m + .10)
+        for o in (-.635, .635): line([(x + o, a), (x + o, b)], .025)
+    for y in (187.0, 191.0): line([(-140.9, y), (-125.0, y)], .025)  # runway of the javelin
+    x0, x1, y0, y1 = -249.1, -144.7, 150.6, 214.5; m, c = (x0 + x1) / 2, (y0 + y1) / 2; arc = lambda x, a, b, n=24: [(x + 9.15 * math.cos(v), c + 9.15 * math.sin(v)) for v in np.linspace(a, b, n)]
+    line([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]); line([(m, y0), (m, y1)]); line(arc(m, 0, 2 * math.pi, 49))
+    for x, d in ((x0, 1), (x1, -1)):
+        for deep, half in ((16.5, 20.16), (5.5, 9.16)): line([(x, c - half), (x + d * deep, c - half), (x + d * deep, c + half), (x, c + half)])
+        rect(1, 60, x + d * 11 - .11, c - .11, x + d * 11 + .11, c + .11); v = math.acos(5.5 / 9.15); line(arc(x + d * 11, *((-v, v) if d > 0 else (math.pi - v, math.pi + v)), 14))
+        for y, e in ((y0, 1), (y1, -1)): line([(x + d * math.cos(b), y + e * math.sin(b)) for b in np.linspace(0, math.pi / 2, 6)])
+    rect(1, 60, m - .11, c - .11, m + .11, c + .11); return out
+
+
 def main():
     F = pickle.load(open(os.path.join(WORK, "final.pkl"), "rb")); road = F["road"].buffer(-.12); shapely.prepare(road)
     M = read(json.load(open(os.path.join(ROOT, "tools", "ground", "streets.json"), encoding="utf8"))) + by_hand(); M += crossings(F["road"], [LineString(m["p"]) if "p" in m else Polygon(m["f"]) for m in M if m["k"] == 1 and m.get("w", 0) >= 6]); M += bays(); M += younger(road, [LineString(m["p"]) if "p" in m else Polygon(m["f"]) for m in M]); out = []
@@ -217,6 +257,7 @@ def main():
             l = LineString(m["p"]).simplify(.01); c = l if road.contains(l) else l.intersection(road)
             out += [{**{k: v for k, v in m.items() if k != "p"}, "p": np.round(q.coords, 3).tolist()} for q in getattr(c, "geoms", [c]) if q.geom_type == "LineString" and q.length > .25]
         else: out += [{**{k: v for k, v in m.items() if k != "f"}, "f": np.round(q.exterior.coords[:-1], 3).tolist()} for q in parts(Polygon(m["f"]).buffer(0).intersection(road), .01)]
+    S = sports(); out += [{**{k: v for k, v in m.items() if k not in "pf"}, **{k: np.round(m[k], 3).tolist() for k in "pf" if k in m}} for m in S]; print(len(S), "marks of the running track and the soccer field")
     os.makedirs(os.path.join(WORK, "stage", "flat"), exist_ok=True)
     for g in (os.path.join(WORK, "marks.json"), os.path.join(WORK, "stage", "flat", "marks.json")): json.dump(out, open(g, "w"))
-    l = lambda k: round(sum(LineString(m["p"]).length for m in out if m["k"] == k and "p" in m)); print("marks", len(out), "of", len(M), {k: l(k) for k in (1, 2, 3)}, "m of lines")
+    M += S; l = lambda k: round(sum(LineString(m["p"]).length for m in out if m["k"] == k and "p" in m)); print("marks", len(out), "of", len(M), {k: l(k) for k in (1, 2, 3)}, "m of lines")

@@ -4,8 +4,8 @@
   .cache/tools/venv/Scripts/python.exe -X utf8 tools/ground/build_all.py heights          from one step to the end
   .cache/tools/venv/Scripts/python.exe -X utf8 tools/ground/build_all.py heights bake     from one step to another
 
-Work files go to .cache/ground, finished files wait in .cache/ground/stage (look at them with dev/ground.html?stage=1) until the last step, publish, puts all of them into public/assets at once.
-After it the stairs and garden walls have to be packed with the buildings: node tools/buildings/pack/pack.mjs, or tools/refresh.mjs.
+Work files go to .cache/ground, finished files wait in .cache/ground/stage (look at them with dev/ground.html?stage=1) until the step publish puts all of them into public/assets at once.
+After it the stairs, garden walls and the railway have to be packed with the buildings: node tools/buildings/pack/pack.mjs, or tools/refresh.mjs.
 A new model of a building, or a changed one: from footprints.  New orders of the modellers (*_terrain.json): from walls.  A correction in edits.py or late.py: from final."""
 import os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -13,8 +13,9 @@ STEPS = ["evidence", "fit_ways", "smooth_ways", "segment", "redness", "layout", 
          "footprints", "flats", "walls", "stairs", "final", "late",              # houses, walls, stairs; the layout of all surfaces; corrections place by place
          "heights", "kerbs", "banks", "bridges", "mesh2d", "soil", "macro", "walk",  # the shape; kerbs; no paving on steep banks; triangles; litter and wear; slow colours; what one walks on
          "pack", "lanes", "markings", "heights_small", "pieces", "far", "rims", "bake", "raised",  # the files of the browser; what of the drawn ground lies over the height grid
-         "publish"]
-PLAIN = {"walls", "stairs", "pieces"}  # they load parts of tools/buildings and run as scripts
+         "publish",
+         "rails"]  # the railway: small models that lie on the finished ground
+PLAIN = {"walls", "stairs", "pieces", "rails"}  # they load parts of tools/buildings and run as scripts
 
 
 def command(s):

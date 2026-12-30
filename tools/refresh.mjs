@@ -2,7 +2,8 @@
 // Brings everything that depends on the buildings up to date, in the right order. Run it after a building model, the ground or the trees have changed.
 //   node tools/refresh.mjs                all steps
 //   node tools/refresh.mjs pack shrubs    only these steps
-// After a new ground (tools/ground/publish.py) run tools/ground/under.py first: it lays soil below the joints between ground and structures. After pack, tools/shades.mjs shows what the game leaves out wrongly.
+// After a new ground (tools/ground/publish.py) run tools/ground/under.py first: it lays soil below the joints between ground and structures; then tools/ground/rails.py: the railway lies on that ground.
+// Where thickets grow is in data/geo/thickets.json (tools/geo/thickets.py); tools/vegetation/thickets.py and woods.py make their young trees, the step shrubs their shrubs. After pack, tools/shades.mjs shows what the game leaves out wrongly.
 // pack:   building models and stand-ins → public/assets/buildings
 // props:  benches, lamps, bins, bicycles, cars, rails … placed on the ground beside the buildings; writes lamps.json, so it comes before lamps
 // shrubs: planting along walls; reads the real walls and doors, so it comes after pack

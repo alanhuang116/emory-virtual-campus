@@ -20,13 +20,14 @@ def write(a):
     a = a.astype(np.uint8); assert a.shape == (2880, 2880); b = gzip.compress(a.tobytes(), 9, mtime=0); open(os.path.join(STAGE, "world", "surface.bin.gz"), "wb").write(b); record("surface", dict(file="world/surface.bin.gz", cols=2880, rows=2880, x0=-620, y1=960, res=.5, classes=[c for _, c in CODES], labels=[n for n, _ in CODES])); n = np.bincount(a.ravel(), minlength=len(CODES)) / a.size; print("surface.bin.gz", len(b) // 1000, "kB", {CODES[i][0]: round(float(n[i]) * 100, 2) for i in np.argsort(-n) if n[i] > 0})
 
 
-def woodland(d):
-    """Where the ground lies under closed forest: OSM woods plus lidar trees flagged as forest, as smooth 0.5 m mask."""
+def woodland(d, thickets=True):
+    """Where the ground lies under closed forest: OSM woods plus lidar trees flagged as forest, as smooth 0.5 m mask, and the thickets of data/geo/thickets.json (tools/geo/thickets.py), where nobody mows either."""
     N = json.load(open(os.path.join(WORLD, "world.json")))["trees"]["count"]; b = np.frombuffer(gzip.decompress(open(os.path.join(WORLD, "trees.bin.gz"), "rb").read()), np.uint8); f = np.frombuffer(b[:20 * N].tobytes(), np.float32).reshape(5, N); st = b[21 * N:22 * N]
     x, z, _, h, r = f; m = (st == 0) & (np.abs(x - 100) < 730) & (np.abs(-z - 240) < 730); c = shapely.buffer(shapely.points(x[m], -z[m]), r[m] + 1.0); a = fill_poly(list(c), .5) > 0
     osmw = fill_poly([p for _, t, p in osm.polygons(d, lambda t: t.get("natural") == "wood" or t.get("landuse") == "forest")], .5) > 0
     w = ndi.gaussian_filter((a | osmw).astype(np.float32), 5) > .5; l, n = ndi.label(w); size = np.bincount(l.ravel()); size[0] = 0; w = (size > 7000)[l]  # groves under 1750 m2 are lawn with trees
-    import wishes; return w | (fill_poly([g for m, g, _ in wishes.orders(wishes.terrain()) if m == "wild"], .5) > 0)
+    f = os.path.join(ROOT, "data", "geo", "thickets.json"); q = json.load(open(f, encoding="utf8"))["areas"] if thickets and os.path.exists(f) else []
+    import wishes; return w | (fill_poly([g for m, g, _ in wishes.orders(wishes.terrain()) if m == "wild"] + [shapely.Polygon(a["ring"], a["holes"]).buffer(0) for a in q], .5) > 0)
 
 
 def quick():

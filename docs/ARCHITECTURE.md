@@ -78,6 +78,7 @@ sky SH ambient × baked sky visibility, ground bounce, lamp light, wetness, snow
 * `data/geo/buildings.json`: footprints with lidar heights: `id, name, kind, footprint, holes, ground{min,mean,max}, roof{p10,p50,p90,max,pitched}, tags`.
   Heights are world Y. `lidarCover` < 0.5 means: not there yet (or only partly) when the lidar was flown in 2018. OSM footprints sit within about 1 m of the lidar,
   but some shapes are coarse or outdated: trust lidar and the 2025 photo over OSM.
+* `data/geo/thickets.json`: where shrubs and young trees cover the ground so that nobody mows (`tools/geo/thickets.py`): `areas: [{what, ring, holes}]`, campus metres. The ground draws them as floor of the woods, `tools/vegetation/thickets.py` plants them.
 * `.cache/geo/roof_half.npz` (`z`: highest building return per 0.5 m cell, world Y, NaN = none) and `dem_half.npz` (`z`: bare ground, metres NAVD88, 0.5 m corner samples); both over the core box, row 0 = north.
 * `tools/geo/osm.py`: `osm.load()`, `osm.coords()`, `osm.polygons()` give every OSM object in campus metres.
 * **Use `.cache/geo/naip_reg.tif`** (georeferenced in campus metres, shifted 1 m west so that it lines up with the lidar) instead of `naip_core.tif`.

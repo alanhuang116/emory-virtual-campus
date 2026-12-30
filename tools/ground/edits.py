@@ -71,6 +71,7 @@ PAINT = [
     ("concrete", Polygon([(-409.3, 886.3), (-401.3, 884.1), (-400.9, 886.8), (-408.9, 888.8)])),  # from the path on the terrace of the towers to the footbridge
     # running track with its all-weather D-zones, straight chute and jump runway; natural-grass soccer field inside; gravel throwing sector
     ("track", oval(-199.5, 183, 45.5, 34.5 + 8 * 1.067)), ("track", box(-277.2, 216.6, -124.6, 226.1)), ("track", box(-290.6, 196, -285.2, 261.5)), ("grass", box(-251.8, 149.0, -141.3, 216.9)), ("gravel", Polygon([(-280, 249), (-257, 250.5), (-251.5, 242.5), (-273.5, 229)])),
+    ("sand", box(-260.2, 203.4, -255.55, 212.0)), ("sand", box(-256.3, 153.6, -253.2, 161.6)),  # pits of the long jump
     ("grass", INFIELD[0]), ("asphalt", SCHOOL_TRACK), ("concrete", strip([(744, 449), (820, 434)], 1.2)),  # school track; the narrow strip is the jump runway
     # Asbury Circle: brick circle with a pale concrete ring band, an oval planter in the middle, the brick drive to Cox Hall and on to the library
     ("brick", ellipse(21, 213.5, 16.5, 18.6, 12)), ("brick", Polygon([(-10, 273), (1, 273), (5.5, 258), (10, 247), (14, 238), (18, 232.5), (24, 231), (30, 226), (10, 224), (5, 226), (3, 235), (0, 243), (-3.5, 255)])),

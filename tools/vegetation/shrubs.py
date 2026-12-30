@@ -263,7 +263,9 @@ out = struct.pack('<III', len(S), len(Q), len(cell)) + cell.astype('<u2').tobyte
 fn = sys.argv[sys.argv.index('--to') + 1] if '--to' in sys.argv else os.path.join(A, 'vegetation', 'shrubs.bin.gz')
 with open(fn + '.tmp', 'wb') as fh:
     with gzip.GzipFile(fileobj=fh, mode='wb', compresslevel=9, mtime=0) as g: g.write(out)
-os.replace(fn + '.tmp', fn); import hedges; say(hedges.put(fn))  # what is known to grow in a bed takes the place of what was planted there by rule
+os.replace(fn + '.tmp', fn); import hedges, importlib.util; say(hedges.put(fn))  # what is known to grow in a bed takes the place of what was planted there by rule
+spec = importlib.util.spec_from_file_location('thicket_plants', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'thickets.py')); plants = importlib.util.module_from_spec(spec); spec.loader.exec_module(plants)  # by its place, for tools/geo has a thickets.py too
+say(plants.put(fn, lambda x, y: look(free, x, y), lambda x, y: look(wall, x, y)))
 say(len(S), 'shrubs', dict(zip(KINDS, np.bincount(S[:, 2].astype(int), minlength=7))), len(Q), 'clumps', os.path.getsize(fn) // 1024, 'KB')
 
 if '--view' in sys.argv:

@@ -21,8 +21,8 @@ export interface ShrubSpec { x: number; z: number; kind?: ShrubKind | string; he
 
 /** Kinds in shrubs.bin.gz, in the order of tools/vegetation/shrubs.py. */
 const BED_KINDS = ['boxwood', 'hedge', 'holly', 'laurel', 'laurel_hedge', 'azalea', 'dwarf'] as const;
-/** Shrubs that fit in besides the trees. */
-const ROOM = 34000;
+/** Shrubs that fit in besides the trees: those of the beds, and those of the thickets along the railway and at the edges of the woods. */
+const ROOM = 52000;
 /** Pixels along a side of the map of fallen leaves. */
 const FALLEN: Record<QualitySettings['tier'], number> = { mini: 256, low: 512, medium: 1024, high: 1024, ultra: 1024 };
 const hash = (a: number, b: number, s: number): number => { let n = Math.imul(Math.round(a * 20), 374761393) + Math.imul(Math.round(b * 20), 668265263) + Math.imul(s, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16; return (n >>> 0) / 4294967296; };

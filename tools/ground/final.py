@@ -177,6 +177,16 @@ def chains(W):
 def poly(g, amin=.05): return unary_union([p for p in parts(g, amin)]) if not g.is_empty else Polygon()
 
 
+
+def ragged(g, reach=.55, step=.7, seed=7):
+    """Ballast that no kerb holds: its rim runs in and out by up to half a metre."""
+    rng = np.random.default_rng(seed)
+    def ring(r):
+        l = LineString(r.coords); n = max(12, int(l.length / step)); p = shapely.get_coordinates(shapely.line_interpolate_point(l, np.arange(n) * l.length / n)); d = np.roll(p, -1, 0) - np.roll(p, 1, 0); d /= np.maximum(np.hypot(d[:, 0], d[:, 1])[:, None], 1e-6)
+        q = sum(k * ndi.gaussian_filter1d(rng.normal(size=n), s, mode="wrap") * np.sqrt(3.5 * s) for s, k in ((1.2, .45), (5, .55))); return p + np.c_[d[:, 1], -d[:, 0]] * (np.clip(q, -1.5, 1.5) / 1.5 * reach)[:, None]
+    return poly(unary_union([Polygon(ring(p.exterior), [ring(h) for h in p.interiors if Polygon(h).area > 20]).buffer(0) for p in parts(g, 1.0)]))
+
+
 def main():
     t0 = time.time(); d = osm.load(); D = pickle.load(open(os.path.join(WORK, "auto.pkl"), "rb")); W = pickle.load(open(os.path.join(WORK, "ways_smooth.pkl"), "rb")); O = D["osm"]
     T = wishes.terrain(); houses_, free, floors = houses(); out = unary_union([g for _, g, _ in wishes.orders(T)] + [Polygon(q["poly"]).buffer(0) for q in T["planting"]]); shapely.prepare(out)  # what a modeller wants paved or planted lies in the open: courts
@@ -203,7 +213,7 @@ def main():
     im = photo().astype(np.float32); red = ndi.gaussian_filter(im[0] - im[2], 1.2); pit = [p for t, p in O["pitch"] if t.get("sport") in ("baseball", "softball")]; q = np.where(fill_poly(pit, .3) > 0, red - 55, -60); clay = [clean(p, 5.0) for p in contours(q, .3, 0, 25, 60)]
     if clay: put("clay", unary_union(clay))
     put("court", unary_union([p.buffer(3.2, join_style="mitre") for p in O["tennis"]]).buffer(1.2, join_style="mitre").buffer(-1.2, join_style="mitre")); put("track", O["track"].difference(unary_union(sports).buffer(1.0))); put("track", O["jump"]); put("sand", unary_union([p for _, t, p in osm.polygons(d, lambda t: t.get("golf") == "bunker") if p.intersects(CORE_BOX)]))
-    put("gravel", unary_union([O["rail"], *[p for _, t, p in osm.polygons(d, lambda t: t.get("power") == "substation") if p.intersects(CORE_BOX)]])); put("water", edits.water(O["water"].intersection(CORE_BOX.buffer(20))))  # the yards of the three substations are gravel in the photograph
+    put("gravel", unary_union([ragged(O["rail"]), *[p for _, t, p in osm.polygons(d, lambda t: t.get("power") == "substation") if p.intersects(CORE_BOX)]])); put("water", edits.water(O["water"].intersection(CORE_BOX.buffer(20))))  # the yards of the three substations are gravel in the photograph
     for m, g in edits.PAINT: put(m, g) if m != "grass" else [P.__setitem__(k, P[k].difference(g)) for k in P if not P[k].is_empty]
     for g in edits.BANDS: put("kerb", g)
     pit = pits(P); put("bed", pit); lone = [p for p in lone if not any(g.intersects(p) for m, g in edits.PAINT)]; bark = unary_union([pit.buffer(.2), *lone, *wishes.barks(T)])  # shredded bark in tree pits and rings and where a modeller saw it, pine straw along buildings and in shrub beds

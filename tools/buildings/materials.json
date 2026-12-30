@@ -1378,5 +1378,53 @@
   "name": "roof_gravel_brown",
   "kind": "roof",
   "note": "old gravel like roof_gravel_tan, warm brown and darker (albedo about 0.13), as on the older hospital roofs; tint 128 = as measured on some 5000 sunny points of the aerial photograph of 2025; metres"
+ },
+ {
+  "id": 230,
+  "name": "track_ballast",
+  "kind": "ground",
+  "note": "crushed grey granite of a railway bed, stones of 3 to 6 cm (CSX line through the campus; colour of the aerial photograph of 2025)"
+ },
+ {
+  "id": 231,
+  "name": "track_ballast_rust",
+  "kind": "ground",
+  "note": "the same stones between the rails, brown with rust and brake dust"
+ },
+ {
+  "id": 232,
+  "name": "track_tie",
+  "kind": "trim",
+  "note": "old creosoted railway sleeper, grey-brown, grain along v"
+ },
+ {
+  "id": 233,
+  "name": "track_sleepers",
+  "kind": "ground",
+  "note": "a track without its rails as seen from afar: sleepers every 0.4953 m along u and the stones between them (siding)"
+ },
+ {
+  "id": 234,
+  "name": "track_sleepers_rust",
+  "kind": "ground",
+  "note": "the same for the main line, with rusty stones"
+ },
+ {
+  "id": 235,
+  "name": "rail_side",
+  "kind": "trim",
+  "note": "web and foot of a rail: dark brown rust"
+ },
+ {
+  "id": 236,
+  "name": "rail_head",
+  "kind": "metal",
+  "note": "running surface of a rail, polished by the wheels"
+ },
+ {
+  "id": 237,
+  "name": "tie_plate",
+  "kind": "metal",
+  "note": "steel plate under a rail, worn, light brownish grey"
  }
 ]

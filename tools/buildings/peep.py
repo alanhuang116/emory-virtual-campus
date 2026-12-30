@@ -273,7 +273,7 @@ def main():
     v = sys.argv[1:]; have = lambda o: o in v; number = lambda o, d: int(v[v.index(o) + 1]) if o in v else d; closed = have("--closed")
     if have("--help") or have("-h"): print(__doc__); return
     if have("--show"): i = v.index("--show"); print(*show(v[i + 1], [int(q) for q in v[i + 2:] if q.isdigit()], closed=closed), sep="\n"); return
-    jobs, most = number("--jobs", 1), number("--places", 80); named = [a for i, a in enumerate(v) if not a.startswith("--") and (i == 0 or v[i - 1] not in ("--jobs", "--places"))]; todo = named or [s for s in H.slugs() if not s.startswith(("ground-", "way-") + (() if have("--all") else ("g-",))) and H.box(s)]; t0 = time.time()
+    jobs, most = number("--jobs", 1), number("--places", 80); named = [a for i, a in enumerate(v) if not a.startswith("--") and (i == 0 or v[i - 1] not in ("--jobs", "--places"))]; todo = named or [s for s in H.slugs() if not s.startswith(("ground-", "rails-", "way-") + (() if have("--all") else ("g-",))) and H.box(s)]; t0 = time.time()
     if have("--stale"): todo = [s for s in todo if stale(s)]; print(len(todo), "houses whose list of backs is missing or old:", *todo, flush=True)
     only = "stale" if have("--stale") else have("--backs"); Z = np.zeros((1, 3)), np.eye(3)[:1], np.eye(3)[1:2], np.ones(1, np.int8), *_fast.bvh_build(np.zeros((1, 3)), np.eye(3)[:1], np.eye(3)[1:2]); peep_fast.look(0., 0., 0., 0., .1, 2, 0., .1, 2, 9., *Z); peep_fast.backs(0., 0., 0., 0., .1, 2, 0., .1, 2, 9., .05, *Z)          # compiled once, before the others start
     if jobs < 2 or len(todo) < 2: it = map(_one, [(s, most, closed, only) for s in todo])

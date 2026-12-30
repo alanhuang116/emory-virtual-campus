@@ -83,6 +83,8 @@ export const GRIDS: Record<string, Grid> = {
   fan: [1, 1, 0, 0, 0, 0, 0, FAN], capsheet: [1, 10, 0, 0.05, 0.5, 0.2, 0, ROLLS], rubber: [3.05, 15, 0, 0.09, 0.2, 0.08, 0, ROLLS], welded: [3.05, 24, 0, 0.04, 0.2, 0.04, 0, ROLLS],
   fins: [0.0125, 0.3, 0, 0.004, 0.5, 0.1, 0, FLAT], jacket: [0.914, 50, 0, 0.012, 0.45, 0.06, 0.01, FLAT], grate: [0.03, 0.1, 0, 0.02, 0.8, 0, 0, FLAT], pads: [0.76, 1.55, 0, 0.05, 0.4, 0.12, 0.004, FLAT], ribbed: [0.2, 50, 0, 0.03, 0.35, 0.02, 0.7, RIB],
   casing: [1.07, 1.24, 0, 0.009, 0.55, 0.07, 0.008, FLAT], copperseam: [0.41, 50, 0, 0.035, 0.42, 0.03, 0.8, RIB],
+  // a railway track from afar: sleepers of 0.23 m every 19.5 inches, the rest are stones
+  sleepers: [0.4953, 50, 0, 0.2663, -0.27, 0.34, 0, FLAT], sleepersrust: [0.4953, 50, 0, 0.2663, -0.2, 0.34, 0, FLAT],
   faintboards: [0.15, 50, 0, 0, 0, 0.05, 0.003, FLAT], laths: [50, 0.0462, 0, 0.006, 0.18, 0.13, 0.02, FLAT], uplaths: [0.0462, 50, 0, 0.006, 0.18, 0.13, 0.02, FLAT],
 };
 export const GRID_ID: Record<string, number> = Object.fromEntries(Object.keys(GRIDS).map((k, i) => [k, i]));
@@ -206,6 +208,10 @@ const T: Record<string, Row> = {
   roof_tpo: { l: L.concrete, c: [0.68, 0.685, 0.68], contrast: 0.25, r: 0.6, grid: 'welded', dirt: 0.3, cloud: 0.02 }, roof_walkpad: { l: L.concrete, c: [0.2, 0.2, 0.198], contrast: 0.5, r: 0.88, relief: 0.6, rl: 0, grid: 'pads', dirt: 0.5, cloud: 0.12 },
   insulation_white: paint([0.6, 0.6, 0.585], { r: 0.55, contrast: 0.2, grid: 'jacket', dirt: 0.8, cloud: 0.1 }), paint_safety_yellow: paint([0.66, 0.4, 0.02], { r: 0.5, dirt: 0.3 }), galvanized: metal([0.38, 0.398, 0.415], 0.68, { metal: 0.3, contrast: 0.6, dirt: 0.5, cloud: 0.12 }),
   hvac_tan: paint([0.462, 0.404, 0.316], { r: 0.62, metal: 0.06, grid: 'casing', dirt: 0.8, cloud: 0.1 }), steel_rusty: { l: L.concrete, c: [0.17, 0.075, 0.04], contrast: 1.2, sat: 0.6, r: 0.85, relief: 0.4, rl: 0, dirt: 0.5, cloud: 0.3 }, metal_ribbed: paint([0.46, 0.465, 0.46], { r: 0.45, grid: 'ribbed', dirt: 0.5, cloud: 0.06 }),
+  // the railway
+  track_ballast: { l: L.gravel, c: [0.285, 0.274, 0.262], size: 3.2, contrast: 1.3, sat: 0.6, r: 0.95, cloud: 0.14, dirt: 0.4 }, track_ballast_rust: { l: L.gravel, c: [0.2, 0.156, 0.11], size: 3.2, contrast: 1.3, sat: 0.6, r: 0.95, cloud: 0.16, dirt: 0.4 },
+  track_tie: { l: L.wood, c: [0.128, 0.103, 0.081], contrast: 1.1, sat: 0.6, r: 0.9, rv: 0.2, dirt: 0.4, cloud: 0.2 }, track_sleepers: { l: L.wood, c: [0.128, 0.108, 0.09], contrast: 0.9, sat: 0.6, r: 0.93, grid: 'sleepers', dirt: 0.3, cloud: 0.16 }, track_sleepers_rust: { l: L.wood, c: [0.128, 0.103, 0.081], contrast: 0.9, sat: 0.6, r: 0.93, grid: 'sleepersrust', dirt: 0.3, cloud: 0.16 },
+  rail_side: { l: L.concrete, c: [0.098, 0.06, 0.042], contrast: 0.9, sat: 0.6, r: 0.8, dirt: 0.4, cloud: 0.2 }, rail_head: metal([0.5, 0.475, 0.445], 0.34, { contrast: 0.25, dirt: 0, cloud: 0.05 }), tie_plate: { l: L.concrete, c: [0.32, 0.275, 0.225], contrast: 0.8, sat: 0.5, r: 0.55, metal: 0.35, dirt: 0.4, cloud: 0.2 },
 };
 
 export const MATERIALS = list as { id: number; name: string; kind: string }[];

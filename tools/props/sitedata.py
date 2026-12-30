@@ -85,6 +85,7 @@ FIELDLIGHTS = [("tracklight", -150.6, 136.3, 347, 30.3), ("tracklight", -200.0, 
                ("fieldlight", -96.0, 324.8, 0, 21.2), ("fieldlight", -62.4, 324.8, 0, 21.1), ("fieldlight", -28.2, 369.0, 260, 20.6),
                *[("tennislight", x, y, 90, 10.7) for x in (-224.0, -191.4, -156.5) for y in (335.3, 347.2, 359.2)], *[("tennislight", -124.1, y, 270, 10.7) for y in (335.5, 347.3, 359.4)]]
 GOALS = [(-229.6, 184.0, 90), (-190.4, 181.0, 270), (-140.3, 182.7, 270)]
+PITS = [(-264.35, 204.3, "#ecebe6"), (-136.45, 157.72, "#b3bdd3"), (-136.45, 161.97, "#b3bdd3")]  # landing mats of the pole vault under their covers: a white one in the west, a pale blue one twice as deep in the east
 # The tennis courts from the aerial picture and centre/woodpec/042-046: a high fence with dark cloth on three sides; between its runs along the walk it steps back in a V with a gate in one leg
 # (left end, apex x, apex y, right end, gate in the right leg?); a low barrier with cloth in front of the stands on the north side; umpires' chairs, benches and bins between the courts
 TENNIS = dict(run=[[(-209.2, 329.45), (-222.1, 329.45), (-224.5, 331.1), (-224.5, 368.4)], [(-206.1, 329.45), (-192.8, 329.45)], [(-189.0, 329.45), (-174.2, 329.45)], [(-170.8, 329.45), (-157.7, 329.45)], [(-154.5, 329.45), (-141.1, 329.45)], [(-137.8, 329.45), (-125.9, 329.45), (-122.75, 332.2), (-122.75, 362.9), (-125.6, 366.4), (-126.6, 368.4)]],

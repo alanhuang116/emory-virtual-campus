@@ -224,6 +224,22 @@ def hurdles(q):
     return join(m)
 
 
+@prop("vaultpit", (14, 40, 120, 340), box=(6.6, .84, 4.25), near=2)
+def vaultpit(q):
+    """Foam of the pole vault under its weather cover, 6.6 by 4.25 m: the cover is pulled over the edges, sinks in a little between them and is held by straps."""
+    k, bk = I["tintplastic"], I["black"]; W, H, D, r = 6.6, .84, 4.25, .11; m = [box(W - .25, .10, D - .25, 0, bk)]
+    if q > 1: return join(m + [box(W, H - .05, D, 0, k, (0, .05, 0))])
+    n, l = ((22, 14), (10, 6))[q]; g = np.random.default_rng(5); a = g.uniform(0, 6.28, 6)
+    def top(u, v): x, z = (.5 - u) * (W - 2 * r), (v - .5) * (D - 2 * r); e = np.clip(4 * u * (1 - u), 0, 1) ** .5 * np.clip(4 * v * (1 - v), 0, 1) ** .5; return (x, H - .035 * e - .010 * e * (np.sin(2.1 * x + a[0]) * np.sin(3.3 * z + a[1]) + .6 * np.sin(4.7 * x + 2.9 * z + a[2])), z)
+    m.append(grid(top, n, l, k, S=70.)); x, z = W / 2, D / 2
+    for w, d, turn, c in ((W, z, 0, n), (W, z, 180, n), (D, x, 90, l), (D, x, 270, l)):   # the four sides, with the round edge between them and the top
+        rows = [(.05, .012), (.28, .0), (H - r, .0), (H - r * .45, .16 * r), (H - r * .12, .5 * r), (H, r)] if q == 0 else [(.05, 0), (H - r, 0), (H, r)]
+        P = np.array([[(((.5 - i / c) * (w - 2 * o)), y, -(d - o) + (.012 * np.sin(5.1 * i + a[3]) * (1 - y / H) if q == 0 else 0)) for i in range(c + 1)] for y, o in rows]); F = np.array([[P[j, i], P[j, i + 1], P[j + 1, i + 1], P[j + 1, i]] for j in range(len(rows) - 1) for i in range(c)]); m.append(Mesh(F, np.stack([F[..., 0], F[..., 1]], -1), k, 0, 60.).ry(turn))
+    if q == 0:
+        for s in (-1, 1): m += [box(.05, .46, .012, 0, bk, (t, .10, s * (z + .004))) for t in (-2.6, -1.3, 0, 1.3, 2.6)] + [box(.012, .46, .05, 0, bk, (s * (x + .004), .10, t)) for t in (-1.4, 0, 1.4)]
+    return join(m)
+
+
 @prop("plaque_stone", (10, 30, 80, 160), near=2, box=(.8, .5, .55), shade=.9)
 def plaque_stone(q):
     """Low rough granite block with a small bronze tablet on its sloping face."""

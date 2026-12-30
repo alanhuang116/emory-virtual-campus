@@ -482,6 +482,7 @@ def panels(line, type, w, source, gap=None):
 def sport():
     for t, x, y, h, top in FIELDLIGHTS: add(t, x, y, h, "lidar", scale=[1., round(top / (24. if t == "tracklight" else 18. if t == "fieldlight" else 10.7), 3)])
     for x, y, h in GOALS: add("goal", x, y, h, "aerial")
+    for x, y, c in PITS: add("vaultpit", x, y, 0, "aerial", color=c)
     for i, t, p in S.poly(lambda t: t.get("leisure") == "pitch" and t.get("sport") == "tennis"): c = p.centroid; add("tennisnet", c.x, c.y, 0, "osm")
     N = TENNIS
     for line in N["run"]: panels(line, "fence_tennis", 3.05, "aerial")

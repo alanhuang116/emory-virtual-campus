@@ -96,7 +96,10 @@ def block(arg):
         g = P.get(m, E).difference(R)
         if g.is_empty: continue
         if m in ("concrete", "brick", "bed"): g = unary_union([g, R]).buffer(.1, quad_segs=2).buffer(-.1, quad_segs=2).difference(R)
-        g = snap(g.difference(taken)); g = snap(g.buffer(-.04).buffer(.045, join_style="mitre").intersection(g), .05); out[m] = g; taken = taken.union(g)
+        g = snap(g.difference(taken)); k = g.buffer(-.04).buffer(.045, join_style="mitre").intersection(g)
+        lost = [p for p in parts(g, .5) if not k.intersects(p.representative_point()) and shapely.set_precision(p, 0).buffer(-.04).area > .5 * p.area]  # on the grid GEOS makes nothing out of many an exact rectangle (the sand pits of the running track became lawn)
+        if lost: print(f"  {m}: {len(lost)} rectangles kept, {sum(p.area for p in lost):.0f} m2 at {[tuple(round(v) for v in p.centroid.coords[0]) for p in lost[:9]]}", flush=True); k = unary_union([k, *lost])
+        g = snap(k, .05); out[m] = g; taken = taken.union(g)
     pads = unary_union(list(hardR.values())); inR = R.difference(pads); street = unary_union(parts(inR.intersection(cut(G_["pub"]).buffer(3).buffer(-3)), 8)); lot = inR.difference(street)
     # ---- kerb strips
     seg, hs, on = G_["seg"], G_["hs"], G_["on"]; near = ((seg.max(1) > [x0 - 9, y0 - 9]) & (seg.min(1) < [x0 + BLOCK + 9, y0 + BLOCK + 9])).all(1); seg, hs, on = seg[near], hs[near], on[near]; ln = shapely.linestrings(seg); up = hs.max(1) > 0

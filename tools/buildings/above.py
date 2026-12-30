@@ -70,7 +70,7 @@ if __name__ == "__main__":
     if "--list" in sys.argv: [spots(s) for s in names]; sys.exit()
     if not names:
         for f in sorted(os.listdir(OUT)):
-            if not f.endswith(".npz") or f[0] == "_" or f.startswith("ground-") or f.count(".") > 1: continue
+            if not f.endswith(".npz") or f[0] == "_" or f.startswith(("ground-", "rails-")) or f.count(".") > 1: continue
             s, q = os.stat(os.path.join(OUT, f)), os.path.join(AIR, f[:-4] + ".json")
             if not os.path.exists(q) or abs((j := json.load(open(q)))["mtimeMs"] - s.st_mtime_ns / 1e6) > 2 or j["size"] != s.st_size: names.append(f[:-4])
     near = lambda s: [q for q in H.slugs() if q != s and H.box(q) and all(H.box(q)[i] < H.box(s)[i + 2] + TOUCH and H.box(q)[i + 2] > H.box(s)[i] - TOUCH for i in (0, 1))]; near = [near(s) for s in names]

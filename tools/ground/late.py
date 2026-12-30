@@ -83,6 +83,12 @@ def main():
         put(q["mat"], clean(g.difference(B)), q["what"], keep=not q.get("street"))
     g = Polygon([(368.3, 114.0), (369.0, 117.3), (373, 118.9), (380, 120.8), (386.5, 122.2), (396.8, 123.0), (397, 119.5), (388.9, 119.2), (380.9, 110.6), (381, 110.1), (370.9, 110.0), (368.3, 111.5)]).difference(unary_union([road, B])).buffer(0); put("concrete", g, "Clifton Tower, paving under the overhang and the skyway")
     dooley.lay(F, lambda m, g, what: put(m, clean(g.difference(B)), what, keep=True))
+    # ---- small pieces of paving and planting that lie by themselves in a thicket: dead grass and leaves that the program took for them; nobody has paved or planted there
+    areas = os.path.join(ROOT, "data", "geo", "thickets.json"); wild = unary_union([Polygon(a["ring"], a["holes"]).buffer(0) for a in json.load(open(areas, encoding="utf8"))["areas"]]) if os.path.exists(areas) else Polygon(); shapely.prepare(wild); q = []
+    for m in (*PAVED, "bed"):
+        near = shapely.STRtree([g for k in (*PAVED, "asphalt") for g in shapely.get_parts(P[k]) if g.area > 60] + list(shapely.get_parts(road)))
+        q += [g for g in shapely.get_parts(P[m]) if g.area < 60 and g.intersects(wild) and g.intersection(wild).area > .6 * g.area and not len(near.query(g, predicate="dwithin", distance=.6))]
+    if q: put(None, clean(unary_union(q)), f"{len(q)} stray pieces of paving and planting in the thickets", keep=True)
     # ---- brick that only the shade of trees and houses has made
     H = [shapely.make_valid(q[1]) for q in wishes.orders(wishes.terrain())] + [shapely.make_valid(q[1]) for q in edits.PAINT if hasattr(q[1], "area")] + [g for m, g, *_ in [*EDITS, *gate] if m == "brick"] + [Polygon(q["poly"]).buffer(0) for q in json.load(open(os.path.join(ROOT, "tools", "ground", "places.json"), encoding="utf8"))["places"] if q["mat"] == "brick"]
     U = unseen(P, road, unary_union(H)); print("  brick without evidence:", len(U), "pieces,", round(sum(g.area for _, g in U)), "m2, of them lawn", sum(m is None for m, _ in U), round(sum(g.area for m, g in U if m is None)), "m2")
@@ -134,12 +140,13 @@ def main():
     g = clean(ghosts(F["floors"])); F["floors"] = clean(clean(F["floors"].difference(g)).buffer(-.03, join_style="mitre").buffer(.03, join_style="mitre")); print("  floors that no model has any more:", round(g.area, 1), "m2 in", len(shapely.get_parts(g)), "places")
     F["road"] = clean(shapely.set_precision(road, 1 / 256)); F["patch"] = {k: clean(shapely.set_precision(g, 1 / 256)) for k, g in P.items()}; pickle.dump(F, open(f + ".tmp", "wb")); os.replace(f + ".tmp", f)
     # ---- the map of surfaces for feet, plants and props
-    at = os.path.join(STAGE, "world", "surface.bin.gz"); S = np.frombuffer(gzip.decompress(open(at if os.path.exists(at) else os.path.join(ROOT, "public", "assets", "world", "surface.bin.gz"), "rb").read()), np.uint8).reshape(2880, 2880).copy(); C = surface.CODE; name = dict(asphalt="street or parking asphalt", concrete="concrete walk", brick="brick paving", stone="stone paving", bed="planted bed, mulch", gravel="gravel or railway ballast", kerb="concrete walk")
+    at = os.path.join(STAGE, "world", "surface.bin.gz"); S = np.frombuffer(gzip.decompress(open(at if os.path.exists(at) else os.path.join(ROOT, "public", "assets", "world", "surface.bin.gz"), "rb").read()), np.uint8).reshape(2880, 2880).copy(); C = surface.CODE; name = dict(asphalt="street or parking asphalt", concrete="concrete walk", brick="brick paving", stone="stone paving", bed="planted bed, mulch", gravel="gravel or railway ballast", kerb="concrete walk", clay="clay infield or bare clay", sand="sand")
     for m, g in done:
         k = fill_poly([g], .5) > 0
         if m is None and g.area > 20: S[k] = C["woodland floor, leaf litter"] if g.bounds[1] < -60 and g.bounds[0] > 10 else C["lawn"]
         elif m is None: S[k & (S != C["lawn"])] = C["lawn"]
         else: S[k] = C[name[m]]
+    if not wild.is_empty: S[(fill_poly(list(shapely.get_parts(wild)), .5) > 0) & (S == C["lawn"])] = C["woodland floor, leaf litter"]
     surface.write(S); print("  corrected", len(done), "places; road", round(F["road"].area), {k: round(g.area) for k, g in F["patch"].items()})
 
 

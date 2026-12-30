@@ -7,12 +7,14 @@ edits.json (world x, z in metres; the nearest tree within 3 m of the place where
   felled [x, z] a tree that would come up through the deck of a bridge (written by decks.py)
   clear {line: [x, z, height of the road], trunk, bush, high} a road in the woods that the aerial photograph does not show because crowns cover it: no trunk nearer to its middle than `trunk` metres (`bush` for what is lower than 8 m), no leaves lower than `high` metres over it. A tree steps back from the road, so that its crown still covers it; where another one stands already it goes
   add [x, z, species, height, radius, share of the height where the crown starts] a tree that the lidar has not seen; they follow after the trees of the campus
+saplings.json (made by thickets.py) adds the tall bushes and young trees of the thickets in the same way.
 """
 import gzip, json, os
 import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); A = os.path.join(ROOT, 'public', 'assets'); V = os.path.join(A, 'vegetation')
 _f = os.path.join(ROOT, 'tools', 'vegetation', 'edits.json'); EDITS = json.load(open(_f, encoding='utf8')) if os.path.exists(_f) else {}
+_g = os.path.join(ROOT, 'tools', 'vegetation', 'saplings.json'); SAPLINGS = json.load(open(_g, encoding='utf8'))['add'] if os.path.exists(_g) else []
 YOUNG = 9.0  # m: up to this height a narrow tree may be one that was planted a few years ago
 
 
@@ -60,10 +62,10 @@ def planted():
     for i in np.flatnonzero((model[:C] != 255) & (h[:C] < YOUNG)):
         m = M[model[i]]; k = like(M, names, names[m['sp']], h[i], r[i], True)
         if m['kind'] == 'tree' and h[i] < .6 * m['H'] and '_young' in M[k]['id'] and r[i] < 1.35 * M[k]['rc']: model[i] = k
-    y = y.copy(); new = EDITS.get('add', []); K = len(new)
+    y = y.copy(); new = EDITS.get('add', []) + SAPLINGS; K = len(new)
     if K:
         kind = lambda s, hh, rr: like(M, names, s, hh, rr, hh < YOUNG)  # the survey of 2018 did not see them: what is small among them is young
         put = lambda a, b: np.concatenate([a[:C], np.array(b, a.dtype), a[C:]])
         px, pz = [n[0] for n in new], [n[1] for n in new]; x, z, x0, z0, mx, mz = put(x, px), put(z, pz), put(x0, px), put(z0, pz), put(mx, px), put(mz, pz); h, r, lift = put(h, [n[3] for n in new]), put(r, [n[4] for n in new]), put(lift, [0] * K)
-        model, crowd, base, status = put(model, [kind(*n[2:5]) for n in new]), put(crowd, [0] * K), put(base, [round(n[5] * 255) for n in new]), put(status, [2] * K); y = put(y, [0] * K); N += K; C += K
+        model, crowd, base, status = put(model, [kind(*n[2:5]) for n in new]), put(crowd, [0] * (K - len(SAPLINGS)) + [150] * len(SAPLINGS)), put(base, [round(n[5] * 255) for n in new]), put(status, [2] * K); y = put(y, [0] * K); N += K; C += K
     return dict(x=x, z=z, h=h, r=r, model=model, crowd=crowd, base=base, lift=lift, status=status, y=y, mx=mx, mz=mz, ax=x0, az=z0, N=N, C=C, M=M, names=names)
