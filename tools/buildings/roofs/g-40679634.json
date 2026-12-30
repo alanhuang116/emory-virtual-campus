@@ -1,0 +1,16 @@
+{"note": "Fitness house of a group of flats north of the campus, an ordinary house of generate.py: two low metal roofs beside a higher hall. Places from the photograph of October 2025, heights from the lidar of 2018.", "things": [
+ {"kind": "rtu", "x": 32.3, "y": 8.2, "rot": 0, "w": 2.2, "d": 1.5, "h": 1.4, "seen": "white box, top 1.6 m"},
+ {"kind": "rtu", "x": 15.0, "y": 7.2, "rot": 0, "w": 1.8, "d": 1.5, "h": 1.4, "seen": "white box, top 1.6 m"},
+ {"kind": "electrical", "x": 33.8, "y": 8.2, "rot": 90, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "electrical", "x": 13.7, "y": 7.2, "rot": 270, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "vent_pipe", "x": 24.5, "y": 11.9, "h": 0.45, "seen": "dot"},
+ {"kind": "vent_pipe", "x": 20.0, "y": 5.0, "h": 0.45, "seen": "typical"},
+ {"kind": "gas_pipe", "path": [[35.8, 12.6], [35.8, 7.8], [33.6, 7.8]], "seen": "typical: feeds the unit"},
+ {"kind": "ladder", "x": 30.25, "y": 10.4, "rot": 90, "h": 1.7, "seen": "typical: the way up to the hall"},
+ {"kind": "stain", "x": 27.0, "y": 6.0, "w": 2.4, "d": 1.5, "seen": "typical"},
+ {"kind": "drain", "x": 1.0, "y": 6.4, "seen": "typical"},
+ {"kind": "drain", "x": 12.0, "y": 12.8, "seen": "typical"},
+ {"kind": "drain", "x": 35.6, "y": 2.2, "seen": "typical"},
+ {"kind": "drain", "x": 18.0, "y": 12.8, "seen": "typical"},
+ {"kind": "drain", "x": 29.2, "y": 2.2, "seen": "typical"}
+]}

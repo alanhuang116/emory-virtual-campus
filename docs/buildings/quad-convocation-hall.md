@@ -37,7 +37,14 @@ Downspouts dark bronze, square, u −21.3, −8.4, 7.63, 19.15, elbow over the t
 - Same marble, frieze, bed mould and eaves run round the entire building [S].
 
 ## Eaves and roof [S]
-Overhang 1.2 m. Flat cream modillions 0.4 m wide with acanthus face, spacing 1.45 m; between them tan stucco panels in dark brown frames, every sixth to eighth panel an open black vent. Dark brown gutter 0.15 m. **Flat red-brown clay shingle tile**, slightly redder than its neighbours. Four small hooded vents 0.7 m high on the NW slope near the ridge, at u −12, −5.8, +3.6, +11.3. No chimney.
+Overhang 1.2 m. Flat cream modillions 0.4 m wide with acanthus face, spacing 1.45 m; between them tan stucco panels in dark brown frames, every sixth to eighth panel an open black vent. Dark brown gutter 0.15 m. **Flat clay shingle tile**, red-brown in the photographs from the ground, pale salmon from above (see **Roof and rear sides**). Four small hooded vents 0.7 m high on the NW slope near the ridge, at u −12, −5.8, +3.6, +11.3. No chimney.
+
+## Roof and rear sides
+Second look of December 2026, for visitors who fly (lidar 2018, oblique aerial photographs of June 2024, vertical one of October 2025 with this roof in full sun). Places in the frame of the script: x along the Quad front, y into the house, z = lidar - 280.
+- **Tiles** [M, colour]: one even, pale salmon over the whole roof, no weathering: `roof_tile_flat_pale`, tint 205-230 (mean of 2025: sRGB 166,128,121). Ridges and hips are of the same clay and hardly show; the pale metal strips of the first model were wrong.
+- **Ventilators** [M]: four sheet metal housings behind the ridge of the main block, (-5.65, -9.08), (-12.27, -8.16), (3.80, -6.41), (11.56, -8.15), 1.0 to 1.6 m wide. Their lids from above: the two in the middle white, the two outer ones of copper gone pale. A small vent beside the third one at (2.25, -7.55); two clay pipes on the Quad slope.
+- **Edge** [M]: three rows of tiles, then the dark board of the standing gutter 0.6 m from the edge.
+- **Sides**: main block and the chapel's first bay after photographs; the other chapel bays repeat the seen one, its end wall is plain ashlar with pilasters [I].
 
 ## Materials, sRGB (May photo, sun, neutral)
 Random ashlar, no visible joints: pieces 0.2–0.55 m high × 0.3–1.2 m long. White and pale grey 65 % (211,213,218 bright, 189,191,194 median), blue-grey streaked 20 % (120–160, estimate), salmon, tan and rust 10–17 % in smaller pieces (measured on one evenly lit picture; 201,175,156 sampled in sun, single rust ones about 180,125,100, estimate). In open shade 122,134,144. Pilasters and frieze 190,171,160 sun, 101,87,73 shade. Stucco foot 212,191,178. Torus 231,227,226. Terra cotta 176,160,125 in sun (estimate), 122,111,103 in shade. Window paint 225,226,220 (estimate). Tile 114,86,85 at grazing view, 169,143,131 from above. Bronze 60,45,42 (estimate).

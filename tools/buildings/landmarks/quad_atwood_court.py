@@ -26,7 +26,7 @@ def seat_wall(b, P, top, foot, back, thick=.46, cap=.13, seed=1, flat=1.0, inner
     """Wall of coursed split granite with a rough cap, seen from the plaza; behind it the soil reaches up to `back`. top: height, or a function of the way along the wall (then `back` lies that much below it).
     flat > 1: lower courses; inner: foot of the coursed face on its other side."""
     rnd = np.random.default_rng(seed); t0 = top; T = top if callable(top) else lambda u: np.full(np.shape(u), float(t0)); drop = back if callable(top) else top - back
-    for l, step in (((0,), .32), ((1,), 1.3), (FAR, 2.8)):
+    for l, step in (((0,), .32), ((1,), 2.4), (FAR, 5.0)):
         Q, n, u = line(P, step); m = len(Q); top = T(u); back = top - drop                      # the way runs from left to right as seen from the plaza
         put = lambda off, z: np.c_[Q + n * np.reshape(off, (-1, 1)), np.broadcast_to(z, m)]
         zc = top - cap; b.grid(np.stack([put(0, foot), put(0, zc)], 1), ASHLAR, uv=np.dstack([np.repeat(u[:, None], 2, 1), np.c_[np.zeros(m), (zc - foot) * flat]]), lod=l)
@@ -34,7 +34,8 @@ def seat_wall(b, P, top, foot, back, thick=.46, cap=.13, seed=1, flat=1.0, inner
         # cap: broken face with an uneven edge, sawn-off top sloping a little to the plaza
         w = (lambda s: rnd.normal(0, s, m)) if l == (0,) else (lambda s: np.zeros(m)); e = [w(.007) for _ in range(5)]
         rows = [put(-.02, zc)] + ([put(.020 + e[0], zc + .004), put(.040 + e[1], zc + cap * .33), put(.036 + e[2], zc + cap * .66), put(.018 + e[3], top - .012 + e[4] * .6)] if l == (0,) else [put(.03, zc), put(.03, top - .008)] if l == (1,) else [put(.03, top - .008)]) + [put(-thick * .5, top + .004), put(-thick - .02, top), put(-thick - .03, back)]
-        rows = rows[1:] if l == FAR else rows; b.grid(np.stack(rows, 1), CAP, tint=CT, lod=l, sharp_v=[len(rows) - 4, len(rows) - 2])
+        if l == FAR: b.grid(np.stack([put(.03, top - .008), put(-thick - .02, top)], 1), CAP, tint=CT, lod=l)
+        else: b.grid(np.stack(rows, 1), CAP, tint=CT, lod=l, sharp_v=[len(rows) - 4, len(rows) - 2])
         for k, sg in ((0, 1), (m - 1, -1)):                                                 # both ends
             f = [Q[k] + n[k] * .0, Q[k] - n[k] * thick]; b.poly([(*f[1], foot), (*f[0], foot), (*f[0], zc[k]), (*f[1], zc[k])][::sg], ASHLAR, lod=l); f = [Q[k] + n[k] * .03, Q[k] - n[k] * (thick + .02)]; b.poly([(*f[1], zc[k]), (*f[0], zc[k]), (*f[0], top[k] - .008), (*f[1], top[k])][::sg], CAP, tint=CT, lod=l)
     Q, n, u = line(P, .32)                                                                  # joints of the cap stones, each 1.0 to 1.7 m long

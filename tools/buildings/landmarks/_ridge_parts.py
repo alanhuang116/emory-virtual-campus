@@ -12,10 +12,11 @@ from kit import *
 from kit.mesh import prism_mesh
 from kit.openings import Light, _Leaves
 from kit.shapes import simplify
+from _middle_parts import plain
 
 CREAM, GREY, TRIM, FRAME, STONE, CAST = "stucco_ivory", "stucco_greige", "stucco_bright", "paint_white", "granite_ashlar", "cast_stone"
-SOFFIT, RED, DECK, JOINT = "paint_ivory", "roof_tile_red", "roof_membrane", "stucco_taupe"
-TC, TG, TT, TW, TJ, TD = 128, 2, 150, 200, 40, 225                                            # tints: cream, grey, white stucco trims, white paint (frames, pipes, gutters), joints, roof deck
+SOFFIT, RED, DECK, JOINT = "paint_ivory", "roof_tile_flat", "roof_tpo", "stucco_taupe"
+TC, TG, TT, TW, TJ, TD, TR = 128, 2, 150, 200, 40, 177, 255                                            # tints: cream, grey, white stucco trims, white paint (frames, pipes, gutters), joints, roof deck
 GRANITE, BASE, BELT, LOW, BAND = 22.80, (20.29, 20.45), (23.19, 23.35), (33.22, 33.40), (34.08, 34.21)       # granite of the public ground floor; sill belt of the others; the three white belts
 FLOORS = (19.45, 23.40, 26.75, 30.10, 33.45)
 STONES = (1.3, 1.3)                                                                          # the granite of this house has smaller stones than the material: 0.15 to 0.42 m long (_v3b seen straight on)
@@ -35,7 +36,7 @@ class Craft(Light):
     def rails(self, z0, z1): return [z0 + (z1 - z0) * self.cut]
     def fine(self, p, x0, x1, z0, z1, y, c):
         yb = y + (.012 if p.flat else .03); o = .001 if p.flat else .008; zc = z0 + (z1 - z0) * self.cut; xm = (x0 + x1) / 2
-        p.mbar(x0, zc, x1, zc, self.m, y + o, yb, c.mat); p.mbar(xm, z0, xm, zc - self.m * .4, self.m, y + o + .001, yb, c.mat); p.panes([x0, xm, x1], [z0, zc], yb, c.glass); p.panes([x0, x1], [zc, z1], yb, c.glass)
+        p.mbar(x0, zc, x1, zc, self.m, y + o, yb, c.mat); p.mbar(xm, z0, xm, zc - self.m * .4, self.m, y + o + .001, yb, c.mat); p.panes([x0, x1], [z0, z1], yb, c.glass) if p.flat else (p.panes([x0, xm, x1], [z0, zc], yb, c.glass), p.panes([x0, x1], [zc, z1], yb, c.glass))
 
 
 _SILL = dict(h=.10, out=.07, ext=.10, mat=TRIM)
@@ -53,6 +54,7 @@ def window(kind, h=WH, bar=None, sill=True, far=True, head=False):
         s = dict(sill=_SILL if sill else None, lod2=far, extra=(lambda p, w={"W1": 1.68, "W2": .84, "W3": 2.05, "S": .84}[kind]: flashing(p, w, h)) if head else None, **_KW)
         _made[k] = {"W1": lambda: Window(1.68, h, Craft(), div_x=[0], frame=.05, mullion=.08, **s), "W2": lambda: Window(.84, h, Craft(), frame=.05, **s), "S": lambda: Window(.84, h, Fixed(1, 1, stile=0), frame=.06, **s),
                     "W3": lambda: Window(2.05, h, Fixed(1, [bar / h] if bar else 1, stile=0, muntin=.05), div_x=[-.48], frame=.06, mullion=.15, **s)}[kind]()
+        _made[k] = plain(_made[k], (), (0,) if kind in ("W1", "W3") else ())
     return _made[k]
 
 
@@ -90,7 +92,7 @@ class Front:
 
     def slot(self, c, w=1.2, low=BASE[1], levels=SLOTS, depth=.9, caps=()):
         """Narrow recess at the end of a corridor, from the base to the soffit, with the tall windows at its back. caps: heights of vent caps between them."""
-        f, u = self.at(c); n = f.recess(Void(w, self.sof - .01 - low, passage=False, depth=depth, reveal=GREY), u, low, mat=GREY)
+        f, u = self.at(c); n = f.recess(Void(w, self.sof - .01 - low, passage=False, depth=depth, reveal=GREY), u, low, mat=GREY); f.ops[-1]["tint"] = TG; n.zone(-99, 99, GREY, TG)
         for z0, z1 in ((SILLS[0], SILLS[0] + WH), *levels): n.put(window("S", round(z1 - z0, 2), sill=False, far=False), n.L / 2, z0, use="stair")
         if caps:
             with n.on(n.L / 2, 0, lod=FINE) as p: [cap(p, 0, z, .08) for z in caps]
@@ -240,7 +242,8 @@ def rest(a, c, holes):
 
 def cap(p, x, z, r):
     """Round vent cap: a low dome of eight faces with a dark mouth below."""
-    t = np.radians(np.arange(8) * 45 + 22.5); V = np.r_[np.c_[x + np.cos(t) * r, np.full(8, -.003), z + np.sin(t) * r], [[x, -.065, z + .010]]]; p.tris(V, [[i, (i + 1) % 8, 8] for i in range(8)], FRAME, crease=85, tint=TW)
+    n = 6 if z > 28 else 8; t = np.arange(n) * 2 * np.pi / n + np.pi / n; V = np.r_[np.c_[x + np.cos(t) * r, np.full(n, -.003), z + np.sin(t) * r], [[x, -.065, z + .010]]]; p.tris(V, [[i, (i + 1) % n, n] for i in range(n)], FRAME, crease=85, tint=TW)
+    if n < 8: return                                                                         # nobody sees the mouth of the upper ones
     p.poly([(x - r * .62, -.030, z - r * .60), (x + r * .62, -.030, z - r * .60), (x + r * .50, -.069, z - .002), (x - r * .50, -.069, z - .002)], "shadow_void")
 
 
@@ -276,12 +279,17 @@ def belts(w, fronts):
     """The white belts all round, broken by the bays, and the white sill bands of the corner zones. Over a granite ground floor the lowest belt is of cream cast stone like the course below it (_a10); sides marked
     `proud` have their granite, course and belt on a wall of its own."""
     gaps = [(f, a, c) for F in fronts for f, a, c in F.gaps if c - a > 1]; on = lambda ks: [f for f in w if f.kind in ks]; kw = dict(tint=TT, lod=MID, tol=(0, .02, .1), min_out=(0, 0, 9)); most = on("rcgdpekt"); low = [f for f in on("gd") if (f.z0 < GRANITE - 1 or getattr(f, "course", False)) and not getattr(f, "proud", False)]
-    w.band(BELT[0], BELT_G, TRIM, sides=[f for f in most if f not in low and not getattr(f, "proud", False)], **kw)
-    if low: w.band(BELT[0], BELT_G, CAST, sides=low, **{**kw, "tint": 146})
-    w.band(LOW[0], BELT_P, TRIM, sides=most, gaps=gaps, **kw); w.band(BAND[0], BELT_B, TRIM, sides=most, **kw)
-    if on("rcq"): w.band(BASE[0], BELT_G, TRIM, sides=on("rcq"), **kw)
-    for z in JOINTS: w.band(z - .05, SILLB, TRIM, sides=on("cde"), **kw)
-    if on("d"): w.band(24.10, SILLB, TRIM, sides=on("d"), **kw)
+    def band(z, prof, mat, *, sides, gaps=(), tint, **k):
+        h = {BELT_P: .18, BELT_G: .16, BELT_B: .13}.get(prof, .10); w.band(z, prof, mat, sides=sides, gaps=list(gaps), tint=tint, **{**k, "lod": FINE})
+        for f in sides:
+            with f.on(0, 0, lod=(1,)) as p:
+                for a, c in rest(-.03, f.L + .03, [(x0, x1) for g, x0, x1 in gaps if g is f]): p.quad((a, -.05, z), (c, -.05, z), (c, -.004, z + h), (a, -.004, z + h), mat, tint=tint)
+    band(BELT[0], BELT_G, TRIM, sides=[f for f in most if f not in low and not getattr(f, "proud", False)], **kw)
+    if low: band(BELT[0], BELT_G, CAST, sides=low, **{**kw, "tint": 146})
+    band(LOW[0], BELT_P, TRIM, sides=most, gaps=gaps, **kw); band(BAND[0], BELT_B, TRIM, sides=most, **kw)
+    if on("rcq"): band(BASE[0], BELT_G, TRIM, sides=on("rcq"), **kw)
+    for z in JOINTS: band(z - .05, SILLB, TRIM, sides=on("cde"), **kw)
+    if on("d"): band(24.10, SILLB, TRIM, sides=on("d"), **kw)
     if low: w.band(GRANITE + .02, COURSE, CAST, sides=low, gaps=[(f, *f.canopy) for f in low if hasattr(f, "canopy")], tint=134, lod=FINE, tol=(0, .02, .1), min_out=(0, 0, 9))
 
 
@@ -318,8 +326,10 @@ def bands(b, runs, z, *, drop=.29, ends=(), short=(), sof=None):
         lip = off(r, -g); b.sweep(r, gut, FRAME, z=z - drop, tint=TW, lod=MID, tol=(0, .02, .1), min_out=(0, 0, 0)); b.sweep(r, Profile(-g - .02, drop - .06).to(-g - .02, 0), FRAME, z=z - drop, caps=False, tint=TW, lod=FINE); b.sweep(r, Profile(0, 0).to(0, drop), FRAME, z=z - drop, caps=False, tint=TW, lod=(2,), min_out=(0, 0, 0)); cut = (None, None)
         if i in short:
             p, q = lip[-2], lip[-1]; L = np.hypot(*(q - p)); d = (q - p) / L; m = np.array([-d[1], d[0]]); k = np.hypot(RUN, RISE) / RUN; o = (p - lip[-3]) / np.hypot(*(p - lip[-3])); lip = lip[:-1]; cut = (None, (*(d + o), 0))
-            b.poly([(*p, z), (*q, z), (*(q + m * L), z + L * RISE / RUN)], RED, uv=np.array([(0, 0), (L, 0), (L, L * k)]))
-        b.sweep(lip, Profile(0, 0).to(-RUN, RISE), RED, z=z, caps=False, cut=cut, tint=128, min_out=(0, 0, 0))
+            b.poly([(*p, z), (*q, z), (*(q + m * L), z + L * RISE / RUN)], RED, tint=TR, uv=np.array([(0, 0), (L, 0), (L, L * k)]))
+            T, o0, o1, h = q + m * L, p + (d + m) * RUN, p + (d + m) * (RUN + CAPW), z + L * RISE / RUN          # boards that close the cut end of the hip and of the cap beside it, seen from the deck
+            b.poly([(*q, z), (*T, z), (*T, h)], TRIM, tint=TT); b.poly([(*T, z), (*o1, z), (*o1, z + RISE + .03), (*o0, z + RISE + .03), (*T, h)], TRIM, tint=TT)
+        b.sweep(lip, Profile(0, 0).to(-RUN, RISE), RED, z=z, caps=False, cut=cut, tint=TR, min_out=(0, 0, 0))
         b.sweep(lip, Profile(-RUN, RISE - .02).to(-RUN, RISE + .03).to(-RUN - CAPW, RISE + .03).to(-RUN - CAPW, RISE - FALL), TRIM, z=z, caps=False, cut=cut, lod=MID, tint=TT, min_out=(0, 0, 0))
     for i, e in ends:
         r = np.asarray(runs[i], float); p, q = (r[0], r[1]) if e == 0 else (r[-1], r[-2]); d = (q - p) / np.hypot(*(q - p)); m = np.array([-d[1], d[0]]) * (1 if e == 0 else -1)
@@ -341,26 +351,51 @@ def deck(b, ring, runs, z):
         if q.area > .5: r = np.array(q.exterior.coords)[:-1]; r = r if q.exterior.is_ccw else r[::-1]; b.poly(np.c_[r, np.full(len(r), z)], DECK, tint=TD); b.sweep(r, Profile(-.008, -.34).to(-.008, 0), TRIM, z=z, closed=True, caps=False, tint=TT, lod=FINE, min_out=(0, 0, 0))
 
 
-def parapet(b, path, z1, low, *, cap_h=.17, thick=.25, closed=False, face=None, inner=TRIM):
+def parapet(b, path, z1, low, *, cap_h=.17, thick=.25, closed=False, face=None, inner=DECK):
     """White cap on a wall that rises above the flat roof, and the inner face of that wall down to `low`. face: also draw its front from this height."""
     if face is not None: b.sweep(path, Profile(0, face - z1).to(0, -cap_h + .01), GREY, z=z1, closed=closed, caps=False, tint=TG, min_out=(0, 0, 0))
     b.sweep(path, Profile(0, -cap_h).to(.05, -cap_h).to(.05, 0).to(-thick - .04, 0).to(-thick - .04, -cap_h * .6).to(-thick, -cap_h * .6), TRIM, z=z1, closed=closed, tint=TT, lod=MID, tol=(0, .02, .1), min_out=(0, 0, 0))
-    b.sweep(path, Profile(-thick, -.05).to(-thick, low - z1), inner, z=z1, closed=closed, caps=False, lod=MID, tint=TT, min_out=(0, 0, 0))
+    b.sweep(path, Profile(-thick, -.05).to(-thick, low - z1), inner, z=z1, closed=closed, caps=False, lod=MID, tint=TD if inner == DECK else TT, min_out=(0, 0, 0))
 
 
 def condenser(p):
-    """Heat pump of one flat, 0.8 m square, with the fan in its top."""
-    p.box(-.38, .38, -.38, .38, 0, .92, "hvac", skip="D", lod=FINE); t = np.arange(8) * np.pi / 4; p.poly(np.c_[np.cos(t) * .28, np.sin(t) * .28, np.full(8, .924)], "metal_panel_dark", lod=FINE)
+    """Heat pump of one flat, dark grey, 0.60 m square and 0.72 m high, with a wire guard round its coil and the fan in its top."""
+    w = .30; p.box(-w + .02, w - .02, -w + .02, w - .02, 0, .72, "grating", skip="DT", tint=200, lod=FINE); p.quad((-w, -w, .72), (w, -w, .72), (w, w, .72), (-w, w, .72), LINES, tint=175, lod=FINE); t = np.arange(8) * np.pi / 4 + .39
+    p.poly(np.c_[np.cos(t) * .24, np.sin(t) * .24, np.full(8, .724)], "metal_panel_dark", lod=FINE); p.box(-w, w, -w, w, 0, .72, UNIT, skip="DT", tint=10, lod=(1,)); p.quad((-w, -w, .72), (w, -w, .72), (w, w, .72), (-w, w, .72), LINES, tint=140, lod=(1,))
 
 
-def units(b, a, c, step=.95, z=0.0):
-    """A row of condensers from a to c (plan points); in the middle stage six of them are one block."""
-    a, c = np.asarray(a, float), np.asarray(c, float); L = np.hypot(*(c - a)); d = (c - a) / L; n = max(1, int(round(L / step)) + 1); rot = float(np.degrees(np.arctan2(d[1], d[0]))); s = L / max(n - 1, 1)
+def curb(p):
+    """Grey metal hood where the refrigerant lines of a group of heat pumps go through the roof."""
+    p.box(-.36, .36, -.24, .24, 0, .30, "hvac", skip="DT", tint=10, lod=MID); p.box(-.42, .42, -.30, .30, .30, .36, "hvac", skip="D", tint=30, lod=FINE); p.quad((-.40, -.28, .34), (.40, -.28, .34), (.40, .28, .34), (-.40, .28, .34), "hvac", tint=20, lod=(1,))
+
+
+UNIT, LINES = "paint_grey", "paint_charcoal"
+
+
+def units(b, a, c, step=1.3, z=0.0, side=None, rot0=0.0):
+    """A row of heat pumps from a to c (plan points) and beside it the bundle of their black insulated lines, on the side of the lower coordinate, `side` = -1: on the other. From afar the row is one dark bar."""
+    a, c = np.asarray(a, float), np.asarray(c, float); L = np.hypot(*(c - a)); d = (c - a) / L if L > .1 else np.array([1.0, 0]); n = max(1, int(round(L / step)) + 1); rot = float(np.degrees(np.arctan2(d[1], d[0]))); s = L / max(n - 1, 1)
+    if abs((rot - rot0 + 45) % 90 - 45) < 3: rot = rot0 + 90 * round((rot - rot0) / 90)      # exactly parallel to the wing
     if "condenser" not in _made: _made["condenser"] = Part(); condenser(_made["condenser"])
     for i in range(n): q = a + d * (i * s); b.put(_made["condenser"], q[0], q[1], z, rot=rot)
-    for i in range(0, n, 6):
-        q = a + d * (i * s); e = s * min(5, n - 1 - i)
-        with b.at(q[0], q[1], z, rot=rot) as p: p.box(-.38, e + .38, -.38, .38, 0, .92, "hvac", skip="D" if e < 1 else "DLR", lod=(1,))
+    y = -.47 * (side or (1 if d[0] > abs(d[1]) or d[0] < -abs(d[1]) else -1)) * (1 if d[0] + d[1] > 0 else -1)
+    with b.at(a[0], a[1], z, rot=rot) as p:
+        x0, x1, y0, y1, h = -.30, L + .30, y - .11, y + .11, .13; p.quad((x0, y0, h), (x1, y0, h), (x1, y1, h), (x0, y1, h), LINES, tint=190, lod=MID)
+        p.quad((x0, y0, 0), (x1, y0, 0), (x1, y0, h), (x0, y0, h), LINES, tint=190, lod=FINE); p.quad((x1, y1, 0), (x0, y1, 0), (x0, y1, h), (x1, y1, h), LINES, tint=190, lod=FINE)
+        if n > 1: p.box(-.30, L + .30, -.26, .26, 0, .45, UNIT, skip="DLR", tint=150, lod=FAR)
+
+
+def curbs(b, points, z, rows=()):
+    """The hoods of the lines at these places, each with a thin bundle that leaves it aslant towards the nearest of the rows (seen on both obliques of 2024)."""
+    if "curb" not in _made: _made["curb"] = Part(); curb(_made["curb"])
+    for q in points:
+        b.put(_made["curb"], q[0], q[1], z, rot=q[2] if len(q) > 2 else 0); p = np.array(q[:2], float); best = None
+        for a, c in rows:
+            a, c = np.asarray(a, float), np.asarray(c, float); L = np.hypot(*(c - a))
+            if L < .1: continue
+            d = (c - a) / L; s = float((p - a) @ d); e = a + d * np.clip(s + (1.1 if s < L / 2 else -1.1), 0, L); g = float(np.hypot(*(e - p)))
+            if .8 < g < 3.6 and (best is None or g < best[0]): best = g, e
+        if best: m, e = np.array([-(best[1] - p)[1], (best[1] - p)[0]]) / best[0] * .07, best[1]; b.poly([(*(p - m), z + .07), (*(e - m), z + .07), (*(e + m), z + .07), (*(p + m), z + .07)], UNIT, tint=170, lod=FINE)
 
 
 # ------------------------------------------------------------------------------------------------------------------------ low walls of the courts

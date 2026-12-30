@@ -19,6 +19,7 @@ MA, ME = -17.65, -7.23                                                          
 F0, F1, F2 = h(264.72), h(270.15), h(275.62)                                              # floors: street, middle, campus
 SC = st(-21.476, 25.22); TW = [st(-21.48, 17.74), st(-24.73, 17.74), st(-24.73, 13.60), st(-21.48, 13.60)]
 BEND, NWC = (26.60, 29.67), (44.1, 29.67)
+BX, BY = 33.6, 17.8                                                                      # corner of the higher part of the flat roof at the north-west end (lidar)
 AX, AZ, AR, AI = 1.765, h(279.22), 2.24, 2.165                                            # arch: middle, springing line, outer and inner radius of its marble lining
 
 
@@ -201,7 +202,7 @@ def campus_end(f, near):
     f.put(big, u(v(-7.315)), h(275.45), use="library")
     if near: f.put(Window(1.35, 2.18, Fixed(1, 1, 0), frame=.05, mat="metal_panel_dark", glass="glass_dark", depth=.14, sill=dict(h=.13, out=.03, ext=.08, mat=TAN)), u(-7.78), h(271.65))
     for z in ((278.87, 275.35, 274.2, 270.7) if near else (280.38, 278.87, 275.35, 274.2)): groove(f, z=h(z), tint=52)
-    for x in (-4.33, -11.75): pipe_down(f, u(v(x)), h(282.12), h(268.9 if near else 267.8), mat="hvac", tint=70)
+    for x in (-4.33, -11.75): pipe_down(f, u(v(x)), h(282.12), h(268.9 if near else 267.8), mat="hvac", tint=70, out=.70 if near else .84)
     if near:
         with f.on(u(-6.6), h(273.8)) as p: p.wall_light("flood", mat="hvac")
 
@@ -225,12 +226,12 @@ def under_eaves(f, u0, u1, *, edge, z, step, first, bw, slope, panel, frieze, gr
 
 
 def campus_eaves(b, w):
-    r = b.roof([(-22.95, -13.35), (26.6, -13.35), (26.6, -1.95), (-22.95, -1.95)], z=2.495, pitch=26.4, name="campus wing", tiles=dict(skip=(2,)))       # nobody sees the eave between the two wings
+    r = b.roof([(-22.72, -13.35), (26.32, -13.35), (26.32, -1.95), (-22.72, -1.95)], z=2.495, pitch=26.4, name="campus wing", tiles=dict(skip=(2,)))       # nobody sees the eave between the two wings
     ring = [(XA, YF), (XB, YF), (XB, YB), (XA, YB)]
-    r.eaves(ring, drop=.315, slope=False, mat=SOF, fascia=Profile(-.15, -.355).to(-.15, -.395).to(-.11, -.395).to(.03, -.10).to(.03, -.05).to(-.04, -.05), fascia_mat=FAS)
+    r.eaves(ring, drop=.315, slope=False, mat=SOF, fascia=Profile(-.15, -.355).to(-.15, -.395).to(-.11, -.395).to(.03, -.10).to(.03, -.05).to(-.04, -.05).to(-.04, .02), fascia_mat=FAS); b.sweep(r.rim(), Profile(0, -.313).to(-.14, -.313), FAS, closed=True, min_out=(0, 0, 0))      # last: upper side of the edge of the soffit outside the gutter
     k = dict(z=h(282.14), step=1.2192, bw=.17, slope=.16, panel=(.79, .52, .14), frieze=.21, groove_z=h(281.76), edge=.98)
     for f, x0, L in ((w[1], XA, w[1].L), (w[2], MA, w[2].L), (w[3], ME, w[3].L)): under_eaves(f, 0, L, first=(6.02 - x0) % 1.2192, **k)
-    for f in (w[0], w[4]): under_eaves(f, 0, f.L, first=.51, **k)
+    for f, e in ((w[0], .75), (w[4], .90)): under_eaves(f, 0, f.L, first=.51, **{**k, "edge": e, "panel": (.79, .38, .14)})     # the hips come down closer to the walls than the front (planes of the lidar)
     g = b.walls([(XB, YB), (XA, YB)], closed=False, z0=h(280.5), z1=h(282.15), mat=WH, name="campus back")[0]; under_eaves(g, g.L - 9.0, g.L, first=.6, **{**k, "edge": .64, "panel": (.79, .30, .14)}); groove(g, z=h(281.76), a=0, c=g.L - 9.0, w=.03, mat=DK, tint=150)
     return r
 
@@ -432,7 +433,7 @@ def street(b, q):
 
 def street_eaves(b, r, s):
     end, far, A, por, B, se = s; ring = [(44.1, 22.0), NWC, BEND, SC, st(-21.476, 17.1), (31.0, 22.03)]; Zf = 279.66
-    r.eaves([*map(tuple, ring)], drop=.09, slope=False, mat=FAS, fascia=Profile(-.17, -.12).to(-.17, -.165).to(-.13, -.165).to(-.005, .035).to(-.005, .07).to(-.06, .07), fascia_mat=FAS)
+    r.eaves([*map(tuple, ring)], drop=.09, slope=False, mat=FAS, fascia=Profile(-.17, -.12).to(-.17, -.165).to(-.13, -.165).to(-.005, .035).to(-.005, .07).to(-.06, .07), fascia_mat=FAS); b.sweep(r.rim(), Profile(0, -.088).to(-.11, -.088), FAS, closed=True, min_out=(0, 0, 0))
     k = dict(z=h(279.54), bw=.16, slope=.20, frieze=.31, groove_z=h(278.895), edge=1.67)
     under_eaves(A, 0, A.L, first=(U0S + 3.08) % 1.8288, step=1.8288, panel=(1.31, .95, .28), **k); under_eaves(por, 0, por.L, first=(P0 + 3.08) % 1.8288, step=1.8288, panel=(1.31, .95, .28), **k)
     under_eaves(B, 0, B.L, first=(P1 + 3.08) % 1.8288, step=1.8288, panel=(1.31, .95, .28), ends=(0, 1.67), **k); under_eaves(se, 0, 7.45, first=.19, step=1.77, panel=(1.05, 1.05, .28), **k)
@@ -492,7 +493,7 @@ HIGH = Profile(0, 0).to(.035, 0).to(.035, 1.45).to(.03, 1.458).to(0, 1.464)     
 def tower(b):
     """Stair tower: open loggia at the head of the curved stair, two windows, a slot of glass and a glass lantern."""
     P = [st(-21.48, 17.74), st(-24.73, 17.74), st(-24.73, 13.60), st(-21.48, 13.60)]; cut, fl, X = h(273.40), h(267.95), lambda *q: (*st(*q[:2]), q[2])
-    lo = b.walls(P, closed=False, z1=cut, z0=h(263.5), mat=WH, name="loggia", thick=.30, inner=WH); up = b.walls(P, closed=False, z1=h(282.02), z0=cut, mat=WH, name="tower"); f, g, r = lo; F, G, R = up
+    lo = b.walls(P, closed=False, z1=cut, z0=h(263.5), mat=WH, name="loggia", thick=.30, inner=WH); up = b.walls(P, z1=h(282.02), z0=[cut, cut, cut, h(279.5)], mat=WH, name="tower"); f, g, r = lo; F, G, R, _ = up      # the fourth side stands free over the low roof between tower and hip
     f.put(Void(1.43, h(273.36) - fl, passage=False, depth=.30, reveal=WH), 1.735, fl); g.put(Void(1.83, h(273.29) - fl, depth=.30, reveal=WH), 2.165, fl); r.put(Void(1.0, h(272.10) - fl, depth=.30, reveal=WH), 1.28, fl)
     q = [(-21.50, 13.60), (-21.50, 17.72), (-24.73, 17.72), (-24.73, 13.60)]; b.poly([X(*p, fl + .008) for p in q], "stucco_tan", tint=30); b.collide_quad(*[X(*p, fl) for p in q]); b.poly([X(*p, h(273.37)) for p in q[::-1]], WH, tint=120)
     b.quad(X(-21.5, 17.5, fl), X(-21.5, 13.8, fl), X(-21.5, 13.8, h(273.37)), X(-21.5, 17.5, h(273.37)), WH); b.collide_quad(X(-21.5, 17.5, fl), X(-21.5, 13.8, fl), X(-21.5, 13.8, fl + 2.5), X(-21.5, 17.5, fl + 2.5))
@@ -507,7 +508,7 @@ def tower(b):
     G.put(Window(1.77, h(282.02) - h(280.05), Fixed(1, 1, 0), div_x=[-.365, .575], div_z=[1.32], frame=.055, mullion=.08, mat=PW, depth=.18, glass="glass_curtain", sill=dict(h=.13, out=.03, ext=.08, mat=TAN)), 1.905, h(280.05), use="lobby")
     up.band(h(282.0), Profile(0, 0).to(.05, 0).to(.05, .125).to(-.2, .14), TAN, tint=150, gaps=[(G, 1.02, 2.79)]); b.poly([X(*p, h(282.105)) for p in ((-21.48, 13.6), (-21.48, 17.74), (-24.73, 17.74), (-24.73, 13.6))], "roof_membrane")
     for s in (f, g, r): groove(s, z=h(273.375), tint=52); groove(s, z=h(267.92), tint=52)
-    for s in up: groove(s, z=h(278.74), tint=52); groove(s, z=h(275.56), tint=52)
+    for s in (F, G, R): groove(s, z=h(278.74), tint=52); groove(s, z=h(275.56), tint=52)
     groove(F, u=1.62, a=h(278.74), c=h(282.0), w=.009, tint=70)
     lo.band(h(264.02), HIGH, TAN, sides=[0], tint=160)
     # lantern
@@ -622,9 +623,9 @@ def middle(b):
 
 def block(b):
     """North-west end: cream stucco with white panels, tall windows, the service court with its dock."""
-    m = b.walls([(XB, YB), (XB, -1.45), (44.1, -1.45), (44.1, 18.4), (44.1, 21.6)], closed=False, z1=[h(281.05)] * 3 + [h(282.95)], mat=CR, name="block", tint=80); e, n, w, k = m; band = Profile(0, 0).to(.022, 0).to(.022, .205).to(.012, .21).to(.022, .215).to(.022, .355).to(0, .365); m.band(h(280.07), band, TAN, tint=140)
+    m = b.walls([(XB, YB), (XB, -1.45), (44.1, -1.45), (44.1, BY), (44.1, 21.6)], closed=False, z1=[h(281.05)] * 3 + [h(283.27)], mat=CR, name="block", tint=80); e, n, w, k = m; band = Profile(0, 0).to(.022, 0).to(.022, .205).to(.012, .21).to(.022, .215).to(.022, .355).to(0, .365); m.band(h(280.07), band, TAN, tint=140)
     for x, c in ((32.2, 1.0), (36.80, 1.21), (41.39, 1.22)): n.put(Panel(c, 2.88, WH, depth=.03, reveal=CR), x - XB, h(275.70))
-    for x in (30.0, 34.5, 39.1): n.put(two_lights(1.36, h(271.40), h(273.60), h(272.9), depth=.12), x - XB, h(271.40), use="office")
+    # no windows below the white fields: on the oblique photograph of 2024 this wall is plain down to 9 m under the flat roof
     r = n.recess(Void(6.4, h(271.0) - h(268.25), depth=1.6, reveal="concrete_smooth", passage=False), 29.6 - XB, h(268.25), mat="concrete_smooth")
     r.put(Door(3.0, 2.55, leaves=1, leaf=Leaf("p", (), handle=None, hardware=False), mat="metal_panel_light", kind="service", reader=False), r.L / 2 - 1.2, h(268.25)); r.put(Door(1.0, 2.15, leaves=1, leaf=Leaf("p", (), handle="lever"), mat="paint_grey", kind="service", reader=True), r.L / 2 + 1.9, h(268.25))
     b.quad(*[(x, y, h(268.262)) for x, y in ((26.4, -1.55), (32.8, -1.55), (32.8, .2), (26.4, .2))], "step_concrete"); b.collide_quad(*[(x, y, h(268.25)) for x, y in ((26.4, -1.55), (32.8, -1.55), (32.8, .2), (26.4, .2))])
@@ -646,28 +647,42 @@ def dock(b, end):
     near(b).garden_wall([(44.25, 29.7), (44.25, 33.4)], h(264.62), "concrete_formed", thick=.3, base=h(262.9), coping=.1, coping_mat="step_concrete"); fence(b, [(44.25, 29.9, h(264.62)), (44.25, 33.3, h(264.62))], kind="pickets", h=1.05)
     for x in (45.0, 53.2):
         with b.at(x, 28.6, h(263.45)) as p: p.bollard(h=1.0, r=.075, mat="bronze_ochre")
+    court_roof(b)
+
+
+def court_roof(b):
+    """Flat roof over the south end of the service court: a clean plane in the lidar of 2018, 268.30 at y 14.0 to 268.60 at y 19.05, from the wall of the block to x 54.95, and a pale rectangle in the shade of the aerial of 2025.
+    A wall 1 m high above the ground runs along its south and east side (lidar, 267.6). What carries the roof and what it covers is not known: posts, and dark under it."""
+    X0, X1, Y0, Y1, D, V = 44.1, 54.95, 14.0, 19.05, .28, "shadow_void"; z = lambda y: h(268.30) + .0594 * (y - Y0); u = lambda y: z(y) - D; q = [(X0, Y0), (X1, Y0), (X1, Y1), (X0, Y1)]
+    b.poly([(*p, z(p[1])) for p in q], "roof_membrane_grey", tint=140); b.poly([(*p, u(p[1])) for p in q[::-1]], "metal_panel_light", lod=MID)
+    for p, r in zip(q, q[1:]): b.quad((*p, u(p[1])), (*r, u(r[1])), (*r, z(r[1])), (*p, z(p[1])), "metal_panel_light")
+    b.box(X0, 55.75, 13.5, 14.1, h(266.0), h(267.6), "concrete_formed", skip="DBL", bevel=0, collide=True); b.box(X1, 55.75, 14.1, 18.2, h(265.4), h(267.55), "concrete_formed", skip="DF", bevel=0, collide=True)
+    b.quad((X0, 14.2, h(267.4)), (54.6, 14.2, h(267.4)), (54.6, 14.2, u(14.2)), (X0, 14.2, u(14.2)), V); b.quad((54.6, 14.2, h(265.9)), (54.6, 17.72, h(265.9)), (54.6, 17.72, u(17.72)), (54.6, 14.2, u(14.2)), V)
+    b.quad((54.6, 17.72, h(266.65)), (X0, 17.72, h(266.65)), (X0, 17.72, u(17.72)), (54.6, 17.72, u(17.72)), V)
+    for x, g in ((47.35, 262.9), (50.7, 262.9), (54.0, 266.0)): b.box(x - .14, x + .14, 18.61, 18.89, h(g), u(18.61), "concrete_smooth", skip="DT", bevel=0, lod=MID, collide=True)
+    b.box(X0, 54.3, 18.6, 18.9, u(18.6) - .24, u(18.6), "metal_panel_light", skip="TL", bevel=0, lod=MID)
 
 
 def roofs(b):
     """What lies behind the tiled wings: the flat roof with its dark flashing, the rear slope of the street wing, bulkhead, penthouse, chimney."""
-    zr = h(280.6); ring = [(-21.45, -2.7), (25.3, -2.7), (25.3, -1.45), (44.1, -1.45), (44.1, 18.4), (34.0, 18.4), (34.0, 21.95), (31.0, 22.03), st(-6, 17.1), st(-6, 12.4), st(-19.1, 12.4), st(-19.1, 13.6), st(-21.48, 13.6), (-21.45, 10.42)]
-    b.poly([(*p, zr) for p in ring], "roof_membrane"); X = lambda U, V, z: (*st(U, V), h(z))
-    for path in ([st(-21.48, 13.60), (-21.45, 10.42), (-21.45, YB)], [(XB, YB), (XB, -1.45), (44.1, -1.45), (44.1, 18.4)]):                                                         # parapets: inner face and dark flashing
+    zr = h(280.6); ring = [(-21.45, -2.7), (25.3, -2.7), (25.3, -1.45), (44.1, -1.45), (44.1, BY), (BX, BY), (BX, 21.96), (31.0, 22.03), st(-6, 17.1), st(-6, 12.4), st(-19.1, 12.4), st(-19.1, 13.6), st(-21.48, 13.6), (-21.45, 10.42)]
+    b.poly([(*p, zr) for p in ring], "roof_tpo", tint=24); X = lambda U, V, z: (*st(U, V), h(z))
+    for path in ([st(-21.48, 13.60), (-21.45, 10.42), (-21.45, YB)], [(XB, YB), (XB, -1.45), (44.1, -1.45), (44.1, BY)]):                                                         # parapets: inner face and dark flashing
         b.sweep(path, Profile(-.30, -.45).to(-.30, .02).to(-.33, .02).to(-.33, .11).to(.03, .11).to(.03, 0).to(0, 0), "paint_charcoal", z=h(281.05), tint=110, bevel=0, lod=MID)
+        b.sweep(path, Profile(-.30, -.45).to(-.30, .11).to(.03, .11), "paint_charcoal", z=h(281.05), tint=110, bevel=0, lod=FAR, min_out=(0, 0, 0), tol=(0, 0, 0))
     # rear side of the street wing: white wall, at its south-east end a hip that comes down behind the tower
-    q = b.walls([st(-6.0, 17.1), (31.0, 22.03), (44.1, 21.9)], closed=False, z0=zr - .1, z1=h(282.88), mat=WH, name="street rear", shadow=False)
-    b.quad((44.1, 21.97, h(279.7)), (31.0, 22.08, h(279.7)), (31.0, 22.08, h(282.88)), (44.1, 21.97, h(282.88)), WH, lod=MID); b.quad((44.1, 21.58, h(279.4)), (44.1, 21.99, h(279.4)), (44.1, 21.99, h(282.93)), (44.1, 21.58, h(282.93)), CR, tint=80, lod=MID)      # its street side above the hip of the tiled roof, and the gap to the block beside it
+    q = b.walls([st(-6.0, 17.1), (31.0, 22.03), (44.1, 21.9)], closed=False, z0=zr - .1, z1=h(282.88), mat=WH, name="street rear", shadow=False, thrift=True)
+    b.quad((44.1, 21.97, h(279.7)), (31.0, 22.08, h(279.7)), (31.0, 22.08, h(282.88)), (44.1, 21.97, h(282.88)), WH); b.quad((44.1, 21.58, h(279.4)), (44.1, 22.03, h(279.4)), (44.1, 22.03, h(283.27)), (44.1, 21.58, h(283.27)), CR, tint=80)      # its street side above the hip of the tiled roof, and the gap to the block beside it
     T = "roof_tile"; b.poly([X(-6, 12.4, 281.43), X(-6, 17.1, 282.95), X(-13.35, 17.1, 282.95), X(-18.05, 12.4, 281.43)], T); b.poly([X(-18.05, 12.4, 281.43), X(-13.35, 17.1, 282.95), X(-19.1, 17.1, 281.05), X(-19.1, 12.4, 281.05)], T)
-    w = b.walls([st(-19.1, 13.6), st(-19.1, 12.4), st(-6, 12.4), st(-6, 17.1)], closed=False, z0=zr - .1, z1=[h(280.95), h(281.33), h(281.33)], mat=WH, name="hip walls", shadow=False); w[2].gable((0, h(281.33)), (w[2].L, h(282.88)))
-    b.poly([X(-19.1, 13.6, 279.9), X(-19.1, 17.1, 279.9), X(-21.48, 17.1, 279.9), X(-21.48, 13.6, 279.9)], "roof_membrane")
-    b.extrude([(34.0, 18.4), (44.1, 18.4), (44.1, 21.7), (34.0, 21.7)], h(282.8), h(282.95), "roof_membrane", bevel=0); b.walls([(44.1, 21.68), (34.0, 21.68), (34.0, 18.4), (44.1, 18.4)], closed=False, z0=h(279.4), z1=h(282.80), mat=CR, name="bulkhead", shadow=False)
-    b.walls([(-1.75, .9), (4.65, .9), (4.65, 7.35), (-1.75, 7.35)], z0=zr, z1=h(283.26), mat="metal_panel_light", name="penthouse")                                                       # penthouse with a slatted roof that stands out 1 m all round (lidar: double returns)
-    b.box(-2.78, 5.72, -.15, 8.42, h(283.26), h(283.50), "roof_metal", tint=170, bevel=0)
-    for x, y, a, d, z in ((9.95, 11.35, 1.7, 1.3, .65), (29.3, 17.0, 2.2, 1.7, .93), (-9.0, 7.0, 1.1, .8, .75)):                                                                       # units where the lidar has them
-        with b.at(x, y, zr, lod=FINE) as p: p.equipment(a, d, z)
-        b.box(x - a / 2, x + a / 2, y - d / 2, y + d / 2, zr, zr + z + .15, "hvac", skip="D", lod=(1, 2) if a > 2 else (1,), bevel=0)
-    for x, y in ((21.9, 17.9), (16.0, 12.0), (37.0, 6.0)):
-        with b.at(x, y, zr, lod=FINE) as p: p.exhaust_fan()
+    w = b.walls([st(-19.1, 17.1), st(-19.1, 12.4), st(-6, 12.4), st(-6, 17.1)], closed=False, z0=[h(279.85), zr - .1, zr - .1], z1=[h(281.04), h(281.33), h(281.33)], mat=WH, name="hip walls", shadow=False); w[2].gable((0, h(281.33)), (w[2].L, h(282.88)))
+    b.poly([X(-19.1, 13.6, 279.9), X(-19.1, 17.1, 279.9), X(-21.48, 17.1, 279.9), X(-21.48, 13.6, 279.9)], "roof_tpo", tint=24)
+    b.quad(X(-21.48, 17.1, 279.85), X(-19.1, 17.1, 279.85), X(-19.1, 17.1, 281.04), X(-21.48, 17.1, 280.25), WH); b.quad(X(-19.1, 13.9, 279.85), X(-21.48, 13.9, 279.85), X(-21.48, 13.9, 280.62), X(-19.1, 13.9, 280.62), WH)      # under the edge of the hip, and the inner side of the outer wall
+    # higher part at the north-west end: sunk roof behind a low parapet, open at the back where the tiles reach its level
+    zb = h(282.85); zp = h(283.27); b.poly([(BX + .3, BY + .3, zb), (43.8, BY + .3, zb), (43.8, 21.95, zb), (BX + .3, 21.95, zb)], "roof_tpo", tint=24)
+    b.walls([(BX, 22.0), (BX, BY), (44.1, BY)], closed=False, z0=zr - .1, z1=zp, mat=WH, name="bulkhead", shadow=False)
+    for x0, x1, y0, y1, sk in ((BX, 44.1, BY, BY + .3, "DFLR"), (BX, BX + .3, BY + .3, 22.0, "DLF"), (43.8, 44.1, BY + .3, 22.03, "DRF"), (37.4, 43.8, 21.73, 22.03, "DR")):
+        b.box(x0, x1, y0, y1, zb - .02, zp, WH, skip=sk, bevel=0); b.box(x0 - .03, x1 + .03, y0 - .03, y1 + .03, zp, zp + .07, "metal_seam_white", skip="D", lod=FINE, bevel=0)
+    louvres(b, q[0]); slatted(b, zr)
     # chimney of the campus wing with two flues, lightning rods on the ridge
     b.box(-7.50, -6.27, -9.67, -6.14, h(283.2), h(286.24), WH, skip="D", tint=120); b.box(-7.55, -6.22, -9.72, -6.09, h(286.24), h(286.36), "paint_charcoal", bevel=0, lod=MID)
     b.box(-7.42, -6.35, -9.58, -6.23, h(286.36), h(286.42), "metal_panel_light", skip="D", bevel=0, lod=MID); zt = lambda y: 2.495 + (min(y, -15.3 - y) + 13.35) * .4964                 # cap plate; zt: tiles beside the chimney
@@ -678,6 +693,29 @@ def roofs(b):
     CB, k = "copper_brown", .16; b.quad((-7.52, -9.70, zt(-9.7) - .05), (-6.25, -9.70, zt(-9.7) - .05), (-6.25, -9.70, zt(-9.7) + k), (-7.52, -9.70, zt(-9.7) + k), CB, lod=FINE)      # copper flashing
     for x, ys in ((-6.25, (-9.70, -7.65, -6.1)), (-7.52, (-6.1, -7.65, -9.70))): [b.quad((x, a, zt(a) - .05), (x, c, zt(c) - .05), (x, c, zt(c) + k), (x, a, zt(a) + k), CB, lod=FINE) for a, c in zip(ys, ys[1:])]
     for x in np.arange(-17.2, 21.5, 5.34): b.pipe([(x, -7.65, h(285.2)), (x, -7.65, h(285.95))], .008, AL, n=(4, 0, 0), lod=FINE)
+
+
+def louvres(b, f):
+    """Three dark air grilles in the white wall behind the street wing (oblique photograph of 2024)."""
+    for u, w in ((8.1, 1.2), (10.45, 1.25), (13.0, 1.5)): f.put(Window(w, .75, Louver(pitch=.11, mat="louver"), frame=.05, mat="metal_panel_dark", depth=.10, lod2=False), u, h(280.78))
+
+
+def slatted(b, zr):
+    """Enclosure of the air handlers: louvred walls, over them a roof of broad slats 0.7 m wider on every side that lets light through (lidar 2018: double returns, edges +-0.1 m; aerial of 2025: pale, dark lines every 0.95 m)."""
+    X0, X1, Y0, Y1, z0, z1, MT = -2.42, 5.47, .22, 8.06, h(283.26), h(283.50), "metal_panel_light"
+    w = b.walls([(-1.75, .9), (4.65, .9), (4.65, 7.35), (-1.75, 7.35)], z0=zr, z1=z0, mat=MT, name="penthouse", thrift=True)
+    for f in w:
+        n = 2; s = f.L / n
+        for k in range(n): f.put(Window(s - .5, 1.9, Louver(pitch=.16, mat="louver", blade=.12), frame=.05, mat=MT, depth=.13, lod2=False), (k + .5) * s, zr + .42)
+    for a in ((X0, X1, Y0, Y0 + .16, "DB"), (X0, X1, Y1 - .16, Y1, "DF"), (X0, X0 + .16, Y0 + .16, Y1 - .16, "DFB"), (X1 - .16, X1, Y0 + .16, Y1 - .16, "DFB")): b.box(*a[:4], z0, z1, MT, skip=a[4].replace("D", ""), bevel=0, lod=MID)
+    b.box(X0, X1, Y0, Y1, z0, z1 - .03, MT, bevel=0, lod=FAR)
+    b.quad((X0 + .16, Y0 + .16, z0 + .02), (X1 - .16, Y0 + .16, z0 + .02), (X1 - .16, Y1 - .16, z0 + .02), (X0 + .16, Y1 - .16, z0 + .02), "metal_panel_dark", lod=MID); b.quad((X0 + .16, Y1 - .16, z0 + .01), (X1 - .16, Y1 - .16, z0 + .01), (X1 - .16, Y0 + .16, z0 + .01), (X0 + .16, Y0 + .16, z0 + .01), "metal_panel_dark", lod=MID)
+    n = 8; s = (Y1 - Y0 - .32) / n
+    for k in range(n):
+        y = Y0 + .16 + k * s; m = 3
+        b.quad((X0 + .16, y + .10, z1 - .05), (X1 - .16, y + .10, z1 - .05), (X1 - .16, y + s - .10, z1 - .05), (X0 + .16, y + s - .10, z1 - .05), MT, lod=(1,), tint=108)
+        for j in range(m): a = y + .10 + j * (s - .20) / m; b.quad((X0 + .16, a, z1 - .13), (X1 - .16, a, z1 - .13), (X1 - .16, a + (s - .20) / m + .02, z1 - .02), (X0 + .16, a + (s - .20) / m + .02, z1 - .02), MT, lod=FINE); b.quad((X0 + .16, a + (s - .20) / m + .02, z1 - .025), (X1 - .16, a + (s - .20) / m + .02, z1 - .025), (X1 - .16, a, z1 - .135), (X0 + .16, a, z1 - .135), MT, lod=FINE)
+    for x in (.9, 2.15): b.box(x - .05, x + .05, Y0 + .16, Y1 - .16, z1 - .02, z1 + .03, MT, skip="DFB", bevel=0, lod=MID)
 
 
 def deck(b):
@@ -715,6 +753,7 @@ def deck(b):
     for i, (p0, p1) in enumerate(zip(Y, Y[1:])): u = 25.08 if i else 25.16; b.quad((u, p1, lo), (u, p0, lo), (u, p0, hi), (u, p1, hi), "concrete_smooth", tint=150, lod=MID)
     b.quad((25.16, -37.2, lo), (25.5, -37.2, lo), (25.5, -37.2, hi), (25.16, -37.2, hi), "concrete_smooth", tint=150, lod=FINE)
     b.collide_quad((25.55, -12.265, h(267.0)), (25.25, -12.265, h(267.0)), (25.25, -12.265, h(275.7)), (25.55, -12.265, h(275.7))); b.collide_quad((25.06, -34.0, h(275.68)), (25.55, -34.0, h(275.68)), (25.55, -12.26, h(275.68)), (25.06, -12.26, h(275.68))); cp = Profile(-.38, 0).to(.05, 0).to(.05, .11).to(-.38, .12).to(-.38, 0); b.sweep([(x, -12.3), (x, -48.75)], cp, "cast_stone", z=h(275.53), tint=120, bevel=0, lod=MID); b.sweep([(-27.36, -48.75), (-30.05, -48.75)], cp, "cast_stone", z=h(275.2), tint=120, bevel=0, lod=MID); b.sweep([(25.5, -34.0), (25.5, -12.3)], Profile(-.44, 0).to(.05, 0).to(.05, .11).to(-.15, .118).to(-.15, .148).to(-.44, .152).to(-.44, 0), "cast_stone", z=h(275.53), tint=176, bevel=0, lod=MID); b.sweep([(25.5, -37.25), (25.5, -34.0)], Profile(-.36, 0).to(.05, 0).to(.05, .11).to(-.36, .12).to(-.36, 0), "cast_stone", z=h(275.53), tint=186, bevel=0, lod=MID)
+    for x0, x1, y0, z in ((x - .05, x + .38, -48.75, h(275.65)), (25.06, 25.55, -37.25, h(275.66))): b.quad((x0, y0, z), (x1, y0, z), (x1, -12.3, z), (x0, -12.3, z), "cast_stone", tint=140, lod=FAR)      # tops of both walls in the far stage
     plaza_rail(b, (-20.25, -12.4, zz), (-20.25, -48.45, zz)); plaza_rail(b, (-27.45, -48.45, h(275.38)), (-29.8, -48.45, h(275.3))); plaza_rail(b, (24.98, -34.1, zz), (24.98, -12.4, zz), 1.06)
     # light shaft of the deck in the south corner of the plaza
     ring = [(20, -49), (24, -49), (24, -45), (20, -45)]; b.pit(ring, h(264.66)); zs = h(275.75)
@@ -778,9 +817,9 @@ def far_stage(b):
         if tuple(w.levels) != tuple(ALL): continue
         w.levels = MID
         for q in w._bands: q["lod"] = tuple(l for l in q["lod"] if l < 2)
-        if "-recess" in w.name or w.name in ("seat wall", "loggia", "hip walls", "bulkhead"): continue
+        if "-recess" in w.name or w.name == "seat wall": continue
         for f in w:
-            if f.L * (f.z1 - f.z0) < 7: continue
+            if f.L * (f.z1 - f.z0) < (2 if w.name in ("hip walls", "bulkhead") else 7): continue
             Z = sorted({f.z0, f.z1} | {z for a, c, *_ in w._zones + f._zones if c - a > .9 for z in (a, c) if f.z0 + .3 < z < f.z1 - .3})
             with f.on() as p:
                 for a, c in zip(Z, Z[1:]): m, t = f._mat_at((a + c) / 2, 2); p.quad((0, 0, a), (f.L, 0, a), (f.L, 0, c), (0, 0, c), m, tint=t, lod=FAR)
@@ -796,13 +835,16 @@ def shadows(b):
     """Closed solids for the far shadow cascades: wings, block, tower, edge of the deck, canopy."""
     P = lambda ring, z0, z1: b.shadow(*prism_mesh(np.array([tuple(p) for p in ring], float), h(z0), h(z1)))
     P([(XA, YF), (XB, YF), (XB, YB), (XA, YB)], 267, 282.1); P([(44.1, 21.6), NWC, BEND, SC, st(-21.48, 17.1), (31.0, 22.03)], 263.5, 279.6)
-    P([(-21.45, YB), (XB, YB), (XB, -1.45), (44.1, -1.45), (44.1, 21.7), (31.0, 22.03), st(-21.48, 17.1), st(-21.48, 13.6), (-21.45, 10.42)], 264, 281.05); P([(34.0, 18.4), (44.1, 18.4), (44.1, 21.7), (34.0, 21.7)], 280.9, 282.95)
+    P([(-21.45, YB), (XB, YB), (XB, -1.45), (44.1, -1.45), (44.1, 21.7), (31.0, 22.03), st(-21.48, 17.1), st(-21.48, 13.6), (-21.45, 10.42)], 264, 281.05); P([(BX, BY), (44.1, BY), (44.1, 21.9), (BX, 21.9)], 280.9, 283.27)
     P(TW[::-1] if sum(a[0] * c[1] - a[1] * c[0] for a, c in zip(TW, TW[1:] + TW[:1])) < 0 else TW, 263.6, 284.3); P([(-20.75, -48.75), (-19.7, -48.75), (-19.7, -12.3), (-20.75, -12.3)], 269.2, 275.6); P([(-7.5, -9.67), (-6.27, -9.67), (-6.27, -6.14), (-7.5, -6.14)], 283.0, 286.36)
+    P([(44.1, 14.0), (54.95, 14.0), (54.95, 19.05), (44.1, 19.05)], 268.02, 268.28)
     P([st(9.3, 25.22), st(-.15, 25.22), st(-.15, 28.45), st(9.3, 28.45)][::-1], 268.9, 269.55); P([(-30.05, -48.75), (-27.36, -48.75), (-27.36, -48.45), (-30.05, -48.45)], 270.5, 275.2)
 
 
 NOTES = ("Seven photographs show the campus front, the street front, the glass corner, the tower and the curved stair; the north-west side, the service court with its two docks and doors, and the north-west end of the campus wing (taken as a mirror image of the other end) are known from the air only.",
          "Car entrance of the visitors' deck: that it lies on the south-east side is seen on the aerial; its two grilles, barriers, height bar and letters are guesses. The inside of the deck is not modelled, a dark wall stands 1 m behind the openings.",
+         "Flat roof: what stands inside the enclosure with the slatted roof, its louvred walls and its door are guessed; the three grilles behind it are seen on one oblique photograph; drains lie where the lidar has the lowest places.",
+         "Service court: the low flat roof over its south end is measured from the air, its posts, the wall beside it and the dark space under it are guesses.",
          "Curved stair: plan fitted to one photograph, good to about 0.4 m. The passage behind the loggia and the course of the walk to the campus are estimated from one photograph.",
          "Canopy: plain letters BOOKSTORE stand where the real sign carries the name of the bookseller. What one sees behind the glass is invented.",
          "Left out: the olive panelled parapet of the mezzanine behind the glass corner; umbrellas and tables of the coffee terrace.",
@@ -823,4 +865,4 @@ def build():
     b.foot_ok(7, "loading dock: the doors stand 1.15 m above the court", x=44, y=25.5, r=5); return b
 
 
-if __name__ == "__main__": build().save(check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(60000, 6000, 900), check="--check" in sys.argv)

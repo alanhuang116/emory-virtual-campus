@@ -1,4 +1,4 @@
-"""Which openings in a finished building would a visitor notice, and which faces does he see from behind? The finer sister of holes.py.
+"""Which openings in a finished building would a visitor notice, and which faces does he see from behind? The finer sister of holes.py; above.py looks from the air.
 
     python tools/buildings/peep.py pais callaway            these buildings: marks the faces seen from behind (unless the marks that lie there belong to the present npz) and lists the openings
     python tools/buildings/peep.py pais --closed            the same, but the list shows only what stays open when the packer has given the marked faces a second side
@@ -17,7 +17,8 @@ OPENINGS .cache/work/peep/<slug>.txt and .json: spots where the next front lies 
 
 GROUND   The steps of the ground (cuts.bin.gz) have upright faces that no file holds: the game draws them itself between two pieces of a cell with different heights. They are in the scene
          here since 17:58 on 22 December 2026. Lists made before that say "one looks under the ground" at such steps: false alarms, all of them closed in the game. What is reported
-         under these words now is real: the foot of a wall hangs above the lower ground. No riser is drawn where the pit of a model is cut (rings marked 128 and more).
+         under these words now is real: the foot of a wall hangs above the lower ground. No riser is drawn round the pit of a generated house
+         (g-*, rings marked 128 and more); round the pit of a house with a script of its own there is one.
 
 --places n: how many places the list is made from (80; 400 = all), the marks always use all of them. --backs: only marks, in any case. A big house takes 1.5 to 4 minutes on one processor of a
 busy machine, a plain one 5 to 20 seconds. Origin: a search by the author of the Callaway Center for three buildings; this one needs to know nothing about a house. Leaves, flowers
@@ -72,7 +73,7 @@ class Scene:
         near = [slug] + [s for s in H.slugs() if s != slug and (q := H.box(s)) and over(q, R)]; L = [H.load(s) for s in near]; g = terrain(b[0] - R, b[1] - R, b[2] + R, b[3] + R); c = curtain(b[0] - R + 1, b[1] - R + 1, b[2] + R - 1, b[3] + R - 1)
         V = np.concatenate([l[0] for l in L] + [g, c]); M = np.concatenate([l[1] for l in L] + [np.full(len(g) + len(c), -1)]).astype(int); who = np.concatenate([np.full(len(l[0]), i) for i, l in enumerate(L)] + [np.full(len(g), -1), np.full(len(c), -2)])
         lo, hi = V.min(1), V.max(1); n = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); a = np.linalg.norm(n, axis=1); k = (a > 1e-8) & ~np.isin(M, LEAF) & (hi[:, 0] > b[0] - R) & (hi[:, 1] > b[1] - R) & (lo[:, 0] < b[2] + R) & (lo[:, 1] < b[3] + R)
-        self.V, self.M, self.who, self.n = V[k], M[k], who[k], n[k] / a[k][:, None]; self.index = np.flatnonzero(k); self.stat = stat; self.slug = slug; self.names = near; self.kind = np.where(self.who < 0, 2 - self.who, np.where(np.isin(self.M, H.BOTH), 2, np.where(self.who == 0, 1, 0))).astype(np.int8)          # 1 this building, 0 another one: front faces only; 2 drawn from both sides; 3 the ground, from above only; 4 the curtain below it, which nobody sees
+        self.V, self.M, self.who, self.n = V[k], M[k], who[k], n[k] / a[k][:, None]; self.index = np.flatnonzero(k); self.stat = stat; self.slug = slug; self.names = near; self.kind = np.where(self.who < 0, 2 - self.who, np.where(np.isin(self.M, H.BOTH), 2, np.where(self.who == 0, 1, 0))).astype(np.int8); self.kind[(self.who == -1) & (np.abs(self.n[:, 2]) < .03)] = 2          # 1 this building, 0 another one: front faces only; 2 drawn from both sides; 3 the ground, from above only; 4 the curtain below it, which nobody sees
         self.V0, self.E1, self.E2 = self.V[:, 0].copy(), self.V[:, 1] - self.V[:, 0], self.V[:, 2] - self.V[:, 0]; self.bvh = _fast.bvh_build(self.V[:, 0].copy(), self.V[:, 1].copy(), self.V[:, 2].copy())
         C = np.concatenate([l[2] for l in L] + [H.plates()]); C = C[np.linalg.norm(np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0]), axis=1) > 1e-7]; self.C = C[(C[:, :, 0].max(1) > b[0] - R) & (C[:, :, 1].max(1) > b[1] - R) & (C[:, :, 0].min(1) < b[2] + R) & (C[:, :, 1].min(1) < b[3] + R)]
         T = self.V[self.kind == 1]; T = T if len(T) < 60000 else T[::2]; self.own = np.unique(np.round(np.concatenate([T.reshape(-1, 3), T.mean(1), (T[:, 0] + T[:, 1]) / 2, (T[:, 1] + T[:, 2]) / 2, (T[:, 2] + T[:, 0]) / 2]) * 2) / 2, axis=0)

@@ -1,0 +1,13 @@
+{"note": "Aerial photograph of 2025 (places, corrected for the lean of the roof), oblique photographs of June 2024, lidar 2018 (heights). Fans on the ridge and the small white vent caps are in the script.",
+ "things": [
+  {"kind": "relief_vent", "x": 4.85, "y": 2.0, "w": 1.45, "d": 1.35, "h": 0.95, "mat": "paint_white", "seen": "2024 and 2025: large white box with a shadow of a good metre; lidar 0.87 m"},
+  {"kind": "drain", "x": 25.9, "y": 0.1, "seen": "2025: dark spot in the middle of the roof of the link"},
+  {"kind": "stain", "x": 25.7, "y": 0.0, "w": 5.2, "d": 4.4, "dark": -70, "seen": "2024: brownish cloud round the drain"},
+  {"kind": "stain", "x": 23.6, "y": -3.6, "w": 3.6, "d": 2.0, "dark": -45, "seen": "2025: grey patch near the wall"},
+  {"kind": "patch", "x": 25.6, "y": -0.95, "w": 9.6, "d": 0.22, "seam": false, "seen": "2025: a line across the roof from end to end"},
+  {"kind": "mushroom", "x": -12.4, "y": 7.6, "w": 0.55, "h": 0.78, "seen": "lidar 0.78 m, on the link to Smith Hall"},
+  {"kind": "minisplit", "x": -14.3, "y": 10.75, "w": 1.2, "d": 0.36, "h": 0.62, "seen": "lidar: 1.36 x 0.3 m, 0.73 m high; what it is is a guess"},
+  {"kind": "drain", "x": -13.7, "y": 9.6, "seen": "guess, as on the other link"},
+  {"kind": "stain", "x": -11.6, "y": 9.4, "w": 4.6, "d": 3.4, "dark": -80, "seen": "2024: this roof is greyer than the other one"},
+  {"kind": "stain", "x": -16.6, "y": 11.2, "w": 3.6, "d": 2.6, "dark": -60, "seen": "2024"}
+ ]}

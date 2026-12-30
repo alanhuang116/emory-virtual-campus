@@ -11,10 +11,13 @@ the ground of the map only begins at its edge."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _skyways import *
+from _hospital_gravel import DARK, Shade, gravel
 
 b = Building("hospital-gallery", "Glass gallery of Emory University Hospital", osm=(), origin=(234.3, 233.1), angle=-63.83); b.services = None; stand(b)
 b.foot_ok(7, "a gallery on columns: its floor hangs over the driveway"); b.foot_ok(12, "the driveway under the gallery is part of this model")
-CEIL, STEEL, MEMBRANE, TAN, GREIGE, PLASTER, GRAVEL = "plaster_ceiling", "metal_panel_light", "roof_membrane", "stucco_tan", "stucco_greige", "stucco_white", "roof_gravel"
+CEIL, STEEL, MEMBRANE, TAN, GREIGE, PLASTER = "plaster_ceiling", "metal_panel_light", "roof_tpo", "stucco_tan", "stucco_greige", "stucco_white"      # roofing: daylight colours of the aerial of 2025, 224 216 200 for the sheet and 100 87 65 for the old gravel; its near infrared shows no plants
+# brightness of the gravel (see _hospital_gravel.py): the aerial of 2025 up to y -9.5, behind that, where the eaves of the hospital cover it, the mean of the three obliques of 2024
+OLD = Shade(80, -5.5, 2, ("mmlmmlklmoonnnoppolkln.", "kkiiiihijjkkkkkklkkiin.", "kiiikjjkklmmnnnnnnlkkmr", "ihiijkkkklmllmmmnonmkmq", "iiikkklmmllllmmnopomllp", "mooooopppqqqqqsssssnmkn"), gravels=DARK, top=108.6)
 UNDER, F0, F1, TRANSOM, E1, EDGE, FLAT = 9.93, 10.17, 11.02, 14.79, 15.61, 15.88, 15.10            # underside, foot of the glass, line of the floor, upper transom, top of the glass, roof edge, gravel roof
 grid = lambda k: 126.0 - 4.84 * k                                                                   # axes of the columns
 line = lambda x: -.46 - (np.asarray(x, float) - 97.6) ** 2 / np.where(np.asarray(x, float) > 97.6, 648.0, 830.0)      # plan of the glass
@@ -29,9 +32,10 @@ for x in low:
 F.fins(c(F0), c(E1), np.arange(2, F.N)); F.fins(c(F0), c(E1), [1], w=.12, a0=-.05, a1=.18, flange=0, lod=MID)
 F.edge(ROOF_EDGE, c(EDGE), ends=(False, True)); F.edge(FOOT, c(F0), ends=(False, True))
 y0 = float(line(126.35)); b.box(126.33, 126.37, y0 - .02, y0 + .10, F0, E1, LINE, skip="TB", bevel=0, lod=FINE)                                                          # dark joint between skyway and gallery
-with b.at(126.33, y0 + .29, 0, rot=-84.2) as p: p.box(0, .45, -.18, .18, 15.62, 15.98, WHITE, lod=FINE); p.box(.45, 5.6, -.16, .16, 15.76, 15.95, WHITE, skip="B", lod=FINE)      # its white cover, which runs back over the roof
+with b.at(126.33, y0 + .29, 0, rot=-84.2) as p: p.box(0, .45, -.18, .18, 15.62, 15.98, WHITE, lod=FINE); p.box(.45, 5.6, -.16, .16, 15.76, 15.95, WHITE, skip="D", lod=FINE)      # its white cover, which runs back over the roof
 F.lamps([(S(min(grid(k) + 1.15, 126.0)), S(grid(k) - 1.15)) for k in range(0, 11)], c(TRANSOM - .17))                                                 # tubes of light under the ceiling
-b.box(71.55, 72.96, -1.78, -1.60, UNDER, 15.76, "paint_umber", skip="LFTD", bevel=0, lod=ALL)           # set-back piece between the last fin and the centre block
+b.box(71.55, 73.45, -1.78, -1.60, UNDER, 15.76, "paint_umber", skip="LFTD", bevel=0, lod=ALL)           # set-back piece between the last fin and the centre block
+b.quad((xs[-1], float(line(xs[-1])), UNDER), (xs[-1], -1.60, UNDER), (xs[-1], -1.60, 15.76), (xs[-1], float(line(xs[-1])), 15.76), "paint_umber")          # and the end of the glazed storey beside it
 
 for x0, x1 in ((71.4, 75.3), (75.3, 79.0)): y0_, y1_ = float(line(x0)), float(line(x1)); b.collide_quad((x0, y0_, 7.5), (x1, y1_, 7.5), (x1, y1_, 12.5), (x0, y0_, 12.5))          # nobody walks through the glass where the bank comes up to it
 
@@ -45,18 +49,18 @@ with b.at(P0[0], P0[1], 0, rot=np.degrees(np.arctan2(d[1], d[0]))) as p:        
 
 # ------------------------------------------------ roofs
 inner = lambda I, a: F.P[I] - F.m[I] * a
-I = np.flatnonzero((xs < 122.9) & (xs > 78.4)); m = np.r_[122.9, xs[I], 78.4]; deck(b, np.c_[m, line(m) - .2, np.full(len(m), 15.85)], np.c_[m, np.full(len(m), EAST_IN), np.full(len(m), 15.72)], MEMBRANE, tint=150)
-R = np.vstack([[(126.93, -7.14), (JOINT - .01, float(line(JOINT)) - .2)], inner(np.arange(1, I[0]), .2), [(122.9, float(line(122.9)) - .2), (122.9, -7.14)]]); lid(b, R, np.full(len(R), 15.82), MEMBRANE, tint=150)     # over the joint with the skyway
-q = [(124.95, -16.75), (126.18, -16.75), (126.21, -15.86), (126.93, -7.14), (124.95, -7.14)]; lid(b, q, np.full(5, 15.78), MEMBRANE, tint=150)                              # parapet of the south end
-R = np.vstack([[(78.4, float(line(78.4)) - .2)], inner(np.arange(I[-1] + 1, F.N), .2), [(72.9, -1.62), (71.55, -1.62), (71.55, WEST), (78.4, WEST)]]); lid(b, R, np.full(len(R), 15.76), MEMBRANE, tint=140)     # round the skylight
-R = [(78.4, WEST), (115.36, WEST), (115.36, -16.75), (124.95, -16.75), (124.95, -7.14), (122.9, -7.14), (122.9, EAST_IN), (78.4, EAST_IN)]; b.poly([(*r, FLAT) for r in R], GRAVEL)
+I = np.flatnonzero((xs < 122.1) & (xs > 78.4)); m = np.r_[122.1, xs[I], 78.4]; deck(b, np.c_[m, line(m) - .2, np.full(len(m), 15.85)], np.c_[m, np.full(len(m), EAST_IN), np.full(len(m), 15.72)], MEMBRANE, tint=136)
+R = np.vstack([[(126.93, -7.14), (JOINT - .01, float(line(JOINT)) - .2)], inner(np.arange(1, I[0]), .2), [(122.1, float(line(122.1)) - .2), (122.1, EAST_IN), (123.6, -7.14)]]); lid(b, R, np.full(len(R), 15.82), MEMBRANE, tint=136)     # over the joint with the skyway
+q = [(124.95, -16.75), (126.18, -16.75), (126.21, -15.86), (126.93, -7.14), (124.95, -7.14)]; lid(b, q, np.full(5, 15.78), MEMBRANE, tint=136)                              # parapet of the south end
+R = np.vstack([[(78.4, float(line(78.4)) - .2)], inner(np.arange(I[-1] + 1, F.N), .2), [(72.9, -1.62), (72.3, -2.6), (78.4, -2.6)]]); lid(b, R, np.full(len(R), 15.76), MEMBRANE, tint=136)     # north end: a white strip along the edge
+lid(b, [(78.4, -2.6), (72.3, -2.6), (72.9, -1.62), (71.55, -1.62), (71.55, WEST), (78.4, WEST)], np.full(6, 15.70), "roof_gravel_tan", tint=0); b.box(72.3, 78.4, -2.62, -2.58, 15.66, 15.78, MEMBRANE, bevel=0, lod=MID)          # and brown roofing round the skylight
+R = [(78.4, WEST), (115.36, WEST), (115.36, -16.75), (124.95, -16.75), (124.95, -7.14), (123.6, -7.14), (122.1, EAST_IN), (78.4, EAST_IN)]; q = [(78.4, -14.1), (79.42, -14.1), (79.42, -5.1), (78.4, -5.1)]; gravel(b, R + q[::-1], FLAT, OLD); b.poly([(*r, FLAT) for r in q], "roof_membrane", tint=0)      # beside the skylight a pale flashing
 for (xa, ya), (xe, ye), z in ((R[7], R[6], 15.72), (R[6], R[5], 15.82), (R[5], R[4], 15.82), (R[4], R[3], 15.78), (R[0], R[7], 15.76)):                               # upstands round the gravel
-    P_ = [(xa, ya, FLAT), (xe, ye, FLAT), (xe, ye, z), (xa, ya, z)]; P_ = P_ if (xa, ya) != R[7] else P_; b.quad(*(P_ if (xa, ya) == R[0] else P_[1::-1] + P_[:1:-1]), STEEL, lod=MID)
-b.box(78.4, 115.3, WEST - .04, WEST, FLAT, 15.42, STEEL, skip="BLR", bevel=0, lod=FINE)
-for x, y in ((84.5, -9.2), (97.3, -10.6), (109.6, -8.8), (119.0, -12.6)): b.box(x - .16, x + .16, y - .16, y + .16, FLAT, FLAT + .06, LINE, bevel=0, lod=FINE)       # roof drains
+    b.quad((xa, ya, FLAT), (xe, ye, FLAT), (xe, ye, z), (xa, ya, z), STEEL)
+b.box(78.4, 115.3, WEST - .04, WEST, FLAT, 15.42, STEEL, skip="FLRD", bevel=0, lod=FINE)
 # skylight: a gable of glass, ridge across the building
-xw, xr, xe, zr, ze, ya, ye = 71.75, 74.85, 78.05, 17.28, 15.98, -14.2, -5.25
-b.box(xw - .06, xe + .12, ya - .10, ye + .10, 15.74, ze, WHITE, skip="B", bevel=0, lod=MID)
+xw, xr, xe, zr, ze, ya, ye = 71.75, 74.85, 78.05, 17.28, 15.98, -14.2, -5.0
+b.box(xw - .06, xe + .12, ya - .10, ye + .10, 15.70, ze, WHITE, skip="D", bevel=0, lod=MID)
 for (x0, z0), (x1, z1) in (((xe + .06, ze - .02), (xr, zr)), ((xr, zr), (xw - .06, ze - .02))): b.quad((x0, ya, z0), (x0, ye, z0), (x1, ye, z1), (x1, ya, z1), "glass_frosted")
 for y, s in ((ye, 1), (ya, -1)):
     t = [(xe, y, ze), (xr, y, zr - .02), (xw, y, ze)]; b.poly(t[::-1] if s > 0 else t, "glass_frosted")
@@ -64,7 +68,7 @@ for y, s in ((ye, 1), (ya, -1)):
     for g in ((xe + .06, xr), (xw - .06, xr)): b.pipe([(g[0], y + s * .02, ze), (g[1], y + s * .02, zr + .01)], .055, WHITE, n=(4, 3, 0), lod=MID)
 b.pipe([(xr, ya, zr + .02), (xr, ye, zr + .02)], .06, WHITE, n=(5, 3, 0), lod=MID)
 for y in np.linspace(ya, ye, 9)[1:-1]:
-    for x, z in ((xe + .06, ze), (xw - .06, ze)): b.pipe([(x, y, z), (xr, y, zr + .01)], .03, WHITE, n=(4, 0, 0), lod=FINE)
+    for x, z in ((xe + .06, ze), (xw - .06, ze)): b.pipe([(x, y, z), (xr, y, zr + .01)], .035, WHITE, n=(4, 3, 0), lod=MID)
 
 # ------------------------------------------------ driveway under the gallery
 G = lambda x, y: b.ground(np.asarray(x, float), np.asarray(y, float)); us = np.r_[87.28, 89.9, np.arange(93, 125, 3.0), 126.2, 127.6, 127.95]; vs = np.array([BACK, -11.6, -7.0, -3.0, -.6, .70, .95])

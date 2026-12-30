@@ -6,9 +6,11 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np
 from kit import *
+from kit.mesh import unit
 from kit.openings import LOZENGE
 
 W, PK, GR, ST, CR, DK = "marble_white", "marble_pink", "marble_grey", "stucco_cream", "paint_white", "bronze_dark"
+TI, TT, TP = "roof_tile_pale", 128, "roof_tpo"               # shade of the barrel tiles (pale salmon from above in 2025); the white sheet of 2025 on every flat roof
 AX, OV = 27.65, 1.327                                   # axis of the entrance, overhang of the eaves
 BAYS = (8.10, 11.31, 12.91, 15.95, 17.57, 20.59, 22.17)  # window centres on the front, metres from the axis
 END = (-7.89, -4.72, -3.15, 0, 3.15, 4.72, 7.89)         # the same on the narrow ends, from their middle at y = 12.40
@@ -65,9 +67,9 @@ def lampstand(h, globe, fat=1):
     p = Part(); a = .32
     for sx in (-1, 1):
         for sy in (-1, 1):
-            with p.at(sx * (a - .05), sy * (a - .05), 0, rot=45 * (1 if sx == sy else -1) + (180 if sy > 0 else 0)) as q: q.slab([(-.09, 0), (-.10, .05), (-.04, .08), (-.03, .16), (.06, .16), (.05, .06), (.06, 0)], -.045, .045, DK, lod=MID)
+            with p.at(sx * (a - .05), sy * (a - .05), 0, rot=45 * (1 if sx == sy else -1) + (180 if sy > 0 else 0)) as q: q.slab([(-.09, 0), (-.10, .05), (-.04, .08), (-.03, .16), (.06, .16), (.05, .06), (.06, 0)], -.045, .045, DK, lod=FINE)
     ring = [(-a, -a), (-a * .3, -a * .8), (a * .3, -a * .8), (a, -a), (a * .8, -a * .3), (a * .8, a * .3), (a, a), (a * .3, a * .8), (-a * .3, a * .8), (-a, a), (-a * .8, a * .3), (-a * .8, -a * .3)]
-    p.extrude(ring, .15, .25, DK, bottom=True, lod=MID); z = h - globe * .93
+    p.extrude(ring, .15, .25, DK, bottom=True, lod=FINE); p.box(-a, a, -a, a, 0, .25, DK, skip="D", lod=(1,)); z = h - globe * .93
     if fat == 1:
         p.revolve(Profile(.25, .25).to(.25, .29).torus(.05, .02, 2).cavetto(-.13, .22, 3).torus(.05, .025, 2).to(.10, .66), DK, n=(12, 6, 0), caps=False); p.revolve(Profile(.10, .66).to(.076, z - .22), DK, n=(12, 6, 4), flutes=11, flute_depth=.14, caps=False)
         p.revolve(Profile(.076, z - .22).torus(.05, .022, 2).to(.08, z - .12).cavetto(.055, .10, 3).to(.135, z), DK, n=(12, 6, 0), caps=False)
@@ -105,6 +107,10 @@ def main_block(b):
         for u in us: f.put(W1, u, 3.37); f.put(W2, u, 6.86); f.put(W3, u, 10.51); f.put(W0, u, .1)
         for s in (-1, 1): f.put(lozenge, m + s * 2.35, 10.72)
     for k in range(9): RD.put(READ, jr - (AX + (k - 4) * 3.97), 7.45, room=77, floor=5.9)
+    def arched(f, u, v, a, h):                                                                                                   # the far stage paints a window as a rectangle: two pieces of wall in its upper corners give the arch back
+        with f.on(u, v) as p:
+            for s in (-1, 1): q = [(s * a, -.17, h), (s * a, -.17, h - a), (s * a * .71, -.17, h - a * .29), (0, -.17, h)]; p.poly(q if s < 0 else q[::-1], W, lod=FAR)
+    for k in range(9): arched(RD, jr - (AX + (k - 4) * 3.97), 7.45, 1.125, 4.15)
     RD.zone(7.0, 7.45, PK)
     for u in (.55, 8.85, RD.L - 8.85, RD.L - .55):
         with RD.on(u) as p: p.downpipe(6.8, 12.3, mat="copper_brown", off=.10)
@@ -123,13 +129,14 @@ def main_block(b):
     atk = [(PV, *a, .07) for v in ((0, .80), (2.33, 3.25)) for a in sym(v)] + [(RL, RL.L - .93, RL.L, .07), (RR, 0, .93, .07)]
     w.band(1.78, WATER, W, sides=[f for f in w if f in plain], tol=(0, .02, .2)); w.band(3.17, BELT, W, sides=[f for f in w if f in plain], min_out=(0, .02, .2))
     for a, c in sym((.94, 2.266)) + sym((3.292, 3.905)): w.band(3.17, BELT, W, sides=[PV], gaps=[(PV, 0, a), (PV, c, PV.L)], lod=MID, min_out=(0, .02, .2))
-    w.band(10.03, PINK, PK, sides=[f for f in w if f is not RD], breaks=brk, min_out=(0, 0, 0), tol=(0, .02, .09)); w.band(12.25, BED, PK, breaks=atk, min_out=(0, 0, 0), tol=(0, .02, .15))
+    w.band(10.03, PINK, PK, sides=[f for f in w if f is not RD], breaks=brk, min_out=(0, 0, 0), tol=(.007, .02, .09), lod=MID); w.band(10.03, Profile(.06, 0).to(.06, .48), PK, sides=[f for f in w if f is not RD], breaks=brk, min_out=(0, 0, 0), tol=(0, 0, 0), lod=FAR); w.band(12.25, BED, PK, breaks=atk, min_out=(0, 0, 0), tol=(.007, .02, .15))
     w.quoins(2.25, 10.03, W, corners=[0, 5, 6, 11], h=20, long=.25, short=.25, out=.025, lod=FINE)
 
     # -------- the great arch
     m = PV.L / 2; n = PV.recess(Void(3.86, 8.13, shape="round", depth=.45, surround=(ARCH, W), segs=(28, 12, 6)), m, 1.07); c = n.L / 2
     n.put(Door(2.146, 3.545, leaves=2, leaf=Leaf("gpp", (.625, .74), stile=.13, kick=.17, hmat="aluminium"), transom=.84, transom_cols=5, mullion=.30, frame=.06, mat=DK, depth=.10, surround=(DOORCASE, W), use="lobby"), c, 1.185)
     n.put(GreatWindow(2.934, 2.758, shape="round", frame=.13, depth=.12, use="lobby", segs=(28, 12, 6)), c, 5.97)
+    arched(PV, m, 5.97, 1.467, 2.758)
     with n.on(c, 5.45) as p: p.sweep([(-1.817, 0), (-1.817, -.001), (1.817, -.001), (1.817, 0)], Profile().by(.05).by(0, .04).cyma(.15, .12, True).by(.16).by(0, .13).by(.02).by(0, .05).back(), W, min_out=(0, 0, .2)); p.box(-1.65, 1.65, -.62, .0, -4.38, -4.27, W, skip="DB", lod=MID)
     with PV.on(m, 9.41) as p: p.keystone(.45, .63, 0, .62, .17, .24, W); p.poly([(-.15, -.262, .42), (-.13, -.262, .22), (0, -.262, .09), (.13, -.262, .22), (.15, -.262, .42)], W, lod=FINE)
     frame = Panel(5.5, 1.21, W, 0, field=(W, 5.1, .81)); PV.put(frame, m, 10.78)
@@ -142,17 +149,35 @@ def main_block(b):
 
 
 def main_roof(b, w):
-    r = b.roof(walls=w, overhang=OV, z=12.72, deck="roof_membrane", stages=[stage(run=.95, rise=.15), stage(run=.05, rise=.27, mat=DK), stage(run=.30, rise=.01, mat=DK), stage(pitch=26.3, to=16.86)], tiles=dict(seg=2))
+    r = b.roof(walls=w, overhang=OV, z=12.72, stages=[stage(run=.95, rise=.15), stage(run=.05, rise=.27, mat=DK), stage(run=.30, rise=.01, mat="metal_taupe"), stage(pitch=26.3, to=16.62)], tiles=dict(seg=2), mat=TI, tint=TT, valley="paint_grey")
+    for p, q in r.lines()["valley"]:  # the kit draws the metal of the valleys near the camera only
+        if np.linalg.norm(q - p) > 1: d = unit(q - p); s = unit(np.cross(d, [0, 0, 1.0])) * .10; h = np.array([0, 0, .06]); b.quad(p + s + h, q + s + h, q - s + h, p - s + h, "paint_grey", lod=(1,))
     r.eaves(w, drop=.12, mat="paint_black", fascia=Profile(-.03, -.12).to(0, -.12).to(.012, -.05).to(-.03, -.045), fascia_mat="copper_brown")
-    r.rafters(w, step=.9, w=.11, h=.25, inset=.24, tail=[(0, 0), (0, -.11), (.55, -.11), (.55, -.25)], mat="paint_black", ends=.55)
-    rng = np.random.default_rng(3)
-    for e, p0, rot, _ in r.along(w, .62, ends=.4):                                                                               # verdigris where the gutter has leaked
-        if rng.random() < .42:
-            with b.at(p0[0], p0[1], 12.72, rot=rot, lod=FINE) as p: l = rng.uniform(.06, .22); p.quad((-l, -.016, -.115), (l, -.016, -.115), (l, -.016, -.06), (-l, -.016, -.06), "roof_copper", tint=int(rng.integers(70, 150)))
-    with b.at(27.46, 8.2, 16.86) as p: p.skylight(2.6, 11.8, .85, bays=12, curb=.35)
-    for x, y in ((39.96, 7.53), (34.76, 12.83), (22.46, 13.03), (19.26, 9.13), (14.96, 9.13)):
-        with b.at(x, y, 16.86) as p: p.equipment(1.0, 1.0, .7)
+    along = r.along; r.along = lambda *u, **k: (q for q in along(*u, **k) if q[3] < OV)                                           # none beside a corner that stands forward: there the next wall lies metres behind and the rafter would come out through the tiles
+    for t, lod in ((.9, FINE), (1.8, (1,))): r.rafters(w, step=t, w=.11, h=.25, inset=.24, tail=[(0, 0), (0, -.11), (.55, -.11), (.55, -.25)], mat="paint_black", ends=.55, lod=lod)
+    # the flat top: a sheet a hand above the tiles inside a dark edge, grey flashing under it (aerial photographs of 2005 and 2025, lidar 2018)
+    ring = [(8.24, 6.33), (47.06, 6.33), (47.06, 16.06), (8.24, 16.06)]; b.poly([(x, y, DECK) for x, y in ring], TP, tint=122); b.sweep(ring, Profile(.04, -.30).to(.04, .02).to(-.12, .02).to(-.12, 0), DK, z=DECK, closed=True, bevel=0); b.sweep(ring, Profile(.26, -.355).to(.03, -.24), "metal_taupe_light", z=DECK, closed=True, lod=FINE, tint=190)
+    b.sweep(ring, Profile(.06, -.33).to(.06, .02), DK, z=DECK, closed=True, lod=FAR, min_out=(0, 0, 0))
+    with b.at(27.62, 8.2, DECK) as p: p.skylight(2.5, 11.8, .85, bays=12, curb=.35)
+    for x, y, w_, l_ in ((15.85, 14.55, 2.05, 2.60), (22.45, 13.00, 1.55, 1.50), (34.75, 12.75, 1.30, 1.25), (45.05, 13.00, 1.60, 1.50)): hood(b, x, y, w_, l_)
     return r
+
+
+DECK = 16.83
+
+
+def hood(b, x, y, w, l):
+    """Gravity ventilator on the flat roof: a kerb and a ribbed sheet bent over it like a low barrel, its axis along y (photograph of 2005 from the east; places and sizes from the photograph of 2025 and the lidar)."""
+    a, c = w / 2, l / 2; k = np.array([(-1, .40), (-.93, .59), (-.66, .73), (0, .80), (.66, .73), (.93, .59), (1, .40)]) * [a, 1]
+    with b.at(x, y, DECK) as p:
+        p.box(-a + .22, a - .22, -c + .18, c - .18, 0, .46, "metal_panel_light", skip="DT", tint=70, bevel=0)
+        for pts, lod in ((k, FINE), (k[[0, 2, 4, 6]], (1,))):
+            L = np.stack([np.c_[pts[:, 0], np.full(len(pts), v), pts[:, 1]] for v in (-c, c)], 1); p.grid(L, "galvanized", lod=lod, tint=190)
+            for v, q in ((-c, pts[::-1]), (c, pts)): p.poly([(u, v, z) for u, z in q], "galvanized", lod=lod, tint=120)
+        p.quad((-a, c, .40), (a, c, .40), (a, -c, .40), (-a, -c, .40), "shadow_void", lod=FINE)
+        p.quad((-a, -c, .62), (a, -c, .62), (a, c, .62), (-a, c, .62), "galvanized", lod=FAR, tint=190)
+        for v in np.linspace(-c + .02, c - .02, max(3, int(round(l / .42)) + 1)):
+            for (u0, z0), (u1, z1) in zip(k[:-1], k[1:]): p.quad((u1, v - .015, z1 + .018), (u1, v + .015, z1 + .018), (u0, v + .015, z0 + .018), (u0, v - .015, z0 + .018), "galvanized", lod=FINE, tint=230) if v < 9 else None
 
 
 def quad_steps(b):
@@ -183,12 +208,18 @@ def rear_wing(b):
     w.band(1.62, WATER.scaled(.9, .85), W, sides=[E, N, Q], gaps=gap, tol=(0, .02, .2)); w.band(2.98, BELT, W, sides=[E, N, Q], gaps=gap, min_out=(0, .02, .2)); w.band(6.08, Profile().by(.02).by(0, .2).by(.01).cyma(.09, .17).by(0, .06).back(), PK, sides=[E, N, Q], gaps=gap, min_out=(0, 0, .0), tol=(0, .02, .09))
     # roof: low hipped tile roof; its back slope ends in a flat gutter strip along the old wall
     hole = [(xl - 3, 24.0), (xr + 3, 24.0), (xr + 3, 27.0), (xl - 3, 27.0)]; body = [(px0, 34.3), (px1, 34.3), (px1, 37.6), (px0, 37.6)]
-    r = b.roof([(8.75, 25.3), (46.73, 25.3), (46.73, 36.75), (8.75, 36.75)], z=6.93, stages=[stage(run=.5, rise=.11), stage(pitch=26.2)], holes=[hole, body], shadow=False, tiles=dict(seg=2)); r.eaves([(xl, 20), (xr, 20), (xr, yw), (xl, yw)], drop=.12, mat="paint_black", fascia_mat="copper_brown"); r.carry([E, N, Q], .12)
-    r.rafters([(xl, 20), (xr, 20), (xr, yw), (xl, yw)], step=.9, w=.11, h=.22, inset=.24, tail=[(0, 0), (0, -.10), (.55, -.10), (.55, -.22)], mat="paint_black", ends=.55, edges=(1, 2, 3)); r.gutter(P.gutter(.12, .11), DK, edges=(1, 2, 3))
-    b.poly([(8.75, yb, 6.74), (46.73, yb, 6.74), (46.73, 27.0, 6.74), (8.75, 27.0, 6.74)], "roof_membrane")
-    for x0, x1, xe in ((8.75, xl + .02, 8.75), (xr - .02, 46.73, 46.73)):                                 # ends of this strip over the side walls: soffit and edge board
-        b.quad((x0, 25.4, 6.72), (x1, 25.4, 6.72), (x1, yb, 6.72), (x0, yb, 6.72), "paint_black", lod=MID); edge = [(xe, 25.3, 6.62), (xe, yb, 6.62), (xe, yb, 6.76), (xe, 25.3, 6.76)]; b.poly(edge if xe < 20 else edge[::-1], "copper_brown", lod=MID)
-    b.quad((9.6, 27.0, 6.74), (45.9, 27.0, 6.74), (45.9, 27.0, 7.68), (9.6, 27.0, 7.68), DK, lod=MID)
+    e0, e1 = 9.0, 46.15; r = b.roof([(e0, 25.44), (e1, 25.44), (e1, 36.62), (e0, 36.62)], z=6.93, stages=[stage(run=.5, rise=.11), stage(pitch=26.4)], holes=[hole, body], shadow=False, tiles=dict(seg=2), mat=TI, tint=TT); r.eaves([(xl, 20), (xr, 20), (xr, yw), (xl, yw)], drop=.12, mat="paint_black", fascia=Profile(-.03, -.124).to(-.010, -.124).to(-.010, -.004).to(-.03, -.004), fascia_mat="copper_brown"); r.carry([E, N, Q], .12)
+    lines, along = r.lines, r.along; r.along = lambda *u, **k: (q for q in along(*u, **k) if q[1][1] > 27.1)                      # hip tiles and rafters only where there is a tiled roof, not over the flat strip
+    r.lines = lambda tiled=False: {k: [(p + (q - p) * (27.0 - p[1]) / (q[1] - p[1]) if p[1] < 27.0 < q[1] else p, q) for p, q in v] for k, v in lines(tiled).items()}
+    for t, lod in ((.9, FINE), (1.8, (1,))): r.rafters([(xl, 20), (xr, 20), (xr, yw), (xl, yw)], step=t, w=.11, h=.22, inset=.24, tail=[(0, 0), (0, -.10), (.55, -.10), (.55, -.22)], mat="paint_black", ends=.55, edges=(1, 2, 3), lod=lod)
+    r.gutter(P.gutter(.12, .11), DK, edges=(1, 2, 3))
+    b.poly([(e0, yb, 6.74), (e1, yb, 6.74), (e1, 27.0, 6.74), (e0, 27.0, 6.74)], TP, tint=105)
+    for x0, x1, xe in ((e0, xl + .02, e0), (xr - .02, e1, e1)):                                 # ends of this strip over the side walls: soffit and edge board
+        b.quad((x0, 25.4, 6.72), (x1, 25.4, 6.72), (x1, yb, 6.72), (x0, yb, 6.72), "paint_black", lod=MID); edge = [(xe, 25.44, 6.62), (xe, yb, 6.62), (xe, yb, 6.76), (xe, 25.44, 6.76)]; b.poly(edge if xe < 20 else edge[::-1], "copper_brown", lod=MID)
+        for y in (23.5, 24.4, 25.99, 26.8): b.box(max(x0, e0 + .24), min(x1, e1 - .24), y - .055, y + .055, 6.52, 6.72, "paint_black", skip="T", bevel=0, lod=FINE)
+    b.poly([(e0 + .02, 27.0, 6.74), (e1 - .02, 27.0, 6.74), (e1 - .02, 27.0, 6.95), (e1 - .5, 27.0, 7.06), (e1 - 1.56, 27.0, 7.59), (e0 + 1.56, 27.0, 7.59), (e0 + .5, 27.0, 7.06), (e0 + .02, 27.0, 6.95)], DK, lod=MID)
+    u0, u1, v0, v1, h0, h1 = 31.1, 33.4, 24.85, 26.99, 6.94, 7.34; b.quad((u0, v0, h0), (u1, v0, h0), (u1, v1, h1), (u0, v1, h1), TP, tint=80); b.quad((u0, v0, 6.74), (u1, v0, 6.74), (u1, v0, h0), (u0, v0, h0), TP, tint=80, lod=MID)                 # low slanting lid on the strip (lidar, photograph of 2025)
+    b.poly([(u1, v0, 6.74), (u1, v1, 6.74), (u1, v1, h1), (u1, v0, h0)], TP, tint=80, lod=MID); b.poly([(u0, v1, 6.74), (u0, v0, 6.74), (u0, v0, h0), (u0, v1, h1)], TP, tint=80, lod=MID)
     # porch
     g = b.walls([(px1, 34.3), (px1, pf), (px0, pf), (px0, 34.3)], z1=7.95 - .3, mat=W, name="porch", closed=False, shadow=False); A, F, B = g; m = F.L / 2; v0 = 2.52
     n = F.recess(Void(3.42, 2.91, depth=1.65), m, v0); k = n.L / 2; g.band(6.27, Profile().by(.02).by(0, .22).by(.01).cyma(.13, .13, True).by(0, .04).back(), PK, min_out=(0, 0, .1)); g.band(3.02, Profile().by(.06).by(0, .20).to(.02, .27).to(0, .27), W, gaps=[(F, m - 1.71, m + 1.71)], min_out=(0, 0, .2))
@@ -198,7 +229,7 @@ def rear_wing(b):
     n.zone(v0 - 1, 9, PK); F.put(Panel(2.96, .60, W, .03), m, 6.86)
     with F.on(m) as p: p.letters("Candler Library", .15, "sign_dark", z=7.08, width=1.70, y=.026)
     with n.on(k) as p: p.letters("550", .13, "paint_white", z=v0 + 2.27, y=.115, font="DejaVu Sans")
-    ring = [(px0, 34.3), (px1, 34.3), (px1, pf), (px0, pf)]; q = offset_ring(ring, .15); i = offset_ring(ring, -.85); b.extrude(q, 7.65, 7.95, W, holes=[[(x, max(y, 34.0) if y < 36 else y) for x, y in i]], bottom=True); b.poly([(*u, 7.45) for u in i], "roof_membrane"); b._ribbon(np.array(i)[::-1], 7.45, 7.95, W, 30, None, None, MID)
+    ring = [(px0, 34.3), (px1, 34.3), (px1, pf), (px0, pf)]; q = offset_ring(ring, .15); i = offset_ring(ring, -.85); b.extrude(q, 7.65, 7.95, W, holes=[[(x, max(y, 34.0) if y < 36 else y) for x, y in i]], bottom=True); b.poly([(*u, 7.45) for u in i], TP, tint=122); b._ribbon(np.array(i)[::-1], 7.45, 7.95, W, 30, None, None, MID)
     b.shadow_box(px0, px1, 34.3, pf, -.3, 7.95)
     # steps between two pedestals with lamps, the three lowest ones in front of them
     L = lampstand(1.21, .205, fat=2); gz = .70
@@ -217,7 +248,7 @@ def rear_wing(b):
 
 
 def build():
-    b = Building("candler-library", "Candler Library", osm=["way/43317371"], origin=(41.27, 67.18), angle=-54, floors=(-1.0, 2.4, 6.0, 9.6))
+    b = Building("candler-library", "Candler Library", osm=["way/43317371"], origin=(41.27, 67.18), angle=-54, floors=(-1.0, 2.4, 6.0, 9.6)); b.thrift = "far"
     w = main_block(b); main_roof(b, w); quad_steps(b); rear_wing(b); return b
 
 

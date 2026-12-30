@@ -1,0 +1,20 @@
+{"note": "Harris Hall. Places from the aerial photograph of October 2025 (corrected for the lean), oblique photographs of June 2024 and the lidar of 2018 (heights). Skylights, half-round attic vents and the penthouse are in the script.", "things": [
+ {"kind": "rtu", "x": 7.75, "y": 5.55, "w": 2.5, "d": 1.7, "h": 0.95, "curb": 0.15, "mat": "paint_white", "seen": "2024 and 2025: white box 2 m long on the north deck, dark side to the north; lidar 0.92 m, with a lower hood of 0.65 m at its south end"},
+ {"kind": "minisplit", "x": -12.8, "y": 6.0, "rot": 90, "w": 1.0, "d": 0.42, "h": 1.05, "mat": "hvac", "repeat": [2, 0, 1.12], "seen": "2024 and 2025: grey thing 2 m long across the south deck with a dark side to the north and a shadow of a metre, not there yet in the lidar of 2018; its kind is a guess"},
+ {"kind": "drain", "x": -15.2, "y": 5.9, "seen": "2025: dark dot"},
+ {"kind": "stain", "x": -15.1, "y": 5.95, "w": 1.5, "d": 1.3, "mat": "roof_gravel", "dark": -128, "seen": "2025: rust brown ring round the drain"},
+ {"kind": "drain", "x": 6.4, "y": 5.5, "seen": "2025: dark dot"},
+ {"kind": "stain", "x": 13.0, "y": 5.6, "w": 4.4, "d": 1.9, "dark": -30, "seen": "2025: slightly grey patch"},
+ {"kind": "vent_pipe", "x": 8.1, "y": 8.5, "r": 0.1, "h": 0.4, "mat": "paint_white", "seen": "2025: white dot"},
+ {"kind": "vent_pipe", "x": 13.4, "y": 9.2, "r": 0.1, "h": 0.4, "mat": "paint_white", "seen": "2025: white dot"},
+ {"kind": "vent_pipe", "x": 16.7, "y": 10.6, "r": 0.1, "h": 0.4, "mat": "paint_white", "seen": "2025: white dot"},
+ {"kind": "vent_pipe", "x": -1.2, "y": 15.0, "r": 0.12, "h": 0.45, "mat": "paint_white", "seen": "2025: white dot"},
+ {"kind": "vent_pipe", "x": -1.4, "y": 34.5, "r": 0.12, "h": 0.45, "mat": "paint_white", "seen": "2025: white dot"},
+ {"kind": "mushroom", "x": -5.7, "y": 43.0, "w": 0.6, "h": 0.55, "mat": "paint_white", "seen": "2025: larger white cap"},
+ {"kind": "mushroom", "x": 2.0, "y": 39.8, "w": 0.65, "h": 0.7, "mat": "paint_white", "seen": "2025: larger white cap beside the penthouse; lidar 0.7 m"},
+ {"kind": "vent_pipe", "x": -14.7, "y": 43.3, "r": 0.1, "h": 0.4, "mat": "paint_white", "seen": "2025: white dot"},
+ {"kind": "vent_pipe", "x": 12.1, "y": 42.8, "r": 0.1, "h": 0.4, "mat": "paint_white", "seen": "2025: white dot"},
+ {"kind": "vent_pipe", "x": -17.3, "y": 39.6, "r": 0.1, "h": 0.4, "mat": "paint_white", "seen": "2025: white dot"},
+ {"kind": "vent_pipe", "x": 8.7, "y": 39.1, "r": 0.1, "h": 0.4, "mat": "paint_white", "seen": "2025: white dot"},
+ {"kind": "vent_pipe", "x": -6.4, "y": 40.0, "r": 0.12, "h": 0.4, "mat": "paint_grey", "seen": "2025: grey spot"}
+]}

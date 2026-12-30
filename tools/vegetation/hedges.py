@@ -34,6 +34,16 @@ def row(line, h, g, kind=HEDGE):
     return out
 
 
+def filled(p, h, g, kind=HEDGE):
+    """An outline full of clipped shrubs: hedges side by side along its longer side, .78 m apart."""
+    e = np.asarray(p.minimum_rotated_rectangle.exterior.coords); a, b = e[1] - e[0], e[2] - e[1]; a, b = (a, b) if np.hypot(*a) > np.hypot(*b) else (b, a); m = e[:4].mean(0); w = np.hypot(*b); n = max(1, int(round((w - .5) / .78))); out = []
+    for o in (np.arange(n) - (n - 1) / 2) * .78 / max(w, 1e-6):
+        c = shapely.LineString([m + b * o - a * .6, m + b * o + a * .6]).intersection(p.buffer(-.2))
+        for l in getattr(c, "geoms", [c]):
+            if l.length > .7: out += row([(x, y, .92) for x, y in l.segmentize(2.5).coords], h, g, kind)
+    return out
+
+
 def beds():
     """The entries of low_plants.json with their middle line (or None) and their outline."""
     out = []
@@ -55,11 +65,12 @@ def seen(soil, g):
     S, Q = [], []; shapely.prepare(soil)
     for e, l, p in beds():
         k, h, w = e["kind"], e.get("h") or .5, e.get("width") or 0; s, q = [], []; one = p.centroid
-        if "hedge" in k or "clipped" in k: s = row([(x, y, w) for x, y in l.segmentize(2.5).coords], h, g, LAUREL_HEDGE if "glossy" in k else HEDGE)
+        if "hedge" in k or "clipped" in k: s = filled(p, h, g) if l is None else row([(x, y, w) for x, y in l.segmentize(2.5).coords], h, g, LAUREL_HEDGE if "glossy" in k else HEDGE)
         elif "ball" in k: s = [(one.x, one.y, BOX, h, e["r"], g.random()), (one.x + .05, one.y - .04, BOX, h * .97, e["r"] * .94, g.random())]
         elif "columnar" in k: s = [(one.x, one.y, HOLLY, min(h, 2.54), e["r"], g.random())] if h < 3 else []  # taller ones are trees (edits.json)
+        elif "azalea" in k and e.get("ring"): s = [(x, y, AZALEA, h * g.uniform(.82, 1.08), g.uniform(.5, .66), g.random()) for x, y in spread(p, 1.15, g)]  # loose, with gaps between them
         elif "azalea" in k: s = [(one.x, one.y, AZALEA, h, e["r"], g.random())]
-        elif "evergreen shrub" in k: s = [(one.x, one.y, DWARF, h, e["r"], g.random())]
+        elif "evergreen shrub" in k and e.get("r"): s = [(one.x, one.y, DWARF, h, e["r"], g.random())]
         elif "lily turf" in k: q = [(x, y, 0, g.uniform(.72, 1.02)) for x, y in spread(p, .29, g)]
         elif "camellia" in k: s = [(one.x, one.y, LAUREL, h, e["r"], g.random())]
         elif "flower bed" in k: q = [(x, y, 2, int(g.integers(1, 7)) + 8 * c) if c < 9 else (x, y, 0, g.uniform(.9, 1.2)) for (x, y), c in ((v, int(g.choice([0, 4, 9]))) for v in spread(p, .275, g))]

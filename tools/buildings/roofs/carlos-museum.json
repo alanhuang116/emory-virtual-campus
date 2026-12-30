@@ -1,0 +1,11 @@
+{"note": "Michael C. Carlos Museum. The tiled roof carries nothing but the stack in the script; the rest stands on the white roof of the link to Carlos Hall. Lidar 2018, photographs of 2025.", "things": [
+ {"kind": "mushroom", "x": 18.95, "y": 0.4, "w": 0.85, "h": 0.8, "seen": "lidar 0.7 to 0.8 m; dark shadow on the white roof in 2025"},
+ {"kind": "vent_pipe", "x": 22.1, "y": 2.1, "h": 0.35, "seen": "small grey thing in 2025, 0.1 m in the lidar"},
+ {"kind": "patch", "x": 22.0, "y": 1.9, "w": 0.5, "d": 1.2, "mat": "roof_membrane_grey", "tint": 150, "seen": "grey stroke in 2025"},
+ {"kind": "patch", "x": 24.1, "y": -2.8, "w": 1.4, "d": 0.5, "mat": "roof_membrane_grey", "tint": 170, "seen": "grey stroke behind the front edge in 2025"},
+ {"kind": "patch", "x": 20.3, "y": 9.15, "w": 0.55, "d": 1.0, "mat": "roof_membrane_grey", "tint": 200, "seen": "grey spot in 2025"},
+ {"kind": "drain", "x": 20.3, "y": 9.3, "seen": "the roof is lowest here in the lidar"},
+ {"kind": "drain", "x": 24.3, "y": 9.0, "seen": "typical"},
+ {"kind": "stain", "x": 26.5, "y": 5.5, "w": 0.9, "d": 0.8, "mat": "roof_membrane_grey", "seen": "dark round spot in the sunk strip in 2025"},
+ {"kind": "drain", "x": 26.5, "y": 5.5, "mat": "roof_membrane_grey", "seen": "dark round spot in the sunk strip in 2025"}
+]}

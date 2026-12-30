@@ -28,7 +28,7 @@ White painted stucco (`stucco_white`, #ECE9E2), flat, no base or string courses.
 - an outside stair in white steel rails climbs along the wall from the entrance (foot u -20.7) eastwards to a landing at about 285, second flight down west.
 [S 27, positions M +-0.4 m]
 
-**South-east and north-east sides**: same eave and wall; service doors, a loading dock at the east corner and parked vans in the road [M aerial], windows unknown: use the same small square windows every second bay [I].
+**South-east and north-east sides**: same eave and wall; service doors, a loading dock at the east corner and parked vans in the road [M aerial], windows unknown; what is built there stands in the section on roof and rear sides.
 
 ## South-west glass hall (the face everybody sees)
 
@@ -65,3 +65,14 @@ South-west plaza: red brick in herringbone, black bollards and lamp posts (white
 - Emory polygon = walls. The OSM outline is about 2 m larger on the SE side: it follows the roof edge, so "OSM = eaves" holds here.
 - 2025 aerial: roof displaced about 4 m to the **east** (not south-east) for its 12 m height; the tower top about 9 m.
 - The tower is not a separate building in the OSM data.
+
+## Roof and rear sides
+Work of December 2026: `centre_cox_hall.py` and `tools/buildings/roofs/cox-hall.json`. Frame of the script: origin (63.03, 174.95), x along the glass hall to the south-east (-53.65 degrees), y into the building, z = height - 280.
+
+**Sources.** Drone photograph `studentcenter/138.jpg` (about 2016, from the south-west). Its camera in `poses/student-center.json` is 1 to 1.5 m off here; solved again on this house to 2 px (picture 2400 px wide): x -39.01, y 105.72, height 68.98, heading 38.115, pitch -18.286, roll -1.563, field of view 36.33. Lidar 2018 for all heights. The oblique views of June 2024 and the aerial photograph of October 2025 for what has changed since: new white roofing, both dish aerials gone, the big duct dark brown instead of red.
+
+- **Roofs** [M]. Main deck 11.6 behind a low white kerb; north of y 52.8 it runs on to the stair tower (12.0) and there is no tiled slope. White head of stairs and lifts x 4.05..18.3, y 32.3..39.5, top 12.4. The tiles of the glass hall end 1.2 m before the main block in a flat strip of black sheet (4.55), above it five clerestory windows, one to a bay. Corner box in the south: roof 7.3, parapet 7.9. Kitchen wing at the east corner: roofs 7.9 and 8.6. All flat parts are `roof_membrane`, a white sheet some years old: (183, 184, 183) in 2025 once the haze is taken off, and in the oblique views of 2024 a little under the newest white roofs of the clinics, so not `roof_tpo`; the roofs of the kitchen wing a little darker (2024). Tiles a fifth lighter than the material (tint 255, after 2025).
+- **Plant** [M, 138 and lidar]. Thick round duct out of the roof at (10.75, 40.35), two bends, fan housing at (16.2, 35.75); white kitchen exhaust with a square goose neck at (10.3, 18.95), top 13.75; long beige unit at (30.3, 27.3) with a short duct; four beige hoods; three small exhausts in a row; ventilators, pipes, a flue. Remains of the feet of the aerials, grease below the exhaust, a pond.
+- **Kitchen wing in 2025**: three strips 0.5 m wide on its roofs, as white as the main deck, not there in 2018, no height; what they are is not known.
+- **South-east side** (only on the news aerial of 2013): plain white wall, no dark windows. [I] The squares of the lawn side go on, two of them glazed; a double door, two louvres, rain pipes.
+- **North-east side** (on no photograph). [M] A slab 4 m deep over the service yard along the whole back, z -0.14, with a thin line 1.1 m above its middle. [I] It covers the loading dock: platform, two roller doors, steps, doors onto the slab, the line is a guard rail.

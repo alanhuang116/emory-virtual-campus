@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import numpy as np
 from kit import *
 from centre_firstyear import *
-from centre_raoul import plinth, flag, DT, GLASS_DOOR, FL
+from centre_raoul import plinth, flag, DT, GLASS_DOOR, BG
 
 F = 9.48                                                                 # floor of the entrance (lidar 9.46 to 9.50)
 HZ, GZ = (20.63, 17.30, 14.05), 10.30                                    # sills of the fourth, third and second storey; ground floor
@@ -33,7 +33,7 @@ def bracket_lamp(p):
 def holmes():
     b = Building("holmes", "Hamilton Holmes Hall", osm=["way/51301581"], origin=(80, 390), angle=.85, floors=(6.1, 9.5, 12.85, 13.16, 16.2, 16.5, 19.55, 19.86, 23.2)); b.services = None; b.thrift = "far"
     s = run(b, ring(-19.0, -6.78, 20.49, 8.34), 26.06, None, ST, name="main block")
-    tiled(b, ring(-19.47, -8.20, 21.21, 9.76), 25.86, s, gables=[1, 3], name="roof", soffit=(DT, 140))
+    tiled(b, ring(-19.47, -8.20, 21.21, 9.76), 25.86, s, gables=[1, 3], name="roof", soffit=(DT, 140), trim=BG)
     hood(b, 7.8, 13.4, 6.8, 1.0, 29.40, 29.82, lambda y: 25.86 + .4575 * (9.76 - y), mat=ST)
     pipe = dict(funnel=(23.27, 22.72), box=True, fall=.24)
     # ---- south side: triples on top, singles below
@@ -73,12 +73,13 @@ def holmes():
     holmes_porch(b, s); holmes_corner(b); holmes_bay(b)
     b.note("Holmes, west side: the staircase, the corner glass and the doors of the service yard are read from an aerial photograph of 2012 and a drone picture (5 px per metre); bars of the corner glass guessed")
     b.note("Holmes, north side: windows west of x 4 from photograph 103; staircase glass, its door, the wall behind the lawn and the north face of the copper box guessed (hidden by trees and by Raoul Hall)")
-    late(b); return b
+    rods(b, (((-19.1, .78), (18.2, .78)), ((20.9, .78),) * 2), step=5.33); stubs(b, ((-16.5, -2.6), (-5.1, -1.3), (-1.2, -2.1), (13.6, -1.1)))      # stubs: where dark streaks begin on the tiles in the aerial photograph of 2025
+    late(b); boots(b); return b
 
 
-def copper_top(b, rg, z, mat=FL):
-    """Flat metal roof of a copper box with an edge of copper."""
-    b.extrude(rg, z, z + .10, COP, cap_mat=mat, tol=(0, 0, 0), bevel=0, bottom=False)
+def copper_top(b, rg, z, mat="roof_capsheet", tint=50):
+    """Flat roof of a copper box with an edge of copper. Mid grey (113 to 120 in the oblique views of 2024 and in photograph 138, with the lantern of Turman and the tower of Raoul as a scale)."""
+    b.extrude(rg, z, z + .10, COP, top=False, tol=(0, 0, 0), bevel=0); b.poly([(*q, z + .10) for q in rg], mat, tint=tint)
 
 
 def holmes_porch(b, s):
@@ -114,7 +115,7 @@ def holmes_corner(b):
     for h, z, k in ((5.21, 16.96, up), (1.97, 13.60, lo)): f.put(Bay(4.65, h, (1.04, 2.04, 2.78), open="R", **k), f.L - 2.325, z); g.put(Bay(4.30, h, (1.55, 2.30, 3.30), open="L", **k), 2.15, z)
     cols(f, lambda y: y - y0, 5.07, S1X, (20.65, 17.30, 14.03)); cols(g, lambda x: x1 - x, 14.7, S1X, (20.65, 17.30, 14.03))
     patches(f, 7, z0, z1, 12, ((1.6, 3.0, 13.9, 22.3), (4.1, 9.0, 13.5, 15.6), (4.1, 9.0, 16.9, 22.2)), **SHEET); patches(q[0], 8, z0, z1, 7, **SHEET); patches(g, 9, z0, z1, 10, ((0, 4.4, 13.5, 15.6), (0, 4.4, 16.9, 22.2), (6.3, 7.7, 13.9, 22.3)), **SHEET)
-    copper_top(b, [(x0, y0 - .04), (x1 + .04, y0 - .04), (x1 + .04, y1 + .04), (12.06, y1 + .04), (12.06, 8.34), (x0, 8.34)], z1); b.poly([(x, y, z0) for x, y in ((x0, y0), (x1, y0), (x1, y1), (12.1, y1), (12.1, 8.34), (x0, 8.34))][::-1], "metal_panel_dark")
+    copper_top(b, [(x0, y0 - .04), (x1 + .04, y0 - .04), (x1 + .04, y1 + .04), (12.06, y1 + .04), (12.06, 8.34), (x0, 8.34)], z1); b.sweep([(x0, y0 - .04), (x1 + .04, y0 - .04), (x1 + .04, y1 + .04), (12.06, y1 + .04)], Profile(-.20, 0).to(.015, 0).to(.015, .045).to(-.20, .045).to(-.20, 0), "metal_panel_light", z=z1 + .10, closed=False, lod=MID, bevel=0); b.poly([(x, y, z0) for x, y in ((x0, y0), (x1, y0), (x1, y1), (12.1, y1), (12.1, 8.34), (x0, 8.34))][::-1], "metal_panel_dark")
     w = run(b, [(20.53, y0), (20.53, 11.0), (21.52, 11.0), (21.52, 11.31), (12.1, 11.31), (12.1, 8.34)], z0, None, GR, closed=False, name="granite storey"); e, n = w[0], w[3]
     e.put(GRW, 7.24 - y0, 10.20); e.put(Bay(1.40, z0 - F - .04, (), (2.40,), doors={0: (2.40, 1, GLASS_DOOR)}, mat=BZ, cap=(.07, .06), use="lobby"), 10.24 - y0, F)
     for x in (18.9, 15.6): n.put(GRW, 21.52 - x, 10.20)

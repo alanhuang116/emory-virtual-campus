@@ -1,0 +1,15 @@
+{
+ "note": "Bridge over Lowergate Drive: plain white membrane, only the head of the lift shaft stands on it (drawn by the script). Marks as in the aerial of 2025, heights from the laser of 2018.",
+ "things": [
+  {"kind": "stain", "x": 14.6, "y": 14.7, "w": 2.2, "d": 0.8, "rot": 18.6, "mat": "roof_tpo", "dark": -49, "seen": "aerial of 2025: grey rim of a dried puddle at the south edge"},
+  {"kind": "stain", "x": 17.6, "y": 15.6, "w": 1.9, "d": 0.7, "rot": 18.6, "mat": "roof_tpo", "dark": -46, "seen": "aerial of 2025: the same"},
+  {"kind": "stain", "x": 23.2, "y": 17.4, "w": 2.0, "d": 0.7, "rot": 18.6, "mat": "roof_tpo", "dark": -49, "seen": "aerial of 2025: the same"},
+  {"kind": "stain", "x": 29.6, "y": 19.6, "w": 2.6, "d": 0.8, "rot": 18.6, "mat": "roof_tpo", "dark": -49, "seen": "aerial of 2025: the same"},
+  {"kind": "stain", "x": 23.6, "y": 20.0, "w": 1.6, "d": 0.6, "rot": 18.6, "mat": "roof_tpo", "dark": -41, "seen": "aerial of 2025: the same at the north edge"},
+  {"kind": "stain", "x": 28.6, "y": 21.6, "w": 2.8, "d": 0.7, "rot": 18.6, "mat": "roof_tpo", "dark": -44, "seen": "aerial of 2025: the same at the north edge"},
+  {"kind": "stain", "x": 7.4, "y": 13.0, "w": 6.5, "d": 0.9, "rot": -2, "mat": "roof_tpo", "dark": -41, "seen": "aerial of 2025: grey line across the block, south of the lift shaft"},
+  {"kind": "stain", "x": 7.0, "y": 17.6, "w": 2.8, "d": 2.2, "rot": 35, "mat": "roof_tpo", "dark": -35, "seen": "aerial of 2025: greyer part east of the lift shaft"},
+  {"kind": "stain", "x": 6.7, "y": 25.8, "w": 1.3, "d": 4.6, "mat": "roof_tpo", "dark": -35, "seen": "aerial of 2025: greyer strip along the east edge of the block"},
+  {"kind": "drain", "x": 45.6, "y": 25.5, "mat": "roof_tpo", "seen": "aerial of 2025: dark dot"}
+ ]
+}

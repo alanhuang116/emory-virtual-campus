@@ -225,7 +225,7 @@ class Plan {
     for (let t = 0; t < tri.length; t += 3) { const a = tri[t], b = tri[t + 1], c = tri[t + 2]; if (Math.abs((x[b] - x[a]) * (y[c] - y[a]) - (x[c] - x[a]) * (y[b] - y[a])) < 1) continue; for (let r = g(Math.min(y[a], y[b], y[c])); r <= g(Math.max(y[a], y[b], y[c])); r++) for (let i = g(Math.min(x[a], x[b], x[c])); i <= g(Math.max(x[a], x[b], x[c])); i++) cell[r * size + i].push(t); }
   }
   at(u: number, v: number): boolean {
-    const { x, y, tri } = this; for (const t of this.cell[Math.floor(v / 256) * this.size + Math.floor(u / 256)]) { const side = (i: number): number => { const a = tri[t + i], b = tri[t + ((i + 1) % 3)]; return (x[b] - x[a]) * (v - y[a]) - (y[b] - y[a]) * (u - x[a]); }, a = side(0), b = side(1), c = side(2); if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) return true; } return false;
+    const { x, y, tri, size } = this, g = (q: number): number => Math.min(Math.floor(q / 256), size - 1); /* a point a hair before the border may be rounded onto it */ for (const t of this.cell[g(v) * size + g(u)]) { const side = (i: number): number => { const a = tri[t + i], b = tri[t + ((i + 1) % 3)]; return (x[b] - x[a]) * (v - y[a]) - (y[b] - y[a]) * (u - x[a]); }, a = side(0), b = side(1), c = side(2); if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) return true; } return false;
   }
 }
 /** What lies beyond an edge: whether ground is drawn there, the ground the browser stands on, the floor of a building (NaN: none), whether the edge is the border of the core. All in the units of the tile. */

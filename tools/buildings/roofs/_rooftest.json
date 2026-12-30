@@ -1,0 +1,17 @@
+{"note": "test of the reader", "things": [
+ {"remove": {"x": 5, "y": 5, "w": 2.2, "d": 1.7}, "seen": "old box"},
+ {"kind": "rtu", "x": 5, "y": 5, "rot": 0, "tons": 10},
+ {"kind": "rtu", "x": 19.5, "y": 5, "rot": 90, "tons": 20},
+ {"kind": "chiller", "x": 10, "y": 6.5, "rot": 10},
+ {"kind": "mushroom", "x": 2, "y": 9, "repeat": [4, 1.5, 0]},
+ {"kind": "vent_pipe", "x": 10, "y": 24, "rot": 0},
+ {"kind": "vent_pipe", "x": 12, "y": 22},
+ {"kind": "skylight", "x": 6, "y": 22, "w": 1.2, "d": 1.2},
+ {"kind": "pipes", "path": [[1, 1], [8, 1], [8, 3]], "n": 2},
+ {"kind": "duct", "path": [[12, 1.5], [18, 1.5, 0.7], [18, 1.5, 2]], "w": 0.6, "h": 0.5},
+ {"kind": "roof_door", "x": 14, "y": 9.8, "rot": 0},
+ {"kind": "ladder", "x": 16, "y": 9.9, "rot": 0, "h": 3},
+ {"kind": "walkway", "path": [[2, 3], [2, 7], [9, 7]]},
+ {"kind": "stain", "x": 16, "y": 4, "w": 3, "d": 2},
+ {"kind": "condenser", "x": 10, "y": 18, "up": 0.0}
+]}

@@ -1,0 +1,5 @@
+{"note": "Evans Hall. The white penthouse in the angle and the three dormers of the ducts on the north are in the script (centre_few.py), places and heights from the lidar of 2018. Pipes: white dots in the oblique photograph dorms/106 (December 2012), laid on the slopes with its solved camera to about .2 m.", "things": [
+ {"kind": "vent_pipe", "x": -9.85, "y": 1.85, "r": 0.075, "h": 0.5, "mat": "aluminium", "lod": "near", "seen": "dorms/106: white dot with a short shadow on the western slope"},
+ {"kind": "vent_pipe", "x": -14.35, "y": -14.5, "r": 0.075, "h": 0.5, "mat": "aluminium", "lod": "near", "seen": "dorms/106: white dot on the north-western slope"},
+ {"kind": "vent_pipe", "x": -19.65, "y": -25.35, "r": 0.075, "h": 0.5, "mat": "aluminium", "lod": "near", "seen": "dorms/106: white dot on the north-western slope"}
+]}

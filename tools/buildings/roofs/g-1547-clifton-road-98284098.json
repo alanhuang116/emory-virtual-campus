@@ -1,0 +1,15 @@
+{"note": "1547 Clifton Road. The long unit and everything taller than half a metre from the lidar of 2018, the small things from the aerial photograph of October 2025. Body, parapet and stair head are drawn in gen/special.py.", "things": [
+ {"kind": "ahu", "x": 6.35, "y": 20.95, "rot": 90, "w": 9.5, "d": 3.3, "h": 2.02, "mat": "metal_panel_light", "pipes": 2, "seen": "long box 3.4 x 9.6 m, lidar tops at 44.4 to 44.6, pale greenish metal with seams, dark slits across its rear end"},
+ {"kind": "roof_door", "x": 8.7, "y": 8.62, "rot": 180, "w": 0.95, "h": 2.05, "seen": "the way onto the roof; which side it is on is a guess"},
+ {"kind": "vent_pipe", "x": 4.5, "y": 28.2, "r": 0.08, "h": 0.8, "seen": "its long shadow in 2025"},
+ {"kind": "mushroom", "x": 8.6, "y": 29.3, "w": 0.55, "h": 0.5, "seen": "grey dot in 2025 and 2023"},
+ {"kind": "vent_pipe", "x": 10.9, "y": 23.3, "r": 0.07, "h": 0.5, "seen": "dark dot with a shadow"},
+ {"kind": "mushroom", "x": 12.8, "y": 23.9, "w": 0.5, "h": 0.5, "seen": "grey dot with a shadow"},
+ {"kind": "vent_pipe", "x": 11.0, "y": 11.6, "r": 0.07, "h": 0.45, "seen": "dot in 2025"},
+ {"kind": "vent_pipe", "x": 12.4, "y": 11.7, "r": 0.07, "h": 0.45, "seen": "dot in 2025"},
+ {"kind": "electrical", "x": 12.3, "y": 10.4, "w": 0.6, "d": 0.3, "h": 0.7, "legs": 0.2, "rot": 90, "seen": "dark spot beside the stair head in 2025"},
+ {"kind": "vent_pipe", "x": 13.2, "y": 8.9, "r": 0.06, "h": 0.4, "seen": "spot in 2025"},
+ {"kind": "drain", "x": 14.8, "y": 8.2, "r": 0.16, "seen": "beside a notch of the edge"},
+ {"kind": "drain", "x": 14.8, "y": 23.4, "r": 0.16, "seen": "beside a notch of the edge"},
+ {"kind": "stain", "x": 15.0, "y": 20.5, "w": 3.5, "d": 5.0, "dark": -55, "seen": "grey marks in 2025, a brown field in 2023"}
+]}

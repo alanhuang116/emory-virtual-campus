@@ -1,0 +1,48 @@
+{"note": "Emory Student Center (2019). The laser of 2018 saw a finished shell with most machines but no solar heaters; places and heights from it, checked and completed with the oblique aerials of June 2024 (a, b), the vertical one of October 2025 and photograph 138 (north-east from 70 m). Frame of the script: x to the south, y to the east. The solar water heaters, the kerb of the expansion joint and the boxes of the house itself are in the landmark script.", "large": true, "things": [
+ {"kind": "ahu", "x": 7.34, "y": 8.85, "rot": 345.5, "w": 10.0, "d": 3.5, "h": 2.8, "hood": false, "walk": false, "tint": 230, "seen": "laser tops 2.8 m over 10 x 3.5 m, white in photograph 138 and in both obliques: in the machine room over the north-west corner"},
+ {"kind": "louver_house", "x": 8.05, "y": 6.15, "rot": 345.5, "w": 3.2, "d": 1.1, "h": 2.7, "ok": "hood on the side of the machine", "seen": "intake hoods along its west side, tops 2.7 m; white in photograph 138"},
+ {"kind": "ahu", "x": 11.25, "y": 3.4, "rot": 270, "w": 3.8, "d": 2.2, "h": 3.15, "hood": false, "walk": false, "sections": 2, "tint": 215, "seen": "tops 3.1 m, x 10.0 to 12.4, y 1.9 to 5.6"},
+ {"kind": "ahu", "x": 46.7, "y": 17.25, "rot": 270, "w": 9.1, "d": 3.9, "h": 3.0, "hood": false, "walk": false, "tint": 230, "seen": "notch behind the lantern, west machine: tops 3.05 m; photograph 138, obliques a and b"},
+ {"kind": "ahu", "x": 46.7, "y": 28.75, "rot": 270, "w": 9.1, "d": 3.7, "h": 2.95, "flip": true, "walk": false, "tint": 230, "seen": "notch behind the lantern, east machine: tops 3.0 m, its lower hood at the west end"},
+ {"kind": "louver_house", "x": 44.3, "y": 27.9, "rot": 270, "w": 2.2, "d": 0.9, "h": 2.95, "seen": "part that stands out to the north, tops 3.0 m"},
+ {"kind": "ahu", "x": 75.7, "y": 40.4, "rot": 13.9, "w": 8.5, "d": 5.4, "h": 3.3, "hood": false, "walk": false, "tint": 235, "seen": "south block, east machine: tops 3.35 m over 8.5 x 5.5 m, white"},
+ {"kind": "ahu", "x": 80.45, "y": 42.7, "rot": 103.9, "w": 3.2, "d": 1.8, "h": 3.3, "hood": false, "walk": false, "sections": 1, "tint": 235, "seen": "its narrower continuation to the south"},
+ {"kind": "louver_house", "x": 81.2, "y": 39.95, "rot": 13.9, "w": 1.7, "d": 1.8, "h": 2.55, "mat": "metal_panel_light", "seen": "lower silver box in the corner, tops 2.6 m"},
+ {"kind": "ahu", "x": 76.14, "y": 30.8, "rot": 283.9, "w": 10.6, "d": 3.8, "h": 2.75, "hood": false, "walk": false, "tint": 230, "seen": "south block, west machine: tops 2.8 m, open to the north"},
+ {"kind": "louver_house", "x": 73.85, "y": 30.35, "rot": 283.9, "w": 1.6, "d": 0.9, "h": 2.6, "seen": "white cabinet on its north side"},
+
+ {"kind": "duct", "path": [[26.2, 12.9, 0], [26.2, 12.9, 1.65], [33.3, 12.9, 1.65], [35.3, 13.6, 1.65], [43.3, 13.6, 1.65], [44.0, 13.6, 2.4], [44.9, 13.6, 2.4]], "w": 1.6, "h": 0.8, "tint": 180, "seen": "laser tops 2.0 m, silver in photograph 138 and in the obliques: from the roof to the west machine"},
+ {"kind": "duct", "path": [[27.9, 28.15, 0], [27.9, 28.15, 1.45], [41.2, 28.15, 1.45], [41.2, 26.3, 1.6]], "w": 1.25, "h": 0.8, "tint": 180, "seen": "inner one of a pair to the east machine, tops 1.85 m"},
+ {"kind": "duct", "path": [[28.1, 29.75, 0], [28.1, 29.75, 1.52], [43.2, 29.75, 1.52]], "w": 1.3, "round": true, "tint": 185, "seen": "outer, round one of the pair, tops 2.15 m"},
+ {"kind": "duct", "path": [[41.2, 27.2, 2.45], [41.2, 22.75, 2.45], [44.8, 22.75, 2.45]], "w": 1.9, "h": 1.1, "every": 0, "tint": 190, "seen": "plenum round the west end of the east machine, tops 3.0 m"},
+ {"kind": "duct", "path": [[45.4, 22.65, 2.85], [47.9, 22.65, 2.85]], "w": 1.1, "h": 1.0, "every": 0, "tint": 190, "seen": "piece across the gap between the two machines, tops 3.4 m"},
+
+ {"kind": "louver_house", "x": 18.95, "y": 43.5, "w": 1.6, "d": 1.4, "h": 1.2, "seen": "white box with a shadow in 2024 and 2025"},
+ {"kind": "skylight", "x": 27.8, "y": 35.3, "rot": 90, "w": 1.05, "d": 2.0, "h": 0.4, "shape": "flat", "glass": "glass_dark", "seen": "dark flat pane on a kerb, west of the expansion joint (2024, 2025)"},
+ {"kind": "skylight", "x": 30.5, "y": 35.3, "rot": 90, "w": 1.05, "d": 2.0, "h": 0.4, "shape": "flat", "glass": "glass_dark", "seen": "the same on the other side of the joint"},
+ {"kind": "gooseneck", "x": 28.6, "y": 41.5, "rot": 180, "w": 0.45, "d": 0.75, "h": 0.95, "seen": "tops 1.0 m"},
+ {"kind": "vent_pipe", "lod": "near", "x": 30.6, "y": 42.4, "h": 0.6, "seen": "photograph 138"},
+ {"kind": "vent_pipe", "lod": "near", "x": 32.4, "y": 39.6, "h": 0.5, "seen": "photograph 138"},
+
+ {"kind": "duct", "level": 17.8, "path": [[70.05, 40.95, 0.85], [62.4, 39.9, 0.85], [62.4, 39.9, 0]], "w": 1.3, "h": 0.55, "tint": 200, "ok": "comes out of the screen", "seen": "north-east corner of the south roof: white duct from the machine room, tops 1.15 m (laser, 2025)"},
+ {"kind": "duct", "path": [[65.6, 40.2, 0.85], [65.5, 38.5, 0.9], [65.9, 36.0, 0.9], [66.4, 33.8, 0.9], [66.4, 33.8, 0]], "w": 0.9, "h": 0.5, "tint": 200, "seen": "branch to the west, tops 1.2 m, an elbow down at its end"},
+ {"kind": "duct", "path": [[66.4, 40.6, 1.0], [66.6, 40.3, 1.6], [66.95, 39.9, 1.6], [67.0, 38.0, 1.6], [67.0, 38.0, 0]], "w": 0.9, "h": 0.55, "tint": 200, "seen": "higher piece beside it, tops 1.9 m"},
+ {"kind": "flue", "x": 67.95, "y": 33.7, "r": 0.18, "h": 1.9, "seen": "tops 1.9 m, thin"},
+ {"kind": "whip", "lod": "near", "x": 65.2, "y": 26.4, "h": 2.2, "seen": "thin white mast in photograph 138"},
+ {"kind": "stain", "x": 66.4, "y": 28.4, "w": 3.2, "d": 2.4, "seen": "brownish area round the fans in 2025"},
+
+ {"kind": "pipes", "level": 17.77, "path": [[49.98, 33.05, 0.95], [50.6, 33.1, 0.95], [50.6, 33.1, 0.4], [55.6, 33.6, 0.4], [61.3, 34.35, 0.4], [63.4, 34.9, 0.4], [70.9, 35.2, 0.4], [74.2, 35.4, 0.4]], "n": 3, "r": 0.1, "seen": "white insulated pipes out of the closed field of the lantern, over the bridge and on to the machine room (photograph 138, obliques)"},
+ {"kind": "electrical", "x": 51.6, "y": 32.0, "rot": 5, "w": 1.2, "d": 0.7, "h": 0.6, "seen": "grey box on the roof of the bridge in photograph 138"},
+
+ {"kind": "roof_door", "x": 18.92, "y": 9.25, "rot": 345.5, "z": 17.9, "seen": "door with a lamp in the west wall of the closed house, photograph 138"},
+ {"kind": "ladder", "x": 13.42, "y": 9.92, "rot": 345.5, "h": 3.05, "seen": "rungs on the white casing in the opening of the machine room, photograph 138"},
+ {"kind": "pipes", "path": [[12.4, 9.0, 0.6], [13.1, 9.05, 0.6], [13.05, 9.75, 0.6]], "n": 3, "r": 0.09, "seen": "white pipes and valves between machine and casing, photograph 138"},
+ {"kind": "stain", "x": 39.8, "y": 9.6, "w": 6.5, "d": 2.6, "seen": "darker pond in 2024 and 2025"},
+ {"kind": "patch", "x": 33.0, "y": 9.0, "w": 8.0, "d": 1.9, "tint": 215, "seen": "lighter strip in 2025"},
+ {"kind": "drain", "x": 40.2, "y": 9.6}, {"kind": "drain", "x": 18.6, "y": 5.0}, {"kind": "drain", "x": 34.2, "y": 20.4}, {"kind": "drain", "x": 34.8, "y": 38.0}, {"kind": "drain", "x": 17.5, "y": 46.2}, {"kind": "drain", "x": 11.2, "y": 32.5},
+ {"kind": "drain", "x": 74.0, "y": 14.6}, {"kind": "drain", "x": 86.8, "y": 20.8}, {"kind": "drain", "x": 63.6, "y": 24.0}, {"kind": "drain", "x": 63.2, "y": 37.4},
+ {"kind": "vent_pipe", "lod": "near", "x": 25.3, "y": 32.4, "seen": "typical"}, {"kind": "vent_pipe", "lod": "near", "x": 36.9, "y": 36.4, "seen": "typical"}, {"kind": "vent_pipe", "lod": "near", "x": 14.6, "y": 40.3, "seen": "typical"}, {"kind": "vent_pipe", "lod": "near", "x": 33.6, "y": 24.2, "seen": "typical"}, {"kind": "vent_pipe", "lod": "near", "x": 72.8, "y": 18.2, "seen": "typical"}, {"kind": "vent_pipe", "lod": "near", "x": 79.4, "y": 17.4, "seen": "typical"},
+ {"kind": "walkway", "lod": "near", "path": [[19.9, 7.6], [24.6, 8.6], [24.6, 17.0], [35.0, 17.0]], "mat": "roof_membrane_grey", "tint": 135, "seen": "typical: from the door to the machines; pale pads, for the aerials show no dark ones"},
+ {"kind": "vent_pipe", "lod": "near", "x": 76.25, "y": 22.95, "seen": "three small vents on the closed box beside the screen, photograph 138"}, {"kind": "vent_pipe", "lod": "near", "x": 76.8, "y": 23.35, "seen": "photograph 138"}, {"kind": "vent_pipe", "lod": "near", "x": 79.05, "y": 23.9, "seen": "photograph 138"},
+ {"kind": "drain", "x": 81.5, "y": 31.8, "seen": "dark dot before the screen, photograph 138"}, {"kind": "vent_pipe", "lod": "near", "x": 80.6, "y": 34.6, "seen": "small thing in the corner of the screen, photograph 138"}
+]}

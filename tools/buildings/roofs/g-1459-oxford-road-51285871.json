@@ -1,0 +1,17 @@
+{"note": "Row of shops in Emory Village, an ordinary house of generate.py. White membrane with seams along the front; two equal machines from the lidar of 2018 and the photograph of October 2025.", "things": [
+ {"remove": {"x": 17.7, "y": 8.85}, "seen": "plain box"},
+ {"kind": "rtu", "x": 17.7, "y": 8.85, "rot": 0, "w": 1.9, "d": 1.2, "h": 1.0, "seen": "tops 1.0 to 1.1 m, dark shadow 1.1 m long"},
+ {"kind": "rtu", "x": 17.55, "y": 5.7, "rot": 0, "w": 1.9, "d": 1.2, "h": 1.0, "seen": "tops 1.0 m, dark shadow; the twin of the one behind it"},
+ {"kind": "electrical", "x": 16.4, "y": 9.4, "rot": 270, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "electrical", "x": 16.3, "y": 6.2, "rot": 270, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "gas_pipe", "path": [[19.1, 13.7], [19.1, 5.6]], "seen": "typical: feeds the two units"},
+ {"kind": "vent_pipe", "x": 3.6, "y": 6.5, "h": 0.6, "seen": "tops .65 m"},
+ {"kind": "mushroom", "x": 24.0, "y": 12.2, "w": 0.45, "h": 0.35, "seen": "faint grey dot"},
+ {"kind": "vent_pipe", "x": 12.4, "y": 9.7, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 22.6, "y": 4.0, "h": 0.45, "seen": "typical"},
+ {"kind": "stain", "x": 12.6, "y": 12.1, "w": 3.0, "d": 1.0, "dark": 0.2, "seen": "darker at the back"},
+ {"kind": "hatch", "x": 14.2, "y": 3.0, "seen": "typical: the way up"},
+ {"kind": "drain", "x": 5.0, "y": 13.3, "seen": "typical"},
+ {"kind": "drain", "x": 13.6, "y": 13.3, "seen": "typical"},
+ {"kind": "drain", "x": 24.8, "y": 13.3, "seen": "typical"}
+]}

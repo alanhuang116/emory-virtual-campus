@@ -9,11 +9,11 @@ from shapely.geometry import LineString, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import polygonize, unary_union
 from kit import *
-from kit.mesh import earcut2
+from kit.mesh import earcut2, unit
 from quad_bowden import walk
 from quad_carlos_hall import face, lip
 
-TI, CV, TW = "roof_tile_wine", "metal_khaki", .210                                          # wine-red barrel tiles, their spacing (the same on four photographs); dark sheet of the hollow cornice
+TI, TT, CV, TW = "roof_tile", 215, "metal_khaki", .210                                     # barrel tiles and their shade (weathered salmon from above in 2024 and 2025), their spacing (the same on four photographs); dark sheet of the hollow cornice
 MA, MV, MW, GR, ST, PW, PG, BZ, BK, CO = "marble_ashlar_calm", "marble_veined", "marble_white", "marble_grey", "stucco_grey", "paint_white", "paint_grey", "bronze_dark", "paint_black", "step_concrete"
 X0, X1, Y0, Y1, AX, PH, YQ, YD = .285, 55.285, .17, 15.10, 27.785, 6.647, -1.69, 16.31     # wall faces, axis, half width of the pavilions and their planes on both sides
 EAVE, OV, SOF, HOLLOW = 13.155, 1.145, 13.022, .495                                        # covering at the eave line, overhang, underside of the eaves, reach of the hollow cornice
@@ -177,7 +177,6 @@ def main_block(b):
     for i, near in ((1, False), (3, True), (7, False), (9, True)):                                                                                          # the courses go round to the narrow sides of the pavilions (dowman_full, comm2, snow4)
         with w[i].on(0) as p:
             slabs(p, cheek(w[i].L, near), rng); face(p, box(0, -1.2, w[i].L, ZJ[-1]), -.004, "road_concrete")
-            for z in ZJ[1:]: p.quad((0, -.012, z - .022), (w[i].L, -.012, z - .022), (w[i].L, -.012, z + .022), (0, -.012, z + .022), MV, tint=88, lod=(1,))
     b.note("Administration Building, north-west end: only its top storey is seen on a photograph; the storeys below repeat the south-east end of 1956.")
     b.foot_ok(4, "the basement windows stand just above the ground, photographs tour_8157 and Emory_University_Administration_Building.jpg", x=AX, y=7.6, r=40)
     b.foot_ok(14, "piers of both porches stand in front of the glazed screens, photographs tour_8164 and dowman_full", x=AX, y=YQ, r=4); b.foot_ok(14, "piers of both porches stand in front of the glazed screens, photographs tour_8164 and dowman_full", x=AX, y=YD, r=4)
@@ -186,7 +185,7 @@ def main_block(b):
 
 def pavilion(b, f, rng):
     """One of the two middle parts: rusticated storey with three arches, name, blind balustrades, framed windows. The same on both sides."""
-    m = f.L / 2; bal = Part(); bal.revolve(BAL, MW, n=(9, 0, 0), arc=(180, 360), lod=FINE); bal.quad((-.062, -.062, 0), (.062, -.062, 0), (.062, -.062, .64), (-.062, -.062, .64), MW, lod=(1,)); lamp = [lantern(0), lantern(1)]
+    m = f.L / 2; bal = Part(); bal.revolve(BAL, MW, n=(7, 0, 0), arc=(180, 360), lod=FINE); bal.quad((-.062, -.062, 0), (.062, -.062, 0), (.062, -.062, .64), (-.062, -.062, .64), MW, lod=(1,)); lamp = [lantern(0), lantern(1)]
     for s in (-3.30, 0, 3.30):
         f.put(WP, m + s, 6.637); f.put(W, m + s, 10.25); f.put(Panel(1.17, .634, "road_concrete", .19, reveal="road_concrete", lod2=False), m + s, 5.984)
     with f.on(m) as p:
@@ -200,7 +199,8 @@ def pavilion(b, f, rng):
             for k in range(-2, 3): p.put(bal, s + .234 * k, .092, 5.984)
             p.box(s - .787, s + .787, -.032, 0, 9.094, 9.45, MV, skip="BT", lod=MID)
             if s: p.sweep([(s - .936, 0), (s - .936, -.002), (s + .936, -.002), (s + .936, 0)], CORN, MW, z=9.45, lod=MID); continue
-            with p.at(0, -.012, 9.45) as q: q.pediment(2.06, .555, MW, profile=CORN.scaled(.95, .62), tympanum=MV)
+            for l, y in ((MID, -.012), (FAR, -.05)):  # farther out in the last stage, whose grid of 3 cm would lay it into the wall
+                with p.at(0, y, 9.45) as q: q.pediment(2.06, .555, MW, profile=CORN.scaled(.95, .62), tympanum=MV, lod=l)
             for e in (-1, 1): p.box(e * .787, e * .961, -.032, 0, 6.736, 9.46, MV, skip="B", lod=MID); p.put(CONSOLE, e * .876, -.03, 9.45)
     # from 60 m the bed joints are thin grey lines
         for z in ZJ[1:]:
@@ -346,23 +346,24 @@ def ventilator(r, foot):
     """Louvred ventilator in the roof: half-round hood on a straight foot, seven blades in a broad frame; its barrel runs level back into the slope. Origin: middle of the foot, y into the roof."""
     q = Part(); ME = "metal_taupe"; line = lambda k, n, up=0: np.r_[[(-r * k, up)], np.c_[-np.cos(np.linspace(0, np.pi, n + 1)) * r * k, foot + np.sin(np.linspace(0, np.pi, n + 1)) * r * k], [(r * k, up)]]
     at = lambda o, y: np.c_[o[:, 0], np.broadcast_to(y, len(o)), o[:, 1]]; back = lambda o, d=.06: np.maximum(o[:, 1], 0) / SLOPE + d; i = 1 - .17 / r
-    for n, lod in ((14, FINE), (6, (1,))): o = line(1, n, -.05); q.grid(np.stack([at(o, 0), at(o, back(o))], 1), ME, tint=112, lod=lod)
-    o, e = line(1, 14, -.02), line(i, 14, .10); q.grid(np.stack([at(e, 0), at(o, 0)], 1), ME, lod=FINE); q.grid(np.stack([at(e, .11), at(e, 0)], 1), ME, tint=104, lod=FINE); q.poly(at(e, .11)[::-1], "sign_dark", lod=FINE); q.box(-r - .02, r + .02, -.05, .02, -.07, .10, ME, skip="BD", lod=FINE)
+    for n, lod in ((12, FINE), (6, (1,))): o = line(1, n, -.05); q.grid(np.stack([at(o, 0), at(o, back(o))], 1), "metal_taupe_light", tint=170, lod=lod)
+    o, e = line(1, 12, -.02), line(i, 12, .10); q.grid(np.stack([at(e, 0), at(o, 0)], 1), ME, lod=FINE); q.grid(np.stack([at(e, .11), at(e, 0)], 1), ME, tint=104, lod=FINE); q.poly(at(e, .11)[::-1], "sign_dark", lod=FINE); q.box(-r - .02, r + .02, -.05, .02, -.07, .10, ME, skip="BD", lod=FINE)
     for z in np.linspace(.13, foot + r * i - .13, 7): h = r * i * (1 if z < foot else np.sqrt(max(1 - ((z - foot) / (r * i)) ** 2, .02))); q.quad((-h, .012, z), (h, .012, z), (h, .095, z + .075), (-h, .095, z + .075), ME, tint=140, lod=FINE)
     for y in (.30, .62):                                                                                                                                    # seams of the hood
-        o, s = line(1.02, 14), line(1.0, 14); m = back(o, 0) > y + .05; m = m & (np.cumsum(m) > 0); o, s = o[m], s[m]; q.grid(np.stack([at(o, y), at(o, y + .045)], 1), ME, tint=98, lod=FINE); q.grid(np.stack([at(s, y - .002), at(o, y)], 1), ME, tint=120, lod=FINE)
+        o, s = line(1.02, 12), line(1.0, 12); m = back(o, 0) > y + .05; m = m & (np.cumsum(m) > 0); o, s = o[m], s[m]; q.grid(np.stack([at(o, y), at(o, y + .045)], 1), ME, tint=98, lod=FINE); q.grid(np.stack([at(s, y - .002), at(o, y)], 1), ME, tint=120, lod=FINE)
     o, e = line(1, 6, -.02), line(i, 6, .10); q.grid(np.stack([at(e, 0), at(o, 0)], 1), ME, lod=(1,)); q.poly(at(e, 0)[::-1], BZ, tint=104, lod=(1,)); return q
 
 
 def louvre_box(b, x0, x1, y0, y1, z0, z1):
     """Louvred housing on the slope toward the Quad: corner posts, nine blades on three sides, a sheet lid that rises toward the ridge."""
     ME, zr = "metal_taupe", lambda y: TOP + SLOPE * (y - Y0); w = x1 - x0; f = zr(y0) - .06
-    b.poly([(x0 - .04, y0 - .04, z0), (x1 + .04, y0 - .04, z0), (x1 + .04, y1, z1), (x0 - .04, y1, z1)], ME, tint=140, lod=MID); b.quad((x0 - .04, y0 - .04, z0 - .09), (x1 + .04, y0 - .04, z0 - .09), (x1 + .04, y0 - .04, z0), (x0 - .04, y0 - .04, z0), ME, lod=MID)
-    for x, s in ((x0, -1), (x1, 1)): R = [(x, y0, f), (x, y1, zr(y1) - .06), (x, y1, z1), (x, y0, z0)]; b.poly(R if s > 0 else R[::-1], "louver", tint=62, lod=MID); E = [(x + s * .04, y0 - .04, z0 - .09), (x + s * .04, y1, z1 - .09), (x + s * .04, y1, z1), (x + s * .04, y0 - .04, z0)]; b.quad(*(E if s > 0 else E[::-1]), ME, lod=MID)
-    b.quad((x0, y0, f), (x1, y0, f), (x1, y0, z0), (x0, y0, z0), BZ, tint=140, lod=(1,)); b.quad((x0, y0 + .10, f), (x1, y0 + .10, f), (x1, y0 + .10, z0), (x0, y0 + .10, z0), "sign_dark", lod=FINE)
+    b.poly([(x0 - .04, y0 - .04, z0), (x1 + .04, y0 - .04, z0), (x1 + .04, y1, z1), (x0 - .04, y1, z1)], ME, tint=5, lod=ALL); b.quad((x0 - .04, y0 - .04, z0 - .09), (x1 + .04, y0 - .04, z0 - .09), (x1 + .04, y0 - .04, z0), (x0 - .04, y0 - .04, z0), BZ, tint=128, lod=MID)
+    for x, s in ((x0, -1), (x1, 1)): R = [(x, y0, f), (x, y1, zr(y1) - .06), (x, y1, z1), (x, y0, z0)]; b.poly(R if s > 0 else R[::-1], "louver", tint=62, lod=ALL); E = [(x + s * .04, y0 - .04, z0 - .09), (x + s * .04, y1, z1 - .09), (x + s * .04, y1, z1), (x + s * .04, y0 - .04, z0)]; b.quad(*(E if s > 0 else E[::-1]), ME, lod=MID)
+    b.quad((x0, y0, f), (x1, y0, f), (x1, y0, z0), (x0, y0, z0), BZ, tint=140, lod=COARSE); b.quad((x0, y0 + .10, f), (x1, y0 + .10, f), (x1, y0 + .10, z0), (x0, y0 + .10, z0), "sign_dark", lod=FINE)
     for x in (x0 + .052, x1 - .052, (x0 + x1) / 2): b.box(x - .045, x + .045, y0 - .015, y0 + .08, f, z0 - .05, ME, skip="BTD", lod=FINE)
     for z in np.linspace(f + .19, z0 - .22, 9): b.quad((x0 + .08, y0 + .005, z), (x1 - .08, y0 + .005, z), (x1 - .08, y0 + .10, z + .11), (x0 + .08, y0 + .10, z + .11), ME, tint=118, lod=FINE)
-    b.quad((x0 - .06, y0 - .20, zr(y0 - .20) + .03), (x1 + .06, y0 - .20, zr(y0 - .20) + .03), (x1 + .06, y0 + .02, zr(y0) + .10), (x0 - .06, y0 + .02, zr(y0) + .10), "zinc_panel", lod=MID)                # pale flashing at its foot
+    b.quad((x0 - .22, y0 - .42, zr(y0 - .42) + .055), (x1 + .22, y0 - .42, zr(y0 - .42) + .055), (x1 + .22, y0 + .02, zr(y0) + .10), (x0 - .22, y0 + .02, zr(y0) + .10), "paint_white", tint=100, lod=MID)  # broad white flashing at its foot (oblique photograph of 2024)
+    b.quad((x0 - .22, y0 - .42, zr(y0 - .42) - .02), (x1 + .22, y0 - .42, zr(y0 - .42) - .02), (x1 + .22, y0 - .42, zr(y0 - .42) + .055), (x0 - .22, y0 - .42, zr(y0 - .42) + .055), "paint_white", tint=80, lod=FINE)
 
 
 def tile_strip(b, ring):
@@ -372,10 +373,11 @@ def tile_strip(b, ring):
         a, c = q[k], q[(k + 1) % 12]; L = np.linalg.norm(c - a); d = (c - a) / L; n = np.array([-d[1], d[0]]); m = round(L / TW); p = L / m; i0, i1 = k in inner, (k + 1) % 12 in inner
         U, H = np.array([((i + .5 + x) * p, h) for i in range(-3 if i0 else 0, m + (3 if i1 else 0)) for x, h in form]).T; H = H + .005
         lo = np.maximum.reduce([np.full(len(U), -.035), -U if i0 else -np.ones(len(U)), U - L if i1 else -np.ones(len(U))]); hi = np.minimum.reduce([np.full(len(U), run), U if not i0 else run + 0 * U, L - U if not i1 else run + 0 * U]); ok = hi > lo + .05; U, H, lo, hi = U[ok], H[ok], lo[ok], hi[ok]
-        P = np.stack([np.c_[a + d * U[:, None] + n * v[:, None], EAVE + s0 * v + H * g] for v, g in ((lo, 1.0), (hi, .92))], 1); uv = np.stack([np.c_[U * TILE_U / p, v] for v in (lo, hi)], 1); b.grid(P, TI, uv=uv, uv_done=True, lod=FINE)
+        P = np.stack([np.c_[a + d * U[:, None] + n * v[:, None], EAVE + s0 * v + H * g] for v, g in ((lo, 1.0), (hi, .92))], 1); uv = np.stack([np.c_[U * TILE_U / p, v] for v in (lo, hi)], 1); b.grid(P, TI, uv=uv, uv_done=True, tint=min(TT + 30, 250), lod=FINE)
         C = (np.arange(m) + .5) * p                                                                                                                          # fronts of the covers, and the low dark opening under each
-        for x, h, e, mat in ((np.array([-.30, .30, .17, -.17]), np.array([.005, .005, .093, .093]), .034, TI), (np.array([-.25, .25, .15, -.15]), np.array([.0, .0, .05, .05]), .037, "shadow_void")):
-            V = np.stack([np.c_[a + d * (C + s * p)[:, None] - n * e, np.full(m, EAVE - s0 * .035 + z)] for s, z in zip(x, h)], 1).reshape(-1, 3); b.emit(V, (quads[None] + np.arange(m)[:, None, None] * 4).reshape(-1, 3), np.broadcast_to([-n[0], -n[1], .35 if mat == TI else 0], V.shape), np.c_[np.tile(x * .24 + .12, m), V[:, 2]], mat, tint=118 if mat == TI else None, lod=FINE, uv_done=True)
+        x, h = np.array([-.30, .30, .17, -.17]), np.array([.005, .005, .093, .093]); V = np.stack([np.c_[a + d * (C + s * p)[:, None] - n * .034, np.full(m, EAVE - s0 * .035 + z)] for s, z in zip(x, h)], 1).reshape(-1, 3)
+        b.emit(V, (quads[None] + np.arange(m)[:, None, None] * 4).reshape(-1, 3), np.broadcast_to([-n[0], -n[1], .35], V.shape), np.c_[np.tile(x * .24 + .12, m), V[:, 2]], TI, tint=TT - 25, lod=FINE, uv_done=True)
+        V = np.stack([np.c_[a + d * (C + s * p)[:, None] - n * .037, np.full(m, EAVE - s0 * .035 + z)] for s, z in ((-.25, 0), (.25, 0), (0, .066))], 1).reshape(-1, 3); b.emit(V, np.arange(3 * m).reshape(-1, 3), np.broadcast_to([-n[0], -n[1], 0], V.shape), V[:, [0, 2]], "shadow_void", lod=FINE, uv_done=True)
 
 
 def hollow(b, ring):
@@ -392,8 +394,10 @@ def roof(b, w):
     """Tiled hip roof with a flat bell-cast at the eave. A second gutter, a metal board that stands on the slope .45 m outside the wall, cuts the covering in two; every side has its own board. The section
     is triangulated from tour_8157, dowman_full and the snow picture of the 1970s: they agree within 2 cm."""
     ring = np.array([f.a for f in w]); a = np.degrees(np.arctan(SLOPE)); step = lambda d: TOP + SLOPE * d; tile_strip(b, ring); hollow(b, ring)
-    r = b.roof(walls=w, overhang=OV, z=EAVE, stages=[stage(run=OV - DB, rise=ZB - EAVE), stage(run=DB - .03, rise=.13, mat="zinc_panel"), stage(run=.03, rise=TOP - ZB - .13), stage(pitch=a)], mat=TI, name="roof", tiles=False)
-    far = b.roof(walls=w, overhang=OV, z=EAVE, stages=[stage(run=OV - DB, rise=ZB - EAVE), stage(run=.01, rise=ZT - ZB, mat="metal_taupe_light"), stage(pitch=np.degrees(np.arctan((step(7.465) - ZT) / (7.465 + DB - .01))))], mat=TI, name="far roof", shadow=False, tiles=False, caps=False)
+    r = b.roof(walls=w, overhang=OV, z=EAVE, stages=[stage(run=OV - DB, rise=ZB - EAVE), stage(run=DB - .03, rise=.13, mat="zinc_panel"), stage(run=.03, rise=TOP - ZB - .13), stage(pitch=a)], mat=TI, name="roof", tint=TT, tiles=False, valley="paint_grey"); cap = r._cap; r._cap = lambda a, c: cap(a, c, piece=.50)
+    for p, q in r.lines()["valley"]:  # the kit draws the metal of the valleys near the camera only
+        if np.linalg.norm(q - p) > 1: d = unit(q - p); s = unit(np.cross(d, [0, 0, 1.0])) * .10; h = np.array([0, 0, .06]); b.quad(p + s + h, q + s + h, q - s + h, p - s + h, "paint_grey", lod=(1,))
+    far = b.roof(walls=w, overhang=OV, z=EAVE, stages=[stage(run=OV - DB, rise=ZB - EAVE), stage(run=.01, rise=ZT - ZB, mat="metal_taupe_light"), stage(pitch=np.degrees(np.arctan((step(7.465) - ZT) / (7.465 + DB - .01))))], mat=TI, name="far roof", tint=TT, shadow=False, tiles=False, caps=False)
     for q, lod in ((r, MID), (far, FAR)):
         q._scale = lambda e, q=q: (lambda L: max(1, round(L / TW)) * TILE_U / L)(np.linalg.norm(q.ring[(e + 1) % 12] - q.ring[e]))
         def finish(draw=q.finish, lod=lod):
@@ -411,7 +415,7 @@ def roof(b, w):
     for x in (-5.30, 5.30): b.put(v, AX + x, 12.08, step(Y1 - 12.08), 180, lod=MID)
     louvre_box(b, 38.075, 40.95, 3.99, 7.16, 16.99, 17.19); b.pipe([(40.1, 3.55, step(3.2)), (40.1, 3.55, step(3.2) + .34)], .055, PW, n=(8, 4, 0))
     for x, y, h in ((X0 + 7.465, 7.635, 7.465), (X1 - 7.465, 7.635, 7.465), (AX, YQ + PH, PH), (AX, YD - PH, PH)):                                            # knobs where the hips meet the ridge
-        with b.at(x, y, step(h)) as p: p.revolve(Profile(.16, -.05).to(.125, .05).to(.075, .11).to(0, .13), TI, n=(8, 4, 0), tint=118, lod=MID)
+        with b.at(x, y, step(h)) as p: p.revolve(Profile(.16, -.05).to(.125, .05).to(.075, .11).to(0, .13), TI, n=(8, 4, 0), tint=TT - 20, lod=MID)
     return r
 
 
@@ -424,7 +428,7 @@ def downpipes(b, w):
             u = f.u_of(x, 0); g = float(b.ground(*f.point(u, .3)))
             with f.on(u) as p:
                 p.sweep([(0, -.155, SOF - .12), (0, -.155, g - .2)], S, BZ, up=(1, 0, 0), lod=MID, caps=False, tol=(0, 0, 0), min_out=(0, 0, 9))
-                for z in (12.26, 10.33, 8.5, 6.86, 4.90, 3.05, 1.27): p.box(-.082, .082, -.228, -.03, z - .05, z + .05, BZ, skip="B", lod=FINE)
+                for z in (12.26, 10.33, 8.5, 6.86, 4.90, 3.05, 1.27): p.box(-.082, .082, -.228, -.03, z - .05, z + .05, BZ, skip="BT", lod=FINE)
 
 
 def build():

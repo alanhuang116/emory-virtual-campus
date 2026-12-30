@@ -1,0 +1,17 @@
+{"note": "Church School building of Glenn Memorial. Between the two slate wings a nearly white flat roof with one large machine, its ducts and a low white shed (in the script). Places from the lidar of 2018, kinds and colours from the aerial photographs of June 2024 and October 2025; places read off the photograph of 2025 were moved 0.45 m to the north, as the parapets and chimneys show. What the lidar has over the south wing is a tree.", "large": true, "things": [
+ {"roofing": {"x": 0, "y": 66, "mat": "roof_membrane", "tint": 9, "all": true}, "seen": "nearly white, 170/168/170; the flat part of the two links is just as light"},
+ {"roofing": {"x": -20.8, "y": 70.9, "mat": "roof_slate_mixed", "tint": 10, "all": true}, "seen": "slates as on the church; the east hip, where they do not mirror the sun, is brown grey"},
+
+ {"kind": "rtu", "x": -1.1, "y": 71.05, "rot": 0, "w": 5.2, "d": 2.7, "h": 2.38, "fans": [2, 1], "hood": false, "seen": "tops 2.4 m over 5.8 x 3.4 m, pale top with two dark fans side by side at its south end"},
+ {"kind": "duct", "path": [[-5.45, 75.0], [-5.45, 71.45], [-3.62, 71.45]], "w": 0.9, "h": 0.8, "z": 0.95, "mat": "insulation_white", "seen": "white, 0.9 m wide, tops 1.35 m: beside the shed and round the corner to the machine"},
+ {"kind": "duct", "path": [[-6.55, 71.45], [-5.9, 71.45]], "w": 0.95, "h": 0.8, "z": 0.95, "mat": "insulation_white", "seen": "white stub to the west, tops 1.4 m"},
+
+ {"kind": "stain", "x": 4.2, "y": 70.85, "w": 1.35, "d": 1.25, "mat": "roof_epdm", "dark": -70, "seen": "dark brown spot, flat in the lidar and without any shift between the two photographs: leaves and dirt round a drain"},
+ {"kind": "stain", "x": 7.45, "y": 69.8, "w": 1.1, "d": 1.05, "mat": "roof_epdm", "dark": -70, "seen": "dark brown spot, flat in the lidar and without any shift between the two photographs: leaves and dirt round a drain"},
+ {"kind": "stain", "x": -13.1, "y": 68.7, "w": 1.6, "d": 0.75, "mat": "roof_epdm", "dark": -70, "seen": "dark brown spot, flat in the lidar and without any shift between the two photographs: leaves and dirt round a drain"},
+ {"kind": "pipes", "path": [[1.75, 72.35], [13.3, 72.35]], "r": 0.04, "z": 0.16, "mat": "galvanized", "every": 2.9, "seen": "thin dark line with darker dots"},
+ {"kind": "vent_pipe", "x": 5.2, "y": 73.3, "seen": "small dot"},
+ {"kind": "vent_pipe", "x": 8.3, "y": 73.3, "seen": "small dot"},
+ {"kind": "vent_pipe", "x": -13.4, "y": 64.6, "seen": "small dot"},
+ {"kind": "parapet", "path": [[-15.44, 63.6], [15.36, 63.6], [15.36, 78.2], [-15.44, 78.2]], "h": 0.96, "level": 9.88, "coping": "stucco_ivory", "thick": 0.3, "seen": "white upturned edge all round"}
+]}

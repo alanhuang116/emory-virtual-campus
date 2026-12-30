@@ -1,0 +1,17 @@
+{"note": "Three floors of flats, an ordinary house of generate.py: plain white roof. The dark and white dots from the photograph of October 2025.", "things": [
+ {"kind": "mushroom", "x": 4.9, "y": 17.7, "w": 0.75, "h": 0.6, "seen": "brown dot .8 m wide"},
+ {"kind": "mushroom", "x": 6.7, "y": 11.6, "w": 0.6, "h": 0.55, "seen": "white dot with a shadow"},
+ {"kind": "mushroom", "x": 5.2, "y": 7.3, "w": 0.7, "h": 0.6, "seen": "white dot with a shadow"},
+ {"kind": "vent_pipe", "x": 2.4, "y": 9.7, "h": 0.45, "seen": "dot with a shadow"},
+ {"kind": "vent_pipe", "x": 10.9, "y": 14.1, "h": 0.5, "seen": "dark dot"},
+ {"kind": "vent_pipe", "x": 10.9, "y": 24.0, "h": 0.45, "seen": "faint dot"},
+ {"kind": "vent_pipe", "x": 10.1, "y": 28.0, "h": 0.45, "seen": "faint dot"},
+ {"kind": "vent_pipe", "x": 3.0, "y": 23.4, "h": 0.45, "seen": "typical"},
+ {"kind": "hatch", "x": 8.6, "y": 20.4, "seen": "typical: the way up"},
+ {"kind": "stain", "x": 5.4, "y": 26.6, "w": 2.2, "d": 1.4, "seen": "typical"},
+ {"kind": "patch", "x": 8.9, "y": 4.6, "w": 1.8, "d": 1.2, "tint": 100, "seen": "typical"},
+ {"kind": "drain", "x": 1.0, "y": 5.0, "seen": "typical"},
+ {"kind": "drain", "x": 1.0, "y": 23.0, "seen": "typical"},
+ {"kind": "drain", "x": 11.0, "y": 9.0, "seen": "typical"},
+ {"kind": "drain", "x": 11.0, "y": 26.6, "seen": "typical"}
+]}

@@ -3,7 +3,8 @@
 Frame: x runs east along the garden side, x = 0 lies in the arched passage, y goes north to the street, z = world height. Two wings round a sunken court on the east
 side, one along the lawn on the west side, joined over the passage; every wing has the same section, drawn here in "d", metres into the building from the edge of its
 lower roof. Plan and roofs from the 2018 lidar, facades of the garden side from eleven solved photographs (poses/goizueta.json): 2-6 cm in the court, 5-15 cm at the
-towers, up to 40 cm along the foundation wing. Street sides from three aerials only: positions good to 0.3 m, the glazing follows the garden side."""
+towers, up to 40 cm along the foundation wing. Street sides from three aerials only: positions good to 0.3 m, the glazing follows the garden side.
+Tops from the lidar and the photographs of 2024 and 2025: roofs(b) and tools/buildings/roofs/goizueta.json."""
 import copy, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np
@@ -32,7 +33,7 @@ def court(d, x0=15.34, s1=11.99):
 
 def found(d, t0=-1.5, x1=-14.67):
     """The same for the foundation wing: straight part, corner, short part up to the west tower."""
-    k = [0, 4.65, 5.85, 7.3, 18.5]; t, x = np.interp(d, k, [39.415, 39.10, 39.36, 39.67, 41.55]), np.interp(d, k, [-22.19, -22.10, -22.14, -22.46, -24.33]); y = -10.75 + d
+    k = [0, 4.65, 5.85, 7.3, 18.5, 20]; t, x = np.interp(d, k, [39.415, 39.10, 39.36, 39.67, 41.55, 41.80]), np.interp(d, k, [-22.19, -22.10, -22.14, -22.46, -24.33, -24.58]); y = -10.75 + d
     return [D(t0, d)] + ([D(39.415, 0)] if d == 0 else [D(t, d), np.array([x, y])]) + [np.array([x1, y])]
 
 
@@ -146,12 +147,17 @@ def grid(b, line, ds, z, cross, w=.13, h=.12):
         with b.at(P[0], P[1], z, rot=float(np.degrees(np.arctan2(v[1], v[0]))), lod=FINE) as p: p.box(0, float(np.hypot(*v)), -w / 2, w / 2, 0, h, FR, skip="TLR", bevel=0)
 
 
+def edge_board(b, line, z):
+    """The white board along the edge of a tiled eave for the middle and far stage: without it one looks into the eave from the air."""
+    for A, C in zip(line[:-1], line[1:]): b.quad((*A, z + .08), (*C, z + .08), (*C, z + .29), (*A, z + .29), FR, lod=FAR)
+
+
 def column(b, x, y, z0, z1, z2, r, neck, rot=0.0, base=.92, foot=.19, bmat="limestone_plain"):
     """Round white column on a square block, a thin pink disc on top and a thinner square post from there to the beams."""
     with b.at(x, y, z0, rot=rot) as p:
         p.box(-base / 2, base / 2, -base / 2, base / 2, -.06, foot, bmat, skip="D", lod=MID); H = z1 - z0; p.revolve(Profile(r, foot).to(r, H), WH, n=(18, 8, 4), caps=False)
-        p.revolve(Profile(r + .035, H - .002).to(r + .035, H + .05).to(0, H + .05), PK, n=(12, 0, 0), caps=False, lod=FINE); p.revolve(Profile(r, H).to(0, H), WH, n=(0, 8, 4), caps=False, lod=COARSE)
-        p.box(-neck / 2, neck / 2, -neck / 2, neck / 2, H, z2 - z0, WH, skip="TD", bevel=0); p.collide_box(-r * .9, r * .9, -r * .9, r * .9, 0, 2.6)
+        p.revolve(Profile(r + .035, H - .002).to(r + .035, H + .05).to(0, H + .05), PK, n=(12, 0, 0), caps=False, lod=FINE); p.revolve(Profile(r, H).to(0, H), WH, n=(0, 8, 0), caps=False, lod=COARSE)
+        p.box(-neck / 2, neck / 2, -neck / 2, neck / 2, H, z2 - z0, WH, skip="TD", bevel=0, lod=MID); p.collide_box(-r * .9, r * .9, -r * .9, r * .9, 0, 2.6)
 
 
 def lamp_double(p):
@@ -184,9 +190,20 @@ def joints(f, us, z0, z1, mat="stucco_taupe", w=.006, tint=128):
 STRIPS, RAILS = [], []
 
 
+def pickets(b, path, h, z, spacing):
+    """Thin round uprights of a railing, three sides each: at 14 mm nobody counts them."""
+    q = np.asarray(path, float); q = np.c_[q, np.full(len(q), z)] if q.shape[1] == 2 else q; V, N = [], []
+    for a, c in zip(q[:-1], q[1:]):
+        k = max(1, int(np.hypot(*(c - a)[:2]) / spacing)); P = a + (c - a) * ((np.arange(k) + .5) / k)[:, None]; w = np.arctan2(c[1] - a[1], c[0] - a[0]) + np.radians([90, 210, 330]); e = np.c_[np.cos(w), np.sin(w)] * .009
+        for i in range(3): A, C = e[i], e[(i + 1) % 3]; g = np.stack([np.c_[P[:, :2] + v, P[:, 2] + t] for v, t in ((A, .09), (C, .09), (C, h), (A, h))], 1); d = np.r_[(A + C) / np.hypot(*(A + C)), 0]; V.append(g); N.append(np.broadcast_to(d, g.shape))
+    V, N = np.concatenate(V).reshape(-1, 3), np.concatenate(N).reshape(-1, 3); b.emit(V, (np.array([[0, 1, 2], [0, 2, 3]])[None] + np.arange(len(V) // 4)[:, None, None] * 4).reshape(-1, 3), N, V[:, [0, 2]], RB, lod=FINE)
+
+
 def fence(b, path, **kw):
     """Railing; its rails are drawn once more, as bare lines, in the middle stage."""
-    b.handrail(path, **kw); q = np.asarray(path, float); RAILS.append((np.c_[q, np.full(len(q), kw.get("z", 0.0))] if q.shape[1] == 2 else q, kw.get("h", .9), kw.get("kind") == "pickets"))
+    if kw.get("kind") == "pickets": pickets(b, path, kw["h"], kw.get("z", 0.0), kw["spacing"]); b.handrail(path, **{**kw, "spacing": 1e3})
+    else: b.handrail(path, **kw)
+    q = np.asarray(path, float); RAILS.append((np.c_[q, np.full(len(q), kw.get("z", 0.0))] if q.shape[1] == 2 else q, kw.get("h", .9), kw.get("kind") == "pickets"))
 
 
 def middle_stage(b):
@@ -227,17 +244,22 @@ def offset_line(P, outs, ends):
 
 
 def zinc(b, P, outs, ends=(None, None), plates=(True, True)):
-    """The big metal eave: dark roll along its edge, a shadow gap below, then a boarded underside falling back to the wall. Returns its outer line."""
-    O = offset_line(P, outs, ends); I = offset_line(P, [o - .22 for o in outs], ends); b.sweep([tuple(q) for q in O], Profile(-.22, -.60).to(-.22, -.27).to(-.02, -.25).to(0, -.22).to(0, -.03).to(-.03, 0).to(-.30, .0), ZN, z=27.5, caps=False, tol=(0, .02, .05), min_out=(0, 0, 0))
+    """The big metal eave: dark smooth roll along its edge (with standing seams it looked like a row of teeth from the air), a shadow gap below, then a boarded underside falling back to the wall. Returns its outer line."""
+    O = offset_line(P, outs, ends); I = offset_line(P, [o - .22 for o in outs], ends); b.sweep([tuple(q) for q in O], Profile(-.22, -.60).to(-.22, -.27).to(-.02, -.25).to(0, -.22).to(0, -.03).to(-.03, 0).to(-.12, .0), BD, z=27.5, caps=False, tol=(0, .02, .05), min_out=(0, 0, 0))
     for k in range(len(P) - 1): facing_down(b, [(*I[k], 26.9), (*I[k + 1], 26.9), (*P[k + 1], SOF - .02), (*P[k], SOF - .02)], ZN, along=np.asarray(P[k + 1]) - P[k], tint=150)
     for k, on in ((0, plates[0]), (-1, plates[1])):
-        if on: q = [(*P[k], SOF - .02), (*I[k], 26.9), (*I[k], 27.23), (*O[k], 27.25), (*O[k], 27.5), (*P[k], 27.5)]; b.poly(q[::-1] if k else q, ZN, tint=150)      # the cut ends look away from the eave
+        if on: q = [(*P[k], SOF - .02), (*I[k], 26.9), (*I[k], 27.23), (*O[k], 27.25), (*O[k], 27.5), (*P[k], 27.5)]; b.poly(q[::-1] if k else q, BD, tint=150)      # the cut ends look away from the eave
     return O
 
 
-def coping(b, path, lift=TOP, inner=True):
-    """Thin dark metal coping of a tower and the white inner face of its parapet."""
-    b.sweep([tuple(q) for q in path], Profile(0, 0).to(.025, 0).to(.025, .05).to(-.36, .06).to(-.36, 0), "metal_panel_dark", z=lift, tol=(0, .02, .2), min_out=(0, 0, 0)); b.sweep([tuple(q) for q in path], Profile(-.34, 0).to(-.34, ROOF - lift), WH, z=lift, caps=False, min_out=(0, 0, 0), tol=(0, 0, 0))
+def flashing(b, path, tint):
+    """Flat metal strip on top of the big eave, where the membrane ends."""
+    b.sweep([tuple(q) for q in path], Profile(-.10, 0).to(-.18, .025).to(-.82, .0).to(-.84, -.07), "metal_panel_light", z=27.5, tint=tint, caps=False, tol=(0, .03, .1), min_out=(0, 0, 0))
+
+
+def coping(b, path, lift=TOP):
+    """Parapet of a tower: dark metal drip at the outer edge, white top 0.55 m wide, white inner face."""
+    r = [tuple(q) for q in path]; b.sweep(r, Profile(0, 0).to(.025, 0).to(.025, .05).to(-.05, .055), "metal_panel_dark", z=lift, tol=(0, .02, .2), min_out=(0, 0, 0)); b.sweep(r, Profile(-.05, .055).to(-.55, .03).to(-.55, ROOF - lift - .02), FR, z=lift, tint=190, min_out=(0, 0, 0), tol=(0, 0, 0))
 
 
 # ------------------------------------------------------------------------------------------------ the court of the school
@@ -263,7 +285,7 @@ def school_court(b):
         with f.on() as p: [p.quad(*rect((u - .012, u + .012, 23.3, 26.1), -.006), SV, lod=FINE) for u in us]
     # lower roof on its columns, and the roof above it
     k = court(3.85, 15.0, 12.34); r1 = b.roof(court(0, 15.0, 12.34) + k[::-1], z=22.325, pitch=11.94, gables=range(5, 12), tiles=dict(seg=2), name="court lower roof"); k = court(14.4); r2 = b.roof(court(3.05) + k[::-1], z=26.36, pitch=19.55, gables=range(5, 12), tiles=dict(seg=2), name="court upper roof")
-    for d, z, x0, s1 in ((0, 22.05, 15.0, 12.34), (3.05, 26.10, 15.34, 11.99)): b.sweep([tuple(q) for q in court(d, x0, s1)], Profile(-.09, 0).to(0, 0).to(0, .20).to(-.05, .235).to(-.12, .235), FR, z=z, tol=(0, .02, .1), min_out=(0, 0, .2))
+    for d, z, x0, s1 in ((0, 22.05, 15.0, 12.34), (3.05, 26.10, 15.34, 11.99)): b.sweep([tuple(q) for q in court(d, x0, s1)], Profile(-.09, 0).to(0, 0).to(0, .20).to(-.05, .235).to(-.12, .235), FR, z=z, tol=(0, .02, .1), min_out=(0, 0, .2)); edge_board(b, court(d, x0, s1), z)
     for x in (15.0,): b.poly([(x, NY, 22.05), (x, NY, 22.32), (x, NY + 3.85, 23.13), (x, NY + 3.85, 22.05)][::-1], FR)
     q = [S(12.34, 0), S(12.34, 3.85)]; b.poly([(*q[0], 22.05), (*q[0], 22.32), (*q[1], 23.13), (*q[1], 22.05)], FR)
     # white grid under both eaves
@@ -364,7 +386,7 @@ def garden(b):
     five = Lights(1.58, 6.40, lights(1.58, (.06, 3.10, 2), (3.17, 6.34, 2), m=.07), depth=.25, flat=True, use="lobby")
     for x in (-4.55, -2.0, .54, 3.09, 5.64): M.put(five, U(M, (x, 1.42)), 19.83)
     M.put(Void(11.73, 11.26, shape="segment", rise=1.57, depth=.7), U(M, (.545, 1.42)), 6.40)
-    zinc(b, [B + .55 * EW, (-6.62, 1.42), (7.71, 1.42), T + .55 * EE], [3.55, 4.1, 3.55]); coping(b, [(-14.67, -1.0), (-14.67, -9.71), B, B + .55 * EW]); coping(b, [T + .55 * EE, T, (15.34, -9.71), (15.34, -3.0)]); return w
+    zinc(b, [B + .55 * EW, (-6.62, 1.42), (7.71, 1.42), T + .55 * EE], [3.55, 4.1, 3.55]); return w
 
 
 def passage(b):
@@ -406,7 +428,7 @@ def foundation(b):
     # colonnade: floor, columns, lower roof with its grid
     b.terrace([*found(.95), *found(4.65)[::-1]], F1W, "paver_pale", wall_mat=CS, below=.5, coping=False); R = 34.82
     for x, y, a in [(*D(t, 1.7), R) for t in CT[:11]] + [(*D(39.9, 1.7), R / 2), (F12, -10.75 + 1.7, 0), (F13, -10.75 + 1.7, 0)]: column(b, x, y, F1W, 17.72, 18.17, .375, .42, rot=a, base=1.08, foot=.27)
-    E = found(0, -1.9, -14.2); b.roof(E + found(4.65, -1.9, -14.2)[::-1], z=18.41, pitch=14.0, gables=range(2, 7), tiles=dict(seg=2), name="foundation lower roof"); b.sweep([tuple(q) for q in E], Profile(-.09, 0).to(0, 0).to(0, .20).to(-.05, .235).to(-.12, .235), FR, z=18.10, tol=(0, .02, .1), min_out=(0, 0, .2))
+    E = found(0, -1.9, -14.2); b.roof(E + found(4.65, -1.9, -14.2)[::-1], z=18.41, pitch=14.0, gables=range(2, 7), tiles=dict(seg=2), name="foundation lower roof"); b.sweep([tuple(q) for q in E], Profile(-.09, 0).to(0, 0).to(0, .20).to(-.05, .235).to(-.12, .235), FR, z=18.10, tol=(0, .02, .1), min_out=(0, 0, .2)); edge_board(b, E, 18.10)
     P, Q = D(-1.9, 0), D(-1.9, 4.65); b.poly([(*P, 18.1), (*P, 18.4), (*Q, 19.55), (*Q, 18.1)][::1], FR)
     corner, L4, R4 = D(39.415, 0), found(4.65)[1], found(4.65)[2]; mix = lambda d: [D(-1.45, d), corner + (L4 - corner) * d / 4.65, corner + (R4 - corner) * d / 4.65, np.array([-14.70, -10.75 + d])]
     cr = [(D(t, .08), D(t, 4.65)) for t in np.arange(CT[0] - 3.43, 39.0, 3.43 / 3) if t > -1.3] + [((x, -10.67), (x, -6.10)) for x in np.arange(F12 - 1.1 * 2, -14.8, 1.1)] + [(corner, L4), (corner, R4)] + [(D(39.9, 1.7), (L4 + R4) / 2)]; grid(b, mix, (.06, 1.7, 4.65), 18.10, cr)
@@ -418,7 +440,7 @@ def foundation(b):
         for u in np.arange(.9, np.hypot(*(C - A)) - .3, 1.715): m0 = A + v * u; b.pipe([(*m0, 23.75), (*(m0 + nn * .32), 22.95)], .011, RB, n=(4, 0, 0), caps=False, lod=FINE)
     r = b.walls(found(7.3), z1=26.22, z0=22.9, mat=FR, closed=False, name="foundation ribbon", collide=False); rm, rc, rn = r; v, h = 22.98, 2.94; R3 = lambda w, k, g=2: Lights(w, h, lights(w, (.08, 1.76, k), (1.84, h - .08, g * k), f=.04, m=.05), depth=.34, flat=True, use="office"); big3 = R3(3.0, 3)
     rm.row(big3, v, [t + 1.5 for t in MX]); a, c0 = 36.285 + 1.5 + .22, rm.L - .25; rm.put(R3(c0 - a, 2, 2), (a + c0) / 2, v); rc.put(R3(rc.L - .5, 3), rc.L / 2, v); x0 = rn.a[0]; [rn.put(R3(x1 - x_, k), (x_ + x1) / 2 - x0, v) for x_, x1, k in ((x0 + .25, F12 - .22, 3), (F12 + .22, F13 - .22, 3), (F13 + .22, -14.95, 1))]
-    E = found(5.85); b.roof(E + found(18.5)[::-1], z=26.41, pitch=18.4, gables=range(3, 8), tiles=dict(seg=2), name="foundation upper roof"); b.sweep([tuple(q) for q in E], Profile(-.09, 0).to(0, 0).to(0, .20).to(-.05, .235).to(-.12, .235), FR, z=26.15, tol=(0, .02, .1), min_out=(0, 0, .2)); P5, Q5 = found(5.93), found(7.3)
+    E = found(5.85); b.roof(E + found(18.5)[::-1], z=26.41, pitch=18.4, gables=range(3, 8), tiles=dict(seg=2), name="foundation upper roof"); b.sweep([tuple(q) for q in E], Profile(-.09, 0).to(0, 0).to(0, .20).to(-.05, .235).to(-.12, .235), FR, z=26.15, tol=(0, .02, .1), min_out=(0, 0, .2)); edge_board(b, E, 26.15); P5, Q5 = found(5.93), found(7.3)
     cu = [(D(t, 5.93), D(t, 7.3)) for t in np.arange(CT[0] - 3.43, 39.2, 3.43 / 3) if t > -1.3] + [((x, -4.82), (x, -3.45)) for x in np.arange(F12 - 1.1 * 2, -14.8, 1.1)] + [(P5[1] * (1 - f) + P5[2] * f, Q5[1] * (1 - f) + Q5[2] * f) for f in (0, 1 / 3, 2 / 3, 1)]; grid(b, found, (5.91, 7.3), 26.15, cu, w=.2, h=.10)
 
 
@@ -478,14 +500,42 @@ class _Join:
 
 
 # ------------------------------------------------------------------------------------------------ tops
+JO = [(3.26, 14.6), (9.3, -5.2), (6.47, -6.72)]                          # joint between the houses of 1997 (east) and 2005: a white kerb, and another roofing on each side of it
+CLERE = Lights(2.75, 1.55, lights(2.75, (.06, 1.49, 2), m=.08), depth=.12, flat=True, use="office")
+
+
+def face(b, pts, look, mat, **kw):
+    """Flat piece that shows its front toward `look`."""
+    q = np.asarray(pts, float); b.poly(q if np.cross(q[1] - q[0], q[2] - q[0]) @ look > 0 else q[::-1], mat, **kw)
+
+
+def gable(b, outer, inner, H, d0, d1, lift, d2, top):
+    """White kerb where a tiled roof ends beside a flat one. outer(d), inner(d): plan lines of its faces toward the flat roof and the tiles; H(d): height of the tiles, the kerb is `lift` higher.
+    From d1 to d2 the end of the wall behind the tiles, up to its coping at `top`."""
+    A, C, P, Q = (np.asarray(f(d), float) for f, d in ((outer, d0), (outer, d1), (inner, d0), (inner, d1))); o = np.r_[A - P, 0]; za, zc = H(d0) + lift, H(d1) + lift
+    face(b, [(*A, ROOF - .1), (*C, ROOF - .1), (*C, zc), (*A, za)], o, WH); face(b, [(*A, za), (*C, zc), (*Q, zc), (*P, za)], (0, 0, 1), FR, tint=190); face(b, [(*P, za - lift - .08), (*Q, zc - lift - .08), (*Q, zc), (*P, za)], -o, FR, tint=190); E = np.asarray(outer(d2), float); face(b, [(*C, ROOF - .1), (*E, ROOF - .1), (*E, top - .1), (*C, top - .1)], o, WH)
+
+
+def ridge(b, R, top, drop, name):
+    """Wall behind a tiled roof, seen from the flat one, under a white coping 0.65 m wide; `drop`: how far the coping goes down to the tiles."""
+    r = [tuple(q) for q in R[::-1]]; w = b.walls(r, z1=top - .12, z0=ROOF - .1, mat=WH, closed=False, name=name, shadow=False); b.sweep(r, Profile(0, -.12).to(.03, -.12).to(.03, -.01).to(-.65, 0).to(-.65, -drop), FR, z=top, tint=190, tol=(0, .02, .1), min_out=(0, 0, 0)); return w
+
+
 def roofs(b):
-    SR, FD = court(14.4), found(18.5); P = [(25.4, -37.39), (25.4, -58.94), (62.5, -47.53), (62.5, 11.3), (-29.32, 11.3), (-88.14, -30.23), (-70.12, -43.66), tuple(D(-5.5, .35))]; O = zinc(b, P, [3.3] * 7); G = offset_line([B + .55 * EW, (-6.62, 1.42), (7.71, 1.42), T + .55 * EE], [3.55, 4.1, 3.55], (None, None))
-    ring = [*O, D(-5.5, .35), D(-1.5, .35), *FD, (-14.67, -9.71), B, B + .55 * EW, *G, T + .55 * EE, T, (15.34, -9.71), *SR, S(11.99, .7), (25.4, -36.84), (25.4, -37.39)]; b.poly([(*q, ROOF) for q in ring], "roof_gravel")
-    for R, z, nm in ((SR, 30.45, "school ridge"), (FD, 30.62, "foundation ridge")):
-        r = [tuple(q) for q in R[::-1]]; b.walls(r, z1=z, z0=ROOF - .1, mat=WH, closed=False, name=nm, collide=False, shadow=False); b.sweep(r, Profile(0, 0).to(.04, 0).to(.04, .09).to(-.22, .15).to(-.30, .02), "metal_panel_light", z=z, tol=(0, .02, .2), min_out=(0, 0, 0))
+    P = [(25.4, -37.39), (25.4, -58.94), (62.5, -47.53), (62.5, 11.3), (-29.32, 11.3), (-88.14, -30.23), (-70.12, -43.66), tuple(D(-5.5, .35))]; O = zinc(b, P, [3.3] * 7); G = offset_line([B + .55 * EW, (-6.62, 1.42), (7.71, 1.42), T + .55 * EE], [3.55, 4.1, 3.55], (None, None)); J0, J1, J2 = [np.array(q) for q in JO]
+    # flat roofs: pale membrane on the foundation wing and the passage, old cap sheet on the school
+    west = [J0, *O[4:], D(-5.5, .35), D(-1.5, .35), *found(19.1), (-14.67, -9.71), B, B + .55 * EW, *G[:3], J2, J1]; east = [*O[:4], J0, J1, J2, G[3], T + .55 * EE, T, (15.34, -9.71), *court(14.7), S(11.99, .7), (25.4, -36.84), (25.4, -37.39)]
+    b.poly([(*q, ROOF) for q in west], "roof_membrane_grey", tint=240); b.poly([(*q, ROOF) for q in east], "roof_capsheet", tint=65); v = (J0 - J1) / np.hypot(*(J0 - J1))
+    b.sweep([tuple(q) for q in (J0 - v * .5, J1, J2 + (J1 - J2) * .1)], Profile(.35, -.1).to(.35, .25).to(.24, .30).to(-.24, .30).to(-.35, .25).to(-.35, -.1), "roof_tpo", z=ROOF, tint=110, min_out=(0, 0, 0), tol=(0, .06, .06))
+    flashing(b, [J0, *O[4:]], 200); flashing(b, [*O[:4], J0], 90); flashing(b, G, 200)
+    # the walls behind both tiled roofs with their high windows, and the kerbs at their ends
     h = lambda d: 26.36 + (d - 3.05) * np.tan(np.radians(19.55)); g = lambda d: 26.41 + (d - 5.85) * np.tan(np.radians(18.4))
-    for f, H, d0, d1, turn in ((lambda d: (15.34, NY + d), h, 3.05, 14.4, 1), (lambda d: S(11.99, d), h, 3.05, 14.4, 0), (lambda d: D(-1.5, d), g, 5.85, 18.5, 1), (lambda d: (-14.67, -10.75 + d), g, 5.85, 18.5, 0)): q = [(*f(d0), 26.0), (*f(d0), H(d0)), (*f(d1), H(d1) + .06), (*f(d1), 26.0)]; b.poly(q if turn else q[::-1], WH)
-    coping(b, [S(11.99, 6.4), S(11.99, .7), (25.4, -36.84), (25.4, -37.39)]); coping(b, [D(-5.5, .35), D(-1.5, .35), D(-1.5, 11.5)])
+    so, k, ea, c, no = ridge(b, court(14.7, 15.10, 12.55), 30.66, .32, "school ridge"); _, _, lo = ridge(b, found(19.1, -2.07, -14.10), 31.07, .50, "foundation ridge"); z = 28.2
+    no.row(CLERE, z, [no.u_of(x, 0) for x in NX[1:6]]); ea.row(CLERE, z, [ea.u_of(0, y) for y in EY[1:]]); so.row(CLERE, z, [so.u_of(*S(s, 14.7)) for s in SS[1:3]]); lo.row(CLERE, z, [lo.u_of(*D(t, 19.1)) for t in MX[1:]])
+    [f.put(Panel(2.9, 1.75, "insulation_white", depth=.03), f.L / 2, 27.95) for f in (c, k)]     # a bright white panel in the middle of both corners
+    for fo, fi, H, d0, d1, up, d2, tz in ((lambda d: (15.10, NY + d), lambda d: (15.72, NY + d), h, 7.05, 14.1, .17, 14.7, 30.66), (lambda d: S(12.55, d), lambda d: S(11.97, d), h, 7.05, 14.1, .17, 14.7, 30.66), (lambda d: D(-2.07, d), lambda d: D(-1.48, d), g, 9.67, 18.5, .27, 19.1, 31.07), (lambda d: (-14.10, -10.75 + d), lambda d: (-14.69, -10.75 + d), g, 9.67, 18.5, .27, 19.1, 31.07)): gable(b, fo, fi, H, d0, d1, up, d2, tz)
+    coping(b, [(-14.67, -1.08), (-14.67, -9.71), B, B + .55 * EW]); coping(b, [T + .55 * EE, T, (15.34, -9.71), (15.34, -3.5)]); coping(b, [S(11.99, 7.05), S(11.99, .7), (25.4, -36.84), (25.4, -37.39)]); coping(b, [D(-5.5, .35), D(-1.5, .35), D(-1.5, 9.67)])
+    q, r = S(11.985, .7), S(11.985, 7.05); face(b, [(*q, 25.9), (*r, 26.9), (*r, ROOF + .52), (*q, ROOF + .52)], (*(np.asarray(S(11, 3)) - S(12, 3)), 0), WH)      # the south tower's parapet above the tiles beside it
 
 
 def outside(b):
@@ -610,7 +660,7 @@ def masses(b):
     from kit.mesh import prism_mesh
     A = [(15.34, -9.71), *court(4.6)[:-1], S(11.99, .7), (25.4, -36.84), (25.4, -58.94), (62.5, -47.53), (62.5, 11.3), (5.0, 11.3), (7.71, 1.42), T]; C = [(-6.62, 1.42), (-4.0, 11.3), (-29.32, 11.3), (-88.14, -30.23), (-70.12, -43.66), D(-1.5, .35), *found(4.65), (-14.67, -9.71), B]
     for r, z0, z1 in ((A, 3.5, 27.4), (C, 2.5, 23.0), ([(-6.62, 1.42), (7.71, 1.42), (5.0, 11.3), (-4.0, 11.3)], 17.7, 27.4), ([*found(5.85), (-14.67, 14.6), (-30.4, 14.6), (-93.76, -30.16), (-70.56, -47.45), (-57.63, -38.45)], 23.0, 27.5)): b.shadow(*prism_mesh([tuple(q) for q in r], z0, z1))
-    for R, E, z in ((court(14.4), court(3.05), 30.5), (found(18.5), found(5.85), 30.6)): r = [tuple(q) for q in E] + [tuple(q) for q in R[::-1]]; b.shadow(*prism_mesh(r, 26.3, [26.45] * len(E) + [z] * len(R)))
+    for R, E, z in ((court(14.7), court(3.05), 30.6), (found(19.1), found(5.85), 31.0)): r = [tuple(q) for q in E] + [tuple(q) for q in R[::-1]]; b.shadow(*prism_mesh(r, 26.3, [26.45] * len(E) + [z] * len(R)))
     for x, y, _ in COLS: b.shadow_box(x - .3, x + .3, y - .3, y + .3, F1, 22.1)
     b.shadow(*prism_mesh([tuple(q) for q in court(0)] + [tuple(q) for q in court(4.6)[::-1]], 22.05, 22.6)); b.shadow(*prism_mesh([tuple(q) for q in found(0)] + [tuple(q) for q in found(4.65)[::-1]], 18.1, 18.7))
 
@@ -622,8 +672,8 @@ def build():
     b.foot_ok(7, "foot of a wall inside the loggia of a tower: its floor lies on it", x=-14.2, y=-8.5, r=1.2); b.foot_ok(7, "foot of a wall inside the loggia of a tower: its floor lies on it", x=13.1, y=-8.8, r=2); b.foot_ok(7, "arch of the pavilion: the floor of the colonnade lies on the foot of the wall", x=-57.9, y=-31.0, r=1.5)
     b.foot_ok(7, "foot of the south tower stands on the terrace over the court", x=30.3, y=-38.4, r=1.5); b.foot_ok(7, "cheek of the recessed north entrance: the floor of the recess lies on it, the pavement 10 cm lower", x=51.75, y=10.94, r=.8)
     for k in (11, 12): b.foot_ok(k, "door to the terrace over the court; the way out leads through the loggias of the towers, 26 m along the terrace", x=43.1, y=-8.2, r=3)
-    b.note("Street sides of Goizueta (east, north, north-west, south, south-west) are known from three aerials only: axes, storeys and recesses are measured, bars, doors and the south and south-west walls are guessed from the garden side.")
+    b.note("Street sides of Goizueta (east, north, north-west, south, south-west) are known from three aerials only: axes, storeys and recesses are measured, bars, doors and the south and south-west walls are guessed from the garden side."); b.note("High windows of the walls behind the tiled roofs of Goizueta: north, east and north-west measured in the sky photographs of 2024, south wing and south-east corner guessed from them.")
     return b
 
 
-if __name__ == "__main__": build().save(check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(60000, 9000, 1800), check="--check" in sys.argv)      # a large house

@@ -1,0 +1,6 @@
+{"note": "Turman Hall. The lantern on the southern slope with its flat roof and skylight is in the script. Pipes: white dots in the drone photograph studentcenter/138 (camera solved again on the windows of the southern front, .8 px) and in dorms/106 (December 2012); where both show a pipe the places differ by .7 m, the mean is taken.", "things": [
+ {"kind": "vent_pipe", "x": -23.7, "y": -4.0, "r": 0.08, "h": 0.42, "mat": "galvanized", "lod": "near", "seen": "138 and dorms/106: white dot on the southern slope near the western hip"},
+ {"kind": "vent_pipe", "x": -14.1, "y": -5.15, "r": 0.08, "h": 0.42, "mat": "galvanized", "lod": "near", "seen": "138 and dorms/106: white dot on the southern slope"},
+ {"kind": "vent_pipe", "x": 21.8, "y": -5.6, "r": 0.08, "h": 0.42, "mat": "galvanized", "lod": "near", "seen": "138: white dot on the southern slope in the east"},
+ {"kind": "vent_pipe", "x": -1.35, "y": 2.9, "r": 0.08, "h": 0.42, "mat": "galvanized", "lod": "near", "seen": "dorms/106: light dot on the shaded northern slope"}
+]}

@@ -22,7 +22,7 @@ Fifteen bays: centre u −1.66, then 2.96 m to the first window each side, then 
 **Dormers**: four, centres u −11.3, −4.9, +1.55, +8.0, front wall flush with the house wall (v −10.05), 3.65 m wide, sill 285.15, window head 286.3, eave 286.9, top of the little hip 287.55; each with a pair of windows 1.15 m wide, two panes wide, one row per sash; white marble tablets 0.3 × 0.65 m left and right; plain white fascia; tiled hip roof with moulded ridge caps running back into the main slope.
 
 ## Other sides
-- **NW side, Tull Plaza** (faces 324°) [S night, aerial]: same stucco, eave and 20-pane windows; a wide triple window (transomed) near the NE end; downspouts; **two dormers** like those in front at about u −8 and +3.5, top 288.2, rising from the wall. Entrance portico at u 5…10, v 6.75…10.7, flat top 278.7: a **curved screen of cream stone**, three square piers with pink marble blocks, round bulkhead lamps, bronze letters MODERN LANGUAGES, the same family as the Anthropology colonnade; a stair with black gates runs down beside it.
+- **NW side, Tull Plaza** (faces 324°) [S night, aerial]: same stucco, eave and 20-pane windows; a wide triple window (transomed) near the NE end; downspouts; **two dormers** like those in front at about u −8 and +3.5, top 288.2, rising from the wall. Entrance portico at u 5…10, v 6.75…10.7, flat top 278.7 (a dark sheet between two broad white beams, see the last section): a **curved screen of cream stone**, three square piers with pink marble blocks, round bulkhead lamps, bronze letters MODERN LANGUAGES, the same family as the Anthropology colonnade; a stair with black gates runs down beside it.
 - **SW end** (faces 234°) [aerial, lidar]: two dormers centred v −4.0 and +0.4 (tops 286.95); wall four storeys at the W corner. Windows [I]: three or four per floor, same type.
 - **NE end** [I]: hidden by trees; three bays per floor, no dormer (roof plane is clean in lidar).
 
@@ -36,3 +36,11 @@ Stucco 230,222,207 in sun, 173,180,187 in open shade (cool), fine sand texture. 
 Brick circle in front with herringbone field and granite strips, two zelkovas left and right of the door, mulch beds with black bollard-and-chain fence, teak benches, ivy; tall magnolia at the W corner; black acorn lamps with orange or blue banners.
 
 Main photographs: `Emory_university_psychology.jpg` (front, 2005), `film_mc_modernlang_exterior_02` (whole front from above), `_01`, `_04`; `Modern_Languages_Building_Emory_University.jpg` (Tull Plaza at night).
+
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/modern-languages.json` and `quad_modern_languages.py`. Places in the frame of this page.
+- **Tile** [M: aerial 2025, June 2024]: slope by slope as light as the tile of Candler Library and of the two other old science buildings; it was a third too dark and too red. The slopes away from the sun (north-west, north-east) are much darker than the others in both photographs: `AGED` gives a tone of `roof_tile` to each direction, and `weathered()` puts it on the tiles, the caps and the dormers. The scripts of Theology, Anthropology and Tarbutton import that function from here. Eight dormers as built (four, two, two; lidar).
+- **Porch on Tull Plaza** [M: aerial, June 2024]: its roof is a **dark sheet between two white beams about 1 m broad** that run out from the house; before it was white all over. Outlet beside the wall guessed.
+- **Valleys of the dormers** [S: `film_mc_modernlang_exterior_02`, aerial]: open strips of dull grey sheet metal; each ends in a **white apron** 0.45 m wide that lies on the tiles. The aprons are the white dots at both sides of every dormer in the aerial. Before, the strips shone and the aprons were missing.
+- **Vent pipes** [S: aerial]: three pale dots, at (10.3, -7.2), (-11, 0.5) and (-19.1, 4.3); what they are is a guess. The white pipe near u -13 of the section above is the second one.
+- **Guessed** as before: the windows of both ends, hidden by trees in every photograph.

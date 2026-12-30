@@ -1,0 +1,16 @@
+{"note": "Fraternity house, an ordinary house of generate.py: gabled roof with a portico and a low flat roof behind a parapet at the back. The two units on it from the photograph of October 2025.", "things": [
+ {"kind": "rtu", "x": 10.0, "y": 17.2, "rot": 0, "w": 1.5, "d": 1.2, "h": 1.0, "seen": "white box on the flat roof at the back"},
+ {"kind": "rtu", "x": 16.0, "y": 17.2, "rot": 0, "w": 1.5, "d": 1.2, "h": 1.0, "seen": "its twin"},
+ {"kind": "electrical", "x": 11.3, "y": 17.6, "rot": 90, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "electrical", "x": 14.7, "y": 17.6, "rot": 270, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "gas_pipe", "path": [[18.9, 18.8], [18.9, 17.2], [16.9, 17.2]], "seen": "typical: feeds the units"},
+ {"kind": "drain", "x": 7.8, "y": 18.5, "seen": "typical"},
+ {"kind": "drain", "x": 20.2, "y": 18.5, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 13.0, "y": 15.6, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 9.4, "y": 11.4, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 17.6, "y": 11.0, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 21.0, "y": 10.4, "h": 0.45, "seen": "typical"},
+ {"kind": "dormer", "x": 8.0, "y": 9.4, "wall": "roof_shingle_tan", "mat": "roof_shingle_tan", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "typical: attic vent behind the ridge"},
+ {"kind": "dormer", "x": 14.0, "y": 9.4, "wall": "roof_shingle_tan", "mat": "roof_shingle_tan", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "typical: attic vent behind the ridge"},
+ {"kind": "dormer", "x": 20.0, "y": 9.4, "wall": "roof_shingle_tan", "mat": "roof_shingle_tan", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "typical: attic vent behind the ridge"}
+]}

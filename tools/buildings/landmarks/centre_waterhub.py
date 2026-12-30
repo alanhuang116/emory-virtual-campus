@@ -109,7 +109,7 @@ def side(p, east):
 
 def roofs(b):
     """Two slopes of 6 in 12 with a bar every two feet, the closed sashes of the ridge vent, purlins."""
-    ys = [k * FT2 for k in range(1, 26)]; xv = .555
+    ys = [k * FT2 for k in range(1, 26)]; xv = .63
     for t in (-1, 1):
         for y in ys: b.bar([(t * 6.20, y, float(roof(6.20)) + .012), (0, y, RIDGE + .012)], .045, .055, BAR, caps=False, lod=FINE); a, c = sorted((t * 6.10, 0)); b.quad((a, y - .03, float(roof(a)) + .04), (c, y - .03, float(roof(c)) + .04), (c, y + .03, float(roof(c)) + .04), (a, y + .03, float(roof(a)) + .04), BAR, lod=(1,), tint=TB)
         for x in (1.35, 2.55, 3.75, 4.95): b.bar([(t * x, .2, float(roof(x)) - .095), (t * x, LEN - .1, float(roof(x)) - .095)], .05, .08, GV, caps=False, lod=FINE)
@@ -164,7 +164,9 @@ def shade(b):
         for y0, y1 in ((a + .10, (a + c) / 2 - .05), ((a + c) / 2 + .05, c - .10)):
             sheet(np.linspace(y0, y1, int(round((y1 - y0) / .19)) + 1), .022, prof, "cloth_white", FINE); sheet((y0 - .01, y1 + .01), 0, prof, SEE, FINE, -.045, False)
             low = [prof[k] for k in (0, 1, 2, 4, 6, 7, 8)]; sheet((y0, y1), 0, low, "cloth_white", (1,)); sheet((y0 - .01, y1 + .01), 0, low, SEE, (1,), -.045, False)
-    for x in (-2.6, 2.6): b.pipe([(x, .3, -1.50), (x, 11.95, -1.50)], .02, GV, n=(4, 0, 0), caps=False)
+    for a, c in ((12.02, 14.52), (14.74, 15.66)):                               # and on over the control room as far as the north gable: the laser found it there, the aerial of 2025 shows no difference
+        sheet(np.linspace(a, c, int(round((c - a) / .42)) + 1), .022, prof, "cloth_white", FINE); sheet((a, c), 0, [prof[k] for k in (1, 2, 4, 6, 7)], "cloth_white", (1,), 0, a > 14)
+    for x in (-2.6, 2.6): b.pipe([(x, .3, -1.50), (x, 15.66, -1.50)], .02, GV, n=(4, 0, 0), caps=False)
     X = np.array([q[0] for q in prof]); H = np.array([q[1] for q in prof])
     for a in S[:-1]:                                                            # wire at the edge of every piece, black clips on it
         b.bar([(x, a + .085, z + .02) for x, z in prof[1:-1]], .012, .012, "paint_black", caps=False, lod=FINE)
@@ -187,10 +189,10 @@ def planters(b):
     b.box(-.16, .12, Y1, Y1 + .20, FL, FL + .55, ST, skip="DF", lod=FINE, tint=124); b.box(-XB + .02, XB - .02, Y1, Y1 + .03, FL, FL + .10, "paint_charcoal", skip="DF", lod=FINE)
     b.quad((-.90, .12, TOP - .16), (.90, .12, TOP - .16), (.90, Y1 - .29, TOP - .16), (-.90, Y1 - .29, TOP - .16), SOIL, tint=70, lod=ALL)
     # the little waterfall at the glass: flat fieldstones laid up left and right, a slab across them, water over its edge into the pond (photographs of 2015 and 2023)
-    K = [(-.62, .48, .42, .30, .13, 0), (.60, .50, .40, .30, .13, 0), (-.60, .44, .36, .26, .12, .22), (.62, .44, .34, .27, .13, .23), (-.57, .42, .38, .25, .11, .43), (.58, .43, .33, .24, .11, .45), (-.10, .40, .50, .27, .09, .63), (.42, .38, .28, .22, .10, .76), (-.46, .36, .26, .20, .10, .77), (-.74, .92, .20, .22, .10, -.02), (.76, .96, .18, .20, .09, -.02), (-.30, .86, .18, .14, .07, -.05), (.34, .90, .16, .13, .06, -.05)]
+    K = [(-.62, .48, .42, .30, .13, 0), (.60, .50, .40, .30, .13, 0), (-.60, .44, .36, .26, .12, .22), (.62, .44, .34, .27, .13, .23), (-.57, .42, .38, .25, .11, .43), (.58, .43, .33, .24, .11, .45), (-.10, .40, .50, .27, .09, .57), (.42, .38, .28, .22, .10, .625), (-.46, .36, .26, .20, .10, .615), (-.74, .92, .20, .22, .10, -.02), (.76, .96, .18, .20, .09, -.02), (-.30, .86, .18, .14, .07, -.05), (.34, .90, .16, .13, .06, -.05)]
     for i, (x, y, sx, sy, sz, z) in enumerate(K): rock(b, x, y, TOP - .10 + z + sz, (sx, sy, sz), ("rubble_stone", "granite_brown", "rubble_stone", "gneiss_swirl")[i % 4], 40 + i, lod=MID if i < 7 else FINE, tint=52 + 14 * (i % 4))
     for i, (x, y, sx, sy, sz, z) in enumerate(((-.20, .30, .30, .17, .16, -.02), (.24, .28, .28, .16, .17, .02), (.02, .27, .34, .15, .15, .24), (-.26, .26, .24, .14, .13, .30), (.22, .25, .26, .14, .14, .40), (-.08, .24, .28, .13, .12, .50))): rock(b, x, y, TOP - .10 + z + sz, (sx, sy, sz), ("granite_brown", "rubble_stone", "granite_black")[i % 3], 70 + i, lod=MID if i < 3 else FINE, tint=48 + 12 * (i % 3))
-    b.quad((-.20, .70, TOP - .15), (.24, .70, TOP - .15), (.22, .64, TOP + .60), (-.18, .64, TOP + .60), SEE, tint=226, lod=FINE)
+    b.quad((-.20, .70, TOP - .15), (.24, .70, TOP - .15), (.22, .64, TOP + .54), (-.18, .64, TOP + .54), SEE, tint=226, lod=FINE)
     # floor: the campus as a map, 1:133, blue; houses pale, the pipes of the reclaimed water pink, both read off the photograph of 2023
     b.quad((-XB, Y1, FL), (XB, Y1, FL), (XB, Y2, FL), (-XB, Y2, FL), BLUE, lod=ALL); b.quad((-5.95, Y2, FL), (5.95, Y2, FL), (5.95, YC, FL), (-5.95, YC, FL), BLUE, lod=ALL)
 
@@ -299,7 +301,7 @@ def shell(b):
         for a, c in ((13.93, 14.20), (14.32, 14.60)): p.box(a, c, -.115, 0, -3.70, -3.60, "precast_panel", lod=FINE)
         for i in range(9): a = 14.66 + i * .5545; z = -3.605 - .010 * (i % 2); p.slab([(-.150, z - .085), (0, z - .085), (0, z), (-.150, z - .030)], a, a + .545, "paint_charcoal", lod=MID, tint=160)
         for y, z in ((11.45, -3.55), (15.06, -3.58)):
-            with p.at(y, -.205, z) as q: turn(q, [(.0, .012), (.125, .012), (.125, 0), (.145, 0), (.145, .215), (.0, .225)], "zinc_panel", n=(18, 8, 0), tint=140); turn(q, [(.147, .036), (.147, .044)], "paint_charcoal", n=(18, 0, 0), caps=False); turn(q, [(0, .010), (.12, .010)], "lamp_glow", n=(12, 0, 0), caps=False); q.box(-.035, .035, .10, .205, .05, .13, GREY, lod=FINE); q.mark("light", 0, 0, -.05, d=(0, 0, -1), light="spot")
+            with p.at(y, -.205, z) as q: turn(q, [(.0, .012), (.125, .012), (.125, 0), (.145, 0), (.145, .215), (.0, .225)], "zinc_panel", n=(18, 6, 0), tint=140); turn(q, [(.147, .036), (.147, .044)], "paint_charcoal", n=(18, 0, 0), caps=False); turn(q, [(0, .010), (.12, .010)], "lamp_glow", n=(12, 0, 0), caps=False); q.box(-.035, .035, .10, .205, .05, .13, GREY, lod=FINE); q.mark("light", 0, 0, -.05, d=(0, 0, -1), light="spot")
         p.box(12.62, 13.13, -.02, 0, -4.02, -3.80, "louver", lod=FINE); p.box(7.28, 7.44, -.13, -.02, -2.95, -2.73, "paint_cream", lod=FINE)
     mesh_fence(b, [(W_ - .10, 15.97), (W_ - .10, 19.22)], -3.17, -2.60, 1.62, .062); mesh_fence(b, [(W_ - .10, 19.22), (W_ - .10, YE - .1)], -3.17, -1.95, 2.1, .068); mesh_fence(b, [(W_ - .10, YE - .1), (-W_ + .1, YE - .1), (-W_ + .1, 19.45)], -3.17, -1.95, 2.1, .14)
 
@@ -309,7 +311,7 @@ def mesh_fence(b, path, z0, z1, step=1.75, gap=.13):
     m = "paint_green"
     for a, c in zip(path[:-1], path[1:]):
         a, c = np.array(a, float), np.array(c, float); L = np.hypot(*(c - a)); d = (c - a) / L; n = max(1, round(L / step)); H = z1 - z0; at = lambda s, z: (*(a + d * s), z)
-        for i in range(n + 1): b.pipe([at(L * i / n, z0 - .02), at(L * i / n, z1 + .03)], .028, m, n=(6, 4, 0))
+        for i in range(n + 1): b.pipe([at(L * i / n, z0 - .02), at(L * i / n, z1 + .03)], .028, m, n=(6, 3, 0))
         for z in (z0 + .06, z1): b.pipe([at(0, z), at(L, z)], .016, m, n=(4, 3, 0), caps=False)
         o = np.array([d[1], -d[0]]) * .02
         for s in np.arange(-H, L, gap):
@@ -319,23 +321,56 @@ def mesh_fence(b, path, z0, z1, step=1.75, gap=.13):
                 za, zc = (z0 + s0 - s, z0 + s1 - s) if t == 0 else (z1 - (s0 - s), z1 - (s1 - s)); w = min(.009, gap * .075); q = [(*(a + d * s0 + o), za - w), (*(a + d * s1 + o), zc - w), (*(a + d * s1 + o), zc + w), (*(a + d * s0 + o), za + w)]; b.quad(*q, m, lod=FINE); b.quad(*q[::-1], m, lod=FINE)
 
 
+def trough(b, x0, x1, y0, y1, z0, z1, hole, deep, mat="metal_panel_light", tint=None, bed="mulch_bark"):
+    """Casing with a broad pale rim round an open top and a dark bed below it: so the aerial of 2025 and the lidar show the two square things beside the filter."""
+    a, c, d, e = hole; O, I = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], [(a, d), (c, d), (c, e), (a, e)]; b.box(x0, x1, y0, y1, z0, z1, mat, skip="DT", lod=ALL, tint=tint); b.poly([(*q, z1) for q in O], mat, holes=[[(*q, z1) for q in I[::-1]]], lod=ALL, tint=tint)
+    for q, w in zip(I, I[1:] + I[:1]): b.quad((*w, z1 - deep), (*q, z1 - deep), (*q, z1), (*w, z1), mat, lod=MID, tint=90)
+    b.quad(*[(*q, z1 - deep) for q in I], bed, lod=ALL, tint=60)
+    for u0, u1, y, s in ((x0, x1, y0, 1), (x0, x1, y1, -1)): [b.box(x - .02, x + .02, *sorted((y - .018 * s, y)), z0, z1 - .06, mat, skip="DB" if s > 0 else "DF", lod=FINE, tint=100) for x in np.linspace(u0, u1, max(3, int((u1 - u0) / .7) + 2))[1:-1]]
+    for u0, u1, x, s in ((y0, y1, x0, 1), (y0, y1, x1, -1)): [b.box(*sorted((x - .018 * s, x)), y - .02, y + .02, z0, z1 - .06, mat, skip="DR" if s > 0 else "DL", lod=FINE, tint=100) for y in np.linspace(u0, u1, max(3, int((u1 - u0) / .7) + 2))[1:-1]]
+
+
+def housing(b, x0, x1, y0, y1, z0, z1, foot):
+    """White housing of a dosing or control unit on a steel rack at the edge of the tank deck, a grey tray under it (photograph sh_moe_in of 2020: two of them, waist high over the deck)."""
+    b.box(x0, x1, y0, y1, z0, z1, "insulation_white", bevel=.05, lod=FINE, tint=200); b.box(x0, x1, y0, y1, z0, z1, "insulation_white", skip="D", lod=(1, 2) if x1 - x0 > 1 else (1,), tint=200); b.box(x0 - .07, x1 + .07, y0 - .05, y1 + .09, z0 - .07, z0, "metal_panel_light", lod=FINE, tint=100); m = (x0 + x1) / 2
+    b.box(m - .006, m + .006, y1, y1 + .004, z0 + .08, z1 - .08, "paint_grey", skip="F", lod=FINE); [b.box(m + t * .09 - .02, m + t * .09 + .02, y1, y1 + .03, (z0 + z1) / 2 - .07, (z0 + z1) / 2 + .07, "metal_pewter", skip="F", lod=FINE) for t in (-1, 1)]
+    for x in (x0 + .04, x1 - .04):
+        for y in (y0 + .04, y1 - .04): b.box(x - .03, x + .03, y - .03, y + .03, foot(y), z0 - .07, "hvac", skip="TD", lod=MID if y < y0 + .1 else FINE)
+
+
 def yard(b):
-    """Behind the glasshouse: a sunk yard with the disk filter and two machines and the block of the three bioreactors (one without air, two with), half a storey above it. From the lidar and the
-    published plan; the only photograph up there shows a round white tank, steel hatches with pipes and green rails."""
+    """Behind the glasshouse: a sunk yard with the disk filter and an open casing, and the block of the three bioreactors (one without air, two with), half a storey above it. Places and heights from
+    the lidar of 2018, how pale or dark every piece is from the aerial of 2025, what it is from the published plan and from the only photograph up there (2020: a round white tank with a flat lid,
+    a steel hatch with pipes, white housings on racks, green rails, everything on a white coating)."""
     for x0, x1, y0, y1 in ((W_ - .23, W_ - .001, 16.2, YE - .001), (-W_ + .23, W_ - .23, YE - .23, YE - .001), (-W_ + .001, -W_ + .23, 19.35, YE - .001)): b.box(x0, x1, y0, y1, -3.21, -3.168, ST, skip="D", lod=MID)
     b.quad((-W_, 19.35, -7.2), (-W_ + .22, 19.35, -7.2), (-W_ + .22, 19.35, -3.17), (-W_, 19.35, -3.17), ST, lod=MID); lo = FL - .40
-    Z = -4.22; b.poly([(-5.88, 19.5, Z), (5.88, 19.5, Z), (5.88, YE - .22, Z), (-5.88, YE - .22, Z)], "concrete_smooth", lod=ALL); b.quad((-5.88, 19.5, lo), (5.88, 19.5, lo), (5.88, 19.5, Z), (-5.88, 19.5, Z), "concrete_formed", lod=ALL); b.quad((-5.9, 16.2, FL), (5.9, 16.2, FL), (5.9, 19.5, FL), (-5.9, 19.5, FL), "step_concrete", lod=ALL)
+    Z = -4.22; b.poly([(-5.88, 19.5, Z), (5.88, 19.5, Z), (5.88, YE - .22, Z), (-5.88, YE - .22, Z)], "roof_tpo", lod=ALL, tint=135); b.quad((-5.88, 19.5, lo), (5.88, 19.5, lo), (5.88, 19.5, Z), (-5.88, 19.5, Z), "concrete_formed", lod=ALL); b.quad((-5.9, 16.2, FL), (5.9, 16.2, FL), (5.9, 19.5, FL), (-5.9, 19.5, FL), "step_concrete", lod=ALL)
     b.quad((6.09, 16.2, lo), (-6.09, 16.2, lo), (-6.09, 16.2, -3.15), (6.09, 16.2, -3.15), ST, lod=ALL)
-    ME = "metal_panel_light"; b.box(-1.5, 2.2, 16.4, 18.95, lo, -3.84, ME, skip="D", lod=ALL); b.box(-5.6, -1.6, 16.25, 17.7, -4.58, -4.48, "concrete_smooth", lod=MID); [b.box(x - .06, x + .06, 17.55, 17.67, lo, -4.58, GV, skip="TD", lod=MID) for x in (-5.4, -3.6, -1.8)]
-    for x0, x1, y0, y1, z in ((3.3, 4.6, 16.3, 17.4, -3.45), (4.75, 5.75, 17.2, 18.5, -3.85)): b.box(x0, x1, y0, y1, lo, z, GV, skip="D", lod=MID); b.box(x0 + .2, x1 - .2, y0 + .2, y1 - .2, z, z + .12, "louver", skip="D", lod=FINE)
-    b.pipe([(.2, 16.8, -3.84), (.2, 16.8, -2.25)], .11, ME, n=(8, 5, 0)); b.pipe([(4.0, 17.2, -4.0), (4.0, 19.3, -4.0), (4.0, 19.3, Z + .35), (4.0, 20.4, Z + .35)], .09, ME, n=(8, 4, 0)); b.pipe([(1.2, 18.95, -4.6), (1.2, 19.25, -4.6), (1.2, 19.25, Z + .2), (1.2, 20.3, Z + .2)], .07, "paint_navy", n=(8, 4, 0))
-    # on the tanks: control tank and carbon filter (round), a hatch over every tank, rotary screen: a high box and a lower one in the lidar beside the western tank, into which the plan leads the raw water
-    for x, y, rr, h in ((-.62, 22.95, .86, 1.78), (3.30, 23.05, .66, 1.52)):
-        with b.at(x, y, Z) as p: turn(p, [(rr, 0), (rr, h - .10), (rr - .06, h), (.22, h + .06), (0, h + .06)], "metal_seam_white", n=(20, 10, 6)); p.pipe([(0, 0, h + .02), (0, 0, h + .22)], .10, "paint_white", n=(8, 0, 0))
-    b.box(-4.72, -3.92, 19.85, 20.72, Z, -2.40, ME, lod=ALL); b.box(-3.92, -2.25, 19.86, 20.66, Z, -3.42, ME, lod=ALL); b.pipe([(-3.86, 20.26, -3.40), (-2.32, 20.26, -3.40)], .27, ME, n=(12, 6, 0)); b.pipe([(-5.55, 19.40, FL), (-5.55, 19.40, -2.75), (-5.55, 20.34, -2.75)], .11, ME, n=(8, 4, 0)); b.pipe([(-5.55, 20.2, -2.75), (-4.72, 20.2, -2.75)], .11, ME, n=(8, 4, 0)); b.box(.98, 2.0, 19.75, 20.35, Z, -2.80, ME, lod=MID); b.box(3.75, 5.55, 19.75, 20.30, Z, -3.05, GV, lod=MID); b.box(-.55, .15, 19.75, 20.2, Z, -2.72, WHITE, lod=MID)
-    for x0, x1 in ((-5.75, -2.3), (-2.1, 1.75), (1.95, 5.75)): b.box(x0 + .5, x0 + 1.75, 20.75, 21.75, Z, Z + .42, ME, lod=MID); b.box(x0 + .46, x0 + 1.79, 20.71, 21.79, Z + .42, Z + .46, ME, lod=FINE, tint=145); b.quad((x0, 20.5, Z + .004), (x1, 20.5, Z + .004), (x1, 20.56, Z + .004), (x0, 20.56, Z + .004), "metal_taupe", lod=FINE)
-    [b.handrail([(x0, 19.62, Z), (x1, 19.62, Z)], kind="pipe", rails=2, h=1.07, mat="paint_green", n=(6, 4, 3), flange=False) for x0, x1 in ((-5.75, 2.36), (3.04, 5.75))]
-    with b.at(2.70, 19.5, FL, rot=0) as p: p.ladder(Z - FL, mat=AL)
+    ME = "metal_panel_light"; b.box(0, 2.2, 16.4, 18.95, lo, -3.84, ME, skip="D", lod=ALL, tint=165); b.box(.9, 1.55, 17.15, 17.95, -3.84, -3.80, "metal_taupe_light", skip="D", lod=MID); [b.box(x - .012, x + .012, 16.42, 18.93, -3.84, -3.832, "metal_pewter", skip="D", lod=FINE) for x in (.74, 1.70)]
+    trough(b, -1.5, -.004, 16.4, 18.95, lo, -3.90, (-1.38, -.12, 16.52, 18.83), .22, bed="grating")                                                             # the western part is dark in the aerial: an open channel under a grating
+    b.box(-3.2, -2.5, 16.62, 17.12, -4.48, -4.08, "paint_teal", skip="D", lod=MID, tint=170); b.box(-5.6, -1.6, 16.25, 17.7, -4.58, -4.48, "concrete_smooth", lod=MID); [b.box(x - .06, x + .06, 17.55, 17.67, lo, -4.58, GV, skip="TD", lod=MID) for x in (-5.4, -3.6, -1.8)]
+    trough(b, 3.58, 5.52, 16.38, 18.36, lo, -3.33, (4.02, 5.06, 16.74, 17.96), .82, tint=140)
+    b.pipe([(.45, 16.75, -3.84), (.45, 16.75, -2.12)], .16, ME, n=(10, 6, 0)); b.pipe([(4.5, 18.36, -4.6), (4.5, 19.3, -4.6), (4.5, 19.3, Z + .35), (4.5, 20.4, Z + .35)], .09, ME, n=(8, 3, 0)); b.pipe([(1.2, 18.95, -4.6), (1.2, 19.25, -4.6), (1.2, 19.25, Z + .2), (1.2, 20.3, Z + .2)], .07, "paint_navy", n=(8, 3, 0))
+    # on the tanks: control tank and carbon filter (round, white, a flat lid with a bolted rim), a hatch over every tank, rotary screen: a high box and a lower one in the lidar beside the western tank, into which the plan leads the raw water
+    for x, y, rr, h in ((-.45, 22.85, 1.00, 1.74), (3.30, 22.95, .79, 1.52)):
+        with b.at(x, y, Z) as p:
+            turn(p, [(rr, 0), (rr, h)], "insulation_white", n=(24, 12, 8), caps=False, tint=200); turn(p, [(rr, h - .03), (rr + .055, h - .03), (rr + .055, h), (rr - .05, h + .015), (0, h + .05)], "paint_white", n=(24, 0, 0), tint=150, lod=FINE); turn(p, [(rr, h), (0, h + .05)], "paint_white", n=(0, 12, 8), tint=150, lod=(1, 2))
+            for a in range(0, 360, 30): t = np.radians(a); p.box((rr + .02) * np.cos(t) - .015, (rr + .02) * np.cos(t) + .015, (rr + .02) * np.sin(t) - .015, (rr + .02) * np.sin(t) + .015, h, h + .03, "metal_pewter", skip="D", lod=FINE)
+            turn(p, [(.20, h + .03), (.20, h + .20), (.13, h + .26), (0, h + .27)], "paint_white", n=(12, 4, 0)); p.pipe([(.36, .10, h + .03), (.36, .10, h + .34), (.62 * rr, .3, h + .34), (rr + .14, .42, h + .34), (rr + .14, .42, .1)], .045, "paint_grey", n=(7, 0, 0))
+    deck = lambda y: Z if y > 19.5 else lo                                      # white housings and a smaller one, half over the yard
+    housing(b, -1.55, 0, 18.98, 19.68, -3.22, -2.40, deck); housing(b, 2.62, 3.98, 18.90, 19.82, -3.22, -2.38, deck); housing(b, 1.72, 2.24, 18.98, 19.38, -3.10, -2.46, deck)
+    b.pipe([(-1.8, 19.44, -3.78), (4.35, 19.44, -3.78)], .05, "paint_grey", n=(7, 0, 0)); b.pipe([(-1.8, 19.44, -3.64), (4.35, 19.44, -3.64)], .035, "concrete_mauve", n=(6, 0, 0)); b.pipe([(-.25, 19.92, Z), (-.25, 19.92, -2.32)], .06, "paint_white", n=(8, 0, 0))
+    b.box(-4.72, -3.92, 19.85, 20.72, Z, -2.40, ME, lod=ALL); b.box(-3.92, -2.25, 19.86, 20.66, Z, -3.42, ME, lod=ALL); b.pipe([(-3.86, 20.26, -3.40), (-2.32, 20.26, -3.40)], .27, ME, n=(12, 6, 0)); b.pipe([(-5.55, 19.40, FL), (-5.55, 19.40, -2.75), (-5.55, 20.34, -2.75)], .11, ME, n=(8, 3, 0)); b.pipe([(-5.55, 20.2, -2.75), (-4.72, 20.2, -2.75)], .11, ME, n=(8, 3, 0)); b.box(1.0, 1.95, 19.86, 20.32, Z, -2.80, ME, lod=MID)
+    b.box(-5.45, -4.55, 20.85, 21.60, Z, Z + .42, ME, lod=MID); b.box(-5.49, -4.51, 20.81, 21.64, Z + .42, Z + .46, ME, lod=FINE, tint=145)                      # hatch: a steel box half a metre high over the first tank, flat covers over the others (grey patches in the aerial)
+    for x0, x1, y0, y1 in ((.45, 1.45, 21.15, 22.15), (3.0, 3.95, 20.75, 21.75)): b.box(x0, x1, y0, y1, Z, Z + .06, ME, skip="D", lod=MID, tint=70); b.box((x0 + x1) / 2 - .10, (x0 + x1) / 2 + .10, y0 + .05, y0 + .08, Z + .06, Z + .10, "metal_pewter", skip="D", lod=FINE)
+    for x in (-2.2, 2.42): b.box(x - .05, x + .05, 19.72, YE - .24, Z, Z + .035, "metal_taupe_light", skip="D", lod=MID)                                          # the walls between the tanks: a line across the white coating
+    [b.handrail([(x0, 19.62, Z), (x1, 19.62, Z)], kind="pipe", rails=2, h=1.07, mat="paint_green", n=(6, 4, 3), flange=False) for x0, x1 in ((-5.75, -1.75), (.15, 1.55), (4.15, 4.72), (5.40, 5.75))]
+    with b.at(5.06, 19.5, FL, rot=0) as p: p.ladder(Z - FL, mat=AL)
+    # outside, before the sliding leaves: a higher and a lower casing, 3.4 and 2.5 m over the asphalt. Not yet there when the front was photographed (about 2016), in the lidar of 2018 and in the aerial of 2025
+    g = min(b.ground(x, y) for x in (7.0, 10.4) for y in (14.8, 18.6)) - .3; trough(b, 6.95, 9.40, 15.60, 18.50, g, -3.36, (7.32, 9.12, 15.95, 17.78), .9, tint=165)
+    b.box(9.402, 10.32, 14.85, 17.70, g, -4.28, ME, skip="LD", lod=ALL, tint=165); b.box(7.92, 9.402, 14.85, 15.598, g, -4.28, ME, skip="BRD", lod=ALL, tint=165); [b.box(x - .02, x + .02, 14.832, 14.85, g, -4.34, ME, skip="BD", lod=FINE, tint=100) for x in (8.5, 9.1, 9.75)]
+    for x0, x1, y0, y1, z1 in ((6.95, 9.40, 15.60, 18.50, -3.36), (7.92, 10.32, 14.85, 17.70, -4.28)): b.collide_box(x0, x1, y0, y1, g, z1); b.shadow_box(x0, x1, y0, y1, g, z1)
+    for x in (-2.2, 2.42): b.box(x - .012, x + .012, YE, YE + .006, -7.9, -3.23, "paint_grey", skip="FTB", lod=FINE)                                              # joints of the rear wall where the walls between the tanks meet it
     # gate of the yard on the west side
     for y in (16.35, 17.80, 19.25): b.pipe([(-6.05, y, -7.0), (-6.05, y, -4.65)], .035, "paint_green", n=(6, 4, 0))
     mesh_fence(b, [(-6.05, 19.25), (-6.05, 16.35)], -6.85, -4.70, 1.45, .10); b.collide_quad((-6.05, 19.35, -7.2), (-6.05, 16.25, -7.2), (-6.05, 16.25, -4.7), (-6.05, 19.35, -4.7)); b.collide_quad((-6.05, 16.25, -7.2), (-6.05, 19.35, -7.2), (-6.05, 19.35, -4.7), (-6.05, 16.25, -4.7))
@@ -369,7 +404,7 @@ def grounds(b):
     [b.box(-8.80, -8.765, 3.385, 3.43, h, h + .05, "metal_pewter", lod=FINE) for h in (-5.62, -6.05, -6.50)]; [b.box(-8.782, -8.770, 3.43, 4.92, h, h + .012, "paint_black", lod=FINE) for h in (-6.55, -5.40)]
     with b.at(-8.27, 2.0, b.ground(-8.27, 2.0)) as p: turn(p, [(.105, -.2), (.105, 1.10), (.085, 1.13), (0, 1.14)], "cloth_gold", n=(14, 6, 0)); p.collide_box(-.11, .11, -.11, .11, 0, 1.1)
     with b.at(6.57, -.60, b.ground(6.57, -.60)) as p:                           # cast-iron bollard at the corner, fluted foot
-        turn(p, [(.185, -.15), (.185, .09), (.165, .11), (.12, .15), (.145, .17), (.145, .19), (.115, .22), (.085, .33), (.10, .345), (.10, .365), (.066, .385), (.066, .90), (.071, .91), (.05, .95), (0, .97)], "paint_black", n=(16, 8, 0)); p.collide_box(-.12, .12, -.12, .12, 0, 1)
+        turn(p, [(.185, -.15), (.185, .09), (.165, .11), (.12, .15), (.145, .17), (.145, .19), (.115, .22), (.085, .33), (.10, .345), (.10, .365), (.066, .385), (.066, .90), (.071, .91), (.05, .95), (0, .97)], "paint_black", n=(16, 4, 0)); p.collide_box(-.12, .12, -.12, .12, 0, 1)
     for p, q in (((6.1, 0), (6.1, YD[1])), ((-6.1, YD[1]), (-6.1, 0)), ((-6.1, 0), (6.1, 0))): b.collide_quad((*p, -7.8), (*q, -7.8), (*q, -2.7), (*p, -2.7)); b.collide_quad((*q, -7.8), (*p, -7.8), (*p, -2.7), (*q, -2.7))      # the glass stops whoever stands on ground that comes up to the sill
     b.collide_box(6.10, 6.26, 8.45, 8.57, -7.1, -3.6); b.collide_box(6.10, 6.26, 10.64, 10.76, -7.1, -3.6)
 
@@ -388,7 +423,7 @@ def far(b):
     for t in (-1, 1):
         for k in range(2, 26, 3):
             y = k * FT2; z0 = SILL if y < 7.6 else (-6.86 if y < 11.3 else -3.1); q = [(t * 6.12, y - .07, z0), (t * 6.12, y + .07, z0), (t * 6.12, y + .07, EAVE), (t * 6.12, y - .07, EAVE)]; b.quad(*(q if t > 0 else q[::-1]), AL, lod=L); q = [(t * 6.2, y - .07, float(roof(6.2)) + .05), (t * 6.2, y + .07, float(roof(6.2)) + .05), (0, y + .07, RIDGE + .05), (0, y - .07, RIDGE + .05)]; b.quad(*(q if t > 0 else q[::-1]), AL, lod=L)
-        q = [(t * 5.6, .3, -2.78), (t * 5.6, 11.9, -2.78), (0, 11.9, -1.53), (0, .3, -1.53)]; b.quad(*(q if t > 0 else q[::-1]), "cloth_white", lod=L); b.quad(*(q[::-1] if t > 0 else q), "cloth_white", lod=L)
+        q = [(t * 5.6, .3, -2.78), (t * 5.6, 15.66, -2.78), (0, 15.66, -1.53), (0, .3, -1.53)]; b.quad(*(q if t > 0 else q[::-1]), "cloth_white", lod=L); b.quad(*(q[::-1] if t > 0 else q), "cloth_white", lod=L)
     r = np.random.default_rng(7); g = Green(9)
     for t in (-1, 1):
         for i in range(26): x, y = t * r.uniform(1.4, 5.7), r.uniform(.4, 6.0); a = r.uniform(0, TAU); h = r.uniform(1.0, 1.7) + (1.4 if abs(x) > 4.3 and y < 2 else 0); c = np.array([np.cos(a), np.sin(a), 0]); g.put([(x, y, TOP + w) + c * u for u, w in ((-.45, 0), (.45, 0), (r.uniform(.2, .6), h * r.uniform(.6, .95)), (r.uniform(-.5, 0), h))], [(0, 1, 2), (0, 2, 3)], np.tile([np.sin(a), -np.cos(a), .6], (4, 1)), .55, True)
@@ -406,7 +441,8 @@ def greenhouse():
     b.foot_ok(7, "control panel and screens that hang on the wall of the control room, photographs of 2016 and 2023", x=1.3, y=11.9, r=2.5)
     b.foot_ok(11, "the asphalt meets the shop front level (photograph waterhub-front-4): the drawn terrain is 9 cm too low there, a level for the ground module stands in the dossier", x=6.1, y=9.7, r=2)
     b.entrance = (W_ + .1, 9.17); b.pit([(-5.95, .15), (5.95, .15), (5.95, 16.1), (-5.95, 16.1)], FL - .05, open=False); b.pit([(-5.95, 16.1), (5.95, 16.1), (5.95, 19.5), (-5.95, 19.5)], FL); b.pit([(-5.95, 19.5), (5.95, 19.5), (5.95, YE - .15), (-5.95, YE - .15)], -4.30, open=False)
-    b.note("WaterHub: north side, west side and the yard with the tanks have no photograph; the west side follows the east side and the published plan (doors opposite each other), the yard follows the plan and the heights of the lidar")
+    b.note("WaterHub: north and west side have no photograph; the west side follows the east side and the published plan (doors opposite each other)")
+    b.note("WaterHub, yard and tanks: places and heights follow the lidar of 2018, light and dark the aerial of 2025, the names of things the published plan; what the two open casings (one in the yard, one outside before the sliding doors) and the blue-green unit are, and what stands in the white housings, is not known")
     b.note("WaterHub: three of the long rails under the trusses carry lamps (photograph of 2016); that they burn after dark is an assumption")
     b.note("WaterHub: single plants stand by rule within the zones that the photographs show; the marks on the three banners, the drop on the south gable and the two shields on the floor are left out on purpose")
     return b
@@ -435,20 +471,26 @@ STAND = dict(r3=(3700, 1.12, .45, [(1.3, 4.6, 1.4, 1), (3.4, 4.2, 1.4, 1), (5.5,
              r1=(1500, 1.0, .18, [(1.2, 11.7, 1.0, 1), (6.9, 10.9, 1.1, 1), (4.0, 12.2, .9, .7), (3.4, 10.2, .7, .7)]))
 
 
+COVER = dict(r1=.72, r2=.72, r3=.70, w1=.52)                                   # share of the gravel that low growth hides (aerial of October 2025)
+
+
 def thick(k, Q):
     """How thick the stems stand in cell k at the points Q, 0 to 1."""
     S = np.array(STAND[k][3], float); Q = np.asarray(Q, float); return np.clip(STAND[k][2] + (S[:, 3] * np.exp(-((Q[:, None, 0] - S[:, 0]) ** 2 + (Q[:, None, 1] - S[:, 1]) ** 2) / S[:, 2] ** 2)).sum(1), 0, 1)
 
 
 def gravel(b, k, g, z, step, lod):
-    """Gravel of a cell in small pieces: darker where the stems stand thick (their shade, moss, rotten stalks), without an edge anywhere."""
+    """Gravel of a cell in small pieces: darker where the stems stand thick (their shade, moss, rotten stalks), without an edge anywhere. Where the growth of 2025 has closed over it (COVER), most
+    pieces are the green of low leaves in the shade, so that from above no bare stone shines between the clumps."""
     from shapely import contains_xy
     from shapely.geometry import MultiPoint
     from shapely.ops import triangulate
     r = np.random.default_rng(5); o = np.array(g.exterior.coords)[:-1]; R = [a + (c - a) * t for a, c in zip(o, np.roll(o, -1, 0)) for t in np.arange(0, 1, 1 / max(1, round(np.hypot(*(c - a)) / step)))]
     lo, hi = o.min(0), o.max(0); G = np.array([(x + (j % 2) * step / 2, y) for j, y in enumerate(np.arange(lo[1], hi[1], step * .866)) for x in np.arange(lo[0], hi[0], step)]); G = G + r.uniform(-.22, .22, G.shape) * step; q = g.buffer(-.55 * step); G = G[contains_xy(q, G[:, 0], G[:, 1])] if q.area > 0 else G[:0]
     T = [np.array(t.exterior.coords)[:3] for t in triangulate(MultiPoint(np.r_[R, G])) if g.contains(t.representative_point())]; T = np.array([t if np.cross(t[1] - t[0], t[2] - t[0]) > 0 else t[::-1] for t in T]); V, I = np.unique(np.round(T.reshape(-1, 2), 6), axis=0, return_inverse=True)
-    d = thick(k, V); b.emit(np.c_[V, np.full(len(V), z)], I.reshape(-1, 3), np.tile([0, 0, 1.0], (len(V), 1)), V, "asphalt", 150 - 150 * d + r.uniform(-9, 9, len(V)), None, lod)
+    d = thick(k, V); I = I.reshape(-1, 3); N = np.tile([0, 0, 1.0], (len(V), 1)); P = np.c_[V, np.full(len(V), z)]; wave = .5 + .28 * np.sin(2.3 * V[:, 0] + 1.4 * np.sin(1.9 * V[:, 1])) + .22 * np.sin(3.1 * V[:, 1] + 1.1 * np.sin(2.7 * V[:, 0])); green = wave[I].mean(1) < COVER.get(k, 0)
+    b.emit(P, I, N, V, "asphalt", 150 - 150 * d + r.uniform(-9, 9, len(V)), None, lod)
+    if green.any() and lod == FINE: b.emit(P + (0, 0, .015), I[green], N, V, "leaf_green", 40 + 90 * wave + r.uniform(-20, 20, len(V)), None, lod)      # over the gravel: peep.py looks through leaves
 
 
 def basins(b, thick=.25):
@@ -565,9 +607,9 @@ def beds(b, lod):
         n, h = STAND[k][:2]; z = ground[k]; rr = np.random.default_rng(100 + seed); dens = lambda Q: thick(k, Q); rim = Outline(np.array(Polygon(inner[k]).buffer(-.45, join_style="mitre").exterior.coords))
         ok = lambda Q: (dens(Q) > rr.uniform(size=len(Q))) & free(Q); edge = lambda Q: ok(Q) & ~rim.contains_points(Q); core = lambda Q: ok(Q) & rim.contains_points(Q); tall = lambda Q: h * (.62 + .38 * dens(Q)); flat = lambda Q: np.full(len(Q), z); q = dict(lod=lod)
         if fine:
-            for c, m, br, kp, sd, w, tp in ((g, .11, tint, edge, 3, .0062, cone), (lime, .02, .72, edge, 3, .0052, cone), (g, .23, tint, edge, 3, .0060, None), (g, .24, tint, core, 3, .0085, None), (g, .11, tint, edge, 1, .0075, None), (g, .13, tint, core, 1, .0105, None), (lime, .06, .72, edge, 3, .0050, None), (lime, .08, .72, core, 3, .0065, None), (dry, .02, .6, ok, 3, .0050, None)): horsetail(c, inner[k], tall, flat, int(n * m), w=w, bright=br, sides=sd, keep=kp, tip=tp, back=True, **q)
+            for c, m, br, kp, sd, w, tp in ((g, .11, tint, edge, 3, .0062, cone), (lime, .02, .72, edge, 3, .0052, cone), (g, .23, tint, edge, 3, .0060, None), (g, .24, tint, core, 3, .0085, None), (g, .11, tint, edge, 1, .0075, None), (g, .13, tint, core, 1, .0105, None), (lime, .06, .72, edge, 3, .0050, None), (lime, .08, .72, core, 3, .0065, None), (dry, .02, .6, ok, 3, .0050, None)): horsetail(c, inner[k], tall, flat, int(n * m * (1 if k == "w2" else .76)), w=w, bright=br, sides=sd, keep=kp, tip=tp, back=True, **q)      # between the broad leaves of 2025 fewer stems will do
         else:
-            for c, m, br, sd, w in ((g, .050, tint, 1, .066), (g, .033, tint, 3, .050), (lime, .022, .72, 3, .026)): horsetail(c, inner[k], tall, flat, int(n * m), w=w, bright=br, sides=sd, keep=ok, back=True, **q)
+            for c, m, br, sd, w in ((g, .050, tint, 1, .066), (g, .033, tint, 3, .050), (lime, .022, .72, 3, .026)): horsetail(c, inner[k], tall, flat, int(n * m * (1 if k == "w2" else .72)), w=w, bright=br, sides=sd, keep=ok, back=True, **q)
     for i, k in enumerate(STAND): stand(k, i + 1)
     def places(k, n, gap, x0=-9, x1=99):
         P = Outline(inner[k]); lo, hi = inner[k].min(0), inner[k].max(0); Q = []
@@ -581,9 +623,16 @@ def beds(b, lod):
         for x, y in places(k, n if fine else n // 2, .40): arum(g, x, y, ground[k], r.uniform(*h), s, 4, bright=.64 * low, **L)
     for k, n in (("r1", 13), ("r2", 9), ("w1", 4)):
         for x, y in places(k, n, .5, 1.7 if k == "w1" else -9, 5.2 if k == "w1" else 99): tuft(g, x, y, ground[k], r.uniform(.6, .85), 10, .16, w=.015, bright=.68 * low, rise=(1.25, 1.5), fall=(.7, 1.4), **L)
+    # five summers later: the aerial of October 2025 shows the three reactors and most of w1 closed over with bright green that hangs across the walls, thinner grass in w2. Which plants, one cannot see: clumps of broad arching leaves
+    wild, low_, mid = Green(43), Green(44, "leaf_green", dim=110), Green(45, "leaf_green", dim=250)
+    for k, n, h, R, gap in (("r1", 15, 1.10, .85, .85), ("r2", 15, 1.10, .85, .85), ("r3", 14, 1.10, .85, .85), ("w1", 9, .85, .70, .8), ("w2", 7, .55, .5, .8)):
+        for x, y in places(k, n, gap, 1.6 if k == "w1" else -9): tuft(wild, x, y, ground[k], h * r.uniform(.72, 1.05), 22 if fine else 36, R * r.uniform(.8, 1.1), w=.020 if fine else .0165, bright=r.uniform(.72, .95) * (.62 if new else 1), rise=(.75, 1.4), fall=(-.9, .35), **L)
+        if k == "w2": continue
+        if fine: carpet(wild, inner[k], ground[k], 135, h=.62, L=.50, w=.085, bright=.60 * (.62 if new else 1), **L)
+        else: c = np.mean(BASIN[k][1], 0); hedge(low_, c + (np.array(BASIN[k][1]) - c) * (.965, .915), ground[k], .56 if k[0] == "r" else .40, nx=15, ny=5, seed=50 + ord(k[1]), bright=.40, top=mid)         # from afar one rough dark surface, the clumps stand in it
     if fine:
         for k, n in (("w1", 170), ("w2", 170), ("r3", 40), ("r2", 40), ("r1", 30)): litter(dry, inner[k], ground[k], n, keep=free, tint=165); litter(dead, inner[k], ground[k], n // 2, L=(.03, .09), w=.011, bright=.45, keep=free, tint=60)
-    C = [g, lime, dry, cone, dead, fan]; [q.draw(b, FINE if fine else (1,)) for q in C]; return sum(q.count for q in C)
+    C = [g, lime, dry, cone, dead, fan, wild, low_, mid]; [q.draw(b, FINE if fine else (1,)) for q in C]; return sum(q.count for q in C)
 
 
 def wetlands():
@@ -595,12 +644,14 @@ def wetlands():
         for k, o in P_.items(): i = o.contains_points(P[:, :2]); f[i] = 1 - DEEP * thick(k, P[i])
         return f
     b.deep = deep; basins(b); lids(b); cabinets(b); n = [beds(b, 0), beds(b, 1)]; print("  plants: triangles", n)
-    g, top = Green(41), Green(42, "concrete_mossy", dim=100)
-    for i, (z, q) in enumerate(BASIN.values()): c = np.mean(q, 0); hedge(g, c + (np.array(q) - c) * (.955, .90), z, (.80, .90, 1.15, 1.10, .62)[i], seed=30 + i, bright=.98 * (.36 if LEAF == "leaf_bright" else 1.), top=top)
-    g.draw(b, FAR); top.draw(b, FAR)
+    g, top, pale = Green(41, "leaf_green", dim=140), Green(42, "leaf_green", dim=255), Green(46, "concrete_mossy", dim=100)                                       # from 150 m: closed dark green; the southern row is gravel with two clumps
+    for i, (k, (z, q)) in enumerate(BASIN.items()): c = np.mean(q, 0); hedge(pale if k == "w2" else g, c + (np.array(q) - c) * (.955, .90), z, (.80, .90, 1.0, .95, .16)[i], seed=30 + i, bright=.55, top=None if k == "w2" else top)
+    for i, (x0, x1, y0, y1, h) in enumerate(((3.35, 5.0, -2.45, -.95, .75), (.35, 1.7, -3.1, -.6, .70), (6.2, 7.2, -3.0, -1.9, .45))): hedge(g, [(x0, y0 + .3), (x1 - .4, y0), (x1, y1 - .4), (x0 + .3, y1)], BASIN["w2"][0], h, 2, 1, seed=40 + i, bright=.55, top=top)
+    g.draw(b, FAR); top.draw(b, FAR); pale.draw(b, FAR)
     b.shadow_box(.17, 8.04, 9.3, 12.7, -11.6, -10.22); b.shadow_box(.1, 9.4, 2.8, 9.3, -11.2, -10.5)
     b.foot_ok(12, "beds in the open air, nobody goes in")
     b.note("WaterHub, lower site: place, size and heights of the beds follow the published site plan laid over the lidar of 2018 and two photographs of 2020")
+    b.note("WaterHub, lower site: the clumps of broad leaves over the horsetail stand for the growth that the aerial of 2025 shows; kinds and single plants are not known")
     b.note("WaterHub, lower site: no photograph shows the two northern reactors, the clarifier's lid east of its first metre and the pump stations: the plants there come from the published plant list, the hatch on the clarifier is a guess")
     return b
 

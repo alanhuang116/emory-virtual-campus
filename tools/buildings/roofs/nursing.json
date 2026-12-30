@@ -1,0 +1,5 @@
+{"note": "Building frame (B), metres. Tile roofs without machines; the only thing on them is the well near the ridge of the tall block (centre_nursing.py, well()). Laser survey of 2018, aerial of 2025.",
+ "things": [
+  {"kind": "mushroom", "x": 24.85, "y": 13.15, "z": 37.2, "w": 0.8, "h": 1.6, "curb": 0.95, "up": true, "seen": "laser 2018 (24.8, 12.8) top 38.82; light spot in the aerial of 2025"},
+  {"kind": "mushroom", "x": 26.05, "y": 13.35, "z": 37.2, "w": 0.6, "h": 1.45, "curb": 0.85, "up": true, "seen": "laser 2018 (26.1, 13.7) top 38.61 and (26.6, 13.3) top 38.75"}
+ ]}

@@ -56,6 +56,7 @@ _M = [
     ("sisalblack", "#1d1c1a", .96, 0, "concrete", 2.2, ""), ("sisal", "#cfbd95", .94, 0, "concrete", 2.2, ""), ("sisalred", "#ab2418", .93, 0, "concrete", 2.2, ""), ("sisalgreen", "#12774a", .93, 0, "concrete", 2.2, ""), ("sisalcrack", "#8b7650", .97, 0, None, 1, ""),
     ("flight", "#ffffff", .30, 0, None, 1, "TINT"), ("toy", "#ffffff", .30, 0, "zinc", 3, "TINT"), ("toywhite", "#e6e5e0", .36, 0, "zinc", 3, ""), ("bottleblue", "#2a9fc6", .12, 0, None, 1, "GLASS COAT"), ("soapwater", "#a7d9df", .06, 0, None, 1, ""),
     ("fieldorange", "#c9561b", .52, 0, "zinc", 3, ""), ("lcd", "#98a38a", .20, 0, None, 1, ""), ("cork", "#96704a", .96, 0, "concrete", 6, ""), ("foamblue", "#1c315e", .93, 0, "plastic", 6, ""), ("slate", "#262b2d", .86, 0, "coat", 2, ""),
+    ("smokedroof", "#cdbb98", .5, 0, "coat", 3, "CLOTH"),
 ]
 NAMES = [m[0] for m in _M]; ID = {n: i for i, n in enumerate(NAMES)}
 ATLAS_IDS = {i for i, m in enumerate(_M) if {"ATLAS", "LINES"} & set(m[6].split())}

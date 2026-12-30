@@ -15,7 +15,7 @@ Labels: **[S]** seen in photographs, **[M]** measured (lidar 2018 or photogramme
 | Rear porch | slab u 20.3…22.9, v −1.0…+5.2 | | parapet top 288.0 | |
 | Bridge to Woodruff Library | u −5.0…+0.3, v −25…−45 | | parapet 289.75, roof 289.35 | |
 
-Roof pitch 6:12 (26.5°) on every slope, main, pavilion and wing. Main roof is a truncated hip: white membrane deck u −8.5…+0.6, v −16.6…+21, with a green-copper framed skylight ridge 11.8 × 2.6 m, 1.2 m high, at u −8.2…−5.6, v −3.6…+8.2 [S,M] (visible above the entrance roof from the Quad) and a handful of small fans and vents, only about 0.7 m high (lidar: (u, v) = (−7.6, −10.2), (−2.3, −5.0), (−2.1, 7.3), (−6.0, 10.5), (−6.0, 14.8)); a dark square hatch stands just NE of the skylight. Checked against the 2024 aerial from the NE: deck, skylight, nine arched windows and porch agree within 0.5 m.
+Roof pitch 6:12 (26.5°) on every slope, main, pavilion and wing. Main roof is a truncated hip: white membrane deck u −8.5…+0.6, v −16.6…+21, with a green-copper framed skylight ridge 11.8 × 2.6 m, 1.2 m high, at u −8.2…−5.6, v −3.6…+8.2 [S,M] (visible above the entrance roof from the Quad). Machines, hoods and hatch: see **Roof and rear sides**. Checked against the 2024 aerial from the NE: deck, skylight, nine arched windows and porch agree within 0.5 m.
 Ground: Quad front 280.2 (level), NW end falls to 279.1, NE side 279.9–280.4, SE side 279.5–280.2.
 
 ## Horizontal lines, same all round the main block [M from photo]
@@ -39,6 +39,15 @@ Steps: 5 risers of grey-white marble, 10 m wide at the bottom (v −3.2…+6.8),
 
 ## Eaves and roof [S]
 Overhang 1.4 m. Dark (almost black-green) steel/wood soffit with closely spaced brackets every ~0.75 m, copper verdigris stains. Built-in gutter shows as a dark horizontal line 0.9 m up the slope; below it one more strip of tile forms the scalloped edge. Tile: red clay S/barrel units, about 0.25 m wide, 0.33 m exposed, rounded hip tiles; colours mixed from orange-red to brown-red.
+
+## Roof and rear sides
+Second look of December 2026, for visitors who fly (lidar 2018; oblique photograph of 2005, `film_mc_candlerlibrary_aerial_01`, camera solved; oblique ones of June 2024; vertical one of October 2025). Places in the frame of the script: x along the Quad front, y into the house, z = lidar - 280.
+- **Tiles** [M, colour]: renewed or bleached, clearly paler than on the neighbours: `roof_tile_pale`, neutral tint, made after this roof (mean of four slopes in 2025: sRGB 164,114,98).
+- **Flat top** [M]: the slopes end at z 16.62 against the dark metal edge of a white sheet deck, x 8.2-47.1, y 6.3-16.1, top 16.83. On it: glass ridge in verdigris copper (27.6, 8.2); four ribbed ventilators with curved hoods on kerbs at (15.85, 14.55), (22.45, 13.0), (34.75, 12.75), (45.05, 13.0), the first one the largest; two mushroom fans; a hatch beside the glass ridge with a grey walkway round two of its sides; two white pipes.
+- Three machines of the lidar of 2018, at (12.3, 9.1), (15.0, 9.3) and (39.3, 7.5), are gone in the photograph of 2025 and therefore left out.
+- **Behind the reading room** [M]: low white roof strip between the old wall and the rear wing with two condensers under the eave and a low slanting lid (x 31.1-33.4). Porch with a flat roof behind its parapet.
+- **Walls**: all four sides and both ends of the rear wing are seen in photographs; the north-west end of the wing repeats the south-east one [I]. Drains are typical, not seen.
+- **Rear wing** [M]: hipped roof with its eaves at x 9.0 and 46.15, y 25.44 and 36.62, z 6.93, pitch 26.4 degrees, ridge 9.57 (four planes fitted to the lidar, 2 to 3 cm left over).
 
 ## Materials, sRGB from photos
 Marble in sun 207,210,218 (veins 157,163,172); marble in overcast light 179,180,179; pink band 204,182,178, deeper blocks 167,130,115; stucco 202,187,178; tile 176,116,107 (sunlit crowns 197,136,127, shaded 143,85,76); door 90,87,90; window paint 231,227,227.

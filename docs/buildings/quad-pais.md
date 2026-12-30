@@ -63,3 +63,21 @@ Cream walls with pink bands, dark windows 1.2 m wide, one row per storey. *South
 South end [I]: stucco with bands, strip window in the flat block, two windows per storey under the tile hip.
 
 Photographs in `.cache/ref/quad/pais/`: `tour_9866...` and `film_mc_pais_exterior_front_03` (north end), `..._side_01 ... 04` (court), `..._back_01` (bend from the south). Solved cameras `_cam/pa.json`, `pa5.json`; sheets `_sheets/pa_aer.jpg` (air, NE), `pa_naA.jpg`, `pa_naB.jpg` (west side).
+
+## Roof and rear sides
+
+Measured in December 2026 with the lidar of 2018 (2 points a square metre), the aerial photograph of October 2025 and the oblique photograph of June 2024, which sees this house from the south-east (the court side and every wall that faces north-east). Heights below are script heights (world minus 280).
+
+**Roofing.** Everything flat is bright white membrane (TPO), the brightest roof of the quad, not grey as the first model had it: long roof, terrace, court strip, stair block, white bay, and also the tops of the parapets behind. Only the front of the high parapet toward the court keeps its grey band of 0.17 m, and the broad coping of the low parapet is blue-grey metal.
+
+**Long roof.** It has *no* parapet toward the tiles: the membrane starts at 11.69 beside the last course and falls to a valley at 11.45 (y -18.2, in the south arm v -17.75) with four drains; from there a narrow counter slope climbs to 11.57 at the foot of the parapet of the court, whose top is at 11.95 and 0.30 m broad. The same parapet goes round the south block (roof 11.53) and along the wall at x 22 (12.0). Behind the terrace a white wall 0.4 m thick and as high stands above the ridge of the tiles.
+
+**Terrace** x 22 ... 45.5: falls from 4.61 at the upper wall to 4.31 at the parapet; strip before the long roof 4.35. The low parapet (top 5.43) is 0.8 to 0.95 m broad, not 0.36.
+
+**What stands on it.** Very little, and no machines at all; the first model had three units, a fan and a hatch in invented places. On the terrace a dark strip 1.2 m wide lies at the foot of the wall x 22 (y -9.3 ... -14.5) and a narrow dark line along the foot of the wall y -9; dark walkway pads 1.0 m wide lead from the caged ladder at x 22, y -12.95 (oblique photograph: a dark line up the blank wall, with a dark pad behind the parapet above it) round the corner to the stair block. Besides these: a light housing 1.0 x 1.9 x 1.72 m at (25.4, -18.95); a hatch (47.0, -20.6) with pads to the drain of the stair block; one small grey box on the long roof (-4.96, -15.35), 0.72 m high; a thin pipe 2.25 m high (-24.1, -28.8); two small vents on the terrace, (29.3, -16.4) in both photographs, (28.9, -19.2) in one; a dark strip without height at (-17.0, -36.75), 2.3 x 0.6 m; eight drains, the four in the valley of the long roof each in a dark square of 1.5 m that is folded with the roof, the others in fainter ones of 1.2 m.
+
+**Sides.** The oblique photograph, straightened wall by wall, confirms the blank white walls round the terrace (x 22 but for the ladder, y -9, the south end of the upper storey) and the strip window of the stair block. It also shows the **louvres** of the set-back storey, z 8.0 ... 9.05: five groups on the south arm between piers at u -10.5, -18.3, -26.1 and -33.9, but only two on the north arm between piers at x 8.055 and 16.64. The first model had the piers of the south arm half a bay off and a third group on the north arm that does not exist.
+
+**Far stage** (LOD2, on phones from 75 to 110 m on): the recessed glass of the white bay is drawn flat on its front; the free-standing wall with the bronze plate before the court is a plain block.
+
+**Guessed.** What the light housing is; the kind of the grey box and of the two vents (only seen as spots); the upright bars inside the groups of louvres; south end and foot of the west side as before. Not built because nobody can say what it is: a faint grey field of 3.4 x 1.1 m on the wall of the south arm (u -33.4 ... -30.1, z 5.0 ... 6.1), seen in the oblique photograph only.

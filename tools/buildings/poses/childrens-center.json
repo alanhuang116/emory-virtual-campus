@@ -1,0 +1,90 @@
+{
+ "photos": {
+  ".cache/ref/centre/childrens-center/web/peds_hr_ecc.jpg": {
+   "x": 485.28503,
+   "y": 260.47452,
+   "h": 17.3721,
+   "head": 50.66059,
+   "pitch": 13.13598,
+   "roll": 1.66085,
+   "fov": 37.06634,
+   "cx": -0.05338,
+   "cy": -0.0901,
+   "asp": 1.0,
+   "w": 480,
+   "hpx": 325,
+   "rms": 0.6,
+   "from": "roof edges, ridge, loggia roof and glass canopy of the lidar survey (edges drawn in by 0.38 m), upright edges"
+  },
+  ".cache/ref/centre/childrens-center/web/choa_ecc_hero.jpg": {
+   "x": 508.75386,
+   "y": 280.94784,
+   "h": 17.10827,
+   "head": 55.32751,
+   "pitch": -0.57783,
+   "roll": 1.50845,
+   "fov": 32.9613,
+   "cx": 0.02572,
+   "cy": -0.03549,
+   "asp": 1.0,
+   "w": 1300,
+   "hpx": 350,
+   "rms": 1.0,
+   "from": "stone front, opening, wall corners and post measured in the wide photograph"
+  },
+  ".cache/ref/centre/childrens-center/web/peds_left_unmirrored.png": {
+   "x": 550.96388,
+   "y": 224.66767,
+   "h": 18.31915,
+   "head": -10.30179,
+   "pitch": 15.47428,
+   "roll": -0.21352,
+   "fov": 19.52844,
+   "cx": -0.20893,
+   "cy": 0.14572,
+   "asp": 1.0,
+   "w": 246,
+   "hpx": 154,
+   "rms": 0.7,
+   "from": "windows and pipes of the 6.05 m bays, cornice and eave of the lidar survey; the page shows the picture mirrored"
+  },
+  ".cache/ref/centre/hsrb-1/en13.webp": {
+   "x": 710.36294,
+   "y": 78.57737,
+   "h": 163.98369,
+   "head": -21.86121,
+   "pitch": -27.75066,
+   "roll": -0.57743,
+   "fov": 21.8823,
+   "cx": -0.05435,
+   "cy": 0.13942,
+   "asp": 0.99653,
+   "k1": 0.00851,
+   "w": 640,
+   "hpx": 427,
+   "rms": 1.64
+  },
+  ".cache/ref/centre/hsrb-1/bg6.jpg": {
+   "x": 576.95163,
+   "y": 317.50627,
+   "h": 21.35016,
+   "head": -27.02721,
+   "pitch": 0.66855,
+   "roll": -0.36782,
+   "fov": 71.81529,
+   "cx": 0.00056,
+   "cy": 0.21574,
+   "asp": 1.00096,
+   "k1": -0.00374,
+   "w": 1500,
+   "hpx": 1000,
+   "rms": 0.49
+  }
+ },
+ "frame": [
+  540.0,
+  284.66,
+  -36.4,
+  0.0
+ ]
+}

@@ -1,0 +1,90 @@
+{
+ "frame": [
+  594.62,
+  -58.45,
+  92.39,
+  0.0
+ ],
+ "photos": {
+  ".cache/ref/centre/northdecatur/002.jpg": {
+   "x": 539.58724,
+   "y": -33.87321,
+   "h": 22.03841,
+   "head": 55.36061,
+   "pitch": -0.65176,
+   "roll": -1.45319,
+   "fov": 38.10486,
+   "cx": -0.1164,
+   "cy": -0.22683,
+   "asp": 1.0,
+   "w": 800,
+   "hpx": 533,
+   "rms": 1.1,
+   "from": "wall lattice of the 2025 orthophoto, 5 ft modules; the picture was straightened and cropped, so the flat wall alone leaves the place of the camera open along a line: fixed by the vanishing point of the footbridge"
+  },
+  ".cache/ref/centre/northdecatur/005.jpg": {
+   "x": 544.05235,
+   "y": -27.72602,
+   "h": 21.75606,
+   "head": 118.38858,
+   "pitch": -12.77718,
+   "roll": -1.41003,
+   "fov": 58.44878,
+   "cx": -0.01679,
+   "cy": 0.00077,
+   "asp": 1.0,
+   "w": 1200,
+   "hpx": 800,
+   "rms": 1.1,
+   "from": "wall lattice of the 2025 orthophoto, 5 ft modules"
+  },
+  ".cache/ref/bridges/ndb/mc_ndb_exterior_01.jpg": {
+   "x": 614.21395,
+   "y": -20.26317,
+   "h": 16.81298,
+   "head": -93.66573,
+   "pitch": 22.29788,
+   "roll": 0.89278,
+   "fov": 58.45709,
+   "cx": -0.0,
+   "cy": -0.0,
+   "asp": 1.0,
+   "w": 1200,
+   "hpx": 800,
+   "rms": 0.7,
+   "from": "double mullions of the curve on the 30 ft grid, floor heights of the west wall"
+  },
+  ".cache/ref/centre/north-decatur/karta/375733292_l.jpg": {
+   "x": 479.8967,
+   "y": -144.79498,
+   "h": 13.00352,
+   "head": 63.64479,
+   "pitch": 5.06422,
+   "roll": 0.00297,
+   "fov": 50.24591,
+   "cx": -0.0,
+   "cy": -0.0,
+   "asp": 1.0,
+   "w": 1280,
+   "hpx": 960,
+   "rms": 1.6,
+   "from": "windows of the west wall and plan of the south stair tower"
+  },
+  ".cache/ref/centre/north-decatur/karta/375733294_l.jpg": {
+   "x": 506.12706,
+   "y": -129.80589,
+   "h": 10.65643,
+   "head": 64.39206,
+   "pitch": 8.16649,
+   "roll": -0.58605,
+   "fov": 50.24591,
+   "cx": 0.0,
+   "cy": -0.0,
+   "asp": 1.0,
+   "w": 1280,
+   "hpx": 960,
+   "rms": 1.6,
+   "from": "windows of the west wall and plan of the south stair tower"
+  }
+ }
+}

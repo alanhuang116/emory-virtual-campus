@@ -1,7 +1,9 @@
 // Backs. Thin parts of a model (the edge of a canopy, a bracket, a coping) are often a single sheet of faces, and the game draws faces from the front only: from behind one looks through them.
 // tools/buildings/peep.py finds the triangles whose backs a visitor meets and lists them in .cache/buildings/backs/<slug>.json:
 //   { slug, size, mtimeMs, level: 0, tris }      size and date of the model it was made for; numbers of triangles in the order of idx0
-// The near level gets a second copy of each, turned round. The middle, far and shadow levels and the collider stay as they are (a model with one level only shows it at every distance).
+// tools/buildings/above.py finds those that a drone meets, in all three levels: .cache/buildings/backs/air/<slug>.json
+//   { slug, size, mtimeMs, levels: { 0: tris, 1: tris, 2: tris } }
+// Each level gets a second copy of its marked faces, turned round. The shadow level and the collider stay as they are.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 
 /** The list of a model (what statSync says about its file): { tris, key }, { old: true } when it was made for another version of the model, null when there is nothing to do. */
@@ -13,8 +15,17 @@ export function listOf(file, model) {
   } catch { return { old: true }; }
 }
 
+/** The marks of a model for the look from the air: { levels, key }, { old: true } when they were made for another version of the model, null when there are none. */
+export function airOf(file, model) {
+  if (!existsSync(file)) return null;
+  try { const b = JSON.parse(readFileSync(file, 'utf8')), s = statSync(file); return b.size !== model.size || Math.abs(b.mtimeMs - model.mtimeMs) > 2 ? { old: true } : { levels: b.levels, key: `${s.mtimeMs}|${s.size}` }; } catch { return { old: true }; }
+}
+
+/** Both lists as one: { 0: numbers of triangles, 1: …, 2: … }, undefined when nothing is marked. */
+export function together(list, air) { const o = { 0: [...new Set([...(list?.tris ?? []), ...(air?.levels?.[0] ?? [])])], 1: air?.levels?.[1] ?? [], 2: air?.levels?.[2] ?? [] }; return o[0].length + o[1].length + o[2].length ? o : undefined; }
+
 // Nobody lays tiles on the under side of a roof: the back of a roof covering takes what the building has under its eaves at that place (a red patch in a white soffit would strike the eye more than the hole).
-const M = JSON.parse(readFileSync(new URL('../materials.json', import.meta.url), 'utf8')), named = (r) => new Set(M.filter((m) => r.test(m.name)).map((m) => m.id)), ROOF = named(/^roof_(tile|shingle|slate|membrane|gravel)/), SOFFIT = named(/^(paint|stucco|concrete|cast_stone|plaster|wood|siding|metal_panel|limestone|marble)/);
+const M = JSON.parse(readFileSync(new URL('../materials.json', import.meta.url), 'utf8')), named = (r) => new Set(M.filter((m) => r.test(m.name)).map((m) => m.id)), ROOF = named(/^roof_(tile|shingle|slate|membrane|gravel|capsheet|epdm|tpo|walkpad|sedum)/), SOFFIT = named(/^(paint|stucco|concrete|cast_stone|plaster|wood|siding|metal_panel|limestone|marble)/);
 const CELL = 2, FLAT = 0.004, BACK = 3 / 512; // metres: cells of the search, what counts as the same plane, how far a copy steps back (three steps of the vertex lattice)
 
 /** Area that two triangles of one plane share; both as [x, y] corners, the second one runs anticlockwise. */

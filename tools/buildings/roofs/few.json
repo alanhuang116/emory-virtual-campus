@@ -1,0 +1,5 @@
+{"note": "Few Hall. The white penthouse on the southern slope and the dormer of the ducts on the north are in the script (centre_few.py), places and heights from the lidar of 2018. No photograph shows the slope of the southern wing that looks east.", "things": [
+ {"kind": "vent_pipe", "x": -4.75, "y": 10.35, "r": 0.075, "h": 0.5, "mat": "aluminium", "lod": "near", "seen": "dorms/106: light dot on the shaded northern slope"},
+ {"kind": "vent_pipe", "x": 18.9, "y": -6.4, "r": 0.075, "h": 0.5, "mat": "aluminium", "lod": "near", "seen": "typical: Evans Hall has the same pipes on the slope away from the court"},
+ {"kind": "vent_pipe", "x": 21.6, "y": -13.6, "r": 0.075, "h": 0.5, "mat": "aluminium", "lod": "near", "seen": "typical, as before"}
+]}

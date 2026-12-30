@@ -1,0 +1,10 @@
+{
+ "note": "The machines on this roof are in the landmark script (roof_things). Here only the shingles that stay pale down the slope from the long metal box: both aerials show them, 111 107 122 against 60 85 105 in June 2024 and 128 130 122 against 87 96 91 in October 2025, from x 9.7 to about 14 and from the box to the gutter, palest under the round fan and fading toward the east. (The zinc that the rain washes off such a box keeps algae away; that would explain it.) Five strips down the slope, so that no edge looks cut.",
+ "things": [
+  {"kind": "patch", "x": 9.76, "y": 9.55, "w": 0.3, "d": 4.25, "mat": "roof_shingle_tan", "tint": 95, "seam": false, "seen": "its edge to the west, sharp within 0.4 m"},
+  {"kind": "patch", "x": 10.61, "y": 9.55, "w": 1.4, "d": 4.25, "mat": "roof_shingle_tan", "tint": 212, "seam": false, "seen": "palest part, below the round fan: 140 to 150 in the aerial of 2025, 105 to 124 in that of 2024"},
+  {"kind": "patch", "x": 11.91, "y": 9.55, "w": 1.2, "d": 4.25, "mat": "roof_shingle_tan", "tint": 145, "seam": false, "seen": "below the long box: 120 to 138 in 2025, 100 to 115 in 2024"},
+  {"kind": "patch", "x": 12.96, "y": 9.55, "w": 0.9, "d": 4.25, "mat": "roof_shingle_tan", "tint": 98, "seam": false, "seen": "110 to 130 in 2025, 90 to 100 in 2024"},
+  {"kind": "patch", "x": 13.71, "y": 9.55, "w": 0.6, "d": 4.25, "mat": "roof_shingle_tan", "tint": 66, "seam": false, "seen": "where it fades"}
+ ]
+}

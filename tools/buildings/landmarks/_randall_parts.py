@@ -183,7 +183,7 @@ def walls(b):
     V = [(20.7, -17.0), (20.38, -13.54), (24.3, -14.4), (24.75, -17.7)]
     for l in (FINE, (1,)): plaster(b, up(V[0], V[1], Z0, 20.25), .85, l); plaster(b, up(V[2], V[3], Z0, 20.25), .85, l); plaster(b, flat(V, 20.25, True), .95, l)
     plaster(b, up(V[1], V[0], Z0, 20.25), .7); plaster(b, up(V[3], V[2], Z0, 20.25), .7); b.poly(flat(V, 20.30), "concrete_lit", tint=120, lod=FINE)
-    b.poly([(*q, Z0 + .002) for q in ccw(V)], "paver_buff", tint=40, lod=FINE); P0, P1 = np.array(V[1]), np.array(V[2]); X = [0, .28, .46, .50, .54, .72, 1]
+    b.poly([(*q, Z0 + .008) for q in ccw(V)], "paver_buff", tint=40, lod=FINE); P0, P1 = np.array(V[1]), np.array(V[2]); X = [0, .28, .46, .50, .54, .72, 1]
     for a in (0, .24, .5, .76, 1): c = P0 + (P1 - P0) * a; b.box(c[0] - .05, c[0] + .05, c[1] - .05, c[1] + .05, Z0, 20.2, "metal_taupe_light", skip="TD", tint=60, lod=FINE, bevel=0)
     with b.at(tint=60): [b.bar([(*P0, z), (*P1, z)], .06, .08, "metal_taupe_light", lod=FINE) for z in (17.95, 18.35)]
     plaster(b, up((26.3, -15.6), (24.9, -14.2), Z0, ZI), .8); plaster(b, up(hp(BAYS[1] - HALF, RI), (26.3, -15.6), Z0, ZI), .8)

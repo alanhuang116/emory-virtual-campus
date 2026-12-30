@@ -67,7 +67,7 @@ It is tested in Chrome, Edge, Firefox and Safari, back to Safari 15.4, Firefox 9
 
 ## How real is it?
 
-The shape of the ground comes from an airborne laser survey with a point about every half metre. About 9,000 trees on and around the campus stand at their measured positions with their measured height and crown. Paths, stairs, building outlines, benches, lamps and signs come from OpenStreetMap, the laser survey and aerial photographs of October 2025. Well-known buildings are modelled one by one from photographs and measurements.
+The shape of the ground comes from an airborne laser survey with a point about every half metre. About 9,000 trees on and around the campus stand at their measured positions with their measured height and crown. Paths, stairs, building outlines, benches, lamps and signs come from OpenStreetMap, the laser survey and aerial photographs of October 2025. Well-known buildings are modelled one by one from photographs and measurements. The roofs of all buildings on campus, which the drone looks down on, follow the laser survey and the aerial photographs down to skylights, stair heads and the larger machines.
 
 People are invented, tree species are partly guessed, and buildings away from the centre are simpler. [What is measured, what is estimated, what is missing](docs/KNOWN_GAPS.md) says it exactly.
 

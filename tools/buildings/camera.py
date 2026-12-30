@@ -10,7 +10,8 @@ What a visitor sees (eyes 1.65 m above the drawn ground):
     @az/dist/x/y/z[/fov[/floor]]     looking at a point of the building; floor: height of a terrace you stand on
     d0/az/dist[/fov[/floor]]         the first door (main doors come first), az degrees beside its axis; a wildcard for the slugs gives the entrances of many buildings on one sheet"""
 from __future__ import annotations
-import argparse, json, os, subprocess, sys, tempfile
+import argparse, json, os, subprocess, sys, tempfile, time
+from contextlib import contextmanager
 import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -79,13 +80,68 @@ def eye(spec, meta, w, h):
     return Camera(*p, e, np.degrees(np.arctan2(f[0], f[1])) % 360, np.degrees(np.arctan2(f[2], np.hypot(f[0], f[1]))), 0, rest[0] if rest else 55, w, h)
 
 
+def _aim(c):
+    """JavaScript that puts the camera of the page at c. Far from the building the near plane moves out too: with 0.1 m the depth of the picture is good to 0.2 m only at 600 m, and low things on a roof flicker as they never do in the game, where nobody is that far away."""
+    return f"{{const b=__building.meta.bbox,f=(v,l,h)=>Math.max(l-v,0,v-h),d=Math.hypot(f({c.x},b[0],b[3]),f({c.h},b[1],b[4]),f({-c.y},b[2],b[5]));__stage.camera.near=d>60?.3*d:.1;}} __building.cam({c.js()}); __stage.shadows.invalidate();"
+
+
+PAGES = int(os.environ.get("EMORY_PAGES", 3))  # so many pages are drawn at the same time on this computer, however many people work in this copy
+
+
+@contextmanager
+def turn():
+    """Wait for a free place before a browser is started, first come, first served. A place is a lock on a small file, which the system takes back by itself when a process ends, in whatever way; so is the ticket
+    of everybody who waits."""
+    d = os.path.join(ROOT, ".cache", "tmp"); os.makedirs(d, exist_ok=True); h, t = None, time.time(); me = f"wait{t:.2f}_{os.getpid()}.lock"; mine = open(os.path.join(d, me), "a+b"); _lock(mine)
+    try:
+        while h is None:
+            for k in range(PAGES) if _before(d, me) < PAGES else ():
+                f = open(os.path.join(d, f"page{k}.lock"), "a+b")
+                try: _lock(f); h = f; break
+                except OSError: f.close()
+            if h is None:
+                if time.time() - t > 1200: raise TimeoutError("waited twenty minutes for a free browser place (.cache/tmp/page*.lock)")
+                time.sleep(.25)
+    finally: mine.close(); _drop(os.path.join(d, me))
+    try: yield
+    finally: h.close()
+
+
+def _before(d, me):
+    """How many have waited longer and are still waiting. Tickets that nobody holds any more are thrown away."""
+    n = 0
+    for f in sorted(q for q in os.listdir(d) if q.startswith("wait") and q.endswith(".lock") and q < me):
+        try: g = open(os.path.join(d, f), "r+b")
+        except OSError: continue
+        try: _lock(g); held = False
+        except OSError: held = True
+        g.close(); n += held
+        if not held: _drop(os.path.join(d, f))
+    return n
+
+
+def _drop(f):
+    try: os.remove(f)
+    except OSError: pass
+
+
+def _lock(f):
+    if os.name == "nt": import msvcrt; f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    else: import fcntl; fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _page(args):
+    """Run tools/shot.mjs when it is our turn."""
+    with turn(): return subprocess.run(["node", os.path.join(ROOT, "tools", "shot.mjs"), *args], cwd=ROOT, capture_output=True, text=True, encoding="utf8")
+
+
 def shoot(slug, cams, outs, size=(1600, 900), lod=0, extra=""):
     """Render one or many cameras in one page load. Stops with the message of the page if that fails; no old picture is left behind that could pass for a new one."""
     for o in outs:
         if os.path.exists(o): os.remove(o)
-    os.makedirs(os.path.join(ROOT, ".cache", "tmp"), exist_ok=True); steps = [dict(eval=f"__building.cam({c.js()}); __stage.shadows.invalidate();", wait=350, out=os.path.relpath(o, ROOT).replace(os.sep, "/")) for c, o in zip(cams, outs)]
+    os.makedirs(os.path.join(ROOT, ".cache", "tmp"), exist_ok=True); steps = [dict(eval=_aim(c), wait=350, out=os.path.relpath(o, ROOT).replace(os.sep, "/")) for c, o in zip(cams, outs)]
     fd, f = tempfile.mkstemp(".json", dir=os.path.join(ROOT, ".cache", "tmp")); os.write(fd, json.dumps(steps).encode()); os.close(fd)
-    q = f"slug={slug}&lod={lod}&quiet=1" + (f"&{extra}" if extra else ""); r = subprocess.run(["node", os.path.join(ROOT, "tools", "shot.mjs"), "--page", "dev/building.html", "--size", f"{size[0]}x{size[1]}", "--query", q, "--steps", os.path.relpath(f, ROOT), "--settle", "300"], cwd=ROOT, capture_output=True, text=True, encoding="utf8"); os.unlink(f)
+    q = f"slug={slug}&lod={lod}&quiet=1" + (f"&{extra}" if extra else ""); r = _page(["--page", "dev/building.html", "--size", f"{size[0]}x{size[1]}", "--query", q, "--steps", os.path.relpath(f, ROOT), "--settle", "300"]); os.unlink(f)
     bad = [l for l in (r.stdout + r.stderr).splitlines() if "error" in l.lower() and "X3595" not in l and "warning" not in l[:9]]
     if r.returncode or any("step:" in l for l in bad) or not all(os.path.exists(o) for o in outs):
         for o in outs:
@@ -98,9 +154,9 @@ def many(items, size=(1600, 900), lod=0, extra=""):
     """Render cameras of several buildings in one page load: items = [(slug, camera, file)]."""
     for _, _, o in items: os.path.exists(o) and os.remove(o); os.makedirs(os.path.dirname(o), exist_ok=True)
     os.makedirs(os.path.join(ROOT, ".cache", "tmp"), exist_ok=True); steps, last = [], items[0][0]
-    for s, c, o in items: steps.append(dict(eval=(f"await __building.swap('{s}'); " if s != last else "") + f"__building.cam({c.js()}); __stage.shadows.invalidate();", wait=450, out=os.path.relpath(o, ROOT).replace(os.sep, "/"))); last = s
+    for s, c, o in items: steps.append(dict(eval=(f"await __building.swap('{s}'); " if s != last else "") + _aim(c), wait=450, out=os.path.relpath(o, ROOT).replace(os.sep, "/"))); last = s
     fd, f = tempfile.mkstemp(".json", dir=os.path.join(ROOT, ".cache", "tmp")); os.write(fd, json.dumps(steps).encode()); os.close(fd)
-    r = subprocess.run(["node", os.path.join(ROOT, "tools", "shot.mjs"), "--page", "dev/building.html", "--size", f"{size[0]}x{size[1]}", "--query", f"slug={items[0][0]}&lod={lod}&quiet=1" + (f"&{extra}" if extra else ""), "--steps", os.path.relpath(f, ROOT), "--settle", "300"], cwd=ROOT, capture_output=True, text=True, encoding="utf8"); os.unlink(f)
+    r = _page(["--page", "dev/building.html", "--size", f"{size[0]}x{size[1]}", "--query", f"slug={items[0][0]}&lod={lod}&quiet=1" + (f"&{extra}" if extra else ""), "--steps", os.path.relpath(f, ROOT), "--settle", "300"]); os.unlink(f)
     miss = [o for _, _, o in items if not os.path.exists(o)]
     if miss: print(f"{len(miss)} pictures missing:", (r.stdout + r.stderr)[-1200:], file=sys.stderr)
     return [o for _, _, o in items if os.path.exists(o)]

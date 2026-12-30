@@ -15,7 +15,7 @@ from kit.mesh import earcut2, unit
 from kit.openings import _inset
 from kit.walls import Facade
 
-MB, WH, GR, PK, ST, TC, CR, BZ, TI = "marble_calico", "marble_white", "marble_grey", "marble_pink", "stucco_greige", "terracotta_cream", "paint_cream", "bronze_dark", "roof_tile_flat"
+MB, WH, GR, PK, ST, TC, CR, BZ, TI = "marble_calico", "marble_white", "marble_grey", "marble_pink", "stucco_greige", "terracotta_cream", "paint_cream", "bronze_dark", "roof_tile_flat_brown"
 BL, LN, CC, JT, SL, CO = "marble_block", "stucco_cream", "walk_concrete", "paint_umber", "cast_stone_tan", "marble_coursed"       # calm marble of steps, cheeks and base; terracotta in the niche, paler than under the eaves; walk; open joints; slabs of brown marble in the soffit
 X0, X1, Y0, Y1, AX, MY = .125, 43.605, .31, 16.375, 21.865, 8.3425        # wall faces, axis of the entrance, middle of the narrow ends
 RIM, OV, SOF, GUT = 11.315, 1.19, 11.181, .615                            # top of the lowest tiles, overhang of the steel edge (the tiles reach .035 further), underside of the eaves, distance of the standing gutter from the edge
@@ -114,7 +114,7 @@ class Comb(Lined):
     def _paint_fill(self, p, l, y): o = _inset(self.outline(2), .10); p.pane(np.c_[o[:, 0], np.maximum(o[:, 1], .10)], y, self.glass, lod=(l,))
     def fill(self, p, mat):
         with p.at(scale=K) as q: self.draw(q)
-        x0, x1, z0, z1 = self.cell(2); p.quad((x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1), self.glass, lod=FAR)
+        x0, x1, z0, z1 = self.cell(2); p.quad((x0, -.05, z0), (x1, -.05, z0), (x1, -.05, z1), (x0, -.05, z1), self.glass, lod=FAR)
     def draw(self, p):
         y = self.depth / K; m = self.mat; q = self.region(0); reg = Polygon(q); S = self.PITCH; z = self.PANE
         mid = lambda s: (abs(s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2); seg = [s for s in comb(S, 0, self.PEAKS, self.DROP, 1.2, 4.8, 0) if not (mid(s)[0] < S * 1.01 and mid(s)[1] < z)] + [((e * S, -.05), (e * S, z)) for e in (-1, 1)] + [((-S - .002, z), (S + .002, z))]
@@ -141,7 +141,7 @@ class Screen(Window):
     def inset2(self): return .16
     def fill(self, p, mat):
         with p.at(scale=K) as q: self.draw(q)
-        x0, x1, z0, z1 = self.cell(2); p.quad((x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1), self.glass, lod=FAR)
+        x0, x1, z0, z1 = self.cell(2); p.quad((x0, -.05, z0), (x1, -.05, z0), (x1, -.05, z1), (x0, -.05, z1), self.glass, lod=FAR)
     def lattice(self, p, holes=()):
         """Frame with its holes, honeycomb in the middle, round it a border of long lights in pairs, between them panes with a star of four curved bars."""
         m, g, Z, c = self.mat, self.glass, lambda z: z - self.FOOT, S_ - self.FOOT; R, RI, RP, RF, RM = self.R, self.RI, self.RP, self.RF, self.RM; (_, B0), (_, B1) = self.BAR[0], self.BAR[-1]; BAR, z0 = self.BAR, Z(self.LIGHTS[0])
@@ -209,7 +209,7 @@ class StairLight(Screen):
     def __init__(self, **kw): Window.__init__(self, 2 * self.R * K, (S_ + self.R - self.FOOT) * K, shape="round", depth=.22 * K, mat=CR, segs=(32, 12, 6), **kw)
     def fill(self, p, mat):
         with p.at(0, self.depth, 0, scale=K) as q: self.draw(q)
-        x0, x1, z0, z1 = self.cell(2); p.quad((x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1), self.glass, lod=FAR)
+        x0, x1, z0, z1 = self.cell(2); p.quad((x0, -.05, z0), (x1, -.05, z0), (x1, -.05, z1), (x0, -.05, z1), self.glass, lod=FAR)
     def draw(self, p):
         self.lattice(p); m, g, Z, c = self.mat, self.glass, lambda z: z - self.FOOT, S_ - self.FOOT; o = self.outline(1) / K; p.poly(np.c_[o[:, 0], np.full(len(o), .06), o[:, 1]], m, lod=(1,)); Q = lambda x0, x1, z0, z1, mat, y=0: p.quad((x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1), mat, lod=(1,))
         for s in (-1, 1):
@@ -231,7 +231,7 @@ class Steel(Casement):
             p.frame(a, d, z0, z1, (l, r, self.foot, self.head), y, yb, c.mat, lod=FINE); X, Z = np.linspace(a + l, d - r, 3), np.linspace(z0 + self.foot, z1 - self.head, self.rows + 1); p.mbar(X[1], Z[0], X[1], Z[-1], self.m, y + .006, yb, c.mat); [p.mbar(X[0], z, X[-1], z, self.m, y + .007, yb, c.mat) for z in Z[1:-1]]; p.panes(X, Z, yb, c.glass)
         p.quad((-.004, y - .002, z0 + .01), (.004, y - .002, z0 + .01), (.004, y - .002, z1 - .01), (-.004, y - .002, z1 - .01), BZ, lod=FINE)
         if not p.flat:
-            for h in (z0 + .24, (z0 + z1) / 2, z1 - .24):
+            for h in (z0 + .24, z1 - .24):
                 for x in (x0 + .004, x1 - .016): p.quad((x, y - .003, h - .055), (x + .012, y - .003, h - .055), (x + .012, y - .003, h + .055), (x, y - .003, h + .055), "paint_umber", lod=FINE)
 
 
@@ -527,7 +527,7 @@ def main_block(b):
     for x in (AX - RN, AX + RN): q = [(x, Y0, .534), (x, BACK, .534), (x, BACK, 2.27), (x, Y0, 2.27)]; b.quad(*(q if x < AX else q[::-1]), WH, lod=FINE)
 
     # -------- bed mould of terracotta: a garland between small shields
-    w.band(10.7465, BED0, TC, lod=FINE); w.band(10.7465, BED1, TC, lod=COARSE)
+    w.band(10.7465, BED0, TC, lod=FINE, tol=(.006, .02, .15)); w.band(10.7465, BED1, TC, lod=COARSE)
     for f in w: garland(f, near=f in (F, E))
     afar(w); return w
 
@@ -614,26 +614,56 @@ def eaves(b, w, r):
     for x, z in ((42.483, LO), (33.80, LO), (14.294, HI), (1.373, HI)): pipe(R, X1 - x, z)
 
 
+def worn(e, x, y):
+    """Material and mean tint of the tiles at a place of slope e (0 Quad, 1 south-west, 2 rear, 3 north-east): dark with algae toward the Quad and low down, paler along the ridge; between the tower and x 34.6
+    the rear slope was laid anew, with a sharp edge (aerial photograph of 2025, oblique ones of 2024)."""
+    up = min(1.0, {0: y, 1: 43.96 - x, 2: 16.73 - y, 3: x + .23}[e] / 8.38); at = lambda *t: float(np.interp(up, (0, .55, .8, 1), t))
+    if e == 2 and NEW[0] < x < NEW[1]: return "roof_tile_flat_pale", at(55, 62, 70, 75)
+    return TI, {0: at(10, 18, 58, 84), 1: at(214, 222, 236, 244), 2: at(48, 58, 96, 124), 3: at(56, 66, 100, 118)}[e]
+
+
+NEW = (24.75, 34.6)
+
+
 def shingles(b, r):
     """Flat clay tiles .21 m wide in rows of .27 m (the library draws them .28 x .36). Up close every row is a strip of its own, 16 mm higher at its lower edge than the row under it: the
-    light on these edges draws the lines that are seen from the ground. Further off the slopes are flat."""
+    light on these edges draws the lines that are seen from the ground. Further off the slopes are flat, in a few pieces by their weathering."""
     cut = unary_union([Polygon(h) for h in r.holes]); h, row = .016, .27
+    def flat(f, g, mat, tint):
+        k, e = f["k"], f["e"]; d, n = r.F.d[e], r.F.n[e]; sl = r.S[k] / r.F.s[e]
+        for q in getattr(g, "geoms", [g]):
+            if q.geom_type != "Polygon" or q.area < 1e-4: continue
+            V = np.array(orient(q).exterior.coords)[:-1]; t = (V @ n - r.F.c[e]) / r.F.s[e]
+            b.emit(np.c_[V, r._z(k, e, V)], earcut2([V]), np.broadcast_to(unit(np.r_[-n * sl, 1.0]), (len(V), 3)), np.c_[(V - r.ring[e]) @ d, r.v0[k] + (t - r.T[k]) * r.F.s[e] * np.hypot(1, sl)] * 1.33, mat, tint, uv_done=True)
     def surface():
-        keep, put = b._levels, b.emit; b._levels = tuple(l for l in keep if l); b.emit = lambda P_, I, N, UV, *k, **q: put(P_, I, N, np.asarray(UV) * 1.33, *k, **q)
-        try: type(r)._surface(r)
-        finally: del b.emit
-        b._levels = tuple(l for l in keep if not l); rng = np.random.default_rng(16)
-        for f in r.facets:
-            k, e = f["k"], f["e"]; d, n = r.F.d[e], r.F.n[e]; o = r.ring[e]; uv = lambda p: np.c_[(p - o) @ d, (p - o) @ n]; q = uv(f["ring"]); g = Polygon(q).difference(Polygon(uv(np.array(TOWER))).union(Polygon(uv(np.array(LOW)))) if e == 2 else Polygon()); a0, a1 = q[:, 1].min(), q[:, 1].max(); sl = r.S[k]; cs = 1 / np.hypot(1, sl)
-            m, dp = {0: (3, (a1 - a0) / 3), 3: (int(np.ceil((a1 - a0) / (row * cs) - .02)), row * cs)}.get(k, (1, a1 - a0)); up = h if k in (0, 3) else 0; mt = r.stages[k]["mat"] or r.mat
+        keep = b._levels; rng = np.random.default_rng(16)
+        for l in keep:
+            b._levels = (l,)
+            for f in r.facets:
+                k, e = f["k"], f["e"]; g = Polygon(f["ring"]).difference(cut)
+                if k in (1, 2): flat(f, g, r.stages[k]["mat"], 128); continue
+                if l == 0: continue
+                if k == 0 or l == 2: flat(f, g, *worn(e, 15, {0: 0, 2: 16.7}.get(e, 8)) if k == 0 else (TI, {0: 30, 1: 226, 2: 110, 3: 80}[e])); continue
+                a = (4.4, 6.7) if e == 0 else (12.4, 10.0) if e == 2 else (); ys = sorted((-9, *a, 99)); xs = (-9, *NEW, 99) if e == 2 else (-9, 99)
+                for u, v in zip(xs, xs[1:]):
+                    for y0, y1 in zip(ys, ys[1:]):
+                        p = g.intersection(box(u, y0, v, y1))
+                        if p.area > .01: c = p.representative_point(); flat(f, p, *worn(e, c.x, p.centroid.y))
+        b._levels = tuple(l for l in keep if not l)
+        for f in r.facets if b._levels else ():
+            k, e = f["k"], f["e"]; d, n = r.F.d[e], r.F.n[e]; o = r.ring[e]; uv = lambda p: np.c_[(p - o) @ d, (p - o) @ n]
+            if k in (1, 2): continue
+            q = uv(f["ring"]); g = Polygon(q).difference(Polygon(uv(np.array(TOWER))).union(Polygon(uv(np.array(LOW)))) if e == 2 else Polygon()); a0, a1 = q[:, 1].min(), q[:, 1].max(); sl = r.S[k]; cs = 1 / np.hypot(1, sl); m, dp = (3, (a1 - a0) / 3) if k == 0 else (int(np.ceil((a1 - a0) / (row * cs) - .02)), row * cs)
             for j in range(m):
-                a, c = a0 + j * dp, min(a0 + (j + 1) * dp, a1); s = g.intersection(box(-99, a, 99, c)) if m > 1 else g
-                for s in getattr(s, "geoms", [s]):
-                    if s.geom_type != "Polygon" or s.area < 1e-4: continue
-                    V = np.array(orient(s).exterior.coords)[:-1]; p = o + V[:, :1] * d + V[:, 1:] * n; z = r._z(k, e, p); t0, t1 = rng.normal(84, 24, 2) if up else (128, 128); x = V[:, 0]; tint = np.clip(t0 + (t1 - t0) * (x - x.min()) / max(np.ptp(x), 1e-6), 36, 220)
-                    b.emit(np.c_[p, z + up * (1 - (V[:, 1] - a) / dp)], earcut2([V]), np.broadcast_to(unit(np.r_[-n * (sl - up / dp), 1.0]), (len(V), 3)), np.c_[x, (j + (V[:, 1] - a) / dp) * row] * 1.33, mt, tint, uv_done=True)
-                    E = V[np.abs(V[:, 1] - a) < 1e-4]
-                    if up and len(E) > 1 and not (k == 3 and j == 0): x0, x1 = E[:, 0].min(), E[:, 0].max(); A = np.array([o + d * x + n * a for x in (x0, x1)]); zz = r._z(k, e, A); b.quad((*A[0], zz[0]), (*A[1], zz[1]), (*A[1], zz[1] + h), (*A[0], zz[0] + h), "terracotta_red", tint=128)
+                a, c = a0 + j * dp, min(a0 + (j + 1) * dp, a1); u = sorted(r.ring[e][0] + d[0] * np.array([-99, 99])) if e != 2 else (-99, *NEW, 99); u = [(v - o[0]) * d[0] for v in u] if e in (0, 2) else [-99, 99]
+                for u0, u1 in zip(sorted(u), sorted(u)[1:]):
+                    s = g.intersection(box(u0, a, u1, c))
+                    for s in getattr(s, "geoms", [s]):
+                        if s.geom_type != "Polygon" or s.area < 1e-4: continue
+                        V = np.array(orient(s).exterior.coords)[:-1]; p = o + V[:, :1] * d + V[:, 1:] * n; z = r._z(k, e, p); mt, t = worn(e, *p.mean(0)); t0, t1 = rng.normal(t, 22, 2); x = V[:, 0]; tint = np.clip(t0 + (t1 - t0) * (x - x.min()) / max(np.ptp(x), 1e-6), 0, 250)
+                        b.emit(np.c_[p, z + h * (1 - (V[:, 1] - a) / dp)], earcut2([V]), np.broadcast_to(unit(np.r_[-n * (sl - h / dp), 1.0]), (len(V), 3)), np.c_[x, (j + (V[:, 1] - a) / dp) * row] * 1.33, mt, tint, uv_done=True)
+                        E = V[np.abs(V[:, 1] - a) < 1e-4]
+                        if len(E) > 1 and not (k == 3 and j == 0): x0, x1 = E[:, 0].min(), E[:, 0].max(); A = np.array([o + d * x + n * a for x in (x0, x1)]); zz = r._z(k, e, A); b.quad((*A[0], zz[0]), (*A[1], zz[1]), (*A[1], zz[1] + h), (*A[0], zz[0] + h), "terracotta_red", tint=60 if e == 0 else 110)
         b._levels = keep
     r._surface = surface
 
@@ -644,14 +674,14 @@ def roof(b, w):
     q = np.array(r.ring); c = q.mean(0); Z = lambda k: float(r.Z[k]); at = lambda i, s: q[i] - np.sign(q[i] - c) * s; top = 11.58                  # height of the board on the photograph
     for i in range(4):
         A, B = at(i, GUT), at((i + 1) % 4, GUT); L = np.linalg.norm(B - A); d = (B - A) / L
-        with b.at(*A, 0, rot=float(np.degrees(np.arctan2(d[1], d[0])))) as p: p.box(.15, L - .15, -.02, 0, Z(1) - .01, top, BZ, skip="D", bevel=0, tint=100, lod=FINE); p.quad((.15, -.01, Z(1)), (L - .15, -.01, Z(1)), (L - .15, -.01, top), (.15, -.01, top), BZ, tint=100, lod=(1,))
+        with b.at(*A, 0, rot=float(np.degrees(np.arctan2(d[1], d[0])))) as p: p.box(.15, L - .15, -.02, 0, Z(1) - .01, top, BZ, skip="D", bevel=0, tint=100, lod=FINE); p.quad((.15, -.01, Z(1)), (L - .15, -.01, Z(1)), (L - .15, -.01, top), (.15, -.01, top), BZ, tint=100, lod=(1,)); p.quad((L - .15, -.01, Z(1)), (.15, -.01, Z(1)), (.15, -.01, top), (L - .15, -.01, top), BZ, tint=100, lod=(1,))
     half = c[1] - q[0][1]; J = [((*at(i, half), r.top), (*at(j, half), r.top)) for i, j in ((0, 1),)] + [((*at(i, GUT + .22), Z(3)), (*at(i, half), r.top)) for i in range(4)] + [((*q[i], RIM), (*at(i, GUT), Z(1))) for i in range(4)]
-    for a, e in J:                                                                                                             # strips of sheet metal along ridge and hips
+    for a, e in J:                                                                                                             # ridge and hip tiles: paler than the slopes from above (2024, 2025)
         a, e = np.array(a), np.array(e); d = unit(e - a); s = unit(np.cross(d, [0, 0, 1.0])); v = np.cross(s, d)
-        for l, X in ((0, [(.095, -.026), (.030, .036), (-.030, .036), (-.095, -.026)]), (1, [(.09, -.02), (0, .045), (-.09, -.02)])):
-            for (x0, z0), (x1, z1) in zip(X[:-1], X[1:]): b.quad(a + s * x0 + v * z0, e + s * x0 + v * z0, e + s * x1 + v * z1, a + s * x1 + v * z1, "metal_taupe", lod=(l,))
+        for l, X in ((0, [(.16, -.045), (.055, .044), (-.055, .044), (-.16, -.045)]), (1, [(.16, -.04), (0, .055), (-.16, -.04)])):
+            for (x0, z0), (x1, z1) in zip(X[:-1], X[1:]): b.quad(a + s * x0 + v * z0, e + s * x0 + v * z0, e + s * x1 + v * z1, a + s * x1 + v * z1, "roof_tile_flat_pale", tint=16, lod=(l,))
     with b.at(18.76, 5.75, r.height(18.76, 5.75)) as p: p.pipe([(0, 0, -.03), (0, 0, .25)], .055, "paint_cream", n=(8, 0, 0))
-    with b.at(33.6, 9.3, r.height(33.6, 9.3)) as p: p.box(-.25, .25, -.25, .25, -.2, .36, "metal_taupe", skip="D", lod=FINE)
+    z = r.height(33.7, 9.6) + .30; b.box(33.1, 34.3, 9.0, 10.2, z - .7, z, "bronze_dark", skip="DT", lod=MID, bevel=0); b.box(33.1, 34.3, 9.0, 10.2, z - .1, z, "bronze_dark", skip="D", lod=MID, tint=200); b.box(33.24, 34.16, 9.14, 10.06, z - .05, z + .05, "metal_panel_light", skip="D", lod=MID, tint=90)   # low skylight or hatch behind the ridge: pale middle, dark frame (2025), .3 m high (lidar)
     return r
 
 
@@ -707,7 +737,7 @@ def grounds(b):
     b.note("Carlos Hall: the south-west half stands behind an areaway 1.7 m deep under a steel grating; the grating lies on the drawn ground, the pit is not there.")
 
 
-TOWER, LOW = [(25.05, 14.85), (29.35, 14.85), (29.35, 18.45), (25.05, 18.45)], [(24.75, 10.45), (29.45, 10.45), (29.45, 14.85), (24.75, 14.85)]   # lift tower of 1985 and the lower part before it
+TOWER, LOW = [(25.05, 14.85), (29.35, 14.85), (29.35, 18.45), (25.05, 18.45)], [(24.95, 12.25), (26.55, 10.70), (29.50, 11.20), (29.50, 14.85), (24.95, 14.85)]   # lift tower of 1985 and the lower part before it, askew toward the ridge (lidar 2018, photograph of 2025)
 
 
 def swag(p, x, z, mat):
@@ -751,9 +781,10 @@ def rear(b, w):
     b.poly([(16.8, y1 - .04, -1.86), (19.4, y1 - .04, -.36), (19.4, y1 + .32, -.36), (16.8, y1 + .32, -1.86)], BL); b.quad((16.8, y1 + .28, -3.4), (16.8, y1, -3.4), (16.8, y1, -1.95), (16.8, y1 + .28, -1.95), ST); b.collide_box(16.8, 25.0, y1, y1 + .28, -3.4, -.4)
     b.paving.append(np.round(b.campus(np.array([(14.5, 16.95), (16.75, 16.95), (16.75, 18.60), (16.2, 22.8), (14.3, 22.8)])), 2).tolist())          # a walk from its foot to the road behind the house
     # stair and lift tower of 1985, faced with smooth slabs, and the low entrance beside it
-    t, l = TOWER, LOW; b.walls(t, z1=14.25, mat=CO, name="tower"); b.deck(offset_ring(t, .70), 14.25, 14.52, "concrete_smooth", top="roof_membrane", collide=False)
-    b.walls(l, z1=13.88, z0=12.0, mat=CO, name="tower-low", shadow=False, collide=False); b.flat_roof(l, 13.88)
-    with b.at(25.25, 10.9, 13.88) as p: p.equipment(.9, 1.0, .85)
+    t, l = TOWER, LOW; b.walls(t, z1=14.25, mat=CO, name="tower"); b.deck(offset_ring(t, .70), 14.25, 14.47, "concrete_smooth", top="roof_tpo", collide=False)
+    b.walls(l, z1=13.90, z0=12.0, mat=CO, name="tower-low", shadow=False, collide=False); b.flat_roof(l, 13.90, "roof_tpo", tint=120); edge = Profile(-.10, .0).to(-.10, .055).to(.025, .055).to(.025, -.09)
+    b.sweep([l[4], *l[:4]], edge, "metal_taupe", z=13.90, lod=MID, tol=(0, 0, 0), min_out=(0, 0, 9)); b.sweep(offset_ring(t, .70), Profile(-.12, .0).to(-.12, .13).to(.025, .13).to(.025, -.10), "metal_taupe", z=14.47, closed=True, lod=MID, tol=(0, 0, 0), min_out=(0, 0, 9))
+    b.box(26.5, 28.4, 14.3, 16.5, 14.40, 14.78, "metal_panel_light", skip="D", tint=170, lod=ALL, bevel=0); b.box(27.35, 28.45, 15.35, 16.45, 14.78, 15.22, "metal_panel_light", skip="D", tint=235, lod=MID); b.box(27.30, 28.50, 15.30, 16.50, 14.78, 14.86, "bronze_dark", skip="D", lod=FINE)      # flat kerb of the laser survey, on it a small white housing (oblique photographs of 2024)
     a = [(29.35, Y1 - .05), (32.35, Y1 - .05), (32.35, 18.75), (29.35, 18.75)]; q = b.walls(a, z1=.41, mat=CO, name="annex", shadow=False); b.flat_roof(a, .41); g = max(float(b.ground(x, 19.4)) for x in (30, 31, 32))
     q.back.put(Door(1.9, 2.35, leaves=2, leaf=Leaf("g", (), stile=.09), mat=BZ, depth=.3, use="lobby"), q.back.L / 2, g + .02); b.box(29.7, 32.0, 18.75, 20.5, g - .4, g + .02, "step_concrete", skip="D", collide=True)
     b.foot_ok(7, "the back door lies .45 m behind the face of the wall, in the foot of 1916 (photograph of 1960)", x=22.99, y=16.37)

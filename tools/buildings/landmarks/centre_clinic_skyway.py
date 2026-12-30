@@ -5,8 +5,9 @@ stair tower of the deck and sends an arm north to Winship.
 
 MEASURED. Plan: lidar of 2023, the edge lies where the strength of the returns falls to one half (within 5 cm on the skyway over Clifton Road). Heights of the roof, of the ledge below the glass, tops of
 the signs: lidar. Ring and bridge (posts, transoms, floor, foot, tubes, columns): the dusk photograph of the opening, camera fitted to 1 px; lidar and photograph agree within 10 cm. North side of the slanting
-bridge, its column, the lift box: three aerial photographs of 2024. SEEN: colours, tubes, form of the edges, the western sign. GUESSED: rhythm of the posts east of the bridge, cladding of the lift
-shaft, that the arm stands free, the partner of the column, handrails; the two eastern signs are blank because no picture shows their text.
+bridge, its column, the lift box: three aerial photographs of 2024. The roofs carry nothing but that box; puddle marks and drains stand in tools/buildings/roofs/clinic-skyway.json. SEEN: colours,
+tubes, form of the edges, the western sign. GUESSED: rhythm of the posts east of the bridge, cladding of the lift shaft, that the arm stands free, the partner of the column, handrails; the two eastern
+signs are blank because no picture shows their text.
 
 Frame: metres east and north of the campus point (370, 120), heights above 280 m as everywhere. See _skyways.py for the glass."""
 import glob, os, sys
@@ -86,15 +87,15 @@ for i0, i1 in zip(I[:-1], I[1:]): b.quad(z(i0, 17.15), z(i1, 17.15), z(i1, top(r
 
 # ---------------------------------------------------------------------------------------------- roofs and ceilings
 def inner(F, J, d): return F.P[J] - F.m[J] * d
-def cover(pieces, roof):
+def cover(pieces, roof, tint=165):
     """Roof (or ceiling) over the area inside the given pieces of the fronts: (front, points, heights) or (None, places, heights)."""
-    q, z = zip(*[(P if F is None else inner(F, P, .2 if roof else .36), h if F is None else h[P]) for F, P, h in pieces]); q, z = np.vstack(q), np.concatenate(z); return lid(b, q, z, "roof_membrane", tint=150) if roof else soffit(b, q, z, CEIL)
+    q, z = zip(*[(P if F is None else inner(F, P, .2 if roof else .36), h if F is None else h[P]) for F, P, h in pieces]); q, z = np.vstack(q), np.concatenate(z); return lid(b, q, z, "roof_tpo", tint=tint) if roof else soffit(b, q, z, CEIL)      # white membrane: 219 211 197 on the block, 232 221 207 on the bridge in the aerial of 2025
 back = np.array([loc(354.2, 109.5), loc(377.0, 109.5)]); j3 = int(np.argmin(np.abs(yS - 131))); w3 = iCor + 12
 for roof, hN, hS, hW, hb in ((True, roofN - .03, roofS - .03, roofW - .03, RIDGE(np.array([109.5, 109.5])) - .03), (False, footN - .24, footS - .24, footW - .24, np.array([11.72, 12.46]))):
     cover([(N, i(w3, N.N), hN), (None, back, hb), (S, i(1, j3 + 1), hS)], roof)                                                                         # ring and bridge
-    cover([(N, i(iLob, w3 + 1), hN), (S, i(j3, jL + 1), hS)], roof)                                                                                  # corner block and the bridge beside the lobby
+    cover([(N, i(iLob, w3 + 1), hN), (S, i(j3, jL + 1), hS)], roof, 120)                                                                                  # corner block and the bridge beside the lobby
     cover([(N, i(0, iLob + 1), hN), (S, i(jL, S.N), hS), (W, i(0, W.N), hW)], roof)                                                                  # slanting bridge and arm
-x0, x1, y0, y1 = 1.05, 4.15, 14.35, 20.55; b.box(x0, x1, y0, y1, 19.1, 19.92, CLAD, skip="BT", bevel=0, lod=ALL); b.poly([(x0, y0, 19.92), (x1, y0, 19.92), (x1, y1, 19.92), (x0, y1, 19.92)], "roof_membrane", tint=150, lod=ALL)   # head of the lift shaft on the roof
+x0, x1, y0, y1 = 1.05, 4.15, 14.35, 20.55; b.box(x0, x1, y0, y1, 19.1, 19.92, CLAD, skip="BT", bevel=0, lod=ALL); b.poly([(x0, y0, 19.92), (x1, y0, 19.92), (x1, y1, 19.92), (x0, y1, 19.92)], "roof_tpo", tint=190, lod=ALL)   # head of the lift shaft on the roof
 
 def seam(p, q, zp, zq, w=.022):
     """Open joint of the ceiling: a dark line a little below it."""

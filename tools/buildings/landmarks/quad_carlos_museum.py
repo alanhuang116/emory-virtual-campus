@@ -23,6 +23,7 @@ TR, FL, TB, DK = "step_stone", "paver_pale", first("wood_silver", "step_concrete
 SHADE = first("stucco_taupe", "stucco_grey")                                                                # plaster of the recess that never sees the sky
 COL = "stucco_smooth"                                                                                 # round columns of the terrace, cleaner than the slabs they carry
 TT, CT = 128, 235                                                                                  # tint of the teal metal
+TI, TITINT, TP = "roof_tile_pale", 128, "roof_tpo"                                                     # barrel tiles laid anew in 2024-25 (pale salmon from above), white sheet of the link
 
 AX = .75; X = lambda d: AX + d
 YW, YP, YR, YS, YB = -5.565, -8.13, -2.90, -7.615, -10.26       # Quad side: main wall, pavilions (front, back), parapet of the stairs, entrance block
@@ -210,7 +211,7 @@ def portal(f, u, z1, w, deep, *, frame=.31, foot=None, walk=True, top=None, join
     if deep:
         with f.on(u) as p: lining(p, -a, a, [z0, *joints], z1, 0, deep, key=(f.run.name, f.i, round(u, 1)))
     if far:
-        with f.on(u) as p: p.quad((-a, -.08, z0), (a, -.08, z0), (a, -.08, z1), (-a, -.08, z1), "shadow_void", lod=FAR)
+        with f.on(u) as p: p.quad((-a, -.08, z0), (a, -.08, z0), (a, -.08, z1), (-a, -.08, z1), "concrete_formed", tint=10, lod=FAR)  # not black: near by one sees the paving inside
 
 
 def run(b, s, pts, z1, **kw):
@@ -576,7 +577,7 @@ def bay(b):
             xs, zs = s * .93, -.91; n = unit(np.array([-s * (za - zf), 0, -hb])); q = np.array([xs, YC - 20.2, zs]); e = unit(np.cross([0, 1.0, 0], n)); a = np.radians(np.arange(12) * 30)
             for rad, mt, off in ((.12, SS, .004), (.095, "lamp_glow", .008)): V = q + n * off + np.outer(np.cos(a) * rad, [0, 1, 0]) + np.outer(np.sin(a) * rad, e); V = V if np.cross(V[1] - V[0], V[2] - V[0]) @ n > 0 else V[::-1]; p.poly(V, mt, lod=FINE)
             p.collide_quad(*[(x, y, z) for x, y, z in ((s * hb, 0, zf), (s * hb, dp, zf), (0, dp, za), (0, 0, za))]); p.collide([(s * (hb + .06), 0, zf), (0, 0, za), (s * (hb + .06), 0, za)], [[0, 1, 2]])
-        p.poly([(-hb, -.10, zf), (hb, -.10, zf), (0, -.10, za)], "shadow_void", lod=FAR)
+        p.poly([(-hb, -.10, zf), (hb, -.10, zf), (0, -.10, za)], "concrete_formed", tint=10, lod=FAR)
         e = hb * (za - H) / (za - zf) + .01; p.poly([(-e, dp + .001, H - .004), (e, dp + .001, H - .004), (0, dp + .001, za + .008)], SHADE, tint=60, lod=MID)   # the tip of the tunnel above the ceiling of the lobby
     r = b.walls([(X(hw), y1), (X(-hw), y1), (X(-hw), y2), (X(hw), y2), (X(hw), y1)][::-1], z1=H, z0=zf - .8, mat=ST, closed=False, shadow=False, name="lobby", lod=MID)
     r.zone(-9, BP[0], PK); wall = {round(f.a[1] + f.e[1], 2) if abs(f.dir[0]) > .5 else f.a[0]: f for f in r}; back, inn = wall[round(2 * y2, 2)], wall[round(2 * y1, 2)]
@@ -604,7 +605,7 @@ def bay(b):
         g = v[3]; e = 0 if i else .012; op = LV if i == 2 else Window(.955, z1 - z0 - e, Fixed(1, 1, stile=.012), frame=.03, mat=TE, glass="glass_dark", depth=.18, use="hall", lod2=False)
         for f in v: f.uv0 = np.array([.4 * i, -z0 + .02])
         for d in (-2.41, -.803, .803, 2.41): g.put(op, g.L / 2 + d, z0 + e, tint=TT)
-        strips(g, .4, g.L - .4, z1, h=z1 - z0, mat="shadow_void")
+        strips(g, .4, g.L - .4, z1, h=z1 - z0, mat="glass_dark")
     for k, (z0, z1, e) in enumerate(((8.36, 8.62, .15), (9.60, 9.86, .15), (10.82, 11.17, .15))):
         with b.at(uv=(.3 * k, .34 - z0)) as p: p.box(X(-4.14), X(4.14), y0, YC + e, z0, z1, ST, lod=MID); p.box(X(-4.14), X(4.14), y0, YC + e, z0, z1, ST, skip="FD", lod=FAR)
         b.box(X(-4.16), X(4.16), YV + .02, YC + e + .02, z1 - .03, z1 + .012, "paint_white", skip="F", lod=FINE)
@@ -677,8 +678,11 @@ def pergola(b, F):
 
 # ---------------------------------------------------------------------------------------------- roof
 def roof(b, w, F):
-    """Low hipped tile roof; gutter in two steps; soffit with square fields sunk 2 cm, some of them vents."""
-    o = .80; r = b.roof(walls=w, overhang=o, z=EAVE + .10 * .36, pitch=20, mat="roof_tile", tint=150); edge = Profile(-.03, -.24).to(-.01, -.24).to(-.01, -.04).to(-.03, -.04)
+    """Low hipped tile roof that ends a hand above a broad white gutter (photograph of 2025, lidar); under it the edge in two steps; soffit with square fields sunk 2 cm, some of them vents.
+    Toward the link the last tiles of the south-west pavilion run into a low white box."""
+    o = .80; r = b.roof(walls=w, overhang=o, z=EAVE + .016, stages=[stage(run=.54, rise=.03, mat="paint_white"), stage(run=.015, rise=.19, mat="metal_taupe"), stage(pitch=20, ends=True)], mat=TI, tint=TITINT, tiles=dict(skip=(), seg=3), valley="paint_grey", holes=[[(17.35, -3.05), (21.35, -3.05), (21.35, -1.55), (17.35, -1.55)]]); edge = Profile(-.03, -.24).to(-.01, -.24).to(-.01, -.04).to(-.03, -.04)
+    for p, q in r.lines()["valley"]:  # the kit draws the metal of the valleys near the camera only
+        if np.linalg.norm(q - p) > 1: d = unit(q - p); s = unit(np.cross(d, [0, 0, 1.0])) * .10; h = np.array([0, 0, .06]); b.quad(p + s + h, q + s + h, q - s + h, p - s + h, "paint_grey", lod=(1,))
     r.eaves(w, slope=False, drop=r.z - SOFFIT, mat=PL, fascia=edge, fascia_mat=DK, lod=COARSE); b.sweep(r.rim(), edge, DK, closed=True, lod=FINE, min_out=(0, 0, 0))
     with b.at(tint=75): r.gutter(Profile().by(.06).by(0, .155).by(-.015).by(0, .015).by(.045).by(0, .08).by(-.012).by(0, -.07).by(-.05).by(0, -.06).back(), GU, drop=r.z - SOFFIT - .25, lod=FINE); r.gutter(Profile().by(.085).by(0, .25).back(), GU, drop=r.z - SOFFIT - .25, lod=(1,))
     S, hole, out, h = w.sides, [], .50, .19
@@ -698,8 +702,9 @@ def roof(b, w, F):
         for z in (3.4, 6.2, 9.0): b.box(*sorted((x(15.32), x(15.52))), -5.77, YW, z, z + .035, "paint_white", skip="B", lod=FINE)
         b.pipe([(x(4.36), 20.25, 11.22), (x(4.36), 20.25, 11.05), (x(4.30), 19.66, 10.72), (x(4.30), 19.62, 10.60), (x(4.30), 19.62, -3.3)], .072, "paint_white", n=(10, 4, 0), caps=False)
     x = X(-MX); b.pipe([(x - .62, YR + .62, 11.22), (x - .62, YR + .62, 11.08), (x - .16, YR + .16, 10.74), (x - .11, YR + .11, 10.62), (x - .11, YR + .11, .84)], .06, GU, n=(10, 4, 0), caps=False)
-    z = float(r.height(-3.6, 16.5)); b.box(-3.9, -3.3, 16.05, 17.0, z - .5, 14.45, "paint_umber", skip="D")
-    with b.at(-3.6, 16.5, 14.45) as p: p.revolve(Profile(.25, 0).to(.25, .30).to(.29, .30).to(.29, .42).to(.24, .44).to(.24, .54).to(.29, .56).to(.29, .60), SS, n=(18, 6, 0))
+    z = float(r.height(-3.6, 15.5)); b.box(-3.9, -3.3, 15.45, 17.35, z - .5, 14.45, "paint_umber", skip="D")     # one flue seen from the plaza; laser points at 15.05 over 2 m and the shadow of 2025 speak for a second one behind it
+    for y in (16.95, 15.85):
+        with b.at(-3.6, y, 14.45) as p: p.revolve(Profile(.25, 0).to(.25, .30).to(.29, .30).to(.29, .42).to(.24, .44).to(.24, .54).to(.29, .56).to(.29, .60), SS, n=(18, 6, 0)); p.poly([(.29 * np.cos(a), .29 * np.sin(a), .60) for a in np.radians(np.arange(0, 360, 45))], SS, lod=(1,)); p.poly([(.24 * np.cos(a), .24 * np.sin(a), .56) for a in np.radians(np.arange(0, 360, 30))], "metal_panel_dark", lod=FINE)
     return r
 
 
@@ -709,14 +714,21 @@ def ring_of(r): P = np.array(r.coords)[:-1]; return P if r.is_ccw else P[::-1]
 def link(b):
     """Flat link to Carlos Hall: large plain slabs, deep upright joints above, a service bay toward the plaza."""
     x0, x1, y0, y1 = AX + MX, 27.35, -3.95, 9.97; w = b.walls([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z1=11.12, mat=ST, name="link"); f, _, r, _ = w
-    w[1].skip = w[3].skip = True; b.flat_roof([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 10.95, "roof_membrane", parapet=.17); f.zone(-9, .80, PK)
+    w[1].skip = w[3].skip = True; za, zb = 11.10, 10.89; z = lambda y: float(np.interp(y, (-3.75, 9.8), (za, zb))); xk, xl, ya, yb = 25.55, 25.90, -3.05, 9.05    # white deck, falling toward the plaza; a sunk strip 0.5 m lower along Carlos Hall behind a kerb
+    b.poly([(x0, y0, za), (x1, y0, za), (x1, ya, z(ya)), (xk, ya, z(ya)), (xk, yb, z(yb)), (x1, yb, z(yb)), (x1, y1 - .15, zb), (x0, y1 - .15, zb)], TP, tint=120)
+    b.quad((x0, y1 - .15, zb), (x1, y1 - .15, zb), (x1, y1 - .15, 11.13), (x0, y1 - .15, 11.13), TP, tint=110, lod=MID); b.quad((xk, yb, z(yb) + .10), (xk, ya, z(ya) + .10), (xl, ya, z(ya) + .10), (xl, yb, z(yb) + .10), TP, tint=200)
+    b.quad((xk, yb, z(yb)), (xk, ya, z(ya)), (xk, ya, z(ya) + .10), (xk, yb, z(yb) + .10), TP, tint=120, lod=FINE); b.quad((xl, ya, 10.58), (xl, yb, 10.58), (xl, yb, z(yb) + .10), (xl, ya, z(ya) + .10), TP, tint=120)
+    b.quad((xl, ya, 10.58), (x1, ya, 10.58), (x1, yb, 10.58), (xl, yb, 10.58), "roof_membrane_grey", tint=150); b.quad((x1, ya, 10.58), (xl, ya, 10.58), (xl, ya, z(ya)), (x1, ya, z(ya)), TP, tint=90, lod=MID); b.quad((xl, yb, 10.58), (x1, yb, 10.58), (x1, yb, z(yb)), (xl, yb, z(yb)), TP, tint=90, lod=MID)
+    b.quad((x1 - .01, yb, 10.58), (x1 - .01, ya, 10.58), (x1 - .01, ya, 11.10), (x1 - .01, yb, 11.10), TP, tint=70, lod=MID)
+    b.quad((18.33, -.95, 10.9), (18.33, y1, 10.9), (18.33, y1, 11.44), (18.33, -.95, 11.44), TP, tint=100); b.box(17.35, 21.35, -3.05, -.95, 10.9, 11.68, TP, skip="D", tint=90, lod=ALL, bevel=0); b.quad((17.36, -3.04, 11.5), (17.36, -.96, 11.5), (17.36, -.96, 11.84), (17.36, -3.04, 11.84), TP, tint=90, lod=MID)                  # sheet turned up under the tiles, white box behind the pavilion
+    b.sweep([(17.35, -.95), (17.35, -3.05), (21.35, -3.05), (21.35, -.95)][::-1], Profile(0, 0).to(.0, .05).to(-.12, .05).to(-.12, 0), "metal_panel_light", z=11.68, closed=True, lod=FINE); f.zone(-9, .80, PK)
     slabs(f, ([(7.20, 12, .93, 0, f.u_of(22.4, y0), 1.9), (.80, 7.20, 1.0667, 0, f.u_of(23.35, y0), 1.9)],), pink=[f.u_of(21.6 + .95 * k, y0) for k in range(1, 7)]); slabs(r, ([(-9.6, 12, 1.1, 0, r.u_of(x0, y1), 1.6)],))
     course(f, 0, f.L, f.z0, BQ, .045)
     with f.on() as p:
         for x in (22.4, 24.3, 26.2): u = f.u_of(x, y0); p.quad((u - .022, -.004, 7.20), (u + .022, -.004, 7.20), (u + .022, -.004, 10.85), (u - .022, -.004, 10.85), DK, lod=FINE)
     f.put(Window(.52, .34, Louver(.07, "louver", .06), frame=.03, depth=.03, mat="metal_taupe", use="hall", lod2=False), f.u_of(25.9, y0), .30)
     for g in (f, r):
-        with g.on() as p: p.box(0, g.L, -.065, 0, 10.85, 11.13, GU, skip="LRBT", lod=MID); p.box(0, g.L, -.085, .02, 11.13, 11.155, DK, skip="LR", lod=MID)
+        with g.on() as p: p.box(0, g.L, -.065, 0, 10.85, 11.13, GU, skip="LRBT", lod=MID); p.box(0, g.L, -.085, .16, 11.13, 11.155, "metal_panel_light", skip="LR", lod=MID)
     a, c, h = r.u_of(22.4, y1), r.u_of(17.72, y1), .55 - PLAZA; m = (a + c) / 2; r.put(Panel(c - a, h + .3, "concrete_formed", 1.5, reveal=ST), m, PLAZA - .3)
     with r.on(m) as p:  # rolling door and a steel door at the back of the bay, light lintel in front
         p.box(-1.95, .85, 1.42, 1.5, PLAZA, .02, "metal_panel_light", skip="BD", lod=MID); p.box(-2.0, .9, 1.38, 1.5, .02, .34, "metal_panel_dark", skip="B", lod=MID); p.box(-(c - a) / 2 - .02, (c - a) / 2, -.03, 0, .55, .74, "concrete_smooth", skip="B", lod=MID)
@@ -731,6 +743,7 @@ def poster(p, w, z0, z1, vase, text, d=0.0, lod=MID):
     h = z1 - z0; a = w / 2; p.quad((-a, -d, z0), (a, -d, z0), (a, -d, z1), (-a, -d, z1), "sign_dark", lod=lod)
     g = [(-a + .07, z0 + h * .30), (a - .07, z0 + h * .30), (a - .07, z1 - .07), (-a + .07, z1 - .07)]; p.poly([(x, -d - .004, z) for x, z in g], "paint_umber", lod=FINE)
     k = min(w * 1.25, h * .50); V = [(x * k, z0 + h * .36 + z * k) for x, z in VASE]; p.poly([(x, -d - .008, z) for x, z in V] + [(-x, -d - .008, z) for x, z in V[-2:0:-1]], vase, lod=FINE)
+    if w > 1.5: p.poly([(x, -d - .016, z) for x, z in g], "paint_umber", lod=(1,)); p.poly([(x, -d - .035, z) for x, z in V] + [(-x, -d - .035, z) for x, z in V[-2:0:-1]], vase, lod=(1,))  # the big one at the entrance is seen across the Quad
     for s in (-1, 1):  # handles
         t = np.radians(np.linspace(-80, 95, 8)); c = np.c_[np.cos(t) * .16 + .10, np.sin(t) * .14 + .82]; o = np.c_[np.cos(t) * .13 + .10, np.sin(t) * .11 + .82]
         G = np.stack([np.c_[q[:, 0] * k * s, np.full(8, -d - .008), z0 + h * .36 + q[:, 1] * k] for q in (o, c)], 1); p.grid(G[:, ::-1] if s > 0 else G, vase, lod=FINE)

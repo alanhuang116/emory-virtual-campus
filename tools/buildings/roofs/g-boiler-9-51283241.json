@@ -1,0 +1,5 @@
+{"note": "Low gabled roof of red standing-seam metal, bare but for the stack that gen/special.py draws.", "things": [
+ {"kind": "vent_pipe", "x": 7.6, "y": 9.6, "r": 0.06, "h": 0.4, "seen": "a guess: nothing larger than .15 m stands here in the lidar of 2018"},
+ {"kind": "vent_pipe", "x": 18.4, "y": 10.4, "r": 0.06, "h": 0.4, "seen": "a guess"},
+ {"kind": "mushroom", "x": 5.0, "y": 8.7, "w": 0.5, "h": 0.35, "seen": "a guess, low hood"}
+]}

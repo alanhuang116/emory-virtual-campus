@@ -13,10 +13,12 @@ from kit.mesh import prism_mesh
 from centre_hospital import MEMB, level, rect, run
 import numpy as np
 
-W, T, RED, DARK, GREY, PALE, GRAV = "precast_panel", 44, "copper_brown", "metal_panel_dark", "aluminium", "metal_panel_light", "road_concrete"   # the last: dark roofing with soft stains
+W, T, RED, DARK, GREY, PALE, GRAV = "precast_panel", 44, "copper_brown", "metal_panel_dark", "aluminium", "metal_panel_light", "roof_gravel"   # the last: old gravel roof, grey brown with paler spots
+TINT = 84                                                       # of the gravel: 138/137/143 in the photograph of October 2025
 ROOF, TOP, PAR = 35.8, 27.85, 38.33                             # roof; upper edge of the solid walls in north and west; parapet in the east
 XW, XE, YS, YN = 1.55, 61.35, -2.9, 76.15
 COURT = (28.46, 49.42, 30.0, 40.85)
+WG = (57.0, 5.0)                                                # west side: glass storey north of the first and south of the second y
 SCOOP = [(61.35, 26.4), (60.55, 27.1), (59.75, 27.95), (59.05, 28.8), (58.5, 29.7), (58.15, 30.7), (58.0, 31.8)]
 TOWER = [(60.95, 31.8), (61.22, 33.4), (61.45, 35.0), (61.65, 36.4), (61.66, 37.4), (61.42, 38.2), (60.95, 38.75), (60.3, 38.95)]
 RIBBON = lambda l, n, h=1.88: Curtain(l, h, n, 1, mat=GREY, glass="glass_window", cap=(.06, .05), hcap=(.06, .05), depth=.2, use="office")
@@ -75,47 +77,69 @@ def north(b):
 
 def corner(b):
     """Stair block and slanted front in the north-west, one storey lower than the roof."""
-    P_ = [(17.8, YN), (17.8, 80.9), (8.0, 80.9), (-1.5, 71.4), (-1.5, 69.0), (XW, 65.95)]; w = wall(b, P_, 28.0, name="north-west block"); e, n, d, s, c = w; rim(b, P_, 28.0, 27.2, .35); level(b, P_ + [(3.0, 65.95), (3.0, 76.3), (17.2, 76.3), (17.2, YN)], 27.2, GRAV)
+    P_ = [(17.8, YN), (17.8, 80.9), (8.0, 80.9), (-1.5, 71.4), (-1.5, 69.0), (XW, 65.95)]; w = wall(b, P_, 28.0, name="north-west block"); e, n, d, s, c = w; rim(b, P_, 28.0, 27.2, .35); level(b, P_ + [(3.0, 65.95), (3.0, 76.3), (17.2, 76.3), (17.2, YN)], 27.2, GRAV, tint=TINT)
     b.shadow(*prism_mesh(np.array(P_ + [(3.0, 65.95), (3.0, 75.9)]), 6, 28.0))
-    r = n.recess(Void(1.1, 15.1, depth=.45, passage=False), n.u_of(13.7, 80.9), 10.5, mat=W)
-    with n.on(n.u_of(13.7, 80.9), 0, lod=COARSE) as p: p.quad((-.55, -.012, 10.5), (.55, -.012, 10.5), (.55, -.012, 25.6), (-.55, -.012, 25.6), "concrete_cast", tint=50)
-    for k, z in enumerate((10.7, 14.4, 18.55, 22.7)): r.put(Window(.96, 2.7, Fixed(1, 2, .05), depth=.06, frame=.05, mat=GREY, use="stair"), r.L / 2, z, floor=z - .5)
+    for k, z in enumerate((9.9, 14.25, 18.6, 22.95)):           # slots, one a storey, as high as the openings round the corner (photographs of March 2017)
+        n.put(Window(.72, 2.6, Fixed(1, 2, .05), depth=.45, frame=.05, mat=GREY, use="stair"), n.u_of(13.6, 80.9), z, floor=z - .5)
+        with n.on(n.u_of(13.6, 80.9), 0, lod=COARSE) as p: p.quad((-.4, -.012, z), (.4, -.012, z), (.4, -.012, z + 2.6), (-.4, -.012, z + 2.6), "glass_dark")
     e.put(Window(.8, 1.3, Fixed(1, 1), depth=.2, mat=GREY, use="stair"), 2.6, 20.0); zd = float(b.ground(18.4, 78.4)) + .03
     e.put(Door(1.0, 2.2, leaves=1, leaf=Leaf("p", ()), mat="paint_grey", kind="exit", use="stair"), 2.3, zd); b.garden_wall([(20.2, 79.6), (20.0, 84.2), (17.4, 84.2)], zd + .85, W, thick=.25, coping=.06, coping_mat="concrete_white")
-    for k, z in enumerate((10.25, 14.55, 18.92, 23.27)):
-        d.put(RIBBON(10.6, 7), d.L / 2, z, floor=z - .85, room=500 + 20 * k)
-        for i in range(8):
-            with d.on(d.L / 2 - 5.3 + 10.6 * i / 7, z, lod=MID) as p: p.at(tint=T).__enter__().box(-.07, .07, -.42, .02, -.12, 2.02, W, skip="B", bevel=0)
+    for k, z in enumerate((9.95, 14.25, 18.6, 22.95)):          # deep openings: seven bays between fins, over them a pale shelf that throws the light in and a row of small panes
+        l, h, q = 11.2, 2.62 if k else 2.3, .62; r = d.recess(Void(l, h, depth=q, passage=False), 6.95, z, mat=W); sh = h - .9
+        r.put(Curtain(l - .06, h - .06, 7, [sh / h], mat=GREY, glass="glass_window", cap=(.06, .05), hcap=(.06, .05), depth=.05, use="office"), r.L / 2, z + .03, floor=z - .5, room=500 + 20 * k)
+        with d.on(6.95, z, lod=MID) as p:
+            p.box(-l / 2, l / 2, -.03, q - .06, sh, sh + .28, "concrete_white", tint=96, skip="B", bevel=0)
+            for i in range(1, 7): p.box(-l / 2 + l * i / 7 - .09, -l / 2 + l * i / 7 + .09, -.02, q - .06, 0, sh, W, tint=T + 40, skip="BTD", bevel=0)
+    for z in (27.05, 25.6, 22.95, 21.22, 18.6, 16.87, 14.25):   # open joints of the panels, they show as fine pale lines
+        for f in (n, d, s):
+            for u0, u1 in ((0, f.L),) if f is not d or z > 26 else ((0, 1.35), (12.55, f.L)):
+                with f.on(u0, z, lod=FINE) as p: p.box(0, u1 - u0, -.012, .0, -.025, .025, W, tint=120, skip="BLR", bevel=0)
     z = float(b.ground(-2.3, 70.2)) + .03; s.put(Door(1.9, 2.35, leaves=2, leaf=Leaf("g", (), stile=.08, handle="long"), transom=.45, mat=GREY, depth=.2, use="lobby", button=True), s.L / 2, z)
     with s.on(s.L / 2, z + 2.95) as p: p.canopy(2.3, 1.2, .14, DARK, rods=0)
     b.box(-3.6, -1.5, 69.0, 71.4, z - .5, z, "walk_concrete", skip="DR", collide=True); b.paving.append(np.round(b.campus(np.array([(-3.6, 69.1), (-3.6, 71.3), (-7.4, 71.3), (-7.4, 69.1)], float)), 2).tolist())
 
 
 def attic(b):
-    """Glass storey set back behind the walls, struts, brown roof edge."""
-    G = [(54.4, 74.7), (17.2, 74.7), (17.2, 76.3), (3.0, 76.3), (3.0, YS)]; E = [(54.4, 76.0), (17.2, 76.0), (17.2, 77.67), (XW, 77.67), (XW, YS)]; w = run(b, G, 34.5, 27.2, mat=DARK, closed=False, name="glass storey", shadow=False, collide=False)
-    for f in w:
-        if f.L > 3: f.put(Curtain(f.L - .3, 7.0, max(2, round(f.L / 2.25)), [.52, .62], mat=DARK, glass="glass_dark", cap=(.07, .09), hcap=(.08, .06), depth=.06, use="office"), f.L / 2, 27.35, floor=26.9)
-    for p, q in zip(zip(G[:-1], G[1:]), zip(E[:-1], E[1:])): b.quad((*p[1], 34.5), (*p[0], 34.5), (*q[0], 34.5), (*q[1], 34.5), "paint_umber", lod=MID)
+    """Glass storey under the brown roof edge. North: glazed flush with the edge, two storeys behind one grid (photographs of March 2017). West: set back behind a ledge, brown posts and a brown
+    beam, slanting struts; the aerial photograph shows this only at the two ends of the west side, between them the concrete goes up to the roof."""
+    N, E = [(54.4, 75.8), (17.25, 75.8), (17.25, 77.45), (5.0, 77.45)], [(54.4, 76.0), (17.2, 76.0), (17.2, 77.67), (XW, 77.67), (XW, YS)]
+    w = run(b, N + [(5.0, 76.6), (3.0, 74.6), (3.0, WG[0]), (XW, WG[0])], 34.5, 27.2, mat=DARK, closed=False, name="glass storey", shadow=False, collide=False); v = run(b, [(XW, WG[1]), (3.0, WG[1]), (3.0, YS)], 34.5, 27.2, mat=DARK, closed=False, name="glass storey, south", shadow=False, collide=False)
+    for f in (w[0], w[2]):
+        n = round(f.L / 4.6); f.put(Curtain(f.L - .1, 7.0, 4 * n, [.16, .335, .50, .56, .72, .885], mat=GREY, glass="glass_window", cap=(.035, .03), hcap=(.05, .04), depth=.05, use="office"), f.L / 2, 27.35, floor=26.9)
+        for i in range(n + 1):
+            with f.on(.1 + (f.L - .2) * i / n, 0, lod=MID) as p: p.box(-.11, .11, -.07, .02, 27.3, 34.4, GREY, tint=70, skip="BTD", bevel=0)
+        with f.on(0, 0, lod=MID) as p: p.box(0, f.L, -.06, .02, 30.83, 31.15, GREY, tint=80, skip="BLR", bevel=0)
+    for f in (w[4], w[5], v[1]):
+        f.put(Curtain(f.L - .2, 7.0, max(1, round(f.L / 2.4)), [.45, .52], mat="copper_dark", glass="glass_dark", cap=(.07, .09), hcap=(.08, .06), depth=.06, use="office"), f.L / 2, 27.35, floor=26.9)
+        with f.on(0, 0, lod=MID) as p: p.box(0, f.L, -.16, .02, 31.0, 31.38, "copper_dark", skip="BLR", bevel=0)
+    for x, y in ((5.0, 77.03), (3.0, 70.5), (3.0, 57.45), (3.0, 4.55), (3.0, -2.3)):    # brown posts
+        with b.at(x, y, 0, lod=MID) as p: p.box(-.42, .02, -.4, .4, 27.2, 34.5, "copper_dark", skip="TDR", bevel=0)
+    for i in (0, 2): p, q = N[i], N[i + 1]; b.quad((*q, 34.5), (*p, 34.5), (*E[i], 34.5), (*E[i + 1], 34.5), "paint_umber", lod=MID)
+    for y0, y1 in ((WG[0], 77.45), (YS, WG[1])): b.poly([(3.0, 74.6 if y1 > 60 else y1, 34.5), (3.0, y0, 34.5), (XW, y0, 34.5), (XW, y1, 34.5)] + ([(5.0, 77.45, 34.5), (5.0, 76.6, 34.5)] if y1 > 60 else []), "copper_dark", lod=MID); level(b, [(XW, y0), (3.0, y0), (3.0, min(y1, 65.95)), (XW, min(y1, 65.95))], 27.2, GRAV, tint=TINT, lod=MID)
     run(b, E, 35.98, 34.5, mat=RED, closed=False, name="roof edge", shadow=False, collide=False); rim(b, E, 35.98, ROOF, .22, RED, tint=128, lod=FINE)
-    level(b, [(17.8, 74.7), (54.4, 74.7), (54.4, 75.85), (17.8, 75.85)], 27.2, GRAV, lod=FINE); level(b, [(XW, YS), (3.0, YS), (3.0, 65.95), (XW, 65.95)], 27.2, GRAV, lod=MID)
-    bars = [((x, 75.95), (1, 0)) for x in np.arange(20.0, 53, 4.4)] + [((x, 77.55), (1, 0)) for x in (4.0, 8.4, 12.8)] + [((XW + .12, y), (0, 1)) for y in np.arange(1.0, 64, 4.4)]
-    for (x, y), (dx, dy) in bars:
-        z = 27.85 if y < 76.5 else 27.2
-        for s in (-1, 1): b.pipe([(x, y - .1 * dx, z), (x + s * 2.0 * dx, y - .1 * dx + s * 2.0 * dy, 34.5)], .065, GREY, n=(6, 0, 0), lod=FINE, caps=False)
+    q = inner(E, .04); [b.quad((*q[i + 1], ROOF), (*q[i], ROOF), (*q[i], 35.98), (*q[i + 1], 35.98), RED, tint=128, lod=(1,)) for i in range(len(E) - 1)]      # its back in the middle stage
+    b.quad((3.0, YS + .02, 27.2), (XW, YS + .02, 27.2), (XW, YS + .02, 34.5), (3.0, YS + .02, 34.5), W, tint=T)      # inner side of the south wall, the end of the ledge
+    for y, arms in ((70.6, (3.6, -3.6)), (58.1, (3.6,)), (3.9, (-3.6,))):   # struts from the ledge out to the roof edge
+        for k in arms:
+            A, C = np.array((XW + .45, y + .12 * np.sign(k), 27.2)), np.array((XW + .3, y + k, 34.5)); b.pipe([tuple(A), tuple(C)], .16, "concrete_white", n=(6, 4, 0), lod=MID, caps=False)
 
 
 # ---------------------------------------------------------------- west, south, court
 def back(b):
     """Sides that only the air sees: west wall above the link of the tower, south wall, inner court."""
-    f = wall(b, [(XW, 65.95), (XW, YS)], TOP, 7.0, name="west wall")[0]; rim(b, [(XW, 65.95), (XW, YS)], TOP, 27.2, .3); u = lambda y: 65.95 - y; r = f.recess(Void(11.2, 8.0, depth=1.8, passage=False), u(33.8), 18.9, mat=W); r.zone(25.9, 27.0, RED)
+    w = wall(b, [(XW, 65.95), (XW, WG[0]), (XW, WG[1]), (XW, YS)], [TOP, 34.5, TOP], 7.0, name="west wall"); f = w[1]; [rim(b, q, TOP, 27.2, .3) for q in ([(XW, 65.95), (XW, WG[0])], [(XW, WG[1]), (XW, YS)])]; r = f.recess(Void(11.2, 8.0, depth=1.8, passage=False), f.u_of(XW, 33.8), 18.9, mat=W); r.zone(25.9, 27.0, RED)
     for v in (19.3, 23.5): r.put(RIBBON(10.6, 7, 1.7), r.L / 2, v, floor=v - .85)
-    for v in (14.55, 18.92, 23.27): [f.put(RIBBON(6.2, 4, 1.8), u(y), v, floor=v - .85) for y in (17.6, 8.4)]
-    s = wall(b, [(XW, YS), (54.0, YS), (54.0, -.6)], 35.98, 7.5, name="south wall"); rim(b, [(XW, YS), (54.0, YS), (54.0, -.6)], 35.98, ROOF, .25)
-    x0, x1, y0, y1 = COURT; C = [(x0, y0), (x0, y1), (x1, y1), (x1, y0), (x0, y0)]; c = wall(b, C, 36.25, 27.3, name="court", shadow=False, collide=False); level(b, rect(x0, x1, y0, y1), 27.3, MEMB)
+    for y in (17.0, 8.4):                                        # window groups; the upper two rows show in the aerial photograph
+        for v in (14.55, 18.92, 23.27, 27.6, 31.9): f.put(RIBBON(5.6, 4, 1.8 if v < 31 else 1.7), f.u_of(XW, y), v, floor=v - .85)
+    s = wall(b, [(XW, YS), (54.0, YS), (54.0, -.6)], 35.98, 7.5, name="south wall"); q = s[0]; z = 18.6         # seen only over the delivery yard: carried on like the east wall, a guess
+    for k, v in enumerate((18.9, 22.5, 26.95, 31.25)): q.put(Window(1.4, 2.6, Fixed(1, 2, .05), depth=.22, frame=.06, mat=GREY, use="office"), q.u_of(46.6, YS), v, floor=v - .05, room=300 + 100 * k)
+    r = q.recess(Void(1.15, 34.9 - z, depth=.5, passage=False), q.u_of(50.6, YS), z, mat=W); [r.put(Window(1.05, 2.7, Fixed(1, 2, .05), depth=.05, frame=.05, mat=GREY, use="office"), r.L / 2, v, floor=v) for v in (22.5, 26.95, 31.9)]
+    with q.on(q.u_of(50.6, YS), 0, lod=COARSE) as p: p.quad((-.575, -.012, z), (.575, -.012, z), (.575, -.012, 34.9), (-.575, -.012, 34.9), "concrete_cast", tint=50)
+    rim(b, [(XW + .22, YS), (54.0, YS), (54.0, -.6)], 35.98, ROOF, .25)
+    x0, x1, y0, y1 = COURT; C = [(x0, y0), (x0, y1), (x1, y1), (x1, y0), (x0, y0)]; c = wall(b, C, 36.25, 27.3, name="court", shadow=False, collide=False); level(b, rect(x0, x1, y0, y1), 27.3, "roof_membrane_grey", tint=40)
     for g in c[1:4]: [g.put(RIBBON(g.L - 1.0, round((g.L - 1) / 1.5), 1.9), g.L / 2, v, floor=v - .85) for v in (28.6, 32.7)]
     o = [(x0 - .4, y0 - .4), (x1 + .4, y0 - .4), (x1 + .4, y1 + .4), (x0 - .4, y1 + .4)]; i = rect(x0, x1, y0, y1)
-    for k in range(4): m = (k + 1) % 4; b.quad((*o[k], 36.25), (*o[m], 36.25), (*i[m], 36.25), (*i[k], 36.25), GREY, lod=MID); b.quad((*o[k], ROOF), (*o[m], ROOF), (*o[m], 36.25), (*o[k], 36.25), W, tint=T, lod=MID)
+    for k in range(4): m = (k + 1) % 4; b.quad((*o[k], 36.25), (*o[m], 36.25), (*i[m], 36.25), (*i[k], 36.25), W, tint=T + 40, lod=MID); b.quad((*o[k], ROOF), (*o[m], ROOF), (*o[m], 36.25), (*o[k], 36.25), W, tint=T, lod=MID)
     with b.at(40.25, 35.3, 27.3) as p: p.skylight(7.2, 15.2, 1.6, kind="ridge", mat=GREY, glass="glass_dark", bays=8, curb=.3)
 
 
@@ -137,13 +161,13 @@ def east(b):
         with f.on(f.u_of(XE, y), z + 2.75) as p: p.wall_light("pack")
     # rounded tower
     t = [(58.0, 31.8), TOWER[0]]; e = [TOWER[-1], (58.35, 38.95)]; wall(b, t, 39.1, name="tower, south", shadow=False); wall(b, e, 39.1, name="tower, north", shadow=False); curved(b, TOWER, 13.0, 39.1); K = t[:1] + TOWER + [(57.4, 38.95), (57.4, 31.8)]; wall(b, [(58.35, 38.95), (57.4, 38.95), (57.4, 31.8), (58.0, 31.8)], 39.1, 35.7, name="tower above the roof", shadow=False, collide=False)
-    rim(b, K + K[:1], 39.1, 38.7, .22, lod=FINE); level(b, K, 38.7, GRAV, lod=FINE); level(b, K, 39.1, GRAV, lod=COARSE)
+    rim(b, K + K[:1], 39.1, 38.7, .22, lod=FINE); level(b, K, 38.7, GRAV, tint=TINT, lod=FINE); level(b, K, 39.1, GRAV, tint=TINT, lod=COARSE)
     # the two hollows: beams on the outer line, porch roofs, doors
     zp = float(b.ground(62.2, 41.0)) + .03; h.put(Curtain(2.6, 12.6, 2, 6, mat=GREY, glass="glass_curtain", cap=(.06, .08), hcap=(.06, .06), depth=.12, use="lobby"), 2.6, 18.35, floor=18.05); h.put(Window(2.6, 2.6, Fixed(2, 1), depth=.12, mat=GREY, use="lobby"), 2.6, 32.2, floor=31.3)
     lf = Leaf("g", (), stile=.08, handle=None); h.put(Curtain(3.7, 3.35, [.2, .5, .8], [.70], mat=GREY, glass="glass_curtain", cap=(.07, .08), hcap=(.07, .06), depth=.12, use="lobby", doors={1: lf, 2: lf}), h.L / 2, zp, floor=zp)
     with b.at(tint=T): b.box(60.95, XE, 38.7, 43.1, 21.5, 22.15, W, lod=ALL); b.slab([(27.05, 21.45), (31.85, 21.45), (31.85, 22.15), (27.05, 22.15)], 60.65, 61.2, W)
     N = [(58.35, 38.95), (60.3, 38.95), (60.95, 38.75), (61.25, 38.5), (XE, 43.1), (58.35, 43.1)]; S = [(58.0, 31.8), (58.15, 30.7), (58.5, 29.7), (59.05, 28.8), (59.75, 27.95), (60.55, 27.1), (61.2, 26.6), (61.0, 31.8)]
-    for q in (N, S): level(b, q, 18.05, GRAV); level(b, q, 17.7, W, down=True, tint=T, lod=MID)
+    for q in (N, S): level(b, q, 18.05, GRAV, tint=TINT); level(b, q, 17.7, W, down=True, tint=T, lod=MID)
     b.quad((XE, 43.1, 17.7), (XE, 43.1, 18.1), (61.25, 38.5, 18.1), (61.25, 38.5, 17.7), GREY) if False else None
     with b.at(tint=T): b.box(61.0, XE + .02, 38.6, 43.1, 17.65, 18.1, W, lod=ALL); b.box(60.75, 61.22, 26.8, 31.8, 17.65, 18.1, W, lod=ALL)
     N2 = N[:3] + [(61.9, 38.4), (61.9, 43.1), (58.35, 43.1)]; level(b, N2, zp, "walk_concrete"); b.extrude(np.array(N2 if ring_up(N2) else N2[::-1]), zp - .6, zp - .005, "step_concrete", top=False, lod=MID); [b.collide(np.array([(*N2[0], zp), (*N2[i], zp), (*N2[i + 1], zp)]), np.array([[0, 1, 2]])) for i in range(1, len(N2) - 1)]
@@ -175,8 +199,8 @@ def pergola(b):
 
 def wing(b):
     """Low delivery wing in the south-east, between the building and the pale block."""
-    A, C = [(26.0, -6.9), (41.2, -6.9), (41.2, -5.9), (52.2, -5.9)], [(52.2, -5.75), (61.45, -5.75), (61.45, -.6)]; w = wall(b, A, 17.65, name="delivery wing"); rim(b, A, 17.65, 17.35); level(b, [*A, (52.2, YS), (26.0, YS)], 17.35, GRAV)
-    s, (o, e) = w[2], wall(b, [(52.2, YS), *C], 18.95, name="delivery wing, east end")[1:]; rim(b, [(52.2, YS), *C], 18.95, 18.65); level(b, [*C, (54.0, -.6), (54.0, YS), (52.2, YS)], 18.65, GRAV); b.shadow(*prism_mesh(np.array(rect(26.0, 52.2, -5.9, YS)), 9, 17.6)); b.shadow(*prism_mesh(np.array(rect(52.2, 61.45, -5.75, -.6)), 9, 18.9))
+    A, C = [(26.0, -6.9), (41.2, -6.9), (41.2, -5.9), (52.2, -5.9), (52.2, -5.75)], [(52.2, -5.75), (61.45, -5.75), (61.45, -.6)]; w = wall(b, A, 17.65, name="delivery wing"); rim(b, A, 17.65, 17.35); wall(b, [(26.0, YS), (26.0, -6.9)], 17.65, name="delivery wing, west end", shadow=False); rim(b, [(26.0, YS), (26.0, -6.9)], 17.65, 17.35); level(b, [*A, (52.2, YS), (26.0, YS)], 17.35, "roof_tpo", tint=100)
+    s, (o, e) = w[2], wall(b, [(52.2, YS), *C], 18.95, name="delivery wing, east end")[1:]; rim(b, [(52.2, YS), *C], 18.95, 18.65); level(b, [*C, (54.0, -.6), (54.0, YS), (52.2, YS)], 18.65, GRAV, tint=TINT); b.shadow(*prism_mesh(np.array(rect(26.0, 52.2, -5.9, YS)), 9, 17.6)); b.shadow(*prism_mesh(np.array(rect(52.2, 61.45, -5.75, -.6)), 9, 18.9))
     shut = lambda wd, h, n: Door(wd, h, leaves=1, leaf=Leaf("p" * n, tuple((i + 1) / n for i in range(n - 1)), handle=None, hardware=False, stile=.04, kick=.0), mat=PALE, frame=.08, depth=.2, kind="dock", reader=False); g = float(b.ground(46.5, -8.0)) + .03
     s.put(shut(3.4, 3.6, 10), 44.0 - 41.2, g); [s.put(shut(2.6, 2.7, 8), x - 41.2, g + 1.15) for x in (47.9, 50.7)]; o.put(Door(1.0, 2.2, leaves=1, leaf=Leaf("p", ()), mat="paint_grey", kind="service"), 57.0 - 52.2, float(b.ground(57.0, -6.6)) + .03); e.put(Door(1.9, 2.3, leaves=2, leaf=Leaf("p", ()), mat="paint_grey", kind="service"), 2.6, float(b.ground(62.0, -3.2)) + .03)
     for x in (47.9, 50.7):     # rubber bumpers under the two raised doors
@@ -188,30 +212,108 @@ def wing(b):
 
 
 # ---------------------------------------------------------------- roof
+def house(b, x0, x1, y0, y1, z, r=0, louver=()):
+    """Low house on the roof: plastered walls, a thin pale edge, the roofing of the big roof on top. r: round corners; louver: side ("F" south, "B" north, "L" west, "R" east), place along it (0 to 1), width, height."""
+    c = [(x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270), (x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90)]
+    arc = lambda n, q: [(q[0] + r * np.cos(np.radians(q[2] + 90 * k / n)), q[1] + r * np.sin(np.radians(q[2] + 90 * k / n))) for k in range(n + 1)]
+    for lod, n in ((FINE, 5), ((1,), 2), (COARSE, 1)) if r else ((ALL, 0),):
+        P = [p for q in c for p in arc(n, q)] if n else [(q[0], q[1]) for q in c]; m = len(P); s = np.r_[0, np.cumsum([np.hypot(P[(k + 1) % m][0] - P[k][0], P[(k + 1) % m][1] - P[k][1]) for k in range(m)])]
+        for k in range(m):
+            a, e = P[k], P[(k + 1) % m]; b.quad((*a, ROOF), (*e, ROOF), (*e, z), (*a, z), W, uv=[(s[k], ROOF), (s[k + 1], ROOF), (s[k + 1], z), (s[k], z)], tint=T + 30, lod=lod)
+        level(b, P, z, GRAV, tint=TINT, lod=lod)
+    P = [p for q in c for p in (arc(5, q) if r else [(q[0], q[1])])]; o = [(p[0] + .05 * np.sign(p[0] - (x0 + x1) / 2), p[1] + .05 * np.sign(p[1] - (y0 + y1) / 2)) for p in P]; n = [(p[0] - .1 * np.sign(p[0] - (x0 + x1) / 2), p[1] - .1 * np.sign(p[1] - (y0 + y1) / 2)) for p in P]; m = len(P)
+    for k in range(m):                                          # pale edge: outside, top, inside
+        l = (k + 1) % m; b.quad((*o[k], z - .14), (*o[l], z - .14), (*o[l], z + .07), (*o[k], z + .07), "concrete_white", tint=70, lod=FINE); b.quad((*o[k], z + .07), (*o[l], z + .07), (*n[l], z + .07), (*n[k], z + .07), "concrete_white", tint=70, lod=MID); b.quad((*n[l], z), (*n[k], z), (*n[k], z + .07), (*n[l], z + .07), "concrete_white", tint=60, lod=FINE)
+    b.shadow(*prism_mesh(np.array(rect(x0, x1, y0, y1)), ROOF, z)); b.collide_box(x0, x1, y0, y1, ROOF, z)
+    side = {"F": (x0, y0, 0, x1 - x0), "R": (x1, y0, 90, y1 - y0), "B": (x1, y1, 180, x1 - x0), "L": (x0, y1, 270, y1 - y0)}
+    for d, u, w, h in louver:
+        x, y, a, l = side[d]
+        with b.at(x, y, ROOF, rot=a) as q:
+            u0 = l * u - w / 2; q.box(u0 - .05, u0 + w + .05, -.05, .02, .5, .55 + h, GREY, tint=60, skip="B", lod=FINE); q.box(u0, u0 + w, -.07, .0, .55, .5 + h, "louver", skip="B", lod=MID)
+
+
+def intake(b, x0, x1, y0, y1, z, hole):
+    """Square housing with a big round dark mouth in its lid; hole: half axes of the mouth."""
+    x, y = (x0 + x1) / 2, (y0 + y1) / 2; b.box(x0, x1, y0, y1, ROOF, z, "metal_panel_light", top=GRAV, tint=60, skip="D"); [b.box(*q, z - .1, z + .05, GREY, tint=60, lod=FINE) for q in ((x0 - .05, x1 + .05, y0 - .05, y0 + .06), (x0 - .05, x1 + .05, y1 - .06, y1 + .05), (x0 - .05, x0 + .06, y0 + .06, y1 - .06), (x1 - .06, x1 + .05, y0 + .06, y1 - .06))]
+    for lod, n in ((FINE, 20), ((1,), 10)):
+        e = lambda k, h: [(x + hole[0] * k * np.cos(t), y + hole[1] * k * np.sin(t), h) for t in np.linspace(0, 2 * np.pi, n, endpoint=False)]; A, B, C = e(1.07, z + .2), e(1.0, z + .2), e(1.07, z + .01)
+        for i in range(n):
+            j = (i + 1) % n; b.quad(C[i], C[j], A[j], A[i], "hvac", lod=lod)
+            if lod == FINE: b.quad(A[i], A[j], B[j], B[i], "hvac", lod=lod); b.quad(B[i], B[j], e(1.0, z + .06)[j], e(1.0, z + .06)[i], "roof_metal_dark", tint=40, lod=lod)
+        b.poly(e(1.0, z + .06) if lod == FINE else e(1.07, z + .2), "roof_metal_dark", tint=30, lod=lod)
+    for k in (-.5, 0, .5): b.box(x - hole[0] * (1 - k * k) ** .5, x + hole[0] * (1 - k * k) ** .5, y + hole[1] * k - .03, y + hole[1] * k + .03, z + .13, z + .18, "hvac", skip="D", lod=FINE)
+
+
+J, P, G = "insulation_white", "paint_white", "galvanized"
+DUCTS = [   # line of the middle (x, y, height above the roof), width, height (0: round, width = diameter), material, distance of the stands. Traced in the oblique photographs of 2024, heights from the lidar
+    ([(15, 6, .75), (15.9, 6, .75), (15.9, 8.8, .75), (15.9, 8.8, 2.4), (15.9, 10.3, 2.4)], .7, .6, J, 2.6),  # pale line from this unit to the tall box
+    ([(41.7, 9.1, 0), (41.7, 9.1, 1.95), (52, 9.1, 1.95)], 1.15, 1, J, 2.6),  # tops 2.4 to 2.5 m
+    ([(52.7, 8.2, 2.3), (52.7, 14, 2.3), (52.7, 14, 0)], 1.2, 1, J, 2.6),  # tops 2.7 to 2.8 m
+    ([(53.4, 12.3, 2.35), (57.2, 12.3, 2.35), (57.2, 12.3, 0)], 1, .95, J, 2.6),  # tops 2.8 to 2.9 m
+    ([(51.8, 6.6, 0), (51.8, 6.6, 2), (56.2, 6.6, 2), (56.2, 9.8, 2), (60.1, 9.8, 2), (60.1, 12.8, 2.05), (58.6, 13.8, 2.1), (55.5, 14.3, 2.1), (55.5, 17.9, 2.1), (52, 17.9, 2.1), (52, 17.9, 0)], .9, 0, J, 2.6),  # tops 2.4 to 2.5 m
+    ([(60, 15.1, 0), (60, 15.1, 1.85), (56.8, 15.1, 1.85), (56.4, 18.8, 1.8), (54.5, 19.3, 1.8)], .6, 0, J, 2.6),  # tops 2.1 to 2.2 m
+    ([(54.6, 19.7, 2.1), (50.6, 19.7, 2.1), (50.6, 23.1, 2.1), (50.6, 23.1, 0)], 1, 0, J, 2.6),  # tops 2.5 to 2.6 m
+    ([(54.7, 7.9, 1.8), (54.7, 10.7, 1.8), (57.6, 10.9, 1.8)], .8, .7, J, 2.6),  # tops 2.1 to 2.2 m
+    ([(52, 16.2, 1.75), (54.5, 16.2, 1.75)], .8, .7, J, 2.6),  # tops 2.1 to 2.2 m
+    ([(52.7, 22.9, 0), (52.7, 22.9, 2.2), (52.7, 29.2, 2.22), (56.6, 29.2, 2.22), (57.6, 27.2, 2.2), (55.4, 26.8, 2.2)], 1.25, 0, J, 2.6),  # tops 2.8 to 2.9 m
+    ([(54.6, 24.7, 1.75), (58.4, 24.7, 1.75), (58.4, 29.6, 1.75)], .95, .8, J, 2.6),  # tops 2.1 to 2.2 m
+    ([(54.4, 22.9, .85), (54.4, 26.3, .85)], .8, .7, G, 2.6),  # tops 1.2 to 1.3 m beside the big one
+    ([(52.9, 60, 0), (52.9, 60, 2.32), (52.9, 56.5, 2.32), (58, 56.5, 2.32), (58.1, 60.3, 2.3), (58.6, 62.6, 1.95), (58.4, 66.9, 1.95), (52.6, 66.9, 1.93), (52.6, 68.9, 1.88), (52.6, 68.9, 0)], 1.45, 0, P, 2.3),  # tops 3.0 to 3.1 m in the south, 2.6 to 2.8 m in the north
+    ([(52.6, 53.8, 2.4), (52.6, 55.8, 2.4)], 1.2, 1, P, 2.6),  # tops 2.9 to 3.0 m, bright block at its south end
+    ([(52.2, 61.7, 1.85), (56.9, 61.7, 1.85), (56.9, 65.9, 2)], .85, .75, J, 2.6),  # tops 2.1 to 2.5 m, inside the big loop
+    ([(52.4, 63.9, 1.8), (55.6, 63.9, 1.8), (55.6, 63.9, 0)], .8, .7, J, 2.6),  # tops 2.1 to 2.2 m
+    ([(53.8, 60.5, 1.05), (57.6, 60.5, 1.05)], .8, .6, G, 2.6),  # tops 1.3 to 1.5 m
+    ([(58.3, 70.9, 0), (58.3, 70.9, 2.95), (58.3, 75.8, 2.95)], .5, .5, J, 6),  # tops 3.1 to 3.2 m in one line over the corner house
+    ([(12.7, 66.4, 0), (12.7, 66.4, 2.15), (12.7, 74.1, 2.15), (15, 74, 2.15)], 1.2, 1, J, 2.6),  # tops 2.6 to 2.7 m
+    ([(15.2, 66.4, 0), (15.2, 66.4, 2.15), (15.2, 72.8, 2.15)], 1.05, 1, J, 2.6),  # tops 2.6 to 2.7 m
+    ([(14.6, 73, 1.75), (18.4, 73, 1.75)], .95, .8, P, 2.6),  # bright bar at the north end of the four ducts, tops 2.1 to 2.2 m
+    ([(17.8, 66.4, 0), (17.8, 66.4, 1.75), (17.8, 72.5, 1.75)], 1, .8, J, 2.6),  # tops 2.1 to 2.2 m
+    ([(21.6, 66, 2.2), (21.6, 72.3, 2.2), (21.6, 72.3, 0)], 1.25, 1, J, 2.6),  # tops 2.7 to 2.8 m
+    ([(22.06, 67.27, 2.29), (22.06, 69.17, 2.29)], 1.9, 1.1, P, 9),  # very bright block 2 m wide on this duct
+    ([(11.6, 65.36, .95), (23, 65.36, .95)], .9, .65, J, 2.6),  # tops 1.2 to 1.4 m, pale band along the south ends of the four ducts
+    ([(22.3, 51.8, 0), (22.3, 51.8, 2.2), (22.3, 62.6, 2.2)], 1.35, 1, J, 1.35),  # tops 2.7 to 2.8 m
+    ([(21, 63, .95), (36, 63, .95)], .85, .65, J, 2.6),  # tops 1.2 to 1.4 m in one line along the north ends
+    ([(25.3, 56.8, 1.75), (25.3, 62.2, 1.75)], .9, .8, J, 2.6),  # tops 2.1 to 2.2 m
+    ([(27.2, 57.2, 1.75), (27.2, 62.2, 1.75)], .8, .8, J, 2.6),  # tops 2.1 to 2.2 m
+    ([(26.1, 57, .95), (28.2, 57, .95)], .8, .8, P, 9),  # bright bar in front of the two ducts, tops 1.4 m
+    ([(28.6, 61.8, 0), (28.6, 61.8, 2.55), (28.6, 57.9, 2.55), (32, 57.9, 2.55), (32, 62.3, 2.5), (32, 62.3, 0)], 1.05, 0, P, 2.6),  # tops 3.0 to 3.1 m
+    ([(34.9, 57, 1.7), (34.9, 60.4, 1.8), (34, 62.6, 1.8)], .6, 0, J, 2.6),  # tops 2.1 to 2.2 m, thin bent line
+]
+
+
+def bend(path, r, n):
+    """Line with its corners rounded: n pieces each."""
+    q = [np.array(p, float) for p in path]; out = [q[0]]
+    for a, m, c in zip(q, q[1:], q[2:]):
+        u, v = a - m, c - m; lu, lv = np.linalg.norm(u), np.linalg.norm(v); t = min(r, .45 * lu, .45 * lv); A, C = m + u / lu * t, m + v / lv * t; out += [(1 - k) ** 2 * A + 2 * k * (1 - k) * (.36 * m + .32 * (A + C)) + k * k * C for k in np.linspace(0, 1, n + 1)]
+    return [tuple(p) for p in out + [q[-1]]]
+
+
+def ducts(b):
+    """The white air ducts in four groups: loops that come out of the roof, run on low stands and go down again."""
+    with b.at(0, 0, ROOF) as p:
+        for path, w, h, mat, every in DUCTS:
+            kw = dict(round=True) if not h else dict(h=h); kw["tint"] = 128 if mat == G else 205; big = w * (h or w) > 1.25
+            p.duct_run(path if not h else bend(path, .75 * w, 3), w, mat=mat, every=every, lod=(0,), shadow=big, **kw); p.duct_run(path if not h else bend(path, .75 * w, 1), w, mat=mat, every=every, lod=(1,), solid=False, shadow=False, **kw)
+            if big: p.duct_run(path, w, h=h or w, mat=mat, tint=205, lod=(2,), far=True, solid=False, shadow=False)
+
+
 def roof(b):
-    """Flat roof, penthouses, cooling towers, ducts and pipe runs at their measured places."""
+    """Flat roof with its low houses and the ducts; machines, walkways and dirt stand in roofs/emory-clinic-b.json."""
     ring = [(XW, YS), (54.0, YS), (54.0, -.6), (XE, -.6), (XE, 26.4), (59.75, 27.95), (58.5, 29.7), (58.0, 31.8), (58.35, 38.95), (58.35, 43.1), (XE, 43.1), (XE, 76.0), (17.2, 76.0), (17.2, 77.67), (XW, 77.67)]; x0, x1, y0, y1 = COURT; h = [(x0, y0), (x0, y1), (x1, y1), (x1, y0)]
-    level(b, ring, ROOF, GRAV, tint=100, holes=[[(*p, ROOF) for p in h]]); b.shadow(*prism_mesh(np.array(ring), 6, 36.2)); b.shadow(*prism_mesh(np.array(rect(54.4, XE, 60, 76.3)), 30, PAR))
-    B = lambda x0, x1, y0, y1, z, m=PALE, lod=ALL, z0=ROOF, **k: b.box(x0, x1, y0, y1, z0, z, m, skip="D", lod=lod, **k)
-    for q, z in (((13.1, 21.9, 32.4, 38.3), 38.05), ((25.35, COURT[0] - .1, 32.2, 38.3), 37.8), ((49.65, 53.2, 32.6, 38.6), 37.75), ((57.7, 60.6, 72.9, 76.1), 37.72)): B(*q, z, W, top=GRAV, tint=T)
-    B(14.4, 29.1, 9.7, 21.1, 37.3, "metal_taupe", top="metal_taupe_light"); B(15.1, 18.5, 10.4, 16.0, 40.6, PALE, z0=37.3)      # platform with the cooling towers
-    for x in (20.0, 25.3):
-        with b.at(x + 1.3, 15.3, 37.3) as p: p.box(-1.3, 1.3, -4.6, 4.6, 0, 2.5, "hvac", skip="D"); p.box(-1.31, 1.31, -4.61, 4.61, .3, 1.5, "louver", skip="TD", lod=MID); [p.revolve(Profile(.95, 2.5).to(.95, 2.85).to(.8, 2.85).to(.8, 2.55), "hvac", n=(14, 0, 0), caps=False) for _ in ()]; [p.at(0, y, 2.5).__enter__().revolve(Profile(.95, 0).to(.95, .35).to(.8, .35).to(.8, .05), "hvac", n=(14, 0, 0), caps=False, lod=FINE) for y in (-3.0, 0, 3.0)]
-    B(18.9, 22.1, 5.2, 7.9, 37.7, "hvac"); B(16.4, 19.6, 59.4, 62.1, 37.8, "hvac")
-    for q, z in (((39.9, 42.5, 62.7, 65.1), 36.7), ((39.9, 42.8, 60.2, 62.2), 37.2), ((39.9, 41.8, 54.9, 56.9), 36.7), ((42.9, 44.1, 57.3, 58.6), 36.7), ((42.0, 44.2, 12.1, 14.0), 37.0), ((32.3, 33.9, 11.6, 15.0), 37.1), ((21.0, 22.7, 27.3, 28.7), 36.8), ((13.9, 14.9, 25.7, 26.8), 36.6), ((8.4, 12.0, 41.8, 43.2), 36.7), ((21.0, 22.0, 42.4, 44.0), 36.7), ((19.2, 20.4, 73.8, 74.9), 36.7), ((52.2, 53.3, 40.2, 40.7), 36.5), ((58.2, 59.1, 2.4, 3.2), 36.6)): B(*q, z, "hvac" if (q[0] * 7) % 3 > 1 else PALE, MID)
-    D = lambda *p, w=1.0, h=.9: b.duct(list(p), w, h, PALE)      # ducts: middle line
-    D((12.6, 66.2, 38.0), (12.6, 74.2, 38.0), w=1.5); D((15.2, 66.2, 38.0), (15.2, 73.0, 38.0), w=1.1); D((17.6, 66.2, 37.5), (17.6, 73.0, 37.5)); D((21.4, 66.0, 38.1), (21.4, 72.4, 38.1), w=1.4); D((22.2, 51.9, 38.1), (22.2, 62.3, 38.1), w=1.4); D((25.4, 57.2, 37.4), (25.4, 61.6, 37.4)); D((28.4, 61.6, 38.4), (28.4, 58.0, 38.4), (32.0, 58.0, 38.4), (32.0, 62.4, 38.4))
-    D((52.7, 53.9, 38.5), (52.7, 59.2, 38.5)); D((53.4, 56.4, 38.5), (58.9, 56.4, 38.5), (58.9, 62.6, 38.5)); D((52.9, 61.0, 38.0), (52.9, 68.4, 38.0)); D((53.6, 66.6, 38.0), (58.4, 66.6, 38.0), (58.4, 63.6, 38.0)); D((55.3, 69.6, 36.7), (55.3, 74.2, 36.7)); D((53.4, 62.0, 37.6), (57.6, 62.0, 37.6))
-    D((41.6, 9.1, 37.8), (51.6, 9.1, 37.8), w=1.2); D((53.0, 5.6, 37.8), (53.0, 19.8, 37.8), (50.8, 19.8, 37.8), (50.8, 23.0, 37.8)); D((52.7, 24.2, 38.4), (52.7, 29.2, 38.4), (56.2, 29.2, 38.4), (56.2, 25.6, 38.4), (58.4, 25.6, 38.4), (58.4, 28.0, 38.0)); D((54.0, 13.8, 38.1), (57.0, 13.8, 38.1), (57.0, 9.0, 38.1), (54.0, 9.0, 38.1)); D((56.4, 15.6, 37.7), (56.4, 19.0, 37.7)); D((57.6, 11.6, 37.6), (60.2, 11.6, 37.6), (60.2, 7.2, 37.6))
-    for (x, y), (x2, y2) in (((25.2, 29.4), (52.2, 29.4)), ((25.2, 44.6), (47.6, 44.6)), ((50.4, 44.6), (58.2, 44.6)), ((25.2, 24.6), (25.2, 44.6)), ((18.2, 42.4), (18.2, 54.0)), ((52.4, 44.6), (52.4, 53.4)), ((41.6, 54.4), (52.4, 54.4)), ((26.4, 65.6), (40.0, 65.6)), ((26.0, 65.6), (26.0, 75.6)), ((37.0, 14.2), (51.4, 14.2)), ((41.8, 5.6), (60.4, 5.6)), ((13.8, 28.0), (25.2, 28.0)), ((52.2, 24.6), (52.2, 32.0))):    # pipe trays on low feet
-        B(min(x, x2) - .16, max(x, x2) + .16, min(y, y2) - .16, max(y, y2) + .16, ROOF + .32, "metal_taupe", FINE, z0=ROOF + .06, bevel=0)
+    level(b, ring, ROOF, GRAV, tint=TINT, holes=[[(*p, ROOF) for p in h]]); b.shadow(*prism_mesh(np.array(ring), 6, 36.2)); b.shadow(*prism_mesh(np.array(rect(54.4, XE, 60, 76.3)), 30, PAR))
+    house(b, 13.1, 21.9, 32.4, 38.3, 38.05, louver=[("B", .3, 1.6, .9), ("B", .62, 1.6, .9)])       # stairs and lifts beside the court
+    house(b, 25.35, COURT[0] - .1, 32.2, 38.3, 37.8, louver=[("B", .5, 1.2, .8)]); house(b, 49.65, 53.2, 32.6, 38.6, 37.75, r=.8); house(b, 57.2, 60.6, 72.8, 76.1, 37.75)
+    intake(b, 16.4, 19.7, 59.4, 62.1, 37.95, (1.3, .95)); intake(b, 18.9, 22.1, 5.2, 7.9, 37.88, (.7, .7)); ducts(b)
 
 
 def build():
     b = Building("emory-clinic-b", "Emory Clinic, Building B", osm=["way/41169860"], origin=(384, 38), angle=1.95, floors=(9.95, 13.65, 18.05, 22.47, 26.9, 31.3)); b.thrift = "far"
     north(b); corner(b); attic(b); back(b); east(b); pergola(b); wing(b); roof(b)
     b.note("emory-clinic-b: storey under the ribbons, doors and the wall behind the gallery's glass are not on any photograph; the entrance of the gallery stands where the brick walk of the garden arrives, the one in the north-west where Emory's map joins the building to the valet circle.")
-    b.note("emory-clinic-b: foot of the east side under the pergola, delivery wing, south and west walls follow the lidar in outline; their doors and windows are guesses. Struts and fins are taken from a picture older than the hospital tower (2017).")
+    b.note("emory-clinic-b: foot of the east side under the pergola, delivery wing, south and west walls follow the lidar in outline; their doors and windows are guesses. Glass storey, slanting struts and deep windows of the north-west corner after two photographs of March 2017 taken before the hospital tower was finished; the glass on the west side shows only at its two ends in the aerial photograph, the plain wall between them is an interpretation.")
+    b.foot_ok(7, "reveals of the roller door: its floor is level, the yard in front of it slopes", x=44, y=-5.8, r=2.2)
+    b.foot_ok(4, "the glass of the gallery runs down to the lawn on both sides of the landing at its door", x=36.44, y=79.1, r=1)
     return b
 
 

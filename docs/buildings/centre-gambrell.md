@@ -47,6 +47,17 @@ Marks: **[S]** seen in photos, **[M]** measured (lidar, resected photo, aerial),
 Gambrell concrete #EFE6D8 in sun, #C9BDAC in shade; slate #6E6C6B, #7D776F, #5C6166 mixed; windows #2B2622; library panels #F1F2F4, bands #8F94A8, glass #1D2A2C, penthouse #CDBDAE; solar panels #2F3644 on light grey roof #B9B6AE.
 Kit: `concrete_smooth` tinted warm white (box, parapets), `roof_slate` or `rubble_stone` in square slabs for the slate wall, `glass_dark`, `bronze_dark`, `metal_panel_light` (library), `solar_panel`, `hvac`.
 
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/gambrell.json` and `centre_gambrell.py`. Script frame: origin (385.40, -139.60), turned 0.85 degrees, heights - 280.
+
+- **Roofing** [M: 2025]: hall grey, 134/136/144, a fifth darker than the bare white-grey roofs of the library; penthouse a little lighter, the bottom of its pit dark, stair heads grey inside a white rim.
+- **Solar field** [M: 2024, 2025]: rows of dark modules on both long halves of the hall, placed row by row from the photographs.
+- **Penthouse** [M: lidar, obliques]: top 311.27, 5.5 m over the roof of the hall; in its east half an open pit down to 305.87 with one cooling tower, 3.9 x 4.1 x 6.5 m, one fan of five blades. Two stair heads with hatches in their lids, a dark duct 39 m long with a light band at every joint, five small white fans and boxes, two dark skylights.
+- **Library** [M]: white roof with drains and two spots of dirt; at its east end a second pit with a cooling tower and two dry units, the stair tower with white window frames on three sides, the pointed roof between the link and the curved front.
+- **Holes closed** [M: lidar]: the roof over the white bays of the north side runs on to the main wall at y 87.5 (300.6; there was an open slot 1.3 m wide and 37 m long), and the roof and the parapets of the link run up to the wall of the hall.
+- **Library, east and north side** [M: obliques of 2024]: plain light panels; one strip of windows near the north-east corner.
+- **Guessed**: west and south wall of the penthouse, doors of the stair heads, kind of the ladder and of the machines in the library's pit, windows on the south side of the library's east part, drains and vent pipes.
+
 ## Surroundings
 Lawn with two parallel paths (concrete with brick bands) from North Decatur Road to the entrance, tall oaks, black lamp posts with four globes at the foot of each stair; tulip beds in spring on the east side; west side to Clifton Road wooded; service road and Gambrell Deck to the east.
 

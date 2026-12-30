@@ -2,7 +2,7 @@
 
 Frame: origin campus (742.10, 167.38), x at 142.455 degrees = along Haygood Drive to the north-west, y into the building = to the south-west, z = NAVD88 - 280.
 MEASURED on photographs solved together (tools/buildings/poses/the-ridge.json, 2 px): plan, eaves, tower, porch, all windows of the court towards Haygood Drive, the north-east ends, the first metres of the
-south-east front, the west corner of the south-west court.  READ off three aerials of 2024 and 2025 (+-0.15 to 0.3 m): north-west and south-west fronts, plan of the south-west court, condensers.
+south-east front, the west corner of the south-west court.  READ off three aerials of 2024 and 2025 (+-0.15 to 0.3 m): north-west and south-west fronts, plan of the south-west court, heat pumps.
 GUESSED: see b.note.
 The open court towards Haygood Drive lies between x 15 and 41; the wings run along x 1.2 (south-east) and x 58.5 (north-west), the middle wing along y 11.3; the second court, open to the south-west,
 lies between x 17.7 and 41.1 behind y 28."""
@@ -112,12 +112,17 @@ def roof(b, w):
     parapet(b, [(6.4, 2.28), (9.85, 2.28)], 38.65, DECKZ, thick=.40, face=SOF); parapet(b, [(9.85, 2.28), (11.2, 2.28)], 38.95, DECKZ, thick=.40, face=SOF)                               # beside the tower
     parapet(b, [(35.2, 13.5), (43.5, 13.5)], PAR + .17, DECKZ, thick=.30, face=SOF)                                                                                                    # in the inner corner of the court
     parapet(b, [(41.1, 43.6), (41.1, 25.15), (37.85, 25.15), (37.85, 27.95), (15.05, 27.95), (15.05, 29.7), (17.7, 29.7), (17.7, 43.6)], PAR + .17, DECKZ); parapet(b, [(57.4, 47.0), (57.4, 48.85)], PAR + .17, DECKZ); parapet(b, [(2.3, 48.85), (2.3, 47.0)], PAR + .17, DECKZ)
-    # condensers, one for every flat, in rows: read off two oblique aerials of 2024 and the nadir one of 2025
-    for a, c in (((7.4, 4.4), (7.4, 42.5)), ((12.6, 25.8), (12.6, 31.2)), ((12.57, 32.7), (12.57, 46.4)), ((13, 47.3), (13, 53.4)), ((10.6, 10.6), (10.6, 14.4)), ((11.25, 16.3), (11.25, 18.7)), ((4.3, 51.8), (4.3, 57.2)), ((8.7, 47.5), (8.7, 54.4)), ((16, 42.9), (16, 48.8)), ((14.6, 53.6), (20.3, 53.6)),
-                 ((15.9, 51), (21.35, 51)), ((16, 22.52), (41.35, 22.52)), ((42.8, 22.25), (45.5, 22.25)), ((16, 16.68), (46.8, 16.68)), ((31, 15.15), (34.9, 15.15)), ((47.3, 38.2), (47.3, 49.3)), ((47.2, 20.85), (47.2, 37.4)), ((47.4, 10.9), (47.4, 15.2)), ((47.35, -8), (47.35, 9.7)),
-                 ((52, 37.5), (52, 56.5)), ((52.1, 26.3), (52.1, 36.5)), ((52.05, 11.8), (52.05, 21.9)), ((51.75, -5.1), (51.75, 10.7)), ((45.5, 52.6), (45.5, 56.8)), ((47.35, 54.5), (47.35, 56.7)), ((45.42, 46.9), (45.42, 49.4)), ((39.25, 52.88), (43.95, 52.88)), ((37.9, 48.35), (42.25, 48.35)),
-                 ((54.1, 57.45), (55.5, 57.45)), ((53.3, 55.85), (55.9, 55.85)), ((53.9, 53.58), (55.3, 53.58))):
-        units(b, a, c, 1.3, DECKZ)
+    # heat pumps, one for every flat, in rows, and the hoods of their lines: read off two oblique aerials of June 2024 and the nadir one of October 2025, +-.3 m
+    for a, c in PUMPS: units(b, a, c, 1.3, DECKZ)
+    curbs(b, HOODS, DECKZ, PUMPS)
+
+
+PUMPS = (((6.95, 5.2), (6.95, 42.6)), ((12.15, 25.9), (12.15, 31.3)), ((12.12, 32.8), (12.12, 46.5)), ((12.55, 47.4), (12.55, 53.5)), ((10.9, 16.4), (10.9, 19.0)), ((3.85, 51.9), (3.85, 57.3)), ((8.25, 47.6), (8.25, 54.5)), ((15.55, 43.0), (15.55, 48.9)), ((14.6, 53.85), (20.3, 53.85)),
+         ((15.9, 51.25), (21.35, 51.25)), ((12.2, 22.75), (13.5, 22.75)), ((15.2, 22.75), (41.4, 22.75)), ((42.9, 22.5), (45.5, 22.5)), ((15.7, 16.95), (46.4, 16.95)), ((31, 15.5), (34.9, 15.5)), ((46.9, 38.3), (46.9, 49.4)), ((46.8, 20.95), (46.8, 37.2)), ((46.9, 11.2), (46.9, 15.3)), ((46.85, -7.8), (46.85, 9.8)),
+         ((51.55, 37.8), (51.55, 56.7)), ((51.65, 26.4), (51.65, 36.6)), ((51.6, 11.9), (51.6, 22.0)), ((51.25, -6.3), (51.25, 10.7)), ((45.1, 52.8), (45.1, 57.0)), ((46.95, 54.7), (46.95, 56.9)), ((45.0, 47.0), (45.0, 49.6)), ((39.25, 53.1), (43.95, 53.1)), ((37.9, 48.6), (42.25, 48.6)),
+         ((54.1, 57.7), (55.5, 57.7)), ((53.3, 56.1), (55.9, 56.1)), ((53.9, 53.8), (55.3, 53.8)), ((45.1, -7.0), (45.1, -7.0)), ((48.9, -7.7), (48.9, -5.1)), ((6.3, 53.3), (6.3, 55.0)), ((6.4, 57.4), (7.9, 57.4)), ((17.0, 49.0), (17.0, 49.0)))
+HOODS = ((16.9, 21.0), (21.7, 21.0), (26.05, 20.95), (30.9, 21.1), (34.75, 21.0), (41.75, 21.0), (17.0, 18.6), (21.8, 18.65), (26.2, 18.55), (30.9, 18.6), (34.6, 18.6), (41.9, 18.4), (45.5, 14.95), (45.6, 11.6), (49.4, 19.9), (49.3, 21.5), (52.9, 15.0), (53.0, 5.1), (48.2, 2.5), (48.1, -2.9), (53.3, -5.1), (53.0, -7.0),
+         (47.8, 42.4), (50.0, 42.5), (45.6, 38.1), (52.9, 38.0), (48.1, 27.6), (52.9, 28.8), (47.9, 53.6), (49.8, 48.4), (53.0, 51.9), (5.2, 42.2), (5.2, 33.0), (5.1, 27.7), (5.1, 21.2), (9.9, 26.0), (8.2, 10.2), (5.3, 5.3), (13.3, 39.6), (13.4, 33.1), (3.9, 49.1), (5.5, 59.2), (14.2, 52.4), (9.7, 48.5))
 
 
 def build():
@@ -134,8 +139,9 @@ def build():
     b.note("The Ridge, west building: windows of the north-west and south-west fronts were read off the nadir aerial of 2025 (+-0.15 to 0.3 m along the wall) and stand at the measured heights of the court; those of the south arm's ends and of its south-east side are partly or wholly by analogy with the west arm.")
     b.note("The Ridge, west building: one wall of the gap between the two south-west arms is seen blank, the other is drawn blank by analogy; ground floor of the hidden fronts like that of the court towards Haygood Drive.")
     b.note("The Ridge, west building: the south-west court is measured only in its west corner; windows of its other walls come from the aerials and the rhythm of the measured ones.")
+    b.note("The Ridge, west building: rows and number of the heat pumps and the places of the hoods where their lines go through the roof were read off aerials (+-0.3 m); size and make of the pumps, the bundles of lines beside them, vent pipes, drains and the door from the tower to the deck are plausible.")
     b.note("The Ridge, west building: the glazed side of the entrance lobby under the porch (south-east), the fittings of the entrance door and the lamps in the ceiling are plausible, not measured.")
     return b
 
 
-if __name__ == "__main__": build().save(budget=(60000, 9000, 1200), check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(60000, 9000, 1800), check="--check" in sys.argv)

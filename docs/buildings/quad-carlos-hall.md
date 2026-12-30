@@ -40,6 +40,13 @@ Rear [S inside photo, I]: a tall arched hexagon window lights the curving stair 
 ## Eaves and roof [S]
 Overhang 1.35 m, flat soffit: dark brown recessed panels between **plain flat cream modillions 0.35 m wide every 1.73 m**, some panels are dark open vents; dark bronze gutter edge. Tile: brown-red clay, weathered, darker than on neighbouring roofs (110,75,68 in sun, 60,45,45 in shade).
 
+## Roof and rear sides
+Second look of December 2026, for visitors who fly (lidar 2018, oblique aerial photographs of June 2024, vertical one of October 2025, partly under a tree). Places in the frame of the script: x along the Quad front from the north-east, y into the house, z = lidar - 280.
+- **Tiles** [M, colour]: old flat tile, much browner than on the neighbours: `roof_tile_flat_brown`, made after this roof. Dark with algae toward the Quad and low down, paler along the ridge and on the south-west hip; a field of the rear slope between the lift tower and x 34.6 is new or cleaned, pale, with a sharp edge. Ridge and hip tiles pale.
+- **Lift tower of 1985** [M]: roof 24.35-30.05 x 14.15-19.15, white sheet at 14.47 inside a rim of 14.60; on it a flat kerb 1.9 x 2.2 m (top 14.78) with a small white housing. Before it a lower roof (13.90) whose outline is askew: (24.95, 12.25), (26.55, 10.70), (29.50, 11.20).
+- **Beside it** [M]: round ventilator 1.1 m wide on the tiles at (24.95, 10.85), top 14.75; low hatch or skylight of 1.2 m behind the ridge at (33.7, 9.6), 0.3 m high, dark frame, pale middle.
+- **Rear walls**: stair window, door of 1916 with its lintel and terrace after photographs (1960 and the interior), the great arches after a small aerial photograph of the 1960s. The skin of the lift tower and the door of the low annex beside it are [I]: no photograph shows them.
+
 ## Materials, sRGB (tour photos in open shade / sun)
 Random ashlar, no visible joint mortar: pieces 0.2–0.75 m high, 0.25–1.5 m long, larger and more mixed in size than on Callaway. Share, measured on 58 m² of the straightened front: pink and tan 24 %, dark or half-dark veined grey 9 to 19 %, the rest white and light grey (241,241,240 bright; 150,157,168 to 170,172,175 in shade). Dark grey strongly veined (108,113,125 to 188,194,204), salmon and brown-pink (229,201,180 bright; 184,152,138; darkest 133,119,107). Pink jamb 151,134,125; frieze 190,159,117 lit by warm sun; terra cotta 176,169,153; window paint 223,210,180; stucco 173,160,162; steps 177,177,186; bronze 41,40,46.
 

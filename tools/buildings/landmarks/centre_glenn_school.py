@@ -73,11 +73,12 @@ def cornice(b, ring, name, sides, z=TOP, corners=True):
         t = (c - a) / L; modillions(b, a - t * .27, c + t * .27, z + .285)
 
 
-def chimney(b, x, y):
-    """Plastered stack with a sunk panel of a long round-ended field on every side and a moulded cap."""
+def chimney(b, x, y, open_=False):
+    """Plastered stack with a sunk panel of a long round-ended field on every side and a moulded cap; its top is a rim 0.65 m wide round a sunk cover, one of them is open (aerial photograph of 2025)."""
     with b.at(x, y, 0) as p:
         w = .95; p.box(-w, w, -w, w, 12.4, 16.70, WL, skip="TD", tint=WT); p.collide_box(-w, w, -w, w, 12.4, 17.2)
-        p.sweep([(-w, -w), (w, -w), (w, w), (-w, w)], Profile(0, 16.62).to(.03, 16.62).to(.03, 16.70).cyma(.09, .10, True, 1).to(.12, 16.83).to(.12, 16.97).cyma(.09, .13, n=1).to(.23, 17.13).to(.23, 17.20).to(-w, 17.20), SU, closed=True, tint=90)
+        cap = lambda: Profile(0, 16.62).to(.03, 16.62).to(.03, 16.70).cyma(.09, .10, True, 1).to(.12, 16.83).to(.12, 16.97).cyma(.09, .13, n=1).to(.23, 17.13).to(.23, 17.20); ring = [(-w, -w), (w, -w), (w, w), (-w, w)]; q = .53
+        p.sweep(ring, cap().to(-w, 17.20), SU, closed=True, tint=90, lod=FAR); p.sweep(ring, cap().to(q - w, 17.20).to(q - w, 16.6 if open_ else 16.92), SU, closed=True, tint=90, lod=MID); p.quad((-q, -q, z := 16.62 if open_ else 16.94), (q, -q, z), (q, q, z), (-q, q, z), "shadow_void" if open_ else RM, lod=MID)
         for k in range(4):
             with p.at(rot=90 * k) as q:
                 with q.at(0, -w, 0) as r:                                             # frame of the panel, and the raised field in it
@@ -97,14 +98,16 @@ def far_quoins(b, ring):
 
 def ionic(p, r, h):
     """Smooth column with an attic base and an Ionic capital, foot in the origin."""
-    p.revolve(Profile(r * 1.34, 0).to(r * 1.34, .02).torus(r * .30, r * .12, 2).to(r * 1.18, r * .42).to(r * 1.14, r * .58).torus(r * .18, r * .07, 2).to(r * 1.04, r * .80), SU, n=(14, 8, 0), caps=False)
+    p.revolve(Profile(r * 1.34, 0).to(r * 1.34, .02).torus(r * .30, r * .12, 2).to(r * 1.18, r * .42).to(r * 1.14, r * .58).torus(r * .18, r * .07, 2).to(r * 1.04, r * .80), SU, n=(14, 0, 0), caps=False)
     zc = h - r * .92; p.revolve(Profile(r, r * .72).to(r * .97, h * .45).to(r * .84, zc + r * .10), SU, n=(14, 8, 5), caps=False); p.revolve(Profile(r * .84, zc).torus(r * .10, r * .05, 1).to(r * .86, zc + r * .14).ovolo(r * .28, r * .28, 2).to(r * .5, zc + r * .44), SU, n=(14, 0, 0), caps=False, lod=FINE)
     a = r * 1.18; p.box(-a, a, -a, a, h - r * .20, h, SU, skip="T", lod=(0, 1)); p.box(-r * .98, r * .98, -r * .96, r * .96, zc + r * .36, h - r * .20, SU, skip="TB", lod=FINE, bevel=0); rv = r * .50
     for s in (-1, 1):
         x, z = s * r * .98, h - r * .20 - rv * .98
         for f in (0, 180):
             with p.at(0, 0, 0, rot=f) as q:
-                xx = x if f == 0 else -x; q.disc(xx, 0, z, rv, r * 1.02, SU, n=14, lod=FINE); q.disc(xx, -r * 1.02, z, rv * .17, r * .08, SU, n=6)
+                xx = x if f == 0 else -x; q.disc(xx, 0, z, rv, r * 1.02, SU, n=14, lod=FINE)
+                if f: continue                                                       # these face the wall
+                q.disc(xx, -r * 1.02, z, rv * .17, r * .08, SU, n=6)
                 w = spiral(rv * .88, 1.9, 20, .2, 90, ccw=(xx < 0)); d = unit(np.gradient(w, axis=0)); m = np.c_[d[:, 1], -d[:, 0]] * (rv * .10 * np.linspace(1, .5, 20))[:, None]; y = np.full(20, -r * 1.02 - .008); A, B = w + m, w - m
                 q.grid(np.stack([np.c_[xx + A[:, 0], y, z + A[:, 1]], np.c_[xx + B[:, 0], y, z + B[:, 1]]], 1), SU, tint=70, lod=FINE)
         p.box(x - rv, x + rv, -r * 1.02, r * 1.02, z - rv, z + rv, SU, skip="T", lod=(1,))
@@ -113,7 +116,7 @@ def ionic(p, r, h):
 def wing(b, xm, s):
     """One wing: s = -1 the north one, +1 the south one (its long front faces s)."""
     x0, x1 = xm - HW, xm + HW; name = "north wing" if s < 0 else "south wing"; ring = [(x0, Y0), (x1, Y0), (x1, Y1), (x0, Y1)]
-    w = b.walls(ring, z1=TOP + .1, mat=WL, tint=WT, name=name, thrift=True if s < 0 else "far"); W, R, E, L = w[0], w[1], w[2], w[3]; out, inn = (L, R) if s < 0 else (R, L)
+    w = b.walls(ring, z1=TOP + .1, mat=WL, tint=WT, name=name, thrift=True); W, R, E, L = w[0], w[1], w[2], w[3]; out, inn = (L, R) if s < 0 else (R, L)
     up = lambda f, y: (y - Y0) if f is R else (Y1 - y)
     # long front: nine bays, the middle one with the doorway on the south side
     tr = PLAIN if s < 0 else TRIM; five = flat(5, trim=tr); four = flat(4); low = flat(4, lintel=False, h=2.40, trim=tr)
@@ -135,7 +138,7 @@ def wing(b, xm, s):
     if s > 0: r = [(x0, Y0), (x1, Y0), (x1, YM - 1.62), (x1 + .15, YM - 1.62), (x1 + .15, YM + 1.62), (x1, YM + 1.62), (x1, Y1), (x0, Y1)]
     cornice(b, r, name, range(len(r)))
     k = .235; roof = b.roof([(x0 - k, Y0 - k), (x1 + k, Y0 - k), (x1 + k, Y1 + k), (x0 - k, Y1 + k)], z=9.90, pitch=36.9, mat=SL, tiles=False, name=name)
-    for y in (63.9, 78.0): chimney(b, xm, y)
+    for y in (63.9, 78.0): chimney(b, xm, y, s > 0 and y > 70)
     for f, vs in ((out, (.75, 28.6) if s < 0 else ()), (E, (HW,))):                                     # downpipes at the ends of the long front
         for v in vs:
             with f.on(v, 0) as p: x, y = f.point(v)[:2]; p.downpipe(float(b.ground(x + s * .4, y)) + .05, TOP + .02, mat="paint_white", r=.045, off=.10, shoe=True)
@@ -163,7 +166,7 @@ def doorway(b, f):
         p.box(-1.48, 1.48, -.68, 0, 5.18, 5.62, SU, skip="B")
         # curved pediment: level ends, a segment between them
         R, c = 1.80, 4.80; a = np.linspace(38, 142, 13); arc = [(R * np.cos(np.radians(t)), c + R * np.sin(np.radians(t))) for t in a]; line = [(1.86, arc[0][1])] + arc + [(-1.86, arc[-1][1])]
-        prof = Profile(0, .0).to(0, .45).to(.05, .48).to(.07, .72).to(.12, .72).cyma(.09, .09, n=2).to(.23, .82).to(.23, 0); p.surround(line, prof, SU, lod=ALL)
+        prof = Profile(0, .0).to(0, .45).to(.05, .48).to(.07, .72).to(.12, .72).cyma(.09, .09, n=2).to(.23, .82).to(.23, 0); p.surround(line, prof, SU, lod=FINE); p.surround(line[:1] + arc[::3] + line[-1:], prof, SU, lod=COARSE)
         p.plate([(-1.46, 5.60), (1.46, 5.60)] + [(x * .985, q - .02) for x, q in arc], .30, SU, lod=ALL, bevel=0)
         with p.at(0, -.30, 5.72) as q:                                                # shell and two swags
             for t in np.linspace(15, 165, 9): q.box(-.035, .035, -.06, 0, .06, .40, SU, skip="BD", lod=FINE, bevel=0) if False else q.mbar(.05 * np.cos(np.radians(t)), .05, .36 * np.cos(np.radians(t)), .05 + .36 * np.sin(np.radians(t)), .055, -.06, 0, SU, lod=FINE)
@@ -178,7 +181,8 @@ def doorway(b, f):
         # doorstep under the columns: the ground lies level with the sill today, falling away to the left
         p.box(-1.74, 1.74, -1.02, 0, .60, z, ST, skip="BD", collide=True)
         for s in (-1, 1):
-            with p.at(s * 1.98, 0, z + 2.35) as q: q.wall_lantern(w=.15, h=.42, out=.24, mat="bronze_dark")
+            with p.at(s * 1.98, 0, z + 2.35, lod=FINE) as q: q.wall_lantern(w=.15, h=.42, out=.24, mat="bronze_dark")
+            p.box(s * 1.98 - .09, s * 1.98 + .09, -.33, -.15, z + 2.03, z + 2.35, "lamp_glow", skip="DB", lod=(1,), bevel=0)
 
 
 def link(b, s):
@@ -189,8 +193,10 @@ def link(b, s):
     n.put(Door(1.36, 2.30, leaves=2, leaf=Leaf("pp", (.42,), stile=.11, handle="knob", hmat="bronze_ochre"), transom=.36, transom_cols=4, mat=DW, frame=.06, use="hall", reader=True), c, FL0, floor=FL0)
     f.put(arched(2.74, 4, 3), u, 2.72, use="hall")
     with f.on(u, 0) as p:
-        p.surround([(np.cos(t) * .42, 7.0 + np.sin(t) * .42) for t in np.linspace(0, 2 * np.pi, 17)[:-1]], Profile(.10, 0).to(.10, .06).to(.03, .08).to(0, .03).to(0, 0), SU, closed=True, lod=MID); p.disc(0, 0, 7.0, .42, .02, "stucco_tan", n=16)
-        with p.at(.0, 0, .98) as q: q.wall_lantern(w=.15, h=.42, out=.24, mat="bronze_dark")
+        for k, l in ((16, FINE), (8, (1,))): p.surround([(np.cos(t) * .42, 7.0 + np.sin(t) * .42) for t in np.arange(k) * 2 * np.pi / k], Profile(.10, 0).to(.10, .06).to(.03, .08).to(0, .03).to(0, 0) if k > 8 else Profile(.10, .05).to(0, .05), SU, closed=True, lod=l)
+        p.disc(0, 0, 7.0, .42, .02, "stucco_tan", n=16)
+        with p.at(.0, 0, .98, lod=FINE) as q: q.wall_lantern(w=.15, h=.42, out=.24, mat="bronze_dark")
+        p.box(-.09, .09, -.33, -.15, .66, .98, "lamp_glow", skip="DB", lod=(1,), bevel=0)
         n_ = next((k for k in range(16) if FL0 - .16 * k <= float(b.ground(*f.point(u, 1.55 + .31 * k)[:2])) + .10), 16)
         with p.at(0, 0, FL0) as q:
             if n_: q.steps(xc - xa - .10, n_, .16, .31, ST, landing=1.55)
@@ -202,7 +208,7 @@ def link(b, s):
     # roof: a gutter, a slope of 45 degrees and a nearly flat part up to the ridge at y 70.52, all from the lidar
     T = (0, .45, 1.80, 7.075); z = lambda t: np.interp(t, T, (8.20, 8.24, 9.62, 10.70)); X0, X1 = (xa - 1.35, xc + .02) if s < 0 else (xa - .02, xc + 1.35); ya = LF - .30; yb = LR + .30
     for lo, hi in zip(T[:-1], T[1:]):
-        b.quad((X0, ya + lo, z(lo)), (X1, ya + lo, z(lo)), (X1, ya + hi, z(hi)), (X0, ya + hi, z(hi)), SL); b.quad((X1, yb - lo, z(lo)), (X0, yb - lo, z(lo)), (X0, yb - hi, z(hi)), (X1, yb - hi, z(hi)), SL)
+        m = SL if hi < 2 else RM; b.quad((X0, ya + lo, z(lo)), (X1, ya + lo, z(lo)), (X1, ya + hi, z(hi)), (X0, ya + hi, z(hi)), m); b.quad((X1, yb - lo, z(lo)), (X0, yb - lo, z(lo)), (X0, yb - hi, z(hi)), (X1, yb - hi, z(hi)), m)
 
 
 def aedicule(b, f, u):
@@ -226,7 +232,7 @@ def aedicule(b, f, u):
         for s in (-1, 1):
             with p.at(s * 1.06, 0, 5.72) as q: q.bracket(.20, .30, .72, SU, kind="console")
         a = np.radians(np.linspace(53, 127, 11)); Rp, cp = 1.92, 4.36; arc = [(Rp * np.cos(t), cp + Rp * np.sin(t) - .05) for t in a]; line = [(1.42, arc[0][1])] + arc + [(-1.42, arc[-1][1])]
-        p.surround(line, Profile(0, 0).to(0, .20).to(.04, .22).to(.06, .36).to(.11, .36).cyma(.07, .07, n=2).to(.19, .44).to(.19, 0), SU, lod=ALL)
+        prof = Profile(0, 0).to(0, .20).to(.04, .22).to(.06, .36).to(.11, .36).cyma(.07, .07, n=2).to(.19, .44).to(.19, 0); p.surround(line, prof, SU, lod=FINE); p.surround(line[:1] + [arc[k] for k in (0, 3, 5, 7, 10)] + line[-1:], prof, SU, lod=COARSE)
         p.plate([(-1.16, 5.52), (1.16, 5.52)] + [(x, q - .01) for x, q in arc], .19, SU, lod=MID, bevel=0)
         for s in (-1, 1): p.box(s * .92 - .13, s * .92 + .13, -.20, 0, 2.28, 2.62, SU, skip="B", lod=MID)
         p.box(-1.12, 1.12, -.22, 0, 2.62, 2.74, SU, skip="B"); p.box(-1.12, 1.12, -.05, 0, 2.12, 2.62, SU, skip="BT", lod=MID, bevel=0)
@@ -242,7 +248,7 @@ def aedicule(b, f, u):
 def urn(p):
     """Tall stone urn on a pedestal, in the niche."""
     p.box(-.62, .62, -.42, .30, 0, .33, SU, skip="D"); p.box(-.45, .45, -.36, .28, .33, 1.52, SU, skip="D"); p.sweep([(-.45, .28), (-.45, -.36), (.45, -.36), (.45, .28)], Profile(0, 1.30).to(.05, 1.34).to(.05, 1.40).cyma(.05, .06, n=1).to(.11, 1.50).to(-.40, 1.52), SU)
-    p.revolve(Profile(.40, 1.52).to(.34, 1.62).cavetto(-.18, .20, 3).to(.42, 1.86).to(.42, 1.93).to(.16, 2.02).to(.10, 2.12).to(.12, 2.18).ovolo(.16, .16, 3).to(.23, 2.55).to(.27, 2.62).to(.12, 2.70).to(.05, 2.86), SU, n=(14, 8, 0))
+    p.revolve(Profile(.40, 1.52).to(.34, 1.62).cavetto(-.18, .20, 3).to(.42, 1.86).to(.42, 1.93).to(.16, 2.02).to(.10, 2.12).to(.12, 2.18).ovolo(.16, .16, 3).to(.23, 2.55).to(.27, 2.62).to(.12, 2.70).to(.05, 2.86), SU, n=(14, 5, 0))
 
 
 def crest(b, f, u):
@@ -259,7 +265,7 @@ def crest(b, f, u):
                                             (2.52, .02), (2.48, .34), (2.32, .44), (2.18, .38), (2.10, .16), (1.86, .02), (1.30, .02), (.94, .12))]; ring = ring if s < 0 else ring[::-1]
             with p.at(0, .30, 0) as r_: r_.plate(ring, .27, SU, lod=ALL, bevel=0)
             with p.at(0, .30, 0, rot=0) as r_: r_.poly([(x, 0, z) for x, z in ring[::-1]], SU)
-            for x, z, k in ((1.02, .88, .13), (2.30, .22, .22)): p.disc(s * x, .03, z, k, .045, SU, n=12, lod=MID); p.disc(s * x, -.015, z, k * .45, .035, SU, n=8)
+            for x, z, k in ((1.02, .88, .13), (2.30, .22, .22)): p.disc(s * x, .03, z, k, .045, SU, n=12, lod=FINE); p.disc(s * x, -.015, z, k * .45, .035, SU, n=8); p.poly([(s * x + np.cos(q) * k, -.015, z + np.sin(q) * k) for q in np.arange(6) * np.pi / 3], SU, lod=(1,))
 
 
 def block(b):
@@ -291,12 +297,13 @@ def block(b):
         u = BX - x; R.put(flat(4, trim=PLAIN), u, 6.77, use="classroom"); R.put(flat(4, trim=PLAIN), u, 2.73, use="classroom")
         if k == 6: R.put(Door(1.7, 2.25, leaves=2, leaf=Leaf("p", ()), mat="paint_grey", kind="service"), u, float(b.ground(BC + x, BR + .5)) + .03, floor=FL0)
         else: R.put(flat(4, lintel=False, h=2.0, trim=PLAIN), u, -1.05, use="classroom", floor=FL0)
-    # roof with parapet and two units
+    # roof with parapet; on it a low shed whose lid falls to the back, clad in white membrane (lidar: 1.42 m at y 72.4, 0.75 m at y 75.6)
     b.flat_roof([(x0, BF), (x1, BF), (x1, BR), (x0, BR)], 9.88, RM, parapet=PAR - .06 - 9.88, thick=.30, wall_mat=WL, coping=P.coping(.05, .11), coping_mat=SU)
-    with b.at(-1.15, 71.0, 9.88) as p: p.equipment(5.0, 2.7, 2.42)
-    with b.at(-8.2, 73.8, 9.88) as p: p.equipment(4.0, 1.5, 1.25)
-    for x, y in ((4.6, 72.5), (8.2, 74.6), (-12.4, 67.0)):
-        with b.at(x, y, 9.88) as p: p.pipe([(0, 0, 0), (0, 0, .55)], .08, "aluminium", n=(8, 0, 0), lod=FINE)
+    with b.at(-8.45, 73.97, 9.88, tint=10) as p:
+        a, d, h, k = 2.12, 1.60, 1.36, .69; e = .05; m = "roof_tpo"; p.quad((-a, -d, 0), (a, -d, 0), (a, -d, h), (-a, -d, h), m); p.quad((a, d, 0), (-a, d, 0), (-a, d, k), (a, d, k), m)
+        p.quad((a, -d, 0), (a, d, 0), (a, d, k), (a, -d, h), m); p.quad((-a, d, 0), (-a, -d, 0), (-a, -d, h), (-a, d, k), m); q = np.array([(-a - e, -d - e), (a + e, -d - e), (a + e, d + e), (-a - e, d + e)]); z = lambda y: h + .06 - (y + d) * (h - k) / (2 * d)
+        p.poly([(x, y, z(y)) for x, y in q], m)
+        for (x, y), (u, v) in zip(q, np.roll(q, -1, 0)): p.quad((x, y, z(y) - .11), (u, v, z(v) - .11), (u, v, z(v)), (x, y, z(y)), "aluminium", lod=MID)
     return w
 
 
@@ -308,7 +315,7 @@ def build():
     b.foot_ok(7, "the door stands .55 m back in its arch over the landing; the wall itself goes down to -5.2", x=-17.0, y=LF, r=1.6)
     b.foot_ok(8, "plaster runs down to the ground, only a thin ledge at 2.1 m, both photographs")
     b.note("Glenn Church School building: court front and south front after photographs of about 1950, assumed to be unchanged; colours after the church"); b.note("East and north side of the Church School building, its service doors, down pipes and lamps: no photograph, they continue the rhythm of the other sides")
-    b.note("Roof units of the Church School building: place and size from the lidar of 2018, their look is a guess"); return b
+    b.note("Roof of the Church School building: shed, machine and ducts by the lidar of 2018 and the aerial photographs of 2024 and 2025; what the shed covers is not known"); return b
 
 
-if __name__ == "__main__": build().save(check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(60000, 9000, 1800), check="--check" in sys.argv)

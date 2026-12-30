@@ -55,7 +55,7 @@ def links():
 def stops():
     roads = [(nodes[a], nodes[b]) for a, b, w, k, *_ in nav["edges"] if kinds[k] == "road"]; out = []
     for p in props:
-        if p["type"] not in ("sign_shuttle", "shelter"): continue
+        if p["type"] not in ("sign_shuttle", "shelter", "shelter_long"): continue
         x, z = p["x"], -p["y"]; best = (1e9, 0, 0)
         for (ax, az), (bx, bz) in roads:
             ex, ez = bx - ax, bz - az; l = ex * ex + ez * ez or 1; t = min(1, max(0, ((x - ax) * ex + (z - az) * ez) / l)); qx, qz = ax + ex * t, az + ez * t; d = math.hypot(qx - x, qz - z)

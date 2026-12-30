@@ -1,0 +1,8 @@
+{"note": "Tile everywhere with three ventilation dormers (in the script, measured in the lidar). Flat are only the small modern block (2.61) and the low pieces between it and the old walls: neck 1.45, link 0.0, vestibule -1.40. No fan, no pipe on the tile in any photograph.",
+ "things": [
+  {"kind": "hatch", "x": 21.6, "y": 25.1, "rot": 35, "w": 1.0, "d": 1.5, "h": 0.55, "tint": 230, "seen": "white oblong, turned, in both photographs"},
+  {"kind": "drain", "x": 26.0, "y": 24.0, "seen": "aerial: brown spot by the western parapet"},
+  {"kind": "drain", "x": 19.2, "y": 22.3, "seen": "guess: second outlet"},
+  {"kind": "stain", "x": 24.2, "y": 25.6, "w": 2.6, "d": 1.4, "rot": 10, "seen": "June 2024: darker towards the western side"},
+  {"kind": "drain", "x": 25.9, "y": 20.5, "seen": "guess: outlet of the lower strip against the old wall"}
+ ]}

@@ -277,7 +277,10 @@ def masses(bid, heading=None, ring=None, most=None, snap=True, fronts=(), pieces
     """shift: campus metres by which the outline of the map has to be moved to lie under the roof of the lidar. tallest: what stands higher than this above the ground is the crown of a tree, as long as
     a third of the plan has points below it."""
     F = np.array(ring if ring is not None else survey.footprint(bid), float) + (shift or (0, 0)); o, a = frame(F, heading); S = survey.Survey(o, a, reach=float(np.ptp(F, 0).max()) + 20); g = float(survey.ground_height(F[:, 0], F[:, 1]).min()); P, src = points(F, g); r = square(S.local(F))
-    if src is None: return dict(origin=o, angle=a, parts=[], err=None, source=None, ring=r)
+    if src is None:  # the roof lies under trees or is newer than the lidar: only what the table says
+        L = given(pieces, np.zeros((0, 2)), np.zeros(0)) if pieces else []
+        for p in L: p["cover"] = 0.0; p["inner"] = touching(p["ring"], [o_["ring"] for o_ in L if o_ is not p])
+        return dict(origin=o, angle=a, parts=L, err=None, source=None, ring=r)
     if tallest:
         k = P[:, 2] < float(np.median(survey.ground_height(F[:, 0], F[:, 1]))) + tallest
         if (~k).any() and len(np.unique(np.floor(P[k, :2]), axis=0)) > .33 * Polygon(F).area: P = P[k]

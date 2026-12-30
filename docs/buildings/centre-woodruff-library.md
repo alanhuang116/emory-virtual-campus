@@ -15,7 +15,7 @@ Three parts: the 1969 **tower** (Warner Burns Toan Lunde), the **terrace** it st
 | slab: soffit / top of fascia | 314.55 / 316.43 | M |
 | gutter behind the rim | 1.35 m wide, floor 315.05 | M |
 | tile roof | starts with a vertical step at 317.7 (2.0 m in from the edge), rises 0.30 m per m (17 deg) to 320.35 | M |
-| parapet of the central well | 320.93, well 13 x 41 m, floor 316.4; enclosure for three round fans to 322.05 | M |
+| coping of the central well | 320.95, well 12.8 x 43.9 m, deck 320.84 level with it; in its middle a pit 24.7 x 8.65 m, floor 316.4, white kerb 321.0, with the cooling tower to 322.05 | M |
 | columns | 8 on each long side, 4 on each short side, 1.42 m wide, 1.3 m deep | M |
 | column spacing, long sides | 7 equal bays of 8.23 m (27 ft) | M |
 | column spacing, short sides | 8.23 - **10.06** - 8.23 m (middle bay wider, 33 ft) | M (three photos + aerial agree) |
@@ -28,7 +28,7 @@ Order from the ground up, the same on all four sides [S]:
 3. **Top ledge** at 309.64 carries a plain parapet to about 311.2 with one thin dark rail on it, set about 0.4 m further back than the ledge. Behind it the dark glass of the top floor, under the vaults.
 4. **Vaults**. Above a horizontal joint at 311.7 every column flares in all directions into the slab: seen square on, the openings are round-headed arches of about 1.9 m radius springing vertically from the column edges; the flare also runs outwards 4 m to the slab edge, so that seen from below each column ends in a four-sided trumpet. Between two trumpets a flat crown strip, 1.8 m wide in normal bays and 3.7 m in the wide bay, marked by two fine joints. Corner columns flare along the diagonal.
 5. **Slab**. Smooth light grey fascia 1.9 m high (greyer than the columns, #C9C8C4), vertical joints about every 4 m. Under the edge a flat border 2.0 m wide with one row of square coffers, 0.78 m square, 0.914 m apart, about 0.12 m deep, starting 1.73 m from the corner; a single coffer sits in each corner. Round dark downlight in every tenth coffer. Inside the border a small step of about 0.1 m.
-6. **Roof**. Hipped ring of reddish brown ribbed metal or flat tile (#6E4A40), hips to the four corners, dark gutter band around it. Three large round fans in a row in a pale enclosure, small pale boxes at the SW end of the well.
+6. **Roof**. Hipped ring of a dull dark brown covering (see the last section), hips to the four corners, dark gutter band around it. Three large round fans in a row in a pit with a broad white kerb, small pale boxes at the SW end of the well.
 
 Columns: fine board-marked concrete painted warm cream (sunlit #E9E3D3, shade #B9B4A6). Two thin vertical grooves on each face, 0.3 m in from the edges, starting 1.0 m below the lowest ledge and ending at 311.7; a horizontal joint across each column at every ledge underside.
 Small dark uplights on short arms, two to a column, at 311.6 m on the sides facing into the bays; at dusk they throw amber light (#FF9A3C) up the vaults. This is the building's most recognisable night view (photo `wm/Woodruff_Library_jpg`).
@@ -58,4 +58,16 @@ In front: bronze standing figure of Robert W. Woodruff on a low base left of the
 
 - The OSM outline follows the terrace and addition, **not** the tower; the tower must be placed from the corners above. The 2025 aerial shows the slab 12.5 m too far east (lean 0.37 m per metre of height).
 - Two 1969-70 photographs give 3 % larger heights than the lidar; the table is scaled to the lidar.
-- Blind: exact layout of the base wall on the SW side, the lower storeys facing the ravine, and what the bright white strip along the SW terrace edge is (2025 aerial, about 6 x 50 m, small equipment on it).
+- Blind: exact layout of the base wall on the SW side, the lower storeys facing the ravine. (The bright strip along the SW edge of the terrace in the 2025 aerial is its sunlit paving with the shadows of the railing bays, see the last section.)
+
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/woodruff-library.json` and `centre_woodruff_library.py`. Places in the frame of the script (x along the tower, y toward the street, front addition at negative y).
+- **Slopes of the tower** [M: aerial 2025, June 2024]: dark brown and dull, at most a third as light as the tile of the addition; no seams and no tiles to be seen at 0.2 m per pixel. Drawn with `mulch_bark`, tint 0, the only dull dark brown of the kit: `paint_umber` has the colour too, but shines white against the sun. A roofing of its own (flat tile or sheet, about 0.06, 0.04, 0.03 linear) would be better.
+- **The well** [M: lidar, June 2024]: its dark grey deck (`roof_epdm` 60) lies level with the pale coping, not four metres lower; sunk is only the pit with the cooling tower: three fans 4 m across and 7.3 m apart in one pale box, louvres along its sides, gratings from the kerb. Upstand and gutter round the slopes as in the table, the gutter in a grey between the deck and the white sheet of the addition (June 2024); one louvre in the north-eastern upstand [S].
+- **Small things** [S]: hatch, three small and two larger fans, vent pipes at the south-western end of the deck.
+- **Mended**: the parapets of the balconies on the top storey and the coping of the well had no inner side, and the gutter of the addition was open below: from low angles one looked through the house (eight places of 2.5 m2 near the corners of the tower).
+- **Addition** [M]: white sheet that has aged (`roof_membrane` 135), four white domes in pairs at (-5.65, -48 to -54), white hatch, four sumps with paler patches, small dark vents in the middle of each tile slope; connector two thirds as light.
+- **Concrete** [S: photograph 014, June 2024]: columns, ledges and vaults are cream (`paint_cream`), the slab above them light grey (`concrete_white`).
+- **Edge of the terrace** [M: lidar 2018, all four sides]: no parapet anywhere; a pale strip 1.15 m broad rises from the paving to 284.30 and ends level, a bright band in both aerials. The solid walls 1 m high above the ravine and toward the addition are gone; a railing stands there now, set back like the others (guess: the laser saw something 1 m high at two places of the south-western side).
+- **Broad stair at the north-eastern end** [M: lidar 2018], **not changed**, because the ground and the walks of the game are fitted to the model: really it lies on the axis of the tower (y -4.2 to 4.2): four or five steps from the terrace at x -37.3 down to a landing at 283.4 (x -42.2 to -38.4), and from there two flights side by side (y -4.2 to -1 and 1 to 4.2) down to 281.8 at x -45.6. The model has one flight at y -11 to -5, where the laser shows flat ground at 281.0 to 281.6.
+- **Guessed**: drains and stains of the tower deck and of the connector, the pipes in the pit, the foot of the tower on the south-western side.

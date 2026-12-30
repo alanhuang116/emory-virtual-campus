@@ -1,0 +1,6 @@
+{"note": "The plant lies under the paved court; the only roof is the flat one of the covered stair beside Anthropology. Nothing of the plant rises above the court (lidar 2018, aerial 2025, June 2024). Its four cooling towers stand beside the theology building and belong to the model `theology`, which reaches that far.",
+ "things": [
+  {"roofing": {"x": 10.7, "y": 15.1, "mat": "roof_membrane_grey", "tint": 160}, "seen": "aerial and June 2024: light grey square (.25 to .32) with a much brighter edge"},
+  {"kind": "drain", "x": 11.1, "y": 15.7, "rot": -9.7, "seen": "aerial: brown spot near the northern corner"},
+  {"kind": "stain", "x": 10.7, "y": 15.9, "w": 2.2, "d": 1.5, "rot": -9.7, "seen": "June 2024: the middle of the roof is dark, 1.5 to 2 m across"}
+ ]}

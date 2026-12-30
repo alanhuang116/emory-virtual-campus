@@ -1,0 +1,32 @@
+{
+ "note": "Hospital Annex. Weathered gravel, nearly bare. Places and heights: laser of 2018; kinds: aerial of 2025, oblique aerials of June 2024. The three grey boxes that the script had on the main roofs are in neither.",
+ "things": [
+  {"kind": "cooling_tower", "x": 128.5, "y": -97.1, "w": 4.6, "d": 2.7, "h": 3.5, "rail": false, "ladder": true, "tint": 150, "seen": "laser 4.7 x 2.9 x 3.5 m; aerial: one large round fan between two pale lids"},
+  {"kind": "tank", "x": 125.0, "y": -96.7, "r": 0.5, "h": 3.3, "lid": "open", "mat": "galvanized", "seen": "laser one point at 3.5 m; aerial: pale ring beside the tower"},
+  {"kind": "pipes", "path": [[130.4, -99.1], [127.1, -99.1]], "r": 0.13, "n": 2, "z": 0.72, "seen": "laser: row 0.9 m high in front of the tower"},
+  {"kind": "ahu", "x": 130.8, "y": -102.75, "w": 3.6, "d": 1.25, "h": 1.65, "pipes": 0, "mat": "hvac", "seen": "laser: box 1.65 m high in the corner of the block"},
+  {"kind": "duct", "path": [[129.4, -98.95], [129.4, -102.0]], "w": 1.7, "h": 0.42, "z": 0.34, "mat": "galvanized", "tint": 90, "every": 6, "seen": "aerial of 2025: low flat strip between tower and box; in 2018 not yet there"},
+  {"kind": "mushroom", "x": 124.75, "y": -102.9, "w": 0.75, "h": 0.9, "seen": "laser 0.9 m, aerial: bright spot"},
+  {"kind": "mushroom", "x": 126.5, "y": -102.95, "w": 0.75, "h": 0.9, "seen": "laser 0.9 m, aerial: bright spot"},
+
+  {"kind": "mushroom", "x": 138.6, "y": -97.3, "w": 1.1, "h": 1.15, "curb": 0.45, "seen": "laser 1.2 m, all aerials: the brightest spot of this roof"},
+  {"kind": "skylight", "x": 129.4, "y": -106.15, "w": 1.35, "d": 1.35, "h": 0.4, "seen": "aerial of 2025: bright square of 1.4 m without a shadow"},
+  {"kind": "mushroom", "x": 171.0, "y": -114.4, "w": 0.8, "h": 0.7, "seen": "laser 0.4 to 0.7 m, aerials"},
+  {"kind": "gooseneck", "x": 152.5, "y": -133.8, "w": 0.5, "d": 0.75, "h": 1.05, "rot": 180, "seen": "laser: three points at 1.1 m beside the step"},
+  {"kind": "mushroom", "x": 135.75, "y": -112.3, "w": 0.8, "h": 0.9, "seen": "laser 0.9 m, aerials"},
+  {"kind": "mushroom", "x": 134.75, "y": -113.8, "w": 0.6, "h": 0.5, "seen": "aerial of 2025: second bright spot"},
+  {"kind": "roof_door", "x": 133.0, "y": -112.7, "z": 12.2, "rot": 270, "seen": "typical: the stair head must open to the roof; its west side is on no photograph"},
+  {"kind": "drain", "x": 127.4, "y": -119.5, "seen": "typical"},
+  {"kind": "drain", "x": 151.6, "y": -104.6, "seen": "typical"},
+  {"kind": "drain", "x": 169.0, "y": -118.6, "seen": "typical"},
+  {"kind": "vent_pipe", "x": 131.2, "y": -124.8, "seen": "typical"},
+  {"kind": "vent_pipe", "x": 157.4, "y": -106.6, "seen": "typical"},
+  {"kind": "vent_pipe", "x": 145.3, "y": -128.3, "seen": "typical"},
+
+  {"kind": "drain", "x": 156.9, "y": -138.4, "seen": "typical, at the dark patch"},
+  {"kind": "mushroom", "x": 156.0, "y": -132.75, "w": 0.75, "h": 0.9, "seen": "laser 0.9 m, aerial"},
+  {"kind": "vent_pipe", "x": 149.6, "y": -143.4, "seen": "typical"},
+  {"kind": "skylight", "x": 158.95, "y": -124.5, "w": 0.85, "d": 0.85, "h": 0.28, "seen": "aerials: bright round spot; laser 0.15 m"},
+  {"kind": "vent_pipe", "x": 138.3, "y": -130.4, "h": 0.5, "r": 0.1, "seen": "aerial: small bright spot in the open box"}
+ ]
+}

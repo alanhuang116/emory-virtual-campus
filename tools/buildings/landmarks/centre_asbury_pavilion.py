@@ -4,14 +4,16 @@ Frame: x runs along the long side that faces the brick oval (towards SSE), y tow
 MEASURED: lidar of 2018: low hip roof 6.35 x 3.85 m, eaves at 1.28, ridge at 1.8, floor at -1.0, jump of half a metre in the ground at the front and at the left end.
 READ from the one photograph that shows it (euh/022.jpg, December 2012, 54 m away, half behind trees; camera solved on the hospital behind it, posts within 3 px = 15 cm):
 two rows 2.45 m apart, each of five posts every 1.13 m, broad ones at both ends and in the middle, thin ones between, pointed heads (springing 1.7 m, point 2.0 m above the floor), eaves 60 cm out,
-grey roof without a pattern, low planter of grey blocks in front, a low grating or bench back at the rear.
-GUESSED: roof covering, floor, benches, the rear row's thin posts, the planter round the left corner (there the lidar has its jump).  The orthophoto of October 2025 still shows the pale roof."""
+roof without a pattern, low planter of grey blocks in front, a low grating or bench back at the rear.
+GUESSED: roof covering, floor, benches, the rear row's thin posts, the planter round the left corner (there the lidar has its jump).  
+ROOF AND REAR SIDES (December 2026): the orthophoto of October 2025 and three oblique photographs of June 2024 show one white rectangle of 6.3 x 3.7 m (reflectance .44 to .54) like the white sheets on
+the buildings round it, no seam and nothing on it; so the covering is a plain white sheet. The side towards Cox Bridge was never photographed: it repeats the front, with two benches."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, ".."), HERE]
 import numpy as np
 from kit import *
 
-W, ROOF, F = "paint_white", "metal_seam_white", -1.00
+W, ROOF, F = "paint_white", "roof_membrane", -1.00
 CX, CY, BAY, ROW = .72, .22, 1.135, 1.22                                                     # middle of the roof, distance of the posts, half the distance of the rows
 EAVE, SOFFIT, HEAD, SPRING = 1.28, 1.17, 1.05, .71                                           # covering at the eaves, underside, foot of the beam, springing of the pointed heads
 rect = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
@@ -50,7 +52,7 @@ def build():
     for x in (X[0], X[-1]):
         b.box(x - .055, x + .055, Y[0] + .10, Y[1] - .10, HEAD, SOFFIT, W, skip="T", tint=136, lod=MID)
         with b.at(x, CY, 0, rot=90) as p: head(p, 2 * ROW - .20)
-    b.roof(r, z=EAVE, pitch=float(np.degrees(np.arctan(.52 / 1.925))), mat=ROOF, tint=118)
+    b.roof(r, z=EAVE, pitch=float(np.degrees(np.arctan(.52 / 1.925))), mat=ROOF, tint=112)
     b.extrude(e, SOFFIT, EAVE - .01, W, top=False, tint=136); b.poly([(x, y, SOFFIT) for x, y in e][::-1], W, tint=136)
     for x in (X[1], X[3]):
         with b.at(x, CY + ROW - .62, F) as p: bench(p, 1.75)

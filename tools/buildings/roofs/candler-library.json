@@ -1,0 +1,15 @@
+{"note": "Candler Library. Flat top of the hipped roof (new white sheet in the photograph of October 2025), low roof strip behind the reading room. The four hooded ventilators and the glass ridge are in the script. Lidar 2018, photographs of 2005 and 2025. Three machines of the lidar at (12.3, 9.1), (15.0, 9.3) and (39.3, 7.5) are gone in 2025.", "things": [
+ {"kind": "mushroom", "x": 19.2, "y": 9.15, "w": 0.85, "h": 0.72, "seen": "lidar 0.6 to 0.8 m, 1 m wide; round dark spot in 2025"},
+ {"kind": "mushroom", "x": 45.5, "y": 7.6, "w": 1.1, "h": 0.88, "seen": "lidar 0.8 to 0.9 m; round spot with its shadow in 2025"},
+ {"kind": "hatch", "x": 28.4, "y": 10.9, "w": 1.2, "d": 0.95, "h": 0.34, "rot": 90, "seen": "dark opening beside the glass ridge in 2005 and 2025; low in the lidar"},
+ {"kind": "walkway", "path": [[27.7, 11.95], [29.65, 11.95], [29.65, 9.9]], "w": 0.5, "seen": "grey strip round two sides of the hatch in 2025"},
+ {"kind": "vent_pipe", "x": 46.1, "y": 15.0, "r": 0.09, "h": 0.32, "mat": "paint_white", "seen": "small white pipe near the edge, photograph of 2005 from the east"},
+ {"kind": "vent_pipe", "x": 42.4, "y": 14.6, "r": 0.09, "h": 0.32, "mat": "paint_white", "seen": "second white pipe beside the hood, photograph of 2005"},
+ {"kind": "drain", "x": 13.0, "y": 11.4, "seen": "typical"},
+ {"kind": "drain", "x": 40.4, "y": 11.4, "seen": "typical"},
+ {"kind": "patch", "x": 20.2, "y": 12.75, "w": 1.0, "d": 0.45, "tint": 90, "seen": "grey stroke in 2025"},
+ {"kind": "condenser", "x": 20.3, "y": 25.35, "w": 1.0, "d": 0.9, "h": 0.66, "seen": "lidar 0.6 m on the strip under the eave"},
+ {"kind": "condenser", "x": 25.65, "y": 25.25, "w": 1.0, "d": 0.9, "h": 0.7, "seen": "lidar 0.7 m on the strip under the eave"},
+ {"kind": "drain", "x": 14.2, "y": 26.2, "seen": "typical"},
+ {"kind": "drain", "x": 41.0, "y": 26.2, "seen": "typical"}
+]}

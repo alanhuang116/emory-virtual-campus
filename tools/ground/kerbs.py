@@ -14,7 +14,8 @@ PUBLIC = ("secondary", "tertiary", "residential", "unclassified")
 # mouths of driveways that the map does not have as a drive of their own: a line across the kerb and the width of the lowered kerb (aerial of October 2025)
 MOUTHS = [([(619.2, 461.8), (620.5, 469.2)], 11.6),  # Andrews Circle, service drive of the Health Sciences Research Building I
           ([(586.3, 175.0), (586.3, 169.5)], 9.6),  # Ridgewood Drive, concrete driveway beside the parking deck
-          ([(528.0, -124.0), (526.2, -116.5)], 5.0)]  # North Decatur Road, driveway of the houses south of it
+          ([(528.0, -124.0), (526.2, -116.5)], 5.0),  # North Decatur Road, driveway of the houses south of it
+          ([(535.5, 47.6), (546.0, 47.6)], 16.0)]  # apron before the gate of the electrical substation
 
 
 def ring_stations(r, step=1.0):

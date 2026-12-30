@@ -1,0 +1,5 @@
+{"note": "Glenn Memorial Church. One plain slate gable; what the lidar shows over its south side are the branches of the large oaks. The two pipes were measured in two photographs of 2010.", "things": [
+ {"roofing": {"x": -6.9, "y": 0.1, "mat": "roof_slate_mixed", "tint": 10, "all": true}, "seen": "old dark slate, every slate its own tone; in the photograph of 2010 the north side is 0.75 to 0.8 times as light as the plaster in the shade below it, 0.95 with roof_slate"},
+ {"kind": "vent_pipe", "x": -7.93, "y": 19.1, "h": 0.33, "r": 0.04, "mat": "metal_panel_dark", "seen": "dark pipe 0.33 m high, 9 cm thick, above the rear gable (photographs 027 and 030)"},
+ {"kind": "vent_pipe", "x": -12.03, "y": 13.89, "h": 0.25, "r": 0.04, "mat": "metal_panel_dark", "seen": "dark pipe 0.25 m high just over the north eave (photograph 027)"}
+]}

@@ -1,0 +1,3 @@
+{"note": "Administration Building: a tiled hip roof; its six ventilators and the louvred housing are drawn by the script. Seen in the photographs of June 2024 and October 2025 and in the lidar of 2018.", "things": [
+ {"kind": "hatch", "x": 31.1, "y": 10.95, "rot": 180, "w": 1.2, "d": 1.2, "h": 0.42, "mat": "paint_white", "seen": "bright white square of 1.2 m with a shadow of 0.5 m, 2 m beside the ventilator on the slope toward Dowman Drive, in both photographs; a laser point 0.3 m over the tiles at its edge", "ok": "the tiles rise behind it: the slope, no wall"}
+]}

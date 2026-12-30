@@ -131,6 +131,8 @@ NOT_WALLS = [Polygon([(25.2, 182), (38.5, 182), (38.5, 174.6), (25.2, 177.2)]), 
              *[LineString(l).buffer(1.2) for l in ([(92.9, 768.2), (98.6, 758.4), (101.1, 750.4)], [(104.9, 751.8), (109.4, 753.5)], [(100.0, 751.6), (110.3, 737.2), (120.1, 729.8)])],  # edges of the building pit of the Randall Rollins Building, which was dug when the lidar flew over
              LineString([(790.9, 94.2), (804.9, 98.7), (819.2, 106.2)]).buffer(1.2),  # wall along North Decatur Road that went when The Ridge was built: its main door is there now (its modeller, from photographs)
              Polygon([(399.5, 172.0), (425.2, 172.0), (425.2, 185.5), (399.5, 185.5)]),  # loop for cars before clinic A: the model lays its own paving there, and the step in the ground under it is no wall (its modeller)
+             Polygon([(555.2, -30.2), (558.4, -30.2), (558.6, -51.6), (555.4, -51.6)]),  # black picket fence before the west glass of the North Decatur Building: the laser took its rails for a wall 0.8 m high (photograph: a fence only)
+             Polygon([(-46.3, 793.3), (-46.4, 790.0), (-41.0, 790.0), (-29.6, 808.4), (-30.6, 814.6), (-36.4, 813.4), (-42.6, 802.6)]),  # sunken walk with a stair at the corner of Clifton Road: the model clifton-road-walk brings its walls
              *dooley.NOT_WALLS]
 # Walls read from the lidar by hand: line with the higher side on its left, ground above and below at each corner.
 WALLS = [

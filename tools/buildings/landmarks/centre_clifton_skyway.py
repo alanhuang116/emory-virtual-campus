@@ -8,6 +8,7 @@ opening (from the south, south-west, north-east, at dusk) with cameras fitted to
 of the fins, joints of the soffit, signs, louvres and window band of the block. The north side has a rhythm of its own, measured on the picture taken at dusk from x = 312 to the tower; GUESSED:
 its western part (equal steps up to the corner), the block's sides that no photograph shows and
 the left half of its south front, depth of the sign boxes. The shield between the two signs is left out on purpose (no emblems in this project).
+Roofs: heights from the lidar, colours from the aerial of 2025; joints, dirt and drains stand in tools/buildings/roofs/clifton-skyway.json.
 
 Frame: metres east and north of the campus point (300, 100), heights above 280 m as everywhere. The panes of the game are opaque: the tubes of the truss (0.6 m behind the glass), handrails and floor
 edges are drawn a few centimetres in front of them, at the height where one sees them from the road; the rest of the inside is painted by the glass shader (see _skyways.py)."""
@@ -16,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _skyways import *
 
 O = np.array([300.0, 100.0]); TOWER = os.path.exists(os.path.join(ROOT, ".cache", "buildings", "hospital-tower.npz"))   # without the tower's model the plain stand-in begins 9 m farther east
-line = lambda *v: (lambda x: np.interp(x, v[0::2], v[1::2])); BLOCK, CEIL = "stucco_greige", "plaster_ceiling"
+line = lambda *v: (lambda x: np.interp(x, v[0::2], v[1::2])); BLOCK, CEIL = "stucco_greige", "plaster_ceiling"; TOP = dict(mat="roof_tpo", tint=140)      # white membrane, 221 215 202 to 227 219 203 in the aerial of 2025
 b = Building("clifton-skyway", "Skyway over Clifton Road", osm=("way/40543943", "way/1081976392"), origin=O, angle=0.0); b.services = None; stand(b)
 b.foot_ok(7, "a bridge: its floors hang over the road"); b.foot_ok(12, "a bridge: its walls end over the road")
 
@@ -75,9 +76,9 @@ iS, iN, iL, iM = np.arange(S.N), np.arange(N.N), np.arange(L.N), np.arange(M.N);
 A = lambda u, v: np.array([234.3, 233.1]) + u * np.array([.44104, -.89749]) + v * np.array([.89749, .44104]) - O                                     # frame of the hospital: u along the street, v towards it
 back = [A(115.35, -17.0), A(115.35, -21.7), A(127.9, -21.7)]
 up = lambda P, f, d=0.0: np.c_[P, f(P[:, 0] + O[0]) + d]; nb = N.P[:n1 + 1][::-1]; nm = N.m[:n1 + 1][::-1]; nx = np.c_[mx, np.full(len(mx), 106.32)] - O                  # north front of the box, from west to east like the south front; nx: its line opposite the points of the south front
-deck(b, up(inner(S, .2, iS[s0:]), ROOF, -.03), up(nx - [0, .2], ROOF, -.03), "roof_membrane", tint=150)
-R = np.vstack([inner(S, .2, iS[:s0 + 1]), inner(N, .2, iN[n1:]), back]); lid(b, R, ROOF(R[:, 0] + O[0]) - .03, "roof_membrane", tint=150)
-R = np.vstack([inner(L, .2, iL[:kl]), [loc(288.1, 106.2), loc(297.7, 106.2)], inner(M, .2, iM[1:])]); lid(b, R, np.full(len(R), 15.78), "roof_membrane", tint=150)
+deck(b, up(inner(S, .2, iS[s0:]), ROOF, -.03), up(nx - [0, .2], ROOF, -.03), **TOP)
+R = np.vstack([inner(S, .2, iS[:s0 + 1]), inner(N, .2, iN[n1:]), back]); lid(b, R, ROOF(R[:, 0] + O[0]) - .03, **TOP)
+R = np.vstack([inner(L, .2, iL[:kl]), [loc(288.1, 106.2), loc(297.7, 106.2)], inner(M, .2, iM[1:])]); lid(b, R, np.full(len(R), 15.78), **TOP)
 def ruled(F, i, G, j, d=.36):
     """The strip between the points i of one front and the opposite line of another one: the same share of both lengths. Returns the points on both sides."""
     P, Q = inner(F, d, i), inner(G, d, j); f = lambda R: np.r_[0, np.cumsum(np.hypot(*np.diff(R, axis=0).T))]; s, t = f(P), f(Q); s = s / s[-1] * t[-1]; return P, np.c_[np.interp(s, t, Q[:, 0]), np.interp(s, t, Q[:, 1])]
@@ -149,6 +150,20 @@ RED, BLUE = ("paint_signal_red", None), ("paint_hospital", None)
 with b.at(2.0, ys(302.0) - 100 - .45, 11.93, rot=np.degrees(np.arctan(-.0187))) as p: sign(p, [(0, 5.80, *RED, "ADULT EMERGENCY", 1.09, 4.90, .29, [("<", .63)]), (12.60, 18.35, *BLUE, "Clinic & Hospital Parking", 13.01, 16.55, .27, [("P", 17.01), (">", 17.75)])])
 with b.at(20.35, 6.32 + .45, 11.93, rot=180) as p: sign(p, [(0, 5.75, *BLUE, "Clinic & Hospital Parking", 1.80, 5.34, .27, [("<", .60), ("P", 1.34)]), (12.55, 18.35, *RED, "ADULT EMERGENCY", 13.45, 17.26, .29, [(">", 17.72)])])
 
+def name():
+    """The word EMORY in pale film on the glass of the upper storey, north side: 19 m long and as high as the storey, read from the photographs taken from the air in June 2024 (not yet there in 2017; the south side is not
+    known). Plain letters of the kit, one even grey instead of the film one half sees through."""
+    from kit.classical import _glyphs
+    G, (b0, b1), cap = _glyphs("EMORY", "STIXGeneral", "normal"); k = np.array([19.2 / (b1 - b0), 4.0 / cap]); turn = lambda q, way: q if (Polygon(q[:, [0, 2]]).exterior.is_ccw) == way else q[::-1]
+    with b.at(21.05, 6.32, 0, rot=180) as p:
+        for eps, tint, lod in ((.012, 255, FINE), (.05, 215, COARSE)):                                                                             # from farther away the same letters with fewer corners; near by the fins take light from them, so the paint is paler
+            for g in G:
+                r = [np.array(q.coords)[:-1] for q in (lambda h: [h.exterior, *h.interiors])(g.simplify(cap * eps))]; r = [(q - [b0, 0]) * k + [0, 15.72] for q in r]; on = [np.c_[q[:, 0], np.full(len(q), -.10), q[:, 1]] for q in r]
+                p.poly(turn(on[0], True), "paint_white", tint=tint, holes=[turn(q, False) for q in on[1:]], lod=lod)
+
+
+name()
+
 # ------------------------------------------------ the lift block of the hospital at the west end
 PL = [A(128.3, -29.9), A(127.75, -15.9), A(115.35, -15.9), A(115.35, -24.45), A(121.4, -24.45), A(121.4, -29.9)]; PH = [A(128.3, -29.9), A(127.97, -21.5), A(115.35, -21.5), A(115.35, -24.45), A(121.4, -24.45), A(121.4, -29.9)]
 low = b.walls(PL, 14.125, mat=BLOCK, name="louvre block"); high = b.walls(PH, 22.90, 14.125, mat=BLOCK, name="lift block"); f = low[0]; v0 = f.u_of(*loc(264.50, 104.99))    # distances along the south front are counted from that point
@@ -169,8 +184,21 @@ def joints(F, zs, us=(), z0=0.0, z1=99.0):
 for F in high: joints(F, (15.13, 19.07, 20.40), [u for u in np.arange(4.3, F.L - 1.5, 4.3)], 14.2, 22.8)
 joints(f, (7.10,)); joints(f, (), (v0 + 8.64, v0 + 3.75), 10.10, 10.96); joints(f, (), (v0 + 8.86, v0 + 3.97), 7.12, 8.35)
 for F in low[1], low[2]: joints(F, (7.10, 10.60), [u for u in np.arange(4.1, F.L - 1.5, 4.1)], 3.0, 14.0)
-hr = np.array(PH); b.flat_roof(hr, 22.05, parapet=.0); b.flat_roof(np.array(PL), 14.10, parapet=.0)
-high.band(22.84, P.flat(.08, .03), "aluminium")
+b.flat_roof(np.array(PL), 14.10, parapet=.0); high.band(22.84, P.flat(.08, .03), "aluminium")
+
+
+def lift_top():
+    """Top of the lift block in the frame u, v of the hospital (lidar of 2018, aerials of 2024 and 2025): white parapets .85 to 1.4 m wide with their tops at 22.9, a white roof at 22.15 over the lifts, beside
+    the bridge a well under a grating at 22.1 (the laser goes through it down to 20.4) and from it a slot 0.75 m wide along the leg. A round white lid lies on the grating."""
+    at = lambda q, z: [(*A(u, v), z) for u, v in q]; u0, u1, v0, v1, v2, v3 = 122.45, 127.25, -29.05, -25.30, -22.90, -23.65; u2 = 115.45
+    hole = [(u0, v0), (u1, v0), (u1, v2), (u2, v2), (u2, v3), (u0, v3)]; b.poly([(*p, 22.92) for p in PH], TOP["mat"], tint=120, holes=[at(hole[::-1], 22.92)])
+    side = lambda q, z0, z1, mat, **k: [b.quad(*at([p], z0), *at([c], z0), *at([c], z1), *at([p], z1), mat, **k) for p, c in zip(q[:-1], q[1:])]
+    side([(u1, v1), (u1, v0), (u0, v0), (u0, v1)], 22.15, 22.92, TOP["mat"], tint=110); side([(u0, v2), (u1, v2), (u1, v1)], 22.08, 22.92, BLOCK); side([(u0, v3), (u2, v3), (u2, v2), (u0, v2)], 20.45, 22.92, BLOCK); side([(u0, v1), (u0, v3)], 22.08, 22.92, BLOCK)
+    b.poly(at([(u0, v0), (u1, v0), (u1, v1), (u0, v1)], 22.15), **TOP); b.poly(at([(u0, v1), (u1, v1), (u1, v2), (u0, v2)], 22.08), "grating", tint=0); b.poly(at([(u2, v3), (u0, v3), (u0, v2), (u2, v2)], 20.45), "roof_membrane_grey", tint=0); side([(u0, v3), (u0, v2)][::-1], 20.45, 22.08, BLOCK)
+    t = np.radians(np.arange(12) * 30); b.poly(at(np.c_[126.2 + .4 * np.cos(t), -24.7 + .4 * np.sin(t)], 22.13), "paint_white", lod=MID)
+
+
+lift_top()
 
 # ------------------------------------------------ shadow
 def mass(R, z0, z1):

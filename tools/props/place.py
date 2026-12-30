@@ -23,8 +23,8 @@ from beside import beside
 from everyday import everyday
 S = Campus(); ROOM = Room(S); FLOOR = Floors(S); RNG = np.random.default_rng(1836); OUT = []; GRID = {}; KIDS = {}; ATLAS = json.load(open(os.path.join(ROOT, ".cache", "props", "atlas.json")))
 SIZE = dict(lamp=.3, lamp_glass=.3, lamp_tall=.3, lamp_crook=.3, lamp_court=.3, table_pale=.6, sign_village=3., sign_teal=1.35, cobra=.3, cobra2=.3, bench=.95, bench_new=.95, bench_low=.95, bench_stone=.95, bench_white=1.3, bin=.42, hoop=.4, rack_wave=1.3, bowl_pansy=.45, bowl_viola=.45, bowl_summer=.45, boa=.9, phone=.4, kiosk=1., directory=.5, sign_building=.9, sign_beige=.7, sign_way=.6, sign_street=.2, sign_stop=.3, sign_yield=.3, sign_ped=.4,
-            sign_speed=.3, sign_permit=.2, sign_nopark=.2, sign_visitor=.3, sign_shuttle=.4, shelter=2.4, hydrant=.35, gate=.4, ticket=.4, planter=.6, table_round=.6, table_square=.6, table_teak=.7, table_x=.5, table_wicker=.6, table_picnic=1.1, upole=.3, pylon=.6, sigpole=.35, pedhead=.2, flagpole=.4, cpost=.06, padbox=1.1, mailbox=.4, repair=.5,
-            car=1.4, umbrella=.3, fieldlight=.5, tracklight=.5, tennislight=.3, utilbox=.5, vent=.4, aboard=.4, manhole=.4, bollard=.25, granitepost=.25, rock=.7, stone_a=.4, stone_b=.4, stone_c=.4, goal=1.5, bleacher=2.5, umpire=.7, bench_arm=.7, plaque_hall=.4, table_long=1.3, table_mid=.8)
+            sign_speed=.3, sign_permit=.2, sign_nopark=.2, sign_visitor=.3, sign_shuttle=.4, shelter=2.4, shelter_long=3.7, hydrant=.35, gate=.4, ticket=.4, planter=.6, table_round=.6, table_square=.6, table_teak=.7, table_x=.5, table_wicker=.6, table_picnic=1.1, upole=.3, pylon=.6, sigpole=.35, pedhead=.2, flagpole=.4, cpost=.06, padbox=1.1, mailbox=.4, repair=.5,
+            car=1.4, umbrella=.3, umbrella_square=.3, fieldlight=.5, tracklight=.5, tennislight=.3, utilbox=.5, vent=.4, aboard=.4, manhole=.4, bollard=.25, granitepost=.25, rock=.7, stone_a=.4, stone_b=.4, stone_c=.4, goal=1.5, bleacher=2.5, umpire=.7, bench_arm=.7, plaque_hall=.4, table_long=1.3, table_mid=.8)
 
 
 def near(x, y, r):
@@ -95,6 +95,9 @@ def push(x, y, gap=.6, walk=None, tries=60):
     return p
 
 
+def shuttle_shelter(x, y, h):
+    """The shelter of a shuttle stop: where the laser saw a roof of the long kind, that one stands there."""
+    q = next((v for k, v in LONG_SHELTERS.items() if np.hypot(k[0] - x, k[1] - y) < 4), None); add("shelter_long", *q, "aerial", name="Shuttle shelter") if q else add("shelter", x, y, h, "osm", name="Shuttle shelter")
 def osm_things():
     for (x, y), t in S.node("man_made", "flagpole"): o = add("flagpole", x, y, 0, "osm"); add("flag_us", x, y, 0, "osm", bits=2, on=o); add("flag_blue", x, y, 0, "osm", bits=2, on=o)
     for (x, y), t in S.node("emergency", "phone"): p = push(*MOVED.get((round(x), round(y)), (x, y)), .5, .25); add("phone", *p, face(S.walk, *p), "osm")
@@ -102,11 +105,11 @@ def osm_things():
     for (x, y), t in S.node("amenity", "post_box"): p = push(x, y, .55); add("mailbox", *p, face(S.road, *p), "osm")
     for (x, y), t in S.node("amenity", "bench"): p = push(x, y, .8, .55); add("bench", *p, face(S.walk, *p), "osm")
     for (x, y), t in S.node("leisure", "picnic_table"): x, y, h, src = PICNIC.get((round(x), round(y)), (x, y, 20, "osm")); add("table_picnic", x, y, h, src); [add("bench_low", *(np.array([x, y]) + s * .78 * vec(h)), h, src) for s in (-1, 1)]
-    for (x, y), t in S.node("amenity", "shelter"): h = face(S.road, x, y); p = np.array([x, y]); add("shelter", *p, h, "osm", name="Shuttle shelter")
+    for (x, y), t in S.node("amenity", "shelter"): shuttle_shelter(x, y, face(S.road, x, y))
     for (x, y), t in S.node("highway", "bus_stop"):
-        p = push(x, y, .7); h = face(S.road, *p); q = near(*p, 5); sh = [k for k in q if OUT[k]["type"] == "shelter"]
-        if sh: p = p + vec(h + 90) * 3.2
-        if (t.get("shelter") == "yes" or t.get("covered") == "yes") and not sh and x < 700: b = p - vec(h) * 2.6; b = b if S.bld(*b) > 2.2 else p - vec(h) * 1.6; add("shelter", *b, h, "osm", name="Shuttle shelter"); p = p + vec(h + 90) * 2.6
+        p = push(x, y, .7); h = face(S.road, *p); q = near(*p, 5); sh = [k for k in q if OUT[k]["type"].startswith("shelter")]
+        if sh: p = p + vec(h + 90) * (4.4 if OUT[sh[0]]["type"] == "shelter_long" else 3.2)
+        if (t.get("shelter") == "yes" or t.get("covered") == "yes") and not sh and x < 700: b = p - vec(h) * 2.6; b = b if S.bld(*b) > 2.2 else p - vec(h) * 1.6; shuttle_shelter(*b, h); p = p + vec(h + 90) * 2.6
         p = push(*p, .6); add("sign_shuttle", *p, h + 90, "osm", name=t.get("name"))
     for (x, y), t in S.node("barrier", "bollard"): add("bollard", x, y, 0, "osm") if free(x, y, .2) and (round(x), round(y)) not in GONE else None
     for i, (r, t) in S.osm["ways"].items():
@@ -177,12 +180,15 @@ def modellers():
     """What the modellers of the houses saw in their photographs (modellers.json, campus metres) stands first: whatever is placed by rule keeps away from it."""
     for q in SEEN_BY:
         for p in q["add"]:
-            o = add(p["type"], p["x"], p["y"], p.get("heading", 0), "photo", **{k: p[k] for k in ("color", "z", "up", "scale", "text", "name") if k in p}); _mine.add(id(o))
+            o = add(p["type"], p["x"], p["y"], p.get("heading", 0), "photo", **{k: p[k] for k in ("color", "z", "up", "scale", "tilt", "text", "name") if k in p}); _mine.add(id(o))
             if "banner" in p: _mine.add(id(add("banner", p["x"], p["y"], p.get("bannerHeading", way_here(p["x"], p["y"]) + 90), "photo", on=o, color=p["banner"], text="banner0")))
 def unseen():
-    """And what was put there by rule although their photographs show that it is not there goes again."""
+    """And what was put there by rule although their photographs show that it is not there goes again; inside the outlines `only` nothing stands by rule at all."""
     n = 0
     for q in SEEN_BY:
+        for a in q.get("only", []):
+            a = Polygon(a["poly"]); shapely.prepare(a)
+            for o in [o for o in OUT if not o.get("_gone") and o["source"] == "inferred" and id(o) not in _mine and shapely.contains_xy(a, o["x"], o["y"])]: leave(o); n += 1
         for p in q["remove"]:
             for o in [OUT[k] for k in near(p["x"], p["y"], p.get("r", 1.2))]:
                 if (o["type"] == p["type"] or o["type"].startswith(p["type"] + "_")) and id(o) not in _mine: leave(o); n += 1  # "bench" means a bench of any kind
@@ -260,7 +266,7 @@ def photo_things(kind):
         _photo = []; sys.path.insert(0, os.path.join(ROOT, "tools", "buildings")); import glob
         poses = {}
         for f in sorted(glob.glob(os.path.join(ROOT, "tools", "buildings", "poses", "*.json"))):
-            if ".points" not in f: poses.update({k.split("/")[-1]: v for k, v in json.load(open(f))["photos"].items() if v.get("rms", 99) < poses.get(k.split("/")[-1], dict(rms=99))["rms"]})
+            if ".points" not in f: poses.update({k.split("/")[-1]: v for k, v in json.load(open(f)).get("photos", {}).items() if v.get("rms", 99) < poses.get(k.split("/")[-1], dict(rms=99))["rms"]})
         for f, L in PHOTO.items():
             if f not in poses: print("no camera for", f); continue
             v = poses[f]; a, p, r = np.radians([v["head"], v["pitch"], v["roll"]]); F = np.array([np.sin(a) * np.cos(p), np.cos(a) * np.cos(p), np.sin(p)]); R = np.array([np.cos(a), -np.sin(a), 0.]); U = np.cross(R, F); R, U = R * np.cos(r) - U * np.sin(r), R * np.sin(r) + U * np.cos(r); k = v["hpx"] / 2 / np.tan(np.radians(v["fov"]) / 2)
@@ -489,6 +495,7 @@ def sport():
     for x, y, h in BLEACHERS: add("bleacher", x, y, h, "aerial")
     panels(TRACK_FENCE, "fence_low", 3.05, "inferred", lambda x, y: S.road(x, y) < .4 or S.bld(x, y) < .4 or S.trunk(x, y) < .3)
     for i, t, p in S.poly(lambda t: t.get("power") == "substation"):
+        if p.distance(Point(582, 62)) < 1: continue          # behind the North Decatur Building: it stands between walls of stucco that its model has (centre_substation.py)
         g = p.exterior.simplify(.3); panels(np.array(g.coords), "fence_sub", 3.05, "osm", lambda x, y: S.bld(x, y) < .2 or S.road(x, y) < -1.5)
     for i, (r, t) in S.osm["ways"].items():
         if t.get("barrier") == "fence" and S.inside(*S.line(i).mean(0)): panels(S.line(i), "fence_low", 3.05, "osm")
@@ -543,7 +550,7 @@ def plazas():
     for x, y, h in PITTS["rack"]:
         o = add("boa", x, y, h, "photo", scale=[.8, .96])
         for i in (-1, 1): add("bike" if i > 0 else "bike_step", *(np.array([x, y]) + vec(h + 90) * i * .33), h + 4 * i, "inferred", on=o, color=BIKES[3 + i])
-    for x, y in PITTS["umbrella"]: add("umbrella_shut", x, y, 53, "photo", color="#a9a8a2", z=deck(x, y, PITTS["floor"]))
+    for x, y in PITTS["umbrella"]: add("umbrella_square", x, y, 53, "photo", color="#efede5", z=deck(x, y, PITTS["floor"]))
     for x, y, h in ASBURY["dash"]: add("dash_blue", x, y, h, "photo", tilt=1)
     for x, y, h in ASBURY["grate"]: add("grate", x, y, h, "photo", tilt=1)
     for x, y, k in ASBURY["manhole"]: add("manhole", x, y, 0, "photo", tilt=1, scale=[k, 1.] if k < 1 else None)
@@ -844,7 +851,7 @@ def aisles(reach=2.2):
         if not w: continue
         real = o["source"] == "photo" or o.get("_seen"); to = None                                                                     # half a metre is how well a photograph tells where a thing stands
         if o.get("id") or o["type"] in LINE: print(f"  {w}: {o['type']} {p} {o['source']} stays"); count["stay"] = count.get("stay", 0) + 1; continue
-        far = min(reach, .6) if real and o["type"] != "planter" else reach * (2. if o["type"] in ("phone", "pylon", "shelter", "repair", "mailbox") else 1.)
+        far = min(reach, .6) if real and o["type"] != "planter" else reach * (2. if o["type"] in ("phone", "pylon", "shelter", "shelter_long", "repair", "mailbox") else 1.)
         def fits(q, some):
             for r in {id(top(e)): top(e) for e in some}.values():                                                    # every table, bench or hoop of the crew on its new place
                 x0, y0, x1, y1 = shapely.bounds(shape[id(r)]); ri = min(x1 - x0, y1 - y0) / 2; a = np.array([r["x"], r["y"]]); v = a + (q - p); was = [f(*a) for f in (S.bld, S.road, S.trunk, S.walk, S.bed)]
@@ -997,12 +1004,16 @@ def daily():
     print("small things:", n)
 
 
-def decks(share=.4):
+# How full the open top floors are (part of the places). Fishburne and Lowergate East as the aerial photograph of October 2025 shows them; it shows the others nearly empty, but was not taken on a working day: a guess between the two
+TOPS = {"fishburne": .5, "lowergate-east": .22, "gambrell-deck": .15, "gambrell-parking": .15, "peavine": .25, "887239257": .2}
+
+
+def decks(share=.25):
     """Cars on the open top floors of the parking decks, as the building models list them (nearest to an even spread, in the order of the list). Nobody walks there."""
     g = np.random.default_rng(77); d = os.path.join(ROOT, ".cache", "buildings"); n = 0; M = [(m, p) for m, p in MODELS if CARBOX.get(m, (0, 0, 9))[2] < 4.95]
     for f in sorted(os.listdir(d)):
         if not f.endswith(".npz") or f.startswith("_"): continue
-        L = json.loads(str(np.load(os.path.join(d, f), allow_pickle=False)["meta"])).get("cars") or []; L = L[:int(np.ceil(len(L) * share))] if L and S.inside(L[0][0], L[0][1], 4) else []
+        L = json.loads(str(np.load(os.path.join(d, f), allow_pickle=False)["meta"])).get("cars") or []; L = L[:int(np.ceil(len(L) * next((v for k, v in TOPS.items() if k in f), share)))] if L and S.inside(L[0][0], L[0][1], 4) else []
         for x, y, z, h in L:
             i = int(g.choice(len(PAINT), p=np.array([p[1] for p in PAINT]) / sum(p[1] for p in PAINT))); m = str(g.choice([a for a, _ in M], p=np.array([b for _, b in M]) / sum(b for _, b in M)))
             o = add(m, x, y, h + g.normal(0, .8), "inferred", color=PAINT[i][0], metal=PAINT[i][2] or None, z=round(float(z), 3)); o["_deck"] = 1; n += 1

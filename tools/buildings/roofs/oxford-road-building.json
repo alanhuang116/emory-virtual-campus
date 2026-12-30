@@ -1,0 +1,38 @@
+{"note": "Oxford Road Building. White membrane with tapered insulation: the lidar shows eleven shallow basins, a drain in the middle of each. Places: lidar of 2018; the aerial of 2025 lies about 0.2 to 0.7 m too far along x and 0.9 to 1.4 m too far along y here (high parapet over a street 16 m lower). South-east of x = -2 the roof lies in the shade of trees.", "large": true, "things": [
+ {"kind": "stain", "x": 8.9, "y": 3.0, "w": 5.0, "d": 4.2, "mat": "roof_gravel", "dark": -40, "seen": "largest pond, brown in 2025, dark in 2024"},
+ {"kind": "stain", "x": 41.9, "y": 3.9, "w": 2.8, "d": 4.6, "mat": "roof_membrane", "dark": -70, "seen": "grey ring in 2024 and 2025"},
+ {"kind": "stain", "x": 42.2, "y": 13.3, "w": 2.2, "d": 2.9, "mat": "roof_membrane", "dark": -90, "seen": "grey field in 2025"},
+ {"kind": "stain", "x": 15.0, "y": 15.6, "w": 3.1, "d": 3.2, "mat": "roof_membrane", "dark": -40, "seen": "greyer square in 2025"},
+ {"kind": "stain", "x": 30.8, "y": 2.9, "w": 2.5, "d": 2.1, "mat": "roof_membrane", "dark": -90, "seen": "purple grey spot in 2025"},
+ {"kind": "stain", "x": 20.5, "y": 3.0, "w": 2.4, "d": 1.3, "mat": "roof_membrane", "dark": -90, "seen": "grey spot in 2025"},
+ {"kind": "stain", "x": -17.2, "y": 3.9, "w": 2.6, "d": 1.8, "mat": "roof_membrane_grey", "dark": 20, "seen": "dark spot in 2024"},
+
+ {"kind": "drain", "x": 1.3, "y": 15.3, "mat": "roof_membrane_grey", "sump": 0.9, "seen": "lowest place of the lidar in its basin"},
+ {"kind": "drain", "x": 15.0, "y": 15.6, "mat": "roof_membrane_grey", "sump": 0.9, "seen": "lowest place of the lidar in its basin"},
+ {"kind": "drain", "x": 30.4, "y": 15.0, "mat": "roof_membrane_grey", "sump": 0.9, "seen": "lowest place of the lidar in its basin"},
+ {"kind": "drain", "x": 42.9, "y": 13.2, "mat": "roof_membrane_grey", "sump": 0.9, "seen": "lowest place of the lidar in its basin"},
+ {"kind": "drain", "x": 42.7, "y": 3.9, "mat": "roof_membrane_grey", "sump": 0.9, "seen": "lowest place of the lidar in its basin"},
+ {"kind": "drain", "x": 30.6, "y": 2.9, "mat": "roof_membrane_grey", "sump": 0.9, "seen": "lowest place of the lidar in its basin"},
+ {"kind": "drain", "x": 20.3, "y": 2.9, "mat": "roof_membrane_grey", "sump": 0.9, "seen": "lowest place of the lidar in its basin"},
+ {"kind": "drain", "x": 8.5, "y": 3.0, "mat": "roof_membrane_grey", "sump": 0.9, "seen": "lowest place of the lidar in its basin"},
+ {"kind": "drain", "x": -3.8, "y": 2.9, "mat": "roof_membrane_grey", "sump": 0.9, "seen": "lowest place of the lidar in its basin"},
+ {"kind": "drain", "x": -17.2, "y": 4.0, "mat": "roof_membrane_grey", "sump": 0.9, "seen": "lowest place of the lidar in its basin"},
+
+ {"kind": "rtu", "x": 29.4, "y": 17.45, "rot": 0, "w": 2.1, "d": 1.35, "h": 1.1, "hood": false, "seen": "lidar box 1.1 m high with a lower right end, aerial: pale box, shade 1.2 m"},
+ {"kind": "vent_pipe", "x": 30.3, "y": 16.2, "h": 0.5, "r": 0.08, "seen": "single laser point 0.5 m above the roof, dark spot in 2025"},
+ {"kind": "mushroom", "x": 21.85, "y": 18.28, "w": 0.95, "h": 0.85, "seen": "lidar 0.9 m high, round shade in 2025"},
+ {"kind": "patch", "x": 21.3, "y": 18.15, "w": 1.7, "d": 1.2, "mat": "roof_membrane_grey", "tint": 170, "seen": "grey field left of the fan, aerial 2025"},
+ {"kind": "mushroom", "x": 9.95, "y": 11.35, "w": 1.0, "h": 0.75, "seen": "lidar 0.75 m high, bright top and round shade in 2025"},
+ {"kind": "mushroom", "x": -8.95, "y": 7.0, "w": 0.75, "h": 0.9, "seen": "lidar 0.9 m high"},
+ {"kind": "relief_vent", "x": 37.72, "y": 20.0, "w": 0.95, "d": 1.1, "h": 0.8, "mat": "paint_ivory", "seen": "lidar box 0.8 m high on the higher roof, white in 2024 and 2025"},
+ {"kind": "hatch", "x": -3.42, "y": 14.2, "w": 1.0, "d": 0.9, "h": 0.27, "seen": "lidar: 0.25 m high, 1 m long; that it is a hatch is a guess"},
+ {"kind": "ghost", "x": 35.9, "y": 8.0, "w": 0.95, "d": 0.95, "capped": false, "seen": "pale square outline in 2025"},
+
+ {"kind": "roof_door", "x": -1.75, "y": 6.3, "rot": -90, "z": 0.6, "seen": "guess: door of the enclosure on the side that lies in the shade"},
+ {"kind": "ladder", "x": 39.8, "y": 17.8, "rot": 0, "h": 2.75, "cage": false, "above": 0.9, "z": 0.6, "seen": "guess: way up to the higher roof"},
+ {"kind": "vent_pipe", "x": 17.6, "y": 8.3, "h": 0.35, "seen": "guess"},
+ {"kind": "vent_pipe", "x": 26.2, "y": 11.6, "h": 0.35, "seen": "guess"},
+ {"kind": "vent_pipe", "x": 5.9, "y": 12.6, "h": 0.35, "seen": "guess"},
+ {"kind": "vent_pipe", "x": 34.6, "y": 2.0, "h": 0.35, "seen": "guess"},
+ {"kind": "parapet", "path": [[25.65, -1.13], [43.78, -1.13], [43.78, 17.6]], "h": 0.56, "level": 0.6, "closed": false, "coping": "paint_charcoal", "skirt": "roof_tpo", "seen": "lidar: edge 0.5 m above the roof; dark cap from the script"}
+]}

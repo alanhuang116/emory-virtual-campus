@@ -77,7 +77,7 @@ def flag(b, rg, z, mat, d=.6, side="concrete_smooth", lod=MID):
 def raoul():
     from shapely.geometry import Polygon, box
     b = Building("raoul", "Raoul Hall", osm=["way/286360476"], origin=(60, 450), angle=.77, floors=(4.05, 5.05, 5.65, 9.27, 12.97, 16.27, 19.63)); b.services = None; b.thrift = "far"
-    SO = dict(soffit=(DT, 150), trim=DT, gutter=DT); pipe = dict(mat=PG, funnel=(19.70, 19.23), fall=.52, box=True)
+    SO = dict(soffit=(DT, 150), trim=BG, gutter=PG, lip=WH); pipe = dict(mat=PG, funnel=(19.70, 19.23), fall=.52, box=True)
     # ---- west wing
     w = run(b, [W(.55, 1.42), W(43.55, 1.42), W(43.55, 18.0), W(.55, 18.0)], 22.81, None, ST, name="west wing")
     tiled(b, [W(-.17, 0), W(44.25, 0), W(44.25, 19.41), W(-.17, 19.41)], 22.61, w, gables=[1, 3], name="west roof", holes=[[W(39.3, 14.25), W(45, 14.25), W(45, 20), W(39.3, 20)]], spans={2: [(4.95, None)]}, **SO)
@@ -89,9 +89,10 @@ def raoul():
     spout(f, ax(10.0), 22.16, 13.22, neck=.12, **pipe); spout(f, ax(25.1), 22.16, 5.0, neck=.12, **pipe); spout(f, ax(39.6), 22.16, 4.12, neck=.12, **pipe)
     f = w[3]; av = lambda v: 18.0 - v                                                      # west gable: the staircase in the middle, above the lobby box
     cols(f, av, (3.4, 15.2), T3, H3[:2]); cols(f, av, (3.4, 15.2), F4, 20.48); cols(f, av, 15.2, T3, H3[2]); f.put(Bay(2.2, 7.3, (.72, 1.48), (1.45, 1.95, 3.25, 4.75, 5.25, 6.55), dark=[(1.95, 3.25), (5.25, 6.55)], use="stair"), av(8.6), 14.0); joints(f, [(av(v), (13.6, 20.0)) for v in (5.6, 11.3)], (23.45, (17.00, (0, 8.1)), (17.00, (10.7, f.L))))
-    f = w[2]; ax = lambda u: 43.55 - u; U = (3.2, 7.5, 18.2, 22.35, 27.25, 32.15, 36.6)     # north side: the same rooms, the staircase in place of the bay
-    cols(f, ax, U, T3R, 20.48); cols(f, ax, U, S1, H3); cols(f, ax, U, G185, 6.45); f.put(Bay(2.6, 12.6, (.85, 1.75), (1.5, 2.0, 3.3, 4.8, 5.3, 6.6, 8.1, 8.6, 9.9, 11.4), dark=[(2.0, 3.3), (5.3, 6.6), (8.6, 9.9)], use="stair"), ax(13.6), 9.6)
-    joints(f, [(ax(u), (6.3, 20.0)) for u in (5.35, 10.5, 16.6, 20.3, 24.8, 29.7, 34.4)], ((17.00, (0, 28.3)), (17.00, (31.6, f.L)), (13.70, (0, 28.3)), (13.70, (31.6, f.L)), (10.00, (0, 28.3)), (10.00, (31.6, f.L)), 7.95)); [spout(f, ax(u), 22.16, 4.6, neck=-.12, **pipe) for u in (10.2, 25.1)]
+    f = w[2]; ax = lambda u: 43.55 - u; U = (3.75, 7.3, 16.7, 19.9, 23.5, 27.15, 30.9, 34.4)     # north side: columns and the lounge window of two storeys from the aerial photographs of 2024 (.2 m)
+    cols(f, ax, U + (13.1,), T3R, 20.48); cols(f, ax, U, S1, H3); cols(f, ax, U + (13.1,), G185, 6.45); f.put(S1, ax(13.1), H3[2]); f.put(Bay(2.70, 5.80, (.85, 1.85), (2.22, 3.50, 5.40), own={1: (1.73,), 2: (4.20, .56)}, dark=[(2.22, 3.50)], use="lobby"), ax(13.1), 12.9)
+    joints(f, [(ax(u), (6.3, 20.0)) for u in (5.5, 9.5, 14.9, 18.3, 21.7, 28.95, 32.65, 36.3)] + [(ax(u), (20.5, 22.3)) for u in (5.5, 9.5, 11.3, 14.9, 18.3, 21.7, 28.95, 32.65)], ((17.00, (0, 28.9)), (17.00, (32.0, f.L)), (13.70, (0, 28.9)), (13.70, (32.0, f.L)), 10.00, 7.95)); [spout(f, ax(u), 22.16, 4.6, neck=-.12, **pipe) for u in (10.2, 25.3)]
+    b.note("Raoul, west wing, north side: storeys three and four measured in the photographs of 2024; the second and the ground storey stand behind trees and repeat the same columns, the top storey is under the eave")
     f = w[1]; joints(f, [(3.0, (20.5, 24.5))], (23.45, (17.00, (0, 3.4)), (13.70, (0, 3.4)), (10.00, (0, 3.4))))
     w.band(20.0, RBELT, BT, tint=20, lod=ALL, gaps=[(1, 3.5, 16.58), (2, 0, 4.3)]); w.band(8.99, RBELT, BT, tint=20, lod=MID, gaps=[(0, 0, 16.2), (3, 6.7, 16.58), (1, 3.5, 16.58), (2, 0, 4.3)])
     # ---- north block
@@ -111,7 +112,9 @@ def raoul():
     e = run(b, [(9.0, -36.67), (24.25, -36.67), (24.25, 1.2), (9.0, 1.2)], 22.80, None, ST, name="east block")
     tiled(b, ring(7.62, -37.42, 25.64, 1.68), 22.62, e, gables=[0, 2], name="east roof", **SO)
     tiled(b, ring(9.26, 1.2, 22.34, 9.1), 22.60, None, gables=[0, 2], rakes=[], pitch=23.76, name="roof between east and north block", spans={1: [(0, 1.75)], 3: [(6.15, None)]}, **SO); b.poly([(21.45, 1.2, 22.54), (21.45, 4.31, 22.54), (22.34, 2.95, 22.15), (22.34, 1.2, 22.15)], DT, tint=150)
-    k = run(b, [(21.45, 1.2), (21.45, 4.31)], 22.54, 9.0, SID, closed=False, name="east link"); k[0].put(Bay(2.0, 1.25, (.44, 1.56), cap=(.06, .05), use="stair"), 1.83, 20.58)
+    k = run(b, [(21.45, 1.2), (21.45, 4.31)], 22.54, None, SID, closed=False, name="east link"); k[0].zone(-9, 9.61, PG)
+    flag(b, [(21.46, 1.81), (24.86, 1.81), (28.04, 1.95), (28.04, 4.30), (21.46, 4.30)], 9.45, "mulch_bark", d=3.4, side="mulch_bark")        # planting bed in the niche, level with the quadrangle: the ground of the game falls off here between the two sides of the house
+    k[0].put(Bay(2.0, 1.25, (.44, 1.56), cap=(.06, .05), use="stair"), 1.83, 20.58)
     c = run(b, [(9.4, 4.31), (9.4, 1.215), (9.0, 1.215)], 22.24, None, SID, closed=False, name="inner corner")
     f = e[3]; ay = lambda y: 1.2 - y; Y = (-1.14, -4.61, -8.47, -12.18, -16.0, -19.53, -23.48, -27.2, -30.73, -34.15)
     cols(f, ay, Y, S1R, 20.48); cols(f, ay, Y[:4], T3, H3[:2]); cols(f, ay, (Y[0], Y[2], Y[3]), T3, H3[2]); f.put(T3C, ay(Y[1]), H3[2]); cols(f, ay, Y[4:6], S1C, H3); f.put(S1, ay(Y[6]), H3[0]); cols(f, ay, Y[7:], T3, H3[0]); [f.put(VENT, ay(y), 12.12) for y in Y[:2]]
@@ -129,13 +132,15 @@ def raoul():
         p.poly([(-3.02, -.012, 24.38), (3.02, -.012, 24.38), (0, -.012, 25.76)], "bronze_dark", lod=MID); W_ = lambda z: 3.02 * (25.76 - z) / 1.38
         for z in np.arange(24.38, 25.68, .092): p.quad((-W_(z), -.045, z), (W_(z), -.045, z), (W_(z + .07), -.014, z + .07), (-W_(z + .07), -.014, z + .07), FRZ, tint=96, lod=FINE)
     e.band(20.0, RBELT, BT, tint=20, lod=ALL, gaps=[(2, 2.8, 15.25)]); e.band(8.99, RBELT, BT, tint=20, lod=MID, sides=[3], gaps=[(3, 26.65, 37.87)])
-    for f, sk in ((w[0], (9.45, 24.55, 39.05)), (w[3], ()), (w[1], ()), (n[0], (3.85,)), (n[4], (8.75, 23.2, 37.15)), (n[3], ()), (n[2], (3.17,)), (e[1], (4.02, 15.07, 26.52)), (e[0], ()), (e[3], (.65, 15.46, 22.7))): belt_joints(f, 20.0, RBELT, skip=sk)
+    for f, sk in ((w[0], (9.45, 24.55, 39.05)), (w[2], (4.3, 18.25, 33.35)), (w[3], ()), (w[1], ()), (n[0], (3.85,)), (n[4], (8.75, 23.2, 37.15)), (n[3], ()), (n[2], (3.17,)), (e[1], (4.02, 15.07, 26.52)), (e[0], ()), (e[3], (.65, 15.46, 22.7))): belt_joints(f, 20.0, RBELT, skip=sk)
     belt_joints(w[0], 8.99, RBELT, u0=16.3, skip=(24.55, 39.05)); belt_joints(n[0], 8.99, RBELT, skip=(3.85,)); belt_joints(e[3], 8.99, RBELT, u1=26.55, skip=(.65, 15.46, 22.7)); belt_joints(n[4], 8.99, RBELT, u0=7.8, skip=(8.75, 23.2, 37.15))
     for q in (w, n, e): q.zone(20.47, 40, "stucco_taupe", 190)                                     # the top storey is painted a darker, yellower tone (photographs 103, 095, 138)
     for f in (w[0], w[2], n[0], n[4], e[1], e[3]): frieze(f, mat=DT)
     for f in (w[1], w[3], n[3], n[5], e[0]): gable_trim(f, mat=DT)
+    apron(w[1], [(2.22, 22.57), (7.38, 24.876), (12.54, 22.57)]); apron(n[5], [(4.3, 22.57), (9.35, 24.876), (14.4, 22.57)]); apron(e[2], [(1.91, 22.60), (8.45, 25.479), (14.99, 22.60)])   # lower roofs against the gables
     raoul_corner(b, c); raoul_link(b); raoul_tower(b); raoul_lobby(b, w); raoul_bays(b); raoul_ground(b, w, n, e); raoul_court(b); raoul_forecourt(b); raoul_street(b); raoul_service(b)
-    b.entrance = W(13.0, .1); late(b)
+    b.entrance = W(13.0, .1); late(b); boots(b)
+    rods(b, ((W(.5, 9.705), W(43.6, 9.705)), ((-10.0, 11.825), (28.2, 11.825)), ((16.63, -36.8), (16.63, 1.0)), (W(.5, .55), W(43.6, .55)), (W(.5, 18.86), W(38.6, 18.86)), ((-10.0, 3.45), (8.6, 3.45)), ((-10.0, 20.2), (28.2, 20.2)), ((25.09, -36.8), (25.09, 1.0)), ((8.17, -36.8), (8.17, 1.0))), step=5.8)
     for x, y, r, t in ((9.1, -5.4, 2.5, "glass front of the lounge stands on its floor, photograph 103"), (9.1, -8.8, 1.5, "tall window with a low sill, photograph 103"), (-62.4, -2.1, 6, "glass of the lobby starts .6 m above its floor, photographs 087 and 088"), (24.8, -1.2, 4, "glass room beside the doors stands on a low base, photograph 006")): b.foot_ok(4, t, x=x, y=y, r=r)
     return b
 
@@ -151,7 +156,7 @@ def raoul_corner(b, c):
 def raoul_link(b):
     """The link over the drive of the deck: metal walls, tall windows, dark underside."""
     q = run(b, [(-19.6, 6.35), (-10.05, 6.35), (-10.05, 14.0), (-21.2, 14.0)], 22.69, 8.35, SID, name="link", below=0); q[1].skip = q[3].skip = True
-    tiled(b, [(-19.6, 5.1), (-10.0, 5.1), (-10.0, 15.2), (-21.8, 15.2)], 22.57, q, gables=[1, 3], rakes=[], pitch=24.54, name="link roof", soffit=(DT, 150), trim=DT, gutter=DT)
+    tiled(b, [(-19.6, 5.1), (-10.0, 5.1), (-10.0, 15.2), (-21.8, 15.2)], 22.57, q, gables=[1, 3], rakes=[], pitch=24.54, name="link roof", soffit=(DT, 150), trim=BG, gutter=PG, lip=WH)
     top = Bay(2.45, 2.0, (.55, 1.80), (), own={0: (.60,), 1: (1.78,), 2: (.60,)}, use="stair"); mid = Bay(2.45, 8.58, (.55, 1.80), (1.65, 3.07, 5.33, 6.37), own={0: (3.67, 6.97), 1: (1.15, 4.85, 8.15), 2: (3.67, 6.97)}, dark=[(1.65, 3.07), (5.33, 6.37)], use="stair"); K = dict(cap=(.05, .05), use="stair", lod2=False)
     for f, at, xs in ((q[0], lambda x: x + 19.6, (-14.875, -12.125, -17.535)), (q[2], lambda x: -10.05 - x, (-15.4, -12.6, -18.2))):
         f.put(top, at(xs[0]), 19.85); f.put(mid, at(xs[0]), 10.15)
@@ -169,11 +174,11 @@ def raoul_tower(b):
     f = q[1]; f.put(Bay(3.33, 10.34, (1.31, 1.96), own={0: a, 1: c, 2: a}, open="R", **up), f.L - 1.665, 13.39); f.put(Bay(3.33, 5.43, (1.31, 1.96), own={0: e, 1: g, 2: e}, open="R", **lo), f.L - 1.665, 6.14)
     f = q[2]; f.put(Bay(3.33, 10.34, (1.37, 2.02), own={0: a, 1: c, 2: a}, open="L", **up), 1.665, 13.39); f.put(Bay(3.33, 5.43, (1.37, 2.02), own={0: e, 1: g, 2: e}, open="L", **lo), 1.665, 6.14)
     run(b, [W(43.55, 13.98), W(44.97, 13.98), W(44.97, 19.47), W(39.03, 19.47), W(39.03, 18.0)], 5.90, None, GR, closed=False, name="base of the tower"); r = [W(43.55, 13.90), W(45.05, 13.90), W(45.05, 19.55), W(38.95, 19.55), W(38.95, 18.0), W(43.55, 18.0)]; b.extrude(r, 5.88, 6.03, WS, tol=(0, 0, 0), bevel=0, lod=MID)
-    rg = [W(39.3, 14.25), W(44.7, 14.25), W(44.7, 19.2), W(39.3, 19.2)]; b.sweep(rg, Profile(-.30, .02).to(.06, .02).to(.06, .09).to(-.30, .09), BG, z=24.98, closed=True, lod=MID, bevel=0); b.poly([(*r, 25.02) for r in rg], MEM)
+    rg = [W(39.3, 14.25), W(44.7, 14.25), W(44.7, 19.2), W(39.3, 19.2)]; b.sweep(rg, Profile(-.30, .02).to(.06, .02).to(.06, .09).to(-.30, .09), BG, z=24.98, closed=True, lod=MID, bevel=0); b.poly([(*r, 25.02) for r in rg], "roof_membrane_grey")
     v = b.walls([W(39.6, 14.56), W(44.4, 14.56), W(44.4, 18.8), W(39.6, 18.8)], 25.98, 25.02, "louver", name="lantern louvres", below=0, shadow=False, collide=False, tint=20)
     for f in v:
         with f.on() as p: [p.box(u - .04, u + .04, -.03, 0, 25.02, 25.98, PG, skip="BTD", lod=MID, bevel=0) for u in (.04, f.L / 2, f.L - .04)]
-    c = [W(38.75, 13.70), W(45.25, 13.70), W(45.25, 19.75), W(38.75, 19.75)]; b.extrude(c, 25.98, 26.10, DT, tol=(0, 0, 0), bevel=0); b.poly([(*r, 25.975) for r in c][::-1], "wood_soffit"); b.extrude([W(39.6, 14.30), W(44.4, 14.30), W(44.4, 19.0), W(39.6, 19.0)], 26.10, 26.60, PG, tol=(0, 0, 0), bevel=0)
+    c = [W(38.75, 13.70), W(45.25, 13.70), W(45.25, 19.75), W(38.75, 19.75)]; b.extrude(c, 25.98, 26.10, DT, cap_mat="roof_membrane_grey", tol=(0, 0, 0), bevel=0); b.poly([(*r, 25.975) for r in c][::-1], "wood_soffit"); b.extrude([W(39.6, 14.30), W(44.4, 14.30), W(44.4, 19.0), W(39.6, 19.0)], 26.10, 26.60, PG, cap_mat="roof_membrane_grey", tol=(0, 0, 0), bevel=0)
     for u, v in ((39.8, 14.5), (44.2, 14.5), (44.2, 18.8), (39.8, 18.8)):
         with b.at(*W(u, v), 26.6, lod=FINE) as p: p.box(-.008, .008, -.008, .008, 0, .45, PG, skip="D", bevel=0)
     b.note("Raoul, lantern tower: north side guessed after its east side (photographs 087 and 096)")

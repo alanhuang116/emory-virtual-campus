@@ -1,0 +1,19 @@
+{"note": "Fan-shaped office house: machines from the lidar of 2018, what they are and the dirt of the roof from the aerials of 2019 to 2025; blade wall and tower are drawn by gen/special.py.", "things": [
+ {"kind": "rtu", "x": 30.02, "y": 20.3, "w": 3.8, "d": 1.8, "h": 1.8, "up": 0.3, "fans": [2, 1], "mat": "hvac", "seen": "unit beside the tower, lidar 2018 top 42.75, white in aerials of 2019, 2021, 2023 and 2025"},
+ {"kind": "pipes", "path": [[30.8, 19.1], [30.95, 14.4], [29.7, 13.6]], "r": 0.07, "n": 2, "z": 0.3, "seen": "thin white line from the unit to the front, aerial 2025"},
+ {"kind": "rtu", "x": 23.1, "y": 37.9, "w": 3.3, "d": 1.35, "h": 1.95, "up": 0.3, "rot": 90, "fans": [2, 1], "mat": "hvac", "seen": "unit in the middle of the roof, lidar 2018 top 42.9, aerials of 2019, 2021, 2023 and 2025"},
+ {"kind": "rtu", "x": 20.75, "y": 38.5, "w": 1.8, "d": 1.2, "h": 2.4, "up": 0.35, "fans": [1, 1], "mat": "hvac", "seen": "higher box beside it, lidar 2018 top 43.4, aerials of 2019, 2021, 2023 and 2025"},
+ {"kind": "duct", "path": [[21.6, 38.5], [22.45, 38.5]], "w": 0.8, "h": 0.7, "z": 1.1, "seen": "between the two units, aerial 2021"},
+ {"kind": "mushroom", "x": 20.5, "y": 44.3, "w": 0.8, "h": 0.65, "seen": "white dot with a shadow, 2023 and 2025"},
+ {"kind": "mushroom", "x": 21.7, "y": 45.0, "w": 0.5, "h": 0.5, "seen": "white dot with a shadow, 2023 and 2025"},
+ {"kind": "roof_door", "x": 27.97, "y": 17.6, "rot": 90, "seen": "way out of the tower on to the roof; its side is a guess"},
+ {"kind": "mushroom", "x": 23.8, "y": 17.9, "w": 0.55, "h": 0.5, "z": 45.2, "seen": "small dot on the tower, 2025"},
+ {"kind": "vent_pipe", "x": 25.3, "y": 18.9, "r": 0.07, "h": 0.6, "z": 45.2, "seen": "small dot on the tower, 2025"},
+ {"kind": "mushroom", "x": 24.0, "y": 20.6, "w": 0.55, "h": 0.5, "z": 45.2, "seen": "small dot on the tower, 2025"},
+ {"kind": "drain", "x": 12.3, "y": 58.0, "r": 0.17, "seen": "crossing of the dirty lines"},
+ {"kind": "drain", "x": 15.5, "y": 43.8, "r": 0.17, "seen": "crossing of the dirty lines"},
+ {"kind": "drain", "x": 17.55, "y": 32.6, "r": 0.17, "seen": "crossing of the dirty lines"},
+ {"kind": "drain", "x": 28.7, "y": 58.6, "r": 0.17, "seen": "crossing of the dirty lines"},
+ {"kind": "drain", "x": 27.75, "y": 44.7, "r": 0.17, "seen": "crossing of the dirty lines"},
+ {"kind": "drain", "x": 27.35, "y": 32.5, "r": 0.17, "seen": "crossing of the dirty lines"}
+]}

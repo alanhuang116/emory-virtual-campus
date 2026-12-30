@@ -1,0 +1,14 @@
+{"note": "Marcus Hillel Center, an ordinary house of generate.py: a curved hipped roof of clay tiles and a flat white block at the back whose left wall runs at an angle. Heights from the lidar of 2018, places from the photograph of October 2025.", "things": [
+ {"kind": "duct", "path": [[6.62, 19.5], [9.12, 29.66]], "w": 0.3, "h": 0.95, "z": 0, "mat": "stucco_cream", "seen": "low wall 1.0 m high along the slanted edge"},
+ {"kind": "rtu", "x": 8.95, "y": 24.9, "rot": 14, "w": 1.0, "d": 1.1, "h": 1.4, "seen": "white box with a shadow 1.6 m long, tops 1.1 to 1.6 m"},
+ {"kind": "electrical", "x": 10.0, "y": 25.6, "rot": 90, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "vent_pipe", "x": 13.1, "y": 27.0, "h": 0.45, "seen": "faint grey dot"},
+ {"kind": "vent_pipe", "x": 11.2, "y": 22.4, "h": 0.45, "seen": "typical"},
+ {"kind": "hatch", "x": 15.6, "y": 27.6, "seen": "typical: the way up"},
+ {"kind": "drain", "x": 16.6, "y": 20.2, "seen": "typical"},
+ {"kind": "drain", "x": 16.6, "y": 28.9, "seen": "typical"},
+ {"kind": "drain", "x": 10.4, "y": 28.9, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 12.4, "y": 10.9, "h": 0.45, "mat": "copper_brown", "seen": "typical"},
+ {"kind": "vent_pipe", "x": 24.0, "y": 12.4, "h": 0.45, "mat": "copper_brown", "seen": "typical"},
+ {"kind": "vent_pipe", "x": 33.0, "y": 13.0, "h": 0.45, "mat": "copper_brown", "seen": "typical"}
+]}

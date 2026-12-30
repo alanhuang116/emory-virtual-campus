@@ -59,6 +59,15 @@ Columns 0.75 m thick through two storeys (288.4 to 297.6) with a short thin neck
 - **North, school**: arched recess with window at x 277; nine axes from x 264 to 237 (same pairs below); **north, foundation**: five axes x 220 to 206, glass corner from the ground to the eave, 5 m wide each way, one white mullion pier.
 - **North-west**: 17 axes, 3.43 m apart, the first 11.2 m from the north corner (glass takes the first 5 m); the road falls from 286 to 281, so the grey stone base grows to 8 m at the south-west end.
 
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/goizueta.json` and `centre_goizueta.py`. Script frame: origin (227, -72.5), turned 0.5 degrees, heights - 280.
+
+- **Two roofings** [M: 2024, 2025]: pale grey membrane on the foundation wing and the passage, old speckled cap sheet, a third darker, on the school. Between them the joint of the two houses, a white kerb 0.7 m wide and 0.25 m high that runs from the street eave to the passage.
+- **Walls behind the tiled roofs** [M: lidar, obliques of 2024]: up to 310.66 (school) and 311.07 (foundation) with a white coping 0.65 m wide; at both ends of every tiled roof a white kerb that climbs with the tiles. High three-light windows, sill 308.2: north side x 20 to 34, east side y -17 to -31, ten in the foundation wall; a bright white panel in the middle of the two bevelled corners.
+- **Tower parapets** [M]: white tops 0.55 m wide with a dark drip; flat metal strip where the membrane ends on the deep zinc eave, whose edge is a smooth dark roll (drawn with standing seams it looked like a row of teeth from the air).
+- **Machines** [M]: all behind the south-west tower: low grey hood 5.6 x 3.4 m with a white square on it, white air handler 2.8 x 2.6 x 2.2 m, two parallel jacketed ducts bent round the corner; one condensing unit behind the ridge wall of the foundation wing (-10.6, 3.7); five flush skylights over the north recess of the passage; dark pads along the walls, pale patches and lines of dried ponds.
+- **Guessed**: windows and panel of the south wing and the south-east corner, hatch, vent pipes, drains, one small fan, the refrigerant lines, the white square's use.
+
 ## Around and notes
 
 Main lawn 287.8 to 288.4 with a red brick diagonal path; west of the passage a low stepped platform and a water wall in pink marble; granite bollards. In the 2025 aerial this roof lies about 7 m east of its true place [I, 0.36 m per metre of height].

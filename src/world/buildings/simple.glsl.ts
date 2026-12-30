@@ -2,8 +2,8 @@ import { EM_LENS_VERTEX, EM_PARS } from '../../render/globals.ts';
 import { SKY_MIRROR } from './clear.glsl.ts';
 import { STYLES } from './facade.glsl.ts';
 import { DECODE, SASH_DRAW, SASH_READ } from './format.ts';
-import { AMBIENT, SUNNY } from './opaque.glsl.ts';
-import { ID } from './table.ts';
+import { AMBIENT, evenMean, SUNNY, tintOf } from './opaque.glsl.ts';
+import { ID, LAYER } from './table.ts';
 import { LAMP_LEVEL, ROOM_TONE, USE_NAMES } from './uses.ts';
 
 /**
@@ -53,7 +53,8 @@ uniform highp sampler2D uBSimple;
 ${SKY_MIRROR}
 ${LAMP_LEVEL}void main() {
 	vec3 p = bPosition(), n = bNormal(), T = bAxis( n ), sun = uEmSunDir, V = p - cameraPosition; gl_Position = projectionMatrix * ( viewMatrix * vec4( p, 1.0 ) );
-	float aux = floor( fUv.z / 256.0 ), kind; vec4 grid; vec3 bar; bool barred = bSash( fEm.x, floor( aux / 16.0 ), floor( fUv.w / 256.0 ), kind, grid, bar ); vBPane = vec2( 0.0 );
+	// numbers from 200 on stand for the bars of a window or for a material: a pane has the width of its room in the low byte of z, everything else the high byte of u (|u| < 256 m) or nothing
+	float aux = floor( fUv.z / 256.0 ), wide = mod( fUv.z, 256.0 ), kind; bool solid = wide < 0.5 || abs( wide - 127.5 ) < 2.0; vec4 grid; vec3 bar; bool barred = bSash( solid ? 0.0 : fEm.x, floor( aux / 16.0 ), floor( fUv.w / 256.0 ), kind, grid, bar ); if ( solid ) kind = fEm.x; vBPane = vec2( 0.0 );
 	int id = int( kind + 0.5 ); vec4 L0 = texelFetch( uBSimple, ivec2( 0, id ), 0 ), L1 = texelFetch( uBSimple, ivec2( 1, id ), 0 ), L2 = texelFetch( uBSimple, ivec2( 2, id ), 0 ), L3 = texelFetch( uBSimple, ivec2( 3, id ), 0 ), L4 = texelFetch( uBSimple, ivec2( 4, id ), 0 ), L5 = texelFetch( uBSimple, ivec2( 5, id ), 0 );
 	float d = length( V ), ao = 1.0, w = 0.0; V /= max( d, 1e-4 ); vec3 R = reflect( V, n ), W = n, t = T; float graze = pow( 1.0 - clamp( - dot( V, n ), 0.0, 1.0 ), 4.3 );
 	bool glass = L0.w < - 8.5; vec4 fac = vec4( 0.0 ); vec2 uv = vec2( 0.0 ); float high = 100.0, seed = fEm.z / 255.0, tint = ( fEm.y - 128.0 ) / 128.0;
@@ -70,7 +71,7 @@ ${LAMP_LEVEL}void main() {
 	vec4 vis = emVisCoeffs( p + ( w > 0.5 ? W * 0.6 + n * 0.2 : n * 0.6 ) ); float NL = dot( n, sun ), cloud = emCloudShadow( p ), toSun = emVis( vis, sun ), open = emOpen( vis ) * emNoGlass( p ), flatness = abs( n.y );
 	bW3 = w > 0.5 || n.y > - 0.5 ? W : normalize( vec3( vis.y, 1e-4, vis.w ) );
 	float lit = max( NL, 0.0 ) * smoothstep( 0.0, 0.09, NL ) * cloud * bShade; float sunny = bSunny( p, emHeight, n, W.xz ); vec3 amb = bAmbient( p, n, vis, sunny ), low = bGround, near = bAmbient( p, bW3, vis, sunny ) + uEmSunColor * ( ( ( n.y < - 0.5 ? 0.6 : 0.3 ) * max( dot( bW3, sun ), 0.0 ) + 0.5 * max( - NL, 0.0 ) * ( 1.0 - flatness ) ) * emShade * smoothstep( 0.25, 0.9, toSun ) );
-	vec3 mean = L4.rgb * ( 1.0 + tint * vec3( 0.22, 0.20, 0.16 ) ); float white = 1.12 * max( 1.0, 2.0 - 0.38 / max( dot( mean, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.1 ) );
+	vec3 hue = ${tintOf('tint')}, mean = L4.rgb * hue; float white = 1.12 * max( 1.0, 2.0 - 0.38 / max( dot( mean, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.1 ) );
 	vBAt = vec4( p.xz + W.xz * uEmSunMapOn.y, 0.31831, p.y - emEnv.a * uEmVisGround.y - uEmVisGround.x );
 	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 		vBSh0 = bCast( 0, p, n );
@@ -112,7 +113,7 @@ ${LAMP_LEVEL}void main() {
 	float run = wall * ( 1.9 - 1.2 * ao ) * mix( clamp( 2.5 - 2.5 * ao, 0.0, 1.0 ), 1.0, dirt * dirt ) * dirt, snow = uEmWeather.z * 1.35 * smoothstep( 0.25, 0.85, n.y ) * open;
 	if ( L0.w < 0.0 ) uv.x += floor( seed * 32.0 ) * 0.8;
 	vBUv = vec4( uv, high, snow > 0.0 ? - snow : run ); vBFac = fac; if ( fac.x > 0.0 ) { float F = 0.085 + 0.915 * graze; vBUv.w = at; vBMir = vec4( air * F, F ); vBFac.w += seed * 0.499; } else vBFac.yz = vec2( seed, wall < 0.4 ? 0.23 : 1.0 );
-	vec3 col = L0.rgb * ( 1.0 + tint * vec3( 0.22, 0.20, 0.16 ) );
+	vec3 col = L0.rgb * hue;
 	vBK = uvec4( packHalf2x16( col.rg ), packHalf2x16( vec2( col.b, L0.w ) ), packHalf2x16( L1.xy ), packHalf2x16( L1.zw ) ); vBG = uvec4( packHalf2x16( L2.xy ), packHalf2x16( L2.zw ), packHalf2x16( L3.xy ), packHalf2x16( L3.zw ) );
 }
 `;
@@ -143,7 +144,7 @@ vec3 bMirror( vec2 q, vec4 m ) {
 
 void main() {
 	vec4 a = bHalf( vBK.xy ), b = bHalf( vBK.zw ); highp vec2 uv = vBUv.xy; vec2 w = max( fwidth( uv ), 1e-5 ); float wz = max( fwidth( vBUv.z ), 1e-4 ); vec2 wp = max( fwidth( vBPane ), 1e-6 ), wx = vec2( length( dFdx( vBAt.xy ) ) + length( dFdy( vBAt.xy ) ), wz ); vec3 c, glow; bool glass = a.w < - 8.5, front = vBFac.x > 0.0; float seed = front ? fract( vBFac.w ) * 2.0 : glass ? 0.0 : vBFac.y;
-	vec4 m = texture( uBMacro, glass ? uv * 0.045 : uv * ( front ? 0.078125 : 0.078125 * vBFac.z ) + seed * vec2( 7.37, 3.71 ) );
+	vec4 m = texture( uBMacro, glass ? uv * 0.045 : uv * ( front || vBFac.z > 0.5 ? vec2( 0.078125, - 0.034 ) : vec2( 0.018, - 0.018 ) ) + seed * vec2( 7.37, 3.71 ) );
 	if ( glass ) {   // a dark or a lit room, or a blind that hangs down as far as its owner likes: the dice of bInside() in glass.glsl.ts, so the same windows are lit
 		float use = vBFac.z, k = floor( vBUv.w / b.x + 0.5 ); int u = int( use + 0.5 ); vec4 U0 = uBUse[ u * 2 ], U1 = uBUse[ u * 2 + 1 ]; vec2 h = bCorner2( vec2( b.z * 1.7 + k * 13.1, b.w * 1.3 + k ), vec2( use * 5.3 + 2.1, b.z * 3.1 + 7.0 ) ); vec4 r = fract( h.xxyy * vec4( 71.7, 389.3, 97.3, 31.7 ) );
 		vec3 lamp = ( r.x > 0.82 ? vec3( 1.25, 0.96, 0.62 ) : U1.rgb ) * ( smoothstep( h.x - 0.015, h.x + 0.015, U0.w ) * bLamps() * ( 0.75 + 0.5 * r.y ) ), clear = a.rgb * ( 1.0 - vBMir.w ); if ( u == ${USE_NAMES.indexOf('tube')} && b.z > 191.5 ) lamp *= 0.0;
@@ -158,10 +159,13 @@ void main() {
 			vec2 st = b.x < 0.0 ? uv.yx * - b.x : uv * vec2( b.x, - b.x );
 			if ( g.w > 0.0 || k.y > 0.0 ) {   // cells: their tone, their joints; veined slabs each show another piece of the sheet, with the veins rising to the left or to the right
 				highp vec2 q = uv / g.xy; float row = floor( q.y ), odd = fract( ( row + seed * 57.0 ) * 0.1031 ); odd *= odd + 33.33; odd = fract( odd * ( odd + odd ) ); q.x += g.z > 0.99 ? odd : g.z * mod( row + ceil( - g.z ), 2.0 ); vec2 ci = floor( q ), e = vec2( q - ci ); e = min( e, 1.0 - e ) * g.xy;
-				h = emHash12( ci + seed * 91.7 ); float v = clamp( 1.4 - 2.0 * max( w.x / g.x, w.y / g.y ), 0.0, 1.0 ); tone += ( h - 0.5 + ( fract( h * 41.3 ) - 0.5 ) * vec3( 0.3, 0.0, - 0.35 ) ) * ( k.y * v ); vec2 cov = clamp( ( g.w * 0.5 - e ) / w + 0.5, 0.0, 1.0 ) * min( vec2( 1.0 ), g.w / w ); joint = max( cov.x, cov.y );
+				h = emHash12( ci + seed * 91.7 ); float v = clamp( 1.4 - 2.0 * max( w.x / g.x, w.y / g.y ), 0.0, 1.0 ); tone += ( h - 0.5 + ( fract( h * 41.3 ) - 0.5 ) * vec3( 0.3, 0.0, - 0.35 ) ) * ( k.y * v ) + ( m.a - 0.5 ) * ( k.y * ( 2.0 - 2.0 * v ) ); vec2 cov = clamp( ( g.w * 0.5 - e ) / w + 0.5, 0.0, 1.0 ) * min( vec2( 1.0 ), g.w / w ); joint = max( cov.x, cov.y );
+				if ( k.x > 1.5 ) {   // mouth of a fan, u and v from -1 to 1: five blades and a hub in a dark hole, the steel round it
+					float R = length( uv ), hole = clamp( ( 0.95 - R ) / w.x + 0.5, 0.0, 1.0 ); tone = vec3( mix( 6.0, R < 0.2 ? 1.6 : 1.0 + sin( 5.0 * atan( uv.y, uv.x ) + 4.0 * R - uEmTime * 7.0 ) * clamp( 1.5 - 8.0 * w.x, 0.0, 1.0 ) * 0.8, hole ) ); joint = 0.0;
+				}
 				if ( g.x > 0.35 && g.w > 0.0 ) st += fract( h * vec2( 13.1, 91.3 ) ); if ( a.w - layer > 0.1 ) st = vec2( st.x, st.y * 0.8 + st.x * ( h > 0.5 ? 1.0 : - 1.0 ) * ( 0.35 + 0.5 * fract( h * 37.7 ) ) );
 			}
-			c = textureLod( uBAlbedo, vec3( st, layer ), log2( px * abs( b.x ) * float( textureSize( uBAlbedo, 0 ).x ) ) ).rgb;
+			c = textureLod( uBAlbedo, vec3( st, layer ), log2( px * abs( b.x ) * float( textureSize( uBAlbedo, 0 ).x ) ) ).rgb; if ( layer > ${LAYER.boards - 0.5} && layer < ${LAYER.slate + 0.5} ) c = mix( c, ${evenMean('layer')}, smoothstep( 0.03, 0.12, px ) );   // EVEN in opaque.glsl.ts
 		}
 		c = ( mix( vec3( dot( c, vec3( 0.3, 0.55, 0.15 ) ) ), c, b.w ) * b.y + b.z ) * a.rgb; c = mix( c * tone, k.x < 0.0 ? vec3( 0.468, 0.437, 0.385 ) : vec3( 0.0 ), joint * min( abs( k.x ), 1.0 ) );
 		// age: soft clouds, rain runs on walls, splashes at their foot; snow

@@ -8,11 +8,16 @@ import os, sys
 sys.path.insert(0, os.environ.get("EMORY_KIT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit.mesh import prism_mesh
+from _hospital_gravel import GREY, Shade, gravel, paint
 from centre_hospital import GRAV, MEMB, level, mass, rect, run
 from centre_hospital_west import joints
 import numpy as np
 
 W, DARK, RAIL = "stucco_bright", "bronze_dark", "paint_black"
+OLD, PALE = dict(tint=0), dict(tint=0)                             # weathered gravel (129 125 124) and dull membrane (168 163 161), daylight colours of the aerial of 2025
+# brightness of the two gravel roofs, read off the same aerial (see _hospital_gravel.py), with the dark places where water stands
+UPPER = Shade(126, -98, 4, ("qoqvrpr...ji", "wnuunpprtllm", "qrqqqqpqtsp.", "rqsp..oqott.", "q.......pqws", "nqp.....qxs.", "mmot...qtqr.", "mkmurnq..po.", "mo..vqtp...."), spots=[(144.6, -102.6, 4.6, 2.6, -28, 104), (126.6, -128.6, 3.6, 3.0, 15, 100)], gravels=GREY)
+LOWER = Shade(146, -131, 4, ("trq....", "srqqqq.", "rroosqq", "ssqqsqq", ".rrqqq."), spots=[(156.2, -139.6, 3.9, 1.5, 60, 84)], gravels=GREY)
 F = (-.1, 4.0, 8.1)                                            # floors
 ROOF, LOW = 12.2, 9.9
 BAND = Window(5.15, 1.5, Fixed(4, 1, .05), depth=.32, frame=.05, mullion=.05, mat=DARK, use="office")
@@ -24,8 +29,8 @@ STEP = [(144.2, -134.8), (153.6, -134.8), (159.4, -126.3)]     # edge between th
 COURT = [(144.8, -107.0), (159.85, -116.25), (158.75, -118.65), (155.2, -118.75), (148.07, -126.05), (145.1, -125.9), (143.0, -123.2), (136.0, -123.4), (136.1, -115.55), (140.2, -115.55), (140.2, -109.65), (136.1, -109.5), (136.1, -106.85), (140.1, -107.0)]
 
 
-def ribbon(b, path, tops, z0, thick=.42, mat=W, outer=True, inner=None, lod=ALL):
-    """Parapet whose top follows `tops` (one height per point, or one number); the outside lies on the right-hand side of the path. inner: height where its back ends."""
+def ribbon(b, path, tops, z0, thick=.7, mat=W, outer=True, inner=None, lod=ALL, far=None):
+    """Parapet whose top follows `tops` (one height per point, or one number); the outside lies on the right-hand side of the path. inner: height where its back ends. far: height at which the furthest stage shows its top as a white band."""
     P = np.array(path, float); n = len(P); Z = np.broadcast_to(np.asarray(tops, float), n); d = np.diff(P, axis=0); d /= np.hypot(*d.T)[:, None]; L = np.c_[-d[:, 1], d[:, 0]]; Q = np.empty_like(P); zi = z0 if inner is None else inner
     for i in range(n):
         a, c = L[max(i - 1, 0)], L[min(i, n - 2)]; m = a + c; Q[i] = P[i] + m * thick * 2 / max(m @ m, .5)
@@ -33,35 +38,56 @@ def ribbon(b, path, tops, z0, thick=.42, mat=W, outer=True, inner=None, lod=ALL)
         p, q, r, s = P[i], P[i + 1], Q[i], Q[i + 1]; e, g = Z[i], Z[i + 1]
         if outer: b.quad((*p, z0), (*q, z0), (*q, g), (*p, e), mat, lod=lod)
         b.quad((*s, zi), (*r, zi), (*r, e), (*s, g), mat, lod=lod); b.quad((*p, e), (*q, g), (*s, g), (*r, e), mat, lod=lod)
+        if far: b.quad((*p, far), (*q, far), (*s, far), (*r, far), mat, lod=FAR)
     if outer:
         b.quad((*Q[0], z0), (*P[0], z0), (*P[0], Z[0]), (*Q[0], Z[0]), mat, lod=lod); b.quad((*P[-1], z0), (*Q[-1], z0), (*Q[-1], Z[-1]), (*P[-1], Z[-1]), mat, lod=lod)
 
 
+def ends(p, t):
+    """The two end faces of a parapet along p: pairs of plan points, seen from outside the wall."""
+    a, c, d, e = (np.array(q, float) for q in (p[0], p[1], p[-2], p[-1])); u, v = (c - a) / np.hypot(*(c - a)), (e - d) / np.hypot(*(e - d)); l = lambda w: np.array([-w[1], w[0]]) * t
+    return [(tuple(a + l(u)), tuple(a)), (tuple(e), tuple(e + l(v)))]
+
+
+def kerb(b, path, z, w=.42, h=.27):
+    """Low white cover of an expansion joint, or the edge of a roof without a parapet (lidar: .27 high)."""
+    b.bar([(*p, z + h / 2) for p in path], w, h, W, lod=MID)
+
+
+# edge of the court: a parapet only on these two stretches, elsewhere a kerb (lidar of 2018, metre by metre)
+HIGH = [[(153.2, -112.16), (159.85, -116.25), (158.75, -118.65), (155.35, -118.75)], [(149.55, -124.54), (148.07, -126.05), (145.1, -125.9), (143.0, -123.2)]]
+JOINTS = [[(136.0, -99.4), (136.0, -107.05)], [(136.1, -109.4), (136.1, -107.05), (144.8, -107.15), (153.1, -112.25)], [(155.3, -118.95), (149.6, -124.75)], [(143.0, -123.45), (135.9, -123.6), (135.9, -115.6)], [(167.35, -108.9), (162.85, -117.2), (160.4, -116.6)]]
+
+
 def body(b):
-    """Walls, roofs and parapets."""
+    """Walls, roofs and parapets. The parapets are thick: .7 to .8 m (number of laser points on them, white bands in the aerials)."""
     n = run(b, [(133.5, -96.2), (133.5, -90.2), (123.3, -90.2), (123.3, -104.6)], 14.62, mat=W, closed=False, name="north block"); run(b, [(123.3, -104.6), (133.5, -104.6), (133.5, -96.2)], 14.62, 12.0, mat=W, closed=False, collide=False, shadow=False, name="north block above the roof")
-    ribbon(b, [(133.5, -96.2), (133.5, -90.2), (123.3, -90.2), (123.3, -104.6), (133.5, -104.6), (133.5, -96.2)], 14.62, 12.3, .45, outer=False, lod=MID); level(b, rect(123.3, 133.5, -104.6, -90.2), 12.3, MEMB, lod=MID); level(b, rect(123.3, 133.5, -104.6, -90.2), 14.62, MEMB, lod=FAR)
-    f = run(b, FRONT, 13.4, mat=W, closed=False, name="lane side and front"); e = run(b, EAST, 13.4, mat=W, closed=False, name="north and east sides")
-    for p in (FRONT, EAST): ribbon(b, p, 13.4, ROOF, .32, outer=False, lod=MID)
+    ribbon(b, [(133.5, -96.2), (133.5, -90.2), (123.3, -90.2), (123.3, -104.6), (133.5, -104.6), (133.5, -96.2)], 14.62, 12.3, .74, outer=False, lod=MID, far=14.72); level(b, rect(123.3, 133.5, -104.6, -90.2), 12.3, MEMB, lod=MID, **PALE); level(b, rect(123.3, 133.5, -104.6, -90.2), 14.62, MEMB, lod=FAR, **PALE)
+    f = run(b, FRONT, 13.4, mat=W, closed=False, name="lane side and front"); e = run(b, EAST[:-1], 13.4, mat=W, closed=False, name="north and east sides"); run(b, EAST[-2:], 12.46, mat=W, closed=False, name="gap beside the north block")
+    ribbon(b, FRONT, 13.4, ROOF, .8, outer=False, lod=MID, far=13.5); ribbon(b, [*EAST[:-1], (135.4, -99.4)], 13.4, ROOF, .8, outer=False, lod=MID, far=13.5)
+    run(b, [(135.5, -96.05), (135.4, -99.4), (136.2, -99.42)], 13.4, ROOF - .1, mat=W, closed=False, collide=False, shadow=False, name="end of the parapet on the roof"); ribbon(b, EAST[-2:], 12.46, ROOF, .4, outer=False, lod=MID)
     # box beside the stair, open at the top
     x = run(b, [(135.85, -130.75), (135.85, -134.95), (139.5, -135.05), (139.5, -130.65)], 14.58, -.9, mat=W, closed=False, name="box"); k = [(139.5, -130.65), (139.5, -127.5), (135.85, -127.5), (135.85, -130.75)]; run(b, k, 14.58, 12.0, mat=W, closed=False, collide=False, shadow=False, name="box above the roof")
-    ribbon(b, [(135.85, -130.75), (135.85, -134.95), (139.5, -135.05), (139.5, -130.65), (139.5, -127.5), (135.85, -127.5), (135.85, -130.75)], 14.58, 12.3, .42, outer=False, lod=MID); level(b, [(135.85, -134.95), (139.5, -135.05), (139.5, -127.5), (135.85, -127.5)], 12.3, GRAV, lod=MID); level(b, [(135.85, -134.95), (139.5, -135.05), (139.5, -127.5), (135.85, -127.5)], 14.58, GRAV, lod=FAR)
+    ribbon(b, [(135.85, -130.75), (135.85, -134.95), (139.5, -135.05), (139.5, -130.65), (139.5, -127.5), (135.85, -127.5), (135.85, -130.75)], 14.58, 12.24, .7, outer=False, lod=MID, far=14.68); level(b, [(135.85, -134.95), (139.5, -135.05), (139.5, -127.5), (135.85, -127.5)], 12.24, GRAV, lod=MID, **OLD); level(b, [(135.85, -134.95), (139.5, -135.05), (139.5, -127.5), (135.85, -127.5)], 14.58, GRAV, lod=FAR, **OLD)
     slot = [run(b, p, 12.5, -.9, mat=W, closed=False, name="glass slot", shadow=False)[0] for p in ([(133.35, -130.75), (135.85, -130.75)], [(139.5, -130.65), (144.15, -130.75)])]
+    for p in ([(133.35, -130.75), (135.85, -130.75)], [(139.5, -130.65), (144.15, -130.75)]): ribbon(b, p, 12.5, ROOF, .4, outer=False, lod=MID)
     # low wing: its parapet falls from the slot to the corner and climbs again on the other side
-    lo = run(b, [(144.15, -130.75), (144.2, -134.8), (144.4, -144.9)], LOW, mat=W, closed=False, name="wall beside the stair"); ribbon(b, [(144.15, -130.75), (144.2, -134.8), (144.4, -144.9)], [12.5, 12.5, 10.95], LOW)
-    s = run(b, WING, 10.88, mat=W, closed=False, name="low wing"); ribbon(b, WING, 10.88, LOW, .42, outer=False, lod=MID)
+    lo = run(b, [(144.15, -130.75), (144.2, -134.8), (144.4, -144.9)], LOW, mat=W, closed=False, name="wall beside the stair"); ribbon(b, [(144.15, -130.75), (144.2, -134.8), (144.4, -144.9)], [12.5, 12.5, 10.95], LOW, .8)
+    s = run(b, WING, 10.88, mat=W, closed=False, name="low wing"); ribbon(b, WING, 10.88, LOW, .65, outer=False, lod=MID)
     run(b, [(166.8, -143.6), (171.2, -139.2), (171.25, -133.7), (168.5, -131.6), S1], LOW, mat=W, closed=False, name="low wing, east")
-    ribbon(b, [(166.8, -143.6), (168.6, -141.8), (171.2, -139.2), (171.22, -136.4), (171.25, -133.7), (169.85, -132.6), (168.5, -131.6), (166.0, -130.6)], [10.88, 11.2, 11.65, 12.2, 12.65, 13.25, 13.8, 14.5], LOW)
-    run(b, STEP, 12.6, LOW - .2, mat=W, closed=False, name="step between the roofs", collide=False, shadow=False)
+    ribbon(b, [(166.8, -143.6), (168.6, -141.8), (171.2, -139.2), (171.22, -136.4), (171.25, -133.7), (169.85, -132.6), (168.5, -131.6), (166.0, -130.6)], [10.88, 11.2, 11.65, 12.2, 12.65, 13.25, 13.8, 14.5], LOW, .75)
+    run(b, STEP, 12.5, LOW - .2, mat=W, closed=False, name="step between the roofs", collide=False, shadow=False); ribbon(b, STEP, 12.5, ROOF, .5, outer=False, lod=MID)
     # stair tower and the end of the spiral
     run(b, [S1, (167.6, -129.7), (168.7, -127.9), (168.64, -126.13), (166.17, -125.04)], 16.3, mat=W, closed=False, name="stair tower"); run(b, [(166.17, -125.04), T0, T1, S1], 16.3, LOW - .2, mat=W, closed=False, name="stair tower above the roofs", collide=False)
-    level(b, [T1, S1, (167.6, -129.7), (168.7, -127.9), (168.64, -126.13), T0], 16.3, GRAV); ribbon(b, [(165.47, -128.61), (166.8, -128.05), (168.7, -127.9), (168.64, -126.13), (166.17, -125.04), T0, T1, S1], [20.1, 19.5, 18.75, 18.5, 18.1, 17.0, 17.0, 17.75], 16.3)
+    level(b, [T1, S1, (167.6, -129.7), (168.7, -127.9), (168.64, -126.13), T0], 16.3, GRAV, **OLD); ribbon(b, [(165.47, -128.61), (166.8, -128.05), (168.7, -127.9), (168.64, -126.13), (166.17, -125.04), T0, T1, S1], [20.1, 19.5, 18.75, 18.5, 18.1, 17.0, 17.0, 17.75], 16.3, .45)
     # court and roofs
-    c = run(b, COURT + COURT[:1], 13.4, mat=W, closed=False, name="court", collide=False, shadow=False); ribbon(b, COURT + COURT[:1], 13.4, ROOF, .32, outer=False, lod=MID)
+    c = run(b, COURT + COURT[:1], 12.46, mat=W, closed=False, name="court", collide=False, shadow=False)
+    for p in HIGH: run(b, p, 13.4, 12.46, mat=W, closed=False, name="parapet of the court", collide=False, shadow=False); ribbon(b, p, 13.4, ROOF, .7, outer=False, lod=MID, far=13.5); [b.quad((*u, ROOF), (*v, ROOF), (*v, 13.4), (*u, 13.4), W, lod=MID) for u, v in ends(p, .7)]
+    for p in JOINTS: kerb(b, p, ROOF)
     up = [(123.3, -104.6), (123.3, -132.5), (133.35, -132.8), (133.35, -130.75), (144.15, -130.75), *STEP, T1, T0, *EAST, (133.5, -104.6)]
-    for l, z in ((MID, ROOF), (FAR, 13.4)): b.poly([(*p, z) for p in up], GRAV, holes=[[(*p, z) for p in COURT]], tint=112, lod=l)
-    level(b, [*STEP[::-1], *WING, (171.2, -139.2), (171.25, -133.7), (168.5, -131.6)], LOW, GRAV, tint=112)
-    mass(b, rect(133.0, 140.2, -115.55, -109.65), 17.85, W, GRAV, z0=12.0, rim=.35, name="stair head", inner=True)
+    gravel(b, up, ROOF, UPPER, holes=[COURT], far=0); b.poly([(*p, 13.4) for p in up], holes=[[(*p, 13.4) for p in COURT]], lod=FAR, **paint(121, GREY))
+    gravel(b, [*STEP[::-1], *WING, (171.2, -139.2), (171.25, -133.7), (168.5, -131.6)], LOW, LOWER)
+    mass(b, rect(133.0, 140.2, -115.55, -109.65), 17.85, W, GRAV, z0=12.0, rim=.5, name="stair head", inner=True, rtint=0, edge=W)
     for ring, z in (([(123.3, -104.6), (123.3, -132.5), (133.35, -132.8), (135.85, -134.95), (139.5, -135.05), (144.15, -130.75), *STEP[:2], T1, *COURT[3:9], (123.4, -104.5)], 13.4), ([T1, S1, (168.64, -126.13), (174.3, -113.55), (168.3, -107), (146.2, -93.7), (133.5, -95), (123.4, -104.5), (136.0, -106.9), *COURT[:4]], 13.4), (rect(123.3, 133.5, -104.6, -90.2), 14.62),
                     ([(144.2, -134.8), (144.4, -144.9), (149.1, -148.9), (160.05, -149.1), (166.8, -143.6), (171.2, -139.2), (171.25, -133.7), S1, (153.6, -134.8)], 11.2), (rect(133.0, 140.2, -115.55, -109.65), 18.2), ([T0, T1, S1, (168.7, -127.9)], 17.4), ([(135.85, -127.5), (135.85, -134.95), (139.5, -135.05), (139.5, -127.5)], 14.58)):
         b.shadow(*prism_mesh(np.array(ring, float), -.5 if z < 14.6 else 12.0 if z > 14.62 else 0.0, z))
@@ -112,7 +138,7 @@ def entrance(b):
     # slab over the way down, on two posts, and the rail at the edge of the areaway
     b.box(135.3, 140.5, -137.35, -135.0, 3.74, 4.06, W, collide=False); [b.box(x - .15, x + .15, -137.2, -136.9, .2, 3.74, W, skip="TD", lod=MID, collide=True) for x in (135.55, 138.9)]
     r = [(133.42, -133.0), (133.42, -137.0), (135.3, -137.05)]; b.handrail([(*p, max(float(b.ground(*p)), 1.7)) for p in r], h=.98, mat=RAIL, kind="pipe", rails=2, post=1.5, collide=True)
-    b.garden_wall([(132.0, -136.6), (132.0, -141.4)], 2.32, W, thick=.35, coping=.0)
+    b.garden_wall([(132.0, -136.6), (132.0, -141.4)], 2.32, W, thick=.35, coping=.05, over=.02)
     # flood lamp on the wall beside the stair
     with b.at(144.32, -142.2, 9.3, rot=-90) as p: p.pipe([(0, 0, .5), (0, -.55, .62)], .022, RAIL, lod=MID); p.box(-.17, .17, -.75, -.5, .5, .66, DARK, lod=MID); p.quad((-.13, -.72, .495), (-.13, -.53, .495), (.13, -.53, .495), (.13, -.72, .495), "lamp_glow", lod=FINE); p.mark("light", 0, -.62, .45, light="wall")
     b.mark("view", 137.0, -150.5, float(b.ground(137.0, -150.5)))
@@ -128,27 +154,16 @@ def yard(b):
     b.quad((127.2, -50.8, z + .22), (136.2, -50.8, z + .22), (136.2, -50.55, z + .22), (127.2, -50.55, z + .22), "concrete_smooth", lod=MID); b.quad((127.2, -50.8, z), (135.95, -50.8, z), (135.95, -50.8, z + .22), (127.2, -50.8, z + .22), "concrete_smooth", lod=MID)
     level(b, q, z - .35, "concrete_smooth", down=True, lod=MID); b.quad((131.0, -75.9, z - .35), (131.0, -90.1, z - .35), (131.0, -90.1, z), (131.0, -75.9, z), "concrete_smooth", lod=MID); b.quad((127.2, -75.9, z - .35), (131.0, -75.9, z - .35), (131.0, -75.9, z), (127.2, -75.9, z), "concrete_smooth", lod=MID)
     b.handrail([(136.07, -50.85, z + .2), (136.07, -90.0, z + .2)], h=1.0, mat=RAIL, kind="pipe", rails=2, post=2.4, collide=True)
-    p = run(b, [(136.2, -89.05), (144.95, -89.05), (144.95, -82.8), (136.2, -82.8)], 1.42, -4.3, mat="concrete_smooth", name="plant room", shadow=False); r = rect(136.2, 144.95, -89.05, -82.8); i = rect(136.45, 144.7, -88.8, -83.05); level(b, i, 1.15, MEMB)
+    p = run(b, [(136.2, -89.05), (144.95, -89.05), (144.95, -82.8), (136.2, -82.8)], 1.42, -4.3, mat="concrete_smooth", name="plant room", shadow=False); r = rect(136.2, 144.95, -89.05, -82.8); i = rect(136.45, 144.7, -88.8, -83.05); level(b, i, 1.15, "roof_gravel_tan")
     for a in range(4): c = (a + 1) % 4; b.quad((*r[a], 1.42), (*r[c], 1.42), (*i[c], 1.42), (*i[a], 1.42), "concrete_smooth", lod=MID); b.quad((*i[c], 1.15), (*i[a], 1.15), (*i[a], 1.42), (*i[c], 1.42), "concrete_smooth", lod=MID)
     p[1].put(Door(1.9, 2.2, leaves=2, leaf=Leaf("p", ()), mat="paint_grey", kind="service", use="stair"), 1.6, max(float(b.ground(145.6, -87.4)), -3.4) + .03); p[1].row(Window(1.4, 1.1, Louver(.1), depth=.1, mat="aluminium"), -1.2, [3.6, 5.3], use="stair")
-    for x, y, h in ((138.7, -87.0, 1.5), (140.9, -87.6, 1.6), (142.9, -86.9, 1.45)):
-        with b.at(x, y, 1.15, lod=MID) as g: g.exhaust_fan(.62, h)
-
-
-def plant(b):
-    """Machines on the roofs."""
-    with b.at(128.3, -97.15, 12.3) as p: p.equipment(5.0, 2.7, 3.55, mat="hvac")
-    with b.at(130.65, -102.9, 12.3, lod=MID) as p: p.equipment(3.1, 1.6, 1.75)
-    for x, y, z, w, d, h in ((126.6, -119.0, ROOF, 2.4, 1.8, 1.1), (150.5, -102.5, ROOF, 2.0, 1.6, .9), (153.0, -139.5, LOW, 2.6, 1.9, .75)):
-        with b.at(x, y, z, lod=MID) as p: p.equipment(w, d, h)
-    for x, y, z in ((139.4, -96.6, ROOF), (136.6, -112.4, 17.85), (163.0, -112.0, ROOF), (130.0, -126.5, ROOF)):
-        with b.at(x, y, z, lod=MID) as p: p.exhaust_fan(.42, .75)
-    with b.at(151.5, -130.5, ROOF, lod=MID) as p: p.roof_hatch()
+    for x, y, h, r in ((141.2, -87.8, 1.6, .62), (143.6, -87.8, 1.6, .62), (139.8, -86.3, 1.3, .42)):          # lidar 2018 and the oblique photographs of 2024
+        with b.at(x, y, 1.15, lod=MID) as g: g.exhaust_fan(r, h)
 
 
 def build():
     b = Building("hospital-annex", "Hospital Annex", osm=["relation/1583249", "way/51314329", "way/51314173"], origin=(234.3, 233.1), angle=-63.83, floors=F); b.paving = getattr(b, "paving", []); b.thrift = "far"
-    glass(b, *body(b)); entrance(b); yard(b); plant(b)
+    glass(b, *body(b)); entrance(b); yard(b)
     b.foot_ok(4, "glass slot over the areaway, its floor lies below the plaza", 134.6, -130.8, 1.6); b.foot_ok(12, "service room in the yard", 145.0, -86.0, 5.0)
     b.note("hospital-annex: walls toward the court, the walls beside Harris Hall and the two doors at the lane and beside the stair tower are not on any photograph; their windows and doors follow the visible sides.")
     b.note("hospital-annex: the letters on the blue panel beside the stair are not readable on the only photograph; it carries the address 531 Asbury Circle.")

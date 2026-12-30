@@ -153,7 +153,7 @@ class Facade:
         """Cells of the wall at level l: yields (points (u, z), triangles, material, tint). soft: leave room for eased corners and arrises."""
         ops = []
         for o in self.ops:
-            if only is not None and not only(o["op"]) or self.cheap(l) and (o["op"].paintable or o.get("blind") and (l == 2 or self.b.thrift)): continue
+            if only is not None and not only(o["op"]) or self.cheap(l) and (o["op"].paintable or o.get("blind") and (l == 2 or getattr(self.b, "thrift", False) not in (False, None, "far"))): continue
             c = o["op"].cell(l)
             if c is not None:
                 e = o.get("arris", 0.0) if soft else 0.0; c = (c[0] - e, c[1] + e, c[2] - (e if o["op"].foot_edge else 0), c[3] + (e if o["op"].flat_head else 0))

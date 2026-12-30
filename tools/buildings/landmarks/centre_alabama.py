@@ -9,7 +9,7 @@ import numpy as np
 from kit import *
 from kit.openings import _cuts
 
-M, PK, BE, PL, TILE, DK, SOF, WP = "marble_mixed", "marble_peach", "marble_rosa", "stucco_ivory", "roof_tile", "paint_black", "paint_umber", "paint_white"
+M, PK, BE, PL, TILE, DK, SOF, WP = "marble_ashlar", "marble_peach", "marble_rosa", "stucco_ivory", "roof_tile", "paint_black", "paint_umber", "paint_white"
 SCR, CU, GRAN = "paint_umber", "copper_brown", "granite_ashlar"
 X0, XC, XE = .61, 14.27, 43.35                                                      # walls: north-east side, court face of the cross wing, south-west gable
 Y0, YL, YB, YK = .0, 9.0, 23.57, 24.62                                                # front gable, front and back of the long wing, back gable of the cross wing
@@ -105,8 +105,9 @@ def wing_pairs(f, u0, step, n, zs, op=None, half=.79): f.grid(op or WIN, zs, [u0
 def build():
     b = Building("alabama" if not os.path.basename(__file__).startswith("_") else "_alabama", "Alabama Hall", osm=["way/41109065"], origin=(105.88, 247.09), angle=-143.7, floors=(3.6, 6.6, 9.6)); b.thrift = "far"
     b.entrance = (XC, 6.4)
+    # white marble with soft grey veins in blocks of 0.6 x 0.3 m (001)
     ring = [(X0, Y0), (XC, Y0), (XC, YL), (XE, YL), (XE, YB), (XC, YB), (XC, YK), (X0, YK)]
-    w = b.walls(ring, z1=12.45, mat=M, name="hall", tint=232, uvk=(1.4, 1.4)); G, C, N, S, B, R, K, E = w; w.zone(-12, B0, PL); w.zone(B0, B1, BE, tint=150)
+    w = b.walls(ring, z1=12.45, mat=M, name="hall", tint=255, uvk=(2.0, 1.46)); G, C, N, S, B, R, K, E = w; w.zone(-12, B0, PL); w.zone(B0, B1, BE, tint=150)
     c = (X0 + XC) / 2; m = (YL + YB) / 2
     # front gable: three columns; south-west gable the same
     for f in (G, S, K): f.grid(WIN, Z, [f.L / 2 - 3.6, f.L / 2, f.L / 2 + 3.6]); f.put(VENT, f.L / 2, 14.15 - .42)
@@ -123,15 +124,16 @@ def build():
     B.grid(WIN, Z, [B.L - 1.15])
     E.grid(WIN, Z, [E.L / 2 + 3.95 * k + s * .78 for k in (-2, -1, 0, 1, 2) for s in (-1, 1)]); E.grid(LOW, [1.95], [E.L / 2 + 3.95 * k + s * .78 for k in (-2, -1, 0) for s in (-1, 1)])
     # roof
-    r = b.roof(EAVE, ZE, PITCH, gables=[0, 3, 6], mat=TILE, name="roof", tiles=dict(seg=2)); r.eaves(w, drop=.15, mat=SOF, far_mat=DK); r.gutter(P.gutter(.14, .13), DK, drop=.05, edges=[1, 2, 4, 5, 7])
+    r = b.roof(EAVE, ZE, PITCH, gables=[0, 3, 6], mat=TILE, tint=192, name="roof", tiles=dict(seg=2)); r.eaves(w, drop=.15, mat=SOF, far_mat=DK, fascia=Profile(-.026, -.154).to(-.006, -.154).to(-.006, -.004).to(-.026, -.004)); r.gutter(P.gutter(.14, .13), DK, drop=.05, edges=[1, 2, 4, 5, 7])
     for f, um, half in ((G, G.L / 2, G.L / 2), (S, S.L / 2, S.L / 2), (K, K.L / 2, K.L / 2)): gable_trim(f, um, half)
     # corner strips of peach marble
     for q in ((XC, Y0, (-1, 0), (0, 1), .75, .5), (X0, Y0, (0, 1), (1, 0), .5, .75), (XE, YL, (-1, 0), (0, 1), .5, .75), (XE, YB, (0, -1), (-1, 0), .75, .5), (XC, YK, (0, -1), (-1, 0), .5, .75), (X0, YK, (1, 0), (0, -1), .75, .5)): pilaster(b, *q)
     # downpipes
     downpipe(b, (XC + .09, 1.42), (XC + .72, 1.42)); downpipe(b, (XC + 1.95, YL - .09), (XC + 1.30, YL - .72)); downpipe(b, (XE - 1.75, YL - .09), (XE - 1.75, YL - .72)); terrace(b)
     downpipe(b, (XE - 1.75, YB + .09), (XE - 1.75, YB + .70)); downpipe(b, (X0 - .09, 1.5), (X0 - .72, 1.5)); downpipe(b, (X0 - .09, YK - 1.5), (X0 - .72, YK - 1.5))
-    # chimney on the back slope
-    with b.at(25.0, 22.3, r.height(25.0, 22.3)) as p: p.box(-.28, .28, -.28, .28, -.4, .95, "brick_red", skip="D", lod=MID); p.box(-.32, .32, -.32, .32, .95, 1.03, "concrete_stained", lod=MID)
+    # way out of the back stair, down to the paved strip on this side; chimney, hatch and vents of the roof are in tools/buildings/roofs/alabama.json
+    z = float(b.ground(XE - u[3], YB + .5)) + .05; B.put(BACK, u[3], z)
+    with B.on(u[3] - .95, z + 2.15) as p: p.wall_light()
     notes(b); return b
 
 

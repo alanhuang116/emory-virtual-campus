@@ -1,0 +1,6 @@
+{"note": "Alabama Hall. Places from the lidar of 2018, the photograph of October 2025 and the drone photograph studentcenter/138 (about 2016), which shows this slope from the south.", "things": [
+ {"kind": "chimney", "x": 8.95, "y": 20.95, "rot": 90, "w": 1.05, "d": 0.7, "h": 1.6, "pots": 0, "cap": "concrete_smooth", "mat": "marble_ashlar", "step": false, "seen": "138: pale chimney with a grey cap behind the inner corner, a little higher than the ridge; lidar 1.9 m above the slope at (8.7, 21.3); long shadow in 2025"},
+ {"kind": "hatch", "x": 28.5, "y": 20.1, "w": 1.0, "d": 1.1, "h": 0.2, "mat": "paint_umber", "seen": "138: dark square low on the south-east slope, brown spot in 2025"},
+ {"kind": "vent_pipe", "x": 25.7, "y": 21.7, "h": 0.35, "mat": "paint_white", "seen": "138: white dot"},
+ {"kind": "vent_pipe", "x": 17.6, "y": 21.35, "h": 0.35, "mat": "paint_white", "seen": "138: white dot"}
+]}

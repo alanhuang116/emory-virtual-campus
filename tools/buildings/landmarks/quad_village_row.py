@@ -12,7 +12,7 @@ from shapely.geometry import Polygon
 from _quad_village import *
 
 K = .247; side = lambda x0, y: (x0 + K * y, y)
-BR, RED, TILE, WALK, GRA = "brick_buff", "brick_red", "roof_tile", "walk_concrete", "granite_ashlar"
+BR, RED, TILE, WALK, GRA, TPO = "brick_buff", "brick_red", "roof_tile", "walk_concrete", "granite_ashlar", "roof_tpo"
 BLK, CRM, WHT, NVY, SLT, WOD = "paint_black", "paint_cream", "paint_white", "paint_navy", "paint_grey", "metal_taupe"
 YA, YC, YD, YE = .20, .10, .0, .28                                                      # planes of the fronts: 1583 to 1579, dark row, tan front, western shops
 C1, C2 = (.083, YA), (-2.426, 2.729)                                                    # corners of the splayed entrance of no. 1583
@@ -31,7 +31,7 @@ def mission_gable(b, f, u, line, *, t=.46, seed=1, ends=(False, False)):
     """Brick gable with its terra cotta on the facade f: the facade's own top edge has to follow the line (see set_top). u: middle of the gable."""
     L = np.asarray(line, float); half = L[-1, 0]; d1 = max(x for x, z in L if abs(z + 3.93) < .01); q = (.16, .47, .62, .77, d1)
     with f.on(u, 0) as p:
-        coping(p, L, -.045, t, h=.17, cuts=[*q, *(-v for v in q)], seed=seed); p.poly([(x, t - .02, z) for x, z in [(half, -5.1), (-half, -5.1)] + [tuple(v) for v in lowered(L, .1)]], BR, lod=MID)
+        coping(p, L, -.045, t, h=.17, cuts=[*q, *(-v for v in q)], seed=seed); p.poly([(x, t - .02, z) for x, z in [(half, -5.1), (-half, -5.1)] + [tuple(v) for v in lowered(L, .1)]], BR, lod=MID); far_back(p, lowered(L, .1), t - .02, -5.1, BR)
         for s, on in zip((-1, 1), ends):
             if on: x = s * half; q = [(x, .0, -5.75), (x, t - .02, -5.75), (x, t - .02, L[-1, 1] - .1), (x, .0, L[-1, 1] - .1)]; p.poly(q[::-1] if s < 0 else q, BR, lod=MID)
         p.plate([(-.57, -4.33), (.57, -4.33), (.57, -3.62), (-.57, -3.62)], .03, TC, lod=MID); medallion(p, 0, -4.09, y=-.03)
@@ -63,12 +63,12 @@ def build():
     b = Building("village-row", "Emory Village, 1561-1583 North Decatur Road", osm=["way/51278051"], origin=(-146.53, -301.61), angle=198.37, floors=(T0, B0 - .15, WC - .2, W0)); b.services = "house"
     for x in (3.33, 28.13, 37.33): b.foot_ok(4, "shop windows over a low sill, as in the pictures of 2012 and 2024", x=x, y=.45, r=2.5)
     # ------------------------------------------------------------------------------------------ 1583, 1581, 1579: buff brick
-    RA = [C1, (18.46, YA), side(18.46, 21.4), side(-3.10 + .05, 21.4), C2]; wa = b.walls(RA, [-5.62, -4.62, -5.75, -5.24, -4.5], mat=BR, name="1579-1583"); f, s, e = wa[0], wa[4], wa[3]; X = lambda x: x - C1[0]
+    RA = [C1, (18.46, YA), side(18.46, 21.4), side(-3.10 + .05, 21.4), C2]; wa = b.walls(RA, [-5.62, -5.9, -6.055, -5.24, -4.5], mat=BR, name="1579-1583"); f, s, e = wa[0], wa[4], wa[3]; X = lambda x: x - C1[0]
     Lf, Ls, Le = mission(3.08, 1.28, .16, 2.08), mission(s.L / 2, 1.08, .15, 0), mission(2.45, 1.2, .16, 1.62)
     set_top(f, (X(3.09), Lf), (X(6.18), -5.62), (f.L, -5.62)); set_top(s, (s.L / 2, Ls)); ue = e.L - 2.45; e.gable((0, -5.24), (ue - 7.4, -5.24), (ue - 7.4, -4.89), (ue - 2.46, -4.89), *[(ue + x, z) for x, z in lowered(Le, .09)])
     mission_gable(b, f, X(3.09), Lf, seed=3, ends=(False, True)); mission_gable(b, s, s.L / 2, Ls, seed=4); mission_gable(b, e, ue, Le, seed=5, ends=(True, False)); [g.zone(-5.5, -3, BR, tint=106) for g in (f, s, e)]
     with e.on() as p:                                                                       # light coping of the east parapet, a step down further back
-        for a, c, z in ((0, ue - 7.38, -5.24), (ue - 7.42, ue - 2.44, -4.89)): p.box(a, c, -.04, .40, z, z + .09, TC, lod=MID)
+        for a, c, z in ((0, ue - 7.38, -5.24), (ue - 7.42, ue - 2.44, -4.89)): p.box(a, c, -.04, .40, z, z + .09, TC, lod=MID); p.quad((c, .36, -6.1), (a, .36, -6.1), (a, .36, z), (c, .36, z), TPO, tint=96); p.quad((a, 0, z), (c, 0, z), (c, .36, z), (a, .36, z), TC, lod=FAR)      # coping and the membrane turned up behind it
         p.quad((ue - 7.4, .36, -5.2), (ue - 7.4, 0, -5.2), (ue - 7.4, 0, -4.88), (ue - 7.4, .36, -4.88), BR, lod=FINE); p.quad((0, .36, -5.8), (0, 0, -5.8), (0, 0, -5.23), (0, .36, -5.23), BR, lod=MID)
     n1, n2 = (.10, .24), (.25, .07)
     for x, y in ((C1[0] + n1[0], C1[1] + n1[1]), (C2[0] + n2[0], C2[1] + n2[1]), (5.88, YA + .23), tuple(np.array(e.point(e.L - 4.62)) + (.2, -.05))):
@@ -95,24 +95,25 @@ def build():
         p.box(-.45, U(19.95), -.62, -.34, -7.08, -6.06, "sign_dark", skip="", lod=MID)                                  # plain black projecting sign box
     shops_c(g, U)
     # ------------------------------------------------------------------------------------------ tan front
-    wd = b.walls([(42.42, YD), (52.10, YD), side(52.10, 21.4), side(42.42, 21.4)], [-5.42, -6.2, -6.45, -6.6], mat="stucco_tan", name="1569-1573"); g = wd[0]; U = lambda x: x - 42.42
+    wd = b.walls([(42.42, YD), (52.10, YD), side(52.10, 21.4), side(42.42, 21.4)], [-5.42, -6.49, -6.46, -6.6], mat="stucco_tan", name="1569-1573"); g = wd[0]; wd[1].gable((0, -6.06), (1.95, -6.11), (wd[1].L, -6.49)); U = lambda x: x - 42.42
     b.extrude([(42.42, YD), (52.10, YD), (52.10, YD + .30), (42.42, YD + .30)], -6.3, -5.42, "stucco_tan", top=False, skip=(0,)); b.box(42.38, 52.14, YD - .045, YD + .345, -5.42, -5.14, "terracotta_red", collide=False)
     with g.on() as p:
         board(p, U(46.3), U(49.4), -7.28, -5.88, "paint_cream", .05, edge="sign_dark"); board(p, U(44.2), U(51.9), -8.93, -7.95, "sign_dark", .11)
         p.box(U(45.3), U(50.8), -.80, 0, -9.80, -9.56, BLK, skip="B", lod=ALL); [p.bar([(u, -.72, -9.56), (u, -.02, -8.98)], .02, .02, BLK, lod=FINE) for u in (U(45.5), U(50.6))]
     w = 6.3; H = 2.56; g.put(Front(w, H, [(.10, 1.45, .45, H - .1), (4.85, w - .10, .45, H - .1), (1.62, 2.30, .45, H - .1), (4.0, 4.68, .45, H - .1)], doors=[(2.42, 3.88, 2.25, 2, Leaf("g", (), stile=.09, kick=.16, handle="long"), None)], fills=[(.04, 2.34, .02, .37, "stucco_tan", .01), (3.96, w - .04, .02, .37, "stucco_tan", .01)], mat=BLK, depth=.22), U(47.45), WC - .02, use="lobby")
     # ------------------------------------------------------------------------------------------ 1565, 1563, 1561
-    we = b.walls([(52.10, YE), (74.93, YE), (79.10, 17.3), (70.75, 19.4), (71.2, 21.0), side(52.10 - K * YE, 21.4)], [-7.36, -7.36, -7.6, -7.6, -7.6, -7.3], mat=RED, name="1561-1565"); g = we[0]; g.zone(-8.02, -7.2, BLK); U = lambda x: x - 52.10
+    we = b.walls([(52.10, YE), (74.93, YE), (79.10, 17.3), (70.75, 19.4), (71.2, 21.0), side(52.10 - K * YE, 21.4)], [-7.36, -7.36, -7.87, -7.935, -7.91, -7.3], mat=RED, name="1561-1565"); g = we[0]; g.zone(-8.02, -7.2, BLK); U = lambda x: x - 52.10
     we.band(-7.98, Profile().to(.02, 0).to(.02, .04).to(.045, .06).to(.045, .09).to(.018, .10).to(.018, .36).to(.20, .38).to(.20, .50).to(.235, .54).to(.25, .60).to(.25, .63).to(0, .66), BLK, sides=[g], across=True); we.band(-7.45, P.coping(.05, .1), BLK, sides=[we[1]])
     with we[1].on() as p: u = we[1].L; p.poly([(u, 0, -7.7), (u, .3, -7.7), (u, .3, -7.36), (u, 0, -7.36)], RED, lod=MID)
     with g.on() as p:
         for u in np.arange(.55, g.L - .1, .66): p.slab([(-.018, -7.60), (-.17, -7.60), (-.17, -7.68), (-.10, -7.72), (-.09, -7.80), (-.018, -7.84)], u - .045, u + .045, BLK, lod=FINE)
     west_shops(g, U)
     # ------------------------------------------------------------------------------------------ rear: addition and low part
-    wf = b.walls([side(17.6, 21.4), (48.75, 21.4), (48.75, 25.59), (26.39, 31.2)], -4.65, mat="brick_white", name="rear", shadow=True); b.walls([(48.75, 21.4), (54.1, 21.4), (54.1, 24.25), (48.75, 25.59)], -8.35, mat="brick_white", name="rear low"); b.poly([(48.75, 21.4, -8.5), (54.1, 21.4, -8.5), (54.1, 24.25, -8.5), (48.75, 25.59, -8.5)], "roof_membrane"); roofs(b); rear(wa, we, wf)
+    F = [side(17.6, 21.4), (48.75, 21.4), (48.75, 25.59), (26.39, 31.2)]; wf = b.walls(F, [-4.99, -4.66, -4.66, -4.66], mat="brick_white", name="rear", shadow=True, thrift=True)
+    G = [(48.75, 21.4), (54.1, 21.4), (54.1, 24.25), (48.75, 25.59)]; wl = b.walls(G, -8.20, mat="brick_white", name="rear low", thrift=True); roofs(b, F, G); rear(b, wa, wc, wd, we, wf, wl); yard(b)
     forecourt(b)
     for t in ("Emory Village row: the fronts show the state of 2012 to 2024 mixed (no. 1583 and the dark row from 2012, the numbered shops from newer close-ups); sign boards are blank on purpose.",
-              "Emory Village row: rear walls with their doors, the east wall and the tan front's opening behind the lit branches are guesses; the first and third bay of the dark row are only known in outline.",
+              "Emory Village row: windows, louvres, meters and doors of the rear walls, the east wall and the tan front's opening behind the lit branches are guesses (measured there: heights of the roof edges, five service masts, a low flat roof in the yard that is drawn as a cold room); the first and third bay of the dark row are only known in outline.",
               "Emory Village row: the raised walks fall evenly between the heights measured along the doors and along the walls; the granite wall beside the steps at no. 1573 is a guess.",
               "Emory Village row: the splayed corner is 3.56 m wide after map and lidar, the photograph suggests up to 3.9 m; strings of lights along the parapets are left out."): b.note(t)
     return b
@@ -158,40 +159,98 @@ def west_shops(g, U):
     D = west_front(5.33, -13.52, mat=BLK, door_mat=WHT, number="1561", panes=4, base=.42, trans=.60, dw=1.78); g.put(D, U(70.485), -13.52, use="lobby")
     with g.on() as p:
         p.letters("1565", .10, "sign_dark", x=U(56.41), z=-10.70, y=.085, font="DejaVu Sans")
-        for x, w in ((56.41, 5.64), (63.445, 5.89), (70.485, 5.33)): p.box(U(x) - w / 2, U(x) + w / 2, -.03, 0, -9.35, -8.04, BLK, skip="B", lod=ALL); p.box(U(x) - w / 2, U(x) + w / 2, -.075, -.03, -8.62 + .5, -8.04, BLK, skip="B", lod=FINE)
+        for x, w in ((56.41, 5.64), (63.445, 5.89), (70.485, 5.33)): p.box(U(x) - w / 2, U(x) + w / 2, -.03, 0, -9.35, -8.04, BLK, skip="B", lod=MID); p.box(U(x) - w / 2, U(x) + w / 2, -.03, 0, -9.35, -8.04, BLK, skip="BTDLR", bevel=0, lod=FAR); p.box(U(x) - w / 2, U(x) + w / 2, -.075, -.03, -8.62 + .5, -8.04, BLK, skip="B", lod=FINE)
         board(p, U(62.0), U(65.1), -9.12, -8.42, WHT, .065, edge=BLK)
     for a, c in ((52.10, 53.59), (59.23, 60.50), (66.39, 67.82), (73.15, 74.93)): g.pier(U(a), min(U(c), g.L), -14.9, -8.05, .08, mat=RED, top=False, collide=False)
 
 
-def roofs(b):
-    """Pent roof of tiles over 1581 and 1579, white membranes falling to the rear, party walls, units."""
+def roofs(b, F, G):
+    """Pent roof of tiles over 1581 and 1579, white membranes falling to the rear, party walls (heights: lidar of 2018, within 5 cm). The machines come from tools/buildings/roofs/village-row.json."""
     b.roof([(6.24, YA - .22), (18.60, YA - .22), (18.60, YA + .64), (6.24, YA + .64)], z=-5.87, pitch=66.7, gables=[1, 3], mat=TILE, name="pent")
     for x0, x1, m, br in ((6.22, 11.80, SLT, 11.52), (11.80, 18.62, WHT, 12.02), (0, 0, WHT, 17.98)):             # eave boards, soffits, brackets
-        if x1: b.box(x0, x1, YA - .20, YA - .15, -6.07, -5.86, m, lod=ALL, collide=False); b.box(x0, x1, YA - .23, YA - .20, -5.95, -5.87, m, skip="B", lod=FINE); b.box(x0, x1, YA - .15, YA + .02, -6.03, -5.98, m, skip="FB", lod=MID)
+        if x1: b.box(x0, x1, YA - .20, YA - .15, -6.07, -5.86, m, lod=MID, collide=False); b.box(x0, x1, YA - .20, YA - .15, -6.07, -5.86, m, skip="BTDLR", bevel=0, lod=FAR); b.box(x0, x1, YA - .23, YA - .20, -5.95, -5.87, m, skip="B", lod=FINE); b.box(x0, x1, YA - .15, YA + .02, -6.03, -5.98, m, skip="FB", lod=MID)
         with b.at(br, YA, -6.03) as p: p.box(-.085, .085, -.19, 0, -.12, 0, m, skip="BT", lod=MID); p.slab([(-.0, -.12), (-.155, -.12), (-.12, -.22), (-.07, -.30), (-.045, -.42), (-.045, -.84), (-.075, -.90), (-.0, -.92)], -.06, .06, m, lod=MID)
     for x in (7.0, 8.5, 10.0, 11.2, 12.75, 14.1, 15.5, 16.9):                                                    # small black spot lamps under the eave
-        with b.at(x, YA - .07, -6.05, tilt=(28, 0)) as p: p.pipe([(0, 0, .04), (0, 0, -.09)], .012, BLK, n=(5, 0, 0), lod=FINE); p.revolve(Profile(.045, -.25).to(.055, -.20).to(.045, -.10).to(.0, -.085), BLK, n=(7, 0, 0), lod=FINE)
-    pl = lambda R, z: b.poly([(x, y, z(y)) for x, y in R], "roof_membrane")
-    pl([(.4, .6), (18.4, .42), side(18.3, 21.3), side(-2.9, 21.3), (-2.0, 3.0)], lambda y: -4.95 - .05 * y)
-    pl([(18.6, YC + .1), (42.42, YC + .1), side(42.42, 21.4), side(18.6, 21.4)], lambda y: -6.06 - .02 * y); pl([(42.42, YC + .1), (52.1, YC + .1), side(52.0, 21.4), side(42.42, 21.4)], lambda y: -6.06 - .02 * y); pl([(52.3, YE), (74.8, YE), (78.9, 17.2), (70.6, 19.3), (71.0, 20.9), side(52.1, 21.3)], lambda y: -7.42 - .022 * y)
-    b.poly([(*q, -4.85) for q in (side(17.7, 21.4), (48.74, 21.4), (48.74, 25.58), (26.4, 31.18))], "roof_membrane")
-    for x0, z, y in ((6.05, -4.82, .5), (18.30, -4.62, .5), (52.02, -6.0, YD + .29)): b.extrude([side(x0, y), side(x0 + .3, y), side(x0 + .3, 21.39), side(x0, 21.39)], z - 1.6, z, BR if x0 < 20 else RED, lod=MID)
+        with b.at(x, YA - .07, -6.05, tilt=(28, 0)) as p: p.pipe([(0, 0, .04), (0, 0, -.09)], .012, BLK, n=(3, 0, 0), lod=FINE); p.revolve(Profile(.045, -.25).to(.055, -.20).to(.045, -.10).to(.0, -.085), BLK, n=(6, 0, 0), lod=FINE)
+    pl = lambda R, z, tint=84: b.poly([(x, y, z(y)) for x, y in R], TPO, tint=tint)
+    za, zc, ze, zf = (lambda y: -4.88 - .0555 * y), (lambda y: -6.072 - .019 * y), (lambda y: -7.50 - .0197 * y), (lambda x, y: -5.02 + .0235 * (y - 21.4))      # 1583 to 1579, dark row and tan front, western shops, rear addition
+    pl([(.4, .6), (18.4, .42), side(18.3, 21.42), side(-2.9, 21.42), (-2.0, 3.0)], za)
+    for x0, x1, tint in ((18.6, 42.42, 78), (42.42, 52.1, 90)): pl([side(x0, 1.4), side(x1, 1.4), side(x1, 21.38), side(x0, 21.38)], zc, tint)
+    y = YC - .01; b.poly([(*side(18.6, y), -5.962), (*side(42.42, y), -5.962), (*side(42.42, 1.4), zc(1.4)), (*side(18.6, 1.4), zc(1.4))], TPO, tint=78); pl([side(42.42, .3), side(52.1, .3), side(52.1, 1.4), side(42.42, 1.4)], zc, 90)      # the membrane rises to the edge over the cornice
+    q = lambda y: (74.95 + .245 * (y - YE), y); r = lambda y: side(74.15, y)      # west edge: a wedge 0.7 m wide up to the coping
+    pl([(52.3, 1.5), r(1.5), r(17.9), (70.6, 19.38), (71.19, 21.02), side(52.05, 21.42)], ze); b.poly([(52.2, YE - .01, -7.322), (74.9, YE - .01, -7.322), (*r(1.5), ze(1.5)), (52.3, 1.5, ze(1.5))], TPO, tint=84); b.poly([(*r(1.5), ze(1.5)), (74.94, YE - .01, -7.352), (*q(17.28), -7.354), (*r(17.9), ze(17.9))], TPO, tint=96)
+    b.poly([(x, y, zf(x, y)) for x, y in F], TPO, tint=88); rim(b, F, -4.66, zf, sides=(1, 2, 3), tint=92, lod=ALL); b.poly([(x, y, -8.57) for x, y in G], TPO, tint=80); rim(b, G, -8.20, -8.57, sides=(1, 2), tint=88, lod=ALL)
+    # party wall between 1579 and the dark row: it steps down toward the rear; its top is wrapped in the white membrane
+    for y0, y1, z in ((.45, 6.9, -4.67), (6.9, 13.9, -5.0), (13.9, 16.4, -5.52), (16.4, 21.38, -5.80)): b.extrude([side(18.30, y0), side(18.60, y0), side(18.60, y1), side(18.30, y1)], -6.75, z, BR, top=False, lod=MID); b.extrude([side(18.26, y0), side(18.64, y0), side(18.64, y1 + .03), side(18.26, y1 + .03)], z - .10, z + .02, TPO, tint=96, bevel=0, lod=MID)
+    b.quad((*side(18.26, .42), za(.42)), (*side(18.64, .42), zc(.42)), (*side(18.64, 21.4), zc(21.4)), (*side(18.26, 21.4), za(21.4)), TPO, tint=90, lod=FAR)
+    # joint between 1583 and 1581: a low hump under the membrane, 0.16 m high and 0.9 m wide
+    u = [(side(5.62 + d, .62), side(5.62 + d, 21.36)) for d in (-.45, 0, .45)]; up = lambda q, h: (*q, za(q[1]) + h); b.quad(up(u[0][0], .004), up(u[1][0], .16), up(u[1][1], .16), up(u[0][1], .004), TPO, tint=70, lod=MID); b.quad(up(u[1][0], .16), up(u[2][0], .004), up(u[2][1], .004), up(u[1][1], .16), TPO, tint=60, lod=MID); b.tris([up(u[2][1], 0), up(u[0][1], 0), up(u[1][1], .16)], [[0, 1, 2]], TPO, lod=MID)
+    # the parapet of the tan front turns the corner on its west side (lidar: 1.6 m)
+    b.extrude([(51.80, YD + .30), (52.10, YD + .30), side(52.10, 1.95), side(51.80, 1.95)], -6.2, -5.42, "stucco_tan", top=False, skip=(0,), lod=MID); b.extrude([(51.76, YD + .345), (52.14, YD + .345), side(52.14, 1.99), side(51.76, 1.99)], -5.42, -5.14, "terracotta_red", bevel=0, lod=MID)
     b.poly([(18.47, YC + .5, -6.25), (18.47, YC, -6.25), (18.47, YC, -6.0), (18.47, YC + .5, -6.0)], RED, lod=FINE)      # party wall beside the cornice of the dark row
-    y = YA + .21; b.quad((6.24, y, -5.0), (18.60, y, -5.0), (18.60, y, -4.835), (6.24, y, -4.835), TILE, tint=60, lod=FINE); b.quad((18.60, y, -5.0), (6.24, y, -5.0), (6.24, y, -4.835), (18.60, y, -4.835), TILE, tint=60, lod=FINE); b.quad((6.24, YA - .19, -5.88), (18.60, YA - .19, -5.88), (18.60, YA - .285, -5.88), (6.24, YA - .285, -5.88), TILE, tint=60, lod=FINE)      # mortar under the ridge tiles, underside of the tiles at the eave
-    for x, y, w, d, h in ((3.5, 15.5, 1.6, 1.1, .8), (16.5, 14.5, 1.2, 1.0, .8), (19.5, 15.5, 1.2, 1.0, .9), (24.5, 6.5, 1.7, 1.2, .9), (30.8, 6.5, 1.7, 1.2, .9), (32.5, 10.3, 1.3, 1.3, .8), (42.5, 10.3, 1.7, 1.2, .9), (26.5, 15, 1.4, 1.1, .8), (44, 15, 1.4, 1.1, .8), (49.3, 14.5, 1.4, 1.1, .8)):
-        with b.at(x, y, (-4.95 - .05 * y if x < 18.4 else -6.06 - .02 * y)) as p: p.equipment(w, d, h)
+    b.quad((6.24, YA - .285, -5.876), (18.60, YA - .285, -5.876), (18.60, YA - .19, -5.876), (6.24, YA - .19, -5.876), TILE, tint=60, lod=FINE); y = YA + .21; b.quad((6.24, y, -5.0), (18.60, y, -5.0), (18.60, y, -4.835), (6.24, y, -4.835), TILE, tint=60, lod=FINE); b.quad((18.60, y, -5.0), (6.24, y, -5.0), (6.24, y, -4.835), (18.60, y, -4.835), TILE, tint=60, lod=FINE); b.quad((6.24, YA - .19, -5.88), (18.60, YA - .19, -5.88), (18.60, YA - .285, -5.88), (6.24, YA - .285, -5.88), TILE, tint=60, lod=FINE)      # mortar under the ridge tiles, underside of the tiles at the eave
 
 
-def rear(wa, we, wf):
-    """Service side (guessed): one steel door with a lamp per shop, small high windows."""
-    D = Door(1.02, 2.15, leaves=1, leaf=Leaf("p", (), handle="lever"), mat="paint_grey", kind="service", depth=.12, reader=False); W = Window(1.1, .7, Fixed(2, 1), mat="paint_grey", depth=.1, use="lobby")
-    g = wa[2]
-    for u, z in ((g.L - 3.0, -10.55), (g.L - 9.5, -10.72), (g.L - 15.5, -10.80)): g.put(D, u, z)
-    for u in (g.L - 5.6, g.L - 12.2): g.put(W, u, -8.4)
-    g = wf.near(40, 28)
-    for u in (g.L * .2, g.L * .52, g.L * .82): x, y = g.point(u); g.put(D, u, round(float(wf.b.ground(x, y + .5)) if hasattr(wf, "b") else -11.8, 2) + .03)
-    g = we.near(76, 18)
-    if g.L > 5: g.put(D, g.L / 2, -13.95)
+def rear(b, wa, wc, wd, we, wf, wl):
+    """Service side, seen by nobody in the photographs and therefore guessed as such sides are: one steel door with a lamp per shop, small high windows, louvres, meters.
+    From the pictures: the three service masts over the edge of 1579 to 1583 and the two beside 1565 (their shadows on the roofs in 2025), roofs that fall to gutters at the rear (lidar)."""
+    kw = dict(mat="paint_grey", depth=.1, use="lobby"); D = Door(1.02, 2.15, leaves=1, leaf=Leaf("p", (), handle=None), mat="paint_grey", kind="service", depth=.12, reader=False); W = Window(1.1, .7, Fixed(2, 1), **kw); S = Window(.62, .55, Fixed(1, 1), lod2=False, **kw); T = Window(1.0, 1.25, Fixed(1, 2), **kw)
+    V = lambda w, h: Window(w, h, Louver(pitch=.10, mat="louver"), frame=.05, mat="paint_grey", depth=.08, lod2=False)
+    def lit(g, u, z):
+        with g.on(u, z + 2.42) as p: p.wall_light("pack")
+    # 1579 to 1583
+    g = wa[2]; X = lambda x: g.a[0] - x; gutter(wa, -6.03, [g])
+    for x, z in ((5.24, -10.55), (11.74, -10.72), (17.74, -10.80)): g.put(D, X(x), z); lit(g, X(x), z)
+    for x in (7.84, 14.44, 19.35): g.put(W, X(x), -8.4)
+    for x in (3.15, 9.95): g.put(S, X(x), -8.25)
+    g.put(V(.9, .75), X(13.05), -7.75)
+    with g.on() as p:
+        for x in (2.62, 9.05, 15.75, 22.95): leader(p, X(x), -10.95, -6.03)
+        for x in (4.35, 6.55, 20.75): mast(p, X(x), -9.6, -4.45)
+        gas_meter(p, X(16.45), -10.75, -5.95); p.box(X(12.55) - .06, X(12.55) + .06, -.10, 0, -10.4, -6.05, "paint_white", skip="BTD", bevel=0, lod=MID)
+        for x, z in ((10.75, -7.35), (18.95, -7.2)):
+            with p.at(X(x), 0, z) as q: q.vent(.35, .25)
+    # rear addition: two storeys, the upper one with windows
+    g = wf[2]; N = []
+    for u in (g.L * .2, g.L * .52, g.L * .82): x, y = g.point(u); z = round(float(b.ground(x, y + .5)), 2) + .03; g.put(D, u, z); lit(g, u, z)
+    for u in (2.0, 7.4, 9.6, 15.4, 17.6, 21.6): g.put(T, u, -7.55)
+    g.put(V(1.2, .8), 8.5, -9.6); g.put(V(.9, .7), 21.0, -9.4)
+    with g.on() as p:
+        gas_meter(p, 14.0, -11.85, -4.72); mast(p, 6.0, -10.7, -3.45); mast(p, 6.5, -10.7, -3.45); p.box(5.7, 6.8, -.14, 0, -9.95, -9.70, "paint_grey", skip="B", bevel=0, lod=FINE)
+        for u in (.35, 11.2, 22.7): p.box(u - .04, u + .04, -.10, -.02, -12.6 if u < 5 else -12.1, -5.0, "aluminium", skip="BTD", bevel=0, lod=MID); p.box(u - .16, u + .16, -.17, 0, -5.25, -4.98, "aluminium", skip="B", bevel=0, lod=MID)
+        for u in (3.6, 13.1, 19.9):
+            with p.at(u, 0, -5.6) as q: q.vent(.35, .25)
+    g = wf[3]; g.put(T, g.L - 1.9, -7.55); g.put(V(.8, .6), 1.6, -7.2); g.put(T, 4.2, -7.55); g = wf[1]; g.put(V(1.0, .8), 2.1, -6.6); gutter(wf, -5.0, [wf[0]], gaps=[(wf[0], 0, 1.4)])
+    # low part and the end of the tan building
+    g = wl[2]; x, y = g.point(1.9); z = float(b.ground(x, y + .4)) + .05
+    with g.on() as p: shut_door(p, 1.9, z, 1.7, 2.15, leaves=2); p.box(3.35, 4.45, -.12, 0, z + .9, z + 1.7, "paint_grey", skip="B", bevel=0, lod=MID); p.conduit([(3.6, z + 1.7), (3.6, -8.5)], .025, box=False)
+    g.put(V(.8, .6), 4.75, -9.7); g = wd[2]; gutter(wd, -6.44, [g])
+    g.put(W, 1.75, -9.1); g.put(V(.9, .7), 6.2, -7.75)
+    with g.on() as p: leader(p, .35, -12.85, -6.48); leader(p, 6.95, -8.5, -6.48); mast(p, 2.75, -11.2, -5.0)
+    # western shops
+    g = we[4]; X = lambda x: g.a[0] - x; gutter(we, -7.88, [we[2], g])
+    with g.on() as p:
+        for x in (61.6, 67.9): z = float(b.ground(x, 22.0)) + .12; shut_door(p, X(x), z, step=.1)
+        for x in (57.75, 64.6, 70.9): leader(p, X(x), float(b.ground(x, 22.0)) - .1, -7.87)
+        for x in (58.7, 63.3): mast(p, X(x), -11.3, -6.3)
+        gas_meter(p, X(65.4), -13.15, -7.8)
+        with p.at(X(69.6), 0, -9.0) as q: q.vent(.35, .25)
+    for x in (59.9, 66.2): g.put(W, X(x), -10.2)
+    g.put(S, X(69.3), -10.3); g.put(V(.9, .7), X(63.95), -9.3)
+    g = we[2]; g.put(D, g.L / 2, -13.95); lit(g, g.L / 2, -13.95); g.put(W, 1.9, -11.2); g.put(W, g.L - 1.7, -11.2)
+    with g.on() as p: leader(p, .35, -14.6, -7.87); leader(p, g.L - .35, -13.8, -7.87)
+    g = we[1]; g.put(S, g.L - 2.2, -10.9); g.put(S, g.L - 5.4, -10.9)
+    with g.on() as p:
+        p.expansion_joint(-14.4, -7.5); p.conduit([(g.L - 3.4, -13.2), (g.L - 3.4, -9.2)], .025)
+        with p.at(g.L - 3.4, 0, -9.0) as q: q.wall_light("flood")
+
+
+def yard(b):
+    """Low flat roof 2.05 m above the yard behind no. 1579, white from the air and level within 2 cm in the lidar: drawn as a walk-in cold room of insulated panels (that it is one is a guess)."""
+    with b.at(20.25, 23.75, -10.84, rot=-19.6) as p:
+        w, d, h = 3.42, 5.6, 2.05; M = "metal_panel_light"; p.box(0, w, 0, d, -.4, .06, "step_concrete", skip="DT", bevel=0, lod=MID); p.box(.03, w, .03, d - .03, .06, h, M, skip="TDR", bevel=0, lod=ALL, collide=True); p.box(-.02, w, -.02, d + .02, h - .07, h + .02, "aluminium", skip="DR", top=TPO, tint=90, bevel=0, lod=MID); p.box(.0, w, .0, d, h - .02, h + .01, TPO, skip="DFBLR", tint=90, bevel=0, lod=FAR)
+        for k in range(1, 5): p.box(.018, .03, k * 1.12 - .008, k * 1.12 + .008, .06, h - .07, "metal_panel_dark", skip="RTDFB", bevel=0, lod=FINE)
+        p.box(1.0, 2.05, -.05, .03, .10, 1.98, M, tint=108, skip="BD", bevel=0, lod=MID); p.box(1.86, 1.96, -.11, -.05, .98, 1.12, "aluminium", skip="B", bevel=0, lod=FINE)
 
 
 # ---------------------------------------------------------------------------------------------- raised walks

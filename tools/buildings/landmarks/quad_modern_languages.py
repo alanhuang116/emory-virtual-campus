@@ -7,18 +7,21 @@ import os, sys
 from contextlib import contextmanager
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np
+from scipy.spatial import cKDTree
 from shapely.geometry import Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from kit import *
-from kit.mesh import earcut2, prism_mesh
+from kit.mesh import Geo, earcut2, mat_id, prism_mesh
+from kit.roofjson import _pieces
 from quad_energy_plant import arched, flight        # the railing panels and stairs of the plaza next to it, which this portico shares
 
-ST, TS, SL, WP, WN, BK, GT, DK, RT = "stucco_ivory", "cast_stone_rose", "stucco_white", "paint_white", "plaster_ceiling", "paint_black", "paint_umber", "sign_dark", "roof_tile_red"      # plaster, tan stone, sills, woodwork, windows (brighter than the plaster on all photographs), railings, gutters, letters, tiles
+ST, TS, SL, WP, WN, BK, GT, DK, RT = "stucco_ivory", "cast_stone_rose", "stucco_white", "paint_white", "plaster_ceiling", "paint_black", "paint_umber", "sign_dark", "roof_tile"      # plaster, tan stone, sills, woodwork, windows (brighter than the plaster on all photographs), railings, gutters, letters, tiles
 EC, MB = "stucco_greige", "marble_pale_rose"                                                             # woodwork of the eaves, warmer than the plaster on all photographs; pink marble
 X0, X1, Y0, Y1, A = -23.04, 19.76, -9.78, 6.49, -1.623                                          # walls, axis
 RING = [(-23.91, -10.65), (20.66, -10.65), (20.66, 7.36), (-23.91, 7.36)]; ZE, SOF, PITCH = 4.29, 4.08, 26.1; SLOPE = float(np.tan(np.radians(PITCH)))         # edge of the tiles, soffit
 FL = (-7.38, -3.65, .40)                                                                         # floors
+AGED = {144: (RT, 225), 54: (RT, 10), 324: (RT, 0), 234: (RT, 180)}                              # tone of the tiles by the direction of the slope: every slope beside the same slope of Tarbutton Hall in the aerial of 2025; the photograph of June 2024 agrees
 FRONT = sorted(A + s * (2.932 + 2.76 * k) for s in (-1, 1) for k in range(7)); REAR = [2.87 - 3.07 * k for k in range(7)] + [-20.5]; EAST = [10.6, 13.7, 16.75]; ENDS = [-7.86, -4.77, -1.68, 1.41, 4.50]      # axes of the windows
 
 
@@ -32,8 +35,32 @@ class Languages(Building):
         try: yield self
         finally: self.geo[1], self.geo[2] = keep
 
+    def finish(self): super().finish(); weathered(self, [RT], AGED)
+
 
 # ================================================================ helpers
+def weathered(b, tiles, tone):
+    """Clay tiles age by the side of the sky to which they look: algae darken those away from the sun. tone: {campus direction in degrees: (material, tint)}. At every level each slope, those of dormers too,
+    takes the tone of the nearest direction; caps, edges and rolls go with the slope next to them. To be called after the roofs have become triangles (Building.finish)."""
+    M = [mat_id(t) for t in tiles]; way = np.array(list(tone), float); look = [(mat_id(m), t) for m, t in tone.values()]
+    for L, l in ((b.geo, 0), (b.geo, 1), (b.geo, 2), (b.exact, 1), (b.exact, 2)):
+        S, K, F = [], [], []
+        for P, N, T, E, I in _pieces(L[l]):
+            t = P[I]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); a = np.maximum(np.linalg.norm(n, axis=1), 1e-12); n = n / a[:, None]; c = np.isin(E[I[:, 0], 0], M); w = n[:, :2] @ b.R; az = np.degrees(np.arctan2(w[:, 0], w[:, 1])); d = np.abs((az[:, None] - way + 180) % 360 - 180); k = d.argmin(1)
+            slope = c & (n[:, 2] < .995) & (n[:, 2] > .6); F.append((P, N, T, E, I, c, np.where(slope & ((a > .3) | (d.min(1) < 6)), k, -1))); slope &= a > .3
+            for q, j, s in zip(t[slope], k[slope], a[slope]): m = int(min(12, np.ceil(np.sqrt(s)))) + 1; u, v = np.meshgrid(np.linspace(0, 1, m + 1), np.linspace(0, 1, m + 1)); o = u + v < 1.001; u, v = u[o], v[o]; S.append(q[0] + np.outer(u, q[1] - q[0]) + np.outer(v, q[2] - q[0])); K.append(np.full(len(u), j))
+        if not S: continue
+        near = cKDTree(np.vstack(S)); K = np.concatenate(K); g = Geo()
+        for P, N, T, E, I, c, k in F:
+            small = c & (k < 0)
+            if small.any(): k[small] = K[near.query(P[I[small]].mean(1))[1]]
+            for v in np.unique(k):
+                j, i = np.unique(I[k == v], return_inverse=True); e = E[j]
+                if v >= 0: e[:, 0], e[:, 1] = look[v]
+                g.add(P[j], N[j], T[j], e, i.reshape(-1, 3))
+        L[l] = g
+
+
 def ring_of(g): return np.array(orient(g, 1.0).exterior.coords)[:-1]
 
 
@@ -155,9 +182,9 @@ def eave(b, w):
 
 
 # ================================================================ roof
-def dormer(b, o, rot, *, wall, hw, front, hr, ze, pitch, op, z, us=(0,), name="", tablets=None, room=0):
+def dormer(b, o, rot, *, wall, hw, front, hr, ze, pitch, op, z, us=(0,), name="", tablets=None, room=0, corner=0):
     """Dormer with a hipped roof of its own. o: point of the main eave below its middle, rot: direction of that eave. wall, front: how far its face and the edge of its tiles stand up the slope from the eave;
-    hw, hr: half widths of both; ze, pitch: its eave and slope; op at us, z: windows."""
+    hw, hr: half widths of both; ze, pitch: its eave and slope; op at us, z: windows. corner: the side (-1, 1) where a hip of the main roof passes close by."""
     c, s = np.cos(np.radians(rot)), np.sin(np.radians(rot)); W = lambda x, y: (o[0] + c * x - s * y, o[1] + s * x + c * y); back = lambda h: (h - ZE) / SLOPE; t = np.tan(np.radians(pitch)); top = ze + hr * t; so = ze - .33; zw = ze - .405
     b.roof([W(-hr, front), W(hr, front), W(hr, back(ze)), W(0, back(top)), W(-hr, back(ze))], z=ze, pitch=pitch, mat=RT, gables=[2, 3], name=name, tiles=dict(skip=(2, 3)), shadow=False)
     q = b.walls([W(-hw, wall), W(hw, wall)], ze - .02, ZE + wall * SLOPE - .06, ST, closed=False, name=name, shadow=False, collide=False)
@@ -167,8 +194,11 @@ def dormer(b, o, rot, *, wall, hw, front, hr, ze, pitch, op, z, us=(0,), name=""
         for k in (-1, 1):
             T = [(k * hw, y0, z0), (k * hw, y0, zw), (k * hw, back(zw), zw)]; p.poly(T if k < 0 else T[::-1], ST); T = [(k * hw, y0, z0), (k * hw, y0, ze - .02), (k * hw, back(ze - .02), ze - .02)]
             e = k * (hw + .005); Q = [(e, y0 - .02, z0 - .05), (e, back(so), so - .05), (e, back(so) - .11, so + .03), (e, y0 - .02, z0 + .09)]; p.quad(*(Q if k > 0 else Q[::-1]), JT, lod=FINE, tint=150)      # flashing up the side, dull grey
-            a, d, ax = np.array([k * hr, back(ze), ze]), np.array([0, back(top), top]), np.array([0, 0, .045]); m1, m2 = np.array([-k * .15, 0, .15 * t]), np.array([k * .15, 0, 0])      # valley: one strip on each slope
-            for m in (m1, m2): Q = [a + ax, d + ax, d + ax + m, a + ax + m]; n = np.cross(Q[1] - Q[0], Q[2] - Q[0]); p.quad(*(Q if n[2] > 0 else Q[::-1]), JT, lod=FINE, tint=112)
+            a, d = np.array([k * hr, back(ze), ze]), np.array([0, back(top), top]); m1, m2 = np.array([-k * .15, 0, .15 * t]), np.array([k * .15, 0, 0])      # valley: one strip on each slope, sheet metal long since dull (the photograph from the front: a little brighter than the tile)
+            for m, h, l in ((m1, .045, FINE), (m2, .045, FINE), (m2 * 1.4, .09, (1,))): ax = np.array([0, 0, h]); Q = [a + ax, d + ax, d + ax + m, a + ax + m]; n = np.cross(Q[1] - Q[0], Q[2] - Q[0]); p.quad(*(Q if n[2] > 0 else Q[::-1]), "roof_epdm", lod=l, tint=190)
+            on = lambda x, y, h: (x, y, ZE + y * SLOPE + h); x = np.linspace(*sorted((k * (hr - .16), k * (hr + (.05 if k == corner else .32)))), 5); v0, v1 = back(ze) - .32, back(ze)      # its lower end: a white apron on the rolls of the tiles, a white dot in the aerial at every valley
+            for i in range(4): h0, h1 = (.05, .085) if i % 2 == 0 else (.085, .05); p.quad(on(x[i], v0, h0), on(x[i + 1], v0, h1), on(x[i + 1], v1, h1), on(x[i], v1, h0), WP, lod=FINE)
+            p.quad(on(x[0], v0, .10), on(x[4], v0, .10), on(x[4], v1, .10), on(x[0], v1, .10), WP, lod=(1,))
         p.box(-hw, hw, y0 - .012, y0, z0 - .03, z0 + .07, JT, skip="BD", lod=FINE, tint=140)
         path = [(-hf, back(so) + .2), (-hf, f), (hf, f), (hf, back(so) + .2)]
         p.sweep(path, Profile(-.27, -.075).to(-.085, -.075).to(-.085, -.02).to(-.05, 0).to(0, 0), EC, z=so, caps=False, lod=FINE, tint=205); p.sweep(path, Profile(0, 0).to(0, .125).to(-.012, .135).to(-.012, .17).to(-.05, .17), WP, z=so, caps=False, lod=FINE); p.sweep(path, Profile(-.05, .17).to(-.05, .285), GT, z=so, caps=False, lod=FINE); p.sweep(path, Profile(-.05, .285).to(.09, .285), GT, z=so, caps=False, lod=FINE)      # board and underside of the tiles
@@ -189,7 +219,7 @@ def roof(b, w):
     r = b.roof(RING, z=ZE, pitch=PITCH, mat=RT, name="main roof"); r.gutter(P.gutter(h=.155, out=.13), GT, drop=.012)
     for i, x in enumerate((-10.91, -4.74, 1.51, 7.80)): dormer(b, (x, -10.65), 0, wall=.91, hw=1.85, front=.66, hr=2.10, ze=6.69, pitch=25, op=PAIR, z=4.86, name=f"front dormer {i}", tablets=(5.19, 5.81), room=31 * i + 3)
     for i, x in enumerate((-7.5, 4.23)): dormer(b, (x, 7.36), 180, wall=3.06, hw=1.425, front=2.81, hr=1.72, ze=7.95, pitch=21, op=ONE, z=6.18, name=f"plaza dormer {i}", room=31 * i + 140)
-    for i, y in enumerate((-4.25, .90)): dormer(b, (-23.91, y), -90, wall=1.27, hw=1.43, front=.98, hr=1.69, ze=6.62, pitch=24, op=ONE, z=5.02, name=f"end dormer {i}", room=31 * i + 205)
+    for i, y in enumerate((-4.25, .90)): dormer(b, (-23.91, y), -90, wall=1.27, hw=1.43, front=.98, hr=1.69, ze=6.62, pitch=24, op=ONE, z=5.02, name=f"end dormer {i}", room=31 * i + 205, corner=1 - 2 * i)
     for x in (-14.9, 11.7):
         with b.at(x, -1.71, 8.71) as p: p.revolve(Profile(.16, -.12).to(.16, .04).to(.10, .09).to(.11, .15).to(.055, .22).to(0, .24), RT, n=(8, 0, 0), tint=95)
     with b.at(-13.0, -4.4, float(r.height(-13.0, -4.4))) as p: p.revolve(Profile(.06, -.1).to(.06, .10).to(.11, .11).to(.11, .15).to(.06, .20).to(0, .21), WP, n=(8, 0, 0), lod=FINE); p.box(-.2, .2, -.24, .14, -.13, .035, WP, skip="D", lod=FINE, tint=112)
@@ -298,7 +328,7 @@ def entrance(b, w):
             q = [(x + k * .012, 0, -3.65), (x + k * .012, .35, -3.65), (x + k * .012, .35, -.865), (x + k * .012, 0, -.865)]; p.quad(*(q if k > 0 else q[::-1]), TS, lod=FINE)
         p.box(c - .05, c - .004, .14, .20, -2.63, -2.51, BK, skip="R", lod=FINE)                      # card reader
         p.box(a, c, -.03, .055, -.29, .07, TS, skip="BLRT", lod=MID)                                  # plain panel over the marble
-        p.surround([(c, -3.32), (c, .065), (a, .065), (a, -3.32)], ARCHI, TS, lod=FINE); p.surround([(c, -3.68), (c, .065), (a, .065), (a, -3.68)], Profile(.325, 0).to(.325, .125).to(0, .10).to(0, .03), TS, lod=(1,), tol=(0, 0, 0), min_out=(0, 0, 0))
+        p.surround([(c - .004, -3.32), (c - .004, .061), (a + .004, .061), (a + .004, -3.32)], ARCHI, TS, lod=FINE); p.surround([(c, -3.68), (c, .065), (a, .065), (a, -3.68)], Profile(.325, 0).to(.325, .125).to(0, .10).to(0, .03), TS, lod=(1,), tol=(0, 0, 0), min_out=(0, 0, 0))
         hole = box(a, -4, c, .07); body = box(-3.213, -3.70, -.033, .905).difference(hole); face(p, body, -.055, TS, FINE); face(p, body, -.06, TS, (1,)); face(p, body, -.14, TS, FAR)
         for x0, k in ((-3.213, 1), (-.033, -1)): q = [(x0, -.055, -3.70), (x0, 0, -3.70), (x0, 0, .905), (x0, -.055, .905)]; p.quad(*(q if k < 0 else q[::-1]), TS, lod=MID)
         for x0, x1, d in ((-3.228, -2.905, .092), (-.341, -.018, .092), (-2.918, -2.572, .150), (-.678, -.328, .150)): p.box(x0, x1, -d, 0, -3.70, -3.32, TS, skip="BD", lod=FINE)
@@ -342,12 +372,12 @@ def few(P, tol):
 def rim(b, P, floor, t=.24, back=1.6, cap=.16, m=RW):
     """Retaining wall along points (x, y, top) with the low side on the right hand: face down to `floor` (one height, or one per point), a concrete kerb on it. back: how deep its outer face goes into the ground."""
     P = np.asarray(P, float); O = np.c_[left_of(P[:, :2], t), P[:, 2]]; lo = np.broadcast_to(np.asarray(floor, float), len(P)) - .12; at = lambda q, z: (q[0], q[1], z); S = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]
-    b.sweep(P, Profile(0, -cap).to(0, 0).to(-t, 0).to(-t, -back), CK, lod=FINE, tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, 0, 0))
+    b.sweep(P, Profile(0, -cap).to(0, 0).to(-t, 0).to(-t, -back), CK, lod=FINE, tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, 0, 0), caps=False)
     for i in range(len(P) - 1):
-        a, c, e, g = P[i], P[i + 1], O[i + 1], O[i]
-        for top, l in ((cap, FINE), (0, (1,))): b.quad(at(a, lo[i]), at(c, lo[i + 1]), at(c, c[2] - top), at(a, a[2] - top), m, lod=l, uv=[(S[i], lo[i]), (S[i + 1], lo[i + 1]), (S[i + 1], c[2] - top), (S[i], a[2] - top)])
+        a, c, e, g = P[i], P[i + 1], O[i + 1], O[i]; lean = float(np.linalg.norm(c - a) / max(np.hypot(*(c - a)[:2]), 1e-6))
+        for top, l in ((cap * lean - .001, FINE), (0, (1,))): b.quad(at(a, lo[i]), at(c, lo[i + 1]), at(c, c[2] - top), at(a, a[2] - top), m, lod=l, uv=[(S[i], lo[i]), (S[i + 1], lo[i + 1]), (S[i + 1], c[2] - top), (S[i], a[2] - top)])
         b.quad(a, c, e, g, CK, lod=(1,)); b.quad(at(e, e[2] - back), at(g, g[2] - back), g, e, CK, lod=(1,)); r = np.array([a, c, e, g]); b.collide(*prism_mesh(r[:, :2], np.array([lo[i], lo[i + 1], lo[i + 1], lo[i]]), r[:, 2]))
-    for p, q, z in ((P[-1], O[-1], lo[-1]), (O[0], P[0], lo[0])): b.quad(at(p, z), at(q, z), q, p, m, lod=MID)   # its two ends
+    for p, q, z in ((P[-1], O[-1], lo[-1]), (O[0], P[0], lo[0])): b.quad(at(p, z), at(q, z), q, p, m, lod=(1,)); b.quad(at(p, z), at(q, z), at(q, q[2] - cap), at(p, p[2] - cap), m, lod=FINE); b.quad(at(p, p[2] - cap), at(q, q[2] - cap), q, p, CK, lod=FINE)   # its two ends
     k = few(P, .4); [b.quad(at(P[i], lo[i]), at(P[j], lo[j]), P[j], P[i], m, lod=FAR) for i, j in zip(k, k[1:]) if S[j] - S[i] > 1.5]
 
 
@@ -484,11 +514,11 @@ def portico(b, w):
             p.collide_box(-hw - .05, hw + .05, -.05, d + .05, CT - .1, ZS); p.shadow_box(-hw, hw, 0, d, CT, ZS)
             with p.at(0, 0, -2.625) as q: q.put(lamp)
     # ---- flat roof behind the screen, on a beam and a post at either side
-    yi = lambda x: PC[1] + float(np.sqrt((PR - TH) ** 2 - (x - AX) ** 2)); X = np.linspace(xb, xa, 5); R = [(xa, Y1), (xb, Y1)] + [(x, yi(x)) for x in X]; zr, zu, zc = -1.28, -1.08, -1.95; yy = yi(xb); D = .16
-    b.poly([(x, y, zr) for x, y in R], "roof_membrane", lod=MID); b.poly([(x, y, zu) for x, y in R], "roof_membrane", lod=FAR); b.poly([(x, y, zc) for x, y in [(ia, Y1), (ib, Y1)] + [(x, yi(x)) for x in np.linspace(ib, ia, 4)]][::-1], "plaster_ceiling", lod=MID)
+    yi = lambda x: PC[1] + float(np.sqrt((PR - TH) ** 2 - (x - AX) ** 2)); X = np.linspace(xb, xa, 5); R = [(xa, Y1), (xb, Y1)] + [(x, yi(x)) for x in X]; zr, zu, zc = -1.28, -1.08, -1.95; yy = yi(xb); D = xb - ib      # the aerial and June 2024: a dark sheet between two broad white beams
+    IN = [(ia, Y1), (ib, Y1)] + [(x, yi(x)) for x in np.linspace(ib, ia, 4)]; b.poly([(x, y, zr) for x, y in IN], "roof_epdm", lod=MID, tint=70); b.poly([(x, y, zu) for x, y in IN], "roof_epdm", lod=FAR, tint=70); b.quad((ib, Y1 + .02, zr), (ia, Y1 + .02, zr), (ia, Y1 + .02, zr + .2), (ib, Y1 + .02, zr + .2), "roof_epdm", lod=FINE, tint=60); b.poly([(x, y, zc) for x, y in [(ia, Y1), (ib, Y1)] + [(x, yi(x)) for x in np.linspace(ib, ia, 4)]][::-1], "plaster_ceiling", lod=MID)
     for (o, i), k in (((xb, ib), 1), ((xa, ia), -1)):
         side = lambda x, z0, z1, out, lod, y0=Y1, y1=yy, t_=g, m=GY: b.quad(*[(x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1)][:: 1 if out > 0 else -1], m, lod=lod, tint=t_)
-        side(o, ZS, zu, k, ALL); side(i, ZS, zc, -k, MID, y1=yi(i)); side(o - k * D, zr, zu, -k, MID); q = [(o, Y1, ZS), (o, yy, ZS), (i, yi(i), ZS), (i, Y1, ZS)]; b.quad(*(q if k < 0 else q[::-1]), GY, tint=g); q = [(o, Y1, zu), (o, yy, zu), (o - k * D, yi(o - k * D), zu), (o - k * D, Y1, zu)]; b.quad(*(q if k > 0 else q[::-1]), GY, tint=30, lod=MID)
+        side(o, ZS, zu, k, ALL); side(i, ZS, zc, -k, MID, y1=yi(i)); side(o - k * D, zr, zu, -k, MID); q = [(o, Y1, ZS), (o, yy, ZS), (i, yi(i), ZS), (i, Y1, ZS)]; b.quad(*(q if k < 0 else q[::-1]), GY, tint=g); q = [(o, Y1, zu), (o, yy, zu), (o - k * D, yi(o - k * D), zu), (o - k * D, Y1, zu)]; b.quad(*(q if k > 0 else q[::-1]), GY, tint=60)
         x0, x1 = sorted((o, i)); b.box(x0, x1, Y1, Y1 + .08, LAND - .8, ZS, GY, skip="FTD", tint=g, lod=MID)                        # respond on the wall, post, both on plinths
         b.box(x0, x1, 7.87, 8.20, LAND - .3, ZS, GY, skip="TD", tint=g, lod=MID); b.box(x0, x1, 7.87, 8.20, CT, ZS, GY, skip="TDF", tint=g, lod=FAR); b.box(x0 - .05, x1 + .05, 7.82, 8.25, LAND - 1.05, LAND + .865, MV, skip="D", lod=MID, tint=pl); b.box(x0 - .0015, x1 + .0015, 7.8685, 8.2015, -3.585, -3.576, JT, skip="TD", lod=FINE, bevel=0); b.collide_box(x0 - .05, x1 + .05, 7.82, 8.25, CT, ZS); b.shadow_box(x0, x1, 7.87, 8.20, LAND, ZS)
         c0, c1 = sorted((i, i + k * .30)); b.box(c0, c1, Y1 + .08, 7.82, LAND - .8, -4.60, CK, skip="DFB", collide=True, lod=MID, tint=150); b.put(arched(1.17), (c0 + c1) / 2, 7.215, -4.60, rot=90)
@@ -501,7 +531,7 @@ def portico(b, w):
         for A_, B_ in zip(T, T[1:]): c = [(h, A_[1], A_[2] - .85), (h, B_[1], B_[2] - .85), (h, B_[1], B_[2]), (h, A_[1], A_[2])]; b.collide_quad(*c); b.collide_quad(*c[::-1])
     q = [(ia, Y1, LAND), (ib, Y1, LAND), (ib, 8.45, LAND), (ia, 8.45, LAND)]; b.quad(*q, CK, tint=140); b.collide_quad(*q); pave(b, [(ia, Y1), (ib, Y1), (ib, 9.1), (ia, 9.1)])
     with b.at(AX, 8.45, LAND, rot=180) as p: flight(p, ib - ia, 3, (LAND - CT) / 3, .28)
-    with b.at(7.19, Y1, 0, rot=180) as p: p.box(-.10, .10, -.05, 0, -2.92, -2.72, WP, skip="B", lod=FINE); sheet(p, -.085, .085, -2.905, -2.735, -.053, "lamp_glow", FINE)                                                        # small square lamp beside the door, lit on the photograph
+    with b.at(7.19, Y1, 0, rot=180) as p: p.box(-.10, .10, -.05, 0, -2.92, -2.72, WP, skip="B", lod=FINE); sheet(p, -.085, .085, -2.905, -2.735, -.058, "lamp_glow", FINE)                                                        # small square lamp beside the door, lit on the photograph
     with b.at(AX, 9.4, zc) as p: p.box(-.30, .30, -.30, .30, -.05, 0, "lamp_glow", skip="T", lod=FINE); p.mark("light", 0, 0, -.15, d=(0, 0, -1), light="spot")
     b.shadow(*prism_mesh(np.array([(xa, Y1), (xb, Y1), (xb, yy), (AX, yi(AX)), (xa, yy)]), ZS, zu)); a = np.linspace(F0, -F0, 5); b.shadow(*prism_mesh(np.array([on(f) for f in a[::-1]] + [on(f, PR - TH) for f in a]), ZS, ZT)); b.collide([(x, y, zr) for x, y in R], earcut2([np.array(R)]))
 

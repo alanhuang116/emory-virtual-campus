@@ -53,3 +53,23 @@ East: concrete plaza with curved low stone planters, lawn terrace and brick walk
 - Photos `woodpec/` 100, 055, 050, 099, 001, 056, 057, 071 (south), 063, 095, 094 (east), 096, 097 (north), 042-046 (tennis). Photos 75, 80-82 show the 1983 state (flat roof): do not use. Blind: west end.
 - **Map check**: the Emory outline (x -234.6..-85.8, y 239.2..318.8) stops at the back wall and misses the portico and the tower by 11 m; the OSM outline contains slopes and bleachers and has to be reduced to the table above, plus 2 m.
 - 2025 aerial: eaves lean about 5 m to the east on the south side, not "3-4 m south-east".
+
+## Roof and rear sides
+Seen with the lidar of 2018, the aerial photograph of October 2025 and two oblique photographs of June 2024; heights over floor 0 = 280 m.
+
+**Measured.** Great roof: all four slopes within 2 cm of the lidar (18.33 deg, eave 9.86, ridge 18.02); its north edge lies at y 43.2 (z 10.76) over the flat strip and only the corner west of x -67.9 runs on to y 45.9. Colour from the air a light dusty rose,
+sRGB 173/142/141, not the brick red of the ground photographs. Tower roof: eave 13.40, ridge 15.3 at y 44.6. Flat strip 9.33 between the great roof and the parapet at y 48.6..49.3 (top 10.0), open into the roof of the stair house (x 8.2..20.5) and of the low
+corner in the north-west (x -67.9..-64.1, y to 55.2). On it ten white ventilator hoods 2.4 x 2.1 x 1.45 m in five pairs 7.6 m apart, one white block 2.6 x 2.3 x 1.65 m at each end, a low lid. Raised block: x -29.7..0.6, y 46.7..67.4, roof 9.55..9.72, four dark glass
+pyramids 3.5 x 3.3 m in a square (centres x -20.8 and -8.3, y 58.1 and 51.2; lit from the lobby below, `"tint": 98`, so that no pane stays black beside its neighbour at night), two white fans between them. Low roofs fall from 5.53 to 5.22 toward the north gutter, kerbs 6.0 high part them from the deck (x -32.6 and 2.8). North-west block 10.33; between it and the
+great roof an open slot 2.2 m wide goes down to the ground (-3.9), a small cover 2.4 m above the ground at its closed end. West yard: cooling tower, flat top at -1.75 over a floor at -7.7. The dark panel in the south slope is a black mesh 0.5 m deep in the
+steel over an open well (photograph 055; part of the laser beams reached floor 0). Two louvres in the eastern half of the north wall near x 10.7 and 17.2 (oblique photographs, +-1.5 m).
+
+The room under the raised block is open to the deck on both ends (x 0.6 and -29.7, y 49.3..60.6, z 5.3..7.97): the oblique photograph shows both dark under the overhang, so they are dark glass; the first model had no wall there and one looked through the house. The board under the edge of the great roof is drawn in all stages of detail.
+
+**Far stage** (LOD2, on phones from 75 to 110 m on). Stand-ins there: four dark pyramids instead of the skylights of the roof file, the low roofs run on under the kerbs (they left slits), the light coping of the raised block, a dark band for the windows under the eaves of the tower, the bleachers as a slope with
+twelve leaning boards over a dark field, pavings lifted by up to 10 cm (`far_floor`), because one flat quad let the lawn come through the humped floor of the arcade.
+
+**Guessed.** Division of the dark glass at the two ends of that room. What the hoods and the white blocks are (ventilators of the halls, covered shafts); drains (put at the lowest points of the lidar), vents; make of the cooling tower (two cells: two round openings in the photograph); door in the slot; piers and joints of the
+blind west wall (rhythm of the south side).
+
+**Known and left.** The face of the long north wall stands at y 69.5 in the model; lidar and both kinds of aerial photographs put it at y 68.4 to 68.6. It carries the outline the ground was made for, so it was not moved.

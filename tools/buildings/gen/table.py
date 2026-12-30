@@ -45,12 +45,13 @@ def facts(): return json.load(open(FACTS, encoding="utf8"))
 
 @functools.lru_cache(None)
 def table():
-    """{id: line}. quad.json wins over centre.json, own.json (what I read off the pictures myself while building) over both."""
+    """{id: line}. quad.json wins over centre.json, own.json (what I read off the pictures myself while building) over both, houses.json (roofs of the
+    ordinary houses, read off the aerial photograph of 2025 and the lidar) over all."""
     T = {}
-    for f in sorted(glob.glob(os.path.join(ORD, "*.json")), key=lambda f: {"centre.json": 0, "quad.json": 5, "own.json": 9}.get(os.path.basename(f), 7)):
+    for f in sorted(glob.glob(os.path.join(ORD, "*.json")), key=lambda f: {"centre.json": 0, "quad.json": 5, "own.json": 9, "houses.json": 10}.get(os.path.basename(f), 7)):
         for q in json.load(open(f, encoding="utf8")):
             old = T.get(q["id"], {})
-            if os.path.basename(f) == "own.json": q = {**q, **{k: {**old[k], **q[k]} for k in ("portico", "roof", "window", "plinth") if isinstance(q.get(k), dict) and isinstance(old.get(k), dict)}}
+            if os.path.basename(f) in ("own.json", "houses.json"): q = {**q, **{k: {**old[k], **q[k]} for k in ("portico", "roof", "window", "plinth") if isinstance(q.get(k), dict) and isinstance(old.get(k), dict)}}
             T[q["id"]] = {**old, **q}
     for k, q in T.items():
         if "#" in k and k not in survey.buildings():  # a part of a building with an outline of its own (key "ring"), the rest is modelled by hand
@@ -67,7 +68,7 @@ def modelled():
     for f in glob.glob(os.path.join(INDEX, "*.json")):
         try: q = json.load(open(f, encoding="utf8"))
         except (OSError, ValueError): continue
-        if not q.get("generated") and q["slug"][:1] != "_": out |= set(q.get("osm", []))
+        if not q.get("generated") and q["slug"][:1] != "_" and not q["slug"].startswith("g-"): out |= set(q.get("osm", []))  # a generated one is written first and marked a moment later: two runs side by side took each other's for hand-made
     return out
 
 

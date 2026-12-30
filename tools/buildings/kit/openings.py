@@ -109,7 +109,7 @@ def _cuts(a, b, n): return np.linspace(a, b, n + 1) if np.isscalar(n) else np.r_
 
 
 class Fixed(Light):
-    """Fixed glazing, cols x rows panes. cols or rows may be a list of fractions for uneven panes."""
+    """Fixed glazing, cols x rows panes. cols or rows may be a list for uneven panes: where the cuts lie, as rising fractions of the whole ([.3, .54, .84]: four rows)."""
     def __init__(self, cols=1, rows=1, stile=.045, muntin=None): self.cols, self.rows, self.stile, self.m = cols, rows, stile, muntin
     def _n(self, v): return v if np.isscalar(v) else len(v) + 1
     def bars(self, w, h, c): m = self.m or c.muntin; return 2 * (w + h) * self.stile + m * (h * (self._n(self.cols) - 1) + w * (self._n(self.rows) - 1))
@@ -170,7 +170,7 @@ class Louver(Light):
             z = z0 + k * s; w = [LineString([(x0 - 1, q), (x1 + 1, q)]).intersection(reg) for q in (z + 1e-4, min(z + s, z1 - .01))]
             if w[0].is_empty or w[1].is_empty: continue
             (a, _, b, _), (c0, _, d, _) = w[0].bounds, w[1].bounds; p.quad((a, y, z), (b, y, z), (d, y + self.blade, z + s), (c0, y + self.blade, z + s), self.lmat, lod=FINE); p.quad((a, y + self.blade, z), (b, y + self.blade, z), (b, y, z), (a, y, z), self.lmat, lod=FINE)
-        r = np.array(reg.simplify(.03).exterior.coords)[:-1]; r = r if (np.roll(r[:, 1], -1) * r[:, 0] - np.roll(r[:, 0], -1) * r[:, 1]).sum() > 0 else r[::-1]; p.poly(np.c_[r[:, 0], np.full(len(r), c.depth), r[:, 1]], self.lmat, lod=(1,))
+        r = np.array(reg.simplify(.03).exterior.coords)[:-1]; r = r if (np.roll(r[:, 1], -1) * r[:, 0] - np.roll(r[:, 0], -1) * r[:, 1]).sum() > 0 else r[::-1]; p.poly(np.c_[r[:, 0], np.full(len(r), y + self.blade + .01), r[:, 1]], "shadow_void", lod=FINE); p.poly(np.c_[r[:, 0], np.full(len(r), c.depth), r[:, 1]], self.lmat, lod=(1,))
 
 
 class Leaf(Light):
@@ -349,7 +349,6 @@ class Opening:
         """Lining along the outline from the wall face (or y0 behind it) to depth d (negative: the sides of something that stands proud)."""
         n = len(o); dr = unit(np.roll(o, -1, 0) - o); turn = np.degrees(np.arccos(np.clip((np.roll(dr, 1, 0) * dr).sum(1), -1, 1))); st = [i for i in range(n) if turn[i] > 30] or [0]
         for a, b in zip(st, st[1:] + [st[0] + n]):
-            if lod == (1,) and a == 0 and self.glazed: continue  # nobody looks down on a sill from afar
             y = foot if a == 0 else y0; q = o[np.arange(a, b + 1) % n]; nv = np.abs([dr[a][1], dr[a][0]]); uv = np.stack([q + nv * y, q + nv * d], 1); G = np.stack([np.c_[q[:, 0], np.full(len(q), y), q[:, 1]], np.c_[q[:, 0], np.full(len(q), d), q[:, 1]]], 1)
             p.grid(G, bottom if bottom is not None and a == 0 else mat, uv, lod=lod)
 
@@ -372,7 +371,7 @@ class Opening:
         return self._cache[k]
 
     def _paint(self, p, mat, l):
-        a = self.w / 2; y = {1: -.05, 2: -.14, 3: -.12}[l]; q = lambda x0, x1, z0, z1, m, yy=y: p.quad((x0, yy, z0), (x1, yy, z0), (x1, yy, z1), (x0, yy, z1), m, lod=(min(l, 2),))
+        a = self.w / 2; y = {1: -.09 if isinstance(self, Door) else -.05, 2: -.14, 3: -.12}[l]; q = lambda x0, x1, z0, z1, m, yy=y: p.quad((x0, yy, z0), (x1, yy, z0), (x1, yy, z1), (x0, yy, z1), m, lod=(min(l, 2),))
         if l == 3: return self._paint_one(p, mat, q, a, y)
         if l == 1:
             if self.surround: w = float(self.surround[0].ab[:, 0].max()); q(-a - w, a + w, 0, self.h + w, self.surround[1], -.03)
@@ -471,7 +470,7 @@ class Window(Opening):
         super().__init__(w, h, **kw); self.light = light or Fixed(); self.div_x, self.div_z, self.lights, self.fan, self.frame, self.mullion, self.muntin, self.mat, self.glass, self.frame_out = sorted(div_x), sorted(div_z), lights or {}, fan, frame, mullion, muntin, mat, glass, frame_out
 
     slack = .055; glazed = paintable = True
-    def _far_mat(self): """What it looks like from afar."""; return self.glass
+    def _far_mat(self): """What it looks like from afar: the blades of a louvre, or else glass (which is lit at night)."""; return getattr(self.light, "lmat", None) or self.glass
 
     def _paint_fill(self, p, l, y):
         a = self.w / 2; o = self.outline(1); f = self.frame
@@ -589,7 +588,7 @@ class _Leaves(Light):
 
 
 class Curtain(Opening):
-    """Curtain wall or shopfront. cols, rows: numbers or lists of fractions; cap: (width, how far it stands out) of the mullions; hcap: the same for
+    """Curtain wall or shopfront. cols, rows: numbers, or lists that say where the cuts lie, as rising fractions of the whole ([.3, .54, .84]: four rows); cap: (width, how far it stands out) of the mullions; hcap: the same for
     the transoms; spandrel: {row numbers from the bottom} closed with `spandrel_mat`; doors: {column: Leaf} in the bottom row."""
     eased = False; paintable = True
     def _paint_fill(self, p, l, y):

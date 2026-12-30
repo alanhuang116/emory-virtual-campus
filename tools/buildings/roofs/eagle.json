@@ -1,0 +1,12 @@
+{"note": "Eagle Hall. Pipes: photographs dorms/094 and 100 with their solved cameras (.2 m along the roof), the slopes nobody sees from the ground from the oblique photographs of June 2024 and the aerial photograph of 2025 (two of the three show the same white dot, .5 m). The lightning rods are in the script.", "things": [
+ {"kind": "vent_pipe", "x": -19.2, "y": 61.5, "r": 0.085, "h": 0.5, "mat": "galvanized", "lod": "near", "seen": "dorms/094: grey pipe in a white flashing; white dot in the aerial photograph of 2025"},
+ {"kind": "vent_pipe", "x": 3.5, "y": 61.7, "r": 0.085, "h": 0.5, "mat": "galvanized", "lod": "near", "seen": "dorms/094: grey pipe beside the hatch house"},
+ {"kind": "vent_pipe", "x": 5.55, "y": 36.4, "r": 0.085, "h": 0.5, "mat": "galvanized", "lod": "near", "seen": "dorms/094 and 087: pipe on the slope to the court"},
+ {"kind": "vent_pipe", "x": 5.6, "y": 17.8, "r": 0.085, "h": 0.5, "mat": "galvanized", "lod": "near", "seen": "dorms/100: pipe behind the ridge line, half a metre high; white dot in 2024 and 2025"},
+ {"kind": "vent_pipe", "x": -18.6, "y": 65.0, "r": 0.085, "h": 0.5, "mat": "galvanized", "lod": "near", "seen": "white dot in both photographs of 2024 and in that of 2025"},
+ {"kind": "vent_pipe", "x": -13.9, "y": -6.9, "r": 0.085, "h": 0.5, "mat": "galvanized", "lod": "near", "seen": "white dot in 2024 and 2025"},
+ {"kind": "vent_pipe", "x": -14.0, "y": -9.9, "r": 0.085, "h": 0.5, "mat": "galvanized", "lod": "near", "seen": "white dot in 2025"},
+ {"kind": "vent_pipe", "x": 11.2, "y": 42.0, "r": 0.085, "h": 0.5, "mat": "galvanized", "lod": "near", "seen": "white dot in 2024 and 2025"},
+ {"kind": "vent_pipe", "x": 9.4, "y": 23.0, "r": 0.085, "h": 0.5, "mat": "galvanized", "lod": "near", "seen": "white dot in 2024 and 2025"},
+ {"kind": "vent_pipe", "x": 9.6, "y": 65.1, "r": 0.085, "h": 0.5, "mat": "galvanized", "lod": "near", "seen": "white dot in 2024"}
+]}

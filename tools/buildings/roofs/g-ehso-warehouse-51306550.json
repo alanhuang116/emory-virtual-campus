@@ -1,0 +1,7 @@
+{"note": "One plane of white membrane with a raised front edge; the edge is drawn by gen/special.py.", "things": [
+ {"kind": "vent_pipe", "x": 29.3, "y": 2.7, "r": 0.055, "h": 0.35, "seen": "tiny dark spot in the aerials of 2019, 2021, 2023 and 2025; nothing higher than a tenth of a metre in the lidar"},
+ {"kind": "vent_pipe", "x": 22.1, "y": 2.1, "r": 0.055, "h": 0.35, "seen": "tiny dark spot in the aerials of 2019, 2021, 2023 and 2025; nothing higher than a tenth of a metre in the lidar"},
+ {"kind": "vent_pipe", "x": 32.2, "y": 9.5, "r": 0.055, "h": 0.35, "seen": "tiny dark spot in the aerials of 2019, 2021, 2023 and 2025; nothing higher than a tenth of a metre in the lidar"},
+ {"kind": "vent_pipe", "x": 4.5, "y": 2.6, "r": 0.075, "h": 0.4, "seen": "tiny dark spot in the aerials of 2019, 2021, 2023 and 2025; nothing higher than a tenth of a metre in the lidar"},
+ {"kind": "vent_pipe", "x": 19.3, "y": 2.6, "r": 0.055, "h": 0.3, "seen": "tiny dark spot in the aerials of 2019, 2021, 2023 and 2025; nothing higher than a tenth of a metre in the lidar"}
+]}

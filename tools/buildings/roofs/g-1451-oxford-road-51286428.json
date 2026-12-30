@@ -1,0 +1,19 @@
+{"note": "Shop in Emory Village, an ordinary house of generate.py. In 2018 trees hung over the roof; what is on it is read off the photograph of October 2025 alone (a metre of height throws .97 m toward +x), one machine also in the lidar.", "things": [
+ {"remove": {"x": 4.6, "y": 4.8}, "seen": "stands one metre farther back today"},
+ {"kind": "rtu", "x": 4.75, "y": 5.95, "rot": 90, "w": 1.35, "d": 1.0, "h": 1.4, "seen": "white box, dark shadow 1.6 m long; a machine 1.1 m high one metre farther in front in 2018"},
+ {"kind": "rtu", "x": 3.3, "y": 12.0, "rot": 90, "w": 1.7, "d": 1.2, "h": 1.15, "seen": "grey white box at x 2.7 to 4, y 11 to 13"},
+ {"kind": "electrical", "x": 2.4, "y": 10.7, "rot": 0, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "flue", "x": 4.15, "y": 11.7, "r": 0.17, "h": 1.7, "seen": "narrow shadow 1.8 m long beside the machine"},
+ {"kind": "mushroom", "x": 5.35, "y": 3.1, "w": 0.6, "h": 0.75, "seen": "round shadow"},
+ {"kind": "mushroom", "x": 6.6, "y": 3.1, "w": 0.6, "h": 0.7, "seen": "round shadow"},
+ {"kind": "mushroom", "x": 1.3, "y": 17.2, "w": 0.8, "h": 0.85, "up": true, "seen": "white dome in a dark brown spot: kitchen exhaust"},
+ {"kind": "stain", "x": 1.55, "y": 17.3, "w": 1.7, "d": 2.2, "dark": 0.5, "seen": "dark brown round the exhaust"},
+ {"kind": "mushroom", "x": 6.35, "y": 14.35, "w": 0.5, "h": 0.8, "up": true, "seen": "brown streak beside it"},
+ {"kind": "stain", "x": 7.4, "y": 14.35, "w": 1.5, "d": 0.8, "dark": 0.4, "seen": "brown streak"},
+ {"kind": "relief_vent", "x": 1.5, "y": 8.9, "rot": 90, "w": 1.7, "d": 0.7, "h": 0.42, "seen": "low long cover, shadow .4 m"},
+ {"kind": "pipes", "path": [[2.15, 10.0], [2.15, 15.3]], "r": 0.04, "n": 1, "z": 0.16, "mat": "galvanized", "seen": "row of faint grey spots: a line on small feet"},
+ {"kind": "vent_pipe", "x": 1.6, "y": 20.9, "h": 0.4, "seen": "faint grey spot"},
+ {"kind": "drain", "x": 8.1, "y": 15.6, "seen": "typical"},
+ {"kind": "drain", "x": 8.1, "y": 8.2, "seen": "typical"},
+ {"kind": "drain", "x": 4.6, "y": 22.4, "seen": "typical"}
+]}

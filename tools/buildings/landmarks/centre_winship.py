@@ -9,6 +9,21 @@ sys.path.insert(0, os.environ.get("EMORY_KIT") or os.path.dirname(os.path.dirnam
 from kit import *
 from _winship_parts import *
 from _winship_parts import _box
+from _middle_parts import plain
+from _winship_roofs import canopy_top, hip_house, tower_top, well
+import _winship_parts as parts
+
+TILE = parts.TILE = "roof_tile_wine"; TILET = parts.TILET = 255                # red-brown clay, very even in all aerials (roof_tile_red gets blotches of lichen on the north slope); mean of the slopes in the aerial of 2025, freed from haze: 138/83/79; photograph 004 in the sun: 136/65/59
+
+
+def capped(r):
+    """Ridge and hip tiles as in _winship_parts, a metre a piece; there the kit gives them only to the materials it lists."""
+    L = r.lines()
+    for a, c in L["ridge"] + L["hip"]: r._cap(a, c, r=.12, piece=1.15, seg=2)
+
+
+WA, WB, WD = (plain(w, (0,)) for w in (WA, WB, WD)); TALL = plain(TALL, (1,), fields=True)      # simpler from more than 50 m
+SLIM = plain(Window(.62, 6.80, Pair(1), div_z=[.88, 2.51, 3.40, 4.03, 4.81, 6.00], lights={(0, 0): Solid(WHITE), (0, 3): Solid(WHITE)}, frame=.05, mullion=.06, mat=WHITE, depth=.24, sill=parts.SILL, glass=parts.BLUE), (1,), fields=True)
 
 XE, X2, XH, XW, YH, YN, YS = .55, -.05, 20.11, 87.72, -10.35, .60, 29.04          # wall lines: east (north of y = 1), east (south of it), west side of the head, west end; north side of the head, front, south side
 TX0, TX1, TY0, TY1 = 49.39, 57.80, -2.80, 5.75                                    # the tower
@@ -92,13 +107,13 @@ def rear(b, s, S, W, E1, E2):
     E2.put(Window(3.3, 5.75, Pair(1), div_x=[-.55, .55], div_z=[2.05, 2.55, 4.6], frame=.06, mullion=.11, mat=WHITE, depth=.22, glass=BLUE, sill=dict(h=.13, out=.06, ext=.15, mat=TRIM), use="stair"), v(14.85), 28.62)
     levels(E2, (JD, JC, JB, JA, *JS)); axes(E2, [v(y) for y in (3.3, 21.5)], ((26.27, 28.42), (30.63, B2)))
     for y in (10.6, 20.2, 28.6): leader(E2, v(y), 12.2 if y < 25 else 11.6, -1.9, low=True)
-    # west end, in no photograph: the rhythm of the other sides above the yard with the cooling towers
-    v = lambda y: W.u_of(XW, y); P = (1.2, 10.4, 19.9, 28.6)
-    for a, c in zip(P[:-1], P[1:]):
-        for d in (-HALF, 0, HALF): W.put(WA, v((a + c) / 2 + d), A[0]); W.put(WB, v((a + c) / 2 + d), B[0])
-    for y in (22.3, 25.35): W.put(WB, v(y + .4), C[0]); W.put(WD, v(y + .4), D[0])
-    levels(W, (JB, JA))
-    for y in (10.4, 19.6, 28.6): leader(W, v(y), 19.8 if y < 20 else 9.2, -2.0, low=True)
+    # west end: the aerial of October 2025 leans enough to show this wall between the eaves and the yard with the cooling towers. Two windows in the first two bays, one behind the yard, the rest is blank (+-.3 m), below the
+    # belt white panels like those of the south side. The top row hides under the eaves and repeats the one below it, so does the single window over the belt.
+    v = lambda y: W.u_of(XW, y); ys = [v(y) for y in (20.95, 14.8, 11.75, 5.75, 2.7)]
+    for z, op in ((A[0], WA), (B[0], WB), (C[0], WB)): W.row(op, z, ys, use="lab")
+    W.put(WD, ys[0], D[0]); W.put(TALL, v(23.2), 10.83); W.put(SLIM, v(24.95), 10.83)
+    levels(W, (JC, JB, JA)); axes(W, ys, ((26.27, 28.42), (30.63, B2)))
+    for y in (9.9, 19.6, 28.6): leader(W, v(y), 19.8 if y < 20 else 9.2, -2.0, low=True)
 
 
 def tower(b):
@@ -126,7 +141,7 @@ def tower(b):
     for y in (-1.10, .43, 1.96, 3.49):
         for x in (TX0 + e, TX1 - e - .44): post(x, x + .44, y, y + .40, MID)
     ring = [(47.28, -4.87), (59.89, -4.87), (59.89, 7.82), (47.28, 7.82)]; t = b.roof(ring, z=45.02, pitch=34.4, to=48.5, mat=TILE, deck="roof_membrane", name="cap of the tower", tiles=False, caps=False, tint=TILET); capped(t)
-    eaves(b, ring, [], sl, 44.72, 45.02, _box(TX0 + .55, TY0 + .55, TX1 - .55, TY1 - .55), [("x", 49.55, 58.0, 1.60), ("y", -3.2, 7.0, 1.60)]); b.box(53.585 - 1.02, 53.585 + 1.02, 1.475 - 1.3, 1.475 + 1.3, 48.4, 48.72, "metal_panel_light", skip="D", bevel=0, lod=MID)
+    eaves(b, ring, [], sl, 44.72, 45.02, _box(TX0 + .55, TY0 + .55, TX1 - .55, TY1 - .55), [("x", 49.55, 58.0, 1.60), ("y", -3.2, 7.0, 1.60)]); tower_top(b)
 
 
 def notch(side, v, w=.30):
@@ -137,7 +152,7 @@ def notch(side, v, w=.30):
 def roof(b, walls):
     ring = [(-1.28, -12.38), (22.14, -12.38), (22.14, -1.45), (89.75, -1.45), (89.75, 31.07), (-1.88, 31.07), (-1.88, .95), (-1.28, .95)]
     r = b.roof(ring, z=EAVE, pitch=33.65, to=44.1, mat=TILE, holes=[[(10.3, 10.75), (77.5, 10.75), (77.5, 18.87), (10.3, 18.87)]], name="main roof", tiles=False, caps=False, tint=TILET); capped(r)
-    slots = [notch("n", x) for x in (*PIPES[:-1], 87.38)] + [notch("w", -9.72)] + [notch("N", x) for x in (1.35, 18.95)] + [notch("s", x) for x in (1.1, *[.8 + 9.6 * i for i in range(1, 9)], 87.3)] + [notch("e", y) for y in (-9.75, .55, 10.6, 20.2, 28.6)] + [notch("W", y) for y in (10.4, 19.6, 28.6)]
+    slots = [notch("n", x) for x in (*PIPES[:-1], 87.38)] + [notch("w", -9.72)] + [notch("N", x) for x in (1.35, 18.95)] + [notch("s", x) for x in (1.1, *[.8 + 9.6 * i for i in range(1, 9)], 87.3)] + [notch("e", y) for y in (-9.75, .55, 10.6, 20.2, 28.6)] + [notch("W", y) for y in (9.9, 19.6, 28.6)]
     eaves(b, ring, slots, SOFF, 35.64, EAVE, Polygon(walls), [("x", .8, 89.0, 1.6), ("y", -11.2, 30.5, 1.6)]); return r
 
 
@@ -149,7 +164,7 @@ def remarks(b):
     b.foot_ok(11, "photographs 003 to 005 and lidar: doors and terrace are level at 14.84; the drawn ground is up to 0.9 m too low there (winship_terrain.json)", 58, -1, 20)
     b.foot_ok(12, "photographs 003 to 005: a brick terrace reaches from the front to the drive (winship_terrain.json)", 58, -1, 20)
     b.foot_ok(12, "aerials and lidar: a landing with the stair into the healing garden before it (winship-garden)", 64, 43, 5)
-    for t in ("the west end is in no photograph from the ground: its windows repeat the other sides; doors, louvres and fronts of the low house under the cooling towers are a guess, its outline, heights and the three fans are measured.",
+    for t in ("the west end is in no photograph from the ground: two rows of its windows and the belt were read off the aerial of October 2025 that leans to the east, the top row repeats them; doors, louvres and fronts of the low house under the cooling towers are a guess, its outline, heights and the three fans are measured.",
               "the lower storeys of the east end stand behind trees in every picture: windows there repeat those above.",
               "the north side of the projecting head is known from the air only: rows and the box are measured there, bars of the tall windows are a guess.",
               "the passage under the skyway: west side after photographs 010 and 011, east side as a mirror of it; glass front and porch of beams at the garden (since about 2013) are known from lidar and aerials only.",
@@ -157,16 +172,17 @@ def remarks(b):
               "the glass door in the south end of the low link, toward the covered walk to the clinic, is guessed; the healing garden with its stair is a model of its own (winship-garden).",
               "the inside of the low link (one walks through it to the garden): both sliding doors, floor, ceiling, lamps, skirting and the closed doors to the institute are a plain guess, no photograph shows it.",
               "a small flat roof beside the skyway (x 55.9 to 58.5, y 29 to 31.7, top 14.9) is only in the lidar and is left out.",
+              "roof: floors, kerbs, ledges and the outlines and heights of the machines in the well come from the lidar of 2018 and the aerial photographs of 2024 and 2025; what each machine is, its doors, louvres and pipes are guessed (tools/buildings/roofs/winship.json).",
               "the logo and the smallest line of the blue sign are left out."): b.note("Winship Cancer Institute: " + t)
 
 
 def build():
     b = Airy("winship", "Winship Cancer Institute of Emory University", osm=["way/112921497"], origin=(493.95, 236.94), angle=-177.6, floors=(10.24, 14.60, 18.96, 23.32, 27.68, 32.04)); b.thrift = "far"; b.airy = (29.0, 59.3, -9.3, -.3, 18.9, 20.5); b.room = (58.5, 63.8, 29.2, 46.0, 10.7, 13.75)
-    ring, n, s, F, N1, W1, S, W, E1, E2 = house(b); north(b, n, F, N1, W1); rear(b, s, S, W, E1, E2); tower(b); r = roof(b, ring); canopy(b, TX0, TX1, TY0); vestibule(b, YN); forecourt(b); sign(b); screens(b); skyway(b, YS); passage(b, YS); well(b); hip_house(b); annex(b, XW); remarks(b)
+    ring, n, s, F, N1, W1, S, W, E1, E2 = house(b); north(b, n, F, N1, W1); rear(b, s, S, W, E1, E2); tower(b); r = roof(b, ring); canopy(b, TX0, TX1, TY0); canopy_top(b, TX0, TX1, TY0); vestibule(b, YN); forecourt(b); sign(b); screens(b); skyway(b, YS); passage(b, YS); well(b); hip_house(b); annex(b, XW); remarks(b)
     return b
 
 
 if __name__ == "__main__":
     b = build()
     if "--hold" in sys.argv: b.slug = "_dev-" + b.slug
-    b.save(budget=(41000, 9000, 920), check="--check" in sys.argv)
+    b.save(budget=(60000, 9000, 1800), check="--check" in sys.argv)

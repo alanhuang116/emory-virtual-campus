@@ -10,8 +10,11 @@ from shapely.geometry import LineString, Polygon, box
 _here = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [p for p in (_here, os.path.dirname(_here)) if p not in sys.path]
 import foot, masses as M, table
 from kit import *
+import house as houses  # "house" is the use of a building in here
+import rim; rim.install()  # before anything asks for the ground
 from kit import survey
 from kit.roofs import offset_ring
+from kit.skeleton import _clean_ring
 from table import rnd
 
 WHITE = "paint_white"; BRICK = ("brick_red", "brick_brown", "brick_buff", "brick_white")
@@ -41,8 +44,10 @@ class Shell:
 
 class Gen:
     def __init__(self, bid, quiet=True):
-        self.id, self.sp, self.quiet = bid, table.spec(bid), quiet; q = self.sp; T = table.table().get(bid, {}); po = q["portico"]; pieces = T.get("pieces"); m = M.masses(bid, q["heading"], fronts=[po] if po and not pieces else (), pieces=pieces, shift=T.get("shift"), tallest=T.get("tallest") or (10.5 if q["use"] == "house" and not pieces else None)); self.m = m
+        self.id, self.sp, self.quiet = bid, table.spec(bid), quiet; q = self.sp; T = table.table().get(bid, {}); po = q["portico"]; pieces = T.get("pieces"); P = T.get("placed") or {}; q["heading"] = P.get("front", q["heading"]); m = M.masses(bid, q["heading"], fronts=[po] if po and not pieces else (), pieces=pieces, shift=T.get("shift"), tallest=T.get("tallest") or (10.5 if q["use"] == "house" and not pieces else None)); self.m = m
         if q["use"] == "house" and not pieces: self.guess(m["parts"])
+        self.fixed = bool(P) and q["use"] != "parking"; self.records = [dict(at=np.array(d[:2], float), z=d[2], head=d[3], w=d[4], kind=d[5], steps=(d + [None, 0])[6] if len(d) > 6 else None, apron=d[7] if len(d) > 7 else 0, ramp=d[8] if len(d) > 8 else 0) for d in P.get("doors", [])]; self.fixed_walks = P.get("walks")  # floor, doors and walks as they stand in the campus: the ground has been made for them (ordinary/placed.json)
+        if self.fixed and P.get("z0") is not None: q["z0"] = P["z0"]
         z0 = q["z0"] if q["z0"] is not None else float(np.median(survey.ground_height(*survey.footprint(bid).T)))
         if not m["parts"] or q["use"] != "parking" and not pieces and max(p["z"] + .25 * np.tan(np.radians(p["pitch"])) * min(np.ptp(p["ring"], 0)) for p in m["parts"]) - z0 < 2.3: m["parts"] = self.unseen(m) or m["parts"]
         A = [p["n"] for p in m["parts"]]; self.main = max(m["parts"], key=lambda p: p["n"] * (1.5 if p["kind"] != "flat" or max(A) > 900 else 1)); self.storeys()
@@ -96,7 +101,7 @@ class Gen:
 
     # ------------------------------------------------------------ walls and roofs
     def raise_shells(self):
-        q = self.sp; parts = self.m["parts"]; over = (q["roof"] or {}).get("overhang", self.k["overhang"]); ovs = [0.0 if p["kind"] == "flat" else float((p.get("given") or {}).get("overhang", over)) for p in parts]; polys = [Polygon(p["ring"]) for p in parts]; Z = [p["z"] for p in parts]
+        q = self.sp; parts = self.m["parts"]; over = (q["roof"] or {}).get("overhang", self.k["overhang"]); ovs = [float((p.get("given") or {}).get("overhang", 0.0 if p["kind"] == "flat" else over)) for p in parts]; polys = [Polygon(p["ring"]) for p in parts]; Z = [p["z"] for p in parts]
         for i, p in enumerate(parts):
             r = p["ring"]; n = len(r); e = np.roll(r, -1, 0) - r; L = np.hypot(*e.T); o = np.c_[e[:, 1], -e[:, 0]] / L[:, None]; dw, dr = np.full(n, -ovs[i]), np.zeros(n); p["inner"], p["shared"] = [], []
             for k in range(n):
@@ -104,8 +109,12 @@ class Gen:
                 if not hit: continue
                 j = max(hit, key=lambda h: h[1])[0]; cov = sum(h for _, h in hit)
                 if p["kind"] == "pitched" and k in p["gables"]:  # the top edge of a lean-to: wall and roof end there
+                    if (p.get("given") or {}).get("stand"): p["inner"].append(k); dw[k] = dr[k] = 0.0; continue  # its gable wall stands above the lower roof beside it
                     up = M.reach(r, p["gables"], Q - o[k] * .02)
                     if up is not None and up.min() > .93 * up.max() and up.max() > .9 * np.abs((r - r[k]) @ o[k]).max(): p["inner"].append(k); dw[k] = dr[k] = 0.0; continue
+                    if up is not None and parts[j]["kind"] == "pitched" and up.max() > .8:  # two halves back to back: both slopes fall away from the same ridge
+                        me, he, on = (M.height(P_, Q + o[k] * d) for P_, d in ((p, -.02), (parts[j], .02), (parts[j], .5))); t_ = int(np.argmax(np.minimum(me, he)))
+                        if me[t_] > me.max() - .2 and abs(me[t_] - he[t_]) < .2 and on[t_] < he[t_] - .05: p["inner"].append(k); dw[k] = dr[k] = 0.0; continue
                     if up is not None and parts[j]["kind"] == "flat" and Z[i] <= Z[j] + .25 and M.height(p, Q - o[k] * .02).max() > Z[j] + .4: p["inner"].append(k); dw[k] = dr[k] = 0.0; continue  # half a gable over a flat roof that lies higher than the eave
                 if cov < .8 or Z[i] > Z[j] + .25 and parts[j]["kind"] != "pitched": p["shared"].append((k, j)); continue
                 under = Z[i] > Z[j] + .25 and p["kind"] == "pitched" and k in p["gables"] and M.ridge(p) < M.ridge(parts[j]) + .3  # higher eaves but no higher ridge: it still runs into the neighbour's slope
@@ -113,9 +122,13 @@ class Gen:
                 D = max(ovs[j] + .35, (Z[i] - Z[j]) / max(np.tan(np.radians(parts[j]["pitch"])), .1) + .25 if under else 0); rise = 0.0  # into the neighbour, at least behind its wall
                 if p["kind"] == "pitched" and k in p["gables"]:  # the ridge runs on until the neighbour's slope is as high
                     s = np.arange(.1, 9, .15); mid = M.reach(r, p["gables"], Q); top = p["z"] + np.tan(np.radians(p["pitch"])) * (mid.max() if mid is not None else 0); c = Q[int(np.argmax(mid))] if mid is not None else Q[7]; X = c + o[k] * s[:, None]; ins = shapely.contains_xy(polys[j], *X.T); H = np.where(ins, M.height(parts[j], X), -1e9); ok = np.flatnonzero(H > top - .03); lim = s[ins].max() if ins.any() else 0; rise = float(s[ok[0]] + .15) if len(ok) else (min(D, lim) if not ins.any() or H.max() < p["z"] else float(s[int(np.argmax(H))]))
+                    low = np.flatnonzero(H > p["z"] + .12)
+                    if not len(ok) and len(low) and H.max() < top - .2 and H[ins][0] < H.max() - .3: p["gables"] = tuple(v for v in p["gables"] if v != k); rise = float(s[low[0]]) + .1; os.environ.get("EMORY_SAY") and print(self.id, "hip into the neighbour", p.get("given", {}) and p["given"].get("name"), i, k, round(top - float(H.max()), 2), "neighbour", np.round(H[ins][::6], 2).tolist(), "eave", round(p["z"], 2))  # it never is: the ridge ends in a hip that comes down on that slope
                 dw[k] = D; dr[k] = max(D, rise); p["inner"].append(k)
             wall, roof = shifted(r, dw), shifted(r, dr); name = (p.get("given") or {}).get("name", f"part{i}"); s = Shell(p, wall, roof, ovs[i], name)
-            if not s.poly.is_valid or s.poly.area < 3: continue
+            if not s.poly.is_valid or s.poly.area < 3:
+                if p["n"] > 9: print(self.id, f"piece {name} of {p['n']:.0f} m2 left out: its walls do not close")
+                continue
             s.para = float(s.given.get("parapet", (q["roof"] or {}).get("parapet", self.k["parapet"]))) if s.flat else 0.0; self.shells.append(s)
         for s in self.shells:  # a portico that runs along the whole front stands under the main roof: the wall steps back
             s.cut = None
@@ -139,7 +152,7 @@ class Gen:
 
     def foot(self, a, e):
         """Lowest ground along a wall and half a metre in front of it."""
-        d = (e - a) / max(np.hypot(*(e - a)), 1e-9); o = np.array([d[1], -d[0]]) * .5; return float(min(self.b.ground_along(a, e).min(), self.b.ground_along(a + o, e + o).min()))
+        d = (e - a) / max(np.hypot(*(e - a)), 1e-9); o = np.array([d[1], -d[0]]) * .5; c = self.b.campus(np.array([a, e])); return float(min(self.b.ground_along(a, e).min(), self.b.ground_along(a + o, e + o).min())) - (rim.LOOSE if rim.beyond(*c.T).any() else 0)
 
     def shell(self, name): return next(s for s in self.shells if s.name == name)
 
@@ -198,6 +211,25 @@ class Gen:
         if not ok: return None
         want = f.L / 2 if main else f.L * (.82 if self.rnd("exit", round(f.head)) > .5 else .18); return f, float(min(ok, key=lambda u: abs(u - want)))
 
+    def recorded(self, d, f=None, u=None, w=None):
+        """The door of the model in the campus that this one is (ordinary/placed.json): dict(at, z, head, w) or None. Each serves once."""
+        kind = "exit" if d["kind"] in ("service", "dock", "garage") else "door"; C = []
+        for r in self.records:
+            if r.get("used") or r["kind"] != kind or w and r["w"] and abs(r["w"] - w) > .35: continue
+            if f is None: C.append((-(r["w"] or 0), id(r), r)); continue
+            q = self.S.local(r["at"]); far = np.hypot(f.u_of(*q) - u, 0); off = abs(float(f.out @ (q - f.a)))
+            if turn(r["head"], f.head) < 25 and far < 16 and off < 5: C.append((far + 2 * off, id(r), r))
+        if not C: return None
+        r = min(C)[2]; r["used"] = True; return r
+
+    def wall_of(self, r):
+        """Wall and place of a recorded door: the wall in front of it that looks the same way."""
+        q = self.S.local(r["at"]); C = []
+        for f in self.sides():
+            u = f.u_of(*q); off = float(f.out @ (q - f.a))
+            if turn(f.head, r["head"]) < 8 and -.02 < u < f.L + .02: C.append((abs(off) + (.6 if off > .05 else 0), id(f), f, float(u)))
+        return min(C)[2:] if C else None
+
     def leaf(self, d, w, h):
         """Door by kind: (opening, width, height)."""
         q = self.sp; k = d["kind"]; house = q["use"] == "house"; note = (d.get("note") or "").lower(); mat = d.get("mat"); rgb = d.get("rgb"); wall = self.wmat
@@ -221,6 +253,11 @@ class Gen:
         for f in sorted(self.sides(), key=lambda f: -f.L):  # an emergency exit on every long side that has none
             if q["use"] in ("house", "parking") or not q["exits"] or f.L < 40 or self.seen(f, q["z0"] + 2.5) < 32 or any(e["f"] is f for e in self.done_doors): continue
             self.entrance(dict(kind="exit", side=f.head, at=self.b.campus(f.point(f.L * (.86 if self.rnd("x", f.i) > .5 else .14))).tolist()))
+        from special import SPECIAL
+        for r in self.records if self.fixed and self.id not in SPECIAL else ():  # doors that the packer has forgotten since
+            if r.get("used"): continue
+            w = self.wall_of(r)
+            if w: r["used"] = True; self.entrance(dict(kind=("garage" if (r["w"] or 0) > 2.6 else "service") if r["kind"] == "exit" else "exit" if q["use"] != "house" else "side", side=w[0].head, at=r["at"].tolist(), z=r["z"], w=r["w"], exact=True, record=r))
 
     def paths(self):
         """Nearest paving of the map from points in our frame: a search tree over every square metre round the house."""
@@ -231,7 +268,12 @@ class Gen:
 
     def front_door(self, hint=None):
         """The main entrance where nobody has read one off a photograph: where a path is near, the way up is short and the wall has room. hint: the place the packer guessed."""
-        q = self.sp; z0 = q["z0"]; small = q["use"] == "plant" and Polygon(self.m["ring"]).area < 90; T = self.paths(); best = None; at = self.place(hint) if hint else None; Fmax = max((f.L for f in self.sides()), default=1); kind = "service" if small else "main"
+        q = self.sp; z0 = q["z0"]; small = q["use"] == "plant" and Polygon(self.m["ring"]).area < 90
+        if self.fixed:
+            r = self.recorded(dict(kind="service" if small else "main")); w = self.wall_of(r) if r else None
+            if w: kind = "service" if small else "main"; plain = abs(self.leaf(dict(kind=kind, plain=True), None, None).w - (r["w"] or 0)) < abs(self.leaf(dict(kind=kind, plain=False), None, None).w - (r["w"] or 0)); self.entrance(dict(kind=kind, plain=plain, side=w[0].head, at=r["at"].tolist(), z=r["z"], exact=True, record=r, **({k: hint[k] for k in ("cover",) if hint and k in hint})))
+            return
+        T = self.paths(); best = None; at = self.place(hint) if hint else None; Fmax = max((f.L for f in self.sides()), default=1); kind = "service" if small else "main"
         for f, plain in [(f, v) for v in (False, True) for f in self.sides()]:
             if plain and best is not None: break
             op = self.leaf(dict(kind=kind, plain=plain), None, None); w, h = op.bounds()[1] - op.bounds()[0], op.h
@@ -252,7 +294,12 @@ class Gen:
     def entrance(self, d):
         q = self.sp; w0 = d.get("w") if not d.get("auto") else None; s = self.spot(d); main = d["kind"] == "main"
         if s is None: return
-        f, u = s; op = self.leaf(d, w0, d.get("h")); x0, x1, v0, v1 = op.bounds(); half = max(-x0, x1); z0 = q["z0"]; po = q["portico"]; tall = op.h; own = d.get("z")
+        f, u = s
+        if self.fixed and not d.get("record"):
+            r = self.recorded(d, f, u, self.leaf(d, w0, d.get("h")).w); w = self.wall_of(r) if r else None
+            if w is None: return
+            f, u = w; d = dict(d, z=r["z"], exact=True, record=r)
+        op = self.leaf(d, w0, d.get("h")); x0, x1, v0, v1 = op.bounds(); half = max(-x0, x1); z0 = q["z0"]; po = q["portico"]; tall = op.h; own = d.get("z")
         if u - half < .15 or u + half > f.L - .15:
             if 2 * half + .35 > f.L: return
             u = float(np.clip(u, half + .16, f.L - half - .16))
@@ -263,10 +310,11 @@ class Gen:
         else: z = gm + .015
         if d.get("steps") is not None and not main: z = max(z, min(gm + .16 * d["steps"], z0 + .02)) if d["steps"] else gm + .015
         if main and z < gm + .012: z = gm + .015
+        if d.get("record"): z = own
         if main and not d.get("exact") and z - self.ground(f, u, 2.0) > 1.35 and not d.get("steps") and not po:  # too many steps for a front door: go along the wall to where the ground comes up, or enter the lower storey
             C = [(abs(v - u) * .12 + max(0.0, z - self.ground(f, v, 2.0)) * 2, v) for v in np.arange(half + .3, f.L - half - .3, .5) if abs(v - u) < 15 and self.ground(f, v, .8) < z and self.open(f, v - half, v + half, z + .3) and self.free(f, v - half, v + half, z - .1, z + op.h)]
             if C: u = float(min(C)[1])
-        if not main and abs(z - z0) < .35 and z0 >= gm: z = z0
+        if not main and abs(z - z0) < .35 and z0 >= gm and not d.get("record"): z = z0
         if z + op.h > f.top - .1 or not self.open(f, u - half, u + half, z + .3) or not self.free(f, u - half, u + half, z - .1, z + op.h):
             ok = [v for v in np.arange(half + .2, f.L - half - .2, .2) if self.open(f, v - half, v + half, z + .3) and self.free(f, v - half, v + half, z - .1, z + op.h)]
             if not ok or z + op.h > f.top - .1: return
@@ -285,27 +333,32 @@ class Gen:
         with f.on(u, z) as p: p.quad((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, dp + .1, 0), (-w / 2, dp + .1, 0), "step_stone"); p.collide_quad((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, dp + .1, 0), (-w / 2, dp + .1, 0))
 
     def flight(self, f, u, w, z, d, mat, *, rise=.165, run=.32, wide=None):
-        """How many steps lead from a landing d deep at height z down to the ground: (risers, height of a riser, distance of the foot from the wall)."""
+        """How many steps lead from a landing d deep at height z down to the ground: (risers, height of a riser, distance of the foot from the wall). As many as in the campus, where the door stands there already."""
+        pin = getattr(self, "pin", None)
         for n in range(0, 36):
             o = d + max(n - 1, 0) * run; g = np.median([self.ground(f, u + k * w, o + .12) for k in (-.45, -.2, 0, .2, .45)]); h = (z - g) / n if n else z - g
-            if n == 0 and h <= .06 or n and h <= rise + .008: return n, float(h), o
+            if pin is not None and n < 2 and not pin["steps"] and (n or h <= .06): return n, float(h), o
+            if pin is not None and pin["steps"]:
+                if n >= pin["steps"] and .02 < h < .2: return n, float(h), o
+            elif n == 0 and h <= .06 or n and h <= rise + .008: return n, float(h), o
         return n, float(h), o
 
     def landing(self, rec):
         """Level ground in front of a door, steps and rails down to the terrain, a ramp where a building of the university needs one, and a roof over it."""
         d, f, u, z, op = (rec[k] for k in ("d", "f", "u", "z", "op")); q = self.sp; main = d["kind"] == "main"; house = q["use"] == "house"; dock = d["kind"] in ("dock", "garage"); w = op.w + (1.2 if main and not house else .7 if not dock else .4); dp = 2.0 if main and not house else 1.5 if main else 1.35; w = min(w, 2 * min(u, f.L - u) - .1) if not main else w
-        mat = "brick_red" if house and self.wmat in BRICK else "step_concrete"; top = "paver_brick" if house and self.wmat in BRICK else "step_stone" if main and self.rnd("land") < .5 else "step_concrete"; n, h, o = self.flight(f, u, w, z, dp, mat); b = self.b
+        mat = "brick_red" if house and self.wmat in BRICK else "step_concrete"; top = "paver_brick" if house and self.wmat in BRICK else "step_stone" if main and self.rnd("land") < .5 else "step_concrete"; self.pin = pin = d.get("record"); n, h, o = self.flight(f, u, w, z, dp, mat); self.pin = None; b = self.b
         with f.on(u, z) as p:
             if n == 0:
                 p.extrude([(-w / 2, -dp), (w / 2, -dp), (w / 2, 0), (-w / 2, 0)], -.6, 0, mat, cap_mat=top, collide=True)
             else:
                 ch = dict(w=.28, h=.06, mat=mat if mat in BRICK else "step_concrete", cap=.06) if n >= 3 else None; p.steps(w, n, h, .32, top if top != "paver_brick" else "brick_red", landing=dp, cheeks=ch, side_mat=mat, below=.7)
                 if n >= 3: [p.handrail([(s * (w / 2 - .06), -.25, 0), (s * (w / 2 - .06), -dp, 0), (s * (w / 2 - .06), -o, -(n - 1) * h)], end=.28, rails=1 if house else 2, post=1.6) for s in (-1, 1)]
-        if n == 0 and h > .03: self.apron(f, u, w, z, dp)
+        if pin["apron"] if pin else n == 0 and h > .03: self.apron(f, u, w, z, dp, pin["apron"] - dp if pin else None)
         self.pad(f, u - w / 2 - .3, u + w / 2 + .3, o + .05); self.reserve(f, u - w / 2 - .15, u + w / 2 + .15, -99, z + .05); rec.update(out=o + .15, wide=w, n=n); self.walks.append(dict(f=f, u=u, out=o + .1, w=min(w, 1.5 if house else 2.4 if main else 1.5), z=z - n * h, main=main, house=house))
         cov = d.get("cover") or ("porch" if house and main else "canopy" if main else "none"); hd = z + op.h + .28
         if n and main and not house and z - n * h < z - .1: self.ramp(rec, w, dp, n * h)
-        if cov in ("canopy",) and hd + .4 < f.top or main and not house and cov in ("porch", "portico") and hd + .4 < f.top:
+        if main and houses.shaded(self, f, u): pass  # the canopy or awning of the photograph hangs there
+        elif cov in ("canopy",) and hd + .4 < f.top or main and not house and cov in ("porch", "portico") and hd + .4 < f.top:
             cw = min(w + .8, 2 * min(u, f.L - u) - .3); m = ("bronze_dark", "metal_panel_dark", "aluminium")[int(self.rnd("canopy") * 3)]
             with f.on(u, hd) as p: p.canopy(cw, dp - .1, .16, m, rods=2 if self.rnd("rods") < .6 and hd + 1.4 < f.top else 0, rise=.95, glass=self.rnd("cg") < .3)
             self.reserve(f, u - cw / 2 - .1, u + cw / 2 + .1, hd - .1, hd + (1.25 if self.rnd("rods") < .6 else .3))
@@ -314,9 +367,9 @@ class Gen:
             with f.on(u, z + op.h + .22) as p: p.canopy(op.w + .5, .8, .08, "metal_panel_dark", rods=0, lights=False)
             self.reserve(f, u - op.w / 2 - .3, u + op.w / 2 + .3, z + op.h, z + op.h + .35)
 
-    def apron(self, f, u, w, z, dp):
+    def apron(self, f, u, w, z, dp, L=None):
         """A gentle slope from a low edge to the ground instead of a stumbling block."""
-        L = max(.5, (z - self.ground(f, u, dp + .6)) * 12); y0, y1 = -dp, -dp - L
+        L = max(.4, L if L else (z - self.ground(f, u, dp + .6)) * 12); y0, y1 = -dp, -dp - L
         with f.on(u, 0) as p: a = [self.ground(f, u + s * w / 2, dp + L) + .012 for s in (-1, 1)]; p.quad((-w / 2, y1, a[0]), (w / 2, y1, a[1]), (w / 2, y0, z), (-w / 2, y0, z), "step_concrete")
 
     def ramp(self, rec, w, dp, drop):
@@ -327,6 +380,9 @@ class Gen:
             room = (f.L - u if s > 0 else u) - w / 2; L = drop * 12.3
             for _ in range(4): L = float(np.clip((z - self.ground(f, np.clip(u + s * (w / 2 + L), 0, f.L), .95)) * 12.3, .6, 30))
             if L + .8 < room and self.open(f, *sorted((u + s * w / 2, u + s * (w / 2 + L))), -50) and (best is None or L < best[0]): best = (L, s)
+        pin = rec["d"].get("record")
+        if pin and not pin["ramp"]: return
+        if pin: best = (abs(pin["ramp"]), 1 if pin["ramp"] > 0 else -1)
         if best is None: self.b.note("The main entrance has steps and no ramp: there is no room for one along the wall."); return
         L, s = best; g = self.ground(f, u + s * (w / 2 + L), .95)
         with f.on(u, z) as p: p.ramp((s * w / 2, -.95, 0), (s * (w / 2 + L), -.95, g + .02 - z), 1.3, "step_concrete", rail=dict(h=.9, rails=2, post=1.8) if L > 1.6 else None)
@@ -341,9 +397,13 @@ class Gen:
         if main or q["use"] == "house":
             for s in ((-1, 1) if n > 1 and main else (1,)):
                 x = uu + s * (op.w / 2 + (.42 if main else .3))
-                if not .15 < x < g.L - .15: continue
+                if not .15 < x < g.L - .15 or any(a - .2 < x < c + .2 and a_ < z + 2.4 and c_ > z + 1.5 for a, c, a_, c_ in self.shopwindows(g)): continue
                 with g.on(x, z + (1.95 if q["use"] == "house" else 2.25)) as p: p.wall_lantern(w=.1, h=.4) if q["use"] == "house" else p.wall_light("sconce")
                 self.reserve(g, x - .16, x + .16, z + 1.4, z + 2.5)
+
+    def shopwindows(self, f):
+        """Fields of glass that the table puts on a wall: [(from, to, low, high)] along it."""
+        return [(self.left(f) + q["from"] - float(f.a @ f.dir), self.left(f) + q["to"] - float(f.a @ f.dir), *q["z"]) for q in self.sp["glass"] if turn(f.head, q["side"]) < 30]
 
     # ------------------------------------------------------------ porches and porticos
     def porch(self, rec, w, dp, hd):
@@ -353,12 +413,12 @@ class Gen:
             for s in (-1, 1):
                 x = s * (w / 2 - .14)
                 with p.at(x, -dp + .16, z) as c: c.box(-r, r, -r, r, 0, top - z, WHITE, skip="TD", collide=True); c.box(-r * 1.4, r * 1.4, -r * 1.4, r * 1.4, 0, .1, WHITE, skip="D", lod=MID); c.box(-r * 1.4, r * 1.4, -r * 1.4, r * 1.4, top - z - .1, top - z, WHITE, skip="T", lod=MID)
-            p.deck([(-w / 2, -dp), (w / 2, -dp), (w / 2, 0), (-w / 2, 0)], top, top + .24, WHITE, collide=False); rm = self.roofmat()
+            p.deck([(-w / 2, -dp), (w / 2, -dp), (w / 2, 0), (-w / 2, 0)], top, top + .24, WHITE, collide=False); rm, rt = self.roofmat(), self.rooftint()
             if gable:
                 rise = w / 2 * .55; a, o = w / 2 + .14, .16
                 p.poly([(-w / 2, -dp, top + .24), (w / 2, -dp, top + .24), (0, -dp, top + .24 + rise)], WHITE)
-                for s in (-1, 1): t = rise / (w / 2); q = [(s * a, -dp - o, top + .24 - .14 * t), (0, -dp - o, top + .27 + rise), (0, .1, top + .27 + rise), (s * a, .1, top + .24 - .14 * t)]; p.poly(q if s < 0 else q[::-1], rm); p.poly([(x, y, v - .06) for x, y, v in (q[::-1] if s < 0 else q)], WHITE, lod=MID); e = [(s * a, -dp - o, top + .18 - .14 * t), (s * a, -dp - o, top + .24 - .14 * t), (0, -dp - o, top + .27 + rise), (0, -dp - o, top + .15 + rise)]; p.poly(e if s > 0 else e[::-1], WHITE)
-            else: p.quad((-w / 2 - .1, -dp - .1, top + .24), (w / 2 + .1, -dp - .1, top + .24), (w / 2 + .1, 0, top + .52), (-w / 2 - .1, 0, top + .52), rm); p.sweep([(-w / 2, 0), (-w / 2, -dp), (w / 2, -dp), (w / 2, 0)], P.cornice(.14, .1), WHITE, z=top + .1)
+                for s in (-1, 1): t = rise / (w / 2); q = [(s * a, -dp - o, top + .24 - .14 * t), (0, -dp - o, top + .27 + rise), (0, .1, top + .27 + rise), (s * a, .1, top + .24 - .14 * t)]; p.poly(q if s < 0 else q[::-1], rm, tint=rt); p.poly([(x, y, v - .06) for x, y, v in (q[::-1] if s < 0 else q)], WHITE, lod=MID); e = [(s * a, -dp - o, top + .18 - .14 * t), (s * a, -dp - o, top + .24 - .14 * t), (0, -dp - o, top + .27 + rise), (0, -dp - o, top + .15 + rise)]; p.poly(e if s > 0 else e[::-1], WHITE); v = top + .24 - .14 * t; e = [(s * a, -dp - o, v - .06), (s * a, .1, v - .06), (s * a, .1, v), (s * a, -dp - o, v)]; p.poly(e if s > 0 else e[::-1], WHITE, lod=MID)
+            else: p.quad((-w / 2 - .1, -dp - .1, top + .24), (w / 2 + .1, -dp - .1, top + .24), (w / 2 + .1, 0, top + .52), (-w / 2 - .1, 0, top + .52), rm, tint=rt); p.sweep([(-w / 2, 0), (-w / 2, -dp), (w / 2, -dp), (w / 2, 0)], P.cornice(.14, .1), WHITE, z=top + .1)
         self.reserve(f, u - w / 2 - .1, u + w / 2 + .1, top - .1, top + (.45 + w / 2 * .55 if gable else .6))
 
     def portico(self, rec, po):
@@ -377,7 +437,7 @@ class Gen:
         back = f; dr = po.get("recess"); k = self.over(f, u0 - W / 2, u0 + W / 2); f.gr[k] = np.minimum(f.gr[k], z - .02); f.paved[k] = True
         if dr: back = f.recess(Void(dr["w"], dr["h"], depth=dr["d"]), u0, z); self.adopt(back, f, u0 - back.L / 2, dr["d"]); self.reserve(f, u0 - dr["w"] / 2, u0 + dr["w"] / 2, -99, z + dr["h"])
         shift = u0 - back.L / 2 if back is not f else 0.0; ud = rec["u"] - shift; op = rec["op"]; back.put(op, ud, z); x0, x1, *_ = op.bounds(); self.reserve(back, ud + x0 - .15, ud + x1 + .15, z - .4, z + op.h + .45); rec.update(wall=back, wu=ud, front=True)
-        n1, h1, o1 = self.flight(f, u0, W, z, D + .02, "step_stone"); sw = float(po.get("steps_w", W - 4 * r if n1 > 1 else W)); fz = z - .02; full = [(-W / 2 - .05, yf - .05), (W / 2 + .05, yf - .05), (W / 2 + .05, 0), (-W / 2 - .05, 0)]
+        self.pin = d.get("record"); n1, h1, o1 = self.flight(f, u0, W, z, D + .02, "step_stone"); sw = float(po.get("steps_w", W - 4 * r if n1 > 1 else W)); fz = z - .02; full = [(-W / 2 - .05, yf - .05), (W / 2 + .05, yf - .05), (W / 2 + .05, 0), (-W / 2 - .05, 0)]
         with f.on(u0, 0) as p:
             floor = po.get("floor", "paver_brick" if base in BRICK else "step_stone"); a = back.L / 2
             if dr: p.quad((-a, -.02, fz), (a, -.02, fz), (a, dr["d"] + .02, fz), (-a, dr["d"] + .02, fz), floor); p.collide_quad((-a, -.02, fz), (a, -.02, fz), (a, dr["d"] + .02, fz), (-a, dr["d"] + .02, fz)); p.quad((-.5, dr["d"] * .5 - .09, z + dr["h"] - .02), (-.5, dr["d"] * .5 + .09, z + dr["h"] - .02), (.5, dr["d"] * .5 + .09, z + dr["h"] - .02), (.5, dr["d"] * .5 - .09, z + dr["h"] - .02), "lamp_glow", lod=MID); p.mark("light", 0, dr["d"] * .5, z + dr["h"] - .1, light="ceiling")
@@ -385,14 +445,15 @@ class Gen:
             if n1:
                 n1, h1, o1 = self.flight(f, u0, sw, z - .02, D + .05, base)
                 with p.at(0, yf - .05, fz) as s: s.steps(sw, max(n1, 1), h1 if n1 else .1, .32, "brick_red" if base in BRICK and base != "brick_white" else base if base not in BRICK else "step_stone", landing=0, side_mat=base, below=.6, cheeks=None)
+                self.pin = None
                 if n1 >= 3 or po.get("rails"):
                     for s in ((-1, 1) if sw > 3 else (-1, 1)): xx = s * min(sw / 2 - .2, 1.55); p.handrail([(xx, yf - .1, fz), (xx, yf - .05 - (n1 - 1) * .32, fz - (n1 - 1) * h1)], end=.25, rails=1, mat="bronze_dark")
             for x in xs:
                 with p.at(float(x), yf + r * 1.35, fz) as s: self.support(s, r, zc - fz, order, mat, square, fl, "taper" in shape)
             for sx in (-1, 1):  # pilasters on the wall
-                with p.at(float(sx * X), 0, fz) as s: s.pilaster(1.7 * r, zc - fz, .1 + (.03 if back is not f else 0), mat, lod=MID)
+                with p.at(float(np.clip(u0 + sx * X, r, f.L - r) - u0) if 2 * r < f.L else float(sx * X), 0, fz) as s: s.pilaster(1.7 * r, zc - fz, .1 + (.03 if back is not f else 0), mat, lod=MID)
             bw = 2 * r * .92; yb = yf + r * 1.35 + bw / 2; a = W / 2; ob = min(.32, ent * .4)
-            p.box(-a, a, yb - bw, yb, zc, zt, mat, skip="T" + ("F" if False else "")); p.box(-a, -a + bw, yb, 0, zc, zt, mat, skip="TF"); p.box(a - bw, a, yb, 0, zc, zt, mat, skip="TF"); p.quad((-a + bw, 0, zc + ob), (a - bw, 0, zc + ob), (a - bw, yb, zc + ob), (-a + bw, yb, zc + ob), mat)
+            T = "" if under else "T"; p.box(-a, a, yb - bw, yb, zc, zt, mat, skip=T); p.box(-a, -a + bw, yb, 0, zc, zt, mat, skip=T + "F"); p.box(a - bw, a, yb, 0, zc, zt, mat, skip=T + "F"); p.quad((-a + bw, 0, zc + ob), (a - bw, 0, zc + ob), (a - bw, yb, zc + ob), (-a + bw, yb, zc + ob), mat)
             line = [(-a, 0), (-a, yb - bw), (a, yb - bw), (a, 0)]; p.sweep(line, Profile(0, 0).to(.035, .0).to(.035, .05).to(0, .06), mat, z=zc + ent * .38, lod=MID)
             if ent > 1.3 and "wreath" in (po.get("note") or ""): self.wreaths(p, W, yb - bw, zc + ent * .62)
             if not under: self.portico_roof(p, po, f, u0, a, yb - bw, zt, mat)
@@ -422,6 +483,7 @@ class Gen:
             top = zt + k + rise + .05; back = (top - ze) / sl - main.ov + .25 if sl else .3; lift = pr.height * .35; w = a + o + .05; e = zt + k - o * t + .04 + lift * 0; q = [(-w, yf - o - .05, e - .05 * t), (0, yf - o - .05, top + .02), (0, max(back, .3), top + .02), (-w, max(back, .3), e - .05 * t)]
             for s in (1, -1): r = [(s * x, y, v) for x, y, v in q]; p.poly(r if s > 0 else r[::-1], self.roofmat(), tint=self.rooftint())
             for s in (1, -1): r = [(s * x, y, v - .05) for x, y, v in q]; p.poly(r[::-1] if s > 0 else r, mat, lod=MID)
+            y0 = yf - o - .05; p.poly([(-w, y0, e - .05 * t - .05), (0, y0, top - .03), (0, y0, top + .02), (-w, y0, e - .05 * t)], mat); p.poly([(0, y0, top - .03), (w, y0, e - .05 * t - .05), (w, y0, e - .05 * t), (0, y0, top + .02)], mat)
             for s in (1, -1): x0 = s * w; r = [(x0, yf - o - .05, e - .05 * t - .09), (x0, max(back, .3), e - .05 * t - .09), (x0, max(back, .3), e - .05 * t), (x0, yf - o - .05, e - .05 * t)]; p.poly(r if s > 0 else r[::-1], mat, lod=MID)
             self.gable_top = top
         else:
@@ -434,7 +496,7 @@ class Gen:
         """Round window in a pediment, drawn on the wall: moulded ring with four key blocks, glass and a wheel of bars. Local z points out of the wall."""
         if R < 0 or self.sp["portico"].get("fan"):  # half-round fan light
             R = abs(R); t = np.linspace(0, np.pi, 13); arc = lambda r, h: np.c_[np.cos(t) * r, np.sin(t) * r - R * .4, np.full(13, h)]
-            p.poly(arc(R, .02), "glass_window", lod=MID); p.grid(np.stack([arc(R + .11, .0), arc(R + .11, .05), arc(R, .05), arc(R, .02)], 0), mat, lod=MID); p.box(-R - .11, R + .11, -R * .4 - .09, -R * .4, 0, .06, mat, skip="D", lod=MID)
+            p.poly(arc(R, .02), "glass_window", lod=MID); p.grid(np.stack([arc(R + .11, .0), arc(R + .11, .05), arc(R, .05), arc(R, .02)], 0), mat, flip=True, lod=MID); p.box(-R - .11, R + .11, -R * .4 - .09, -R * .4, 0, .06, mat, skip="D", lod=MID)
             for k in (45, 90, 135): c, s = np.cos(np.radians(k)), np.sin(np.radians(k)); a = np.array([c * R * .2, s * R * .2 - R * .4]); e = np.array([c * R, s * R - R * .4]); o = np.array([-s, c]) * .012; p.poly([(*(a - o), .04), (*(e - o), .04), (*(e + o), .04), (*(a + o), .04)], mat, lod=FINE)
             return
         p.revolve(Profile(R + .15, 0).to(R + .15, .035).to(R + .11, .07).to(R + .04, .07).to(R, .02), mat, n=(24, 12, 0), caps=False); t = np.linspace(0, 2 * np.pi, 25)[:-1]; p.poly(np.c_[np.cos(t) * R, np.sin(t) * R, np.full(24, .022)], "glass_window", lod=MID)
@@ -533,6 +595,12 @@ class Gen:
         else: put(f, u)
         self.reserve(f, a - ext, c + ext, z + v0, z + v1); return True
 
+    def high(self, f, u, q, room):
+        """Where the ground stands too high for the usual window of the ground floor: a low one under the same lintel, no blank wall."""
+        if q is None or q.get("none") or q["sill"] <= .3: return False
+        k = self.over(f, u - q["w"] / 2, u + q["w"] / 2); s = float(f.gr[k].max()) + CLEAR + .03 - self.level[0]; h = q["sill"] + q["h"] - s
+        return q["sill"] < s and h > .48 and self.window_at(f, u, 0, {**q, **({} if h > .7 * q["h"] and q.get("kind") != "sash" else {"kind": "fixed", "panes": "2x1" if h < .9 else "2x2"}), "sill": round(s, 2), "h": round(h, 2), "shutters": None}, room=room)
+
     def use(self, storey, f):
         u = self.sp["use"]
         if u == "house": return "bedroom" if storey > 0 else "hall" if rnd(self.id, "g", f.i) < .4 else "library"
@@ -571,7 +639,9 @@ class Gen:
             if shed == 0: continue
             for st in range(-3, max(self.n + 2, 1)):
                 if st >= n or st not in self.level: continue
-                for u, k in zip(us, no): self.window_at(f, u, st, self.window_line(f, st, k, len(us)), room=k // 2)
+                for u, k in zip(us, no):
+                    w = self.window_line(f, st, k, len(us))
+                    if not self.window_at(f, u, st, w, room=k // 2) and st == 0: self.high(f, u, w, k // 2)
 
     # ------------------------------------------------------------ foot of the walls
     def plinths(self):
@@ -599,16 +669,21 @@ class Gen:
                 i = j + 1
 
     def plinth_piece(self, f, u0, u1, z, mat, out, end):
-        cuts = []
+        cuts, gaps = [], []
         for r in f.ops:
             x0, x1, v0, v1 = r["op"].bounds(); s = .02
-            if r["v"] + v0 < z - .01 and r["v"] + v1 > f.gr.min() - .3: cuts.append((r["u"] + x0 - s, r["u"] + x1 + s))
+            if r["v"] + v0 < z - .01 and r["v"] + v1 > f.gr.min() - .3:
+                cuts.append((r["u"] + x0 - s, r["u"] + x1 + s))
+                if isinstance(r["op"], Door) and r["v"] + v0 < z - .4: gaps.append(cuts[-1])  # the far sheet leaves doors open as well: it stands before the far picture of a door
         lo = float(f.z0) if hasattr(f, "z0") and f.z0 else float(f.gr.min() - .5); lo = min(lo, float(np.nanmin(f.gr)) - .5); iv = [(u0, u1)]
         for a, c in cuts: iv = [p for x, y in iv for p in ((x, min(y, a)), (max(x, c), y)) if p[1] - p[0] > .06]
         nx = f.run.sides[(f.i + 1) % len(f.run.sides)]; convex = float(f.dir[0] * nx.dir[1] - f.dir[1] * nx.dir[0]) > .2 and f.run.closed
+        pv = f.run.sides[f.i - 1]; e0 = u0 - .06 if u0 < 1e-3 and f.run.closed and float(pv.dir[0] * f.dir[1] - pv.dir[1] * f.dir[0]) > .2 else u0; e1 = u1 + .06 if end and convex else u1  # the far sheets meet at the corners
         with f.on(0, 0) as p:
             tint = self.sp["wall"][0]["tint"] if mat == self.wmat else None
-            if self.b.thrift: p.quad((u0, -.06, lo), (u1, -.06, lo), (u1, -.06, z), (u0, -.06, z), mat, tint=tint, lod=(2,))
+            far = [(u0, u1)] if self.b.thrift else []
+            for a, c in gaps: far = [p_ for x, y in far for p_ in ((x, min(y, a)), (max(x, c), y)) if p_[1] - p_[0] > .06]
+            for a, c in far: a, c = e0 if a == u0 else a, e1 if c == u1 else c; p.quad((a, -.06, lo), (c, -.06, lo), (c, -.06, z), (a, -.06, z), mat, tint=tint, lod=(2,))
             for a, c in iv: c = c + out if end and abs(c - f.L) < 1e-3 and convex else c; p.sweep([(a, 0), (c, 0)], Profile(0, lo).to(out, lo).to(out, z - out).to(0, z), mat, lod=MID, tint=tint, bevel=0)
 
     def strips(self):
@@ -629,22 +704,36 @@ class Gen:
 
     # ------------------------------------------------------------ roofs
     def roofmat(self):
+        """Covering of the sloping roofs: measured in the aerial photograph of 2025 (`skin`), else what the photograph from the street shows, else a shingle by chance."""
+        k = (self.sp["line"].get("skin") or {}).get("mat")
+        if k: return houses.cover(k)
         c = (self.sp["roof"] or {}).get("rgb")
         if c and (self.sp["roof"] or {}).get("mat") == "roof_shingle_brown" and (max(c) - min(c)) / max(c) < .16: return "roof_shingle_grey"  # weathered brown is closer to the grey shingle
-        return (self.sp["roof"] or {}).get("mat") if (self.sp["roof"] or {}).get("mat") in ("roof_shingle_grey", "roof_shingle_brown", "roof_tile", "roof_slate", "roof_tile_flat", "roof_metal", "roof_copper") else ("roof_shingle_grey", "roof_shingle_brown")[int(self.rnd("roof") * 2)]
-    def rooftint(self): c = (self.sp["roof"] or {}).get("rgb"); return int(np.clip(128 + ((table.luminance(c) - 128) * .8 if c else 0) + (self.rnd("rt") - .5) * 50, 40, 216))
+        return (self.sp["roof"] or {}).get("mat") if (self.sp["roof"] or {}).get("mat") in ("roof_shingle_grey", "roof_shingle_brown", "roof_tile", "roof_slate", "roof_tile_flat", "roof_metal", "roof_copper") else houses.shingle(self)
+
+    def rooftint(self):
+        k = self.sp["line"].get("skin") or {}
+        if "tint" in k: return int(k["tint"])
+        c = (self.sp["roof"] or {}).get("rgb"); return int(np.clip(128 + ((table.luminance(c) - 128) * .8 if c else 0) + (self.rnd("rt") - .5) * 50, 40, 216))
+
+    def flatmat(self, s):
+        """Covering of a flat roof and its tint."""
+        g, q = s.given, self.sp; k = q["line"].get("flat") or {}; m = g.get("mat") or k.get("mat") or ((q["roof"] or {}).get("mat") if (q["roof"] or {}).get("kind") == "flat" else None) or ("roof_membrane_grey" if q["use"] == "house" and self.b.thrift else "roof_gravel" if q["use"] == "house" else "roof_membrane"); return m, g.get("tint", k.get("tint") if m == k.get("mat") else None)
 
     def roofs(self):
-        b = self.b; q = self.sp; house = q["use"] == "house"; rm, rt = self.roofmat(), self.rooftint()
+        b = self.b; q = self.sp; home = q["use"] == "house"; rm, rt = self.roofmat(), self.rooftint()
         for s in self.shells:
             p = s.p; g = s.given
             if s.flat:
-                fm = g.get("mat") or ((q["roof"] or {}).get("mat") if (q["roof"] or {}).get("kind") == "flat" else None) or ("roof_gravel" if house else "roof_membrane"); m, t = s.w[0]._mat_at(p["z"], 0); b.flat_roof(s.wall, p["z"], fm, parapet=s.para, thick=.25, wall_mat=m, tint=t if s.para else None, coping_mat=g.get("coping") or (WHITE if house else "aluminium" if self.rnd("cop") < .45 else self.trim["stone"])); self.units(s); continue
+                fm, ft = self.flatmat(s); m, t = s.w[0]._mat_at(p["z"], 0); cop = g.get("coping") or (WHITE if home else "aluminium" if self.rnd("cop") < .45 else self.trim["stone"]); b.flat_roof(s.wall, p["z"], fm, parapet=s.para, thick=.25, wall_mat=m, tint=t if s.para else None, coping_mat=cop); s.skin = (fm, ft)
+                if s.para and b.thrift: b._ribbon(_clean_ring(s.wall), p["z"] + s.para, p["z"] + s.para + .1, cop, 30, None, None, (2,))  # from afar the coping is left out: its face, or one looks through between the wall and the top of it
+                self.units(s); continue
             st = [stage(pitch=p["pitch"], to=p["deck"])] if p["deck"] else [stage(pitch=p["pitch"])]; z = p["z"]
             if g.get("ledge"): st = [stage(run=g["ledge"], rise=.07)] + st; z = z - .07
-            ring = s.ring; r = s.r = b.roof(ring, z=z, stages=st, gables=[k for k in p["gables"]], mat=rm, tint=rt, deck=(rm if p["gables"] and (house or s.poly.area < 400) else "roof_membrane") if p["deck"] else None, name=s.name); em = WHITE if house or self.rnd("soffit") < .5 else "wood_soffit" if rm == "roof_tile" else "paint_cream"; n = len(ring)
-            outer = [k for k in range(n) if k not in p["gables"] and k not in p["inner"]]; gm = q["gutter"] if q["gutter"] in MATERIAL_NAMES else WHITE if house else "copper_brown" if rm == "roof_tile" else "aluminium"; gut = bool(outer) and not g.get("ledge")
-            r.eaves(s.w, slope=False, mat=em, drop=.13, far_mat=gm if gut else None)
+            ring = s.ring; pm, pt = (houses.cover(g["mat"]), g.get("tint", 128)) if g.get("mat") else (rm, rt); r = s.r = b.roof(ring, z=z, stages=st, gables=[k for k in p["gables"]], mat=pm, tint=pt, tiles=False if home or q["use"] == "residence" else None, **houses.valley(self, pm), deck=(rm if p["gables"] and (home or s.poly.area < 400) else "roof_membrane") if p["deck"] else None, name=s.name); em = WHITE if home or self.rnd("soffit") < .5 else "wood_soffit" if rm == "roof_tile" else "paint_cream"; n = len(ring)
+            outer = [k for k in range(n) if k not in p["gables"] and k not in p["inner"]]; gm = q["gutter"] if q["gutter"] in MATERIAL_NAMES else WHITE if home else "copper_brown" if rm == "roof_tile" else "aluminium"; gut = bool(outer) and not g.get("ledge")
+            r.eaves(s.w, slope=False, mat=em, drop=.13, far_mat=gm if gut else None, **(dict(lod=MID) if home and b.thrift and not s.cut else {}))
+            if home and b.thrift and not s.cut: b.sweep(r.rim(), Profile(0, -.134).to(0, 0), gm if gut else em, closed=True, lod=(2,), min_out=(0, 0, 0), tol=(0, .02, .1))  # from afar the edge of the roof, nothing under it
             if gut: r.gutter(P.gutter(.11, .11), gm, edges=outer)
             self.frieze(s, em); self.pipes(s, outer, gm)
 
@@ -706,16 +795,10 @@ class Gen:
         return roof > .45 and (flat > .25 or u["h"] < 2.5) or flat > .7 and u["h"] < 2.5
 
     def furniture(self):
-        """Chimneys and dormers of the table."""
-        b = self.b; q = self.sp
-        for c in q["chimney"]:
-            p = self.S.local(np.array(c["at"], float)) if "at" in c else np.array(c["xy"], float); s = next((s for s in self.shells if s.r is not None and Polygon(s.ring).buffer(.4).contains(shapely.Point(*p))), None)
-            if s is None: s = min((s for s in self.shells if s.r is not None), key=lambda s: Polygon(s.ring).distance(shapely.Point(*p)), default=None)
-            if s is None: continue
-            pp = np.array(shapely.ops.nearest_points(Polygon(s.ring).buffer(-.6), shapely.Point(*p))[0].coords[0]); z = s.r.height(*pp); w, d = c.get("w", 1.05), c.get("d", .7); m = c.get("mat") or (self.wmat if self.wmat in BRICK else "brick_red")
-            with b.at(*pp, z) as t: t.chimney(w, d, max(.9, c["top"] - z), m, pots=c.get("pots", 0), below=2.0)
-        D = (q["roof"] or {}).get("dormers")
+        """Dormers that a photograph from the street shows; then chimneys, vents and what else stands on roofs, in gables and behind the house (house.py)."""
+        D = (self.sp["roof"] or {}).get("dormers")
         for d in (D if isinstance(D, list) else [D] if D else []): self.dormers(d)
+        houses.late(self)
 
     def dormers(self, d):
         for s in sorted((s for s in self.shells if s.r is not None), key=lambda s: -s.poly.area):
@@ -767,7 +850,8 @@ class Gen:
                     e = o["op"].cell(0)
                     if e is None or o["v"] + e[3] < z0 or o["v"] + e[2] > z1: continue
                     m = o["u"]; lo, hi = m + min(e[0], -e[1]), m + max(e[1], -e[0]); a, c = (a, min(c, lo - .12)) if m > (a + c) / 2 else (max(a, hi + .12), c)
-                if c - a < 1.1 or z1 - z0 < 1.2 or not self.free(f, a, c, z0, z1) or not self.open(f, a, c, z0): continue
+                z0 = max([z0] + [e + .13 for a_, c_, d_, e in f.res if d_ < -90 and z0 - .13 < e < z0 + .6 and a_ < c and c_ > a])  # above landings and ramps
+                if c - a < 1.1 or z1 - z0 < 1.2 or not self.free(f, a, c, z0, z1, -.01) or not self.open(f, a, c, z0): continue
                 sx, sz = g.get("grid", [1.5, 2.0]); f.put(Curtain(c - a, z1 - z0, cols=max(1, round((c - a) / sx)), rows=max(1, round((z1 - z0) / sz)), mat=self.trim["frame"] if self.trim["frame"] != WHITE else "aluminium"), (a + c) / 2, z0); self.reserve(f, a, c, z0, z1)
 
     # ------------------------------------------------------------ the whole thing
@@ -777,7 +861,10 @@ class Gen:
         self.raise_shells(); self.doors(); self.glass()
         from special import SPECIAL
         if self.id in SPECIAL: SPECIAL[self.id](self)
-        self.pilasters(); self.windows(); self.bands(); self.roofs(); self.furniture(); self.plinths(); self.strips()
+        if self.fixed and self.id not in SPECIAL:
+            put = {id(r["d"].get("record")) for r in self.done_doors}; lost = [r for r in self.records if id(r) not in put]
+            if lost: print(self.id, "door missing", [(r["kind"], np.round(self.S.local(r["at"]), 2).tolist(), round(r["z"], 2), round(r["head"])) for r in lost])
+        houses.early(self); self.pilasters(); self.windows(); houses.fill(self); self.bands(); self.roofs(); self.furniture(); self.plinths(); self.strips(); houses.wells(self)
         from site_walk import walks; walks(self)
         m = next((r for r in self.done_doors if r["d"]["kind"] == "main"), None); b.entrance = tuple(m["f"].point(m["u"])) if m else None; self.notes(); return b
 

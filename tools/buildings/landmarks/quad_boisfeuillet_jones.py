@@ -23,6 +23,7 @@ X0, X1, PL, PR = 1.58, 49.19, 18.80, 32.04                # wall faces: ends, pa
 YF, YP, YR, YQ = 5.278, 3.178, 24.17, 25.42               # front, front pavilion, rear, rear pavilion
 SOFFIT, RL, CZ, TE, G = 7.765, 7.71, 7.515, -.71, -4.72   # boards of the eaves, underside of the rafter blocks, foot of the crown moulding, terrace, ground floor
 BAYS = [7.543 + 2.818 * k for k in range(6)]              # window axes of the wings, from A
+RIDGE, FLAT, WELL = 11.82, 11.55, 7.54                    # top of the tiles, the flat strip behind them, floor of the well
 
 
 # ================================================================ streaked marble, block by block
@@ -292,9 +293,8 @@ def front(b, w):
 
 def gooseneck(p, z0, shoe=False):
     """Downpipe: from the gutter back under the eave, a bend, then down the wall."""
-    y = YP - YF; p.pipe([(0, -1.25, 7.74), (0, -1.25, 7.63), (0, -1.12, 7.52), (0, -.24, 7.17), (0, -.085, 7.03), (0, -.085, z0)], .055, PIPE, n=(8, 0, 0), lod=FINE, caps=False)
+    y = YP - YF; p.pipe([(0, -1.25, 7.74), (0, -1.25, 7.63), (0, -1.12, 7.52), (0, -.24, 7.17), (0, -.085, 7.03), (0, -.085, z0)], .055, PIPE, n=(6, 0, 0), lod=FINE, caps=False)
     with p.middle_only(): p.box(-.045, .045, -.13, .0, z0, 7.10, PIPE, skip="BTD", lod=(1,)); p.quad((-.045, -1.2, 7.62), (-.045, -.13, 7.02), (.045, -.13, 7.02), (.045, -1.2, 7.62), PIPE, lod=(1,))
-    with p.far_only(): sheet(p, -.055, .055, z0, 7.10, -.14, PIPE, FAR)
     for z in np.arange(z0 + 1.0, 6.9, 2.05): p.box(-.075, .075, -.10, 0, z, z + .03, PIPE, skip="B", lod=FINE)
 
 
@@ -326,7 +326,7 @@ def rear(b, w):
         for s in (-1, 1):
             with p.at(s * 2.36, 0, -2.75) as q: q.wall_light("sconce")
     balcony(b); b.note("Boisfeuillet Jones Center: the garden side and both ends were never photographed; the windows of the middle floor, the glazed door and the balcony there are measured (aerial 2025, lidar, photographs from inside), sills and heads of the other floors, the marble and the lower entrance repeat the front.")
-    b.note("Boisfeuillet Jones Center: doors in the two ends are guessed from the walks that lead to them.")
+    b.note("Boisfeuillet Jones Center: doors in the two ends are guessed from the walks that lead to them, so are the stair windows above them, the lamps and the grilles.")
 
 
 def balcony(b):
@@ -343,28 +343,32 @@ def balcony(b):
 
 
 def ends(b, w):
-    """South-east end (parking) and north-west end (walk from the Quad); hardly any window below the upper floor on the aerial."""
-    SE_, NW_ = w[5], w[11]; D = Door(1.12, 2.55, leaves=1, leaf=Leaf("gg", (.61,), stile=.12, kick=.36, handle="pull", hmat="aluminium", plate=False), transom=.34, frame=.05, depth=.20, mat=FR, use="stair")
-    for f in (SE_, NW_):
-        y = lambda v: f.u_of(X1 if f is SE_ else X0, v); m = f.L / 2; us = [m + 2.818 * k for k in (-2, -1, 0, 1, 2)]; f.row(UP, 3.879, us)
+    """North-west end (walk from the Quad, x = X1) and south-east end (parking); hardly any window below the upper floor on the aerials (2024: the middle floor of the north-west end is plain wall from the front corner to y 13)."""
+    NW_, SE_ = w[5], w[11]; D = Door(1.12, 2.55, leaves=1, leaf=Leaf("gg", (.61,), stile=.12, kick=.36, handle="pull", hmat="aluminium", plate=False), transom=.34, frame=.05, depth=.20, mat=FR, use="stair")
+    for f in (NW_, SE_):
+        m = f.L / 2; us = [m + 2.818 * k for k in (-2, -1, 0, 1, 2)]; f.row(UP, 3.879, us); f.put(Window(1.165, 2.516, Fixed(2, [.597], .012, .05), frame=.04, depth=.20, mat=FR, sill=dict(h=.10, out=.025, ext=.02, mat=SILLS), use="stair", lod2=False), us[3] if f is NW_ else m, -.582)      # window of the stair behind the door below it
         J = sorted([u + d for u in us for d in (-.60, .60)]); course(f, 3.054, 3.374, [0, *J, f.L], 22); course(f, 6.861, 7.017, np.linspace(0, f.L, 13), 25); course(f, -1.02, -.70, [0, *J, f.L], 22)
-    SE_.put(D, SE_.u_of(X1, 16.2), -4.78)
-    with SE_.on(SE_.u_of(X1, 16.2)) as p:
+    NW_.put(D, NW_.u_of(X1, 16.2), -4.78)
+    with NW_.on(NW_.u_of(X1, 16.2)) as p:
         with b.veins(63): raised(p, [rect(-.86, -.56, a, c) for a, c in ((-5.3, -3.6), (-3.6, -2.20))], .04)
         with b.veins(-63): raised(p, [rect(.56, .86, a, c) for a, c in ((-5.3, -3.6), (-3.6, -2.20))], .04)
         with b.veins(20): raised(p, [rect(-.86, .86, -2.20, -1.90)], .04)
         with p.at(1.15, 0, -2.65) as q: q.wall_light("sconce")
-    NW_.put(Door(1.12, 2.15, leaves=1, leaf=Leaf("p", (), handle="lever", hmat="aluminium"), frame=.05, depth=.12, mat="metal_taupe", use="stair"), NW_.u_of(X0, 14.6), -4.75)
-    for v in (9.0, 20.2): NW_.put(LOW, NW_.u_of(X0, v), -3.90)
+    SE_.put(Door(1.12, 2.15, leaves=1, leaf=Leaf("p", (), handle="lever", hmat="aluminium"), frame=.05, depth=.12, mat="metal_taupe", use="stair"), SE_.u_of(X0, 14.6), -4.75)
+    for v in (9.0, 20.2): SE_.put(LOW, SE_.u_of(X0, v), -3.90)
+    for f, y, z in ((SE_, 15.95, -2.35), (NW_, 9.2, -1.75), (NW_, 21.4, -1.75)):                                          # lamp beside the service door, two flood lights over the walk
+        with f.on(f.u_of(X1 if f is NW_ else X0, y), z) as p: p.wall_light("pack")
+    for f, y, w_, h_ in ((SE_, 11.9, .9, .6), (SE_, 17.6, .6, .4), (NW_, 11.9, .9, .6)):                                  # air grilles of the ground floor
+        with f.on(f.u_of(X1 if f is NW_ else X0, y), -2.15) as p: p.vent(w_, h_, mat="metal_taupe")
 
 
 # ================================================================ eaves and roof
 CROWN = Profile().to(.015, .035).to(.015, .088).to(.055, .102).to(.094, .124).to(.112, .152).to(.122, .195).to(-.05, .195)
 def roof(b, w):
     E = [(.20, 3.88), (17.50, 3.88), (17.50, 1.84), (33.40, 1.84), (33.40, 3.88), (50.57, 3.88), (50.57, 25.55), (33.40, 25.55), (33.40, 26.76), (17.50, 26.76), (17.50, 25.55), (.20, 25.55)]
-    ring = offset_ring(np.array(E), -.10); z = 7.87 + .10 * .4966; x0, y0, x1, y1 = 30.9, 11.9, 40.4, 17.0; well = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-    r = b.roof(ring, z=z, stages=[stage(pitch=np.degrees(np.arctan(.4966)), to=11.55)], deck="roof_membrane", holes=[well], mat="roof_tile", tiles=dict(seg=2), name="roof")
-    r.eaves(w, drop=z - SOFFIT, slope=False, mat=SOF, fascia=Profile(-.02, SOFFIT - z).to(0, SOFFIT - z).to(0, -.05).to(-.02, -.05), fascia_mat=GUT)
+    ring = offset_ring(np.array(E), -.10); z = 7.87 + .10 * .4966; quad = lambda x0, y0, x1, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]; well = quad(8.50, 12.0, 42.65, 17.5)      # what lies inside the kerb is drawn by top()
+    r = b.roof(ring, z=z, stages=[stage(pitch=np.degrees(np.arctan(.4966)), to=RIDGE)], deck="roof_tile", holes=[well], mat="roof_tile", tiles=dict(seg=2), name="roof")
+    r.eaves(w, drop=z - SOFFIT, slope=False, mat=SOF, fascia=Profile(-.02, SOFFIT - z).to(0, SOFFIT - z).to(0, 0).to(-.02, 0), fascia_mat=GUT)
     r.gutter(Profile(-.01, 0).to(.02, 0).cyma(.065, .055, n=3).by(0, .035).by(-.012).back(), GUT, drop=.05)
     b.sweep(offset_ring(np.array(E), -.39), Profile(0, .03).to(0, 0).to(.028, 0).to(.028, .03), RAF, z=SOFFIT - .028, closed=True, lod=FINE)      # trim between the outer board and the field with the rafter blocks
     over = [1.398, 1.30, 1.338, 1.30, 1.398, 1.38, 1.38, 1.30, 1.34, 1.30, 1.38, 1.38]
@@ -379,10 +383,29 @@ def roof(b, w):
     for u in (-2.52, 2.52):                               # downlights in the boards over both entrances
         for y in (2.64, 25.96):
             with b.at(A + u, y, SOFFIT) as p: p.revolve(Profile(.115, 0).to(.112, -.012).to(.09, -.012).to(.082, 0), "aluminium", n=(16, 0, 0), caps=False); p.poly([(.084 * np.cos(q), .084 * np.sin(q), -.003) for q in np.linspace(0, -2 * np.pi, 13)[:-1]], "lamp_glow", lod=FINE); p.mark("light", 0, 0, -.05, d=(0, 0, -1), light="spot")
-    zf, zt = 7.54, 11.56
-    b.poly([(x0, y0, zf), (x1, y0, zf), (x1, y1, zf), (x0, y1, zf)], "roof_gravel", lod=FINE)
-    for a, c in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))): b.quad((*c, zf), (*a, zf), (*a, zt), (*c, zt), ST, lod=FINE)
+    top(b)
     return r
+
+
+def top(b):
+    """Flat strip along the ridge, 27 cm below the top of the tiles, with a well for machines. Lidar 2018: floors at 11.55 and 7.54, kerbs, the two tall things in the well; aerial of 2025: joint, brown grilles, colours."""
+    KERB, FELT, WALL = "roof_membrane", "roof_membrane_grey", "stucco_bright"; X, Y, Xi, Yi, W = (8.50, 42.65), (12.0, 17.5), (8.85, 42.30), (12.35, 17.15), (30.70, 40.40); q = lambda x0, x1, y0, y1, z, m, **k: b.quad((x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), m, **k)
+    for x0, x1, y0, y1 in ((*X, Y[0], Yi[0]), (*X, Yi[1], Y[1]), (X[0], Xi[0], *Yi), (Xi[1], X[1], *Yi)): q(x0, x1, y0, y1, RIDGE, KERB)
+    for x0, x1 in ((Xi[0], W[0]), (W[1], Xi[1])): q(x0, x1, *Yi, FLAT, FELT, tint=238, lod=MID); q(x0, x1, *Yi, RIDGE, FELT, tint=238, lod=FAR)      # farther away the strip lies level with its kerb
+    q(*W, *Yi, WELL, FELT, tint=255); b.sweep([(X[0], Y[0]), (X[1], Y[0]), (X[1], Y[1]), (X[0], Y[1])], Profile(0, -.16).to(0, 0), KERB, z=RIDGE, closed=True, bevel=0, min_out=(0, 0, 0), tol=(0, 0, 0))      # outer side of the kerb above the edge of the tiles
+    up = lambda a, c, z0, z1, m, **k: b.quad((*a, z0), (*c, z0), (*c, z1), (*a, z1), m, **k)                                # faces to the right of a -> c
+    for x0, x1, z0, m, l in ((Xi[0], W[0], FLAT, KERB, MID), (*W, WELL, WALL, ALL), (W[1], Xi[1], FLAT, KERB, MID)): up((x1, Yi[0]), (x0, Yi[0]), z0, RIDGE, m, lod=l); up((x0, Yi[1]), (x1, Yi[1]), z0, RIDGE, m, lod=l)
+    up((Xi[0], Yi[0]), (Xi[0], Yi[1]), FLAT, RIDGE, KERB, lod=MID); up((Xi[1], Yi[1]), (Xi[1], Yi[0]), FLAT, RIDGE, KERB, lod=MID); up((W[0], Yi[0]), (W[0], Yi[1]), WELL, FLAT, WALL, lod=MID); up((W[1], Yi[1]), (W[1], Yi[0]), WELL, FLAT, WALL, lod=MID); up((W[0], Yi[0]), (W[0], Yi[1]), WELL, RIDGE, WALL, lod=FAR); up((W[1], Yi[1]), (W[1], Yi[0]), WELL, RIDGE, WALL, lod=FAR)
+    b.box(W[0] - .32, W[0], *Yi, FLAT, FLAT + .10, KERB, skip="DFB", lod=MID); b.box(W[1], W[1] + .22, *Yi, FLAT, FLAT + .07, KERB, skip="DFB", lod=MID)
+    for y0, y1 in ((Y[0] + .02, Yi[0]), (Yi[1], Y[1] - .02)): b.box(W[0] - .32, W[1] + .22, y0, y1, RIDGE, RIDGE + .05, KERB, skip="D", lod=MID)                                             # the kerb stands higher along the well
+    b.box(20.05, 20.36, Yi[0], 15.5, FLAT, FLAT + .09, "roof_tpo", skip="DF", lod=MID)                                     # joint over two thirds of the width
+    for x0, x1, y0, y1 in ((16.20, 20.05, 12.22, 12.68), (11.0, 13.8, 17.10, 17.48)):                                     # brown grilles let into the kerb, with a pale rim round them
+        s = 1 if y0 < 15 else -1; k = (y0, y1 + .33) if s > 0 else (y0 - .33, y1)
+        b.box(x0 - .24, x1 + .24, *k, FLAT, RIDGE - .035, KERB, skip="D", lod=MID); b.box(x0, x1, y0, y1, RIDGE - .035, RIDGE + .012, "copper_dark", skip="D", lod=MID, tint=60)
+        for v in np.arange(y0 + .07, y1 - .03, .10): b.box(x0 + .02, x1 - .02, v, v + .035, RIDGE + .012, RIDGE + .040, "copper_dark", skip="D", lod=FINE)
+    b.box(W[0], 31.50, 14.95, 16.20, WELL, 11.02, "hvac", skip="DL", lod=MID); b.box(W[0], 31.56, 14.89, 16.26, 11.02, 11.08, "hvac", skip="L", lod=MID)      # riser beside the wall of the well
+    with b.at(31.50, 15.575, WELL + 1.2, rot=90) as p: p.box(-.5, .5, -.02, 0, 0, 1.6, "louver", skip="B", lod=MID)
+    b.note("Boisfeuillet Jones Center: what the two tall things in the well on the roof are (a stair head and a riser are drawn), the ladder there, the vent pipes and the drains is guessed; their places and sizes are measured.")
 
 
 # ================================================================ terrace on Dowman Drive
@@ -458,4 +481,4 @@ def build():
     return b
 
 
-if __name__ == "__main__": build().save(check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(30000, 5000, 900), check="--check" in sys.argv)

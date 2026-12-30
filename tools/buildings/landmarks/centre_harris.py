@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import numpy as np
 from kit import *
 
-W, TILE, DK, PW, PK, IRON, LEAD, MEM = "stucco_white", "roof_tile_red", "paint_umber", "paint_white", "marble_pink", "paint_black", "roof_metal", "roof_membrane"
+W, TILE, DK, PW, PK, IRON, LEAD, MEM = "stucco_white", "roof_tile", "paint_umber", "paint_white", "marble_pink", "paint_black", "roof_metal", "roof_tpo"
 T30 = np.tan(np.radians(30))
 AXES = (3.94, 7.72, 10.24, 12.76, 15.28, 17.80, 20.32)      # window axes left and right of the door
 HOODED, PANELLED = (3.94, 7.72, 15.28, 20.32), (3.94, 7.72, 15.28, 17.80, 20.32)
@@ -33,6 +33,7 @@ GUTTER = Profile(.0, .02).to(.07, 0).to(.12, .03).to(.14, .13).to(.12, .13).to(0
 RAIL_C = Profile().by(.03).by(0, .03).cyma(.03, .03, True).by(.012).by(0, .05).to(0, .13)
 
 
+TT = 224                                                                # tint of the tiles, a seventh lighter than the material: aerial photograph of 2025
 def face(b, pts, n, mat, **k):
     """Polygon in space, turned round if it does not look towards n."""
     q = np.asarray(pts, float); m = np.cross(q, np.roll(q, -1, 0)).sum(0); b.poly([tuple(v) for v in (q if m @ np.asarray(n, float) > 0 else q[::-1])], mat, **k)
@@ -77,7 +78,7 @@ DOOR = Door(1.47, 2.64, leaves=2, leaf=Leaf("gp", (.665,), stile=.095, kick=.12,
 CELLAR = Window(1.05, .42, Solid("metal_panel_light", .03), frame=.09, mat=PW, depth=.05, lod2=False)
 plain = dict(depth=.13, frame=.05, mat=PW, extra=lambda p: p.box(-.49, .49, -.035, 0, -.07, 0, W, skip="B", lod=FINE, bevel=0))
 R3 = Window(.90, 1.62, FarSash(3, 2, 2), use="bedroom", **plain)                                      # link and rear wing
-R3N = Window(.90, 1.62, FarSash(3, 2, 2), use="office", lod2=False, **plain)
+R3N = Window(.90, 1.62, FarSash(3, 2, 2), use="office", **plain)                                       # back of the front wing, seen from the air
 R1 = Window(.90, 1.30, FarSash(3, 1, 1), use="office", lod2=False, **plain)
 for q in (W1, W2, W3, W2C, R3, R3N, R1, CELLAR): q.eased = False
 FLUSH = Door(1.0, 2.45, leaves=1, leaf=Leaf("p", (1,), handle="knob", closer=True), mat=PW, frame=.05, depth=.08, use="stair", mark=False)
@@ -305,9 +306,22 @@ def tile_ends(b, r, edge, gap):
     b.quad = lambda A, B, C, D, *a, **k: [quad((x0, A[1], A[2]), (x1, B[1], B[2]), (x1, C[1], C[2]), (x0, D[1], D[2]), *a, **k) for x0, x1 in ((A[0], -gap), (gap, B[0]))]; r._tile_edges(3); b.quad = quad; r.facets = keep
 
 
+def board(drop=.10):
+    """Board that closes the edge of the eaves, 6 mm behind the band under the tile ends: in one plane the two flicker."""
+    return Profile(-.026, -drop - .004).to(-.006, -drop - .004).to(-.006, -.004).to(-.026, -.004)
+
+
+def two_tones(r):
+    """The tint of this roof belongs to its tiles only, the flat top keeps the colour of its covering."""
+    def draw():
+        f, d, t = r.facets, r.decks, r.tint; r.decks = []; type(r)._surface(r); r.facets, r.decks, r.tint = [], d, None; type(r)._surface(r); r.facets, r.tint = f, t
+    r._surface = draw
+
+
 def roofs(b, w, link, rear):
-    F = b.roof([(-22.17, -.178), (-13.43, -.178), (-13.43, .099), (13.43, .099), (13.43, -.178), (22.17, -.178), (22.17, 12.55), (13.43, 12.55), (13.43, 12.28), (-13.43, 12.28), (-13.43, 12.55), (-22.17, 12.55)], 18.39, stages=[stage(pitch=30, to=21.0)], deck=MEM, name="wing roof", tiles=False,
+    F = b.roof([(-22.17, -.178), (-13.43, -.178), (-13.43, .099), (13.43, .099), (13.43, -.178), (22.17, -.178), (22.17, 12.55), (13.43, 12.55), (13.43, 12.28), (-13.43, 12.28), (-13.43, 12.55), (-22.17, 12.55)], 18.39, stages=[stage(pitch=30, to=21.0)], deck=MEM, tint=TT, name="wing roof", tiles=False,
                holes=[[(-9.40, -1), (9.40, -1), (9.40, .70), (5.50, 4.60), (5.50, 7.74), (-5.50, 7.74), (-5.50, 4.60), (-9.40, .70)], [(-6.38, 13.5), (-6.38, 12.28), (-1.86, 7.76), (2.10, 7.76), (6.62, 12.28), (6.62, 13.5)]])
+    two_tones(F)
     # the eave runs behind the gable wall: nothing of it may show in the loggia, so its edge board, gutter, rafters and tile ends stop at the centre block
     sweep, along = b.sweep, F.along; b.sweep = lambda *a, **k: None; F.along = lambda *a, **k: (q for q in along(*a, **k) if q[0] != 2 or abs(q[1][0]) > 9.3)
     F.eaves(w, drop=.10, mat=DK); b.sweep = sweep; F.rafters(w, step=.6, w=.11, h=.09, tail="square", ends=.35, inset=.05, mat=DK, lod=FINE, edges=(0, 2, 4, 5, 11)); r = [tuple(q) for q in F.ring]; path = [(9.06, .099)] + r[3:] + r[:3] + [(-9.06, .099)]
@@ -316,28 +330,28 @@ def roofs(b, w, link, rear):
     for x in (-17.65, 17.65): F._cap((x, 4.35, 21.0), (x, 8.03, 21.0), piece=1.2)
     # centre block: its front eave stops at the gable wall with a little hipped return
     att = [(3.36, 0), (3.36, 3.3), (0, 5.55), (-3.36, 3.3), (-3.36, 0)]
-    K = b.roof([(-9.42, -.387), (9.42, -.387), (9.42, 11.68), (-9.42, 11.68)], 18.74, 30, name="centre roof", holes=[[(9.8, .75), (9.45, .75), (5.53, 4.65), (5.53, 7.79), (-5.53, 7.79), (-5.53, 4.65), (-9.45, .75), (-9.8, .75), (-9.8, 12.2), (9.8, 12.2)],
+    K = b.roof([(-9.42, -.387), (9.42, -.387), (9.42, 11.68), (-9.42, 11.68)], 18.74, 30, tint=TT, name="centre roof", holes=[[(9.8, .75), (9.45, .75), (5.53, 4.65), (5.53, 7.79), (-5.53, 7.79), (-5.53, 4.65), (-9.45, .75), (-9.8, .75), (-9.8, 12.2), (9.8, 12.2)],
                [(2.87, -.8), (2.87, -.387), (3.257, 0)] + att + [(-3.257, 0), (-2.87, -.387), (-2.87, -.8)], [(-2.0, 8.0), (.12, 5.79), (2.25, 8.0)]], tiles=False)
     tile_ends(b, K, 0, 2.87)
     for s in (-1, 1):
-        A, B, H = (s * 2.87, -.387, 18.74), (s * 2.87, 0, 18.74), (s * 3.257, 0, 18.963); face(b, [A, B, H], (-s, 0, 1), TILE); K._cap(A, H, r=.09, piece=.28); q = lambda x, y, z: (s * x, y, z)
+        A, B, H = (s * 2.87, -.387, 18.74), (s * 2.87, 0, 18.74), (s * 3.257, 0, 18.963); face(b, [A, B, H], (-s, 0, 1), TILE, tint=TT); K._cap(A, H, r=.09, piece=.28); q = lambda x, y, z: (s * x, y, z)
         face(b, [q(2.87, -.387, 18.64), q(9.42, -.387, 18.64), q(9.03, 0, 18.863), q(2.87, 0, 18.863)], (0, 0, -1), DK); face(b, [q(9.42, -.387, 18.64), q(9.42, .72, 18.64), q(9.03, .72, 18.863), q(9.03, 0, 18.863)], (0, 0, -1), DK)
         path = [q(2.87, 0, 0), q(2.87, -.387, 0), q(9.42, -.387, 0), q(9.42, .72, 0)]; path = [v[:2] for v in (path if s > 0 else path[::-1])]
-        b.sweep(path, Profile(-.02, -.10).to(0, -.10).to(0, -.02).to(-.02, -.02), DK, z=18.74, min_out=(0, 0, 0)); b.sweep(path, GUTTER, DK, z=18.59, lod=MID)
+        b.sweep(path, board(), DK, z=18.74, min_out=(0, 0, 0)); b.sweep(path, GUTTER, DK, z=18.59, lod=MID)
         for x in np.arange(3.6, 9.2, .6): b.slab([(-.34, 18.665), (.02, 18.873), (.02, 18.783), (-.34, 18.575)], s * x - .055, s * x + .055, DK, lod=FINE)
     # attic behind the gable, then the pediment with its own tiles
     g = b.walls([(-3.42, 3.2), (-3.42, .0)], 20.9, 18.6, W, closed=False, shadow=False, collide=False, name="attic", below=0); b.walls([(3.42, .0), (3.42, 3.2)], 20.9, 18.6, W, closed=False, shadow=False, collide=False, name="attic", below=0)
-    A = b.roof([(-3.74, .75), (3.74, .75), (3.74, 5.7), (-3.74, 5.7)], 22.2 - .39 * 3.74, float(np.degrees(np.arctan(.39))), gables=[0, 2], name="attic roof", holes=[[(3.9, 2.98), (3.9, 5.8), (0, 5.8), (0, 5.62)], [(-3.9, 2.98), (0, 5.62), (0, 5.8), (-3.9, 5.8)]]); A.eaves(ring(-3.42, .5, 3.42, 5.9), drop=.09, mat=DK)
+    A = b.roof([(-3.74, .75), (3.74, .75), (3.74, 5.7), (-3.74, 5.7)], 22.2 - .39 * 3.74, float(np.degrees(np.arctan(.39))), gables=[0, 2], tint=TT, name="attic roof", holes=[[(3.9, 2.98), (3.9, 5.8), (0, 5.8), (0, 5.62)], [(-3.9, 2.98), (0, 5.62), (0, 5.8), (-3.9, 5.8)]]); A.eaves(ring(-3.42, .5, 3.42, 5.9), drop=.09, mat=DK, fascia=board(.09))
     pediment(b)
     # link and rear wing
-    L = b.roof([(-6.41, 5.7), (6.65, 5.7), (6.65, 36.4), (-6.41, 36.4)], 18.39, 30, gables=[0, 2], name="link roof", tiles=dict(seg=2), holes=[[(-6.8, 5.5), (.12, 5.72), (-6.41, 12.25), (-6.8, 12.25)], [(7.0, 5.5), (7.0, 12.25), (6.65, 12.25), (.12, 5.72)]])
-    L.eaves(ring(-6.01, 5, 6.25, 37), drop=.10, mat=DK); 
+    L = b.roof([(-6.41, 5.7), (6.65, 5.7), (6.65, 36.4), (-6.41, 36.4)], 18.39, 30, gables=[0, 2], tint=TT, name="link roof", tiles=dict(seg=2), holes=[[(-6.8, 5.5), (.12, 5.72), (-6.41, 12.25), (-6.8, 12.25)], [(7.0, 5.5), (7.0, 12.25), (6.65, 12.25), (.12, 5.72)]])
+    L.eaves(ring(-6.01, 5, 6.25, 37), drop=.10, mat=DK, fascia=board())
     for x, d in ((6.65, -1), (-6.41, 1)):
         for y in np.arange(12.7, 35.3, .6):
             with b.at(x, y, 18.29, rot=90 if d < 0 else -90) as p: [p.quad(*q, DK, lod=FINE) for q in (((-.055, .05, -.06), (-.055, .42, .153), (.055, .42, .153), (.055, .05, -.06)), ((-.055, .05, -.06), (-.055, .05, .03), (-.055, .42, .243), (-.055, .42, .153)), ((.055, .05, -.06), (.055, .42, .153), (.055, .42, .243), (.055, .05, .03)), ((-.055, .05, -.06), (.055, .05, -.06), (.055, .05, .03), (-.055, .05, .03)))]
     L.carry([link[0], link[2]], .10)
     for x, d in ((6.65, 1), (-6.41, -1)): b.sweep([(x, 12.4), (x, 35.4)] if d > 0 else [(x, 35.4), (x, 12.4)], GUTTER, DK, z=18.27, lod=MID)
-    R = b.roof([(-22.26, 35.06), (22.47, 35.06), (22.47, 48.21), (-22.26, 48.21)], 21.55, 30, name="rear roof", tiles=False, caps=False); keep = R.facets; R.facets = [f for f in keep if f["e"] == 0]; R._tile_edges(2); R.facets = keep; R.eaves(rear, drop=.10, mat=DK, rafters=dict(step=.6, w=.11, h=.09, tail="square", ends=.35, inset=.05, lod=FINE, edges=(0, 1, 3))); R.gutter(GUTTER, DK, drop=.02)
+    R = b.roof([(-22.26, 35.06), (22.47, 35.06), (22.47, 48.21), (-22.26, 48.21)], 21.55, 30, tint=TT, name="rear roof", tiles=False, caps=False); keep = R.facets; R.facets = [f for f in keep if f["e"] == 0]; R._tile_edges(2); R.facets = keep; R.eaves(rear, drop=.10, mat=DK, fascia=board(), rafters=dict(step=.6, w=.11, h=.09, tail="square", ends=.35, inset=.05, lod=FINE, edges=(0, 1, 3))); R.gutter(GUTTER, DK, drop=.02)
     for k in ("ridge", "hip"):
         for a, c in R.lines()[k]: R._cap(a, c, piece=1.2)
     on_roofs(b, F, K, L, R)
@@ -359,13 +373,13 @@ def pediment(b):
             face(p, [(q * hw, -.42, z(hw, 22.40)), (q * hw, .8, z(hw, 22.40)), (q * hw, .8, z(hw, 22.55)), (q * hw, -.42, z(hw, 22.55))], (q, 0, 0), DK); face(p, [(q * hw, -.42, z(hw, 22.40)), (q * hw, .8, z(hw, 22.40)), (q * 3.40, .8, z(3.40, 22.40)), (q * 3.40, -.42, z(3.40, 22.40))], (0, 0, -1), DK)
             face(p, [(q * 3.42, 0, 20.9), (q * 3.42, .8, 20.9), (q * 3.42, .8, z(3.42, 22.45)), (q * 3.42, 0, z(3.42, 22.45))], (q, 0, 0), DK)
         face(p, [(-3.6, .78, 20.7), (0, .78, 22.1), (3.6, .78, 20.7), (3.6, .78, z(3.6, 22.55)), (0, .78, 22.55), (-3.6, .78, z(3.6, 22.55))], (0, 1, 0), W)
-    P = b.roof([(-3.83, -.41), (3.83, -.41), (3.83, .82), (-3.83, .82)], 22.57 - s * 3.83, float(np.degrees(np.arctan(s))), gables=[0, 2], name="pediment roof", shadow=False)
+    P = b.roof([(-3.83, -.41), (3.83, -.41), (3.83, .82), (-3.83, .82)], 22.57 - s * 3.83, float(np.degrees(np.arctan(s))), gables=[0, 2], tint=TT, name="pediment roof", shadow=False)
     for q in (-1, 1):                                                                                                                     # verge: the tile courses seen from the front
         n = 12
         for k in range(n):
             x0, x1 = q * 3.83 * (1 - k / n), q * 3.83 * (1 - (k + 1) / n - .01); a, c = (x0, x1) if q < 0 else (x1, x0); up = lambda x, o: 22.57 - s * abs(x) + o; lo, hi = (.045, .012) if q < 0 else (.012, .045)
-            b.poly([(a, -.43, up(a, -.045)), (c, -.43, up(c, -.045)), (c, -.43, up(c, hi)), (a, -.43, up(a, lo))], TILE, lod=FINE); face(b, [(a, -.43, up(a, lo)), (c, -.43, up(c, hi)), (c, -.33, up(c, hi)), (a, -.33, up(a, lo))], (0, 0, 1), TILE, lod=FINE)
-    b.poly([(-.13, -.44, 22.52), (.13, -.44, 22.52), (.10, -.44, 22.66), (0, -.44, 22.72), (-.10, -.44, 22.66)], TILE, lod=FINE)
+            b.poly([(a, -.43, up(a, -.045)), (c, -.43, up(c, -.045)), (c, -.43, up(c, hi)), (a, -.43, up(a, lo))], TILE, tint=TT, lod=FINE); face(b, [(a, -.43, up(a, lo)), (c, -.43, up(c, hi)), (c, -.33, up(c, hi)), (a, -.33, up(a, lo))], (0, 0, 1), TILE, tint=TT, lod=FINE)
+    b.poly([(-.13, -.44, 22.52), (.13, -.44, 22.52), (.10, -.44, 22.66), (0, -.44, 22.72), (-.10, -.44, 22.66)], TILE, tint=TT, lod=FINE)
     b.shadow_box(-3.42, 3.42, 0, .8, 18.5, 21.2)
     # finials on pedestals
     def pedestal(x, y, zt, hw, foot):
@@ -392,24 +406,38 @@ def _soft(g, pts):
     return g
 
 
+def eyebrow(p, R=.66):
+    """Half-round attic vent on a slope of 30 degrees: dark blades in a brown rim and a white lead apron (photo 012), pale metal cover that runs back into the slope (aerial photographs). Frame level, y into the slope."""
+    for n, lod in ((10, FINE), (5, (1,))):
+        t = np.linspace(0, np.pi, n + 1); o = [(np.cos(q) * R, 0, np.sin(q) * R) for q in t]; p.poly([(R, 0, -.03)] + o[1:-1] + [(-R, 0, -.03)], "louver", tint=60, lod=lod); r = R + .05
+        p.grid(np.array([[(np.cos(q) * r, v, np.sin(q) * r) for v in (-.07, max(-.07, np.sin(q) * r / T30))] for q in t[::-1]]), "galvanized", tint=170, lod=lod)
+    t = np.linspace(0, np.pi, 11); q3 = lambda k, a: (np.cos(t[k]) * a, -.07, np.sin(t[k]) * a)
+    for k in range(10): p.quad(q3(k + 1, R), q3(k, R), q3(k, R + .05), q3(k + 1, R + .05), "bronze_brown", lod=FINE)
+    z = lambda y: y * T30 + .035; p.quad((-.88, -.40, z(-.40)), (.88, -.40, z(-.40)), (.88, 0, z(0)), (-.88, 0, z(0)), PW, lod=MID)
+
+
+def skylights(p, w=1.0, l=1.7, gap=.08):
+    """Two flush skylights side by side: dark frames, a white lead apron below. x along the eave, y up the slope."""
+    a, c, h, e = w + gap / 2, l / 2, .10, .075; X = [(-a + e, -gap / 2 - e), (gap / 2 + e, a - e)]
+    for A, B in (((-a, -c), (a, -c)), ((a, -c), (a, c)), ((a, c), (-a, c)), ((-a, c), (-a, -c))): p.quad((*A, -.03), (*B, -.03), (*B, h), (*A, h), DK, lod=MID)
+    for x0, x1, y0, y1 in ((-a, a, -c, -c + e), (-a, a, c - e, c), (-a, X[0][0], -c + e, c - e), (X[0][1], X[1][0], -c + e, c - e), (X[1][1], a, -c + e, c - e)): p.quad((x0, y0, h), (x1, y0, h), (x1, y1, h), (x0, y1, h), DK, lod=MID)
+    for x0, x1 in X: p.quad((x0, -c + e, h), (x1, -c + e, h), (x1, c - e, h), (x0, c - e, h), "glass_frosted", lod=MID)
+    p.quad((-a - .14, -c - .40, .035), (a + .14, -c - .40, .035), (a + .14, -c, .035), (-a - .14, -c, .035), PW, lod=MID)
+
+
 def on_roofs(b, F, K, L, R):
     with b.at(-20.6, 6.07, 18.9) as p: p.box(-.48, .48, -.79, .79, -.4, 2.13, W, skip="DT", lod=ALL); p.box(-.56, .56, -.87, .87, 2.13, 2.27, W, lod=ALL)                                       # chimney on the south hip
-    with b.at(8.0, 5.85, 21.0) as p: p.box(-1.0, 1.0, -.45, .45, 0, .72, "hvac", skip="D"); p.poly([(-1.25, -.62, .78), (1.25, -.62, .78), (1.1, .5, .90), (-1.1, .5, .90)], "hvac"); p.box(-1.25, 1.25, -.62, .5, .70, .78, "hvac", skip="T", lod=MID)
-    with b.at(-12.5, 6.5, 21.0) as p: p.exhaust_fan(.3, .6)
-    for x0, x1 in ((-17.0, -12.8), (-11.6, -6.2), (9.6, 13.2), (14.0, 17.2)):
-        with b.at((x0 + x1) / 2, 6.2, 21.0) as p: p.equipment(x1 - x0, 1.7, .30, louvers=False, mat="metal_panel_light")
-    # skylights and small eyebrow vents on the link
-    for y in (15.4, 22.0, 29.7):
-        for dy in (-.55, .55):
-            for x in (4.9, -4.0):
-                with L.on(x, y + dy) as p: p.box(-.42, .42, -.55, .55, -.02, .07, DK, skip="D", lod=FINE); p.quad((-.36, -.49, .074), (.36, -.49, .074), (.36, .49, .074), (-.36, .49, .074), "glass_dark", lod=FINE)
-            if dy > 0:
-                for x in (2.6, -2.3):
-                    with L.on(x, y, flat=True) as p: t = np.linspace(0, np.pi, 9); o = [(np.cos(q) * .34, 0, np.sin(q) * .34 - .02) for q in t]; p.poly(o, "louver", lod=FINE); G = np.array([[(np.cos(q) * .38, v, np.sin(q) * .38 - .02) for v in (-.05, .62)] for q in t[::-1]]); p.grid(G, "copper_brown", lod=FINE)
+    # pairs of skylights and half-round attic vents: places from the aerial photograph of 2025 (0.3 m), look from photo 012; what stands on the two white decks is in roofs/harris.json
+    for x, y in ((3.75, 18.5), (3.75, 24.2), (3.75, 31.7), (-3.9, 13.1), (-3.9, 19.4), (-3.9, 25.1), (-3.9, 33.0)):
+        with L.on(x, y) as p: skylights(p)
+    for y in (12.6, 18.5, 24.2, 29.7):
+        for x in (1.95, -1.75):
+            with L.on(x, y, flat=True) as p: eyebrow(p)
+    for x in (-13.4, -7.3, 6.9, 12.1):
+        with F.on(x, 9.4, flat=True) as p: eyebrow(p)
     # white penthouse with its own tiled hip on the east slope of the rear wing
-    w = b.walls(ring(-5.2, 37.4, .9, 40.9), 25.1, 22.4, W, name="penthouse", collide=False, below=0); r = b.roof(ring(-5.6, 37.0, 1.3, 41.3), 25.18, 33, name="penthouse roof", shadow=False, tiles=False); r.eaves(w, drop=.08, mat=DK)
-    w[0].put(Window(1.6, .9, Louver()), 1.5, 24.0); w[0].put(Window(1.6, .9, Louver()), 4.6, 24.0)
-    with b.at(1.7, 39.7, R.height(1.7, 39.7)) as p: p.exhaust_fan(.28, .7)
+    w = b.walls(ring(-5.12, 37.52, .62, 41.12), 25.6, 22.4, W, name="penthouse", collide=False, below=0); r = b.roof(ring(-5.45, 37.2, .95, 41.45), 25.68, 24, tint=TT, name="penthouse roof", shadow=False, tiles=False); r.eaves(w, drop=.08, mat=DK)
+    w[0].put(Window(1.6, .9, Louver()), 1.4, 24.3); w[0].put(Window(1.6, .9, Louver()), 4.35, 24.3)
 
 
 # ---------------------------------------------------------------------------------------------- ends, link, rear wing
@@ -418,7 +446,9 @@ def ends(b, w):
     for f, s in ((SE, -1), (NE, 1)):
         u = lambda y: f.u_of(0, y)
         f.put(W3, u(9.6), 15.76); f.put(W2, u(9.6), 12.66); f.put(W1, u(9.7), 8.51); f.put(FLUSH, u(6.2), 15.0); f.put(FLUSH, u(6.2), 11.9)
-        with f.on(u(9.6)) as p: p.surround([(.505, 15.62), (.505, 17.55), (-.505, 17.55), (-.505, 15.62)], FRAME, W, lod=FINE); p.surround([(.505, 12.52), (.505, 14.42), (-.505, 14.42), (-.505, 12.52)], FRAME, W, lod=FINE)
+        f.put(W3, u(3.1), 15.76); f.put(W2, u(3.1), 12.66); f.put(W1, u(3.1), 8.51)                                                     # second column: north end from the oblique photographs, the south end repeats it
+        for y in (9.6, 3.1):
+            with f.on(u(y)) as p: p.surround([(.505, 15.62), (.505, 17.55), (-.505, 17.55), (-.505, 15.62)], FRAME, W, lod=FINE); p.surround([(.505, 12.52), (.505, 14.42), (-.505, 14.42), (-.505, 12.52)], FRAME, W, lod=FINE)
         with f.on(u(5.35), 17.05) as p: p.wall_light("flood")
         with f.on(u(.70)) as p: p.downpipe(4.3 if s > 0 else 5.9, 18.2, mat=DK, r=.055, off=.09, head=False, jog=(12.0, .09))
     # side door at the end of the covered walk from Thomas Hall
@@ -429,11 +459,11 @@ def ends(b, w):
     fire_stair(b, -1, 13.62, 10.5); fire_stair(b, 1, 13.0, 9.5)
     for x in (-9.17, 9.17):
         with b.at(x, .54, 0) as p: p.downpipe(6.3 if x < 0 else 5.6, 18.2, mat=DK, r=.055, off=.09, head=False, jog=(12.0, .09))
-    # back of the front wing: plain windows, seen only from the courts
+    # back of the front wing: plain windows, seen from the courts and from the air
     for f, xs in ((w[14], (-20.32, -15.28)), (w[10], (20.32, 15.28)), (w[12], (-12.76, -10.24, -7.4, 7.4, 10.24, 12.76))):
         for x in xs:
             for z in (15.98, 12.99, 8.96, 6.04): f.put(R3N, f.u_of(x, 0), z)
-    b.note("Harris Hall: window columns on the back of the front wing are read from the 2025 aerial photograph north of the link and mirrored south of it."); b.note("Harris Hall: the north end repeats the south end; a black steel fire stair is visible there from the road (photo 002), its lower part is assumed.")
+    b.note("Harris Hall: window columns on the back of the front wing are read from the 2025 aerial photograph north of the link and mirrored south of it."); b.note("Harris Hall: the second window column of the south end is taken from the north end (oblique photographs), the doors of the north end from the south end; a black steel fire stair is visible there from the road (photo 002), its lower part is assumed.")
 
 
 def fire_stair(b, s, zB, zD):
@@ -451,7 +481,7 @@ def fire_stair(b, s, zB, zD):
         b.bar([v + up * h for v in q], .035, .035, IRON, lod=FINE); b.bar([v + up * h * .52 for v in q], .025, .025, IRON, lod=FINE)
         for a, c in zip(q[:-1], q[1:]):
             n = max(1, int(round(np.linalg.norm(c - a) / 1.1)))
-            for k in range(n + 1): v = a + (c - a) * k / n; b.bar([v, v + up * h], .03, .03, IRON, lod=FINE, caps=False)
+            for k in range(n + 1): v = a + (c - a) * k / n; b.pipe([v, v + up * h], .017, IRON, n=(3, 0, 0), caps=False, lod=FINE)
     deck(5.7, 6.85, 0, 1.0, 14.95); rail([(6.83, .05, 14.95), (6.83, 1.0, 14.95)]); rail([(5.72, .05, 14.95), (5.72, 1.0, 14.95)])
     for z0, zo, z1 in ((14.95, zB, 11.85), (11.85, zD, 8.75)):
         flight(5.8, 6.8, 1.0, z0, 3.0, zo); deck(4.65, 6.85, 3.0, 4.0, zo); rail([(6.83, 3.0, zo), (6.83, 3.98, zo), (4.67, 3.98, zo), (4.67, 3.0, zo)]); flight(4.7, 5.7, 3.0, zo, .95, z1); deck(4.65, 6.9 if z1 > 9 else 7.75, 0, 1.0, z1); rail([(4.67, .05, z1), (4.67, .95, z1)])
@@ -473,7 +503,7 @@ def fire_stair(b, s, zB, zD):
         for g in ((6.85, 1.0, z0, 6.85, 3.0, zo), (5.77, 1.0, z0, 5.77, 3.0, zo), (6.85, 3.0, zo, 6.85, 4.0, zo), (6.85, 4.0, zo, 4.65, 4.0, zo), (4.65, 4.0, zo, 4.65, 3.0, zo), (4.65, 3.0, zo, 4.65, 1.0, z1), (5.73, 3.0, zo, 5.73, 1.0, z1), (4.65, 1.0, z1, 4.65, 0, z1), (yb, 0, z1, yb, 1.0, z1) if z1 > 9 else (5.75, 1.0, z1, yb, 1.0, z1)): guard(*g)
     k = (8.75 - ze) / (ye - 7.7); q = [P(7.75, 0, 8.75), P(7.75, 1.0, 8.75), P(ye + .3, 1.0, ze - .3 * k), P(ye + .3, 0, ze - .3 * k)]; b.collide_quad(*(q if s > 0 else q[::-1])); guard(7.75, 1.0, 8.75, ye + .1, 1.0, ze)
     for y in (4.7, 6.8):
-        for d in (3.05, 3.95): x = s * (X + d); g = float(b.ground(x, y)); b.bar([(x, y, g - .4), (x, y, zB)], .1, .1, IRON, lod=MID); b.collide_box(x - .08, x + .08, y - .08, y + .08, g - .4, g + 2.5)
+        for d in (3.05, 3.95): x = s * (X + d); g = float(b.ground(x, y)); b.box(x - .05, x + .05, y - .05, y + .05, g - .4, zB - .1, IRON, skip="TD", lod=MID, bevel=0); b.collide_box(x - .08, x + .08, y - .08, y + .08, g - .4, g + 2.5)
 
 
 def link_and_rear(b):
@@ -495,27 +525,28 @@ def link_and_rear(b):
     six = (19.44, 16.29, 13.19, 9.13, 6.09, 2.95)
     # rear wing: ends with one column, long sides with a window in every bay
     for f in (SO, NO):
-        u = f.u_of(0, 41.15)
+        u = f.u_of(0, 41.15 if f is SO else 41.65)
         for z in six[:5]: f.put(R3, u, z)
     SO.put(Door(.95, 2.3, leaves=1, leaf=Leaf("gp", (.42,), cols=1), mat=PW, frame=.05, depth=.14, use="stair", kind="service"), SO.u_of(0, 40.95), 1.0 + 1.05)
-    NO.put(R3, NO.u_of(0, 41.15), 2.95)
+    NO.put(R3, NO.u_of(0, 41.65), 2.95)
+    with NO.on(NO.u_of(0, 38.7)) as p: p.downpipe(-1.2, 21.2, mat=DK, r=.05, off=.08, head=False)
     with SO.on(SO.u_of(0, 41.1)) as p: p.box(-.75, .75, -.55, 0, 4.50, 4.60, W, skip="B", lod=MID); p.wall_light("pack") if False else None
     with SO.on(SO.u_of(0, 42.05), 4.15) as p: p.wall_light("flood")
     with SO.on(SO.u_of(0, 38.0)) as p: p.downpipe(.5, 21.2, mat=DK, r=.05, off=.08, head=False)
-    for x in (-19.15, -15.65, -12.15, -8.65, 8.85, 12.35, 15.85, 19.35):
+    for x in (-19.6, -15.3, -10.95, 8.05, 12.5, 16.8):                                                                                   # north part from the oblique photographs, south part from photo 011 (the first one stands behind a trunk there)
         for z in six: EA.put(R3, EA.u_of(x, 35.5), z)
     for x in (19.25, 14.7, 10.25, 5.75, 1.3, -3.2, -7.65, -12.15, -16.6, -20.35):                                                       # read from the leaning walls in the 2025 aerial photograph
         for z in six[:5] if x < -20 else six: WE.put(R3, WE.u_of(x, 47.8), z)
     for x in (-18.45, -1.0, 16.85):
         with WE.on(WE.u_of(x, 47.8)) as p: p.downpipe(-1.5, 21.2, mat=DK, r=.05, off=.08, head=False)
-    b.note("Harris Hall: window columns, rows and downpipes of the west side are read from the 2025 aerial photograph; the east walls of the rear wing and the north side of the link follow the rhythm of the photographed south side.")
+    b.note("Harris Hall: window columns, rows and downpipes of the west side are read from the 2025 aerial photograph; the window columns in the east wall of the rear wing from oblique photographs of June 2024 (north of the link) and photo 011 (south of it), the southernmost one is assumed.")
     return k, r
 
 
 def build():
     b = Building("harris", "Harris Hall", osm=["way/41169863"], origin=(284.187, 49.617), angle=90.75, floors=(-.9, 2.0, 5.1, 7.03, 8.1, 11.9, 12.2, 15.0, 15.3, 18.5))
     b.services = None; b.thrift = "far"; b.bevel = 0; w = front_wing(b); b.bevel = 1; entrance(b, w[4]); b.bevel = 0; k, r = link_and_rear(b); ends(b, w); roofs(b, w, k, r)
-    b.note("Harris Hall: skylights and eyebrow vents of the link and the flat units on the roof decks are placed from aerial photographs (1 m).")
+    b.note("Harris Hall: skylights, attic vents and the units on the roof decks are placed from the aerial photograph of 2025 (0.3 m); the fourth pair of skylights in the south slope of the link lies in the shade of a tree there.")
     return b
 
 

@@ -1,0 +1,7 @@
+{"note": "Dobbs Hall. The half-round attic vents, the chimneys and the flat pieces where the wings meet are in the script. Pipes: white dots in the drone photograph studentcenter/138 (2019, camera solved again on the windows of the south wing, .06 m to the pixel) and in the air photograph dorms/106 (December 2012, .2 m); where both show a pipe the mean is taken.", "things": [
+ {"kind": "vent_pipe", "x": -23.2, "y": 0.72, "r": 0.06, "h": 0.36, "mat": "paint_white", "lod": "near", "seen": "138 and dorms/106: white pipe in a white flashing low on the outer slope of the south wing"},
+ {"kind": "vent_pipe", "x": -15.8, "y": 0.68, "r": 0.06, "h": 0.32, "mat": "paint_white", "lod": "near", "seen": "138: white pipe behind the ridge; dorms/106: two white dots .35 m apart on the court slope of the south wing"},
+ {"kind": "vent_pipe", "x": -16.15, "y": 0.68, "r": 0.05, "h": 0.28, "mat": "paint_white", "lod": "near", "seen": "dorms/106: the second of the two dots"},
+ {"kind": "vent_pipe", "x": 18.7, "y": 0.42, "r": 0.06, "h": 0.36, "mat": "paint_white", "lod": "near", "seen": "dorms/106: bright dot low on the outer slope of the north wing"},
+ {"kind": "vent_pipe", "x": 16.1, "y": 0.2, "r": 0.06, "h": 0.36, "mat": "paint_white", "lod": "near", "seen": "dorms/106: faint dot in the middle of the outer slope of the north wing"}
+]}

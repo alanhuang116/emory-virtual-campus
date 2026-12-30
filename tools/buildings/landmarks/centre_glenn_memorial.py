@@ -36,8 +36,8 @@ HOOD = Profile(0, 3.80).cyma(.09, .075, True, 1).to(.12, 3.88).to(.12, 3.93).to(
 SURR = Profile(.165, 0).to(.165, .03).to(0, .03)          # plain frame of the upper windows
 
 def vent(r, blades):
-    """Round louvred vent with a moulded stone ring; behind the blades it is dark."""
-    c = lambda p: p.poly([(np.cos(q) * (r - .02), .31, r + np.sin(q) * (r - .02)) for q in np.linspace(0, 2 * np.pi, 13)[:-1]], "shadow_void", lod=FINE)
+    """Round louvred vent with a moulded stone ring; behind the blades it is dark: the plate there is wider than the hole, so that nobody looks past its edge into the hollow tower."""
+    c = lambda p: p.poly([(np.cos(q) * (r + .40), .30, r + np.sin(q) * (r + .40)) for q in np.linspace(0, 2 * np.pi, 13)[:-1]], "shadow_void", lod=FINE)
     return Window(2 * r, 2 * r, Louver(2 * r / blades, "metal_taupe_light", .11), shape="circle", frame=.03, depth=.17, segs=(7, 4, 3), mat="metal_taupe_light", extra=c, use="hall", surround=(Profile(1.11 - r, 0).to(1.11 - r, .05).to(.24, .085).to(.10, .09).to(0, .09), TR))
 
 
@@ -111,11 +111,11 @@ class Traceried(Window):
         o = self.outline(1); p.poly(np.c_[o[:, 0], np.full(len(o), y + .055), o[:, 1]], m, lod=(1,)); g = lambda q, z: np.c_[q[:, 0], np.full(len(q), y), q[:, 1] + z]; t = np.linspace(0, np.pi, 7)
         p.quad((-.62, y, .12), (.62, y, .12), (.62, y, 1.50), (-.62, y, 1.50), self.glass, lod=(1,)); p.poly(np.r_[[(-.62, y, 1.60), (.62, y, 1.60)], g(np.c_[np.cos(t) * .62, np.sin(t) * .62], zs)], self.glass, lod=(1,))
         grid(p, (-.66, .66), (.10, zs + .02), xs[1:-1], [*zl[1:-1], *zu[1:]], y - .012, m)
-        for x in xs[1:-1]:                                                                          # the crossing arcs of the head, three straight pieces each
+        for x in xs[1:-1]:                                                                          # the crossing arcs of the head, two straight pieces each
             for s in (-1, 1):
                 c = x + s * R; e = np.degrees(np.arccos(-s * c / (2 * R))) if abs(c) < 2 * R - .05 else None
                 if e is None: continue
-                q = np.radians(np.linspace(e if s > 0 else 0, 180 if s > 0 else 180 - e, 4)); L = lambda r: np.c_[c + np.cos(q) * r, np.full(4, y - .014), zs + np.sin(q) * r]; p.grid(np.stack([L(R + .015), L(R - .015)], 1), m, lod=(1,))
+                q = np.radians(np.linspace(e if s > 0 else 0, 180 if s > 0 else 180 - e, 3)); L = lambda r: np.c_[c + np.cos(q) * r, np.full(3, y - .014), zs + np.sin(q) * r]; p.grid(np.stack([L(R + .015), L(R - .015)], 1), m, lod=(1,))
         x0, x1, z0, z1 = self.cell(2); p.quad((x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1), self.glass, lod=FAR)
 
 
@@ -294,7 +294,8 @@ def nave(b):
         for y in SIDE:
             with f.on(u(y)) as p: p.put(pil, z=-.20)
         with f.on(u(-15.50)) as p: p.put(case)
-        with f.on(u(10.70), 1.62) as p: p.wall_lantern(w=.16, h=.42, out=.24)
+        with f.on(u(10.70), 1.62, lod=FINE) as p: p.wall_lantern(w=.16, h=.42, out=.24)
+        with f.on(u(10.70), 1.62, lod=(1,)) as p: p.box(-.09, .09, -.26, -.08, -.32, 0, "lamp_glow", skip="DB")
     for x in (-12.09, -10.79, -6.55, 6.55, 10.79, 12.09):
         with F.on(X + x) as p: p.put(pil, z=-.20)
     for x in (-12.09, -10.79, -5.725, -4.41, 4.41, 5.725, 10.79, 12.09):
@@ -303,6 +304,8 @@ def nave(b):
     for x in (-8.20, 8.20): R.put(low, X + x, -.227, floor=-.2)
     R.put(side, X, -.20, floor=-.2)
     with R.on(X) as p: p.put(case)
+    with N.on(uN(19.80)) as p: p.conduit([(0, .30), (0, 4.50)], .03, "metal_panel_dark", box=False, strap=3)       # the cable of the pole beside the north-east corner comes down here
+    with b.at(-9.13, YR + .40, -.95, rot=180, lod=MID) as p: p.box(-.33, .33, -.34, 0, 0, 1.55, "metal_panel_light", skip="DB", bevel=.01)
 
     # moulding of the dado between the pilasters
     dado = Profile(0, .587).to(.02, .607).cyma(.03, .05, True, 1).to(.05, .712).to(0, .733); fx = lambda x: x + X; sides = ((S, uS), (N, uN)); free = [(F, fx(x), .40) for x in (-12.09, -10.79, -6.95, 6.95, 10.79, 12.09)] + [(F, X, 6.95)]
@@ -322,7 +325,7 @@ def nave(b):
     # entablature: steps back over the corners; on the front also over the windows
     h, xw = D, 12.49                                                                                 # h: main plane in front of the wall
     y0, yr, xs = YF - .008, YR + .008, X + .008; f = [(-xw, y0), (-xw, YF - h), (-10.39, YF - h), (-10.39, YF - h + .08), (10.39, YF - h + .08), (10.39, YF - h), (xw, YF - h), (xw, y0)]; s = [(xs, y0), (xs, -19.88), (X + h, -19.88), (X + h, 19.74), (xs, 19.74), (xs, yr)]; r = [(xw, yr), (xw, YR + h), (-xw, YR + h), (-xw, yr)]
-    path = f + s + r + [(-x, y) for x, y in s[::-1]]; b.sweep(path, ENT, TR, z=7.76, closed=True, tol=(0, .05, .15), min_out=(0, 0, 0), tint=ET, bevel=0)
+    path = f + s + r + [(-x, y) for x, y in s[::-1]]; b.sweep(path, ENT, TR, z=7.76, closed=True, tol=(0, .08, .15), min_out=(0, 0, 0), tint=ET, bevel=0)
     for pts in ([(-X - h, YF - h + .04), (X + h, YF - h + .04)], [(X + h, YR + h), (-X - h, YR + h)]): b.sweep(pts, Profile(0, 9.13).to(.45, 9.13).cyma(.05, .06, True, 2).to(.50, 9.20).to(.50, 9.23).to(0, 9.26), TR, tint=ET, bevel=0, min_out=(0, 0, .6))
     k = .58 / .66
     for sx in (-1, 1): b.sweep([(X + h, YF - h), (X + h, YR + h)] if sx > 0 else [(-X - h, YR + h), (-X - h, YF - h)], CROWN, GS, cut=((sx * k, sx, 0), (sx * k, -sx, 0)), tint=100, bevel=0, min_out=(0, 0, 0), tol=(0, .02, .3))
@@ -365,7 +368,7 @@ def tower(b):
     c = 3.69; yb, yf = YF - .0, -27.38; w = b.walls([(-c, yb), (-c, yf), (c, yf), (c, yb)], z1=8.35, z0=-1.3, mat=BF, closed=False, name="tower foot", tint=BT - 16, shadow=False); N, F, S = w; case = doorcase(1.27, True)
     leaf = Leaf("ppppp", LEAF, stile=.11, kick=.16, handle=None, hmat="bronze_ochre", hardware=False); door = TowerDoor(1.56, 3.35, leaves=2, leaf=leaf, transom=.66, mullion=.09, shape="segment", rise=.17, depth=.33, frame=.06, mat="paint_cream", use="lobby", segs=(12, 6, 3)); door.lights[(0, 0)] = Painted(door.lights[(0, 0)]); door.lights[(0, 1)] = Fixed(6, 1, .03)
     for f, u in ((N, yb - TY), (F, c), (S, TY - yf)):
-        n = f.recess(Void(2.78, 8.005, shape="round", depth=.17, passage=False, segs=(28, 12, 6)), u, FL + .015); m = n.L / 2; n.run.tint = BT; n.put(door, m, FL + .045, floor=FL); n.put(Shell(1.10, 2.72, segs=(20, 8, 4)), m, 4.43)
+        n = f.recess(Void(2.78, 8.005, shape="round", depth=.17, passage=False, segs=(28, 10, 6)), u, FL + .015); m = n.L / 2; n.run.tint = BT; n.put(door, m, FL + .045, floor=FL); n.put(Shell(1.10, 2.72, segs=(20, 8, 4)), m, 4.43)
         if f is F: [f.put(Niche(1.03, 2.33, segs=(12, 6, 3)), u + s * 2.55, .80) for s in (-1, 1)]
         with n.on(m) as p: p.put(case); p.box(-.78, .78, -.12, .30, FL, FL + .047, BF, skip="DB", lod=MID, tint=BT - 12)
         with f.on(u) as p: ashlar(p, 3.72, (-2.55, 2.55) if f is F else ())
@@ -375,11 +378,14 @@ def tower(b):
     ring = lambda a: [(-a, TY - a), (a, TY - a), (a, TY + a), (-a, TY + a)]; a = 3.71; w = b.walls(ring(a), z1=23.125, z0=8.4, mat=WS, name="shaft", tint=WT, collide=False); th = np.arcsin(1.225 / 1.51); t = np.linspace(th, -th, 11); hi = np.c_[-np.sin(t) * 1.51, np.cos(t) * 1.51]; zc = hi[0, 1]
     up = np.r_[hi, [(1.225, 4.44), (-1.225, 4.44)]]; lo = np.r_[[(-1.225, -8.3), (1.225, -8.3)], (hi * [-1, -1])]; up, lo = [tuple(v) for v in up - [0, zc]], [tuple(v) for v in lo + [0, 8.3]]
     for f in w: f.put(Panel(2.45, 3.6, WS, .045, shape=up, lod2=False), f.L / 2, 17.38 + zc); f.put(Panel(2.45, 7.4, WS, .045, shape=lo, lod2=False), f.L / 2, 17.38 - 8.3); f.put(vent(.75, 10), f.L / 2, 17.38 - .75, floor=12) if f is not w.back else None
+    for f in w:                                                                                       # low opening over the roof of the portico, in the air photograph of the 1930s
+        if f is not w.back:
+            with f.on(f.L / 2, 8.97) as p: p.quad((-.24, .018, .05), (.24, .018, .05), (.24, .018, .38), (-.24, .018, .38), "shadow_void", lod=MID)
     w.band(22.33, Profile().cyma(.07, .08, True, 2).to(.10, .08).to(.10, .13).to(.33, .13).to(.34, .12).to(.34, .27).to(.36, .28).torus(.07, .03, 1).to(.39, .36).to(.39, .42).to(0, .45), GS, across=True, tint=GT, min_out=(0, 0, 0)); b.flat_roof(ring(a), 22.80, "roof_membrane", parapet=.325, thick=.36, wall_mat=WS, coping=P.coping(.025, .112), coping_mat=GS, tint=WT)
 
     # -------- belfry: four arches with balustrades, strips at the corners round which the cornice steps forward
     a, e, m = 2.626, .06, .69; w = b.walls(ring(a), z1=29.30, z0=22.75, mat=WS, name="belfry", tint=WT, collide=False, thick=.46, inner=IN); bal = Part(); bal.bevel = 0; bal._tint = GT + 14; bal.revolve(baluster(.62, .08), GS, n=(3, 0, 0), caps=False, lod=FINE)
-    arch = Void(1.846, 4.896, shape="round", depth=.46, passage=False, segs=(20, 8, 4)); turn = lambda k, v: (np.array([[0, -1], [1, 0]]) @ v if k == 1 else np.array(v) * -1.0 if k == 2 else np.array([[0, 1], [-1, 0]]) @ v if k == 3 else np.array(v)) + [0, TY]
+    arch = Void(1.846, 4.896, shape="round", depth=.46, passage=False, segs=(20, 6, 4)); turn = lambda k, v: (np.array([[0, -1], [1, 0]]) @ v if k == 1 else np.array(v) * -1.0 if k == 2 else np.array([[0, 1], [-1, 0]]) @ v if k == 3 else np.array(v)) + [0, TY]
     for f in w:
         f.put(arch, f.L / 2, 23.578); f.pier(0, m, 22.80, 29.25, e, wrap=(m, 0), top=False)
         with f.on(f.L / 2, 23.578) as p: inner_arch(p, arch, .46, IN)
@@ -399,8 +405,8 @@ def tower(b):
 
     # -------- lantern: eight arches between pairs of columns
     oct_ = lambda r: polygon(r, 8) + [0, TY]; b.extrude(oct_(2.20), 29.9, 31.91, WS, tint=WT); b.sweep(oct_(2.20), Profile(0, 31.86).cyma(.07, .08, True, 1).to(.10, 31.94).to(.10, 31.97).to(.18, 31.98).to(.18, 32.055), GS, closed=True, tint=GT, bevel=0); b.sweep(oct_(2.20), Profile(.18, 32.055).to(.20, 32.055).to(.20, 32.09).to(-.38, 32.10), CU, closed=True, tint=118, bevel=0, min_out=(0, 0, 0), tol=(0, .01, .05))
-    w = b.walls(oct_(1.84), z1=35.2, z0=32.05, mat=WS, name="lantern", tint=WT, collide=False, thick=.30, inner=IN); lc = lantern_column(); lu = small_urn(); V = Void(.90, 2.85, shape="round", depth=.30, passage=False, segs=(14, 6, 3))
-    b.poly(np.c_[oct_(1.6), np.full(8, 32.07)], IN); b.poly(np.c_[oct_(1.6), np.full(8, 35.18)][::-1], IN)
+    w = b.walls(oct_(1.84), z1=35.2, z0=32.05, mat=WS, name="lantern", tint=WT, collide=False, thick=.30, inner=IN); lc = lantern_column(); lu = small_urn(); V = Void(.90, 2.85, shape="round", depth=.30, passage=False, segs=(14, 4, 3))
+    b.poly(np.c_[oct_(1.6), np.full(8, 32.07)], IN); b.poly(np.c_[oct_(1.6), np.full(8, 35.15)][::-1], IN)
     for k, f in enumerate(w):
         f.put(V, f.L / 2, 32.05)
         with f.on(f.L / 2, 32.05) as p: inner_arch(p, V, .30, IN)
@@ -473,8 +479,9 @@ def build():
     nave(b); portico(b); tower(b); stairs(b)
     for s in (-1, 1): b.foot_ok(11, "landing of the side stairs 1.15 m deep as on the photographs em_030right and em_3246q574gb", x=s * X, y=-15.5, r=3)
     b.note("Glenn Memorial: windows are drawn with clear small panes as on the photographs from outside; whether any of them has coloured glass was not seen.")
+    b.note("Glenn Memorial: the cabinet and the cable at the north-east corner are from a photograph of 2010, the three low openings of the tower over the portico roof from an air photograph of the 1930s.")
     b.note("Glenn Memorial: the middle bays of the north side follow a photograph of the 1930s and the south side; the low doors of the seventh bay were seen only from a distance. The colour of the side doors is not known; the leaves of the tower are drawn after a photograph of 2010.")
     return b
 
 
-if __name__ == "__main__": build().save(check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(60000, 9000, 1800), check="--check" in sys.argv)

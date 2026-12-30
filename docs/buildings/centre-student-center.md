@@ -41,15 +41,27 @@ Two white blocks on a limestone base, set into a slope: the west side is three s
 
 **North front** [M from the aerial, S photo 60], 45 m long, from the east end: blank white 6.7 m; four windows 3.0 m wide and 7.5 m high with piers of 1.9 m (at 6.7, 11.6, 16.3, 21.2 m); pier 4 m; narrow window 1.3 m at 28.3; pier to 35 m; recessed corner with glass on both faces and a balcony at 292.4; stair box above it.
 
-Roof: white membrane, low white parapets, screens of white louvres, air handlers near the south edge of the north block, a few rows of solar panels on its eastern half.
+Roof: white membrane, white parapets, machine rooms behind closed white screens, air handlers behind the lantern, four rows of solar water heaters; see the last section.
 
 ## Around it
 
 - West: broad exposed-aggregate concrete plaza with the word EMORY set in dark paving (letters about 3.5 m long, readable when facing west); granite rubble seat walls 0.6 m; oval lawn to the west (raised, 284.4) towards the WoodPEC terrace; brick road (herringbone red) along the south and north.
 - Upper plaza 288.1: light concrete, white and grey tub chairs, wire chairs, beds with granite rubble walls, black lamp posts. AMUC stands on its east side.
-- **Stage** [M, S]: roof one tilted plane of dark grey standing-seam metal, corners (-35.7,330.3), (-26,347), (-14.5,340.5), (-24.5,324.5); 291.4 at the field edge (NW), 289.7 at the back. Black steel underside with purlins; four steel columns standing on two grey granite blocks (about 2 x 4 x 3 m) left and right; white painted front of the platform 1.1 m high, ground 281.4. The OSM outline fits the roof.
+- **Stage** [M, S]: roof one tilted plane of light grey standing-seam metal, corners (-35.7,330.3), (-26,347), (-14.5,340.5), (-24.5,324.5); 291.4 at the field edge (NW), 289.7 at the back. Black steel underside with purlins; four steel columns standing on two grey granite blocks (about 2 x 4 x 3 m) left and right; white painted front of the platform 1.1 m high, ground 281.4. The OSM outline fits the roof.
 - **McDonough Field**: flat mown lawn at 281.4 to 281.6 with four tall light masts, black metal fence on the south side.
 
 ## Notes
 
 OSM and Emory outlines both describe the whole base including buried parts under the upper plaza; building them up to the roof would be wrong. The 2018 lidar already shows the finished building; walls and roofs agree with the June 2024 aerials.
+
+## Roof and rear sides
+
+Frame of the script (x south, y east, heights above 280). Evidence: photograph 138 (70 m high, 2019), the two oblique aerials of June 2024 (a and b), the vertical one of October 2025, laser of 2018 (shell and most machines were already there, solar heaters, small fans and pipes were not).
+
+* **Measured.** North roof 17.9, south roof 17.8, white membrane; parapets to 19.1 on outer walls only, their inside white below and dark metal above. North-west machine room behind a screen to 21.27, dark inside, a slot 0.25 m high under its south side, open toward the closed white house beside it (roof 21.2 and a quarter brighter than the main roofs, as white as the machines: 248 251 252 against 194 198 212 in 2025; its north end a sunken strip at 20.45). The lantern is not one long box: the hall's two air handlers (9.1 x 3.9 m) stand in a notch behind it, only a strip of 1.15 m with a closed white top runs on beside them; the roofs at its two ends lie sunken at 20.45. In its south glass one field over the bridge is closed, with a door and the pipes that cross the bridge. South block: machine room behind screens, open to the north, with two air handlers and a closed box at its west end; the parapet has a gap where the bridge comes in.
+* Four rows of eight solar water heaters (1.22 x 3.05 m, facing south at 39 degrees, plain glass without cells), one white kerb over the expansion joint, ducts, about 25 fans and vents: places good to 0.3 m, those of the small ones to 0.5 m.
+* The 18 exhaust fans (13 blow upward through an open drum, 5 down under a hood) stand in `fans()` of the script with their measured tops, everything else (57 things) in `tools/buildings/roofs/student-center.json`: in the roof file `"up": true` lifted them a metre into the air.
+* Eave: the open field with slats runs round the south-west corner; the slats of the south terrace lean outward (open to the eye from below, closed from above). Red painted metal, not wood. There is no planted roof.
+* Stage: light grey standing seam metal (156 / 157 / 166 in 2025).
+* **Guessed.** Details of the machines (doors, louvres), the drains, small vent pipes, the walkway pads; the machine rooms' floors; joints of the white walls above 19 m. The dark red line on posts behind the lantern in photograph 138 is gone in 2024 and left out.
+* Triangles (LOD0 / 1 / 2): 51 260 / 8 983 / 1 779, shadow 572.

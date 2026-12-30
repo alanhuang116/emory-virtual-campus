@@ -38,6 +38,7 @@ def terrain():
     out = dict(lower=[], level=[], planting=[], set=[], paving=[], deck=[], soil=[], meet=[], walls=[])
     for f in sorted(glob.glob(os.path.join(ROOT, ".cache", "work", "**", "*_terrain.json"), recursive=True)):
         d = json.load(open(f, encoding="utf8"))
+        if bad := [q.get("what", "?")[:60] for q in d.get("walls", []) if not {"xy", "top", "foot"} <= set(q)]: raise SystemExit(f"{f}: walls without xy, top or foot: {bad}")
         for k in out: out[k] += [dict(q, file=os.path.basename(f)) for q in d.get(k, []) if k != "set" or (len(q["points"]) > 2 and all(len(p) > 2 for p in q["points"]))]  # some files list places of small things under "set" too
         if set(d) - set(out) - {"note", "comment", "what"}: print("  not understood in", os.path.basename(f), sorted(set(d) - set(out)))
     return out

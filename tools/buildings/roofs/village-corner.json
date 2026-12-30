@@ -1,0 +1,32 @@
+{"note": "Corner shop of Emory Village. The roof was made anew after the lidar flight of 2018, so the machines come from the aerial of 2025 (shadows fall 1.09 m along x and -0.48 m along y for every metre of height, tops lean 0.3 m against x) and the oblique view of 2024; sizes and heights from the lengths of the shadows, within 0.2 m. The unit behind the street gable is in the lidar as well.", "things": [
+ {"kind": "rtu", "x": 3.5, "y": 2.75, "rot": 0, "w": 1.6, "d": 1.3, "h": 1.08, "curb": 0.2, "seen": "lidar 2018 and aerial 2025, behind the street gable"},
+ {"kind": "vent_pipe", "x": 5.6, "y": 8.6, "h": 0.35, "seen": "typical: toilets of the front block"},
+ {"kind": "drain", "x": 3.7, "y": 11.1, "seen": "typical: low side of the front block, lidar"},
+
+ {"kind": "condenser", "x": 4.75, "y": 20.4, "rot": -28, "w": 0.95, "d": 0.75, "h": 0.95, "seen": "aerial 2025 and oblique view 2024"},
+ {"kind": "condenser", "x": 4.05, "y": 18.95, "rot": -40, "w": 0.95, "d": 0.8, "h": 1.0, "seen": "aerial 2025 and oblique view 2024"},
+ {"kind": "condenser", "x": 3.2, "y": 18.1, "rot": 0, "w": 0.8, "d": 0.8, "h": 0.8, "seen": "aerial 2025 and oblique view 2024"},
+ {"kind": "condenser", "x": 2.15, "y": 16.45, "rot": 0, "w": 0.75, "d": 0.75, "h": 0.7, "seen": "aerial 2025 and oblique view 2024: front row"},
+ {"kind": "condenser", "x": 3.55, "y": 16.35, "rot": 0, "w": 0.75, "d": 0.75, "h": 0.7, "seen": "aerial 2025 and oblique view 2024: front row"},
+ {"kind": "condenser", "x": 5.2, "y": 16.35, "rot": 0, "w": 0.75, "d": 0.75, "h": 0.7, "seen": "aerial 2025 and oblique view 2024: front row"},
+ {"kind": "condenser", "x": 2.75, "y": 13.2, "rot": -20, "w": 1.0, "d": 0.75, "h": 0.9, "seen": "aerial 2025 and oblique view 2024"},
+ {"kind": "pipes", "path": [[5.2, 16.9], [4.95, 17.7], [4.7, 18.4]], "r": 0.04, "z": 0.12, "far": false, "seen": "aerial 2025: faint line from the front row to the unit at the alley"},
+ {"kind": "gas_pipe", "path": [[7.05, 14.6], [5.95, 14.6], [5.95, 12.6]], "far": false, "seen": "typical: riser at the alley wall"},
+ {"kind": "vent_pipe", "x": 1.25, "y": 14.9, "h": 0.4, "seen": "typical: vent"},
+
+ {"kind": "rtu", "x": -7.15, "y": 9.05, "rot": -30, "w": 2.3, "d": 1.55, "h": 1.25, "seen": "aerial 2025 and oblique view 2024: 2.3 m wide, parallel to the edge over the glass roof"},
+ {"kind": "mushroom", "x": -4.35, "y": 12.3, "w": 0.8, "h": 0.75, "seen": "aerial 2025 and oblique view 2024"},
+ {"kind": "flue", "x": -5.4, "y": 17.55, "h": 0.6, "r": 0.1, "seen": "aerial 2025 and oblique view 2024"},
+ {"kind": "stain", "x": -6.7, "y": 18.75, "rot": -25, "w": 1.1, "d": 0.55, "mat": "roof_membrane", "dark": -40, "seen": "aerial 2025: pale streak"},
+ {"kind": "relief_vent", "x": -0.55, "y": 24.35, "rot": -35, "w": 0.75, "d": 0.55, "h": 0.4, "curb": 0.15, "seen": "aerial 2025: low, grey-violet"},
+ {"kind": "vent_pipe", "x": -2.65, "y": 25.35, "h": 0.4, "r": 0.08, "seen": "aerial 2025"},
+ {"kind": "mushroom", "x": -3.9, "y": 26.5, "w": 0.55, "h": 0.5, "seen": "aerial 2025"},
+
+ {"kind": "vent_pipe", "x": 1.75, "y": 25.75, "h": 0.45, "r": 0.08, "seen": "aerial 2025"},
+ {"kind": "stain", "x": -2.45, "y": 27.75, "rot": -38, "w": 1.5, "d": 0.7, "mat": "roof_gravel_tan", "dark": -20, "seen": "fallen leaves behind the step, aerial 2025"},
+ {"kind": "stain", "x": -1.2, "y": 26.95, "rot": -30, "w": 1.0, "d": 0.75, "mat": "roof_gravel_tan", "dark": 10, "far": false, "seen": "fallen leaves behind the step, aerial 2025"},
+
+ {"kind": "rtu", "x": 9.25, "y": 8.05, "rot": -24, "w": 1.75, "d": 1.25, "h": 1.15, "seen": "aerial 2025 and oblique view 2024"},
+ {"kind": "vent_pipe", "x": 9.7, "y": 12.7, "h": 0.4, "r": 0.08, "seen": "aerial 2025"},
+ {"kind": "vent_pipe", "x": 8.5, "y": 14.9, "h": 0.35, "seen": "typical: vent"}
+]}

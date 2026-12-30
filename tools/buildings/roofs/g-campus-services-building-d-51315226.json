@@ -1,0 +1,12 @@
+{"note": "Very low gable of light red standing-seam metal with white rakes, drawn by gen/special.py.", "things": [
+ {"kind": "mushroom", "x": 13.35, "y": 12.35, "w": 1.8, "h": 1.2, "mat": "paint_white", "seen": "white round ventilator, lidar 2018 and aerials of 2019, 2021, 2023 and 2025, 1.2 m high"},
+ {"kind": "mushroom", "x": 24.9, "y": 8.95, "w": 1.4, "h": 1.05, "mat": "paint_white", "seen": "white round ventilator, lidar 2018 and aerials of 2019, 2021, 2023 and 2025, 1.05 m high"},
+ {"kind": "mushroom", "x": 26.85, "y": 5.05, "w": 1.4, "h": 1.05, "mat": "paint_white", "seen": "white round ventilator, lidar 2018 and aerials of 2019, 2021, 2023 and 2025, 1.05 m high"},
+ {"kind": "mushroom", "x": 1.6, "y": 18.8, "w": 1.0, "h": 0.6, "mat": "paint_white", "seen": "white round ventilator, lidar 2018 and aerials of 2019, 2021, 2023 and 2025, .55 m high"},
+ {"kind": "ghost", "x": 26.1, "y": 10.15, "w": 3.7, "d": 1.0, "h": 0.09, "mat": "metal_panel_light", "capped": true, "seen": "flat pale plate with a white rim beside the ridge, aerials of 2019, 2021, 2023 and 2025; no height in the lidar 2018"},
+ {"kind": "vent_pipe", "x": 28.35, "y": 9.9, "r": 0.07, "h": 0.4, "seen": "small dot at the end of the pale patch, aerials of 2019, 2021, 2023 and 2025"},
+ {"kind": "vent_pipe", "x": 5.0, "y": 9.1, "r": 0.07, "h": 0.45, "seen": "small dot, aerials of 2019, 2021, 2023 and 2025"},
+ {"kind": "vent_pipe", "x": 0.9, "y": 6.3, "r": 0.055, "h": 0.4, "seen": "small dot, aerials of 2019, 2021, 2023 and 2025"},
+ {"kind": "vent_pipe", "x": 29.3, "y": 20.2, "r": 0.055, "h": 0.4, "seen": "small dot, aerials of 2019, 2021, 2023 and 2025"},
+ {"kind": "vent_pipe", "x": 11.0, "y": 0.2, "r": 0.055, "h": 0.4, "seen": "small dot, aerials of 2019, 2021, 2023 and 2025"}
+]}

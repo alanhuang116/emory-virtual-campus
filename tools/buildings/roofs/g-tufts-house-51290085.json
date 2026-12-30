@@ -1,0 +1,12 @@
+{"note": "Tufts House of the health sciences, an ordinary house of generate.py: hipped roofs of light shingles at four heights. Places from the photograph of October 2025, heights from the lidar of 2018.", "things": [
+ {"kind": "relief_vent", "x": 28.4, "y": 12.7, "w": 0.95, "d": 0.95, "h": 1.0, "mat": "paint_white", "seen": "white hood with a shadow of a metre"},
+ {"kind": "vent_pipe", "x": 20.6, "y": 12.6, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 33.4, "y": 14.6, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 6.4, "y": 18.0, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 28.0, "y": 3.0, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 3.2, "y": 24.6, "h": 0.45, "seen": "typical"},
+ {"kind": "dormer", "x": 18.4, "y": 16.4, "wall": "roof_shingle_light", "mat": "roof_shingle_light", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "typical: attic vent"},
+ {"kind": "dormer", "x": 36.0, "y": 10.6, "wall": "roof_shingle_light", "mat": "roof_shingle_light", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "typical: attic vent"},
+ {"kind": "dormer", "x": 28.2, "y": 18.0, "wall": "roof_shingle_light", "mat": "roof_shingle_light", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "typical: attic vent"},
+ {"kind": "dormer", "x": 7.6, "y": 20.8, "wall": "roof_shingle_light", "mat": "roof_shingle_light", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "typical: attic vent"}
+]}

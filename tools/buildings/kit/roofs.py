@@ -15,8 +15,8 @@ from .skeleton import _clean_ring, facets
 #: one Spanish tile (u) and one course (v) as the shader draws them (grid "tile" in src/world/buildings/table.ts: pans at whole tiles, crowns half way, 48 mm higher); the kit
 #: fits a whole number of tiles to every eave
 TILE_U, TILE_V, WAVE = .2096, .2667, .024
-TILED = {"roof_tile", "roof_tile_red"}
-CAPPED = {"roof_tile", "roof_tile_red", "roof_slate", "roof_shingle_grey", "roof_shingle_brown"}
+TILED = {"roof_tile", "roof_tile_red", "roof_tile_blend", "roof_tile_pale"}
+CAPPED = {"roof_tile", "roof_tile_red", "roof_tile_blend", "roof_tile_pale", "roof_tile_flat_brown", "roof_slate", "roof_shingle_grey", "roof_shingle_brown", "roof_shingle_light", "roof_shingle_dark", "roof_shingle_tan"}
 
 
 def stage(run=None, rise=None, pitch=None, to=None, mat=None, ends=None):
@@ -229,7 +229,7 @@ class Roof:
                 cheek = [np.r_[p, zl], np.r_[P0, zl]] + [t for t in top[::-1] if t[2] > zl + 1e-3]
                 if len(cheek) > 2: self.b.poly(np.array(cheek if s > 0 else cheek[::-1]), mat, lod=lod)
                 z1 = float(self._under(self._facet_at(*(P1 - d * s * 1e-3)), [P1], drop)[0]); quad = [np.r_[P1, zl], np.r_[P0, zl], np.r_[P0, top[-1][2]], np.r_[P1, z1]]
-                self.b.quad(*(quad if s > 0 else quad[::-1]), mat, lod=lod)
+                self.b.quad(*(quad[::-1] if s > 0 else quad), mat, lod=lod)          # looks along the gable, toward its middle: that is where one sees the end of the box
             out.append(strip)
         return unary_union(out) if out else None
 
@@ -354,8 +354,9 @@ def flat_roof(self, ring, z, mat="roof_membrane", *, parapet=0.0, thick=.3, wall
     inner = offset_ring(ring, -thick) if parapet else _clean_ring(ring); hs = [np.c_[np.asarray(h, float), np.full(len(h), z)] for h in holes]; self.poly(np.c_[inner, np.full(len(inner), z)], mat, holes=hs, tint=tint)
     if parapet:
         r = _clean_ring(ring); zt = z + parapet; w = wall_mat or mat; cm = coping_mat or w
-        for l in ALL: self._ribbon(inner[::-1], z, zt, w, 30, tint, None, (l,))
-        c = coping or Prof.coping(.05, .1); h = c.height; self.sweep(r, c, cm, z=zt, closed=True, min_out=(0, 0, .3)); self.sweep(inner[::-1], Prof.coping(.03, h), cm, z=zt, closed=True, lod=FINE)
+        c = coping or Prof.coping(.05, .1); h = c.height
+        for l in ALL: self._ribbon(inner[::-1], z, zt if l == 0 else zt + h, w, 30, tint, None, (l,))   # farther away the inner coping is missing: the wall itself reaches up to the top of the coping, or one looks through under it from the air
+        self.sweep(r, c, cm, z=zt, closed=True, min_out=(0, 0, .3)); self.sweep(inner[::-1], Prof.coping(.03, h), cm, z=zt, closed=True, lod=FINE)
         from shapely.geometry import Polygon
         self.poly(np.c_[r, np.full(len(r), zt + h)], cm, holes=[np.c_[inner[::-1], np.full(len(inner), zt + h)]])
 
@@ -372,15 +373,6 @@ def skylight(self, w, l, h=.35, *, kind="ridge", mat="roof_copper", glass="glass
     end = zf + ([] if kind == "ridge" else [(c, curb)]); end = end if _area(end) > 0 else end[::-1]
     for s in (-1, 1): self.poly([(s * a, y, z) for y, z in (end if s > 0 else end[::-1])], mat)
     if kind == "shed": self.quad((a, c, curb), (-a, c, curb), (-a, c, t), (a, c, t), mat)
-
-
-@method(Part)
-def equipment(self, w, d, h, *, mat="hvac", louvers=True, curb=.15):
-    """Rooftop unit: a metal box on a curb with louvred front, centred on the local origin."""
-    a, c = w / 2, d / 2; self.box(-a + .05, a - .05, -c + .05, c - .05, 0, curb, "metal_panel_dark", skip="DT", lod=MID); self.box(-a, a, -c, c, curb, h, mat, skip="D")
-    if louvers and w > .8 and h > .7:
-        for y, r in ((-c - .012, 0), (c + .012, 180)):
-            with self.at(0, y, 0, rot=r, lod=FINE) as p: p.quad((-a * .7, 0, curb + h * .2), (a * .7, 0, curb + h * .2), (a * .7, 0, h * .85), (-a * .7, 0, h * .85), "louver")
 
 
 @method(Part)

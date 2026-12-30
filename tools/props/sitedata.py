@@ -58,6 +58,8 @@ WAYSIGNS = [(-112, -26, "directory"), (31, 203, "directory"), (77, 146, "directo
             (62, 18, "sign_way"), (-94, 166, "sign_way"), (-178, -24, "sign_way"), (291, -34, "sign_way"), (277, 474, "sign_way"), (58, 176, "sign_way"), (-22, 322, "sign_way"), (168, 384, "sign_way"), (292, 250, "sign_way"), (34, 246, "sign_way"),
             (24, 241, "kiosk")]
 
+# Shuttle shelters of the long kind (furniture.py: shelter_long) where the laser survey of 2018 saw their roofs, about 6.9 x 2.1 m, the front .2 m higher than the back: place in the map -> middle of the roof, where the front looks
+LONG_SHELTERS = {(215.0, 249.4): (215.79, 248.93, 70.5), (212.9, 266.1): (213.57, 265.73, 97.0), (225.8, 234.3): (226.36, 234.14, 38.0), (249.7, 224.8): (250.89, 223.64, 5.0), (290.2, 289.5): (293.03, 289.0, 86.0)}
 # Tall lights over public streets: name, spacing, sides (+1 right of the mapped direction), model
 QUAD = [(-122, -42), (-88, -95), (70, 14), (40, 66)]                                  # the quadrangle with the walks before its halls
 HOSPITAL = [(316, -32), (402, -32), (402, 125), (316, 125)]                          # forecourt and arrival of the hospital tower (euhtower/022, 028, 029, 035)
@@ -152,7 +154,7 @@ _cam = {4: (-119.7, 34.6), 5: (-121.4, 32.7), 3: (-93.4, 40.7)}
 PITTS = dict(bollard=[(-125.0, 40.65), (-120.87, 43.6), (-114.76, 48.84), (-112.39, 50.57), (-111.6, 51.4), (-108.9, 53.2)],
              pot=[(x, y, float(np.degrees(np.arctan2(_cam[k][0] - x, _cam[k][1] - y)))) for x, y, k in ((-123.68, 41.5, 4), (-122.13, 42.6, 4), (-113.5, 49.7, 5), (-110.2, 52.15, 5), (-98.82, 60.66, 3))],
              lamp=[(-129.18, 41.66, 0), (-134.0, 47.91, 1), (-138.24, 53.4, 0), (-142.42, 58.8, 0)], wall_lamp=[(-97.85, 61.5)], rack=[(-100.55, 59.5, 327)],
-             umbrella=[(-128.3, 47.0), (-127.4, 47.2), (-131.5, 52.75), (-132.6, 52.8), (-137.0, 58.7), (-136.0, 59.2)],
+             umbrella=[(-138.9, 59.9), (-137.2, 61.5), (-135.3, 55.1), (-133.4, 56.8), (-131.5, 50.1), (-129.5, 51.8), (-127.6, 45.8), (-125.8, 47.2)],  # square, white and open in the aerial photograph of October 2025
              floor=-3.2)                                                               # height of the terrace in the model of the library, up to 6 m above the ground under it
 # The Oxford Road Building from six photographs with solved cameras (tools/buildings/poses/oxford-road-building.json): the street with the coffee terrace, and the brick court on the campus side
 OXFORD = dict(lamp=[(-245.7, -178.8), (-236.65, -188.77), (-224.95, -195.1), (-261.2, -151.0), (-249.9, -162.6)], phone=[(-233.0, -188.5, 226)], sign=[(-243.25, -175.65, 137)], hydrant=[(-244.9, -179.4, 226)], nopark=[(-250.2, -165.0, 226)],

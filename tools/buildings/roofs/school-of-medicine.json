@@ -1,0 +1,11 @@
+{"note": "School of Medicine. Places from medicine/044, an aerial of about 2008 that the architects show (its camera is solved), pulled out flat at the height of each roof, good to about 0.3 m; checked against the lidar of 2018, three oblique aerials of June 2024 and the aerial of October 2025. Skylights, stair head, outlets, the two bent pipes and the flag mast are drawn by the script. The roofs are otherwise bare in every photograph: the plant stands in the gap of the north side and in the basement.", "large": true, "things": [
+ {"kind": "hatch", "x": 22.9, "y": 59.55, "w": 1.1, "d": 1.0, "h": 0.45, "mat": "terracotta_red", "seen": "tile-red box 1.1 x 1.0 m with a shadow at the south edge of the flat strip, 044; two pale spots there in the aerial of 2025"},
+ {"kind": "vent_pipe", "x": 8.4, "y": 44.5, "h": 0.45, "r": 0.07, "mat": "sign_dark", "seen": "dark pipe on the north slope of Anatomy, 044"},
+ {"kind": "vent_pipe", "x": 66.7, "y": 44.6, "h": 0.45, "r": 0.07, "mat": "sign_dark", "seen": "dark pipe on the north slope of Physiology, 044"},
+ {"kind": "flue", "x": 70.4, "y": 20.8, "h": 1.0, "r": 0.13, "seen": "short pipe with a dark collar and a white hat on a pale sheet, east slope of Physiology, 044; white dot in the oblique aerials of 2024"},
+ {"kind": "hatch", "x": 69.85, "y": 55.6, "w": 0.4, "d": 0.9, "h": 0.3, "mat": "metal_panel_light", "seen": "narrow pale box 0.9 m long with a shadow inside the corner of the edge, 044; what it is for is not known"},
+ {"kind": "stain", "x": 73.5, "y": 66.5, "w": 4.5, "d": 8.5, "rot": 20, "dark": -80, "seen": "darker streaks over the gravel, aerial of 2025"},
+ {"kind": "stain", "x": 82.8, "y": 61.5, "w": 3.2, "d": 9.0, "rot": -12, "dark": -80, "seen": "darker streaks over the gravel, aerial of 2025"},
+ {"kind": "stain", "x": 3.0, "y": 65.0, "w": 2.6, "d": 5.5, "rot": -25, "dark": -70, "seen": "darker streaks over the gravel, aerial of 2025"},
+ {"kind": "stain", "x": 54.6, "y": 62.3, "w": 4.0, "d": 2.6, "dark": -70, "seen": "darker east end of the strip, aerial of 2025"}
+]}

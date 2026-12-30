@@ -11,7 +11,7 @@
 | walls (1.0 m inside) | −19.6…+22.7 | −2.95…+13.75 | |
 | hip roof 5.9:12 (26.2°) | ridge −11.3…+14.5 | 5.35 | 287.95 |
 | chimney block | 11.1…13.5 | 5.0…5.9 | top 289.4, six steel flues 0.2 m thick to about 290.1 |
-| roof trough NW slope (plant) | 3.0…12.7 | 11.0…13.0 | floor 283.05, copper edge |
+| roof trough NW slope, almost empty | 3.0…12.7 | 11.0…13.0 | floor 283.05, copper edge |
 | roof trough SE slope | 3.0…9.4 | −2.0…+0.6 | floor 283.05 |
 | stair tower body | −3.8…−0.2 | −7.1…−3.2 | to 286.05 |
 | tower cap, tile pyramid 24° | −4.45…+0.7 | −7.85…−2.6 | eave 286.05, apex 287.2, spike finial to 287.9 |
@@ -45,3 +45,11 @@ Stucco in afternoon sun about 225,218,196 (estimate; mixed-light sample 177,171,
 Street side: clipped round shrubs, hedge, disabled parking bays with blue signs, sloping asphalt. Plaza side: 0.6 m square pinkish-grey concrete pavers, river birches, raised concrete planters, and at the plaza's SE edge a dark concrete wall with arched black steel gates opposite the door.
 
 Main photographs: `Emory_University_Anthropology_Building.jpg` (NW), `Emory_university_anthropology.jpg` (colonnade, 2005), `_flickr/fl_3667694925` and `fl_4937901025` (tower).
+
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/anthropology.json` and `quad_anthropology.py`. Places in the frame of the script (x along the street front, y into the building).
+- **Tile** [M: aerial 2025, June 2024]: slope by slope as light as the tile of Candler Library: the south-western slopes light, the north-eastern ones dark, the street front (north-west) nearly black-brown under its algae. `AGED` in the script, with `weathered()` of `quad_modern_languages.py`.
+- **The two troughs** [M: lidar 2018, edges to 0.2 m]: x 9.9 to 19.1, y 0.62 to 2.72 and x 13.3 to 23.1, y 13.3 to 15.6, floor 283.05. They are light inside (white sheet, light walls; only the upper wall of the southern one is brown) and nearly **empty**: the two machines that filled them before were wrong. In the southern one two condensers 0.68 m high (white boxes in all three photographs, lidar 283.7), in the northern one a low box and two pipes across.
+- **Entrance wing** [M]: white sheet on the flat roof and on the terrace beside it, darker under the trees in the north-east; no gravel.
+- **Mended**: the six flues on the ridge are open and dark at the top (a lid of metal lay in the same plane and flickered).
+- **Guessed**: drains, the pipes of the two condensers, both ends of the block (five bays each, as before; the north-east end is hidden behind trees in both photographs of June 2024 too).

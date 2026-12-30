@@ -1,0 +1,9 @@
+{"note": "Small shop with the pointed roof, 1405 Oxford Road. The two fans are in the lidar of 2018 (four and three points), one of them shows over the coping in the only picture from the street; the smaller things are spots in the aerial of 2025 (shadows fall 1.19 m along x for every metre of height).", "things": [
+ {"kind": "mushroom", "x": -0.4, "y": 8.55, "w": 0.85, "h": 1.15, "curb": 0.6, "seen": "lidar 2018, 1.15 m high, picture from the street, aerial 2025"},
+ {"kind": "mushroom", "x": 0.6, "y": 10.45, "w": 0.9, "h": 1.2, "curb": 0.6, "seen": "lidar 2018, 1.2 m high, aerial 2025"},
+ {"kind": "pipes", "path": [[0.15, 10.75], [-0.35, 11.1], [-1.05, 10.75], [-1.95, 10.75]], "r": 0.04, "z": 0.1, "tail": false, "far": false, "seen": "aerial 2025: grey arc beside the second fan"},
+ {"kind": "flue", "x": -0.65, "y": 13.95, "h": 0.55, "r": 0.1, "seen": "aerial 2025: spot of 0.5 m with its shadow"},
+ {"kind": "relief_vent", "x": 0.5, "y": 13.0, "rot": 25, "w": 0.75, "d": 0.4, "h": 0.3, "curb": 0.12, "seen": "aerial 2025: low, grey"},
+ {"kind": "mushroom", "x": -0.75, "y": 5.75, "w": 0.55, "h": 0.55, "seen": "aerial 2025: behind the foot of the pointed roof"},
+ {"kind": "vent_pipe", "x": 1.35, "y": 7.1, "h": 0.3, "seen": "aerial 2025: faint spot"}
+]}

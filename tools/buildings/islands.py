@@ -21,7 +21,7 @@ from scipy import ndimage
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "ground"))
 STEP, ABOVE, NEARLY = .05, 2.2, .001                       # metres: samples, floors up to here over the ground, gap that still shows
-LOOSE = ("roof_gravel", "mulch_pine")                      # floors of loose stuff, see --all
+LOOSE = ("roof_gravel", "roof_gravel_dark", "roof_gravel_tan", "roof_gravel_brown", "roof_sedum", "mulch_pine")                      # floors of loose stuff, see --all
 GROUND = ("lawn or soil", "concrete", "brick", "brick", "street", "asphalt", "planting bed", "gravel", "stone", "track", "court", "clay", "sand", "pond", "kerb", "paver")      # codes of src/world/terrain/material.ts
 READ = """
 import { build } from 'esbuild'; import { readFileSync, writeSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';

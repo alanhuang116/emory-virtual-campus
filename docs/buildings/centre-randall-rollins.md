@@ -22,7 +22,7 @@ The outline of the university (OSM) has the right shape but lies 1.04 m too far 
 | Underside of the white storeys; string course over the limestone [M] | 28.45; 29.50 |
 | Top of the hall [M] | 26.03 |
 | Parapet of the white storeys, of the glass box towards Clifton Road [M] | 51.88, 50.74 |
-| Eaves (tile edge); top of the white penthouse [M] | 55.2; 61.4 |
+| Eaves (tile edge); coping and roof of the white penthouse; house and yard on it [M] | 55.2; 61.45, 61.1; 63.55 |
 
 Older notes gave 15.2–15.3 for the plaza doors and 17.3 for the south-east door. Both are wrong: photographs 048 and 076 put all doors of the ground floor on one level, 15.66. The landing before the south-east door is level with it; at its outer end two low steps lead **up** to the brick square (15.89), between two cheeks of split stone.
 
@@ -35,8 +35,24 @@ Older notes gave 15.2–15.3 for the plaza doors and 17.3 for the south-east doo
 * **South-east side** [M, 048]: x 57.0. Tall corner window from 16.43 to 28.5; the panel with the name of the school (letters only, the shield is left out); entrance between y 9.57 and 14.14: grey granite frame .25 m deep, thin frame of pink marble, two fields of glass with the name of the house between them, sliding doors .32 m further back.
 * **Street side** [M, 067, 082]: base of limestone, y 25.5 (x 5.72 to 41.5) and 24.4 (to 51.8), eight blind bays behind steel hoods, foot of the wall from 19.0 (north) down to 16.1 (east corner); recessed storey of glass; the glass box y 26.55, x −.32 to 41.12, z 28.9 to 50.74.
 * **North corner** [M, 082]: glass hall over a stone foot; platform at 20.70 before a pair of doors; a wall of split stone from (−2.4, 28.5) to (1.24, 29.63), its cap level at 22.0 for 1.39 m and then falling to 20.9; parapet at 22.0 towards the terrace of Grace Crum.
-* **Roof** [M, 076, 048, 067]: tiles on a rim round a flat middle, eaves up to four metres out, a soffit that slopes up to the wall with dark beams and thin tie rods, an opening with three struts over the field of glass; white penthouse with a band of louvres on the plaza side.
-* **Terrace** on the hall and the link [M, 076, 085, photographs `rsph/026`, `rsph3/002`]: light paving, curved seat wall before a planted slope, a white pavilion with a metal roof, a canopy of pale green glass on five pairs of columns, a trellis of light metal that follows the curve, a bed over the link with nine white boxes in a row.
+* **Roof** [M, 076, 048, 067]: tiles on a rim round a flat middle, eaves up to four metres out, a soffit that slopes up to the wall with dark beams and thin tie rods, an opening over the field of glass, divided by two walls; white penthouse with a band of louvres on the plaza side. More under "Roof and rear sides".
+* **Terrace** on the hall and the link [M, 076, 085, photographs `rsph/026`, `rsph3/002`]: light paving, curved seat wall before a planted slope, a white pavilion with a metal roof, a canopy of pale green glass on five pairs of columns, a trellis of light metal that follows the curve, a bed over the link with nine white boxes in a row; five round tables with chairs and a long low bench between the canopy and the curved wall.
+
+## Roof and rear sides
+
+The house is not in the lidar and not in the oblique aerials. What stands on it was read in three vertical aerials that lean to three different sides (November 2021, October 2023, October 2025) and in photograph 076, taken from 39 m above the plaza; heights follow from the lean and the shadows, good to .3 m.
+
+* **Tiles** [A]: a rim of 23 degrees from 55.3 at the eaves to 58.4 round the penthouse, on all four sides. Their colour in 2025 is (.42, .17, .15) linear, a third paler than on Claudia Nance: `roof_tile_pale` with tint 170. They run to the edge; the pale line along the eaves in the aerial of 2025 comes from its sharpening (076 shows no broad gutter).
+* **Opening** over the field of glass [A, 047, 076]: x 30.2 to 42.75, y −2.9 to −.95, lined with light metal, two walls across it at x 35.1 to 36.1 and 37.1 to 38.0; the sun shines through it onto the wall below.
+* **Penthouse** [076, A]: white, x 8.63 to 51.74, y .13 to 18.52, coping 61.45, a nearly new white membrane at 61.1. On it, x 17.9 to 29.25 and y 2.55 to 15.55, one white block up to 63.55: its left half (to x 23.35) is a small house with a roof at 63.12, its right half a yard open to the sky with one white air handler of 8.2 by 2.8 m in it. Two low white smoke vents over the stairs, .5 m high; anchors every 11 m along both long sides; rods on the copings (076).
+* **No solar panels**: none of the aerials shows any. An older state of this model had a flat plate of louvres beside the block; it was the shadow of the block.
+* **Attic** behind the parapets: its wall ends at the ceiling of the eaves. Toward Clifton Road six windows 2.9 m wide, middles at x 13.45, 21.86, 26.5, 31.1, 35.8 and 44.25 [M, 074 with a solved camera, 2.2 px], toward the plaza two and a long dark field under the opening. Dark struts under the ceiling on all sides, thin tie rods.
+* **Garden on the terrace** [A]: in photograph 076 (2022) most of it was bare bark between young plants, in the aerial of October 2025 it is closed green, and so it is built. Three round-headed trees on the slope at (43.8, −14.1), (46.0, −11.1) and (45.9, −7.2), three over the link at (2.5, −6.4), (6.9, −6.1) and (5.3, −8.6), 2 to 4.3 m wide; four slender ones; three clipped heads that nearly touch; nearly forty broad bushes; a strip of dry grass along both outer edges. Places and widths are good to .5 m, heights (3 to 5 m, from the length of the shadows) to 1 m, the kinds are not known. Under the leaves of the cover lies a closed floor of bark at 25.2.
+* **East end of the terrace** [076]: the side of the south-east block, x 48.33, y −3.09 to .05, in the limestone of its foot; at the other end the glass wall of the recessed storey meets the block at x 10.72.
+* **Metal roof of the pavilion** [M, 076; A]: light warm grey with pale standing seams, not brown; the glass of the canopy half as bright as the white walls.
+* **Back of the link**, toward the tower of Grace Crum [A]: the parapet of its front goes round the corner (a light band in the aerials of 2023 and 2025), top 26.15; the two windows below it are guessed.
+* **Glass box** toward the road [M, 074, 082]: four small black lamps on its upper fascia (x 8.3, 20.5, 32.9 and round the north corner, z 49.9).
+* **Guessed**: the kind of the machine in the yard, the drains, three thin pipes, the thing with the dark shadow on the small house.
 
 ## Inside of the hall
 
@@ -82,4 +98,4 @@ Written out in `.cache/work/centre/randall-rollins_terrain.json` (heights, pavin
 
 ## Photographs
 
-`.cache/ref/centre/rsph/`: 047, 048, 067 (Education Snapshots), 076, 082 (New South Construction), 084, 085 (Emory, dedication 2022), 022–027 (SLAM), solved cameras `r047`, `r048`, `r067`, `r076`, `r082`, `r084`, `r085`; `.cache/ref/centre/rsph2/`, `.cache/ref/centre/rsph3/` with their `sources.txt`. None of them is shipped.
+`.cache/ref/centre/rsph/`: 047, 048, 067 (Education Snapshots), 074, 076, 082 (New South Construction), 084, 085 (Emory, dedication 2022), 022–027 (SLAM), solved cameras `r047`, `r048`, `r067`, `r076`, `r082`, `r084`, `r085`; `.cache/ref/centre/rsph2/`, `.cache/ref/centre/rsph3/` with their `sources.txt`. None of them is shipped.

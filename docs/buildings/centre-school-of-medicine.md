@@ -17,7 +17,7 @@ The model (`tools/buildings/landmarks/centre_school_of_medicine.py`, `centre_law
 * **North-west entrance**: piers x 0.3 to 2.5 and 7.1 to 9.3, y 71.63 to 73.30; double door 2.5 x 3.63 in a recess at y 72.35, sill 9.82; canopy of six steel slats, 3.2 m wide, rising outwards from 13.68.
 * **North side**: two glass bays, slightly **oblique** in plan ((19.9, 74.6) to (34.0, 76.55) and (41.64, 76.75) to (55.74, 75.75)), 14.05 to 22.5, broad flat uprights every 2.5 m, an open rail hung out at the head; the gap between them (x 34.0 to 40.2, y 75.9) is glazed down to the ground behind shrubs. There is no entrance and no canopy.
 * **Street side**: door in the south-west link 9.95; six and five risers from the pavement (8.10) up to 9.92; rough stone wall x -7.05, y 51.7 to 67.6, top 9.72 to 9.80.
-* Link roofs 22.36. Closed panels of the glass walls are olive, not grey; old wooden windows and doors dull warm grey. Few blinds are lowered. Photograph 006 was taken from a window of the Anatomy wing.
+* Link roofs 21.40 behind an edge at 21.64 (south-west); 22.33 behind a sheet that rises from 22.40 to 22.57 on the three glass boxes. Closed panels of the glass walls are olive, not grey; old wooden windows and doors dull warm grey. Few blinds are lowered. Photograph 006 was taken from a window of the Anatomy wing.
 
 ## Masses and roofs [M]
 
@@ -25,10 +25,10 @@ The model (`tools/buildings/landmarks/centre_school_of_medicine.py`, `centre_law
 |---|---|---|---|
 | West wing (Anatomy) | x 2.40–15.18, y 0.0–46.47 | x 1.24–16.34, y −1.17–47.9, z 22.07 | red clay tile, hip, 20.5°, ridge x 8.8, y 6.5–40.3, z 24.9 |
 | East wing (Physiology) | x 60.47–73.27, y 0.25–46.47 | x 59.31–74.43, y −0.92–48.0, z 22.08 | same, ridge x 66.9 |
-| New building | x 9.35–66.29, y 49.68–74.6 | x 7.75–67.88, y 48.05–76.24, z 27.92 | same tile, 22.6°, hips to a ridge line at 32.1 (x 17.6–57.9, y 58.1–66.1); inside it a sunken flat strip at 31.5 with four ridge skylights and a small one; white square stair head x 59.2–63.1, y 59.2–62.9 to 33.0; flag mast near the axis |
+| New building | x 9.35–66.29, y 49.68–74.6 | x 7.75–67.88, y 48.05–76.24, z 27.92 | same tile, 22.6°, hips to a ridge line at 32.1 (x 17.6–57.9, y 58.1–66.1); inside it a sunken flat strip of grey gravel at 31.5 with four white ribbed skylights and a small one; white square stair head x 59.2–63.1, y 59.2–62.9 to 33.0; flag mast near the axis |
 | notch in the north side | x 34.42–40.86 | y 76.24 set back | roof there 26.65, below it a projection 22.5 (to y 75.3), entrance canopy 14.6 (x 34.6–41.4, y 76.4–79.3) |
-| West pavilion | upper x −0.05–7.6, y 55.7–69.5; below the belt x −0.12, y 55.0–69.9 | parapet 26.9–27.2 | white flat roof 26.6 |
-| East pavilion | x 68.3–85.9, y 54.2–72.7 (74.7 west of x 84) | parapet 26.9–27.2 | white flat roof 26.6 |
+| West pavilion | upper x −0.05–7.6, y 55.7–69.5; below the belt x −0.12, y 55.0–69.9 | parapet 26.9–27.2 | flat roof 26.6, grey gravel |
+| East pavilion | x 68.3–85.9, y 54.2–72.7 (74.7 west of x 84) | parapet 26.9–27.2 | flat roof 26.6, grey gravel |
 | Links | south-west x 4.9–9.35, y 47.1–52.2 (glass, 21.4–21.9); glass box on it x 1–5, y 52.4–55.5 (22.5); north-west box x 0.3–9.35, y 69.9–73.3 (22.5); south-east bay x 69–79, y 50.6–54 (22.5) | | flat, metal edge |
 
 Old eaves: 1.15 m, dark wooden rafters 0.9 m apart with square coffers of pinkish boards between, light half-round gutter. New eaves: 1.63 m, smooth grey-brown metal soffit with **flat box brackets** (1.25 × 1.15 m, sunk square field) half-way between the windows (every 4.23 m, on the middle block at ±2.0 and ±6.05), light grey box gutter.
@@ -69,7 +69,7 @@ Windows 1.27 wide, wood, brown-grey, **6 over 6** (three panes wide, two high in
 * **South-west link**: marble pier x 1.0, y 52.2–53.85 to 18.27 with half-round lamp, glass box above it, narrow glass strip to the pavilion; curtain wall x 4.9 with metal spandrels; door beside the old wing.
 * **North-west entrance** (the one used from the plaza): two marble piers 1.65 deep, x 0.3–2.5 and 7.1–9.3, front y 73.3, to 18.27, each with a half-round lamp; over them a glass box to 22.5 with upright fins 0.15 × 0.3 every 1.3 m and a thin frame of steel hung out in front of its top; between them a recess 4.5 wide, fascia 16.9–17.8, slatted glass canopy at 13.8, glazed doors 1 m back.
 * **North side** [S 036]: marble, narrow window (0.9) at x 12.5 in two heights (22.9–24.8 and 15.2–20.8), pipe x 18.5; two long projecting curtain-wall bays (z 14.4–23.3) with fins and steel frame on marble bases either side of the notch, x 20–33 and 42.5–55.5; top windows 2.2 wide at ±6.1, ±10.5, ±14.9.
-* **East pavilion**: south side top windows x 71.1–73.45, 74.7–77.1, 80.7–83.15; under the third a window 2.8 wide, 15.05–20.9, white sill; east side three columns y 59.3, 63.85, 68.4, windows 2.6 wide, 15.0–20.9; north side three top windows, two tall ones [S 036 far away, I]. South-east bay all glass with fins, like the north ones.
+* **East pavilion**: south side top windows x 71.1–73.45, 74.7–77.1, 80.7–83.15; under the third a window 2.8 wide, 15.05–20.9, white sill; east side three columns y 59.3, 63.85, 68.4, windows 2.6 wide, 15.0–20.9; north side three top windows, two tall ones [S 036 far away, I]. South-east bay: glass over a marble base with a white sill, ten rows of panes, three of them closed with olive panels, a marble pier beside it (see *Roof and rear sides*).
 
 ## Ground floor
 
@@ -86,6 +86,17 @@ Windows 1.27 wide, wood, brown-grey, **6 over 6** (three panes wide, two high in
 * **The ground rises north**: road 6.6–7.0, old doors 8.8, terrace 9.8, plaza 9.8, along the north side 9.85 (west) to 13.9 (east). So the wings have a basement that shows only in the south (louvres under the southern windows, z 8.0–8.9) and all along the east side; the ground floor of the new building disappears into the ground in the north-east.
 * Foot of the walls: old wings 1.3–2.4 m of base; new building marble down to the paving, first 0.55 m veined; planting strip along both wings. Low rough granite walls with pale coping (0.5–0.8 m) line the steps, planters and the south side of the lawn, where four broad granite steps go up from the road.
 
+## Roof and rear sides
+
+Seen from the air. Main source: `medicine/044`, an aerial of about 2008 in the pages of the architects (camera solved, places good to 0.3 m); checked against the lidar of 2018, three oblique aerials of June 2024 and the aerial of October 2025. List of the things on the roofs: `tools/buildings/roofs/school-of-medicine.json`; skylights, stair head and outlets are in the script.
+
+* **Colours** [M, aerials]: the sunken strip and both pavilions carry grey gravel (the west one darker), not white membrane; the roofs of the glass boxes are grey membrane inside a pale metal sheet one metre wide; the terrace over the entrance bay has pale pavers.
+* **Strip in the main roof** [M]: skylights 3.45 x 3.1 m at x 26.6, 31.9, 40.7 and 48.85 (y 62.15) and one of 1.3 x 1.8 m at x 43.8: white, ribbed, upright sides 0.75 m high, nearly flat tops. Stair head x 58.9 to 63.1, y 59.1 to 63.1, a white rim 0.72 m broad round a sunken roof at 32.58. Two pipes with bent heads, 2.2 m high, in the north-west corner; a tile-red hatch at (22.9, 59.55); flag mast. Eleven pairs of outlets with overflows, guessed in number where 044 does not show them.
+* **Pavilions** [M]: thin projecting cap with a light upper face 0.57 m wide, gravel half a metre lower at 26.62. The two pipes that stood on the west roof before were a wrong reading of shadows and are gone.
+* **South-east corner** [M 044]: base of marble with a white sill at 13.9, glass bay x 72.2 to 78.95, 14.05 to 22.4, lightly oblique in plan, with an open rail hung out at its head; beside it a marble pier x 68.0 to 72.2 with a pink cap at 22.69.
+* **North side** [M, aerials of 2024]: checked window by window, right as it was. The roof in the notch lies at 26.66, dark gravel.
+* **Guessed** [I]: what the narrow pale box on the east pavilion and the two bent pipes are for; the upper face of the north glass bays; the colour of the roof of the north-west glass box. Not modelled: four thin black rods along the north edge of the strip.
+
 ## Lawley Fountain (2008), campus (191.75, 375.0)
 
 North of the west pavilion in the plaza. Measured on whscab/001 and both halves of medicine/037 (`poses/lawley-fountain.json`, 1 to 3 px) and in the raw lidar of 2018 (2 cm); slug `lawley-fountain`.
@@ -96,4 +107,4 @@ North of the west pavilion in the plaza. Measured on whscab/001 and both halves 
 * The low round wall north of the fountain on old photographs is gone in the lidar of 2018. The round glass drum of the neighbour (WHSCAB) is sixteen-sided with eight upright plates and two single doors.
 
 **Colours** (sRGB in soft light): new marble 189 191 194, veins 120–140; lettering panel 206 209 210; pink trim 222 188 176; old wings 212 211 214 with pink 218 187 179 and grey 165 170 178; tile 190 104 84; metal frames 134 130 118, fascias 90 86 74; old window frames 104 98 92; doors 148 146 140; granite wall 118 116 112; rough stone 166 157 147; pavers 170 170 170. Kit: `marble_panel` or a new veined marble, `marble_white`, `marble_pink`, `marble_calico`, `marble_grey`, `roof_tile`, `granite`, `granite_ashlar`.
-**Sources**: medicine/001–011, 025, 027, 028, 033–037, 044, 049–053; whscab/001; lidar 2018. **Blind**: north side only at a flat angle (medicine/036, 037); the east side of the new building from the air only; basement of the east wing. **Map check**: the OSM outline has neither the entrance bay nor the side entrances nor the north-west box.
+**Sources**: medicine/001–011, 025, 027, 028, 033–037, 044 (about 2008), 049–053; whscab/001; lidar 2018. **Blind**: north side only at a flat angle (medicine/036, 037); the east side of the new building from the air only; basement of the east wing. **Map check**: the OSM outline has neither the entrance bay nor the side entrances nor the north-west box.

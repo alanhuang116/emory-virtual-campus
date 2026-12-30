@@ -9,6 +9,7 @@ import kit
 from kit import openings, roofs, shapes, site, classical, mesh, survey, building, walls
 try: from kit import fittings
 except ImportError: fittings = None
+from kit import roofscape
 
 DOC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "buildings", "KIT.md"); MARK = "<!-- list of builders, written by tools/buildings/api.py -->"
 
@@ -67,6 +68,7 @@ def groups():
     yield "Flat roofs and what stands on roofs", methods(Q, src(roofs))
     yield "Steps, ramps, terraces, railings, lamps, pipes", methods(Q, src(site))
     if fittings: yield "Small things on walls, at doors and on flat roofs", methods(Q, src(fittings))
+    yield "Machines and everything else on roofs (see ROOFS.md; common to all: tint, seed, far, solid, shadow, drop, slope, lod)", methods(Q, src(roofscape))
     yield "Measuring `s = b.survey`", methods(S) + [(n, entry(n, getattr(survey, n))) for n in ("footprint", "ground_height", "emory_outline", "main_angle")]
 
 

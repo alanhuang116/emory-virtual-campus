@@ -29,6 +29,14 @@ Ground: Dowman side 278.7 at the steps, 278.2 at the street, SE corner 277.5; SW
 ## Eaves and roof
 Overhang 1.31 m; dark green-black board soffit with flat black rafter blocks 0.15 m wide every 0.75 m and small downlights; dark bronze gutter 0.15 m. Red clay S-tile, medium red.
 
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/boisfeuillet-jones.json` and `quad_boisfeuillet_jones.py`. Frame of the script: x along the front, y to the rear, z = height - 280.
+
+- **Sunk flat strip** between the tiles [M: lidar, 2025]: floor 291.55, kerb 291.75 to 291.85, grey 160/157/161; four drains in dirty round spots along its middle, white patches and a joint near the north-west end.
+- **Well** [M]: 9.7 m long, over the whole width of the strip, floor 287.54, white walls [2024]; in it a white box 2.6 m and a riser 3.5 m high (lidar), a drain.
+- **Ends of the house** [M: 2024]: the north-west end is plain on the middle floor from the front corner to y 13; grilles in the eaves.
+- **Guessed**: what the two things in the well are, the ladder, two vent pipes, the shape of the drains, the stair windows, lamps, grilles and doors of the ends.
+
 ## Materials, sRGB (front was in shade with bright sky)
 Stucco 193,191,191 shade. Marble 170,164,162 (veins 124,120,119, light 201,192,186). Tan moulding 135,104,70 shade, 182,134,82 lit. Soffit 20,20,16. Base stucco of the walls 113,91,77 shade. White piers 143,146,164 deep shade. Brick paving 150,112,92 dappled (90–225). Frames light grey 181,175,168.
 

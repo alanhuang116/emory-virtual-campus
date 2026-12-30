@@ -76,7 +76,7 @@ def body(b):
         g = [(0, 0)] if i in (0, 5) else [(a + .80, a + 1.56)]; r = bars(a, c, *g[0]) if i not in (0, 5) else 1; room, up = storey(a, 2, 3 + i, 2, 2, range(-3, 4))
         bk.put(Glazing(x1 - x0, c - a, 15, r, cap=(.055, .09), hcap=(.045, .06), mat=UPR, mtint=UT, glass=GL if i < 5 else "louver", spandrel=(1,) if i not in (0, 5) else (), depth=.03, reveal=BRL, bare=(0, 1, 2, 3), **mint(a), **(up if i not in (0, 5) else {})), m, a, use="office", room=room)
         with bk.on(m) as p:
-            if i: strip(p, -(x1 - x0) / 2, (x1 - x0) / 2, a + .03, .08, .42, BRZ, back=.0)
+            if i: strip(p, -(x1 - x0) / 2, (x1 - x0) / 2, a + .03, .09, .42, BRZ, back=.0)
     with f.on() as p: strip(p, u(x0) - .1, u(x1) + .1, z0, .16, .10, WHITE, 120)
     joints(f, up=[(u(16.77), ZU, ZP), (u(21.4), ZU, ZP), (u(46.35), ZU, ZP), (u(11.9), ZU, ZP)], level=[(z, 0, f.L) for z in level])
     f = k("se"); win(f, 52.27 - 48.33, f.L, (1, 1, 1), corner=1); joints(f, up=[(1.95, ZL, ZP)], level=[(z, 0, f.L) for z in level])
@@ -92,6 +92,8 @@ def body(b):
     # thin moulding along the parapets, string course over the limestone
     for n in ("main", "s1", "slot", "s2", "se", "SE", "eN", "eE", "st", "NW", "wN", "W", "wE"): w.band(ZP - .02, Profile(0, 0).to(.05, 0).to(.09, .05).to(.09, .13).to(-.25, .14), WHITE, sides=[k(n).i], tint=120, lod=MID, tol=(0, .02, .3))
     w.band(ZP - .47, Profile(0, 0).to(.05, 0).to(.05, .45).to(0, .45), WHITE, sides=[k("NW").i, k("wN").i], tint=130, lod=MID)
+    # their inner side, seen from the air between them and the eaves; the last one: parapet of the glass box
+    for q, z, m, t in (([(48.33, -.70), (47.33, -.70), (47.33, -1.56), (10.97, -1.56), (10.97, .25)], ZP + .12, WHITE, WT), ([(6.45, 8.85), (1.10, 8.85), (1.10, 16.98), (.85, 16.98)], ZP + .12, WHITE, WT), ([(41.12, 24.23), (41.12, 23.98), (51.55, 23.98), (51.55, 22.5)], ZP + .12, WHITE, WT), ([(.08, 17.0), (.08, 26.15), (40.72, 26.15), (40.72, 24.23)], ZB, FR, FT + 20)): b.walls(q, z, 50.28, m, closed=False, name="inner side of a parapet", tint=t, collide=False, shadow=False, lod=MID)
 
     # ---------------------------------------------------------------- glass box towards Clifton Road: five storeys, 27 lights, double brown fascias, single sunshades round the north corner
     for n in ("bE", "box", "bN", "bS"): k(n).zone(0, 60, FR, tint=FT + 20)
@@ -110,12 +112,14 @@ def body(b):
     w.band(49.28, Profile(-.05, 0).to(.30, 0).to(.30, 1.02).to(.26, 1.04).to(.26, 1.10).to(.34, 1.12).to(.34, 1.46).to(-.4, 1.46), FR, sides=every, across=True, tint=FT + 20, lod=MID); w.band(28.86, Profile(-.6, 0).to(.30, 0).to(.30, .55).to(0, .61), FR, sides=every, across=True, tint=FT + 20, lod=MID)
     with f.on() as p:                                                      # joints of the panels
         for i in range(1, 27): x = .06 + (f.L - .12) * i / 27; [p.quad((x - .008, -y0, a), (x + .008, -y0, a), (x + .008, -y0, c), (x - .008, -y0, c), "paint_grey", lod=FINE) for a, c, y0 in ((49.30, 50.28, .305), (50.42, 50.72, .345), (28.88, 29.40, .305))]
+    for x, y, r in ((8.3, 26.85, 180), (20.5, 26.85, 180), (32.9, 26.85, 180), (-.62, 21.1, -90)):              # small black lamps on the upper fascia (photograph rsph/074)
+        with b.at(x, y, 49.9, rot=r) as p: p.box(-.06, .06, -.17, 0, -.05, .06, "paint_black", skip="B", lod=FINE, bevel=0)
     return w, o
 
 
 def attic(b):
     """Set-back top storey between the parapets and the ceiling of the eaves."""
-    r = [(6.45, 22.5), (6.45, .25), (48.33, .25), (48.33, -3.0), (56.9, -3.0), (56.9, 15.4), (51.7, 15.4), (51.7, 22.5)]; w = b.walls(r, 57.35, 50.2, WHITE, name="attic", tint=WT, collide=False, shadow=False, thrift=True, lod=MID); f = w[1]; u = lambda x: x - 6.45
+    r = [(6.45, 22.5), (6.45, .25), (48.33, .25), (48.33, -3.0), (56.9, -3.0), (56.9, 15.4), (51.7, 15.4), (51.7, 22.5)]; w = b.walls(r, 55.2, 50.2, WHITE, name="attic", tint=WT, collide=False, shadow=False, thrift=True, lod=MID); f = w[1]; u = lambda x: x - 6.45
     op = lambda W, H, n: Glazing(W, H, n, 1, cap=(.06, .05), mat=FR, mtint=FT, glass=GL, depth=.16, use="office")
     for i, (a, c) in enumerate(((13.07, 16.0), (17.66, 20.65))): f.put(op(c - a, 1.9, 3), u((a + c) / 2), 52.65, room=rooms(F[-1], i, lit=(.4, 1)))
     f.put(Panel(12.4, 1.5, DK, depth=.5), u(36.2), 52.2)
@@ -127,17 +131,21 @@ def attic(b):
 # ---------------------------------------------------------------------------------------------------------------------- roof
 EAVE, PENT = (2.19, -6.44, 57.93, 25.12), (8.63, .13, 51.74, 18.52)        # tile edge, white penthouse: x0, y0, x1, y1
 ZE, KT, KS, BR = 55.30, .424, .40, 1.10                                    # height of the tile edge, slope of the tiles, of the ceiling under the eaves, width of its level border
-HOLE = (30.1, -3.7, 42.6, -1.2)                                            # opening through the roof
+HOLE = (30.2, -2.9, 42.75, -.95)                                           # opening through the roof (aerials of 2021, 2023 and 2025, photograph rsph/047)
+SEPS = ((35.12, 36.1), (37.12, 37.98))                                     # the two walls across it
+YARD, XM, ZY = (17.9, 2.55, 29.25, 15.55), 23.35, 63.55                    # on the roof of the penthouse: a small house at the left, at its right an open yard for an air handler behind the same white wall; the wall between them; their top
+TP = 10                                                                    # membrane of the penthouse: light and even, a little greyer than new
+TILE, TT = "roof_tile_pale", 170                                                                   # colour of the tiles on all four slopes in the aerial of 2025: (.42, .17, .15), a third paler than those of Claudia Nance
 
 
 def rect(q, d=0.0): x0, y0, x1, y1 = q; return [(x0 + d, y0 + d), (x1 - d, y0 + d), (x1 - d, y1 - d), (x0 + d, y1 - d)]
 
 
-def roof(b):
+def roof(b, attic_):
     ring = rect(EAVE); hole = rect(HOLE); G = "paint_cream"; up = lambda y: ZE + KT * (y - EAVE[1])
-    b.roof(ring, z=ZE, pitch=float(np.degrees(np.arctan(KT))), to=58.4, deck="roof_membrane", mat="roof_tile", holes=[hole], name="roof", caps=False, valley="", tiles=False, shadow=False)
+    r = b.roof(ring, z=ZE, pitch=float(np.degrees(np.arctan(KT))), to=58.4, deck="roof_membrane", mat=TILE, tint=TT, holes=[hole], name="roof", caps=False, valley="", tiles=False, shadow=False); r.carry(attic_, .30)   # the walls of the attic end between ceiling and tiles
     hip = Profile(-.17, -.05).to(-.11, .05).to(0, .10).to(.11, .05).to(.17, -.05); t = (58.4 - ZE) / KT
-    for p, q in zip(rect(EAVE), rect(EAVE, t)): b.sweep([(*p, ZE + .02), (*q, 58.42)], hip, "roof_tile", lod=FINE)
+    for p, q in zip(rect(EAVE), rect(EAVE, t)): b.sweep([(*p, ZE + .02), (*q, 58.42)], hip, TILE, tint=TT - 20, lod=FINE)
     # edge: rounded ends of the tiles over a gutter board, white fascia, level border, step, ceiling that rises with the roof
     b.sweep(ring, Profile(0, 54.80).to(0, 55.22).to(.05, 55.22).to(.05, 55.30).to(-.3, 55.40), G, closed=True, tint=90, lod=MID); lid(b, ring, 54.80, G, down=True, lod=MID, holes=[rect(EAVE, BR)], tint=70)
     n = int(((EAVE[2] - EAVE[0]) + (EAVE[3] - EAVE[1])) * 2 / .30)
@@ -145,7 +153,7 @@ def roof(b):
         p, q = np.array(ring[i]), np.array(ring[(i + 1) % 4]); L = np.hypot(*(q - p)); d = (q - p) / L; k = int(L / .29)
         with b.at(*p, 0, rot=90 * i) as c:
             X = np.linspace(.15, L - .15, k)
-            V = np.array([[x + dx, -.06, z] for x in X for dx, z in ((-.10, 55.26), (.10, 55.26), (.0, 55.40))]); c.emit(V, np.arange(len(V)).reshape(-1, 3), np.broadcast_to([0, -1.0, 0], (len(V), 3)), V[:, [0, 2]], "roof_tile", tint=70, lod=FINE)      # ends of the round tiles
+            V = np.array([[x + dx, -.06, z] for x in X for dx, z in ((-.10, 55.26), (.10, 55.26), (.0, 55.40))]); c.emit(V, np.arange(len(V)).reshape(-1, 3), np.broadcast_to([0, -1.0, 0], (len(V), 3)), V[:, [0, 2]], TILE, tint=90, lod=FINE)      # ends of the round tiles
     B0, zb = rect(EAVE, BR), 54.90; b.sweep(B0, Profile(0, 54.80).to(0, zb).to(-.05, zb), G, closed=True, lod=FINE, tint=60)
     W = [(6.45, .25), (48.33, .25), (48.33, -3.0), (56.83, -3.0), (56.83, 22.5), (6.45, 22.5)]                                                       # walls of the attic; the ceiling ends there
     zc = lambda x, y: zb + KS * min(x - EAVE[0] - BR, EAVE[2] - BR - x, y - EAVE[1] - BR, EAVE[3] - BR - y)
@@ -154,19 +162,21 @@ def roof(b):
     q((x0, y0), (48.33, y0), (48.33, .25), (hx(.25), .25), holes=[rect(HOLE)]); q((48.33, y0), (x1, y0), (x1 - (-3.0 - y0), -3.0), (48.33, -3.0));
     q((x0, y1), (x0, y0), (hx(.25), .25), (6.45, .25), (6.45, 22.5), (x0 + (y1 - 22.5), 22.5)); q((x1, y1), (x0, y1), (x0 + (y1 - 22.5), 22.5), (x1 - (y1 - 22.5), 22.5)); q((x1, y0), (x1, -3.0), (x1 - (-3.0 - y0), -3.0))
     d = y1 - 22.5; q((x1, 22.5), (x1, y1), (x1 - d, 22.5)); q((51.7, 15.4), (x1, 15.4), (x1, 22.5), (x1 - d, 22.5), (51.7, y1 - (x1 - 51.7))); q((51.7, y1 - (x1 - 51.7)), (x1 - d, 22.5), (51.7, 22.5))      # notch at the east corner
-    # opening: light metal lining between ceiling and tiles, two cross bars
-    h = rect(HOLE)
-    for p, c in zip(h, h[1:] + h[:1]): b.quad((*c, zc(*c)), (*p, zc(*p)), (*p, up(p[1]) + .12), (*c, up(c[1]) + .12), LT, lod=MID, tint=100)
-    b.sweep([(*p, up(p[1]) + .12) for p in h], Profile(-.0, -.12).to(.16, -.12).to(.16, .02).to(-.04, .02).to(-.04, -.12), LT, closed=True, tint=110, lod=FINE)
-    for x in (34.95, 36.8): V = [(x - .13, HOLE[1]), (x + .13, HOLE[1]), (x + .13, HOLE[3]), (x - .13, HOLE[3])]; b.quad(*[(*v, up(v[1]) + .10) for v in V], LT, tint=100, lod=MID); b.quad(*[(*v, zc(*v) + .05) for v in V[::-1]], LT, tint=100, lod=MID); [b.quad((x + s * .13, HOLE[1 if s > 0 else 3], zc(x, HOLE[1 if s > 0 else 3])), (x + s * .13, HOLE[3 if s > 0 else 1], zc(x, HOLE[3 if s > 0 else 1])), (x + s * .13, HOLE[3 if s > 0 else 1], up(HOLE[3 if s > 0 else 1]) + .1), (x + s * .13, HOLE[1 if s > 0 else 3], up(HOLE[1 if s > 0 else 3]) + .1), LT, tint=90, lod=MID) for s in (-1, 1)]
-    lid(b, rect(EAVE), 54.82, G, down=True, lod=FAR, tint=60); b.sweep(ring, Profile(0, 54.8).to(0, 55.35), G, closed=True, tint=90, lod=FAR)
+    # opening: light metal lining between ceiling and tiles, a broad flashing round it on the tiles, two walls across it
+    h = rect(HOLE); fl = [(29.95, -3.35), (43.0, -3.35), (43.0, -.3), (29.95, -.3)]; sl = lambda q, dz: [(x, y, up(y) + dz) for x, y in q]
+    for p, c in zip(h, h[1:] + h[:1]): b.quad((*c, zc(*c)), (*p, zc(*p)), (*p, up(p[1]) + .12), (*c, up(c[1]) + .12), LT, tint=100)
+    b.sweep([(*p, up(p[1]) + .12) for p in h], Profile(-.0, -.12).to(.12, -.12).to(.12, .02).to(-.04, .02).to(-.04, -.12), LT, closed=True, tint=110, lod=FINE); b.poly(sl(fl, .03), LT, lod=MID, tint=120, holes=[sl(h, .03)[::-1]]); b.poly(sl(fl, .12), LT, lod=FAR, tint=120, holes=[sl(h, .12)[::-1]])
+    for x0_, x1_ in SEPS:
+        y0_, y1_ = HOLE[1], HOLE[3]; b.quad(*sl([(x0_, y0_), (x1_, y0_), (x1_, y1_), (x0_, y1_)], .10), LT, tint=120); b.quad(*[(x, y, zc(x, y) + .05) for x, y in ((x0_, y1_), (x1_, y1_), (x1_, y0_), (x0_, y0_))], LT, tint=100, lod=MID)
+        b.quad((x1_, y0_, zc(x1_, y0_)), (x1_, y1_, zc(x1_, y1_)), (x1_, y1_, up(y1_) + .1), (x1_, y0_, up(y0_) + .1), LT, tint=90, lod=MID); b.quad((x0_, y1_, zc(x0_, y1_)), (x0_, y0_, zc(x0_, y0_)), (x0_, y0_, up(y0_) + .1), (x0_, y1_, up(y1_) + .1), LT, tint=90, lod=MID)
+    lid(b, rect(EAVE), 54.82, G, down=True, lod=FAR, tint=60, holes=[hole]); [b.quad((*c, 54.82), (*p, 54.82), (*p, zc(*p)), (*c, zc(*c)), LT, tint=90, lod=FAR) for p, c in zip(h, h[1:] + h[:1])]; [b.quad((*p, 54.8), (*q, 54.8), (*q, 55.35), (*p, 55.35), G, tint=90, lod=FAR) for p, q in zip(ring, ring[1:] + ring[:1])]
     # struts of dark bronze flat under the ceiling, from the wall outwards; tie rods
     def strut(x, y, rot, L=2.0, s0=.25):
         with b.at(x, y, 0, rot=rot) as p:                                  # x along the wall, y inwards
             c, s = np.cos(np.radians(rot)), np.sin(np.radians(rot)); at = lambda v: zc(x + s * v, y - c * v) - .03; V = np.array([[u, -v, at(v) - h] for v in (s0, s0 + L) for u, h in ((-.17, .20), (.17, .20), (.17, 0), (-.17, 0))])
             for g in ((4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7)): p.quad(*V[list(g)], BRZ, lod=FINE)
             p.quad(*V[[0, 1, 5, 4]], BRZ, lod=(1,)); (p.quad(*V[[7, 6, 2, 3]], BRZ, lod=FINE) if y < 1 and HOLE[0] < x < HOLE[2] else None)      # seen from above through the opening
-    for x in (14.2, 18.9, 23.6, 28.8, 36.0, 37.8, 46.7): strut(x, .25, 0)
+    for x in (14.2, 18.9, 23.6, 28.8, 35.35, 37.3, 46.7): strut(x, .25, 0)
     for x in (51.2, 54.6): strut(x, -3.0, 0, 1.6)
     for y in (3.4, 8.0, 12.6, 17.2, 21.3): strut(6.45, y, 270)
     for x in (10.5, 14.2, 18.9, 23.4, 28.2, 32.8, 37.4, 42.1, 46.6): strut(x, 22.5, 180, 1.1, .1)
@@ -181,12 +191,15 @@ def roof(b):
         for i in range(9): z = 58.36 + .178 * i; c.quad((-16.8, .02, z), (16.8, .02, z), (16.8, .02, z + .085), (-16.8, .02, z + .085), LT, tint=110, lod=MID); c.quad((-16.8, .20, z + .15), (-16.8, .02, z), (16.8, .02, z), (16.8, .20, z + .15), LT, tint=40, lod=FINE)
         for x in np.linspace(-16.8, 16.8, 23): c.quad((x - .03, .0, 58.35), (x + .03, .0, 58.35), (x + .03, .0, 59.95), (x - .03, .0, 59.95), LT, tint=90, lod=FINE)
     joints(p[0], up=[(x, 57.8, 61.4) for x in np.arange(4.3, 43, 4.55)]); joints(p[1], up=[(x, 57.8, 61.4) for x in (4.6, 9.2, 13.8)]); joints(p[2], up=[(x, 57.8, 61.4) for x in np.arange(4.3, 43, 4.55)]); joints(p[3], up=[(x, 57.8, 61.4) for x in (4.6, 9.2, 13.8)])
-    b.sweep(rect(PENT), Profile(-.35, -.4).to(-.35, .0).to(.06, .0).to(.06, -.09).to(0, -.09), WHITE, z=61.45, closed=True, tint=120, lod=MID); lid(b, rect(PENT, .2), 61.1, "roof_membrane", tint=170, lod=MID)
-    with b.at(0, 0, 61.1) as m: m.box(14.2, 17.7, 2.3, 14.9, -.05, .22, "louver", lod=MID)
-    for r, mt in ((ccw([(17.9, 2.6), (29.2, 2.6), (29.2, 15.6), (17.9, 15.6)]), WHITE),): b.walls(r, 62.3, 61.0, mt, tint=WT, thick=.25, inner=WHITE, name="screen on the roof", collide=False, shadow=False, lod=MID); b.sweep(r, Profile(-.25, 0).to(.03, 0).to(.03, .06).to(-.28, .06).to(-.28, 0), LT, z=62.3, closed=True, lod=FINE)
-    with b.at(26.2, 8.6, 61.1) as m: m.box(-1.5, 1.5, -4.0, 4.0, -.05, 1.35, "hvac", lod=MID)
-    with b.at(20.6, 9.0, 61.1) as m: m.box(-1.2, 1.2, -3.0, 3.0, -.05, .7, "hvac", lod=FINE)
-    q = b.walls(rect(PENT), 61.45, 57.2, WHITE, name="penthouse from afar", tint=WT, collide=False, shadow=False, lod=FAR); lid(b, rect(PENT), 61.44, "roof_membrane", tint=170, lod=FAR)
+    b.sweep(rect(PENT), Profile(-.35, -.4).to(-.35, .0).to(.06, .0).to(.06, -.09).to(0, -.09), WHITE, z=61.45, closed=True, tint=120, lod=MID); lid(b, rect(PENT, .2), 61.1, "roof_tpo", tint=TP, lod=MID)
+    # on it: a small house for the machines of stair and lifts, and a yard open to the sky for the air handler (machine and small things: roofs/randall-rollins.json)
+    x0, y0, x1, y1 = YARD; cap = Profile(-.25, .0).to(.03, .0).to(.03, .07).to(-.28, .07).to(-.28, .0); hut, yard = rect((x0, y0, XM, y1)), [(XM, y0), (x1, y0), (x1, y1), (XM, y1)]
+    for r, cl, nm in ((hut, True, "house on the roof"), (yard, False, "yard on the roof")):
+        w = b.walls(r, ZY, 61.0, WHITE, closed=cl, tint=WT, thick=.25, inner=WHITE, name=nm, collide=False, shadow=False, lod=MID); b.sweep(r, cap, LT, z=ZY, closed=cl, lod=MID, tint=130, tol=(0, .05, .1))
+        for f in w: joints(f, up=[(u, 61.3, ZY) for u in np.arange(1.5, f.L - .5, 1.5)], level=[(62.35, 0, f.L)])
+    lid(b, rect((x0, y0, XM, y1), .25), 63.12, "roof_tpo", tint=TP, lod=MID); b.shadow(*prism_mesh(rect(YARD), 61.1, ZY - .05))
+    b.walls(rect(YARD), ZY, 61.0, WHITE, tint=WT, name="yard from afar", collide=False, shadow=False, lod=FAR); lid(b, rect(YARD), ZY - .04, "roof_tpo", tint=TP, lod=FAR)
+    q = b.walls(rect(PENT), 61.45, 57.2, WHITE, name="penthouse from afar", tint=WT, collide=False, shadow=False, lod=FAR); lid(b, rect(PENT), 61.44, "roof_tpo", tint=TP, lod=FAR)
     with q[0].on() as c: c.quad((30.1 - 8.63 - 16.8, -.15, 58.35), (30.1 - 8.63 + 16.8, -.15, 58.35), (30.1 - 8.63 + 16.8, -.15, 59.95), (30.1 - 8.63 - 16.8, -.15, 59.95), "louver", lod=FAR)
     x0, y0, x1, y1 = EAVE; u0, v0, u1, v1 = HOLE
     for q in ((x0, y0, u0, y1), (u1, y0, x1, y1), (u0, y0, u1, v0), (u0, v1, u1, y1)): b.shadow(*prism_mesh(rect(q), 54.8, 55.4))          # the sun shines through the opening onto the wall
@@ -293,7 +306,7 @@ def link(b):
     with f.on(2.19, 24.47) as p:                                            # white letters on the mint glass
         x = -3.04
         for big, rest, wd in (("R", "OLLINS", 3.18), ("P", "LAZA", 2.52)): a = .50; words(p, big, .55, "paint_white", x=x, z=0, y=-.012, align="left", width=a, tint=255); words(p, rest, .39, "paint_white", x=x + a + .07, z=0, y=-.012, align="left", width=wd - a - .07, tint=255); x += wd + .38
-    b.sweep(up, Profile(.0, 25.84).to(.04, 25.86).to(.04, 26.15).to(-.40, 26.15).to(-.40, 25.9), "concrete_smooth", tint=90, lod=MID, tol=(0, .02, .3)); lid(b, [*up, LD, LB, LA], 20.25, BRZ, down=True, lod=MID, tint=250)
+    b.sweep(up, Profile(.0, 25.84).to(.04, 25.86).to(.04, 26.15).to(-.40, 26.15).to(-.40, 25.3), "concrete_smooth", tint=90, lod=MID, tol=(0, .02, .3)); lid(b, [*up, LD, LB, LA], 20.25, BRZ, down=True, lod=MID, tint=250)
     # lower storey, from the side wall of Grace Crum's podium; light sill
     s = np.array(LA) + (np.array(LB) - LA) * .245; lo = [tuple(s), LB, (20.30, -13.75)]; L1 = float(np.hypot(*(np.array(LB) - s))); w = b.walls(lo, 20.3, GND, "concrete_smooth", closed=False, name="link, lower storey", tint=170, shadow=False, thrift=True, lod=MID)
     for f, W in zip(w, ([L1 - .2555 - 7 * M] + [M] * 7 + [.2555], w2)): k = (f.L - .02) / sum(W); f.put(Glazing(f.L - .02, 20.24 - 16.42, cuts([v * k for v in W]), bars(16.42, 20.24, 16.62), cap=(.035, .03), hcap=(.03, .03), mat=DK, mtint=150, glass=GB, depth=.04, bare=(1, 3), use="lobby"), f.L / 2, 16.42, use="lobby", room=83)
@@ -303,7 +316,7 @@ def link(b):
 # ---------------------------------------------------------------------------------------------------------------------- street side
 def street(b, w, o):
     """Towards Clifton Road: a base of limestone with blind bays behind steel frames, a recessed storey of glass above it, the low glass hall at the north corner."""
-    pth = [(51.8, 24.4), (41.5, 24.4), (41.5, 25.5), (5.72, 25.5)]; s = b.walls(pth, 25.06, GND, STONE, closed=False, name="base on the street side", tint=ST, shadow=False, thrift=True, lod=MID); b.shadow(*prism_mesh([(-3.0, 8.4), (55, 8.4), (55, 15.5), (51.8, 15.5), (51.8, 24.4), (41.5, 24.4), (41.5, 25.5), (5.7, 25.5), (5.7, 25.9), (-1.7, 25.9)], GND, 25.2))
+    pth = [(51.8, 24.4), (41.5, 24.4), (41.5, 25.5), (5.72, 25.5)]; s = b.walls(pth, 25.06, GND, STONE, closed=False, name="base on the street side", tint=ST, shadow=False, thrift=True, lod=MID); b.shadow(*prism_mesh([(-3.0, 8.4), (55, 8.4), (55, 15.5), (51.8, 15.5), (51.8, 24.4), (41.5, 24.4), (41.5, 25.45), (-1.7, 25.45)], GND, 25.2))
     b.sweep(pth, Profile(0, 25.02).to(.05, 25.03).to(.07, 25.08).to(.07, 25.21).to(-.35, 25.24), STONE, tint=ST, lod=MID, tol=(0, .02, .3)); b.sweep(pth, Profile(0, 24.20).to(.045, 24.21).to(.045, 24.27).to(0, 24.29), STONE, tint=ST, lod=FINE)
     def niche(f, u, W=3.0, louvre=False):
         z0, z1 = GND + .3, 22.95; dp = .48 if louvre else .22; f.put(Panel(W, z1 - z0, STONE, depth=dp), u, z0)
@@ -333,7 +346,7 @@ def street(b, w, o):
         with f.on() as p: [p.quad((x - .008, -y0, a), (x + .008, -y0, a), (x + .008, -y0, c), (x - .008, -y0, c), "paint_grey", lod=FINE) for x in X for a, c, y0 in ((24.52, 25.05, .065), (25.2, 26.12, .175))]
     with h[2].on(2.515) as p: p.mark("light", 0, -.5, 23.3, light="spot")
     # hidden wall of the upper floor towards the tower of Grace Crum, roof of the passage between the two houses
-    bk = b.walls([(-9.8, 2.2), (-5.35, 2.0), (-7.96, -7.10), (-9.46, -6.90), LA, tuple(shift([LA, LB], -.45)[0])], 25.15, 20.3, WHITE, closed=False, name="back of the link", tint=WT, shadow=False, collide=False, lod=MID); [bk[1].put(Glazing(2.6, 2.4, 2, 1, mat=DK, glass=GS, depth=.1, use="office"), u, 21.6) for u in (2.4, 6.6)]
+    bk = b.walls([(-9.8, 2.2), (-5.35, 2.0), (-7.96, -7.10), (-9.46, -6.90), LA, tuple(shift([LA, LB], -.45)[0])], [25.15, 25.95, 25.95, 25.95, 25.84], 20.3, WHITE, closed=False, name="back of the link", tint=WT, shadow=False, collide=False, lod=MID); b.sweep([(-5.35, 2.0), (-7.96, -7.10), (-9.46, -6.90), LA], Profile(.0, 25.9).to(.04, 25.9).to(.04, 26.15).to(-.40, 26.15).to(-.40, 25.3), "concrete_smooth", tint=90, lod=MID, tol=(0, .03, .3)); [bk[1].put(Glazing(2.6, 2.4, 2, 1, mat=DK, glass=GS, depth=.1, use="office"), u, 21.6) for u in (2.4, 6.6)]
     b.note("The storey between the link and the tower of Grace Crum (its wall over the podium, the passage at its north end) is known from the outline of the university, the aerial and two photographs from Clifton Road; its windows towards the narrow court are guessed.")
 
 
@@ -383,7 +396,7 @@ def trellis(b):
     plate(23, FINE); plate(11, (1,))
     def arm(p, q):
         p, q = np.array(p), np.array(q); d = unit(q - p); n = np.array([d[1], -d[0]]) * .045; a, c, e, f, lo, z = p + n, q + n, q - n, p - n, Z0 + .04, Z1 - .05
-        b.quad((*a, lo), (*c, z), (*c, Z1), (*a, Z1), W, tint=T, lod=MID); b.quad((*e, z), (*f, lo), (*f, Z1), (*e, Z1), W, tint=T, lod=MID); b.quad((*f, lo), (*e, z), (*c, z), (*a, lo), W, tint=T, lod=MID); b.quad((*c, z), (*e, z), (*e, Z1), (*c, Z1), W, tint=T, lod=FINE)
+        b.quad((*a, lo), (*c, z), (*c, Z1), (*a, Z1), W, tint=T, lod=MID); b.quad((*e, z), (*f, lo), (*f, Z1), (*e, Z1), W, tint=T, lod=MID); b.quad((*f, lo), (*e, z), (*c, z), (*a, lo), W, tint=T, lod=FINE); b.quad((*c, z), (*e, z), (*e, Z1), (*c, Z1), W, tint=T, lod=FINE)
     for i, (x, y) in enumerate(POSTS):
         round_post(b, x, y, ZC - .03, Z0, .105, W, n=(12, 6, 0), collide=False, tint=T); a = float(np.degrees(np.arctan2(x - C[0], C[1] - y)))
         if i < 18: arm(hp(a, RB + .1), hp(a, flare(a) - .06)); lamp = hp(a, RB + .05)
@@ -395,7 +408,15 @@ def trellis(b):
         for x, y in resample(q, max(2, round(length(q) / 1.45))): b.box(x - .02, x + .02, y - .02, y + .02, ZC - .02, 26.5, LT, skip="D", tint=70, lod=FINE, bevel=0)
 
 
-GROUNDS = (("mulch_pine", 105, None), ("leaf_green", 30, int(TONES[70])), ("leaf_green", 90, int(TONES[96])), ("concrete_mossy", 0, None))   # bark, sedge, taller grass, thyme
+GROUNDS = (("mulch_pine", 105, None), ("leaf_green", 0, int(TONES[52])), ("leaf_green", 40, int(TONES[84])), ("concrete_mossy", 0, None), ("aggregate_tan", 0, None))   # bark, evergreen cover, taller grass, thyme, dry grass
+# Planting as the aerial of October 2025 shows it, three years after the photographs with bare bark: places and widths from the aerial, heights from the shadows, kinds not copied.
+HEADS = ((43.8, -14.1, 1.8, 1.2, 4.8, 116), (46.0, -11.1, 1.55, 1.1, 4.4, 108), (45.9, -7.2, 1.45, 1.1, 4.3, 104), (2.5, -6.4, 1.9, 1.1, 4.5, 104), (6.9, -6.1, 2.15, 1.2, 4.9, 108), (5.3, -8.6, 1.05, .8, 3.1, 116))      # round-headed small trees: x, y, radius, foot and top of the crown over the soil, tone
+SPIRES = ((33.1, -13.4, 6.9, .72), (35.6, -14.2, 6.6, .74), (37.2, -12.9, 5.8, .70), (38.4, -9.6, 5.6, .72))            # slender trees: x, y, height, radius
+CLIPPED = ((14.1, -9.9), (16.45, -9.7), (18.75, -9.8))                       # clipped heads on short stems, nearly touching by now
+DOMES = ((51.8, -5.8, .85, 1.0, 118), (52.2, -8.5, .85, 1.0, 118), (52.0, -11.1, 1.0, 1.1, 114), (52.5, -13.5, .8, .9, 84), (49.4, -8.7, 1.05, 1.1, 60), (49.9, -11.2, 1.1, 1.2, 62), (48.4, -13.0, .95, 1.0, 68), (50.4, -6.9, .7, .8, 76), (47.2, -15.2, .75, .7, 74), (48.0, -5.6, .75, .7, 104),
+         (37.8, -6.5, .95, .9, 60), (36.6, -9.2, 1.05, .9, 56), (34.9, -11.3, .95, .9, 66), (32.4, -14.2, 1.1, .9, 56), (30.4, -14.0, .9, .8, 62), (28.6, -14.7, .8, .7, 70), (39.4, -4.2, 1.2, 1.2, 86), (42.0, -3.9, 1.05, 1.2, 112), (40.5, -6.9, 1.1, 1.0, 80), (42.4, -8.8, .95, .9, 94), (40.4, -11.4, 1.15, 1.1, 108), (39.6, -14.3, 1.1, 1.0, 62), (43.0, -11.3, .8, .8, 66), (42.9, -6.3, .8, .8, 64),
+         (-2.8, -6.0, 1.15, 1.2, 84), (-.2, -7.5, .95, .9, 72), (-4.7, -5.8, .6, .7, 100), (7.6, -9.6, 1.0, .7, 58), (9.2, -9.2, .75, .7, 66), (-.2, -4.2, 1.0, 1.0, 70), (8.4, -2.4, .9, .9, 70), (4.4, -3.4, .8, .8, 66), (9.7, -5.9, .6, .8, 62), (-5.2, -3.2, 1.0, .9, 64), (-2.4, -2.4, 1.05, 1.0, 58), (1.3, -1.9, 1.0, .9, 62), (6.1, -1.5, .9, .9, 60))      # broad bushes: x, y, radius, height, tone
+VENT = (49.8, -14.1)                                                         # a white box in the slope like those over the link
 
 
 def mesa(b, ring, zf, mat, *, lod=MID, tint=None, seed=None, step=0.0):
@@ -421,10 +442,38 @@ def scatter(ring, n, seed):
 
 
 def slim(p, x, y, z, h, r, seed, *, n=150, tone=(95, 38), size=(.15, .28), foot=.08):
-    """Slender young tree: a thin stem and single leaves in a spindle round it; in the middle stage a closed spindle."""
-    g = np.random.default_rng(seed); w = lambda t: np.sin(np.pi * np.clip(t, 0, 1) ** .72) ** .8 * (1.05 - .4 * t); p.pipe([(x, y, z - .1), (x + g.uniform(-.06, .06), y + g.uniform(-.06, .06), z + h * .5), (x, y, z + h * .96)], .028, "wood_silver", n=(5, 3, 0), caps=False, lod=MID)
+    """Slender young tree: a thin stem and single leaves in a spindle round it; from the middle stage on a closed spindle."""
+    g = np.random.default_rng(seed); w = lambda t: np.sin(np.pi * np.clip(t, 0, 1) ** .72) ** .8 * (1.05 - .4 * t); p.pipe([(x, y, z - .1), (x + g.uniform(-.06, .06), y + g.uniform(-.06, .06), z + h * .5), (x, y, z + h * .96)], .028, "wood_silver", n=(4, 0, 0), caps=False, lod=FINE)
     t = g.beta(1.35, 1.5, n); a = g.uniform(0, 2 * np.pi, n); q = r * w(t) * np.sqrt(g.uniform(.12, 1, n)); D = np.c_[np.cos(a), np.sin(a), np.full(n, .3)]; D /= np.linalg.norm(D, axis=1)[:, None]; leafage(p, np.c_[x + q * np.cos(a), y + q * np.sin(a), z + h * (foot + (1 - foot) * t)], D, size, seed + 1, tone, hang=.1)
-    G = np.array([[(x + .8 * r * w(t) * np.cos(a), y + .8 * r * w(t) * np.sin(a), z + h * (foot + (1 - foot) * t)) for t in (.02, .3, .65, .98)] for a in np.linspace(0, 2 * np.pi, 6)]); p.grid(G, "leaf_green", tint=70, seed=int(TONES[int(tone[0] * .8)]), lod=(1,))
+    Z = lambda t: z + h * (foot + (1 - foot) * t); lump(p, x, y, [(0, Z(.0), -1), (.62 * r * w(.3), Z(.3), 0), (.56 * r * w(.68), Z(.68), .3), (0, Z(1), 1)], 5, (1,), tone[0] * 1.25, seed); lump(p, x, y, [(0, Z(.0), -1), (.66 * r, Z(.4), .1), (0, Z(1), 1)], 4, FAR, tone[0] * 1.25, seed)
+
+
+def lump(p, x, y, rings, n, lod, tone, seed, tint=60):
+    """Smooth closed body of a plant for the middle and the far stage: rings (radius, height, how far the surface looks up there) from the foot to the top; a ring without width is one point."""
+    g = np.random.default_rng(seed); a = 2 * np.pi * (np.arange(n) + g.uniform()) / n; h = rings[-1][1] - rings[0][1]; V, N, I, at = [], [], [], []
+    for j, (r, z, up) in enumerate(rings): at.append((len(V), r > 0)); V += [(x + r * q * np.cos(t), y + r * q * np.sin(t), z + d * h * (j > 0)) for t, q, d in zip(a, g.uniform(.84, 1.13, n), g.uniform(-.06, .06, n))] if r > 0 else [(x, y, z)]; N += [(np.cos(t), np.sin(t), up) for t in a] if r > 0 else [(0, 0, up)]
+    for (i, u), (j, w) in zip(at, at[1:]): I += [(i + m, i + (m + 1) % n, j + ((m + 1) % n if w else 0)) for m in range(n) if u] + [(i + (m if u else 0), j + (m + 1) % n, j + m) for m in range(n) if w]
+    I = np.array(I).ravel(); V, N = np.array(V, float)[I], np.array(N, float)[I] + g.normal(size=(len(I), 3)) * .16; C = TONES[np.clip(tone + g.normal(size=len(I) // 3) * 26, 4, 250).astype(int)]      # every triangle has its own brightness: clumps of leaves, no ball
+    p.emit(V, np.arange(len(V)).reshape(-1, 3), N, V @ np.array([[1, 0], [1, 0], [0, 1.0]]), "leaf_green", tint=tint, seed=np.repeat(C, 3), lod=lod)
+
+
+def crown(p, x, y, z, r, z0, z1, seed, *, tone=108, n=700, size=(.17, .30), sides=8, stems=3, spread=.4):
+    """Round-headed small tree: thin stems, an uneven inside, leaves round it; from the middle stage on a closed body."""
+    g = np.random.default_rng(seed); h = z1 - z0; ph = g.uniform(0, 6.28, 2); lobe = lambda a: 1 + .09 * np.cos(3 * a + ph[0]) + .06 * np.cos(5 * a + ph[1]); w = lambda t: np.sqrt(np.clip(1 - (2 * t - 1) ** 2, 0, 1)) * (1.05 - .1 * t); Z = lambda t: z + z0 + h * t
+    for k in range(stems): t = 2.1 * k + g.uniform(0, 1.2); p.pipe([(x + .10 * np.cos(t), y + .10 * np.sin(t), z - .1), (x + spread * r * np.cos(t), y + spread * r * np.sin(t), Z(.35))], .035, "wood_silver", n=(4, 0, 0), caps=False, lod=FINE)
+    p.pipe([(x, y, z - .1), (x, y, Z(.2))], .05, "wood_silver", n=(0, 3, 0), caps=False, lod=(1,))
+    a = np.linspace(0, 2 * np.pi, sides + 1); q = .82 * r * lobe(a) * np.r_[1, g.uniform(.92, 1.08, sides - 1), 1]; facets(p, np.array([[(x + c * w(t) * np.cos(v), y + c * w(t) * np.sin(v), Z(t)) for t in (.06, .30, .62, .88, .985)] for v, c in zip(a, q)]), seed + 1, tone=(tone * .55, 30), tint=40)
+    t = g.uniform(.05, 1, n) ** .8; v = g.uniform(0, 2 * np.pi, n); q = r * lobe(v) * w(t) * np.sqrt(g.uniform(.62, 1.10, n)); D = np.c_[np.cos(v) * w(t), np.sin(v) * w(t), 2 * t - 1 + .15]; D /= np.linalg.norm(D, axis=1)[:, None]; leafage(p, np.c_[x + q * np.cos(v), y + q * np.sin(v), Z(t)], D, size, seed + 2, (np.clip(tone + 34 * (t - .5), 4, 240), 38), w=.42, hang=.1)
+    lump(p, x, y, [(0, Z(.03), -1), (r * w(.32), Z(.32), -.2), (.96 * r * w(.72), Z(.72), .7), (0, Z(1), 1)], 7, (1,), tone * .82, seed); lump(p, x, y, [(0, Z(.04), -1), (r * w(.32), Z(.32), -.1), (.96 * r * w(.72), Z(.72), .7), (0, Z(1), 1)], 6, FAR, tone * .82, seed)
+
+
+def dome(p, x, y, z, r, h, seed, *, tone=80, dens=12, size=(.14, .25), n=8):
+    """Broad evergreen bush as one sees it from above: a shell whose facets differ in brightness and leaves that stand out of it; from the middle stage on a smooth low body."""
+    g = np.random.default_rng(seed); a = np.linspace(0, 2 * np.pi, n + 1); R = g.uniform(.84, 1.14, n); R = np.r_[R, R[0]]; T = np.array([(.80, -.06), (1.0, .34), (.72, .82), (.04, 1.0)]); G = np.zeros((n + 1, 4, 3))
+    for j, (t, u) in enumerate(T): G[:, j] = np.c_[x + r * R * t * np.cos(a), y + r * R * t * np.sin(a), np.full(n + 1, z + h * u) + (np.r_[g.normal(size=n), 0] * .07 * h if 0 < j < 3 else 0)]
+    G[-1] = G[0]; facets(p, G, seed + 1, tone=(tone * .55, 28), tint=40)
+    m = int(dens * (4.7 * r * h + 1.9 * r * r)); u = g.uniform(.03, 1, m) ** .7; v = g.uniform(0, 2 * np.pi, m); q = r * np.interp(v, a, R) * np.interp(u, T[:, 1], T[:, 0]) * np.sqrt(g.uniform(.55, 1.1, m)); D = np.c_[np.cos(v), np.sin(v), .25 + 1.6 * u * u]; D /= np.linalg.norm(D, axis=1)[:, None]; leafage(p, np.c_[x + q * np.cos(v), y + q * np.sin(v), z + h * u], D, size, seed + 2, (tone, 32), w=.42, hang=.15)
+    lump(p, x, y, [(.92 * r, z, .3), (.84 * r, z + .58 * h, .8), (0, z + h, 1)], 6, (1,), tone * .82, seed); lump(p, x, y, [(.95 * r, z, .4), (.82 * r, z + .58 * h, .9), (0, z + h, 1)] if r >= 1 else [(r, z, .6), (0, z + h * 1.02, 1)], 5, FAR, tone * .82, seed)
 
 
 def terrace(b):
@@ -434,6 +483,7 @@ def terrace(b):
     kw = dict(closed=False, tint=WT, collide=False, shadow=False, thrift=True, lod=MID); w = [*b.walls([(6.4, 8.8), (6.4, .11)], ZU + .1, ZT - .15, WHITE, name="third floor, west side", **kw), *b.walls([(10.72, .11), (10.72, 0), (44.6, 0), (48.35, 0)], ZU + .1, ZT - .15, WHITE, name="third floor, terrace side", **kw)[1:]]; f = w[1]; f.zone(0, 60, FR, tint=FT); u = lambda x: x - 10.72
     f.put(Glazing(u(44.5) - u(10.9), 28.42 - 25.2, 23, bars(25.2, 28.42, 26.2), cap=(.05, .07), hcap=(.05, .06), mat=FR, mtint=FT, glass=GB, depth=.08, bare=(0, 2), doors={8: Leaf("gg", (.6,), stile=.10, kick=.2, handle="long", hand="left")}, use="lobby"), u(27.7), 25.2, use="lobby", room=120)
     w[0].put(Glazing(4.4, 2.3, 3, bars(0, 2.3, .9), cap=(.05, .07), mat=FR, mtint=FT, glass=GB, depth=.1, use="office"), 5.9, 25.95); w[2].put(Door(1.0, 2.3, leaves=1, leaf=Leaf("g", (), stile=.12, handle="lever"), mat=DK, mark=False, reader=False, depth=.12), 2.4, ZT)
+    b.walls([(48.33, .05), (48.33, -3.09)], ZU + .1, ZT - .2, STONE, closed=False, name="third floor, end of the terrace", tint=ST, collide=False, shadow=False)          # side of the south-east block, limestone like its foot (photograph 076)
     lid(b, [(6.5, -.05), (10.72, -.05), (10.72, -1.8), (47.58, -1.8), (47.58, -.95), (48.33, -.95), (48.33, .05), (6.5, .05)], ZU + .01, G, down=True, lod=MID, tint=120)
     for i, x in enumerate(np.arange(13.4, 46.5, 2.9)): V = [(x - .14, -.74), (x + .14, -.74), (x + .14, -1.02), (x - .14, -1.02)]; b.quad(*[(*v, ZU - .002) for v in V], "lamp_glow", lod=FINE); (b.mark("light", x, -.9, ZU - .1, d=(0, 0, -1), light="spot") if i in (2, 5, 8) else None)
     # ---------------------------------------------------------------- floors
@@ -445,18 +495,20 @@ def terrace(b):
     for P, z, mat, t in ((pave, ZT, "paver_pale", 100), (north, ZT - .1, "roof_gravel", None)):
         for q in getattr(P, "geoms", [P]):
             if q.area > .05: lid(b, list(q.exterior.coords)[:-1], z, mat, lod=MID, tint=t, holes=[list(h.coords)[:-1] for h in q.interiors])
-    gx = lambda x, y: 25.50 + .55 * float(np.clip((x - 35) / 9, 0, 1) * np.clip((-1.5 - y) / 6, 0, 1)); seat = LineString(face); wave = lambda Q: np.sin(Q[:, 0] * 1.35 + 1.9 * np.sin(Q[:, 1] * .9)) * np.cos(Q[:, 1] * 1.15 + .5 * Q[:, 0]) + .45 * np.sin(Q[:, 0] * 3.7 + Q[:, 1] * 2.9); quilt = lambda line, d: lambda Q: np.where(np.array([line.distance(Point(q)) for q in Q]) < d, np.array([0, 3, 1])[np.digitize(wave(Q), (-.55, .45))], np.where((wave(Q) > .85) | (np.hypot(Q[:, 0] - 44.0, Q[:, 1] + 8.6) < 2.6), 3, np.where(wave(Q) < -.95, 1, 0)))      # bark nearly everywhere, sedge along the edge, a drift of pale grass
-    for l, s in ((FINE, 1.15), ((1,), 2.6)): mesa(b, [q for q in slope.exterior.coords][:-1], gx, quilt(seat, 2.6), step=s, lod=l)
+    gx = lambda x, y: 25.50 + .55 * float(np.clip((x - 35) / 9, 0, 1) * np.clip((-1.5 - y) / 6, 0, 1)); wave = lambda Q: np.sin(Q[:, 0] * 1.35 + 1.9 * np.sin(Q[:, 1] * .9)) * np.cos(Q[:, 1] * 1.15 + .5 * Q[:, 0]) + .45 * np.sin(Q[:, 0] * 3.7 + Q[:, 1] * 2.9); edge = LineString([hp(v) for v in np.linspace(A0, A1, 25)]); front = LineString([LA, LB, LD])
+    def soil(Q, line, wide, pale): w = wave(Q); d = np.array([line.distance(Point(q)) for q in Q]); return np.where((d < wide) & (w > -.8), np.where(w > .75, 3, 4), np.where((np.hypot(Q[:, 0] - pale[0], Q[:, 1] - pale[1]) < pale[2]) | (w > 1.05), 3, np.where(w > .40, 2, np.where(w < -1.0, 0, 1))))      # evergreen cover nearly everywhere, a strip of dry grass along the outer edge, a pale patch, bark in a few gaps
+    for l, s in ((FINE, 1.15), ((1,), 2.6)): mesa(b, [q for q in slope.exterior.coords][:-1], gx, lambda Q: soil(Q, edge, 2.3, (45.4, -4.4, 1.5)), step=s, lod=l)
     gw = lambda x, y: float(np.interp(y, (-12.5, -10.5, -6.5, -1), (26.0, 25.95, 25.5, 25.35))) if x < 19 else 25.6; 
-    for l, s in ((FINE, 1.15), ((1,), 2.6)): mesa(b, [q for q in west.exterior.coords][:-1], gw, quilt(LineString([LA, LB, LD]), 1.7), step=s, lod=l)
+    for l, s in ((FINE, 1.15), ((1,), 2.6)): mesa(b, [q for q in west.exterior.coords][:-1], gw, lambda Q: soil(Q, front, 2.9, (11.2, -9.6, 1.3)), step=s, lod=l)
+    for P in (slope, west): q = P.buffer(-.12).simplify(.35); lid(b, list(q.exterior.coords)[:-1], 25.2, "mulch_pine", lod=MID, tint=105)                     # solid ground under the leaves of the cover
     b.sweep(face, Profile(0, 25.1).to(0, 25.50).to(.04, 25.50).to(.04, 25.60).to(-.52, 25.60).to(-.52, 25.4), "concrete_smooth", lod=MID, tint=120, tol=(0, .03, .3)); b.sweep(kerb, Profile(0, 25.1).to(0, 25.52).to(-.36, 25.52).to(-.36, 25.3), "concrete_smooth", lod=MID, tint=110, tol=(0, .03, .3))
     for y in (-7.9, -9.3, -10.7, -12.1): b.box(20.72, 20.84, y - .06, y + .06, 25.4, 26.35, LT, skip="D", tint=120, lod=MID, bevel=0)                                                  # square light posts
     # ---------------------------------------------------------------- pavilion
     r = rect(hut); p = b.walls(r, 27.0, ZT - .2, WHITE, name="pavilion on the terrace", tint=WT, collide=False, shadow=False, lod=MID); b.sweep(r, Profile(0, 26.84).to(.07, 26.86).to(.07, 27.0).to(-.25, 27.02), WHITE, closed=True, tint=110, lod=MID, tol=(0, .03, .3)); b.sweep(r, Profile(0, 25.4).to(.05, 25.4).to(.05, 25.52).to(0, 25.56), WHITE, closed=True, tint=80, lod=FINE)
     p[1].put(Glazing(1.95, 2.0, 2, 1, cap=(.06, .06), mat=FR, mtint=FT, glass=GB, depth=.08, use="lobby", doors={0: Leaf("g", (), stile=.1, handle="bar", hand="right")}), 1.5, ZT + .01); c = rect(hut, .16); g = b.walls(c, 27.85, 26.9, FR, name="clerestory of the pavilion", tint=FT, collide=False, shadow=False, thrift=True, lod=MID)
     for f, n in zip(g, (7, 2, 7, 2)): f.put(Glazing(f.L - .1, .74, n, 1, cap=(.05, .05), mat=FR, mtint=FT, glass=GB, depth=.06, bare=(0, 2), use="lobby"), f.L / 2, 27.04, use="lobby", room=130)
-    X0, X1, Y0, Y1 = 10.55, 23.25, -6.2, -1.75; zr = lambda y: 27.95 + (y - Y0) * .04; V = [(X0, Y0), (X1, Y0), (X1, Y1), (X0, Y1)]; b.quad(*[(*v, zr(v[1])) for v in V], BRZ, tint=255, lod=MID); b.quad(*[(*v, zr(v[1]) - .14) for v in V[::-1]], G, tint=90, lod=MID); [b.quad((*a, zr(a[1]) - .14), (*c, zr(c[1]) - .14), (*c, zr(c[1])), (*a, zr(a[1])), BRZ, tint=150, lod=MID) for a, c in zip(V, V[1:] + V[:1])]
-    for x in np.arange(X0 + .22, X1, .45): b.quad((x - .012, Y0, zr(Y0) + .045), (x + .012, Y0, zr(Y0) + .045), (x + .012, Y1, zr(Y1) + .045), (x - .012, Y1, zr(Y1) + .045), BRL, tint=255, lod=FINE); [b.quad(*(q if s > 0 else q[::-1]), BRL, tint=60, lod=FINE) for s in (-1, 1) for q in ([(x + s * .012, Y0, zr(Y0)), (x + s * .012, Y1, zr(Y1)), (x + s * .012, Y1, zr(Y1) + .045), (x + s * .012, Y0, zr(Y0) + .045)],)]
+    X0, X1, Y0, Y1 = 10.55, 23.25, -6.2, -1.75; zr = lambda y: 27.95 + (y - Y0) * .04; V = [(X0, Y0), (X1, Y0), (X1, Y1), (X0, Y1)]; b.quad(*[(*v, zr(v[1])) for v in V], "metal_pewter", tint=255, lod=MID); b.quad(*[(*v, zr(v[1]) - .14) for v in V[::-1]], G, tint=90, lod=MID); [b.quad((*a, zr(a[1]) - .14), (*c, zr(c[1]) - .14), (*c, zr(c[1])), (*a, zr(a[1])), BRZ, tint=150, lod=MID) for a, c in zip(V, V[1:] + V[:1])]
+    for x in np.arange(X0 + .22, X1, .45): b.quad((x - .012, Y0, zr(Y0) + .045), (x + .012, Y0, zr(Y0) + .045), (x + .012, Y1, zr(Y1) + .045), (x - .012, Y1, zr(Y1) + .045), LT, tint=60, lod=FINE); [b.quad(*(q if s > 0 else q[::-1]), LT, tint=20, lod=FINE) for s in (-1, 1) for q in ([(x + s * .012, Y0, zr(Y0)), (x + s * .012, Y1, zr(Y1)), (x + s * .012, Y1, zr(Y1) + .045), (x + s * .012, Y0, zr(Y0) + .045)],)]
     # ---------------------------------------------------------------- canopy: glass on tapered beams that rise from a spine to both sides
     ys, W = -4.25, "paint_white"; b.box(22.9, 35.9, ys - .10, ys + .10, 27.56, 27.92, W, tint=80, lod=MID, bevel=0)
     for x in 23.35 + 2.9 * np.arange(5): [round_post(b, x + s * .16, ys, ZT, 27.58, .085, W, n=(12, 5, 0), collar=(25.95, .016), collide=False, tint=80) for s in (-1, 1)]
@@ -466,19 +518,31 @@ def terrace(b):
             for t in (-1, 1): q = [(x + t * .04, a, 27.62), (x + t * .04, c, z1 - .13), (x + t * .04, c, z1), (x + t * .04, a, 27.92)]; b.quad(*(q if s * t > 0 else q[::-1]), W, tint=80, lod=MID)
             q = [(x - .04, a, 27.62), (x - .04, c, z1 - .13), (x + .04, c, z1 - .13), (x + .04, a, 27.62)]; b.quad(*(q if s > 0 else q[::-1]), W, tint=60, lod=MID)
         if x < 34.5:
-            for y1, z1 in ((-6.5, 28.15), (-2.55, 28.13)): q = [(x, ys, 27.96), (x + 1.45, ys, 27.96), (x + 1.45, y1, z1), (x, y1, z1)]; [(b.poly(o, "spandrel_mint", tint=70, lod=MID) if (k == 0) == (y1 > ys) else b.poly(o, "glass_frosted", uv=[(v[0] * .02, 9.55 + v[1] * .001) for v in o], tint=250, seed=200, lod=MID)) for k, o in enumerate((q, q[::-1]))]; [b.quad(*[(u, y, z + .02) for u, y, z in ((x + e, ys, 27.96), (x + e + .05, ys, 27.96), (x + e + .05, y1, z1), (x + e, y1, z1))][::(1 if y1 > ys else -1)], W, tint=150, lod=FINE) for e in (0.0, .70)]
+            for y1, z1 in ((-6.5, 28.15), (-2.55, 28.13)): q = [(x, ys, 27.96), (x + 1.45, ys, 27.96), (x + 1.45, y1, z1), (x, y1, z1)]; [b.poly(o, "spandrel_mint", tint=0, lod=MID) for o in (q, q[::-1])]; [b.quad(*[(u, y, z + .02) for u, y, z in ((x + e, ys, 27.96), (x + e + .05, ys, 27.96), (x + e + .05, y1, z1), (x + e, y1, z1))][::(1 if y1 > ys else -1)], W, tint=150, lod=FINE) for e in (0.0, .70)]
+    # ---------------------------------------------------------------- furniture (photograph 076, 2022)
+    disc = lambda x, y, z, r, n, m, t, lod: b.poly([(x + r * np.cos(a), y + r * np.sin(a), z) for a in 2 * np.pi * np.arange(n) / n], m, tint=t, lod=lod)
+    def chair(x, y, rot):                                                  # its back away from the table
+        with b.at(x, y, ZT, rot=rot) as p:
+            for k, l in ((-.22, FINE), (-.235, (1,))): q = [(-k, k, .45), (-k, -k, .45), (k, -k, .45), (k, k, .45)]; p.quad(*q, "metal_panel_dark", tint=200, lod=l)
+            q = [(-.21, .23, .52), (.21, .23, .52), (.20, .29, .86), (-.20, .29, .86)]; p.quad(*q, "metal_panel_dark", tint=200, lod=MID); p.quad(*q[::-1], "metal_panel_dark", tint=200, lod=MID)
+            for u, v in ((-.2, -.2), (.2, -.2), (.2, .22), (-.2, .22)): p.pipe([(u * 1.12, v * 1.12, 0), (u, v, .45)], .014, "metal_pewter", n=(3, 0, 0), caps=False, lod=FINE)
+    for i, (x, y) in enumerate(((23.35, -6.35), (25.95, -6.6), (28.95, -6.45), (32.05, -6.5), (29.25, -9.9))):
+        disc(x, y, ZT + .74, .45, 10, "metal_pewter", 200, FINE); disc(x, y, ZT + .74, .46, 6, "metal_pewter", 200, (1,)); disc(x, y, ZT + .03, .24, 6, "metal_pewter", 60, FINE); b.pipe([(x, y, ZT), (x, y, ZT + .73)], .035, "metal_pewter", n=(5, 0, 0), caps=False, lod=FINE)
+        for a in (12, 118, 205, 296)[:3 + (i in (0, 3, 4))]: a = np.radians(a + 23 * i); chair(x + .84 * np.cos(a), y + .84 * np.sin(a), float(np.degrees(a)) - 90 + (-9, 14, 4)[int(np.degrees(a)) % 3])
+    chair(24.4, -10.0, 200)
+    with b.at(23.85, -8.65, ZT, rot=float(np.degrees(np.arctan2(-3.65, -1.1)))) as p: p.box(0, 3.81, -.23, .23, 0, .45, "paint_white", skip="D", tint=80, bevel=0, lod=ALL)
     # ---------------------------------------------------------------- planting
-    g = np.random.default_rng(6); flat = lambda n: np.broadcast_to([0, 0, 1.0], (n, 3)); wall = LineString(face); far_ = lambda B, line: np.array([line.distance(Point(q)) for q in B]); rag = lambda B: .5 + .5 * np.sin(B[:, 0] * 1.1 + 1.7 * np.sin(B[:, 1] * .8)) * np.cos(B[:, 1] * 1.3 + .6)
-    def tufts(ring, z, n, keep, seed, tone, size=(.24, .50), w=.15): B = scatter(ring, n, seed); B = B[g.uniform(size=n) < keep(B)]; pale = g.uniform(size=len(B)) > .72; [leafage(b, np.c_[B[m], [z(*q) for q in B[m]]], flat(int(m.sum())), size, seed + k, (np.full(int(m.sum()), tn), 34), w=w, hang=-.7, mat=mt) for k, (m, tn, mt) in enumerate(((~pale, tone, "leaf_green"), (pale, 128, "concrete_mossy"))) if m.any()]
-    tufts(slope.buffer(-.55).exterior.coords, gx, 1700, lambda B: np.where(far_(B, wall) < 3.2, .85, .12 + .55 * (rag(B) > .55)), 5, 105, w=.30); B = scatter(Point(44.0, -8.6).buffer(2.7).exterior.coords, 420, 77); leafage(b, np.c_[B, [gx(*q) for q in B]], flat(len(B)), (.45, .80), 78, (np.full(len(B), 128), 30), w=.22, hang=-.8, mat="concrete_mossy")                    # sedge: a carpet along the seat wall, patches behind it
-    front = LineString([LA, LB, LD]); tufts(west.buffer(-.4).exterior.coords, gw, 1500, lambda B: np.where(far_(B, front) < 2.4, .9, .10), 8, 118, w=.30)
-    for i, (x, y, h, r, n) in enumerate(((33.1, -13.4, 6.6, .66, 430), (38.5, -9.4, 5.0, .62, 330), (35.7, -14.2, 6.4, .66, 410), (37.1, -14.0, 5.4, .60, 330), (41.8, -12.6, 5.2, .60, 300), (47.7, -9.8, 3.4, 1.15, 300), (46.6, -12.2, 3.3, 1.15, 290), (52.1, -11.4, 2.3, .85, 150), (44.2, -13.8, 4.2, .6, 180), (50.4, -13.0, 3.0, .7, 150))): slim(b, x, y, gx(x, y), h, r, 200 + 7 * i, n=n, size=(.15, .27), tone=((88, 42), (120, 46))[i in (5, 6, 7)])
-    for i, (x, y) in enumerate(((1.8, -7.0), (4.4, -8.6), (3.0, -4.4), (6.4, -4.6), (7.7, -2.9))): slim(b, x, y, gw(x, y), 3.3 - .2 * (i % 3), 1.35, 300 + 7 * i, n=300, size=(.15, .27), tone=(100, 46), foot=.22)
-    for i, (x, y, r, h) in enumerate(((51.0, -4.9, 1.0, 1.7), (49.0, -5.6, .8, 1.3), (45.2, -8.6, .8, 1.0), (43.3, -10.6, .7, .9), (9.6, -5.9, .6, .8))): shrub(b, x, y, (gx if x > 21 else gw)(x, y) - .05, r, h, 400 + 5 * i, n=8, dens=16, size=(.13, .22), tone=(62, 34), lod=MID)
-    for i, (x, y) in enumerate([(3.6 + 1.25 * c - .55 * r, -9.1 + 1.0 * r + .25 * c) for r in range(3) for c in range(5)]): shrub(b, x + .12 * np.sin(5 * i), y, gw(x, y) - .05, .46, .55, 440 + 3 * i, n=6, dens=13, size=(.12, .20), tone=(46, 26), lod=MID if i % 2 else FINE)      # low evergreen bushes in slanting rows
-    for i, (x, y) in enumerate(((14.1, -9.9), (16.4, -9.6), (18.7, -9.8))): shrub(b, x, y, gw(x, y) + .35, .88, 1.6, 500 + 5 * i, n=10, dens=24, size=(.11, .19), tone=(52, 30), lod=MID); b.pipe([(x, y, gw(x, y) - .1), (x, y, gw(x, y) + .8)], .035, "wood_silver", n=(5, 0, 0), caps=False, lod=FINE)
+    ground = lambda x, y: (gx if x > 21 else gw)(x, y); flat = lambda n: np.broadcast_to([0, 0, 1.0], (n, 3))
+    for P, n, mt, t, k in ((slope.intersection(edge.buffer(2.3)).buffer(-.12), 460, "aggregate_tan", 128, 5), (west.intersection(front.buffer(2.9)).buffer(-.12), 460, "aggregate_tan", 128, 6), (slope.buffer(-.4), 300, "leaf_green", 96, 7)):                                      # blades of grass: dry along the outer edge, green between the bushes
+        P = max(getattr(P, "geoms", [P]), key=lambda q: q.area); B = scatter(P.exterior.coords, n, k)
+        with b.at(tint=0) as p: leafage(p, np.c_[B, [ground(*q) for q in B]], flat(n), (.30, .52), 70 + k, (np.full(n, t), 34), w=.10 if k < 7 else .16, hang=-.75, mat=mt)
+    for i, (x, y, h, r) in enumerate(SPIRES): slim(b, x, y, gx(x, y), h, r, 200 + 7 * i, n=340, size=(.22, .38), tone=(92, 42))
+    for i, (x, y, r, z0, z1, t) in enumerate(HEADS): crown(b, x, y, ground(x, y), r, z0, z1, 300 + 7 * i, tone=t, n=int(190 * r * r) + 100)
+    for i, (x, y) in enumerate(CLIPPED): crown(b, x, y, gw(x, y), 1.18, .55, 2.55, 500 + 7 * i, tone=66, n=360, size=(.11, .20), stems=1, spread=0)
+    for i, (x, y, r, h, t) in enumerate(DOMES): dome(b, x, y, ground(x, y) - .03, 1.14 * r, 1.06 * h, 400 + 7 * i, tone=t, dens=10)
+    b.box(VENT[0] - .4, VENT[0] + .4, VENT[1] - .4, VENT[1] + .4, 25.8, 26.45, "paint_white", skip="D", tint=90, lod=MID, bevel=0)
     for k in range(9): x = 17.59 - 2.65 * k; y = float(np.interp(x, (LA[0], LB[0], LD[0]), (LA[1], LB[1], LD[1]))) + .95; b.box(x - .27, x + .27, y - .27, y + .27, 25.85, 26.22, "paint_white", skip="D", tint=90, lod=MID, bevel=0)                 # square white boxes in a row behind the parapet
-    b.note("The roof terrace follows an aerial photograph of 2023 and two photographs taken on it; its plants stand where the photographs show plants, their kinds are not copied.")
+    b.note("The roof terrace: walls, pavilion, canopy, tables and bench from the photographs of 2022; its plants as the aerial of October 2025 shows them, when the bark of 2022 was grown over: places and widths of the crowns from the aerial, heights estimated, kinds not copied.")
 
 
 # ---------------------------------------------------------------------------------------------------------------------- ground before the doors
@@ -605,7 +669,7 @@ def wedge(b, mid, zh, *, az=62.0, foot=15.95, glass=GL):
 
 def speaker(b, p, z):
     """A garden loudspeaker, a green cap on short legs (rsph/047, 085)."""
-    with b.at(*b.local(p), z) as q: q.revolve(Profile(.165, -.25).to(.165, .06).to(.135, .07).to(.135, .15), "paint_green", n=(10, 6, 0), lod=MID, tint=20); q.revolve(Profile(.185, .13).to(.178, .30).to(.155, .385).to(.10, .405).to(0, .41), "paint_green", n=(14, 7, 0), lod=MID, tint=70)
+    with b.at(*b.local(p), z) as q: q.revolve(Profile(.165, -.25).to(.165, .06).to(.135, .07).to(.135, .15), "paint_green", n=(10, 0, 0), lod=FINE, tint=20); q.revolve(Profile(.185, .13).to(.178, .30).to(.155, .385).to(.10, .405).to(0, .41), "paint_green", n=(14, 0, 0), lod=FINE, tint=70); q.box(-.15, .15, -.15, .15, -.1, .38, "paint_green", skip="D", tint=60, lod=(1,), bevel=0)
 
 
 WEDGES = [((99.81, 678.33), 16.71), ((105.54, 667.25), 16.71), ((93.73, 688.99), 16.70)]
@@ -648,13 +712,18 @@ def seat_walls(b):
 def far(b):
     """The far stage, drawn by hand: fewer sides, one sheet of glass per storey."""
     M = "spandrel_mint"; low, mid, top = [(30.58, 33.01), (33.77, 36.50)], [(38.03, 41.52), (42.25, 45.05)], [(46.67, 50.04)]
-    def col(f, u0, u1): pictures(f, u0, u1, low, GL, back=M); pictures(f, u0, u1, mid, GL, back=M); pictures(f, u0, u1, top, GL)
+    def panes(f, u0, u1, zs):
+        """Sheets of glass, storey over storey, and between them the enamel behind the same green glass that the nearer stages have."""
+        pictures(f, u0, u1, zs, GL)
+        with f.on() as p: [enamel(p, u0, u1, a[1], c[0], -.14, GL, k=.74, lod=FAR) for a, c in zip(zs, zs[1:])]
+    def col(f, u0, u1): [panes(f, u0, u1, z) for z in (low, mid, top)]
     o = Outline()
     for n, q, t, foot in (("main", (10.72, -1.81), ZP, ZU), ("s2", (48.33, -1.81), ZP, ZU), ("se", (48.33, -3.09), ZP, GND), ("SE", (57.0, -3.09), ZP, GND), ("eN", (57.0, 15.5), ZP, GND), ("eE", (51.8, 15.5), ZP, GND), ("st", (51.8, 24.23), ZP, ZU), ("bE", (41.12, 24.23), ZB, 28.9),
-                          ("box", (41.12, 26.80), ZB, 28.9), ("bN", (-.55, 26.80), ZB, 28.9), ("bS", (-.55, 16.98), ZB, 28.9), ("NW", (.85, 16.98), ZP, ZU), ("wN", (.85, 8.6), ZP, ZU), ("wS", (6.4, 8.6), ZP, ZU), ("W", (6.4, .11), ZP, 24.9), ("wE", (10.72, .11), ZP, 24.9)): o.add(n, q, t, foot)
+                          ("box", (41.12, 26.80), ZB, 28.9), ("bN", (-.55, 26.80), ZB, 28.9), ("bS", (-.55, 16.98), ZB, 28.9), ("NW", (.85, 16.98), ZP, ZU), ("wN", (.85, 8.6), ZP, ZU), ("wS", (6.4, 8.6), ZP, 24.9), ("W", (6.4, .11), ZP, 24.9), ("wE", (10.72, .11), ZP, 24.9)): o.add(n, q, t, foot)
     w = b.walls(o.p, o.z, o.f, WHITE, name="white storeys from afar", tint=WT, collide=False, shadow=False, lod=FAR); k = lambda n: o.of(w, n); lid(b, o.p, 50.6, "roof_membrane", lod=FAR)
     for n, us in (("main", ((2.29, 5.23), (6.87, 9.86))), ("se", ((3.94, 8.6),)), ("SE", ((.06, 3.69), (12.67, 17.29))), ("eE", ((7.18, 8.67),)), ("st", ((.06, 4.23),)), ("NW", ((1.78, 4.62), (6.95, 8.32))), ("wN", ((.06, 1.71),)), ("wS", ((6.99, 8.43),)), ("W", ((.06, 3.26),))): [col(k(n), *u) for u in us]
-    f = k("main"); u0, u1 = 22.17 - 10.72, 45.18 - 10.72; pictures(f, u0, u1, [(30.15, 32.99), (33.75, 37.30), (38.06, 41.57), (42.33, 45.8), (46.56, 50.2)], GL, back=M)
+    pictures(k("wS"), 3.5, 7.9, [(25.95, 28.25)], GB); v = b.walls([(-9.2, 5.35), (-5.35, 2.0), (-7.96, -7.10), (-9.46, -6.90), LA, tuple(shift([LA, LB], -.45)[0])], [25.15, 26.15, 26.15, 26.15, 26.1], 20.3, WHITE, closed=False, name="back of the link from afar", tint=WT, collide=False, shadow=False, lod=FAR); [pictures(v[1], u - 1.3, u + 1.3, [(21.6, 24.0)], GS) for u in (2.4, 6.6)]
+    f = k("main"); u0, u1 = 22.17 - 10.72, 45.18 - 10.72; panes(f, u0, u1, [(30.15, 32.99), (33.75, 37.30), (38.06, 41.57), (42.33, 45.8), (46.56, 50.2)])
     with f.on() as p: [p.quad((u0, -.30, z - .14), (u1, -.30, z - .14), (u1, -.30, z), (u0, -.30, z), BRZ, lod=FAR) for z in (32.19, 36.5, 40.77, 45.0, 49.3)]
     st = [(29.47, 33.34), (33.72, 37.61), (37.99, 41.90), (42.28, 46.13), (46.51, 49.28)]
     for n in ("bE", "box", "bN", "bS"): k(n).zone(0, 60, FR, tint=FT + 20)
@@ -664,45 +733,47 @@ def far(b):
     with f.on(m) as p: p.quad((-2.28, -.05, F[0]), (2.28, -.05, F[0]), (2.28, -.05, 24.3), (-2.28, -.05, 24.3), GRAN, lod=FAR)
     pictures(f, m - 1.72, m + 1.72, [(F[0], 23.2)], GL, use="lobby", y=-.2)
     # attic, storeys that stand back, base on the street side, hall at the north corner
-    w = b.walls([(6.45, 22.5), (6.45, .25), (48.33, .25), (48.33, -3.0), (56.9, -3.0), (56.9, 15.4), (51.7, 15.4), (51.7, 22.5)], 57.0, 50.3, WHITE, name="attic from afar", tint=WT, collide=False, shadow=False, lod=FAR); [pictures(w[1], a - 6.45, c - 6.45, [(52.65, 54.55)], GL) for a, c in ((13.07, 16.0), (17.66, 20.65))]; [pictures(w[7], 50.25 - x, 53.15 - x, [(52.65, 54.4)], GL) for x in (13.45, 21.86, 26.5, 31.1, 35.8, 44.25)]
-    w = b.walls([(6.4, .05), (48.33, .05)], 28.6, 25.0, FR, closed=False, name="terrace storey from afar", tint=FT, collide=False, shadow=False, lod=FAR); pictures(w[0], 4.5, 38.1, [(25.3, 28.4)], GB, use="lobby"); lid(b, [(6.4, .05), (6.4, -1.81), (48.33, -1.81), (48.33, .05)], ZU, WHITE, down=True, lod=FAR, tint=120)
+    w = b.walls([(6.45, 22.5), (6.45, .25), (48.33, .25), (48.33, -3.0), (56.9, -3.0), (56.9, 15.4), (51.7, 15.4), (51.7, 22.5)], 55.6, 50.3, WHITE, name="attic from afar", tint=WT, collide=False, shadow=False, lod=FAR); [pictures(w[1], a - 6.45, c - 6.45, [(52.65, 54.55)], GL) for a, c in ((13.07, 16.0), (17.66, 20.65))]; [pictures(w[7], 50.25 - x, 53.15 - x, [(52.65, 54.4)], GL) for x in (13.45, 21.86, 26.5, 31.1, 35.8, 44.25)]
+    w = b.walls([(6.4, .05), (48.33, .05)], 28.6, 25.0, FR, closed=False, name="terrace storey from afar", tint=FT, collide=False, shadow=False, lod=FAR); pictures(w[0], 4.5, 38.1, [(25.3, 28.4)], GB, use="lobby"); lid(b, [(10.72, .05), (10.72, -1.81), (48.33, -1.81), (48.33, .05)], ZU, WHITE, down=True, lod=FAR, tint=120)
     w = b.walls([(51.8, 24.2), (41.4, 24.2), (41.4, 25.35), (.62, 25.6), (.62, 8.75), (6.4, 8.75)], 28.95, 25.0, BRL, closed=False, name="third floor from afar", collide=False, shadow=False, lod=FAR); [pictures(w[i], .1, w[i].L - .1, [(25.4, 28.3)], GS, use="classroom") for i in (0, 2, 3)]; lid(b, [(-.55, 16.98), (41.12, 16.98), (41.12, 26.80), (-.55, 26.80)], 28.9, FR, down=True, lod=FAR, tint=60)
     w = b.walls([(51.8, 24.4), (41.5, 24.4), (41.5, 25.5), (5.72, 25.5), (5.72, 25.95), (-1.70, 25.95), (-3.03, 8.43), (-9.2, 5.35)], [25.2] * 4 + [26.2] * 3, GND, STONE, closed=False, name="base from afar", tint=ST, collide=False, shadow=False, lod=FAR); [w[i].zone(24.4, 40, FR, tint=FT) for i in (4, 5, 6)]; pictures(w[4], .3, 7.2, [(20.95, 24.45)], GS, use="lobby"); pictures(w[5], .1, w[5].L - .1, [(20.76, 24.45)], GS, use="lobby")
     with w[2].on() as p: [p.quad((41.5 - x - 1.45, -.03, 17.6), (41.5 - x + 1.45, -.03, 17.6), (41.5 - x + 1.45, -.03, 20.2), (41.5 - x - 1.45, -.03, 20.2), "louver", tint=70, lod=FAR) for x in (31.08, 26.5)]
+    # inner sides of the parapets, in the planes of the walls
+    for q, z0, z1, m, t in (([(48.33, -1.81), (10.72, -1.81), (10.72, .2)], 50.6, ZP, WHITE, WT), ([(6.4, 8.6), (.85, 8.6), (.85, 16.98)], 50.6, ZP, WHITE, WT), ([(41.12, 24.23), (51.8, 24.23), (51.8, 22.5)], 50.6, ZP, WHITE, WT), ([(55.15, -3.0), (55.15, -13.85)], 25.1, 26.0, STONE, ST), ([(-7.96, -7.10), (-5.35, 2.0)], 25.1, 26.15, WHITE, WT), ([(-9.2, 5.35), (-3.03, 8.43), (-1.70, 25.95), (5.72, 25.95)], 25.1, 26.2, FR, FT), ([LD, LB, LA], 25.1, 26.1, "concrete_smooth", 90)): b.walls(q, z1, z0, m, closed=False, name="inner side of a parapet from afar", tint=t, collide=False, shadow=False, lod=FAR)
     # hall, portal, link
     e = [A0] + [c + v for c in BAYS for v in (-HALF, HALF)] + [A1]; q = [(20.3, -13.4), *[hp(a, R + .1) for a in e], (56.25, -13.85), (55.15, -13.85), (55.15, -3.0)]; w = b.walls(q, 26.0, GND, STONE, closed=False, name="hall from afar", tint=ST, collide=False, shadow=False, lod=FAR)
-    for f, u0, u1, z in ((w[2], .1, w[2].L - .1, 21.6), *[(w[2 + 2 * i], .1, w[2 + 2 * i].L - .1, ZS) for i in range(1, 5)], (w[len(w) - 1], 1.55, 7.65, ZS)):          # brown murals and timber behind the clear glass, dark glass above them
-        pictures(f, u0, u1, [(max(z, 21.55), ZH)], GL, use="lobby"); m = (u0 + u1) / 2
-        with f.on() as p: (p.quad((u0, -.08, z), (u1, -.08, z), (u1, -.08, 21.55), (u0, -.08, 21.55), "copper_brown", tint=0, lod=FAR) if z < 21 else None); p.quad((m - .16, -.2, z), (m + .16, -.2, z), (m + .16, -.2, ZH), (m - .16, -.2, ZH), FR, tint=FT, lod=FAR)
+    for f, u0, u1, z in ((w[2], .1, w[2].L - .1, 21.6), *[(w[2 + 2 * i], .1, w[2 + 2 * i].L - .1, ZS) for i in range(1, 5)], (w[len(w) - 1], 1.55, 7.65, ZS)):          # murals and timber behind the clear glass, a window above them that shines at night
+        pictures(f, u0, u1, [(max(z, 21.55), ZH)], "glass_window", use="lobby"); m = (u0 + u1) / 2
+        with f.on() as p: (p.quad((u0, -.08, z), (u1, -.08, z), (u1, -.08, 21.55), (u0, -.08, 21.55), BRZ, tint=0, lod=FAR) if z < 21 else None); p.quad((m - .16, -.2, z), (m + .16, -.2, z), (m + .16, -.2, ZH), (m - .16, -.2, ZH), FR, tint=FT, lod=FAR)
     P0, P1 = np.array([20.07, -17.66]), np.array([26.07, -18.68]); t = unit(P1 - P0); n = np.array([-t[1], t[0]]); T = lambda u, y: tuple(P0 + t * u + n * y); q = [T(-.89, 1.2), T(-.89, .2), T(6.51, .2), T(6.51, 1.2)]; w = b.walls(q, 21.25, GND, GRAN, closed=False, name="portal from afar", tint=70, collide=False, shadow=False, lod=FAR); lid(b, q, 21.24, "cast_stone_tan", lod=FAR)
     with w[1].on() as p: p.quad((1.25, -.12, 15.6), (6.16, -.12, 15.6), (6.16, -.12, 20.62), (1.25, -.12, 20.62), PINK, tint=PT, lod=FAR)
-    pictures(w[1], 1.68, 5.70, [(F[0], 20.17)], GL, use="lobby", y=-.35)
-    up = [tuple(q) for q in shift([LA, LB, LD], -.45)]; w = b.walls(up, 26.1, 20.2, BRZ, closed=False, name="link from afar", tint=250, collide=False, shadow=False, lod=FAR); [pictures(f, .02, f.L - .02, [(20.95, 24.27)], GB, use="lobby") for f in w]
+    pictures(w[1], 1.68, 5.70, [(F[0], 20.17)], "glass_window", use="lobby", y=-.35)
+    up = [tuple(q) for q in shift([LA, LB, LD], -.45)]; w = b.walls(up, 26.1, 20.2, BRZ, closed=False, name="link from afar", tint=250, collide=False, shadow=False, lod=FAR); [pictures(f, .02, f.L - .02, [(20.95, 24.27)], GB, use="lobby") for f in w]; [b.quad((*a, 26.1), (*c, 26.1), (*e, 26.1), (*d, 26.1), "concrete_smooth", tint=90, lod=FAR) for a, c, d, e in zip(up, up[1:], (LA, LB), (LB, LD))]
     for f in w:
-        with f.on() as p: p.quad((.02, -.1, 24.27), (f.L - .02, -.1, 24.27), (f.L - .02, -.1, 25.07), (.02, -.1, 25.07), M, lod=FAR)
+        with f.on() as p: enamel(p, .02, f.L - .02, 24.27, 25.07, -.12, GB, k=.52, lod=FAR)
     w = b.walls([(-6.65, -10.31), LB, (20.30, -13.75)], 20.3, GND, "concrete_smooth", closed=False, name="link, foot from afar", tint=170, collide=False, shadow=False, lod=FAR); [pictures(f, .05, f.L - .05, [(16.42, 20.2)], GB, use="lobby") for f in w]
     # roof terrace: paving, planted fields, dark evergreens, pavilion, canopy, white trellis
     arc = lambda r, n=9: [hp(a, r) for a in np.linspace(A0, A1, n)]; ring = [(-9.2, 5.35), (-5.35, 2.0), (-7.96, -7.1), (-9.4, -6.9), LA, LB, LD, (20.3, -13.4), *arc(R), (55.15, -13.85), (55.15, -3.0), (48.33, -3.0), (48.33, .05), (6.4, .05), (6.4, 8.75), (.62, 8.75), (.62, 25.6), (-1.7, 25.95), (-3.03, 8.43)]
-    lid(b, ring, 25.15, "paver_pale", lod=FAR, tint=100); lid(b, [(26.6, -17.4), *[hp(a, R - .9) for a in np.linspace(-7.5, 18.2, 6)], (54.2, -3.1), (48.3, -1.9), (37.3, -1.9), (35.5, -7.2), (31.5, -11.2), (27.3, -14)], 25.6, "leaf_green", tint=255, lod=FAR); lid(b, [(-7.6, -6.4), (-9.0, -9.0), (4.9, -11.2), (20.4, -12.8), (20.8, -6.5), (10.7, -6.4), (10.7, -.4), (-3.4, -.4)], 25.55, "leaf_green", tint=255, lod=FAR)
-    for x, y, z, h, r in ((33.1, -13.4, 25.5, 6.2, .42), (36.2, -14.1, 25.5, 5.6, .45), (38.5, -9.4, 25.6, 4.6, .40), (42.0, -12.7, 25.7, 4.4, .42), (47.2, -10.8, 25.9, 2.6, .8), (14.1, -9.9, 25.7, 2.6, .85), (16.4, -9.6, 25.7, 2.6, .85), (18.7, -9.8, 25.7, 2.6, .85)):
-        c = [(x - r, y - r, z + .1), (x + r, y - r, z + .1), (x + r, y + r, z + .1), (x - r, y + r, z + .1)]; [b.poly([p, q, (x, y, z + h)], "leaf_green", tint=70, lod=FAR) for p, q in zip(c, c[1:] + c[:1])]
-    b.walls(rect((11.35, -5.85, 21.75, -2.9)), 27.9, 25.0, WHITE, name="pavilion from afar", tint=WT, collide=False, shadow=False, lod=FAR); V = [(10.55, -6.2), (23.25, -6.2), (23.25, -1.75), (10.55, -1.75)]; b.quad(*[(*v, 28.0) for v in V], BRL, tint=235, lod=FAR); b.quad(*[(*v, 27.86) for v in V[::-1]], WHITE, tint=90, lod=FAR)
-    V = [(23.3, -6.5), (34.9, -6.5), (34.9, -2.5), (23.3, -2.5)]; b.quad(*[(*v, 28.05) for v in V], M, tint=150, lod=FAR); b.quad(*[(*v, 28.03) for v in V[::-1]], M, tint=150, lod=FAR)
+    lid(b, ring, 25.15, "paver_pale", lod=FAR, tint=100); rim = lambda r, n=6: [hp(a, r) for a in np.linspace(-7.5, 18.2, n)]; soil = lambda q, k: mesa(b, q, lambda x, y: 25.6, GROUNDS[k][0], tint=GROUNDS[k][1], seed=GROUNDS[k][2], lod=FAR)
+    soil([(26.6, -16.0), *rim(R - 2.3), (54.2, -3.1), (48.3, -1.9), (37.3, -1.9), (35.5, -7.2), (31.5, -11.2), (27.3, -14)], 1); soil([(26.6, -17.4), *rim(R - .9), *rim(R - 2.3)[::-1], (26.6, -16.0)], 4)                    # evergreen cover, dry grass along the edge; bushes and trees: terrace()
+    soil([(-8.4, -7.0), (5.1, -9.2), (20.6, -10.8), (20.8, -6.5), (10.7, -6.4), (10.7, -.4), (-3.4, -.4)], 1); soil([(-9.0, -9.0), (4.9, -11.2), (20.4, -12.8), (20.6, -10.8), (5.1, -9.2), (-8.4, -7.0)], 4)
+    b.walls(rect((11.35, -5.85, 21.75, -2.9)), 27.9, 25.0, WHITE, name="pavilion from afar", tint=WT, collide=False, shadow=False, lod=FAR); V = [(10.55, -6.2), (23.25, -6.2), (23.25, -1.75), (10.55, -1.75)]; b.quad(*[(*v, 28.0) for v in V], "metal_pewter", tint=255, lod=FAR); b.quad(*[(*v, 27.86) for v in V[::-1]], WHITE, tint=90, lod=FAR)
+    V = [(23.3, -6.5), (34.9, -6.5), (34.9, -2.5), (23.3, -2.5)]; b.quad(*[(*v, 28.05) for v in V], M, tint=0, lod=FAR); b.quad(*[(*v, 28.03) for v in V[::-1]], M, tint=0, lod=FAR)
     A = arc(62.5, 10); I = arc(61.6, 10)
     for i in range(9): b.quad((*A[i], 27.34), (*A[i + 1], 27.34), (*A[i + 1], 27.72), (*A[i], 27.72), "paint_white", tint=80, lod=FAR); b.quad((*A[i], 27.72), (*A[i + 1], 27.72), (*I[i + 1], 27.72), (*I[i], 27.72), "paint_white", tint=80, lod=FAR)
 
 
 def build():
     b = Airy("randall-rollins", "R. Randall Rollins Building", osm=["way/1118927410"], origin=(96.800, 714.2335), angle=-46.85, floors=F); b.thrift = "far"; b.dim = {GL: .55}
-    w, o = body(b); attic(b); roof(b); hall(b); portal(b); inside(b); link(b); street(b, w, o); corner(b, w, o); trellis(b); terrace(b); forecourt(b); seat_walls(b); raised_beds(b); north(b); far(b)
+    w, o = body(b); roof(b, attic(b)); hall(b); portal(b); inside(b); link(b); street(b, w, o); corner(b, w, o); trellis(b); terrace(b); forecourt(b); seat_walls(b); raised_beds(b); north(b); far(b)
     b.foot_ok(4, "the openings of the hall go down to its floor, because four of them hold doors; a granite plinth .45 m high stands in all the others (photographs rsph/047, 048, 085). Inside, the glass of the stairs and of the gallery stands on steps", 33, -8, 28.5)
     b.foot_ok(7, "panels inside the hall, behind its glass: they stand on the floor of the hall, which lies higher than the ground of the campus under the house", 45.2, -5.4, 4)
     b.foot_ok(7, "end of the parapet between the two terraces: it stands on the roof of the link", -5.8, 29.4, 1.5)
     b.foot_ok(11, "level plaza right up to the glass of the hall (photographs rsph/047, 085)", 33, -14, 20)
     b.note("The precast seat wall on the west side of the plaza walk stands where the aerial of 2025 and photograph rsph/084 show it, good to .7 m; its shape comes from two photographs older than this house.")
     b.note("The raised beds before the hall and the link: walls, wide seats and tops from photographs rsph/047, 076, 084 and 085; guessed: the wall of the bed before the link towards the small paved court, its low edge before the portal.")
-    b.note("Guessed: the slope at the east corner, the wall above the second storey on the south-east side near the link, the machines inside the roof screen, the rooms behind the glass except the hall.")
+    b.note("Guessed: the slope at the east corner, the wall above the second storey on the south-east side near the link, the rooms behind the glass except the hall; on the roof the kind of the big machine in the open yard, the drains and the small pipes. No photograph shows solar panels.")
     return b
 
 
-if __name__ == "__main__": build().save(check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(58100, 8800, 1680), check="--check" in sys.argv)                  # with the allowance of the roof file: 60 000, 9 000, 1 800

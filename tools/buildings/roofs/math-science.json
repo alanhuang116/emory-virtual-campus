@@ -1,0 +1,49 @@
+{"note": "Mathematics and Science Center. Places and sizes from the lidar of 2018 (roofmap.py math-science --window ... --heights) and the photograph of October 2025. The wing is turned by 50.87 degrees.", "things": [
+ {"remove": {"x": -22.56, "y": 47.25, "w": 5.8, "d": 2.5, "mat": "hvac"}, "seen": "plain box in the north well of the arm; the lidar shows a lower machine in front and a duct behind it"},
+ {"remove": {"x": 23.91, "y": 57.33, "w": 2.7, "d": 2.7}, "seen": "plain box in the north well of the wing"},
+
+ {"roofing": {"x": -28, "y": 8, "mat": "paver_buff", "tint": 97}, "seen": "warm grey beige with a grid of dark joints in both photographs: pavers on the observing deck"},
+ {"roofing": {"x": 9, "y": 8, "mat": "roof_gravel", "tint": 110}, "seen": "beige like the observing deck where the main block does not shade it"},
+ {"roofing": {"x": 2, "y": 29, "mat": "roof_gravel_brown", "tint": 96}, "seen": "brownish grey in both photographs; a brown gravel would be the right roofing"},
+ {"roofing": {"x": 20, "y": 49, "mat": "roof_membrane_grey", "tint": 60}, "seen": "even middle grey, bluish, in both photographs"},
+ {"roofing": {"x": -24, "y": 40, "mat": "roof_membrane_grey", "tint": 50}, "seen": "the same"},
+ {"roofing": {"x": 26.5, "y": 56.2, "mat": "roof_membrane_grey", "tint": 40}, "seen": "darker than the deck beside it, even where the sun reaches it"},
+ {"roofing": {"x": 14.1, "y": 41.8, "mat": "roof_membrane_grey", "tint": 40}, "seen": "the same"},
+ {"roofing": {"x": -28.4, "y": 45.6, "mat": "roof_membrane_grey", "tint": 40}, "seen": "the same"},
+ {"roofing": {"x": -24.4, "y": 33.2, "mat": "roof_membrane_grey", "tint": 40}, "seen": "the same"},
+
+ {"kind": "rtu", "x": -23.55, "y": 46.5, "w": 5.6, "d": 1.7, "h": 1.65, "fans": [3, 1], "curb": 0.25, "seen": "tops 1.5 to 1.7 m over the floor of the well at x -26.4 to -20.7, y 45.7 to 47.4; three dark round fans in the photograph"},
+ {"kind": "duct", "path": [[-25.7, 46.75, 1.8], [-25.7, 46.75, 2.65], [-25.7, 47.75, 2.65], [-21.2, 47.75, 2.65], [-21.2, 46.75, 2.65], [-21.2, 46.75, 1.8]], "w": 0.8, "h": 0.55, "mat": "insulation_white", "seen": "tops 2.9 to 3.0 m along y 47.3 to 48.1, coming down at both ends; white in the photograph"},
+ {"kind": "blower", "x": -27.0, "y": 47.7, "rot": 90, "w": 1.5, "d": 1.3, "h": 2.3, "seen": "top 2.3 m at x -27.6 to -26.4, y 47.0 to 48.5"},
+ {"kind": "electrical", "x": -28.1, "y": 46.2, "rot": 90, "w": 1.0, "h": 1.7, "seen": "one point 2.5 m high at the west wall of the well"},
+ {"kind": "drain", "x": -26.6, "y": 45.95},
+
+ {"kind": "rtu", "x": 24.09, "y": 58.07, "rot": 50.87, "w": 3.3, "d": 2.2, "h": 1.55, "fans": [1, 1], "seen": "tops 1.4 to 1.6 m, 3.3 m along the wing and 2.3 m across; white with one dark fan"},
+ {"kind": "condenser", "x": 25.45, "y": 55.95, "rot": 50.87, "w": 0.95, "d": 0.95, "h": 1.07, "seen": "row across the well: seven points 1.03 to 1.12 m high, bare floor before and between"},
+ {"kind": "condenser", "x": 26.1, "y": 56.85, "rot": 50.87, "w": 0.9, "d": 0.9, "h": 1.09, "seen": "the same row"},
+ {"kind": "condenser", "x": 27.0, "y": 57.53, "rot": 50.87, "w": 0.95, "d": 0.95, "h": 1.06, "seen": "the same row"},
+ {"kind": "minisplit", "x": 26.96, "y": 54.53, "rot": 50.87, "w": 0.95, "d": 0.4, "h": 1.05, "seen": "two points 1.05 m high with bare floor 0.4 m beside them"},
+ {"kind": "pipes", "path": [[28.92, 55.77], [28.06, 56.47], [28.63, 57.17]], "n": 2, "r": 0.09, "z": 0.9, "seen": "three single points 0.95 to 1.02 m high in the east corner, bare floor beside them"},
+ {"kind": "electrical", "x": 14.35, "y": 43.22, "rot": -39.13, "w": 2.4, "d": 0.45, "h": 1.38, "legs": 0.3, "doors": 3, "seen": "strip 0.5 m wide and 2.6 m long, 1.1 to 1.4 m high, along the wall of the south well"},
+
+ {"kind": "smoke_vent", "x": 23.85, "y": 53.6, "rot": 50.87, "w": 1.8, "d": 3.7, "h": 0.36, "mat": "paint_white", "seen": "0.35 m higher than the deck beside the well, bright white: the cover over the way for the machines"},
+ {"kind": "flue", "x": 21.19, "y": 50.49, "rot": 0, "h": 1.2, "r": 0.12, "seen": "one point 1.2 m high, white dot with a shadow"},
+ {"kind": "mushroom", "x": 17.95, "y": 47.95, "w": 0.7, "h": 0.55, "curb": 0.2, "seen": "white dot and a dark shadow 0.7 m beside it"},
+ {"kind": "mushroom", "x": 18.55, "y": 48.95, "w": 0.45, "h": 0.42, "curb": 0.15, "seen": "smaller shadow"},
+ {"kind": "vent_pipe", "x": 21.0, "y": 52.0, "seen": "brown spot"}, {"kind": "vent_pipe", "x": 16.3, "y": 45.7, "seen": "brown spot"},
+ {"kind": "drain", "x": 15.2, "y": 47.6}, {"kind": "drain", "x": 22.6, "y": 48.6},
+ {"kind": "patch", "x": 19.6, "y": 50.6, "rot": 50.87, "w": 1.6, "d": 1.1, "tint": 200, "seen": "lighter spot"},
+
+ {"kind": "patch", "x": -24.45, "y": 37.0, "w": 0.55, "d": 1.5, "tint": 215, "seen": "light strip on the deck of the arm"},
+ {"kind": "vent_pipe", "x": -25.7, "y": 38.6, "h": 0.35, "seen": "brown spot"}, {"kind": "drain", "x": -23.9, "y": 43.9}, {"kind": "drain", "x": -23.9, "y": 35.6},
+
+ {"kind": "tank", "x": -15.3, "y": 9.95, "r": 1.0, "h": 1.2, "lid": "open", "stand": 0, "mat": "stucco_white", "seen": "round wall 1.2 m high and 2 m wide with an empty dark middle on the observing deck: a telescope stands in it"},
+ {"kind": "patch", "x": -17.3, "y": 8.3, "w": 3.7, "d": 0.95, "mat": "shadow_void", "seam": false, "tint": 128, "seen": "the heights fall from -0.5 to -2.5 m: the stair that comes up to the deck"},
+ {"kind": "guard_rail", "path": [[-15.3, 8.95], [-19.3, 8.95], [-19.3, 7.75]], "mat": "aluminium", "feet": false, "seen": "points 0.9 to 1.2 m high round the stair"},
+ {"kind": "vent_pipe", "x": -18.66, "y": 11.85, "h": 1.05, "r": 0.06, "seen": "one point 1.1 m high"},
+
+ {"kind": "ghost", "x": -0.5, "y": 28.0, "w": 2.7, "d": 1.7, "h": 0.68, "seen": "0.7 m high over the low roof between bar and wing, coloured like the roof"},
+ {"kind": "stain", "x": 4.9, "y": 31.8, "rot": -30, "w": 3.2, "d": 1.5, "seen": "dark spots without any height along the north-east edge: ponds"},
+ {"kind": "stain", "x": 8.1, "y": 30.0, "rot": 50, "w": 2.4, "d": 1.3, "seen": "the same"},
+ {"kind": "drain", "x": 5.2, "y": 32.0}, {"kind": "drain", "x": 8.4, "y": 29.9}
+]}

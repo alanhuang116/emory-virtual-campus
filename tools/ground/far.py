@@ -24,6 +24,7 @@ import cut
 
 LEVELS, BIG, STEP = ((64, 1.5), (128, 4.0)), 240, 8  # side of a cell and its tolerance in units of `prepare`
 RIM = .045  # metres; tolerance along the border of the core
+MOST = 252  # corners of one cell: their numbers are stored in one byte
 OX0, OY0, OX1, OY1 = -1700, -1500, 2100, 2300
 CX0, CY0, CX1, CY1 = (int(v) for v in CORE)
 G = {}
@@ -65,9 +66,9 @@ def fill(cell):
     for turn in range(60):
         D = Delaunay(pts, qhull_options='QJ Pp' if turn > 40 else 'Qbb Qc Qz'); s = D.find_simplex(q); T = D.transform[s]; d = np.einsum('ijk,ik->ij', T[:, :2], q - T[:, 2]); k = np.c_[d, 1 - d.sum(1)]; y = (val[D.simplices[s]] * k).sum(1)
         e = np.maximum(y - z - t, l - t - y); e[f | used | (s < 0) | ~np.isfinite(y)] = -1
-        if e.max() <= 0: break
+        if e.max() <= 0 or len(pts) >= MOST: break
         # the worst place of every triangle whose error is among the larger ones
-        o = np.argsort(-e); o = o[e[o] > max(0, e[o[0]] * .45)]; _, first = np.unique(s[o], return_index=True); new = o[first]; used[new] = True; pts = np.r_[pts, q[new]]; val = np.r_[val, z[new]]
+        o = np.argsort(-e); o = o[e[o] > max(0, e[o[0]] * .45)]; _, first = np.unique(s[o], return_index=True); new = o[np.sort(first)][:max(0, MOST - len(pts))]; used[new] = True; pts = np.r_[pts, q[new]]; val = np.r_[val, z[new]]
     tri = D.simplices; p, r, u = pts[tri[:, 0]], pts[tri[:, 1]], pts[tri[:, 2]]; area = (r[:, 0] - p[:, 0]) * (u[:, 1] - p[:, 1]) - (r[:, 1] - p[:, 1]) * (u[:, 0] - p[:, 0]); tri = np.where((area < 0)[:, None], tri[:, ::-1], tri)[np.abs(area) > 1e-6]
     return x0, y0, pts.astype(int), tri
 

@@ -135,7 +135,11 @@ def sweep(self, path, profile, mat, *, z=0.0, closed=False, up=(0, 0, 1), caps=T
     for l in lod:
         if l not in self._levels: continue
         if l and profile.depth < min_out[l]: continue
-        pr = profile.simplified(tol[l]); ab, sm = pr.ab, np.array(pr.s)
+        pr = profile.simplified(tol[l])
+        if l:          # a board thinner than the tolerance would fall into the plane of its wall and flicker there: its face stays where it is
+            q = profile.ab; k = [float(q[:, i].max() - pr.ab[0, i]) if np.ptp(pr.ab[:, i]) < 1e-6 and np.ptp(q[:, i]) > 1e-3 else 0.0 for i in (0, 1)]
+            if any(k): pr = pr.moved(*k)
+        ab, sm = pr.ab, np.array(pr.s)
         if not _auto_side(ab): ab, sm = ab[::-1], sm[::-1]
         r = 0.0 if l else (self.edge(mat, *Q0[0]) if bevel is None else bevel)
         if r: ab, sm = soften(ab, sm, r)
@@ -170,6 +174,11 @@ def sweep(self, path, profile, mat, *, z=0.0, closed=False, up=(0, 0, 1), caps=T
             for E in (P0[0], P1[-1][::-1]): self.poly(E, mat, tint=tint, seed=seed, lod=(l,))
 
 
+def _across(path):
+    """A direction that no stretch of a path runs along, for the profiles of pipes and bars: upright, or toward the front for a path with upright stretches."""
+    Q = np.asarray(path, float); d = np.abs(unit(np.diff(Q, axis=0) if Q.shape[1] == 3 else np.c_[np.diff(Q, axis=0), np.zeros(len(Q) - 1)])); return (0, 0, 1) if d[:, 2].max() < .97 else ((0, -1, 0) if d[:, 1].max() < .97 else (1, 0, 0))
+
+
 @method(Part)
 def pipe(self, path, r, mat, *, n=(8, 4, 0), closed=False, caps=True, lod=MID, z=0.0, squash=1.0):
     """A round bar along a 3-D path (handrails, downpipes, posts). n: sides per level of detail, 0 = leave out. squash flattens it vertically."""
@@ -177,14 +186,14 @@ def pipe(self, path, r, mat, *, n=(8, 4, 0), closed=False, caps=True, lod=MID, z
         k = n[l] if l < len(n) else 0
         if not k: continue
         t = np.linspace(-np.pi, np.pi, k + 1); pr = Profile(); pr.p = list(zip((np.cos(t) * r).tolist(), (np.sin(t) * r * squash).tolist())); pr.s = [True] * (k + 1)
-        Q = np.asarray(path, float); d = np.abs(unit(np.diff(Q, axis=0) if Q.shape[1] == 3 else np.c_[np.diff(Q, axis=0), np.zeros(len(Q) - 1)])); up = (0, 0, 1) if d[:, 2].max() < .97 else ((0, -1, 0) if d[:, 1].max() < .97 else (1, 0, 0))
-        self.sweep(path, pr, mat, closed=closed, caps=caps, z=z, up=up, lod=(l,), tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, 0, 0), curve=50)
+        self.sweep(path, pr, mat, closed=closed, caps=caps, z=z, up=_across(path), lod=(l,), tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, 0, 0), curve=50)
 
 
 @method(Part)
 def bar(self, path, w, h, mat, *, closed=False, caps=True, lod=MID, z=0.0, under=False):
-    """A square bar of width w and height h along a path; `under`: it hangs below the path instead of being centred on it."""
-    b0, b1 = (-h, 0) if under else (-h / 2, h / 2); self.sweep(path, Profile(-w / 2, b0).to(w / 2, b0).to(w / 2, b1).to(-w / 2, b1).to(-w / 2, b0), mat, closed=closed, caps=caps, z=z, lod=lod, tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, 0, 0))
+    """A square bar of width w and height h along a path, upright ones too; `under`: it hangs below the path instead of being centred on it."""
+    b0, b1 = (-h, 0) if under else (-h / 2, h / 2); up = _across(path)
+    self.sweep(path, Profile(-w / 2, b0).to(w / 2, b0).to(w / 2, b1).to(-w / 2, b1).to(-w / 2, b0), mat, closed=closed, caps=caps, z=z, up=up, lod=lod, tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, 0, 0))
 
 
 @method(Part)

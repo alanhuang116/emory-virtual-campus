@@ -18,6 +18,7 @@ from shapely.geometry import LineString, Polygon
 from campus import ROOT, X0, Y1, head, vec
 from room import Room, drawn_trees, flat, planted
 from sitedata import CAFE, FLOORS, QUIET, SEEN_ALL
+MODELLERS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "modellers.json"), encoding="utf8"))      # what the modellers of the houses saw in their photographs
 
 NAVY, CREAM, GREEN, WINE = "#1c4f86", "#d9d2bd", "#23503c", "#7a2328"
 KIND = {**CAFE, "garden": ("table_round", "chair", 4, GREEN, "#2f3b36", .84), "teak": (*CAFE["teak"][:3], CREAM, *CAFE["teak"][4:]), "wine": ("table_round", "chair", 4, WINE, "#8d9196", .84), "two": ("table_square", "chair_slat", 2, None, "#2b2420", .76)}
@@ -31,7 +32,7 @@ TABLES = [("cox", -20.6, 306.2), ("cox", -17.3, 307.4), ("cox", -20.3, 302.4), (
           ("teak", -235.6, -53.0), ("teak", -231.4, -55.6), ("teak", -227.4, -59.8), ("teak", -235.4, -58.0),                                                                                                 # court of the Mathematics and Science Center
           ("coffee", -200.2, -150.8), ("coffee", -198.0, -155.2),                                                                                                                                             # behind the bookstore
           ("square", -83.4, 425.2), ("square", -79.2, 424.4), ("square", 100.8, 447.4), ("square", 134.4, 412.4), ("square", 134.6, 420.6), ("square", 145.4, 404.2),                                         # residence halls
-          ("health", 220.4, 246.4), ("health", 222.8, 242.2), ("health", 227.6, 236.8), ("health", 243.6, 228.0), ("health", 233.0, 394.4), ("health", 238.2, 398.6), ("health", 243.4, 402.4),             # before the School of Medicine and north of Lawley Fountain
+          ("health", 220.4, 246.4), ("health", 222.8, 242.2), ("health", 243.6, 228.0), ("health", 233.0, 394.4), ("health", 235.7, 396.6), ("health", 238.2, 398.6), ("health", 243.4, 402.4),             # before the School of Medicine and north of Lawley Fountain
           ("health", 119.0, 619.8), ("health", 134.4, 614.4), ("health", 136.8, 610.4), ("health", 113.4, 654.4), ("health", 116.4, 649.4),    # public health
           ("goizueta", 236.4, -126.8), ("goizueta", 240.6, -124.4), ("goizueta", 244.6, -143.4), ("goizueta", 240.2, -146.8),                                                                                 # between the business school and the Schwartz Center
           ("wine", -160.4, -263.2), ("wine", -156.6, -265.4), ("two", -199.4, -252.4)]                                                                                                                         # Emory Village
@@ -64,7 +65,7 @@ SOFT = {0, 4}; PAVED = {1, 2, 6, 7, 8, 12, 17, 18, 19}
 class Day:
     """The list with a memory of what covers the ground, and the question whether there is room: as in place.py and check.py, with a little more to spare."""
     def __init__(s, S, R, F, things):
-        s.S, s.R, s.F, s.things, s.D, s.trees, s.cells, s.n, s.why = S, R, F, things, S.drawn(), drawn_trees(), {}, collections.Counter(), collections.Counter(); s.seen = shapely.union_all([Polygon(p).buffer(4) for p in SEEN_ALL]); shapely.prepare(s.seen)
+        s.S, s.R, s.F, s.things, s.D, s.trees, s.cells, s.n, s.why = S, R, F, things, S.drawn(), drawn_trees(), {}, collections.Counter(), collections.Counter(); s.seen = shapely.union_all([Polygon(p).buffer(4) for p in SEEN_ALL] + [Polygon(a["poly"]) for q in MODELLERS for a in q.get("only", [])]); shapely.prepare(s.seen)
         N = json.load(open(os.path.join(ROOT, "public", "assets", "world", "nav.json"))); P = np.array(N["nodes"], float)[:, :2] * [1, -1]
         s.ways = shapely.STRtree([LineString([P[a], P[b]]).buffer(w / 2 + .1) for a, b, w, k in (e[:4] for e in N["edges"]) if N["kinds"][k] not in ("road", "indoor")]); s.beds = shapely.STRtree([p for _, p in planted()])
         for o in things: s.known(o)

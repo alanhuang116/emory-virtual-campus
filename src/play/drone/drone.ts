@@ -25,6 +25,8 @@ export interface DroneDeps {
 }
 /** Seconds the iris needs to close, and to open again. */
 export const IRIS = 0.3;
+/** Metres from the lens to where the picture begins: beside a figure, and in the air. */
+const ONFOOT = 0.12, ALOFT = 0.4;
 type Phase = Sight['phase'];
 const DEG = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), SURE = /grass|turf|concrete|brick|stone|gravel|mulch|dirt|wood/;
 const P = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), S = new THREE.Vector3(), M = new THREE.Matrix4(), V = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'), F = new THREE.Vector3(), ME = new THREE.Vector3();
@@ -129,7 +131,9 @@ export class DroneSystem implements GameSystem, Pastime {
     else this.scan?.update(dt);
   }
   /** Where the lens is: called right after the visitor's own rig has written it, before anything else looks where it is. */
-  private leads = (dt: number): void => this.lead(dt);
+  private leads = (dt: number): void => { this.lead(dt); this.glass(); };
+  /** In the air nothing comes as near as to somebody on foot. With a picture that begins a little farther out the card tells the depths of distant roofs apart three times as finely: what lies close together there does not flicker. */
+  private glass(): void { const cam = this.ctx.camera, near = this.through && !this.d.lent?.() ? ALOFT : ONFOOT; if (cam.near !== near && (near === ALOFT || cam.near === ALOFT)) { cam.near = near; cam.updateProjectionMatrix(); } }
   private lead(dt: number): void {
     const { phase } = this, lent = this.d.lent?.() ?? false; if (phase === 'fly' || phase === 'home') this.fly(dt, lent); else if (lent) return; else if (phase === 'launch') this.film(this.ctx.camera.aspect < 1 ? FILM_GO_TALL : FILM_GO, smooth(0, 2, this.since), true); else if (phase === 'land') this.film(this.ctx.camera.aspect < 1 ? FILM_BACK_TALL : FILM_BACK, 1 - smooth(3.3, BACK.over - 0.05, this.t), false);
   }

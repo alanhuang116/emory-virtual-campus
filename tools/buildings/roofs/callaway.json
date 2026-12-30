@@ -1,0 +1,23 @@
+{"note": "Callaway Memorial Center. Rooflights, slots, well and the white air handler belong to the slopes and are drawn by the script; here is what stands on the flat roofs. Photographs of 2005 (camera solved), June 2024 and October 2025, lidar 2018.", "things": [
+ {"kind": "mushroom", "x": -5.45, "y": -10.75, "w": 0.95, "h": 0.55, "curb": 0.22, "seen": "dark round hood in a white ring; two laser points 0.3 m over the deck"},
+ {"kind": "patch", "x": -5.4, "y": -10.9, "w": 1.7, "d": 1.9, "mat": "roof_tpo", "tint": 128, "seen": "bright white sheet round the fan, 1.6 m wide"},
+ {"kind": "patch", "x": -18.0, "y": -8.85, "w": 1.5, "d": 0.7, "tint": 245, "seen": "light patch on the deck"},
+ {"kind": "patch", "x": -17.8, "y": -11.35, "w": 0.95, "d": 0.8, "tint": 250, "seen": "light patch"},
+ {"kind": "patch", "x": -17.9, "y": -12.6, "w": 1.7, "d": 0.6, "tint": 240, "seen": "light patch near the ridge"},
+ {"kind": "drain", "x": -21.2, "y": -7.0, "seen": "typical: the deck falls 0.1 m toward the court"}, {"kind": "drain", "x": -10.2, "y": -7.0, "seen": "typical"},
+ {"kind": "vent_pipe", "x": -13.4, "y": -11.2, "h": 0.3, "seen": "typical"},
+
+ {"kind": "mushroom", "x": -5.5, "y": 3.45, "w": 0.7, "h": 0.62, "seen": "white spot with a dark shadow 0.9 m long behind it"},
+ {"kind": "drain", "x": -8.9, "y": 1.6, "seen": "typical"}, {"kind": "drain", "x": -4.3, "y": -2.6, "seen": "typical"},
+ {"kind": "stain", "x": -8.6, "y": 2.3, "w": 2.0, "d": 1.4, "dark": -45, "seen": "slightly darker cloud along the outer edge"},
+ {"kind": "patch", "x": -3.72, "y": 2.2, "w": 0.8, "d": 10.0, "mat": "roof_tpo", "tint": 105, "seen": "brighter strip of sheet about 0.9 m wide along the tiles, 2024 and 2025"},
+ {"kind": "vent_pipe", "x": -7.3, "y": 6.1, "seen": "typical"},
+
+ {"kind": "condenser", "x": 4.45, "y": 20.0, "w": 1.35, "d": 1.15, "h": 0.75, "fans": [1, 1], "seen": "pale spot in the dark well; tops 0.7 m over its floor"},
+ {"kind": "mushroom", "x": 11.5, "y": 13.4, "w": 0.45, "h": 0.42, "curb": 0.16, "mat": "paint_white", "seen": "small white vent in 2005, the same light dot in 2025"},
+
+ {"kind": "drain", "x": 13.6, "y": 5.6, "seen": "typical"}, {"kind": "drain", "x": 22.4, "y": 5.6, "seen": "typical"},
+ {"kind": "drain", "x": 12.4, "y": 8.6, "seen": "dark spots on the lower strip in 2005"}, {"kind": "drain", "x": 21.8, "y": 8.6, "seen": "the same"},
+ {"kind": "vent_pipe", "x": 17.3, "y": 2.6, "seen": "small dark spot in 2005"},
+ {"kind": "stain", "x": 22.6, "y": 5.4, "w": 4.6, "d": 1.9, "dark": -40, "seen": "slightly darker field in the photograph"}
+]}

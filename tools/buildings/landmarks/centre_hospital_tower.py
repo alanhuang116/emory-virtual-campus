@@ -3,6 +3,7 @@ middle a glass stair tower; along the street a glass hall 82 m long between two 
 
 Frame: x along the west front to the SOUTH, y east into the building, z height minus 280 m. MEASURED: lidar of 2018 (all roofs and edges), three photographs solved together (euhtower/028, 022, 035;
 poses/hospital-tower.points.json, 1.4 to 1.8 px of 3000) from which every front was straightened, three aerials of 2024 for the east side, whose windows mirror the west front.
+Roofs, low part and back: lidar, aerial of October 2025 (colours, walks, planting), the three aerials of 2024; machines and small things stand in tools/buildings/roofs/hospital-tower.json.
 The skyway over Clifton Road and the glass corridor to the clinic are models of their own (clifton-skyway ends at y .16, clinic-skyway stands in front of x -61.2)."""
 import json, os, sys
 sys.path.insert(0, os.environ.get("EMORY_KIT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -14,10 +15,11 @@ import numpy as np
 from shapely.geometry import LineString
 
 _known = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "materials.json"), encoding="utf8").read()
-MAR, GATE, GRAN, ROOF, SOFF = "marble_panel", "marble_blue", "stone_panel", "roof_membrane", "plaster_ceiling"
+MAR, GATE, GRAN, ROOF, SOFF = "marble_panel", "marble_blue", "stone_panel", "roof_tpo", "plaster_ceiling"      # ROOF: nearly white in the aerials of 2024 and 2025, the brightest roofs of the campus
+SEDUM, SEDUM_TINT, SEDUM_FAR = ("roof_sedum", 200, 205) if '"roof_sedum"' in _known else ("roof_gravel_dark", 40, 60)      # thin planting on the podium, 94 86 54 in the aerial of 2025 (its scale makes dark roofs too dark: nearer to 101 95 65)
 MOS = "marble_mosaic" if '"marble_mosaic"' in _known else "marble_mixed"
 MET, DUSK, DARK, PALE, WHITE = "metal_pewter", "metal_taupe", "metal_panel_dark", "stucco_taupe", "paint_white"
-FRAME, DEEPWALL, SCREEN = "paint_grey", "concrete_formed", "metal_panel_gloss"     # SCREEN: dull glass in dark frames round the plant room
+FRAME, DEEPWALL, SCREEN = "paint_grey", "concrete_formed", "glass_frosted"         # SCREEN: milky glass in dark frames round the plant room, lit from inside at dusk (photograph 035)
 WIN, SKY, DIM, TEAL, PANEL = "glass_blue", "glass_blue", "glass_dark", "glass_petrol" if '"glass_petrol"' in _known else "glass_teal", "panel"
 S0, PITCH, H, DEEP, BOT, TOP = 28.6, 4.572, 3.66, .27, 26.61, 52.53          # slabs: sill of the lowest row, storey, height of an opening, glass behind the marble, underside, top
 YW, YES, YEN = 9.72, 38.90, 38.71                                            # marble faces: west, east front south and north of the stair tower
@@ -60,7 +62,7 @@ def rim(b, path, z0, z1, w=.36, mat=MAR, closed=False, far=True):
     q = np.array(path, float); n = len(q); d = np.diff(np.r_[q, q[:1]] if closed else q, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; e = d if closed else np.r_[d, d[-1:]]; f = np.roll(d, 1, 0) if closed else np.r_[d[:1], d]
     m = np.c_[-(e + f)[:, 1], (e + f)[:, 0]]; i = q + m * (2 * w / (m * m).sum(1))[:, None]
     for k in range(n if closed else n - 1):
-        j = (k + 1) % n; b.quad((*q[k], z1), (*q[j], z1), (*i[j], z1), (*i[k], z1), mat, lod=ALL if far else MID); b.quad((*i[j], z0), (*i[k], z0), (*i[k], z1), (*i[j], z1), mat, lod=MID)
+        j = (k + 1) % n; b.quad((*q[k], z1), (*q[j], z1), (*i[j], z1), (*i[k], z1), mat, lod=ALL if far else MID); b.quad((*i[j], z0), (*i[k], z0), (*i[k], z1), (*i[j], z1), mat, lod=ALL if far and z1 - z0 > 1.2 else MID)
 
 
 # ---------------------------------------------------------------------------------------------- the two marble slabs
@@ -105,7 +107,7 @@ def front(b, p, x0, x1, seq, z1=TOP, first=0, seed=0, edge=()):
             else: face(p, a, c, z, z + H, 0, MET, FINE)
             if s == "P" and c - a > .7: lines(p, [(a + c) / 2], z, z + H); courses(p, a, c, [z + H - .9, z + .7])
         lo, hi = min(a for s, a, c in seq if s in "nwP"), max(c for s, a, c in seq if s in "nwP"); [face(p, lo, hi, u - .03, u + .03, -.004, DUSK, FINE) for u in (z, z + H)]; [face(p, u - .02, u + .02, z, z + H, -.006, DUSK, FINE) for u in edge]
-        under(p, lo, hi, 0, DEEP, z + H, MET, MID1)
+        under(p, lo, hi, 0, DEEP, z + H, MET, MID1); level(p, lo, hi, 0, DEEP, z, MET, COARSE)
     for i, (s, a, c) in enumerate(seq):                                       # further away: the piers in one piece behind the bands
         if s in "nw": continue
         za = Z[first]
@@ -127,7 +129,7 @@ def end(b, p, u0, u1, seed):
         for u in cuts[1:-1]: p.mbar(u, z, u, z + H, .06, .16, DEEP, DUSK)
         for v in (t - .05, t + .05): p.mbar(u0 + .05, z + v, u1, z + v, .065, .05, DEEP, MET)
         for v in rail: p.mbar(u0 + DEEP, v, u1, v, .05, .18, DEEP, DUSK)
-        face(p, u0 + .05, u1, z + t - .085, z + t + .085, .05, MET, MID1); under(p, u0, u1, 0, DEEP, z + H, DUSK, MID); level(p, u0, u1, 0, DEEP, z, DUSK, FINE); [face(p, u0, u1, u - .03, u + .03, -.004, DUSK, FINE) for u in (z, z + H)]
+        face(p, u0 + .05, u1, z + t - .085, z + t + .085, .05, MET, MID1); under(p, u0, u1, 0, DEEP, z + H, DUSK, MID); level(p, u0, u1, 0, DEEP, z, DUSK); [face(p, u0, u1, u - .03, u + .03, -.004, DUSK, FINE) for u in (z, z + H)]
 
 
 def corner(b, p, a, c, seed):
@@ -138,7 +140,7 @@ def corner(b, p, a, c, seed):
         with p.at(room=seed + 13 * k, use="bedroom", floor=z - .3) as q: q.panes([x0, x1], [z, *rail, z + t, z + H], DEEP, WIN, under=False); face(q, x0, x1, z, z + H, DEEP, WIN, COARSE)
         for v in (t - .05, t + .05): p.mbar(lo + (.05 if s < 0 else 0), z + v, hi - (.05 if s > 0 else 0), z + v, .065, .05, DEEP, MET)
         for v in rail: p.mbar(x0, v, x1, v, .05, .18, DEEP, DUSK)
-        face(p, lo, hi, z + t - .085, z + t + .085, .05, MET, MID1); under(p, lo, hi, 0, DEEP, z + H, DUSK, MID); level(p, lo, hi, 0, DEEP, z, DUSK, FINE); [face(p, lo, hi, u - .03, u + .03, -.004, DUSK, FINE) for u in (z, z + H)]
+        face(p, lo, hi, z + t - .085, z + t + .085, .05, MET, MID1); under(p, lo, hi, 0, DEEP, z + H, DUSK, MID); level(p, lo, hi, 0, DEEP, z, DUSK); [face(p, lo, hi, u - .03, u + .03, -.004, DUSK, FINE) for u in (z, z + H)]
     side(p, a, 0, DEEP, S0, S0 + 4 * PITCH + H, MET, s > 0, MID)
 
 
@@ -151,12 +153,16 @@ def marble(b):
     with east(b, YEN) as p: front(b, p, -56.7, -21.9, EN, seed=60)
     for x0, x1, ye in ((-10.2, 60.51, 17.3), (-61.84, -22.2, 17.1)):
         level(b, x0, x1, YW, 18.42, 51.4, ROOF, MID); level(b, x0, x1, YW, 18.42, TOP - .02, ROOF, FAR); b.poly([(x, y, BOT) for x, y in ([(x0, YW), (x0, 18.42), (58.9, 18.42), (58.9, ye), (x1, ye), (x1, YW)] if x0 > -20 else [(x0, YW), (x0, ye), (-61.0, ye), (-61.0, 18.42), (x1, 18.42), (x1, YW)])], SOFF, tint=84)
-    rim(b, [(-10.2, 18.42), (-10.2, YW), (60.51, YW), (60.51, 17.3), (58.9, 17.3)], 51.4, TOP, far=False); rim(b, [(-61.0, 17.1), (-61.84, 17.1), (-61.84, YW), (-22.2, YW), (-22.2, 18.42)], 51.4, TOP, far=False)
-    for x, y0, y1, r in ((-10.2, YW, 18.42, False), (-22.2, YW, 18.42, True)): side(b, x, y0, y1, BOT, TOP, MAR, r)                    # the slabs end beside the stair tower in plain marble
+    rim(b, [(-10.2, 18.42), (-10.2, YW), (60.51, YW), (60.51, 17.3), (58.9, 17.3), (58.9, 18.42)], 51.4, TOP, far=False); rim(b, [(-61.0, 18.42), (-61.0, 17.1), (-61.84, 17.1), (-61.84, YW), (-22.2, YW), (-22.2, 11.0), (-20.0, 11.0)], 51.4, TOP, far=False)
+    level(b, -22.2, -20.0, 11.0, 18.42, 51.4, ROOF, MID); level(b, -22.2, -20.0, 11.0, 18.42, TOP - .02, ROOF, FAR)          # the roof goes on without a step over the dark glass between slab and stair tower (lidar)
+    for x, y0, y1, r in ((-10.2, YW, 10.1, False), (-22.2, YW, 11.0, True)): side(b, x, y0, y1, BOT, TOP, MAR, r)                    # the slabs end beside the stair tower in plain marble
     for x0, x1, y in ((-10.6, 56.0, YES), (-56.7, -21.9, YEN)):
         level(b, x0, x1, 32.7, y, 51.4, ROOF, MID, tint=70); level(b, x0, x1, 32.7, y, TOP - .02, ROOF, FAR, tint=70); under(b, x0, x1, 37.4, y, BOT, SOFF, tint=84)
         for x, r in ((x0, False), (x1, True)): side(b, x, 32.7, y, BOT, TOP, MAR, r)
         rim(b, [(x1, 32.7), (x1, y), (x0, y), (x0, 32.7)], 51.4, TOP, far=False)
+    for y, x0, x1 in ((17.3, 58.9, 60.51), (17.1, -61.84, -61.0)):
+        with east(b, y) as p: slabs(p, x0, x1, BOT, TOP)
+        with west(b, y) as p: face(p, *((x1 - DEEP, x1) if x0 > 0 else (x0, x0 + DEEP)), S0, S0 + 4 * PITCH + H, 0, DUSK)
     for (y0, y1), x, r in (((17.3, 18.42), 58.9, True), ((17.1, 18.42), -61.0, False)): side(b, x, y0, y1, 22.6, TOP, DUSK, r); level(b, *sorted((x, 60.51 if r else -61.84)), y0, 18.42, TOP - .02, DUSK, MID)
 
 
@@ -215,36 +221,52 @@ def boxes(b):
         X = sorted((x0, *xs, x1)); edge = dict(use="office", floors=[zb, *bands], bands=bands, glass=SKY, dull=PANEL, dim=lambda u, z: not any(.72 < z - v < 2.75 for v in (zb - .5, *bands)), bays=4, bar=(.05, .035), rail=(.05, .03), band=(.22, .08))
         with west(b, 18.9) as p: glazing(p, X, Z, 0, seed=seed + 50, far=MID1, sights=[(X[0], X[-1], *r) for r in rows], **edge); p.box(x0 - .1, x1 + .1, -.05, .1, 56.42, 56.65, DUSK, skip="DB", lod=MID)
         with east(b, 31.75) as p: glazing(p, X, Z, 0, seed=seed + 80, far=MID1, sights=[(X[0], X[-1], *r) for r in rows], **edge); p.box(x0 - .1, x1 + .1, -.30, .1, 56.42, 56.65, DUSK, skip="DB", lod=MID)
-        level(b, x0 - .1, x1 + .1, 18.8, 32.05, 56.6, ROOF)
+        level(b, x0 - .1, x1 + .1, 18.8, 32.05, 56.6, ROOF, FAR); a, c = (61.0, x1 - .1) if x0 > 0 else (x0 + .1, -61.25); level(b, a, c, 19.0, 31.65, 56.24, ROOF, MID); side(b, c if x0 > 0 else a, 19.0, 31.65, 56.24, 56.65, DUSK, x0 < 0, MID)
+        for fr in (east(b, 19.0), west(b, 31.65)):
+            with fr as p: face(p, a, c, 56.24, 56.65, 0, DUSK, MID)
         if zb > 15: under(b, x0 - .1, x1, 18.8, 31.85, zb, "stucco_cream"); [b.box(*q, zb + .004, zb + .16, DUSK, skip="D", lod=FINE) for q in ((x0 - .12, x1, 18.76, 18.9), (x0 - .12, x0, 18.9, 31.85), (x0 - .12, x1, 31.75, 31.87))]
 
 
 def core(b):
     """What rises between and behind the slabs, all in painted metal: core, stair and lift towers, blank wall in the east, plant room on top."""
-    def tower(x0, x1, y0, y1, z0, z1, mat, name, hide="", roof=None, wv=1.22, hv=4.57, tint=None, foot=None):
+    def tower(x0, x1, y0, y1, z0, z1, mat, name, hide="", roof=None, wv=1.22, hv=4.57, tint=None, foot=None, ring=None):
         for s, fr, (u0, u1) in (("W", west(b, y0, tint=tint), (x0, x1)), ("E", east(b, y1, tint=tint), (x0, x1)), ("S", south(b, x1, tint=tint), (y0, y1)), ("N", north(b, x0, tint=tint), (y0, y1))):
             if s in hide: continue
             with fr as p:
                 a = foot.get(s, z0) if foot else z0; face(p, u0, u1, a, z1, 0, mat); n = max(1, int(round((u1 - u0) / wv))); X = np.linspace(u0, u1, n + 1); lines(p, X[1:-1], a, z1)
                 for k in range(n): courses(p, X[k], X[k + 1], np.arange(a + (.9 if k % 3 == 0 else 2.4 if k % 3 == 1 else 3.6), z1 - .3, hv))
                 face(p, u0 - .02, u1 + .02, z1 - .16, z1, -.02, mat, FINE)
-        if roof: level(b, x0, x1, y0, y1, roof, ROOF, MID); level(b, x0, x1, y0, y1, z1 - .02, ROOF, FAR); rim(b, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], roof, z1, .25, mat, closed=True, far=False)
+        q = ring or [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        if roof: b.poly([(x, y, roof) for x, y in q], ROOF, lod=MID); b.poly([(x, y, z1 - .02) for x, y in q], ROOF, lod=FAR); rim(b, q, roof, z1, .25, mat, closed=True, far=False)
     tower(-61.25, 61.0, 18.42, 32.7, 22.6, 57.58, MET, "core", roof=57.18, foot=dict(W=51.4, E=51.4))
-    tower(49.5, 63.95, 32.7, 38.05, 17.5, 55.2, MET, "south slab", hide="", roof=54.65, foot=dict(N=51.4)); under(b, 49.5, 63.95, 32.7, 38.05, 17.5, DUSK)
-    tower(-64.0, -51.2, 34.0, 37.75, 20.2, 55.2, MET, "north lift tower", roof=54.67, tint=84); tower(-20.2, -11.0, 32.7, 38.3, 12.5, 57.6, "metal_panel_light", "east wall", hide="W", roof=57.2)
-    x0, x1, y0, y1, z0, z1 = -19.6, -8.35, 10.09, 38.2, 57.2, 62.28                # plant room: translucent panels in frames
-    for fr, u0, u1, a in ((west(b, y0), x0, x1, 51.4), (east(b, y1), x0, x1, 57.2), (south(b, x1), y0, y1, 51.4), (north(b, x0), y0, y1, 51.4)):
+    # the two narrow towers behind the core touch it, only their outer ends begin 1.3 m further back (lidar)
+    n0, n1 = [(49.5, 32.7), (61.2, 32.7), (61.2, 34.1), (63.95, 34.1), (63.95, 38.05), (49.5, 38.05)], [(-64.0, 34.0), (-62.0, 34.0), (-62.0, 32.7), (-51.2, 32.7), (-51.2, 37.75), (-64.0, 37.75)]
+    tower(49.5, 63.95, 34.1, 38.05, 17.5, 55.2, MET, "south slab", roof=54.65, foot=dict(N=51.4), ring=n0, hide="W"); b.poly([(x, y, 17.5) for x, y in n0[::-1]], DUSK); tower(-64.0, -51.2, 34.0, 37.75, 20.2, 55.2, MET, "north lift tower", roof=54.67, tint=84, ring=n1, hide="W"); b.poly([(x, y, 20.2) for x, y in n1[::-1]], DUSK, lod=MID)
+    for x, y, t, z0, r, (u0, u1) in ((61.2, 34.1, None, 17.5, True, (61.2, 63.95)), (-62.0, 34.0, 84, 20.2, False, (-64.0, -62.0))):
+        side(b, x, 32.7, y, z0, 55.2, MET, r, tint=t)
+        with west(b, y, tint=t) as p: face(p, u0, u1, z0, 55.2, 0, MET); lines(p, [(u0 + u1) / 2], z0, 55.2)
+    with north(b, 49.5) as p: face(p, 32.7, 34.1, 51.4, 55.2, 0, MET)
+    side(b, -51.2, 32.7, 34.0, 51.4, 55.2, MET, tint=84)
+    tower(-20.45, -10.9, 32.7, 39.2, 12.5, 58.44, "metal_panel_light", "east wall", roof=58.1, foot=dict(W=57.1))
+    x0, x1, y0, y1, z1, rows = -19.6, -8.35, 10.09, 38.2, 62.28, (55.65, 58.6, 61.5)       # plant room: milky glass, panes 1.355 by 2.95 m in thin dark frames, a low row on top (photographs 028 and 035, straightened)
+    for k, (fr, parts) in enumerate(((west(b, y0), ((x0, x1, 51.4),)), (east(b, y1), ((x0, -11.0, 57.2), (-11.0, x1, 51.4))), (south(b, x1), ((y0, y1, 51.4),)), (north(b, x0), ((y0, y1, 51.4),)))):        # east: beside the blank wall it stands on the roof of the slab
         with fr as p:
-            n = int(round((u1 - u0) / 1.5)); X = np.linspace(u0, u1, n + 1); face(p, u0, u1, a, z1, 0, SCREEN); [p.mbar(x, 51.4 if a > 57 and x > -11 else a, x, z1, .06, -.05, 0, DUSK) for x in X]
-            if a > 57: face(p, -11.0, u1, 51.4, a, 0, SCREEN)                  # south of the blank wall it stands on the roof of the slab
-            for z in (57.5, 61.4): p.mbar(u0, z, u1, z, .06, -.04, 0, DUSK)
-            p.box(u0, u1, -.06, 0, z1 - .14, z1, DUSK, skip="B", lod=FINE)
-    level(b, x0, x1, y0, y1, 61.7, ROOF, MID); level(b, x0, x1, y0, y1, z1 - .02, ROOF, FAR); rim(b, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 61.7, z1, .2, SCREEN, closed=True, far=False)
-    with east(b, 32.7) as p: [face(p, a, c, 22.6, 51.5, 0, MET) for a, c in ((-22.2, -20.0), (-11.2, -10.4))]          # slits beside the blank wall
-    with west(b, 18.42) as p: face(p, 58.9, 61.0, 22.6, 51.4, 0, MET); face(p, -61.25, -61.0, 22.6, 51.4, 0, MET); face(p, -61.0, 58.9, 22.6, BOT + .05, 0, DUSK, MID)
+            for u0, u1, a in parts:
+                X = np.linspace(u0, u1, max(2, int(round((u1 - u0) / 1.355))) + 1); Z = [a, *[z for z in rows if z > a + .5], z1]
+                for i in range(0, len(X) - 1, 7):                                  # seven panes share a lamp
+                    with p.at(room=(33 + 61 * k + 17 * i) % 251, use="stair", floor=57.2) as q: q.panes(X[i:i + 8], Z, 0, SCREEN, under=False)
+                with p.at(room=33 + 61 * k, use="stair", floor=57.2) as q: face(q, u0, u1, a, z1, 0, SCREEN, COARSE)
+                for x in X: p.mbar(x, a, x, z1, .06, -.05, 0, DUSK)
+                for z in Z[1:-1]: p.mbar(u0, z, u1, z, .06, -.04, 0, DUSK); face(p, u0, u1, z - .07, z + .07, -.03, DUSK, MID1)
+                p.box(u0, u1, -.06, 0, z1 - .14, z1, DUSK, skip="B", lod=FINE); face(p, u0, u1, z1 - .14, z1, -.03, DUSK, MID1)
+    level(b, x0, x1, y0, y1, 61.7, ROOF, MID); level(b, x0, x1, y0, y1, z1 - .02, ROOF, FAR); rim(b, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 61.7, z1, .2, "metal_panel_gloss", closed=True, far=False)
+    with east(b, 32.7) as p: face(p, -11.2, -10.4, 22.6, 51.5, 0, MET)                                    # slits beside the blank wall; the northern one, 1.4 m wide, has a roof over its back (lidar)
+    with east(b, 34.6) as p: face(p, -21.95, -20.4, 22.6, 52.3, 0, MET)
+    level(b, -21.95, -20.4, 32.7, 34.4, 51.4, ROOF, MID); level(b, -21.95, -20.4, 34.4, 34.6, 52.3, MET, MID); level(b, -21.95, -20.4, 32.7, 34.6, 52.2, ROOF, FAR)
+    with west(b, 18.42) as p: face(p, 58.9, 61.0, 22.6, 51.4, 0, MET); face(p, -61.25, -61.0, 22.6, 51.4, 0, MET); face(p, -61.0, 58.9, 22.6, BOT + .05, 0, DUSK)
     # gaps beside the stair tower
-    with west(b, 11.0) as p: face(p, -22.2, -20.0, 22.63, TOP, 0, DIM, lod=MID)
-    with west(b, 10.0) as p: face(p, -11.15, -10.2, 22.63, TOP, 0, DUSK, lod=MID); p.box(-10.75, -10.6, -.18, -.03, 24.2, TOP - .4, PALE, skip="BTD", lod=MID)
+    with west(b, 11.0) as p: face(p, -22.2, -20.0, 22.63, TOP, 0, DIM)
+    with west(b, 10.0) as p: face(p, -11.36, -10.2, 22.63, TOP, 0, DUSK); p.box(-10.75, -10.6, -.18, -.03, 24.2, TOP - .4, PALE, skip="BTD", lod=MID)
 
 
 STZ = [55.2, 52.5, 49.45, 47.55, 45.0, 43.0, 40.35, 38.35, 35.8, 33.85, 30.95, 28.6]; STB = [27.7, 32.9, 37.5, 42.1, 46.7, 51.7]
@@ -256,24 +278,34 @@ def stairs(b):
     with south(b, -11.35) as p: glazing(p, [8.57, 9.35, 10.1], Z, 0, seed=101, far=MID1, **k)
     with west(b, 8.57) as p:                                                  # white wall between the posts, seen through the glass (photograph 028)
         for z, h in zip(STB[:-1], (3.1, 2.5, 2.45, 2.45, 2.5)): [panel(p, [x0, x1], [z + .19, z + h], -.021, MID, BACKED, seed=140) for x0, x1 in ((-18.9, -18.2), (-16.6, -16.1), (-15.5, -14.95), (-14.4, -13.85), (-13.25, -12.75))]
-    b.box(-20.25, -11.1, 8.32, 10.09, 58.1, 58.45, MET, skip="B", lod=MID); b.box(-20.25, -19.6, 10.09, 18.42, 58.1, 58.45, MET, skip="BF", lod=MID); level(b, -20.25, -11.1, 8.32, 10.09, 58.4, ROOF, FAR); level(b, -20.0, -11.0, 10.09, 38.3, 57.6, ROOF, FAR)
+    b.box(-20.25, -11.1, 8.32, 10.09, 58.1, 58.45, MET, skip="B", lod=MID); b.box(-20.25, -19.6, 10.09, 18.42, 58.1, 58.45, MET, skip="BF", lod=MID); level(b, -20.25, -11.1, 8.32, 10.09, 58.4, ROOF, FAR); level(b, -20.0, -11.0, 10.09, 32.7, 57.6, ROOF, FAR)
 
 
 # ---------------------------------------------------------------------------------------------- podium
+def planting(b):
+    """Roof of the podium: dark olive fields, as thin planting looks in October, in a grid of grey walks; a paved place in front of the stair tower. Aerial of 2025, where only the south end lies in the sun."""
+    z = 22.63; F = [(x0, x1, y0, y1) for X, Y in ((((-60.7, -56.65), (-55.75, -44.85), (-43.95, -32.85), (-31.95, -21.5)), ((1.2, 5.15), (6.05, 11.6))), (((.8, 11.15), (12.05, 23.15), (24.05, 35.15), (36.05, 47.15), (48.05, 57.8)), ((1.2, 4.75), (5.65, 8.5)))) for x0, x1 in X for y0, y1 in Y]
+    b.poly([(x, y, z) for x, y in ((-61.7, .5), (59.1, .5), (59.1, 18.42), (-61.7, 18.42))], "roof_walkpad", holes=[[(x0, y0, z), (x0, y1, z), (x1, y1, z), (x1, y0, z)] for x0, x1, y0, y1 in F], tint=170, lod=MID); [level(b, x0, x1, .5, 18.42, z, m, FAR, tint=t) for x0, x1, m, t in ((-61.7, -21.5, SEDUM, SEDUM_FAR), (-21.5, .8, "roof_walkpad", 170), (.8, 59.1, SEDUM, SEDUM_FAR))]
+    for q in F: level(b, *q, z, SEDUM, MID, tint=SEDUM_TINT)
+
+
 HX0, HX1, FLOOR, KERB = -25.3, 57.3, 7.72, 7.84
 def podium(b):
     """Band of marble over the glass hall, roof terrace, and the storey of glass below the slabs."""
     with west(b, .10) as p: slabs(p, -61.7, 59.1, 21.0, 24.13, 0, mat=GATE, ku=1, kv=1, v0=21.0 - .17); face(p, -61.7, 59.1, 23.99, 24.0, -.004, DUSK, FINE)
     with south(b, 59.1) as p: slabs(p, .10, 17.6, 23.2, 24.13, 0, mat=GATE, ku=1, kv=1, v0=20.83)
     with north(b, -61.7) as p: slabs(p, .10, 17.4, 21.0, 24.13, 0, mat=GATE, ku=1, kv=1, v0=20.83)
-    rim(b, [(-61.0, 17.4), (-61.7, 17.4), (-61.7, .10), (59.1, .10), (59.1, 17.6), (58.3, 17.6)], 22.63, 24.13, .8, GATE); level(b, -61.7, 59.1, .5, 18.42, 22.63, ROOF, MID, tint=100); level(b, -61.7, 59.1, .5, 18.42, 22.63, ROOF, FAR, tint=60)
-    b.box(-11.15, 58.25, 8.4, 18.42, 25.72, 26.2, MET, skip="BLD", lod=MID); under(b, -11.15, 58.25, 8.4, 18.42, 25.72, PALE, MID)
+    for y, x0, x1 in ((17.4, -61.7, -61.0), (17.6, 58.3, 59.1)):
+        with east(b, y) as p: slabs(p, x0, x1, 21.0, 24.13, mat=GATE, ku=1, kv=1, v0=20.83)
+    rim(b, [(-61.0, 17.4), (-61.7, 17.4), (-61.7, .10), (59.1, .10), (59.1, 17.6), (58.3, 17.6)], 22.63, 24.13, .8, GATE); planting(b)
+    b.box(-11.15, 58.25, 8.4, 18.42, 25.72, 26.2, MET, skip="BD", lod=MID); under(b, -11.15, 58.25, 8.4, 18.42, 25.72, PALE, MID)
     with west(b, 8.72) as p: glazing(p, np.linspace(-11.15, 57.9, 47), [22.63, 25.72], 0, "office", [22.63], seed=31, glass=SKY, mat=MET); face(p, -11.15, 57.9, 25.72, BOT + .02, 0, MET, FAR)
     with south(b, 57.9) as p: glazing(p, np.linspace(8.72, 18.42, 9), [22.63, 25.72], 0, "office", [22.63], seed=33, glass=SKY, mat=MET)
     with west(b, 12.4) as p: glazing(p, np.linspace(-59.6, -20.2, 18), [22.63, BOT], 0, "office", [22.63], seed=35, glass=SKY)
     with north(b, -59.6) as p: glazing(p, [12.4, 14.4, 16.4, 18.42], [22.63, BOT], 0, "office", [22.63], seed=36, glass=SKY)
     b.box(-61.2, -60.2, 9.9, 10.9, 22.63, BOT, MAR, skip="TD", lod=MID)
     with east(b, 37.6) as p: face(p, -64.0, 49.5, 12.5, BOT, 0, DUSK); face(p, -51, 49.5, 22.9, 26.2, -.03, DIM, MID)
+    side(b, 56.0, 37.6, YES, 12.5, BOT, DUSK, True); side(b, 17.0, 37.6, YES, FOOT, BOT, DUSK, False)          # the crack under the slab, between podium and low part
 
 
 LOW, HIGH = dict(dark=.35, seed=140), dict(dark=.75, seed=140)                 # brightness of the edges of the two floors behind the glass
@@ -375,6 +407,7 @@ def gates(b):
             hi = 21.0 if inner else z1; slabs(p, y0, y1, 20.08, hi, mat=GATE, ku=1, kv=1, v0=20.08) if hi > 20.1 else None; slabs(p, 13.17, y1, 7.92, 20.08, mat=GATE, ku=1, kv=1, v0=20.08); (slabs(p, y0, 7.65, 7.92, 20.08, mat=GATE, ku=1, kv=1, v0=20.08) if inner else mosaic(p, y0, 7.65, 7.92, 20.08, u=7.65 - y0, v=VN, sign=-1))
             courses(p, y0, 13.17, (20.08,), w=.09, y=-.012); p.frame(7.65, 13.17, 7.92, 20.08, (.10, .10, 0, .10), -.03, .02, DUSK, lod=FINE)
     with north(b, x0) as p: side(p, 7.65, 0, x1 - x0, 7.92, 20.0, DUSK, True); side(p, 13.17, 0, x1 - x0, 7.92, 20.0, DUSK, False); under(p, 7.65, 13.17, 0, x1 - x0, 20.0, DUSK); level(p, 7.65, 13.17, 0, x1 - x0, 7.92, DUSK)
+    with south(b, x1) as p: slabs(p, y0, .10, 21.0, z1, mat=GATE, ku=1, kv=1, v0=20.08)          # the metre that stands out in front of the band
     with east(b, y1) as p: slabs(p, x0, x1, 7.92, z1, mat=GATE, ku=1, kv=1, v0=20.08)
     level(b, x0, x1, y0, y1, z1, MAR)
     with b.at(x0, 0, 0, rot=-90) as p: name(p, ((-7.3, -1.7, 15.4, 1.2, "EMORY"), (-7.25, .2, 14.1, .95, "UNIVERSITY"), (-7.25, -1.1, 12.85, .9, "HOSPITAL")))
@@ -421,13 +454,14 @@ def loggia(b):
     for z in (12.7, 16.6): [b.quad((*(on(a) + (0, -.03)), z - .03), (*(on(c) + (0, -.03)), z - .03), (*(on(c) + (0, -.03)), z + .03), (*(on(a) + (0, -.03)), z + .03), DUSK, lod=FINE) for a, c in zip(X[:-1], X[1:])]
     with west(b, .16) as p: face(p, -61.7, -52.8, CEIL, 21.0, 0, "metal_panel_light", tint=150); face(p, -61.7, -58.75, 11.5, 20.8, -.02, DIM, MID); [p.box(x - .04, x + .04, -.2, 0, 11.5, 20.8, WHITE, skip="BTD", lod=FINE) for x in (-61.0, -59.9, -58.8)]
     with north(b, -60.9) as p: glazing(p, [.16, 2.2, 4.25, 6.3, 8.35, 10.4, 12.45, 14.5, 17.4], [11.45, 12.7, 16.6, 17.6, 21.0], 0, "lobby", [12.6, 17.35], glass=SKY, seed=9, mat=PALE, bar=(.08, .16), rail=(.06, .10), bays=4); face(p, .16, 17.4, CEIL, 11.45, -.18, WHITE, MID); under(p, .16, 17.4, -.18, .3, CEIL, SOFF, MID)
-    with north(b, -61.2) as p: face(p, 17.4, 42.1, CEIL, 22.6, 0, "metal_panel_light", tint=150)
+    with north(b, -61.2) as p: face(p, 17.4, 37.7, CEIL, 22.6, 0, "metal_panel_light", tint=150); face(p, 37.7, 42.1, CEIL, 20.5, 0, "metal_panel_light", tint=150)
+    level(b, -61.7, -60.9, .16, 40.4, CEIL + .004, "metal_panel_light", tint=150)                      # upper side of the edge of the ceiling
 
 
 def arrival(b):
     """Covered drop-off: ceiling with lamps, the lobby's glass on two sides, entrance of the garage below, pale walls at the back."""
     x0, x1, y1 = -61.6, HX0, 47.4; W1 = -41.9
-    ring = [(-61.7, .16), *[(float(-49.0 - 3.8 * np.cos(a)), float(.16 + 4.84 * np.sin(a))) for a in np.linspace(0, np.pi / 2, 7)], (x1, 5.0), (x1, 19.9), (W1, 19.9), (W1, y1), (-61.7, y1)]
+    ring = [(-61.7, .16), *[(float(-49.0 - 3.8 * np.cos(a)), float(.16 + 4.84 * np.sin(a))) for a in np.linspace(0, np.pi / 2, 7)], (x1, 5.0), (x1, 19.9), (W1, 19.9), (W1, y1), (-56.55, y1), (-61.4, 42.0), (-61.7, 40.4)]          # the ceiling ends with the cut corner of the floors above it: beside it the ground lies under the open sky (lidar)
     b.poly([(x, y, CEIL) for x, y in ring[::-1]], SOFF, tint=215, lod=MID); b.poly([(x, y, CEIL) for x, y in (ring[:2] + ring[4:5] + ring[7:])[::-1]], SOFF, tint=215, lod=FAR)
     with east(b, .21) as p: face(p, -58.6, -52.5, 11.07, CEIL + .01, 0, SOFF, MID, tint=150)             # joint with the lower underside of the skyway: sky was seen through it
     glass = dict(cap=(.07, .10), hcap=(.08, .10), mat=DUSK, glass=SKY, depth=.10); leaf = lambda h: Leaf("g", (), stile=.07, kick=.14, handle="long", hand=h)
@@ -441,6 +475,7 @@ def arrival(b):
     with g.on(u(25.15), 0) as p: p.box(-3.6, 3.6, -.14, 0, 10.32, 10.95, "sign_dark", skip="B", lod=MID); p.letters("LOWERGATE", .20, WHITE, x=.35, z=10.62, y=-.15); p.letters("Patient & Visitor Parking", .15, WHITE, x=.35, z=10.40, y=-.15); p.disc(-2.55, -.14, 10.63, .20, .012, "paint_hospital"); p.letters("P", .24, WHITE, x=-2.55, z=10.51, y=-.156)
     w = b.walls([(-61.7, y1), (W1, y1)], CEIL, None, "stucco_white", closed=False, name="back wall", shadow=False)[0]
     with w.on(0, 0) as p: lines(p, np.arange(2.4, w.L, 2.4), 7.5, CEIL, w=.02); courses(p, 0, w.L, (9.9,), w=.02)
+    b.box(-61.7, -56.1, y1, y1 + .2, 7.8, CEIL, "stucco_white", skip="DFR")                                # its other side, where it stands free
     lamps = [(x, y) for x in (-56, -47, -38, -30) for y in (8.5, 14.5) if y < 19] + [(x, y) for x in (-56, -47) for y in (22.5, 28.5, 34.5, 41.5)]
     for i, (x, y) in enumerate(lamps):
         with b.at(x, y, CEIL - .006, tilt=(180, 0)) as p: p.revolve(Profile(.11, 0).to(0, .004), "lamp_glow", n=(10, 0, 0), caps=False)
@@ -449,40 +484,79 @@ def arrival(b):
 
 
 # ---------------------------------------------------------------------------------------------- south side and back
+CORN, HEAD, FOOT, SILL, BLIND = 33.82, 32.4, 21.55, 22.5, dict(mat="metal_pewter", tint=250)          # low part: top of its parapet (lidar), underside of the upper white band, lower band; its blind walls
+POSTS = [round(45.65 + 4.54 * k + d, 2) for k in range(-1, 9) for d in (0, 1.95)]; THIN = [round(45.65 + 4.54 * k + d, 2) for k in range(-1, 9) for d in (.96, 2.92)]
+def louvres(p, x0, x1, z0, z1, y=0., step=2.9):
+    """Dark bronze louvres between slim posts (photograph 028)."""
+    face(p, x0, x1, z0, z1, y, "bronze_dark", tint=140); [face(p, x0, x1, z, z + .035, y - .006, DUSK, FINE) for z in np.arange(z0 + .1, z1 - .05, .16)]; [face(p, x - .03, x + .03, z0, z1, y - .012, DUSK, MID) for x in np.arange(x0 + step, x1 - .5, step)]
+
+
 def low_part(b):
-    """Lower building on Lowergate Drive: white bands and white blades in front of blue glass, below them a strip window, louvres and the entrance of the garage in a granite wall."""
-    x0, x1, y0, y1 = 17.0, 60.95, 38.9, 89.95; pairs_ = [49.1, 51.1, 53.7, 55.55, 58.2, 60.05, 62.65, 64.5, 67.1, 69.0, 71.6, 73.4, 76.1, 77.9, 80.6, 82.4, 85.1, 86.9]
-    def side_(p, u0, u1, blades, seed, far=False, c0=0, c1=.45):
-        face(p, u0, u1, 32.1, 33.55, 0, WHITE); face(p, u0, u1, 21.45, 22.4, 0, WHITE); under(p, u0, u1, 0, .5, 32.1, WHITE, MID); glazing(p, np.linspace(u0 + c0, u1 - c1, max(2, int((u1 - u0) / 1.52)) + 1), [22.4, 22.95, 28.0, 32.1], .45, "office", [22.4], seed=seed, glass=SKY, mat=WHITE, bays=3)
-        for u in blades: p.box(u - .16, u + .16, 0, .45, 22.4, 32.1, WHITE, skip="BTD", lod=MID); face(p, u - .2, u + .2, 22.4, 32.1, .05, WHITE, FAR) if far else None
-        for z in (22.95, 28.0): face(p, u0, u1, z - .05, z + .05, .36, WHITE, MID1)
-    with south(b, x1) as p: side_(p, y0, y1, pairs_, 11, True)
-    with east(b, y1) as p: side_(p, x0, x1, [x0 + 2.0 + 4.55 * k + d for k in range(10) for d in (0, 1.9) if x0 + 2 + 4.55 * k + d < x1 - .3], 21, True, c0=.45)
-    with north(b, x0) as p: side_(p, 47.0, y1, [47 + 2.0 + 4.55 * k + d for k in range(10) for d in (0, 1.9) if 49 + 4.55 * k + d < y1 - .3], 31)
-    pit = [(19.0, 76.2), (59.7, 76.2), (59.7, 88.1), (19.0, 88.1)]; b.poly([(x, y, 33.19) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], ROOF, holes=[[(x, y, 33.19) for x, y in pit[::-1]]], lod=MID); level(b, x0, x1, y0, y1, 33.5, ROOF, FAR)
-    level(b, 19.0, 36.0, 76.2, 88.1, 30.55, "roof_gravel", MID); level(b, 36.0, 59.7, 76.2, 88.1, 28.0, "roof_gravel", MID); side(b, 36.0, 76.2, 88.1, 28.0, 30.55, "concrete_smooth", True, MID)          # sunken court of the plant
-    for (a, c), (e, f) in zip(pit, pit[1:] + pit[:1]): b.quad((e, f, 28.0), (a, c, 28.0), (a, c, 33.19), (e, f, 33.19), "metal_panel_light", lod=MID)
-    rim(b, [(x1, y0), (x1, y1), (x0, y1), (x0, y0)], 33.19, 33.55, .3, WHITE, far=False); under(b, x0, x1, y0, y1, 21.45, PALE)
+    """Lower building on Lowergate Drive: white bands and, on the blue glass that lies .45 m behind them, shallow white posts in pairs with thin bars between them in the south (photograph 028, straightened) and round the south-east corner, blind walls of pale metal in the east and north (aerials of 2024); below them a strip window, louvres and the
+    entrance of the garage in a granite wall. A corner of its roof is an open court for the plant."""
+    x0, x1, y0, y1 = 17.0, 60.95, 38.9, 89.95
+    def side_(p, u0, u1, posts, thin, seed, c0=0, c1=.45):
+        face(p, u0, u1, HEAD, CORN, 0, WHITE); face(p, u0, u1, FOOT, SILL, 0, WHITE); under(p, u0, u1, 0, .5, HEAD, WHITE, MID); a, c = u0 + c0, u1 - c1; posts = [u for u in posts if a + .3 < u < c - .3]
+        level(p, u0, u1, 0, .45, SILL, WHITE, MID); glazing(p, sorted([a, *posts, *[u for u in thin if a + .3 < u < c - .3], c]), [SILL, 23.12, 28.33, HEAD], .45, "office", [SILL], seed=seed, glass=SKY, mat=WHITE, bays=4, bar=(.06, .07), rail=(.12, .09))
+        for u in posts: p.box(u - .15, u + .15, .32, .45, SILL, HEAD, WHITE, skip="BTD", lod=FINE); face(p, u - .16, u + .16, SILL, HEAD, .35, WHITE, COARSE)
+        for z in (23.12, 28.33): face(p, u0, c, z - .07, z + .07, .40, WHITE, MID1)
+    def blind(p, u0, u1):
+        face(p, u0, u1, HEAD, CORN, 0, WHITE); under(p, u0, u1, 0, .12, HEAD, WHITE, MID); face(p, u0, u1, 22.9, HEAD, .12, **BLIND); level(p, u0, u1, 0, .12, 22.9, WHITE, MID); face(p, u0, u1, FOOT, 22.9, 0, WHITE)
+        n = max(1, int(round((u1 - u0) / 3.04))); lines(p, np.linspace(u0, u1, n + 1)[1:-1], 22.9, HEAD, y=.12, w=.02); courses(p, u0, u1, (25.97, 29.03), y=.12, w=.02); lines(p, np.linspace(u0, u1, n + 1)[1:-1], HEAD, CORN)
+    with south(b, x1) as p: side_(p, y0, y1, POSTS, THIN, 11)
+    with east(b, y1) as p: side_(p, 51.6, x1, [53.6, 56.05, 58.0], [52.7, 54.55, 57.0, 59.0], 21, c0=.32); blind(p, x0, 51.6); p.box(51.6, 51.94, .06, .5, SILL, HEAD, WHITE, skip="BTD")
+    with north(b, x0) as p: blind(p, y0, y1); louvres(p, 75.6, 89.2, 29.55, 32.2, .1)          # slot through which the cooling towers draw their air
+    level(b, x0, x1, y0, y1, 33.5, ROOF, FAR); rim(b, [(56.2, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], 33.0, CORN, .5, WHITE, far=False); under(b, x0, x1, y0, y1, FOOT, PALE); court(b, x0 + .5, x1 - .5, y0, y1 - .5)
     with south(b, 60.3) as p:                                                 # storey below: strip window, louvres
-        face(p, y0, 63.7, 17.1, 21.45, 0, DUSK); glazing(p, np.linspace(y0 + .3, 63.5, 14), [17.2, 21.2], -.03, "office", [17.1], seed=41, glass=SKY); face(p, 63.7, 85.4, 17.0, 21.45, -.02, "louver", tint=60); lines(p, np.arange(66, 85.4, 2.9), 17.0, 21.45, w=.05, y=-.02)
-    # its back on Lowergate Drive and toward Clinic B: seen in no photograph, guessed after the south side
-    with east(b, 85.4) as p: face(p, x0, 60.3, 17.05, 21.45, 0, DUSK); lines(p, np.arange(x0 + 2.9, 60, 2.9), 17.05, 21.45, w=.05)
-    with north(b, x0) as p: face(p, 37.6, 85.4, 17.05, 21.45, 0, DUSK); lines(p, np.arange(40.5, 85, 2.9), 17.05, 21.45, w=.05)
+        face(p, y0, 63.7, 17.1, FOOT, 0, DUSK); glazing(p, np.linspace(y0 + .3, 63.5, 14), [17.2, 21.2], -.03, "office", [17.1], seed=41, glass=SKY); louvres(p, 63.7, 85.4, 17.0, FOOT, -.02)
+    # its back on Lowergate Drive: a dark recess over granite, a dark field in the north (aerials of 2024); the north side toward Clinic B is guessed after it
+    with east(b, 85.4) as p: face(p, x0, 60.3, 18.4, FOOT, 0, DUSK); face(p, 36.0, 60.3, 17.05, 18.4, 0, GRAN); face(p, x0, 36.0, 17.05, 18.4, 0, DUSK); lines(p, np.arange(x0 + 2.9, 60, 2.9), 18.4, FOOT, w=.05); louvres(p, x0 + .4, 36.0, 13.6, 17.05, -.02)
+    with north(b, x0) as p: face(p, 37.6, 85.4, 17.05, FOOT, 0, DUSK); lines(p, np.arange(40.5, 85, 2.9), 17.05, FOOT, w=.05)
     b.walls([(60.3, 85.4), (x0, 85.4), (x0, 37.6)], 17.05, None, GRAN, closed=False, name="back of the storey below", shadow=False)
-    with west(b, y0) as p: face(p, x0, x1, 17.0, 33.55, 0, DUSK)
-    with east(b, y0) as p: face(p, 60.3, x1, 17.05, 21.45, -.01, DUSK, MID); face(p, 60.4, x1, 22.4, 32.1, -.01, DUSK, MID)          # the blade beside the recess, from the other side
+    with west(b, y0) as p: face(p, x0, 56.0, 17.0, 33.19, 0, DUSK); face(p, 56.0, x1, 17.0, CORN, 0, DUSK)
+    with east(b, y0) as p: face(p, 60.3, x1, 17.05, FOOT, -.01, DUSK, MID); face(p, 60.4, x1, SILL, HEAD, -.01, DUSK, MID)          # the blade beside the recess, from the other side
     w = b.walls([(60.95, 38.2), (60.95, 74.0), (56.0, 74.0)], 17.05, None, GRAN, closed=False, name="granite wall", shadow=False); level(b, 60.3, 60.95, 38.2, 74.0, 17.05, GRAN, MID)
     v = b.walls([(60.3, 74.0), (60.3, 85.4)], 17.0, 10.8, "concrete_smooth", closed=False, name="garage", shadow=False)[0]; v.recess(Void(10.2, 3.45, passage=False, depth=9, reveal="concrete_smooth"), 5.7, 11.55, mat=DEEPWALL, name="garage, back")
     with v.on(0, 0) as p: p.box(.0, 11.4, -.5, 0, 15.5, 17.0, "paint_hospital", skip="B", lod=ALL); p.letters("LOWERGATE WEST", .55, WHITE, x=6.4, z=15.95, y=-.51); p.disc(1.3, -.5, 16.25, .5, .012, WHITE, n=16); p.letters("P", .62, "paint_hospital", x=1.3, z=15.94, y=-.522); p.bar([(1.0, -.6, 13.05), (5.4, -.6, 13.05)], .06, .10, "paint_signal_red", lod=FINE)
-    b.box(20.5, 34.4, 80.0, 86.6, 30.5, 36.1, "metal_panel_light", skip="D", lod=MID)                     # three cooling towers side by side
+
+
+def court(b, x0, x1, y0, y1):
+    """Roof of the low part inside its parapet and the open court of the plant in it: upper floor with the cooling towers, lower floor with the pumps, a steel stair along the wall. Places and heights: lidar; fans and white plates: aerial of 2025."""
+    px0, px1, py0, py1, up, dn, steel = 19.3, 58.7, 76.1, 87.3, 30.55, 28.0, dict(mat="galvanized", tint=120); STEP = 36.6
+    level(b, x0, x1, y0, 75.35, 33.19, ROOF, MID); b.poly([(x, y, 33.0) for x, y in ((x0, 75.35), (x1, 75.35), (x1, y1), (x0, y1))], ROOF, holes=[[(x, y, 33.0) for x, y in ((px0, py0), (px0, py1), (px1, py1), (px1, py0))]], lod=MID)
+    b.box(x0, x1, 75.35, 75.75, 33.0, 33.8, WHITE, skip="DLR", lod=MID)                                          # kerb between roof and court
+    level(b, px0, STEP, py0, py1, up, ROOF, MID, tint=90); level(b, STEP, px1, py0, py1, dn, ROOF, MID, tint=110); side(b, STEP, py0, py1, dn, up, "concrete_smooth", True, MID)
+    for (a, c), (e, f), z in (((px0, py0), (STEP, py0), up), ((STEP, py0), (px1, py0), dn), ((px1, py0), (px1, py1), dn), ((px1, py1), (STEP, py1), dn), ((STEP, py1), (px0, py1), up), ((px0, py1), (px0, py0), up)): b.quad((e, f, z), (a, c, z), (a, c, 33.0), (e, f, 33.0), "metal_panel_light", lod=MID, tint=90)
+    # cooling towers: three cells under one deck, air through louvres in the long sides, low rings round the fans, two white plates beside every fan
+    c0, c1, d0, d1, z = 19.95, 35.25, 78.25, 86.2, 36.1; w = b.walls([(c0, d0), (c1, d0), (c1, d1), (c0, d1)], z, up, "hvac", name="cooling towers", shadow=False, collide=False); level(b, c0, c1, d0, d1, z, "hvac", MID, tint=100); b.box(c0, c1, d0, d1, 33.5, z, "hvac", skip="D", tint=100, lod=FAR)
+    for u in (2.85, 8.2, 13.0):
+        for f, v in ((w[0], u), (w[2], c1 - c0 - u)): f.put(Panel(4.1, 3.6, "louver", .14), v, up + .5)
+    for x, a in ((23.0, 1), (28.5, 1), (32.7, -1)):
+        with b.at(x, 82.3, z) as p:
+            p.revolve(Profile(1.80, 0).to(1.70, .36).to(1.62, .36).to(1.66, .04), "hvac", n=(24, 0, 0), caps=False, tint=190); p.revolve(Profile(1.78, 0).to(1.68, .36), "hvac", n=(0, 12, 0), caps=False, tint=190)
+            for l, m in ((0, 24), (1, 12)): t = 2 * np.pi * np.arange(m) / m; p.poly(np.c_[1.66 * np.cos(t), 1.66 * np.sin(t), np.full(m, .05 if l == 0 else .3)], "paint_black", lod=(l,))
+            for t in np.arange(6) * np.pi / 3 + .3: e, n = np.array([np.cos(t), np.sin(t)]), np.array([-np.sin(t), np.cos(t)]); p.quad((*(e * .3 - n * .2), .14), (*(e * 1.5 - n * .3), .12), (*(e * 1.5 + n * .3), .22), (*(e * .3 + n * .2), .26), "hvac", tint=170, lod=FINE)
+            p.revolve(Profile(.36, .06).to(.36, .3).to(0, .33), "metal_panel_dark", n=(9, 0, 0), caps=False); level(p, -1.4, 1.4, -1.4, 1.4, .04, "paint_black", FAR)
+            for s in (1, -1):
+                with p.at(.9 * a, 2.3 * s - .1, 0, rot=-45 * a * s) as q: q.box(-1.25, 1.25, -.08, .08, 0, .6, "paint_white", skip="D", bevel=0, lod=MID)
+    b.box(35.45, 36.2, 80.6, 84.0, up, 33.6, "hvac", skip="D", lod=MID)                                            # risers at the end of the towers
+    # stair: over the kerb, down to the upper and on to the lower floor
+    y2, y3 = 76.2, 77.3; ym = (y2 + y3) / 2
+    b.box(29.95, 31.2, 74.55, 75.0, 33.19, 33.5, **steel, skip="D", lod=MID); b.box(29.95, 31.2, 75.0, y3, 33.82, 33.9, **steel, bevel=0, lod=MID); b.box(36.2, 37.6, y2, y3, up + .02, up + .1, **steel, bevel=0, lod=MID)
+    for p0, p1 in (((31.2, ym, 33.82), (36.2, ym, up + .06)), ((37.6, ym, up + .06), (41.5, ym, dn + .04))):
+        b.bar([p0, p1], y3 - y2, .1, "grating", lod=MID); q = np.array([p0, p1]); [b.bar(q + [0, y - ym, h], .04, .04, "galvanized", lod=FINE) for y in (y2 + .05, y3) for h in (.55, 1.0)]
+        for y in (y2 + .05, y3):
+            for t in (0, .33, .67, 1): x, _, h = q[0] + (q[1] - q[0]) * t; b.box(x - .02, x + .02, y - .02, y + .02, h, h + 1.0, "galvanized", skip="TD", lod=FINE)
 
 
 def back(b):
     """What only the air sees between the tower and Clinic B."""
-    q = [(-62.2, 37.75), (-50.7, 37.75), (-50.7, 48.5), (-56.0, 48.0), (-61.4, 42.0)]; b.poly([(x, y, 20.5) for x, y in q], ROOF, tint=90)
-    for (a, c), m in zip(zip(q[2:], q[3:] + q[:1]), ("metal_panel_light",) * 3): b.quad((*a, CEIL), (*c, CEIL), (*c, 20.7), (*a, 20.7), m, tint=140)
+    q = [(-62.2, 37.75), (-50.7, 37.75), (-50.7, 48.5), (-56.0, 48.0), (-61.4, 42.0)]; b.poly([(x, y, 20.5) for x, y in q], ROOF, tint=60)
+    for (a, c), m in zip(zip(q[2:], q[3:] + q[:1]), ("metal_panel_light",) * 3): b.quad((*a, CEIL), (*c, CEIL), (*c, 20.5), (*a, 20.5), m, tint=140)
+    with west(b, 37.72) as p: face(p, -62.2, -61.2, CEIL, 20.5, 0, "metal_panel_light", tint=140)
     b.poly([(x, y, CEIL - .006) for x, y in ((-62.2, 37.75), (-61.4, 42.0), (-61.4, 37.75))], SOFF, tint=215, lod=MID)
-    level(b, -50.7, -21.5, 37.6, 48.5, 18.2, ROOF, tint=80); level(b, -21.5, 17.0, 37.6, 48.0, 12.74, "roof_gravel")
+    level(b, -50.7, -21.5, 37.6, 48.5, 18.2, ROOF, tint=60); level(b, -21.5, 17.0, 37.6, 48.0, 12.74, "roof_gravel"); rim(b, [(-21.5, 37.6), (-21.5, 48.5)], 18.2, 18.5, .3, "metal_panel_light", far=False)
+    side(b, -50.7, 37.6, 48.5, 18.2, 20.5, "metal_panel_light", tint=140); side(b, -21.5, 37.6, 48.5, 12.7, 18.5, "metal_panel_light", tint=140)          # sides of the steps, toward the south
 
 
 def outside(b):
@@ -587,9 +661,9 @@ def south_walk(b):
 
 def masses(b):
     """Closed solids for the shadow and for walking."""
-    s = b.shadow_box; s(-10.2, 60.51, YW, 18.42, BOT, TOP); s(-61.84, -22.2, YW, 18.42, BOT, TOP); s(-61.25, 61.0, 18.42, 32.7, 11.2, 57.58); s(-10.6, 56, 32.7, YES, BOT, TOP); s(-56.7, -21.9, 32.7, YEN, BOT, TOP); s(-20.2, -11.15, 8.57, 38.3, 12, 58.45); s(-19.6, -8.35, 10.09, 38.2, 57, 62.28)
-    s(61, 65.02, 18.9, 31.75, 10, 56.65); s(-65.2, -61.25, 18.9, 31.75, 21.85, 56.65); s(-64, -51.2, 34, 37.75, 20.2, 55.2); s(49.5, 63.95, 32.7, 38.05, 17.5, 55.2); s(-61.7, 59.1, .1, 18.42, 21.0, 24.1); s(HX0, 59.1, -1, 37.6, 7, 21.0); s(17, 60.95, 38.9, 89.95, 21.45, 33.5); s(17, 60.3, 37.6, 85.4, 11, 21.45)
-    s(59.1, 60.9, -1, 17.9, 9, 23.27); s(-64.1, -61.7, -1, 7.65, 6, 23.24); s(-64.1, -61.7, 13.17, 17.4, 6, 23.24); s(-64.1, -61.7, 7.65, 13.17, 20, 23.24); s(-61.7, HX0, 5, 47.4, CEIL, 20.5); s(-25.3, 17, 37.6, 47, 7, 12.7)
+    s = b.shadow_box; s(-10.2, 60.51, YW, 18.42, BOT, TOP); s(-61.84, -22.2, YW, 18.42, BOT, TOP); s(-61.25, 61.0, 18.42, 32.7, 11.2, 57.58); s(-10.6, 56, 32.7, YES, BOT, TOP); s(-56.7, -21.9, 32.7, YEN, BOT, TOP); s(-20.2, -11.15, 8.57, 39.1, 12, 58.45); s(-19.6, -8.35, 10.09, 38.2, 57, 62.28)
+    s(61, 65.02, 18.9, 31.75, 10, 56.6); s(-65.2, -61.25, 18.9, 31.75, 21.85, 56.6); s(-64, -51.2, 34, 37.75, 20.2, 55.2); s(-62, -51.2, 32.7, 34, 20.2, 55.2); s(49.5, 63.95, 34.1, 38.05, 17.5, 55.2); s(49.5, 61.2, 32.7, 34.1, 17.5, 55.2); s(-61.7, 59.1, .1, 18.42, 21.0, 24.1); s(HX0, 59.1, -1, 37.6, 7, 21.0); s(17, 60.95, 38.9, 89.95, 21.45, 33.7); s(20.2, 35, 78.5, 86, 33, 36.1); s(17, 60.3, 37.6, 85.4, 11, 21.45)
+    s(59.1, 60.9, -1, 17.9, 9, 23.27); s(-64.1, -61.7, -1, 7.65, 6, 23.24); s(-64.1, -61.7, 13.17, 17.4, 6, 23.24); s(-64.1, -61.7, 7.65, 13.17, 20, 23.24); s(-61.7, -50.7, 5, 42, CEIL, 20.5); s(-56, -50.7, 42, 48, CEIL, 20.5); s(-50.7, HX0, 5, 47.4, CEIL, 18.2); s(-25.3, 17, 37.6, 47, 7, 12.7)
 
 
 def build():
@@ -600,4 +674,4 @@ def build():
     return b
 
 
-if __name__ == "__main__": build().save(budget=(60000, 9000, 1000), check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(60000, 9000, 1800), check="--check" in sys.argv)

@@ -1,0 +1,7 @@
+{"note": "Bowden Hall. The tiled roof is bare but for two knobs and a pipe (script); the flat roof is that of the addition of the 1970s behind it. Lidar 2018, photographs of June 2024 and October 2025.", "things": [
+ {"kind": "drain", "x": 13.1, "y": 18.3, "seen": "white spot on the deck, without any height: the ring of a drain"},
+ {"kind": "drain", "x": 32.7, "y": 18.3, "seen": "typical: the other half of the deck"},
+ {"kind": "patch", "x": 12.9, "y": 18.1, "w": 1.0, "d": 0.9, "tint": 235, "seen": "the white spot is about 0.9 m wide: new sheet round the drain"},
+ {"kind": "vent_pipe", "x": 17.2, "y": 16.4, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 28.9, "y": 16.6, "seen": "typical"}
+]}

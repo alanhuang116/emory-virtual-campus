@@ -59,6 +59,7 @@ PLANTERS = {"hedge W": [(0, -9.95), (4.97, -9.95), (4.97, -8.0), (0, -8.0)], "he
             "bay N": [(.35, 2.64), (3.3, 2.64), (3.3, 4.6), (.35, 4.6)], "bay S": [(.2, -4.5), (3.4, -4.5), (3.4, -1.3), (.2, -1.3)], "ramp": [pq(-2.1, 11.6), pq(2.4, 11.6), pq(2.4, 13.97), pq(-2.1, 13.97)]}
 WING = [(-25.95, -4.96), (-23.72, -5.34), (-21.7, 6.75), (-21.63, 7.25), (-24.42, 7.73), (-25.99, -1.88)]
 BED_W, BED_E = [(-28.6, -7.95), (-28.6, -11.54), (-16.72, -11.54), (-16.72, -7.95)], [(-12.96, -7.95), (-12.96, -11.54), (-1.76, -11.54), (-1.76, -11.3), (-1.5, -11.3), (-1.5, -9.95), (-.03, -9.95), (-.03, -7.95)]      # up to the wall of Modern Languages (v -11.28) and the cheeks of its portico
+LANE, WELL = [(-10.831, 13.371), (-10.412, 15.917)], -11.0      # open edge of the walk beside the modern block of Tarbutton Hall; foot of the walls in the light well behind that house (its floor: -10.6)
 GATES, PIERS = (30.55, 34.75, 38.95), ((27.05, 29.85), (31.25, 34.05), (35.45, 38.25), (39.65, 41.0))          # wall opposite the Anthropology Building
 # raised walk: inner faces of its walls, fitted with one curve each
 NW = np.array([(40.65, -2.88), (45, -2.45), (47.8, -2.05), (49.6, -1.75), (52.9, -1.0), (55.7, -.15), (58.5, .75), (63, 1.95), (66, 2.95)]); SW = np.array([(39.8, -8.8), (41, -8.65), (45.3, -7.95), (49.7, -7.2), (54.6, -5.95), (57.4, -5.05), (59.9, -4.2), (62, -3.4), (65.3, -1.9), (66.6, -1.35), (70.4, .5), (72, 1.0)])
@@ -78,9 +79,9 @@ def floors():
     solids = [Polygon(r) for r in PLANTERS.values()] + [Polygon(BIRCH_IN + BIRCH_OUT), Polygon(BAY), box(.2, 8.42, 4.3, 9.13)]
     out = [(.1, -9.95), (4.97, -9.95), (10.545, -9.915), (27.05, -9.95), (27.05, -11.0), (40.6, -11.0), (39.8, float(south(39.8))), (41.42, float(south(41.42))), (40.97, float(north(40.97))), (40.65, float(north(40.65))), (40.65, -2.55), (40.65, 2.72), (41.33, 6.95), (33.35, 8.35), (32.72, 4.2), (29.1, 4.8), (28.35, 1.5), (27.9, 1.8), (28.1, 3.7),
            (28.4, 4.75), (28.95, 8.15), (14.6, 10.8), (14.2, 11.43), pq(12.05, 27.95), pq(2.45, 27.95), pq(2.45, 13.9), pq(2.4, 11.6), pq(2.3, 11.6), (3.894, 9.13), (4.3, 9.0), (4.3, 8.42), (2.35, 8.42), (2.35, 4.6), (.45, 4.6), (.45, 2.7), (.1, 2.7), (.1, -1.4), (.3, -1.4), (.3, -4.5), (2.70, -4.5), (2.70, -8.0), (.1, -8.0)]
-    low = [(-38.84, -9.95), (-33.3, -9.95), (-33.3, -8.35), (-28.6, -7.95), (-16.72, -7.95), (-16.42, -7.95), (-16.42, -8.85), (-13.26, -8.85), (-13.26, -7.95), (-12.96, -7.95), (0, -7.95), (0, -8.06), (1.15, -8.06), (1.15, -4.5), (.25, -4.5), (.25, -1.4), (-.2, -1.4), (-.2, 2.7), (.4, 2.7), (.4, 4.6), (.8, 4.6), (.8, 8.42), (.2, 8.42), (-9.9, 8.42), (-9.9, 8.95), (-10.34, 8.95), pq(-11.7, 11.4), (-11.80, 13.55),
-           (-12.58, 8.20), (-22.0, 8.68), (-23.1, 9.15), (-24.3, 8.4), (-24.42, 7.73), *WING[1:4][::-1], (-24.0, float(SLOPE(-24.0)) - .25), *SW_IN]
-    upper = Polygon(out).buffer(0).difference(unary_union(solids)); lower = Polygon(low).buffer(0).difference(unary_union([Polygon(WING), Polygon([(-19.42, 6.66), (-15.42, 6.46), (-15.33, 8.36), (-19.32, 8.56)])]))   # without the landing of Tarbutton's door
+    low = [(-38.84, -9.95), (-33.3, -9.95), (-33.3, -8.35), (-28.6, -7.95), (-16.72, -7.95), (-16.42, -7.95), (-16.42, -8.85), (-13.26, -8.85), (-13.26, -7.95), (-12.96, -7.95), (0, -7.95), (0, -8.06), (1.15, -8.06), (1.15, -4.5), (.25, -4.5), (.25, -1.4), (-.2, -1.4), (-.2, 2.7), (.4, 2.7), (.4, 4.6), (.8, 4.6), (.8, 8.42), (.2, 8.42), (-9.9, 8.42), (-9.9, 8.95), (-10.34, 8.95), pq(-11.7, 11.4), *LANE, (-12.336, 16.234),
+           (-12.771, 13.59), (-12.75, 8.0), (-18.1, 8.0), (-18.1, 8.55), (-22.33, 8.83), (-22.363, 9.189), (-24.14, 9.482), (-24.427, 7.735), *WING[1:4][::-1], (-24.0, float(SLOPE(-24.0)) - .25), *SW_IN]
+    upper = Polygon(out).buffer(0).difference(unary_union(solids)); lower = Polygon(low).buffer(0).difference(Polygon(WING))   # it runs on under the porch of Tarbutton Hall and beside the end wall of its modern block to the main block (lidar); door steps and piers of that model stand on it
     band = lambda p0, p1, q0=0.0, q1=20.0: Polygon([pq(p0, q0), pq(p1, q0), pq(p1, q1), pq(p0, q1)]); way = Polygon([(-10.34, 8.95), (.2, 8.95), (.2, 9.13), (3.894, 9.13), pq(2.3, 11.6), pq(-2.1, 11.6), pq(-2.1, 11.2), pq(-11.7, 11.2)])
     un, us = np.linspace(40.65, END, 19), np.linspace(39.8, END + .8, 20); walk = Polygon(np.vstack([np.c_[us, front(us)], np.c_[un, north(un)][::-1]])).buffer(0); start = Polygon([(41.42, south(41.42)), (45, -12), (80, -12), (80, 8), (41, 8), (40.97, north(40.97))]); return dict(upper=upper, lower=lower, ramp=[way.intersection(band(*p)) for p in ((-11.7, -5.2), (-5.2, -3.0), (-3.0, 2.3))], side=band(-5.2, -2.1, 11.2, 13.97), walk=walk.intersection(start.buffer(0)))
 
@@ -130,7 +131,7 @@ def seams(b, path, top, h, every=2.32, start=None, closed=False, up=.0):
     """Dark vertical joints in the front of a wall (paving on the right hand of the path), beyond 60 m left out."""
     q = np.asarray(path, float)[:, :2]; q = np.vstack([q, q[:1]]) if closed else q; z = np.broadcast_to(np.asarray(top, float), len(q)) if not closed else np.full(len(q), float(np.max(top))); d = np.diff(q, axis=0); L = np.r_[0, np.cumsum(np.hypot(*d.T))]
     for s in np.arange(every * .5 if start is None else start, L[-1] - .25, every):
-        i = min(np.searchsorted(L, s, "right") - 1, len(d) - 1); t = d[i] / np.hypot(*d[i]); o = q[i] + t * (s - L[i]) + np.array([t[1], -t[0]]) * .0025; zt = np.interp(s, L, z); a, c = o - t * .004, o + t * .004; b.quad((*a, zt - h + .085 + up), (*c, zt - h + .085 + up), (*c, zt - .135), (*a, zt - .135), LINE, lod=FINE)
+        i = min(np.searchsorted(L, s, "right") - 1, len(d) - 1); t = d[i] / np.hypot(*d[i]); o = q[i] + t * (s - L[i]) + np.array([t[1], -t[0]]) * .006; zt = np.interp(s, L, z); a, c = o - t * .004, o + t * .004; b.quad((*a, zt - h + .085 + up), (*c, zt - h + .085 + up), (*c, zt - .135), (*a, zt - .135), LINE, lod=FINE)
 
 
 def wall(b, path, top, h, *, t=.30, below=.05, joint=None, deep=None, collide=True, tint=None, lod=ALL, caps=True, m=None, back=True, every=0.0):
@@ -153,7 +154,7 @@ def sides(ring, z0, z1):
 def planter(b, ring, top=TOP, foot=UP, *, soil=.09, t=.20, below=.05, joint=True, lod=ALL, every=0.0):
     r = ring_of(Polygon(ring)); h = top - foot; kw = dict(closed=True, curve=30, tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, .06, .35)); R = np.c_[r, np.full(len(r), top)]; b.sweep(R, wall_profile(h, t, below, joint=h if joint else None, back=False, deep=soil + .02 - h), WALL, lod=FINE, **kw)
     b.sweep(R, Profile(0, -h - below).to(0, 0).to(-t, 0), WALL, lod=(1,), **kw); b.sweep(R, Profile(0, -h).to(0, 0), WALL, lod=FAR, **kw)
-    g = Polygon(r).buffer(-t * .9, join_style="mitre"); flat(b, g, top - soil, SOIL, lod=FINE, collide=False, tol=.03); flat(b, g, top - .03, SOIL, lod=(1,), collide=False, tol=.08); flat(b, Polygon(r), top - .02, SOIL, lod=FAR, collide=False, tol=.3); b.collide(*sides(ring_of(Polygon(r).simplify(.08)), foot - .3, top)); b.shadow(*prism_mesh(ring_of(Polygon(r).simplify(.35)), foot - .1, top - .02))
+    g = Polygon(r).buffer(-t * .9, join_style="mitre"); flat(b, g, top - soil, SOIL, lod=FINE, collide=False, tol=.03); flat(b, g, top - .045, SOIL, lod=(1,), collide=False, tol=.08); flat(b, Polygon(r), top - .02, SOIL, lod=FAR, collide=False, tol=.3); b.collide(*sides(ring_of(Polygon(r).simplify(.08)), foot - .3, top)); b.shadow(*prism_mesh(ring_of(Polygon(r).simplify(.35)), foot - .1, top - .02))
     if every: seams(b, r, top, h, every, closed=True)
 
 
@@ -317,11 +318,13 @@ def courts(b, F):
     for g in F["ramp"]: flat(b, g, z, "walk_concrete", uv=along, tint=150)
     flat(b, F["side"], lambda u, v: -4.80 + .125 * (S * u + C * v - 11.2), "walk_concrete", uv=along, tint=150); b.paving.append(np.round(b.campus(ring_of(unary_union([*F["ramp"], F["side"]]).buffer(.01))), 2).tolist())
     rim = np.asarray(ring_of(unary_union([*F["ramp"], F["side"]]).buffer(.01).buffer(-.012).simplify(.01)))[:, :2]; zr = lambda u, v: float(-4.80 + .125 * (S * u + C * v - 11.2)) if S * u + C * v > 11.25 and C * u - S * v < -2.08 else float(z(u, v))
-    for p, q in zip(rim, np.roll(rim, -1, 0)): b.quad((*p, zr(*p) - .8), (*q, zr(*q) - .8), (*q, zr(*q)), (*p, zr(*p)), "walk_concrete", lod=MID, tint=150)   # its open edge, down into the ground
-    for h, way in ((UP, [(29.1, 4.8), (28.35, 1.5), (27.9, 1.8), (28.1, 3.7), (28.4, 4.75)]), (LO, [pq(-11.7, 11.4), (-11.80, 13.55), (-12.58, 8.20)])):
-        for p, q in zip(way, way[1:]): b.quad((*p, h - 1.4), (*q, h - 1.4), (*q, h), (*p, h), "paver_rose", lod=MID)
+    well = lambda p: S * p[0] + C * p[1] > 11.15
+    for p, q in zip(rim, np.roll(rim, -1, 0)): d = (WELL, WELL) if well(p) and well(q) else (zr(*p) - .8, zr(*q) - .8); b.quad((*p, d[0]), (*q, d[1]), (*q, zr(*q)), (*p, zr(*p)), "walk_concrete", lod=MID, tint=150)   # its open edge, down into the ground or into the light well
+    way = [(29.1, 4.8), (28.35, 1.5), (27.9, 1.8), (28.1, 3.7), (28.4, 4.75)]
+    for p, q in zip(way, way[1:]): b.quad((*p, UP - 1.4), (*q, UP - 1.4), (*q, UP), (*p, UP), "paver_rose", lod=MID)
+    drop(b, [pq(-11.7, 11.2), pq(-11.7, 11.4), *LANE], LO, WELL)      # the walk to the main block of Tarbutton Hall ends above the light well behind that block
     b.box(-9.9, .2, 8.45, 8.95, LO - .05, -4.80, KERB, skip="D", collide=True); wall(b, [(4.3, 8.42), (.2, 8.42)][::-1], TOP, TOP - UP, t=.71, below=1.05, joint=TOP - LO, deep=1.0); solid_ring(b, [(.2, 8.42), (4.3, 8.42), (4.3, 9.13), (.2, 9.13)], LO, TOP)
-    f = level(); rail_along(b, [(-9.75, 8.7), (.1, 8.7)], f, 1.03, -4.80)
+    f = level(); rail_along(b, [(-9.75, 8.7), (.1, 8.7)], f, 1.03, -4.80); rail_along(b, [(-9.76, 13.10), (-10.96, 13.27), (-10.55, 15.80)], f, 1.03, LO)
     # ---- open edges towards the light wells of the Anthropology Building
     drop(b, [(41.0, -2.6), (41.0, 4.62)], UP - .02, -8.6); b.extrude([(40.62, -2.6), (41.0, -2.6), (41.0, 4.62), (40.69, 2.74), (40.62, 2.70)], UP - .02, -4.176, KERB, bottom=False, lod=MID); rail_along(b, [(40.81, -2.60), (40.81, 2.80)], f, 1.0, -4.18, gap=.08)      # ends at the wall of the new wing
     e = [(27.95, 1.75), (28.15, 3.7), (28.45, 4.85)]; rail_along(b, e, f, 1.0, UP); drop(b, e, UP, -9.6, collide=False)
@@ -353,16 +356,16 @@ def west(b):
 
 # ================================================================ the plant towards the ravine
 def ravine(b):
-    lo = -4.85; b.poly([(0, -9.95, lo), (0, -7.35, lo), (27.05, -7.35, lo), (27.05, -9.95, lo)], "concrete_smooth", tint=90)
-    b.box(0, 3.05, -8.06, -7.35, LO - .42, lo + .02, "concrete_smooth", skip="TBL", tint=90, lod=MID)      # beam under the flight between the courts
+    lo = -4.85; b.poly([(0, -9.95, lo), (0, -8.06, lo), (3.05, -8.06, lo), (3.05, -7.35, lo), (27.05, -7.35, lo), (27.05, -9.95, lo)], "concrete_smooth", tint=90)
+    b.box(0, 3.05, -8.06, -7.35, LO - .42, lo + .02, "concrete_smooth", skip="TBL", tint=90, lod=MID)      # beam under the flight between the courts; neither ceiling nor walls rise over it, they would stand on the lower court
     for x0, x1, z1 in ((0, 4.97, TOP - .13), (4.97, 10.545, UP - .38), (10.545, 27.05, TOP - .13)): b.quad((x0, -9.95, lo), (x1, -9.95, lo), (x1, -9.95, z1), (x0, -9.95, z1), WALL, uv=[(x0, lo - z1), (x1, lo - z1), (x1, 0), (x0, 0)], tint=100)
-    f = b.walls([(0, -7.35), (27.05, -7.35)], lo, None, RIB, closed=False, name="metal wall", below=.6)[0]; f.uv0 = np.array([.1, 0]); g = lambda u: float(b.ground(u, -7.9)) + .05
+    x0 = 2.4; e, f = b.walls([(0, -7.35), (x0, -7.35), (27.05, -7.35)], [LO - .40, lo], None, RIB, closed=False, name="metal wall", below=.6); e.uv0, f.uv0 = np.array([.1, 0]), np.array([.1 + x0, 0]); g = lambda u: float(b.ground(u, -7.9)) + .05
     d1 = Door(1.9, 2.15, leaves=2, leaf=Leaf("p", (), handle="lever", stile=.1), mat="metal_panel_dark", depth=.1, frame=.05, mark=False); lv = Window(2.0, 1.5, Louver(.12), frame=.05, mat="metal_panel_dark", depth=.08)
     s = np.linspace(.05, 27.0, 10); path = b.ground(s, np.full(10, -8.2)) + .04; P = np.vstack([np.c_[s, np.full(10, -8.75), path], np.c_[s, np.full(10, -7.36), path + .02]]); i = np.arange(9)[:, None]; I = np.vstack([i + [0, 1, 11], i + [0, 11, 10]]); b.tris(P, I, "walk_concrete", uv=P[:, :2]); b.collide(P, I); [b.quad(p - (0, 0, .3), q - (0, 0, .3), q, p, "walk_concrete", lod=MID) for p, q in zip(P[:9], P[1:10])]; b.paving.append(np.round(b.campus(np.array([(.05, -8.75), (27.0, -8.75), (27.0, -7.36), (.05, -7.36)])), 2).tolist())
     g = lambda u: float(np.interp(u, s, path)) + .02
-    for u in (3.6, 16.2): f.put(d1, u, g(u))
-    for u in (8.3, 12.2, 20.6, 24.2): f.put(lv, u, -7.05)
-    drop(b, [(0, -9.95), (0, -7.35)], lo); drop(b, [(27.05, -7.35), (27.05, -11.3)], UP - .02)
+    for u in (3.6, 16.2): f.put(d1, u - x0, g(u))
+    for u in (8.3, 12.2, 20.6, 24.2): f.put(lv, u - x0, -7.05)
+    drop(b, [(0, -9.95), (0, -8.06), (0, -7.35)], [lo, LO - .02]); drop(b, [(27.05, -7.35), (27.05, -11.3)], UP - .02)
     # the band of six galvanised pipes hung under the edge, on posts; every second post stands on the ground
     for z in np.linspace(-5.02, -6.12, 6): b.pipe([(.25, -9.80, z), (26.8, -9.80, z)], .045, "hvac", n=(8, 0, 0), caps=False); b.quad((.25, -9.86, z - .045), (26.8, -9.86, z - .045), (26.8, -9.86, z + .045), (.25, -9.86, z + .045), "hvac", lod=(1,))
     for i, u in enumerate(np.linspace(1.0, 26.0, 11)):
@@ -392,14 +395,16 @@ def causeway(b, F):
     b.paving.append(np.round(b.campus(ring_of(corridor.simplify(.05))), 2).tolist())
     p, q = np.array([40.97, float(north(40.97))]), np.array([41.42, float(south(41.42))]); zp, zq = float(rise(*p)), float(rise(*q)); b.quad((*p, zp - .3), (*q, zq - .3), (*q, zq), (*p, zp), FLAG, lod=MID)   # its first edge, a finger over the plaza
     # ---- north wall: free-standing, its outer face goes down to the garden of the Anthropology Building
-    z = height(N[:, 0], N[:, 1]); wall(b, N, z + 1.0, 1.0, t=.33, joint=1.0, deep=.35, every=2.32); o = strip_ring(N, .33)[len(N):]; zo = np.interp(o[:, 0], N[:, 0], z); skirt(b, o, zo - .2)
+    z = height(N[:, 0], N[:, 1]); wall(b, N, z + 1.0, 1.0, t=.33, joint=1.0, deep=.35, every=2.32); o = strip_ring(N, .33)[len(N):]; zo = np.interp(o[:, 0], N[:, 0], z); skirt(b, o, zo - .347)
     # ---- south wall, clipped hedge behind it, outer wall; both end at the big wall of the plaza of the skeleton sculpture (quad_dooley_plaza.py)
     zs = height(us, Q[:, 1]); wall(b, Q[::-1], zs[::-1] + .78, .78, t=.30, joint=.78, deep=.35, every=2.32)
     uo = np.linspace(41.0, 67.2, 15); O = np.vstack([np.c_[uo, outer(uo)], _out[1:]]); zo = np.interp(O[:, 0], us, zs); [b.sweep(np.c_[O, zo + .74], (Profile(0, -1.24).to(0, 0).to(-.25, 0).to(-.25, -.2), Profile(0, -1.24).to(0, 0).to(-.25, 0), Profile(0, -1.24).to(0, 0))[l], WALL, curve=30, lod=(l,), tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, .05, .35), caps=False) for l in ALL]; skirt(b, O, zo - .5, m=MOSS)  # every corner of the wall above it: a chord would leave a slit
     wall(b, [(39.8, float(south(39.8))), (40.55, -11.0)], UP + .78, .78, t=.25, joint=.78, deep=.3); b.quad((40.55, -11.0, UP - .1), (41.0, -11.3, UP - .1), (41.0, -11.3, UP + .74), (40.55, -11.0, UP + .74), WALL)
     b.poly([(40.55, -11.0, UP + .74), (41.0, -11.3, UP + .74), (41.05, -11.0, UP + .74), (40.75, -10.8, UP + .74)], WALL)
     a, e = np.array([69.72, -.76]), np.array([70.06, -1.08]); inner = O - .22 * _side(O); bed = Polygon(np.vstack([Q + .26 * _side(Q), [a, e], inner[:-1][::-1], [(40.75, -10.95)]])).buffer(0); flat(b, bed, lambda u, v: np.interp(u, us, zs) + .66, SOIL, collide=False, tol=.03)
-    for i, j in ((0, 3), (3, 6), (6, 9), (9, 12), (12, 14)): q = np.array([O[i], O[j], (O[j][0], front(O[j][0]) - .25), (O[i][0], front(O[i][0]) - .25)]); r = zo[[i, j, j, i]]; b.collide(*sides(q, r - 1.0, r + 1.5)); b.shadow(*prism_mesh(q, r - 1.0, r + .7))
+    part = lambda i, j: (np.array([O[i], O[j], (O[j][0], front(O[j][0]) - .25), (O[i][0], front(O[i][0]) - .25)]), zo[[i, j, j, i]])
+    for i, j in ((0, 3), (3, 6), (6, 9), (9, 12), (12, 14)): q, r = part(i, j); b.collide(*sides(q, r - 1.0, r + 1.5))
+    for i, j in ((0, 5), (5, 10), (10, 14)): q, r = part(i, j); b.shadow(*prism_mesh(q, r - 1.0, r + .7))
     q = np.vstack([O[[14, 17, 20, 23]], [(69.5, -.75)], [(u, float(front(u)) - .25) for u in (68.5, 67.2)]]); b.collide(*sides(q, -4.0, -1.5)); b.shadow(*prism_mesh(q[[0, 2, 3, 4, 6]], -4.0, -2.3))
     lamp = step_light()
     for u, sd in [(x, -1) for x in (45.4, 52.05, 58.95, 65.5)] + [(x, 1) for x in (41.8, 47.3, 53.6, 59.8)]:
@@ -427,7 +432,7 @@ def passage(b):
         for i in range(4):
             for A, B, d in ((p0, p1, 1), (p1, p0, -1)): q = [(*pq(A, Q[i]), g), (*pq(A, Q[i + 1]), g), (*pq(A, Q[i + 1]), tops[i + 1]), (*pq(A, Q[i]), tops[i])]; b.quad(*q[::-d], WALL, lod=COARSE)
             b.quad((*pq(p0, Q[i]), tops[i]), (*pq(p1, Q[i]), tops[i]), (*pq(p1, Q[i + 1]), tops[i + 1]), (*pq(p0, Q[i + 1]), tops[i + 1]), WALL, lod=COARSE)
-    wall(b, [pq(12.05, 27.65), pq(7.2, 27.65)], -3.35, -3.35 - UP, t=.30, joint=-3.35 - UP, deep=.02, every=2.32); drop(b, [pq(12.05, 27.95), pq(7.0, 27.95)], -3.48, None); drop(b, [pq(2.98, 27.95), pq(2.3, 27.95)], UP, None, collide=False)
+    wall(b, [pq(7.2, 27.65), pq(12.05, 27.65)], -3.35, -3.35 - UP, t=.30, joint=-3.35 - UP, deep=.13 + 3.35 + UP, every=2.32); drop(b, [pq(12.05, 27.95), pq(7.0, 27.95)], -3.48, None); drop(b, [pq(2.98, 27.95), pq(2.3, 27.95)], UP, None, collide=False)
     # ---- white porch over the outer stair of the Anthropology Building: piers on marble plinths, landing at the level of its upper floor, flat roof
     W, M, IN = "stucco_bright", "marble_plain", "stucco_cream"; n, r = 12, (-.49 - UP) / 24; z1 = UP + n * r; fl = -.49
     with b.at(*pq(0, 0), 0, rot=-9.7) as p:
@@ -435,9 +440,9 @@ def passage(b):
             with p.at(7.05, q0 - (n - 1) * .265, z0 + n * r, rot=180) as k: flight(k, 2.6, n, r, .265)
         k = [(5.75, 20.95, z1), (8.35, 20.95, z1), (8.35, 25.24 - (n - 1) * .265, z1), (5.75, 25.24 - (n - 1) * .265, z1)]; p.poly(k, STEP); p.collide_quad(*k)
         for x0, x1 in ((5.45, 5.75), (8.35, 8.65)):   # side walls follow the flights
-            o = [(25.4, UP - .04), (25.4, UP + 1.15), (22.33, z1 + 1.2), (20.95, z1 + 1.2), (18.04, .71), (18.04, UP - .04)]; p.slab(o[::-1], x0, x1, W, lod=MID); p.slab([o[0], o[1], o[4], o[5]][::-1], x0, x1, W, lod=FAR, skip="R" if x0 < 6 else "L"); p.collide_box(x0, x1, 20.9, 25.4, UP, z1 + 1.2); p.collide_box(x0, x1, 18.0, 20.95, UP, .7)
+            o = [(25.4, UP - .60), (25.4, UP + 1.15), (22.33, z1 + 1.2), (20.95, z1 + 1.2), (18.04, .71), (18.04, UP - .60)]; p.slab(o[::-1], x0, x1, W, lod=MID); p.slab([o[0], o[1], o[4], o[5]][::-1], x0, x1, W, lod=FAR, skip="R" if x0 < 6 else "L"); p.collide_box(x0, x1, 20.9, 25.4, UP, z1 + 1.2); p.collide_box(x0, x1, 18.0, 20.95, UP, .7)
         for x in (5.81, 8.29): p.handrail([(x, 25.24, UP + r), (x, 22.33, z1)], h=.88, mat=BLACK, kind="wall", end=.3) if False else None
-        R = [(5.6, 15.0), (12.02, 15.0), (12.02, 18.04), (5.6, 18.04)]; p.extrude(R, -1.52, fl, W, top=False, bottom=True); p.poly([(*q, fl) for q in R], "walk_concrete", tint=150); p.collide(*prism_mesh(np.array(R), -1.52, fl)); p.shadow_box(5.6, 12.02, 15.0, 18.04, -1.5, fl - .02)
+        R = [(5.6, 15.0), (12.02, 15.0), (12.02, 18.04), (5.6, 18.04)]; p.extrude([(x, min(y, 18.03)) for x, y in R], -1.52, fl, W, top=False, bottom=True); p.poly([(*q, fl) for q in R], "walk_concrete", tint=150); p.collide(*prism_mesh(np.array(R), -1.52, fl)); p.shadow_box(5.6, 12.02, 15.0, 18.04, -1.5, fl - .02)
         p.box(5.75, 12.02, 17.78, 17.98, UP - .3, -1.5, IN, skip="TD", collide=True)          # the space under the landing is closed at its back
         for x, y in ((5.98, 15.38), (10.02, 15.38)):
             p.box(x - .38, x + .38, y - .38, y + .38, -3.42, -1.52, W, skip="TD", lod=MID); p.box(x - .43, x + .43, y - .43, y + .43, UP - .02, -3.42, M, skip="D", collide=True, bevel=.012, lod=MID); p.box(x - .38, x + .38, y - .38, y + .38, UP, -1.52, W, skip="TD", lod=FAR)
@@ -447,6 +452,7 @@ def passage(b):
             q = np.array([A, B]) + [0, -.12 if A[0] < B[0] else .12]; p.extrude(ccw(strip_ring(q, .24)), fl, .55, W, lod=COARSE)
         u = level(1.0); rail = lambda A, B: rail_along(p, [A, B], u, 1.0, fl); rail((6.0, 15.16), (9.85, 15.16)); rail((5.76, 15.4), (5.76, 17.6))
         rr = [(5.55, 14.75), (10.4, 14.75), (10.4, 18.7), (5.55, 18.7)]; p.deck(rr, 3.70, 3.95, W, top="roof_membrane", under=W); p.shadow_box(5.55, 10.4, 14.75, 18.7, 3.7, 3.95)
+        p.sweep(rr, Profile(-.32, 0).to(.02, 0).to(.02, .07).to(-.32, .07).to(-.32, 0), W, z=3.95, closed=True, lod=MID, tint=150, tol=(0, 0, 0), min_out=(0, 0, 0))      # white metal edge, a bright frame in the aerial
 
 
 # ================================================================ all of it
@@ -461,4 +467,4 @@ def build():
     return b
 
 
-if __name__ == "__main__": build().save(budget=(45000, 2500, 750), check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(45000, 2600, 800), check="--check" in sys.argv)

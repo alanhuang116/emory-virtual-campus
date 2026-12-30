@@ -1,0 +1,5 @@
+{"note": "One plane of light red standing-seam metal, drawn by gen/special.py; there is nearly nothing on it.", "things": [
+ {"kind": "mushroom", "x": 17.9, "y": 3.0, "w": 1.0, "h": 0.55, "mat": "paint_white", "seen": "white round fan about one metre wide, aerials of 2019, 2021, 2023 and 2025; hardly higher than .4 m in the lidar"},
+ {"kind": "vent_pipe", "x": 39.5, "y": 9.0, "r": 0.07, "h": 0.4, "seen": "tiny pale spot, aerials of 2019, 2021, 2023 and 2025"},
+ {"kind": "vent_pipe", "x": 41.0, "y": 11.0, "r": 0.07, "h": 0.4, "seen": "tiny pale spot, aerials of 2019, 2021, 2023 and 2025"}
+]}

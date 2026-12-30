@@ -22,6 +22,9 @@ UP = [(14.27, 1.85), (22.05, 1.85), (22.05, 4.10), (37.0, 4.10), (37.0, 1.85), (
       (10.15, 38.8), (10.15, 19.55), (14.27, 19.55)]                                              # outline of the upper storey; at x 25.55 lies an expansion joint
 SW = 42.6                                                                                         # front of the low wing toward Dowman Drive, the mirror image of 4.1
 CAP = Profile(0, 0).to(.022, 0).to(.022, .075).to(-.13, .075).to(-.13, -.03)                      # thin metal edge of the flat roofs
+LOW, LT = "roof_membrane_grey", 176                                                               # smooth pale roofs of the ground storey and of the arcade (photographs of 2024 and 2025)
+DRAINS = ((15.7, 23.6, .90, .85, 7.76), (28.7, 23.7, .67, .65, 7.81), (20.9, 12.0, .80, .80, 7.84), (30.3, 11.95, .67, .67, 7.84), (45.3, 29.5, .67, .72, 7.84), (45.55, 17.65, .67, .60, 7.86), (41.1, 6.75, .70, .72, 7.97))
+SAG = [(18.4, 19.1, 8.0), (25.9, 19.1, 8.0), (31.9, 22.1, 7.97), (22.9, 23.6, 7.88), (28.9, 32.6, 7.93), (30.4, 17.6, 7.98), (30.4, 29.6, 7.89)] + [(x + i * w, y + k * d, z) for x, y, w, d, z in DRAINS for i in (-1, 1) for k in (-1, 1)]  # the upper roof sinks toward its drains (lidar 2018); level round each one
 RAMP = np.array([(29.7, -.60), (28, -.70), (25.6, -.88), (23, -1.0), (20, -1.15), (15, -1.35), (11, -1.60), (8.5, -1.73), (7, -1.86), (5.72, -2.08)])[::-1]
 ramp_z = lambda x: np.interp(x, RAMP[:, 0], RAMP[:, 1])
 
@@ -153,7 +156,8 @@ def downlight(b, x, y, z, r=.10, mark=False):
 def wall(b, path, top, thick=.30, base=None):
     """Concrete parapet beside steps or round a bed; far away two faces a stretch."""
     q = np.c_[np.asarray(path, float), top]
-    with b.lod(MID): b.garden_wall(path, top, CF, thick=thick, base=base, coping=.02, over=.003)
+    with b.lod(FINE): b.garden_wall(path, top, CF, thick=thick, base=base, coping=.02, over=.003)
+    with b.lod((1,)): b.garden_wall(path, top, CF, thick=thick, base=base, coping=.08, over=.0, collide=False)                    # a thinner top is lost at this stage and one looks into the wall from the air
     d = unit(np.roll(q[:, :2], -1, 0) - q[:, :2]); d[-1] = d[-2]; v = np.vstack([d[:1], d[:-1]]); m = np.c_[d[:, 1] + v[:, 1], -d[:, 0] - v[:, 0]]; m = m * (2 / np.maximum((m * m).sum(1), .4))[:, None] * (thick / 2 + .0015)
     for s in (1, -1):  # where the top slopes a hair's breadth stays open under the coping: a strip behind its edge
         P = [((*(p[:2] + s * k), p[2] - .06), (*(p[:2] + s * k), p[2] - .006)) for p, k in zip(q, m)][::s]
@@ -184,9 +188,18 @@ def upper(b):
     with f.on(33.315 - 22.05, 0) as p: p.letters("WHITE HALL", .20, "paint_white", z=1.92, y=.115 + .049, width=1.55)
 
     # -------- roof
-    b.flat_roof(UP, 8.0, "roof_gravel"); b.sweep(UP, CAP, EDGE, z=8.02, closed=True, tol=(0, 0, .1), min_out=(0, 0, 0), lod=MID); b.box(36.45, 36.55, 4.3, 38.6, 8.0, 8.09, "roof_gravel", skip="D", tint=110, lod=FINE)
-    for x, y in ((20.5, 11), (29.8, 10.8), (40.2, 6), (43.8, 15.8), (16, 23), (28.8, 19.8), (31, 23.5), (28.2, 27.6), (43.9, 28), (29.2, 34), (40.6, 40)):
-        with b.at(x, y, 8.0) as p: p.revolve(Profile(.09, 0).to(.09, .28).to(.17, .30).to(.17, .40).to(.02, .46), "paint_white", n=(8, 5, 0), lod=FINE)
+    b.sweep(UP, CAP, EDGE, z=8.02, closed=True, tol=(0, 0, .1), min_out=(0, 0, 0), lod=MID); cap_sheet(b)
+
+
+def cap_sheet(b, lap=.914):
+    """Old mineral cap sheet in strips along x that overlap every 0.914 m (measured on the photograph of 2025), with a paler strip along all edges and over the expansion joint."""
+    U = Polygon(UP); I = U.buffer(-.52, join_style="mitre"); parts = [I.intersection(box(0, 0, 36.40, 60)), I.intersection(box(37.0, 0, 70, 60))]; ccw = lambda r: np.array(r.coords)[:-1][::1 if r.is_ccw else -1]; uv = lambda p: np.c_[p[:, 1] / lap, p[:, 0]]
+    for q in parts:
+        r = ccw(q.exterior); m = [np.linspace(a, c, max(1, int(round(np.hypot(*(c - a)) / 5.5))) + 1)[:-1] for a, c in zip(r, np.roll(r, -1, 0))]; P = np.r_[[(*p, 8.0) for e in m for p in e], [p for p in SAG if q.contains(Point(*p[:2]))]]
+        T = Delaunay(P[:, :2]).simplices; a, c, d = (P[T[:, k], :2] for k in range(3)); A = (c - a)[:, 0] * (d - a)[:, 1] - (c - a)[:, 1] * (d - a)[:, 0]; T[A < 0] = T[A < 0][:, ::-1]; T = T[np.abs(A) > 1e-3]; T = T[[q.contains(Point(*P[t, :2].mean(0))) for t in T]]
+        b.tris(P, T, "roof_capsheet", crease=30, uv=uv(P), tint=24, lod=MID); b.poly(np.c_[r, np.full(len(r), 8.0)], "roof_capsheet", uv=uv(r), tint=24, lod=FAR)
+    rim = U.difference(unary_union(parts)); b.poly([(*p, 8.0) for p in ccw(rim.exterior)], "roof_capsheet", holes=[[(*p, 8.0) for p in ccw(h)[::-1]] for h in rim.interiors], tint=100, seed=3)
+    b.box(36.46, 36.94, 4.3, 44.9, 8.0, 8.09, "roof_capsheet", skip="D", tint=112, lod=MID, bevel=0)                         # low cover of the expansion joint
 
 
 def lower(b):
@@ -213,7 +226,7 @@ def lower(b):
 
     # -------- flat roofs of the ground storey
     for r in ([(44.7, 4.1), (60, 4.1), (60, SW), (44.65, SW), (44.65, 38.8), (54.82, 38.8), (54.82, 7.95), (44.7, 7.95)], [(3.66, 2.45), (14.27, 2.45), (14.27, 19.55), (10.15, 19.55), (10.15, 38.8), (36.95, 38.8), (36.95, 45.02), (6.6, 45.02), (6.6, 5.3), (5.5, 4.2)],
-              [(29.355, .32), (37.0, .32), (37.0, 4.1), (29.355, 4.1)], [(29.355, 45.02), (37.198, 45.02), (37.198, 46.38), (29.355, 46.38)]): b.flat_roof(r, 4.0, "roof_gravel")
+              [(29.355, .32), (37.0, .32), (37.0, 4.1), (29.355, 4.1)], [(29.355, 45.02), (37.198, 45.02), (37.198, 46.38), (29.355, 46.38)]): b.flat_roof(r, 4.0, LOW, tint=LT)
     b.sweep([(29.355, 45.02), (6.6, 45.02), (6.6, 5.6)], CAP, EDGE, z=3.99, tol=(0, 0, .1), min_out=(0, 0, 0), lod=MID); b.shadow(*prism_mesh([(6.6, 5.3), (14.3, 4.2), (60, 4.1), (60, SW), (44.65, 45), (6.6, 45.02)], -2.0, 4.0))
 
 
@@ -308,7 +321,7 @@ def paved(r):
 
 def arcade(b):
     zc, zo, zt = 1.71, .94, 2.48; J = dict(x=4.79, z=-1.48); lines = (42.45, 34.82, 27.20, 19.57, 11.95); diag = lambda x: .324 + (x - .907) * .6933 / .7206
-    ring = [(1.14, diag(1.14)), (5.70, diag(5.70)), (5.70, 42.15), (6.27, 42.15), (6.27, 50.45), (1.14, 50.45)]; b.flat_roof(ring, zt, "roof_gravel"); b.sweep(ring[1:] + ring[:1], CAP, EDGE, z=zt, tol=(0, 0, .1), min_out=(0, 0, 0), lod=MID)
+    ring = [(1.14, diag(1.14)), (5.70, diag(5.70)), (5.70, 42.15), (6.27, 42.15), (6.27, 50.45), (1.14, 50.45)]; b.flat_roof(ring, zt, LOW, tint=LT - 10); b.sweep(ring[1:] + ring[:1], CAP, EDGE, z=zt, tol=(0, 0, .1), min_out=(0, 0, 0), lod=MID)
     b.poly([(*q, zc) for q in ring[::-1]], CF, uv=np.array(ring[::-1]) - [4.79, 0], tint=150); b.shadow(*prism_mesh(ring, zo, zt))
     # long beams on both edges
     e = b.walls([(1.14, 50.15), (1.14, diag(1.14))], z1=zt, z0=zo, mat=CF, closed=False, thick=.32, inner=CF, name="arcade-edge", collide=False, lod=MID)[0]; b.quad((1.14, 50.15, zo), (1.14, diag(1.14), zo), (1.14, diag(1.14), zt), (1.14, 50.15, zt), CF, lod=FAR); joints(e, 1.14, 42.45); b.quad((1.46, diag(1.46), zo), (1.14, diag(1.14), zo), (1.14, 50.15, zo), (1.46, 50.15, zo), CF, lod=MID)
@@ -345,6 +358,23 @@ def arcade(b):
 
 
 # ================================================================ lower wing on the north-west side
+def ravine_box(b):
+    """Low block before the two middle bays. Laser 2018 and photograph of June 2024: outside at x 63.7 and y 19.45 to 35.0; end walls 0.6 m thick, their tops fall in one straight line away from the house; sheet from x 61.1 on.
+    Between that and the house no laser pulse came back but two from inside, 1 m above the floor: a strip of sloping glass. Its bars and the louvre in the front are guesses."""
+    H, X, Y0, Y1, low, foot = 60.0, 63.70, 19.45, 35.0, -2.64, 61.08; a, c = Y0 + .60, Y1 - .60; rake = lambda x: -.70 - .456 * (x - H); e = rake(X); bare = dict(tol=(0, 0, .1), min_out=(0, 0, 0))
+    s = b.walls([(H, Y0), (X, Y0), (X, Y1), (H, Y1)], z1=low, z0=-9.6, mat=CF, closed=False, name="service"); L = s[1].L; [joints(g, *g.a, -.87) for g in s]
+    s[0].outline = [(0.0, rake(H)), (s[0].L, e)]; s[1].outline = [(0.0, e), (a - Y0, e), (a - Y0, low), (c - Y0, low), (c - Y0, e), (L, e)]; s[2].outline = [(0.0, e), (s[2].L, rake(H))]
+    o = Window(3.0, 1.5, Louver(), depth=.1, mat=BZ); o.lod2 = False; s[1].put(o, L / 2, -5.2)
+    roof = [(foot, -1.56), (61.9, -1.79), (63.1, -2.58), (X, low)]
+    for (xa, za), (xc, zc) in zip(roof, roof[1:]): b.quad((xa, a, za), (xc, a, zc), (xc, c, zc), (xa, c, za), LOW, tint=LT + 6)
+    for y0, y1, y, k in ((Y0, a, a, -1), (c, Y1, c, 1)):  # top and inner face of the end walls
+        b.quad((H, y0, rake(H)), (X, y0, e), (X, y1, e), (H, y1, rake(H)), LOW, tint=LT + 26); b.poly([(X, y, e), (H, y, rake(H)), (H, y, -.95), *[(x, y, z - .05) for x, z in roof]][::k], CF)
+    for q in ([(H, Y0, rake(H)), (X, Y0, e), (X, a - .02, e)], [(X, a, low), (X, c, low)], [(X, c + .02, e), (X, Y1, e), (H, Y1, rake(H))]): b.sweep([(x, y, z - .01) for x, y, z in q], CAP, EDGE, lod=MID, **bare)
+    g = lambda x: -.80 - .537 * (x - H); b.quad((H, a, g(H)), (foot, a, g(foot)), (foot, c, g(foot)), (H, c, g(H)), GL); b.box(foot - .06, foot + .04, a, c, -1.62, g(foot) + .03, BZ, skip="FBLD", bevel=0); b.box(H, H + .07, a, c, g(H) - .1, g(H) + .07, BZ, skip="FBLD", lod=FINE)
+    for y in np.linspace(a + .03, c - .03, 13):
+        b.bar([(H, y, g(H) + .02), (foot, y, g(foot) + .02)], .06, .07, BZ, lod=FINE); b.quad((H, y - .04, g(H) + .03), (foot, y - .04, g(foot) + .03), (foot, y + .04, g(foot) + .03), (H, y + .04, g(H) + .03), BZ, lod=(1,))
+
+
 def wing(b):
     w = b.walls([(44.7, 4.1), (60.0, 4.1), (60.0, SW), (44.65, SW)], z1=4.04, z0=[-9.4, -11.5, -7.0], mat=CF, closed=False, name="wing"); P, N, S = w; joints(P, 47.88, 4.1); joints(N, 60, 12.0); joints(S, 47.88, SW)
     b.sweep([(44.76, 4.1), (60, 4.1), (60, SW), (44.65, SW)], CAP, EDGE, z=4.03, caps=False, tol=(0, 0, .1), min_out=(0, 0, 0), lod=MID); kw = dict(depth=.15, floor=-.9, bars=(.77,))
@@ -355,9 +385,8 @@ def wing(b):
     # toward the ravine: ribbons between the piers of the structure, a second row where the ground falls away
     col = (4.1, 11.85, 19.46, 27.24, 34.85, SW)
     for k, (a, c) in enumerate(zip(col, col[1:])): a, c = a + (.35 if k == 0 else .15), c - (.35 if k == 4 else .15); q = np.linspace(a, c, 5)[1:-1]; ribbon(N, a, c, -.52, 2.50, q, **kw); (ribbon(N, a, c, -5.35, -2.62, q, depth=.15, floor=-6.1, bars=(-4.05,)) if k < 2 else None)
-    [N.recess(Void(6.9, 3.95, depth=2.6), N.u_of(60, y), -11.3) for y in (8.1, 15.65)]; g = N.recess(Void(6.7, 3.55, depth=2.0), N.u_of(60, 38.72), -6.04); g.put(Door(1.83, 2.13, leaves=2, leaf=Leaf("p", (), handle="lever"), mat="paint_grey", frame=.05, depth=.1), g.L / 2, -6.04); S.put(Door(.96, 2.13, leaf=Leaf("p", (), handle="lever"), mat="paint_grey", frame=.05, depth=.1), S.u_of(58.35, SW), -6.08); s = b.walls([(60.0, 19.5), (63.2, 19.5), (63.2, 33.4), (60.0, 33.4)], z1=-2.70, z0=-9.6, mat=CF, closed=False, name="service"); [joints(g, *g.a, -.87) for g in s]; s[0].gable((3.19, -2.70), (0.01, -1.45)); s[2].gable((3.19, -1.45), (0.01, -2.70)); s[0].outline, s[2].outline = [(0.0, -1.45)], [(s[2].L, -1.45)]
-    b.quad((60, 19.7, -1.65), (63.05, 19.7, -2.86), (63.05, 33.2, -2.86), (60, 33.2, -1.65), "roof_gravel"); o = Window(3.0, 1.5, Louver(), depth=.1, mat=BZ); o.lod2 = False; s[1].put(o, 7.0, -5.2)
-    b.note("White Hall, north-west side toward the ravine: never photographed; bays, ribbon windows, the box with the sloping roof, the open bays below follow the architects' model of 1974 (digital library) and the lidar; the door at the west corner stands where the ground is levelled for one.")
+    [N.recess(Void(6.9, 3.95, depth=2.6), N.u_of(60, y), -11.3) for y in (8.1, 15.65)]; g = N.recess(Void(6.7, 3.55, depth=2.0), N.u_of(60, 38.72), -6.04); g.put(Door(1.83, 2.13, leaves=2, leaf=Leaf("p", (), handle="lever"), mat="paint_grey", frame=.05, depth=.1), g.L / 2, -6.04); S.put(Door(.96, 2.13, leaf=Leaf("p", (), handle="lever"), mat="paint_grey", frame=.05, depth=.1), S.u_of(58.35, SW), -6.08); ravine_box(b)
+    b.note("White Hall, north-west side toward the ravine: never photographed; bays, ribbon windows, the open bays below follow the architects' model of 1974 (digital library) and the lidar; the low box before the two middle bays stands as the lidar and an aerial photograph of 2024 show it, with a strip of sloping glass along the house, but its louvre and the bars of the glass are guesses; the door at the west corner stands where the ground is levelled for one.")
 
 
 def build():

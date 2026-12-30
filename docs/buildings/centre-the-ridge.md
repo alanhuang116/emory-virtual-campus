@@ -10,7 +10,7 @@ Two residential blocks on the corner of North Decatur Road and Haygood Drive, op
 | `way/1268449467` | **east block**, Z-shaped, on the corner North Decatur Road/Haygood Drive, with community centre and leasing office | `centre_the_ridge_east.py`, slug `the-ridge-east` |
 | `way/1268449469` | parking deck of the same project, campus (599, 211), about 33 m high in campus heights, white stair towers | not modelled here |
 
-Shared parts (window, corner zone, bay, eaves, roof band): `tools/buildings/landmarks/_ridge_parts.py`.
+Shared parts (window, corner zone, bay, eaves, roof band, heat pumps): `tools/buildings/landmarks/_ridge_parts.py`. Small things on the decks: `tools/buildings/roofs/the-ridge.json` and `the-ridge-east.json`.
 
 **Phase 2** (383 beds, L-shaped, round the north side of the deck, about campus x 600..700, y 160..270; opening planned for summer 2027): under construction. The aerial of 2025 shows the excavation and a yellow crane near (655, 215); Emory News of 14 October 2025 shows renderings; the operator's page in July 2026 says "Phase 2 coming soon". No picture of the state at the end of 2026 was found, so nothing of it is modelled.
 
@@ -50,7 +50,7 @@ The OSM outlines are the **eaves**; the walls stand about 1.45 m inside.
 - **Colour**: floors 2 to 4 cream, fifth floor all grey, corner zones, bays and recesses grey, everything white in between (belts, trims, gutter, pipes, all upright faces on the roof).
 - White rectangular downpipes 14 x 11 cm: sloping arm from the gutter to a box under the soffit, second box 1.1 to 1.4 m under the soffit, a foot that steps out over the granite. Round white vent caps in groups of one to three close under every ceiling (z 23.0, 26.3, 29.7, 33.0, 36.8).
 - Ends of the residential wings: a dark recessed slot 1.2 m wide in the middle with the corridor windows, base to eaves.
-- No balconies anywhere. Roofs: heat pumps 0.8 m square in rows, 1.3 m apart, on the white deck; their rows were read off two oblique aerials of 2024 and the nadir one of 2025. East block: two white housings over the inner corner of the south-west court (x_A 26.85..35.6, y_A -18.8..-14.6, top 39.95; x_A 38.7..41.8, y_A -17.6..-10.5, top 39.0) and two pale units on the middle wing.
+- No balconies anywhere. The decks: see "Roof and rear sides".
 
 ## West block (frame W)
 **Wall line** [M, far sides N]: (1.20, 1.11) (8.67, 1.11) (8.67, 2.28) (11.2, 2.28) (11.2, 1.43) (15.14, 1.43) (15.14, 11.3) (37.95, 11.3) (37.95, 13.5) (41.34, 13.5) (41.34, -11.6) (58.46, -11.6) (58.46, 46.8) (57.4, 46.8) (57.4, 50.3) (60.45, 50.3) (60.45, 62.85) (50.6, 62.85) (50.6, 59.55) (32.45, 59.55) (32.45, 45.05) (37.45, 45.05) (37.45, 46.6) (41.1, 46.6) (41.1, 25.15) (37.85, 25.15) (37.85, 27.95) (15.05, 27.95) (15.05, 29.7) (17.7, 29.7) (17.7, 46.6) (21.1, 46.6) (21.1, 45.05) (26.1, 45.05) (26.1, 59.65) (8.65, 59.65) (8.65, 61.35) (-1.05, 61.35) (-1.05, 50.3) (2.3, 50.3) (2.3, 46.8) (1.2, 46.8).
@@ -84,7 +84,20 @@ Windows, given as the coordinate along the wall (W1 and W2 centres, W3 edges; n 
 - **South-west leg**: court side (x -35.2), y: W3 1.37..3.42; W1 7.3; pipe 9.6; W2 11.2; W1 14.3 [M]; W2 17.6 [I]. Road end (y .9): W3 at both corners, slot in the middle [I]. South-west front (x -50.8) [N], y: W3 1.37..3.42; W1 7.75; stair with tall windows 11.7; pipe 13.4; W2 15.35; W1 18.45; W2 21.6; W2 24.65; W1 27.8; W2 30.85. North-west end (y 32.9) [I].
 
 ## Colours
-Seen in the sun: stucco cream #D8D2C4 and a neutral, slightly lilac grey #A9A6A4 (ratio of the two about 0.7); trims, gutter, pipes white; granite light grey, rough ashlar with stones 0.15 to 0.42 m long; stone belts and window frames of the ground floor cream; soffits beige with joints; roof flat asphalt shingles, red-brown to orange, about #9C5B4A; glass a little teal with white blinds. Kit: `stucco_ivory` (cream), `stucco_greige` tint 2 (grey), `stucco_bright` (belts, sills, caps, upright faces on the roof), `paint_white` (frames, pipes, gutter), `granite_ashlar`, `cast_stone`, `roof_tile_red`, `roof_membrane`. The kit has no plain red shingle: `roof_tile_red` shows ribs from near.
+Seen in the sun: stucco cream #D8D2C4 and a neutral, slightly lilac grey #A9A6A4 (ratio of the two about 0.7); trims, gutter, pipes white; granite light grey, rough ashlar with stones 0.15 to 0.42 m long; stone belts and window frames of the ground floor cream; soffits beige with joints; roof flat asphalt shingles, red-brown to orange, about #9C5B4A, deep wine red in the evening pictures of June 2024; glass a little teal with white blinds. Kit: `stucco_ivory` (cream), `stucco_greige` tint 2 (grey), `stucco_bright` (belts, sills, caps, upright faces on the roof), `paint_white` (frames, pipes, gutter), `granite_ashlar`, `cast_stone`, `roof_tile_flat` at its reddest (no ribs, the closest the kit has to a red shingle), `roof_tpo` (deck).
+
+## Roof and rear sides
+Work of December 2026 for the view from the air. The rows of heat pumps, the hoods and the red band are in the two scripts and `_ridge_parts.py`, the rest in `roofs/the-ridge.json` (26 things) and `roofs/the-ridge-east.json` (31). Frames as above.
+
+**Sources.** Two oblique aerials of June 2024 from the north-east (+-0.3 m), the nadir one of October 2025 as a check of the same rows, drone photographs of the contractor and the operator (`.cache/ref/centre/the-ridge/air/`). The lidar is older than the houses.
+
+- **Decks** [S]. White, clean: `roof_tpo`; the inner faces of the parapets and of the red band are white too. Level all over, 37.60 in the west and 37.25 in the east.
+- **Heat pumps** [M 2024, 2025]. One for every flat, 0.6 m wide and 0.7 m high, 1.25 to 1.35 m apart, in long rows that follow the corridors: 36 rows on the west block, 30 on the east block. A dark line runs along every row; it is drawn as a bundle of insulated pipes [G]. Beside the rows stand grey-beige hoods, 0.9 x 0.5 m, where the pipes go through the roof [places M, form G]: 44 and 36 of them.
+- **Red band** [M]. One row of flat shingles round every wing, 2.92 m wide; where it stops at a court, a white board closes the cut end of the hip and of its cap [1331_08, G where no picture shows it].
+- **East block only** [M]. Two white housings over the inner corner of the south-west court: x_A 26.85..35.6, y_A -18.8..-14.6, top 39.95; x_A 38.7..41.8, y_A -17.6..-10.5, top 39.0. Two pale units of about 2.3 x 2 m on the middle wing, three low white boxes 0.6 to 0.75 m wide and 3 to 7 m long on the decks [seen 2024, ducts are a guess].
+- **West block only** [S 2024]. Two darker strips beside the tower, drawn as walkway pads.
+- **Walls.** Unchanged in plan. From afar (LOD1) the windows keep their frames and the white belts their width; the narrow recesses at the ends of the wings are grey like the stucco round them. North-west and south-west fronts as described above, read off the aerials.
+- **Guessed.** Size and make of the pumps, form of the hoods, vent pipes, drains, the two doors to the decks (from the tower in the west, from the white housing in the east). Three pumps of the west block at (48.9, -7.7..-5.1) are only in the aerial of 2025.
 
 ## Around the house
 Plan in campus metres (x east, y north), +-0.1 to 0.15 m where a photograph shows it. The model draws the walls, rails, brick and ramp of the terrace, the planter and the first seat wall; brick courts, walks, beds and lawns are ground (`.cache/ref/centre/the-ridge/the-ridge_terrain.json`: 895 heights, 19 surfaces, 25 beds); furniture, lamps, trees and low plants are listed in `props_wanted.json` beside it.
@@ -106,14 +119,14 @@ No floor of a model may dip into the ground: the ground is kept below every floo
 ## Model
 | | LOD0 | LOD1 | LOD2 | shadow | file |
 |---|---|---|---|---|---|
-| west block | 48 776 | 7 714 | 1 120 | 358 | 0.95 MB |
-| east block | 59 105 | 8 994 | 1 197 | 376 | 1.28 MB |
+| west block | 49 167 | 7 618 | 1 328 | 358 | 0.98 MB |
+| east block | 59 680 | 8 874 | 1 395 | 412 | 1.32 MB |
 
 ## Not known
 - **West block**: windows of the south-east front beyond the first ten metres (trees hide most of them on every picture; they follow the opposite front, and the three that 1331_08 shows stand there), of the south-east side of the south arm, of most of the south-west court; the fittings of the entrance lobby behind the porch.
 - **East block**: the north-west front, the south-west front and both ends of the south-west leg are read off aerials only (+-0.2 to 0.3 m along the wall); the inner south-east wall of the breezeway and its lamps; the lower ends of the two handrails of the ramp; the vents of the middle wing between y_A -28 and -15.
 - **Known errors, not corrected**: the glazed front of the corner lobby stands about 0.2 m further out towards North Decatur Road than the wall above it (aov, 1331_06), it is drawn flush; the north-east face of the tower is drawn about 0.23 m too far out (x_A 82.14; N15 crossed with aov and 1331_06 gives 81.91 at both corners); the low wall between the terrace and the lawn runs about 1.4 m too far to the north-west (1331_08: it ends at campus (761.06, 153.22), in the model at (760.07, 154.24)). On 856_03 the first bay left of the entrance looks 4 to 6 % larger than in the model.
-- **Colours**: the real glass is paler and greener, the real grey cooler than the materials of the kit; the red shingles show ribs from near.
+- **Colours**: the real glass is paler and greener, the real grey cooler than the materials of the kit.
 - The university's shield over the letters EMORY is left out on purpose. Phase 2 is not drawn: no picture of its state at the end of 2026 was found.
 
 Pictures: `.cache/ref/centre/the-ridge/sources.txt`.

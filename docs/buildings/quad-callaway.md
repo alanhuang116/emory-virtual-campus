@@ -14,7 +14,7 @@ Two marble buildings by Henry Hornbostel joined by a late 20th-century link: **s
 | NE one-storey block | u +8…+28.5; v −0.7…+9 | | 278.6 (SE), 276 (NE end) | terrace 282.8 | |
 | NE portico | square turned 45°, 8 m, centre (12, −7) | | 278.6 | tile pyramid, eave 283.55 | about 285.3 [I] |
 
-Roof objects [M]: south deck: long flat glass skylight 2.5 × 7 m at its SW end (u −30…−27.5, v −14…−7). North wing: white air handler 3.5 × 2.1 m, 1.15 m above the tiles, at u 5.8…9.3, v 12.9…15; open square well 3.3 × 3 m at u 3…6.3, v 19…21.5; dark flush skylight strips on the NW slope near u −11.5, −3.5 (8 m long), 14.5 and 22 (7 m), v 20, and on the SE slope near u −7 and +17, v 13.8.
+Roof objects: measured again in December 2026, see **Roof and rear sides**.
 
 ## South wing, Quad front (faces 144°, SE) [S,M]
 Thirteen bays, symmetrical about **u = −16.4**: windows at 3.6 m from the axis, then every 3.09 m (±3.6, 6.7, 9.8, 12.9, 16.0, 19.1), three rows; centre bay = entrance.
@@ -36,6 +36,15 @@ Green copper downspouts with brackets at ±7.05 m. Pink marble quoins, alternati
 ## Link and courts [S]
 NE face: three full-height curtain-wall bays (aluminium grid, blue-grey glass, 2 panes wide) between smooth white piers with two thin pink bands; dark bronze downspout. SW face: blank cream wall with grey marble bands.
 NE portico: five white rectangular piers on a shallow curve carrying a white beam with a **pink marble frieze** 0.6 m high (same inscription as above); behind it a low red tile pyramid on round columns with a dark gutter. Forecourt: concrete squares and brick strips in a chequer, low brick walls, one granite ashlar wall with cap, black pipe rails, teak benches, clipped hedges, acorn lamps. SW court: brick and concrete paving, teak tables.
+
+## Roof and rear sides
+Second look of December 2026, for visitors who fly (lidar 2018; oblique aerial photograph of about 2005 with a solved camera, `film_mc_callaway_aerial_03`; oblique ones of June 2024; vertical one of October 2025). Places in the frame of the script: x along the Quad front from the south-west, y into the house, z = lidar - 280.
+- **Tiles** [M, colour]: `roof_tile`, tint 125 on the south wing (Quad), 200 on the north wing (Kilgo side), which is clearly paler in both photographs. Gutters show from above as a pale band 0.6 m wide.
+- **South wing**: behind the tiled front slope a sunk flat deck with old white sheet, two fans, light patches of repair; at its south-west end a glass roof with metal cheeks, x -32.25 to -29.70, from the court to the tile ridge, eaves 14.36, ridge 14.67 [M]. Seen from above its glass mirrors the sky.
+- **North wing**: four rooflights flush with the Kilgo slope, open light well 3.3 x 3 m with white lining and a condenser on its floor, white air handler 3.5 x 2.1 m, two louvred slots on the court slope, small vents [M].
+- **Link and pavilion**: flat white roofs with a raised square, drains and a dark metal edge; the strip of tiles toward the north-east court [M]. One-storey block in the north-east court: white terrace roof under a dark coping.
+- **Areaways** along the Quad front and the two basement stairs on the Kilgo side are open pits; seen from far away a lid of dark concrete stands for them.
+- Still [I]: the drains, the vent pipes on the flat roofs, and the windows below the lawn in the areaway of the Quad front.
 
 ## Materials, sRGB (sunny photos, near neutral)
 South wing ashlar pieces 0.2–0.35 m high, 0.25–0.9 m long, random, no visible joints. Share by area, measured on sunlit pictures: about 75 % white to pale grey 207,206,214 and 175,181,191, 2 to 8 % dark veined 140,146,158, 13 to 18 % pink 197,171,167 (some salmon 205,160,140). Pink band 203,193,192; torus 224,221,223; stucco 194,187,185. North wing is creamier: 229,223,224 with tan-veined pieces and little pink; arch marble 159,160,174; cream base 202,198,199; copper 107,127,128; tile in sun 172,105,83, old weathered tile 130,55,50; brick paving 92,75,82.

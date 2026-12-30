@@ -1,0 +1,10 @@
+{"note": "The low roofs under the trees: white in the aerial photograph of 2025 where the sun reaches them, with brown dirt. Fans on the ridge and the small white vent caps of the tiled roof are in the script.",
+ "things": [
+  {"kind": "drain", "x": 22.3, "y": 1.2, "seen": "2025: brown spot on the canopy of the lounge"},
+  {"kind": "stain", "x": 22.4, "y": 1.0, "w": 2.6, "d": 2.0, "dark": -100, "seen": "2025: brown spot"},
+  {"kind": "stain", "x": 17.5, "y": 8.3, "w": 4.2, "d": 1.7, "dark": -100, "seen": "leaves and dirt under the trees, guess"},
+  {"kind": "stain", "x": 12.8, "y": 8.5, "w": 2.8, "d": 1.3, "dark": -80, "seen": "guess"},
+  {"kind": "stain", "x": 23.0, "y": 6.6, "w": 1.8, "d": 3.4, "dark": -90, "seen": "guess"},
+  {"kind": "stain", "x": 29.4, "y": 0.0, "w": 4.6, "d": 1.4, "dark": -70, "seen": "2025: grey middle of the covered walk"},
+  {"kind": "drain", "x": 11.6, "y": 8.4, "seen": "guess"}
+ ]}

@@ -1,0 +1,7 @@
+{"note": "Tile on a hipped roof with eight dormers, all of them in the script (lidar 2018; both photographs show the same). No machine stands on it.",
+ "things": [
+  {"kind": "vent_pipe", "x": 10.3, "y": -7.2, "seen": "aerial: small bright white spot beside the last dormer of the front"},
+  {"kind": "vent_pipe", "x": -11.0, "y": 0.5, "seen": "aerial: pale spot near the ridge, plaza side"},
+  {"kind": "vent_pipe", "x": -19.1, "y": 4.3, "seen": "aerial: pale spot at the south-western end, plaza side"},
+  {"kind": "drain", "x": 5.0, "y": 8.4, "mat": "roof_epdm", "seen": "guess: outlet of the porch roof"}
+ ]}

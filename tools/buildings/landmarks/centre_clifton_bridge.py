@@ -3,7 +3,7 @@
 MEASURED in the lidar of 2018: road height along the bridge, kerbs at y = -7.35 and 7.85, walks 0.33 m above the road, outer kerbs 0.10 higher, tops of the railings 1.20 above the road
 at y = -8.85 and 10.05, track bed and banks. The bridge is straight; the curve on aerial photographs comes from their correction for the ground 7.6 m below.
 FROM THE PUBLIC BRIDGE INVENTORY (structure 089-0017-0): built 1962, steel beams, 3 spans, longest 14.3 m, 30.2 m in all, 19.0 m wide, 5 lanes.
-SEEN on the aerials of 2021 to 2024: light concrete deck, joints parallel to the track (11 degrees askew), pale walks with a narrow kerb and a thin railing.
+SEEN on the aerials of 2021 to 2025: light concrete deck with two mended places and yellow lines nearly worn away, joints parallel to the track (11 degrees askew), pale walks with a narrow kerb and a thin railing.
 GUESSED: number and depth of the beams, the shape of the piers and of the railing (common Georgia practice of about 1960)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -28,14 +28,24 @@ def build():
 
     # ------------------------------------------------------------ paving: rows across the bridge, from 2.5 m before the first joint to 2.6 m behind the last: the drawn asphalt begins only there, askew, with a wedge of grass before it
     J = (T0, *BENT, T1); cut = [v for j in J for v in (j - .03, j + .03)]
+    MEND = [(x - K * y - w / 2, x - K * y + w / 2, o0, o1) for x, y, w, o0, o1 in ((12.25, -5.85, 3.0, -6.65, -4.95), (21.65, 5.95, 3.0, 5.15, 6.75))]; DASH = (3.0, 12.0, 24.5)      # two mended places (from and to along the road, across it), dashes of the northbound lane line: aerials of 2024 and 2025
     ST = {0: sorted([-.9, -.55, .1, .35, .6, .85, 1.25, 1.7, 3, 5.4, 10.5, 13, 15, 17, 19.5, 24.5, 27, 28.5, 29, 29.3, 29.55, 29.8, 30, 30.4, 30.62, 30.9, *cut]), 1: sorted([-.9, .4, 1.2, 3, 15, 27, 29, 29.7, 30.5, 30.9, *cut]), 2: [-.9, T0, 1, 15, 29.2, T1, 30.9]}
-    TA, TE = -2.75, 32.9; ROADS = {l: a + ST[l] + c for l, a, c in ((0, [TA, -2.3, -1.85, -1.4], [31.35, 31.85, 32.4, TE]), (1, [TA, -1.8], [31.9, TE]), (2, [TA], [TE]))}
-    Y, V, R = ("cloth_gold", 128), ("paint_white", 90), (ROAD, None)
+    TA, TE = -2.75, 32.9; MORE = {0: [v for t0, t1, *_ in MEND for v in (t0, t0 + .14, t1 - .14, t1)] + [v for u in DASH for v in (u, u + 3)], 1: [v for m in MEND for v in m[:2]], 2: []}
+    ROADS = {l: sorted({*a, *ST[l], *MORE[l], *c}) for l, a, c in ((0, [TA, -2.3, -1.85, -1.4], [31.35, 31.85, 32.4, TE]), (1, [TA, -1.8], [31.9, TE]), (2, [TA], [TE]))}
+    Y, V, R, D_ = ("aggregate_tan", 235), ("paint_white", 90), ("step_concrete", 24), (ROAD, 175)          # the aerial of 2025: clean pale deck 167 162 160, its yellow lines worn to 190 178 168; dirt along both kerbs
     TAIL = {0: [31.2, 31.9, 32.4], 1: [32.4], 2: [32.4]}       # the walks go on over the corner of the bank behind the north joint, where the ground dips
     WALKS = {l: [v for v in ST[l] if v < 30.9] + TAIL[l] for l in ALL}
-    lanes = [(EK, -.185, *R, 0, 0), (-.185, -.075, *Y, 0, 0), (-.075, .075, *R, 0, 0), (.075, .185, *Y, 0, 0), (.185, 3.945, *R, 0, 0), (3.945, 4.055, *V, 0, 0), (4.055, WK, *R, 0, 0)]
-    edge0 = [(E0, E1, KERB, 128, .10, 1), (E1, EK - .15, WALK, None, 0, 1), (EK - .15, EK, KERB, 140, 0, 1)]; edge1 = [(WK, WK + .15, KERB, 140, 0, 1), (WK + .15, W1, WALK, None, 0, 1), (W1, W0, KERB, 128, .10, 1)]
-    GUT = -6.65; lanes = [(EK, GUT, *R, 0, 0), (GUT, -.185, *R, 0, 0), *lanes[1:]]; bands = [*edge0, (EK, GUT, *R, 0, 0), (GUT, WK, *R, 0, 0), *edge1]; ROW = {0: lanes, 1: lanes, 2: bands[3:5]}      # the gutter apart: at the north end the drawn ground rises 11 cm along the kerb
+    lanes = [(EK, -.185, *R, 0, 0), (-.185, -.075, *Y, 0, 0), (-.075, .075, *R, 0, 0), (.075, .185, *Y, 0, 0), (.185, 3.945, *R, 0, 0), (3.945, 4.055, *V, 0, 0), (4.055, 5.15, *R, 0, 0), (5.15, 6.75, *R, 0, 0), (6.75, WK - .4, *R, 0, 0), (WK - .4, WK, *D_, 0, 0)]
+    edge0 = [(E0, E1, KERB, 128, .10, 1), (E1, EK - .15, WALK, 235, 0, 1), (EK - .15, EK, KERB, 140, 0, 1)]; edge1 = [(WK, WK + .15, KERB, 140, 0, 1), (WK + .15, W1, WALK, 255, 0, 1), (W1, W0, KERB, 128, .10, 1)]
+    GUT = -6.65; lanes = [(EK, EK + .4, *D_, 0, 0), (EK + .4, GUT, *R, 0, 0), (GUT, -4.95, *R, 0, 0), (-4.95, -.185, *R, 0, 0), *lanes[1:]]; near_lanes = []
+    for o0, o1, *q in lanes:                                    # near by the seams round the mended places and the dashes have strips of their own: nothing lies on top of the deck
+        c = sorted([o0, o1] + [v for m in MEND if (o0, o1) == m[2:] for v in (o0 + .14, o1 - .14)] + [v for v in (-3.805, -3.695) if o0 < v < o1]); near_lanes += [(u, v, *q) for u, v in zip(c, c[1:])]
+    bands = [*edge0, (EK, GUT, *R, 0, 0), (GUT, WK, *R, 0, 0), *edge1]; ROW = {0: near_lanes, 1: lanes, 2: bands[3:5]}      # the gutter apart: at the north end the drawn ground rises 11 cm along the kerb
+    def skin(l, t, o, mat, tint):
+        """What the road shows at a place: the lane's own surface, a mended place, its dark seam, or a dash."""
+        for t0, t1, o0, o1 in MEND if l < 2 else ():
+            if t0 < t < t1 and o0 < o < o1: return ("asphalt", 60) if l == 0 and min(t - t0, t1 - t, o - o0, o1 - o) < .14 else (ROAD, 200)
+        return ("paint_white", 90) if l == 0 and -3.805 < o < -3.695 and any(u < t < u + 3 for u in DASH) else (mat, tint)
     def height(l):
         """The road near both ends: rows (their t) with (o, z) of the points, evenly above the drawn ground, at the outermost row flush with it."""
         c = np.unique(np.round(np.concatenate([np.linspace(o0, o1, (max(1, int(round(o1 - o0))) if l == 0 else 1) + 1) for o0, o1, *_ in ROW[l]] + [[EK + .35] if l == 0 else [], [8.35, 8.85, 9.35] if l == 0 else [9.35]]), 6)); r = {}
@@ -57,16 +67,16 @@ def build():
         return G
     for l in ALL:
         near = NEAR[l]
-        for o0, o1, mat, tint, dz, up in ([*edge0, *lanes, *edge1] if l < 2 else bands):
+        for o0, o1, mat, tint, dz, up in ([*edge0, *ROW[l], *edge1] if l < 2 else bands):
             t = WALKS[l] if up else ROADS[l]; k = [i for i in range(len(t) - 1) if l < 2 and t[i] in cut[::2]]; runs = [q for a, c in zip([0] + [i + 1 for i in k], k + [len(t) - 1]) for q in ([(a, c, 0)] if c > a else [])] + [(i, i + 1, 1) for i in k]
             for a, c, joint in runs:
-                G = sheet(t[a:c + 1], o0, o1, dz, up, max(1, int(round(o1 - o0))) if l == 0 else 1); kw = {}
-                # the kit has no yellow paint: its yellow cloth, with the texture held still where the cloth has no fold
-                if mat == "cloth_gold" and not joint: kw = dict(uv=np.dstack([.052 + .05 * (G[..., 1] - o0), -.06 * G[..., 0]]), uv_done=True, seed=0)
-                b.grid(G, "roof_metal_dark" if joint else mat, tint=60 if joint else tint, lod=(l,), **kw)
-        if l == 2: continue
+                G = sheet(t[a:c + 1], o0, o1, dz, up, max(1, int(round(o1 - o0))) if l == 0 else 1)
+                S = [("asphalt", 60)] * (c - a) if joint else [skin(l, (t[i] + t[i + 1]) / 2, (o0 + o1) / 2, mat, tint) for i in range(a, c)]; e = [0] + [i for i in range(1, c - a) if S[i] != S[i - 1]] + [c - a]
+                for i, j in zip(e, e[1:]): b.grid(G[i:j + 1], S[i][0], tint=S[i][1], lod=(l,))
         for o, (d0, u0), (d1, u1), left in ((E1, (0, 1), (.10, 1), 1), (EK, (0, 0), (0, 1), 1), (WK, (0, 0), (0, 1), 0), (W1, (0, 1), (.10, 1), 0)):   # faces of the kerbs
-            t = WALKS[l] if o in (E1, W1) else ST[l]; b.grid(np.stack([sheet(t, o, o + 1e-3, d0, u0, 1)[:, 0], sheet(t, o, o + 1e-3, d1, u1, 1)[:, 0]], 1)[1:-1], KERB, flip=bool(left), tint=126, lod=(l,))
+            if l == 2 and o in (E1, W1): continue
+            t = WALKS[l] if o in (E1, W1) else [v for v in ROADS[l] if ST[l][0] <= v <= ST[l][-1]]; b.grid(np.stack([sheet(t, o, o + 1e-3, d0, u0, 1)[:, 0], sheet(t, o, o + 1e-3, d1, u1, 1)[:, 0]], 1)[1:-1], KERB, flip=bool(left), tint=126, lod=(l,))
+        if l == 2: continue
         for o, left in ((EK, 1), (WK, 0)):                       # the street side of the walks where they go on behind the north joint
             t = np.array([v for v in WALKS[l] if v > 30.3] if l == 0 else [T1 + .03, 31.2, 32.4]); e = sheet(t, o, o + 1e-3, 0, 1, 1)[:, 0]; e[-1, 2] = float(b.ground(e[-1, 0], e[-1, 1])) + .01; f = e.copy(); f[:, 2] = np.minimum(np.asarray(b.ground(e[:, 0], e[:, 1] + (.1 if left else -.1))) - .05, e[:, 2] - .02); b.grid(np.stack([f, e], 1), KERB, flip=bool(left), tint=126, lod=(l,))
         for o, left in ((E0, 0), (W0, 1)):                       # the outer edges of the walks before the first and behind the last joint go down into the bank
@@ -75,7 +85,7 @@ def build():
     for l in ALL:
         near = NEAR[l]
         for t, flip in ((TA, False), (TE, True)): e = np.concatenate([sheet([t], o0, o1, 0, 0, max(1, int(round(o1 - o0))))[0][(1 if i else 0):] for i, (o0, o1, *_) in enumerate(ROW[l])]); b.grid(np.stack([e - [0, 0, .12], e], 1), ROAD, flip=not flip, lod=(l,))     # its end face
-        q = sheet([v for v in ROADS[l] if v < (-.5 if l == 0 else -.8)], WK, 9.35, 0, 0, 3 if l == 0 else 1); b.grid(q, ROAD, lod=(l,)); b.grid(np.stack([q[:, -1] - [0, 0, .12], q[:, -1]], 1), ROAD, flip=True, lod=(l,)); b.grid(np.stack([q[0] - [0, 0, .12], q[0]], 1), ROAD, lod=(l,))        # and before the end of the west walk
+        q = sheet([v for v in ROADS[l] if v < (-.5 if l == 0 else -.8)], WK, 9.35, 0, 0, 3 if l == 0 else 1); b.grid(q, R[0], tint=R[1], lod=(l,)); b.grid(np.stack([q[:, -1] - [0, 0, .12], q[:, -1]], 1), ROAD, flip=True, lod=(l,)); b.grid(np.stack([q[0] - [0, 0, .12], q[0]], 1), ROAD, lod=(l,))        # and before the end of the west walk
     for (o0, o1, mat, tint, dz, up) in bands:                  # floor to walk on
         if o1 - o0 < .5 or not up: continue
         t = np.array([-.9, -.2, 4, 9, 15, 21, 27, 30.2, 32.4]); a, c = (E0, EK) if o0 == E1 else (WK, W0) if o1 == W1 else (o0, o1); G = np.stack([P(t, a, -.012, up), P(t, c, -.012, up)], 1)
@@ -83,8 +93,6 @@ def build():
     near = NEAR[0]; c = np.array([EK, GUT, 0, WK]); rows = [TA, -1.85, -.9, -.55, 4, 9, 15, 21, 27, 30.62, 31.35, 31.85, TE]; F = [np.c_[P(np.full(4, t), c)[:, :2], np.interp(c, *near[t]) if t in near else P(np.full(4, t), c)[:, 2]] - [0, 0, .014] for t in rows]
     F = np.array(F); e = np.array([WK, 9.35]); K_ = np.array([np.c_[P(np.full(2, t), e)[:, :2], np.interp(e, *near[t])] - [0, 0, .014] for t in rows[:3]])
     for A in (F, K_): n, m = A.shape[:2]; i = np.arange(n * m).reshape(n, m); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); b.collide(A.reshape(-1, 3), np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]))
-    near = NEAR[0]
-    for u in (3.0, 12.0, 24.5): b.grid(sheet([u, u + 1.5, u + 3.0], -3.805, -3.695, .008, 0, 1), "paint_white", tint=90, lod=FINE)    # lane line of the northbound lanes
 
     # ------------------------------------------------------------ slab: edges, ceiling, beams
     for l in ALL:
@@ -125,7 +133,7 @@ def build():
         o = np.linspace(E0 + .02, W0 - .02, 11); zb = zc(tt) - SLAB - BEAM - .03; f = tt + .62 * k; low = np.array([min(float(g(f + .4 * k, v)), float(g(f + 1.2 * k, v)), zb - .4) for v in o]) - .7
         s = np.sign(k); F = lambda t_, z_: np.stack([t_ + K * o, o, z_ if np.ndim(z_) else np.full(len(o), z_)], -1)
         G = np.stack([F(f, low), F(f, zb)], 1); b.grid(G, "concrete_stained", flip=k < 0, lod=ALL)                  # breast wall: its front looks along the bridge
-        b.grid(np.stack([F(f, zb), F(tt + .12 * k, zb)], 1), CONC, flip=k < 0, lod=MID); b.grid(np.stack([F(tt + .12 * k, zb), F(tt + .12 * k, zc(tt) - SLAB)], 1), CONC, flip=k < 0, lod=MID)     # seat and back wall
+        w = tt + (.12 if k > 0 else .38) * k; b.grid(np.stack([F(f, zb), F(w, zb)], 1), CONC, flip=k < 0, lod=MID); b.grid(np.stack([F(w, zb), F(w, zc(tt) - SLAB)], 1), CONC, flip=k < 0, lod=MID)     # seat and back wall; in the north in front of the step of the drawn ground
         lo = float(low.min()); b.collide([F(f, low)[0], F(f, low)[-1], F(f, zb)[-1], F(f, zb)[0]], [[0, 1, 2], [0, 2, 3]])
         for o0, o1, out in ((E0, E0 + .30, E0), (W0 - .30, W0, W0)):                            # wing walls: 4.2 m back from the joint (south: under the paving), 0.7 m into the bank
             a, e = sorted((f - .02 * k, tt - (.6 if k > 0 else 4.2) * k)); u = np.linspace(a, e, 7); sg = np.sign(out); oo = out + sg * .5
@@ -165,4 +173,4 @@ def _open(ring, z0, z1, cap=False):
     return P, np.vstack([I, np.c_[np.full(n - 2, n), np.arange(n + 1, 2 * n - 1), np.arange(n + 2, 2 * n)]]) if cap else I
 
 
-if __name__ == "__main__": build().save(budget=(8000, 2000, 500), check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(8000, 2500, 600), check="--check" in sys.argv)

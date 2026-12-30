@@ -36,6 +36,17 @@ White box cornice, overhang 0.8 m, with flat rectangular **mutules** 0.42 × 0.3
 - **East side of the main block** [S]: three bays free at the south (v −24.1, −20.9, −17.4), then a recessed dark glazed joint 1.5 m wide to the extension.
 - **Extension, south face** at v −21: white smooth stucco box hovering over an **open passage** (soffit 282.35, dark behind, planters and walls), windows 1.25 m wide in two rows 283.7–286.5 and 287.8–290.0, pitch 2.6 m, bronze frames and black sills, thin grey coping. North face [aerial]: blank white walls, drum with a large single window, garden wall. Courtyard: brick floor, sloped glass, ribbon windows, black-stained benches.
 
+## Roof and rear sides
+Second look of December 2026, for visitors who fly (lidar 2018, heights and edges from the double returns of the pulses, 0.1-0.15 m; two oblique photographs of June 2024 with solved cameras; vertical one of October 2025; one night photograph taken from the business school in the east). Places in the frame of the script, not in the one above: origin campus (90.751, -133.327), x runs south along the west front from the axis of its pavilion, y goes east through the house, z = lidar - 280. The things on the roof stand in `tools/buildings/roofs/rich.json`, each with its evidence.
+- **Old block** [M, S]: the north end (4 x 3 windows), the first windows of the rear wall and the white stucco of all sides agree with the photographs.
+- **Roofs over the three joints** [M, S]: between the old block and the stair hall, the hall and the north wing, the old block and the southern box. Top 11.70-11.76, edges at x -8.95 and 9.28, a light front over dark glazing that lies farther back; no high parapet. One floor up a slab (z 3.69) closes the joint beside the old block.
+- **Stair hall** [M]: above the roof it ends at x -8.30 with a whole wall and a kerb (15.58), roof 15.38-15.47. That this wall is plain is a guess [I].
+- **Deck north of the hall** [M]: light margin at 8.10, x to -15.9 and y to 19.35, inside it a trough at 7.58.
+- **Block at the north-east corner** [M]: flat roof at 11.29, y 35.4-43.35, between two open slots 0.4 m wide behind the long walls, which stand free with their tops at 10.15. The slots go down to the ground (-0.14 in the west, 2.87 in the east). Their inner walls are dark like glass on both aerials and are glazed in the model [I]. The west wall really stands at y 34.80 (lidar and night photograph agree); the model keeps 35.20 with the outline of the house.
+- **North wing** [M, S]: windows at y 30.43, 33.22 and 36.01, sills at 3.60 and 8.05.
+- **East side**: the night photograph shows one window of the top row (southern edge x 0.3-0.6, foot 8.2, top 10.3) and the plain wall round it, without bands [S]; the rest of the row and the whole row below it are on the same grid [I]. A hedge 2 m high runs along the wall, x -14 to 8, top z 5.0 [M].
+- **No evidence at all**: the wall behind the passage in the south (x 10.60, y 26.95-44.05) with its windows and its service door [I].
+
 ## Materials, sRGB
 Stucco 220,210,191 in low sun, 202,202,210 in bright shade; slight grey streaks under the eaves. Limestone 211,187,159 low sun, 166,159,158 shade. Slate 188,179,169 glancing light, 116,109,101 dark pieces. Copper ridge 51,65,79. Bronze 30,27,31. Granite steps about 95,98,102 (estimate).
 

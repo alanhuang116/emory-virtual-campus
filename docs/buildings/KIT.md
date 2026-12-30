@@ -13,7 +13,7 @@ All commands run from the project root; `PY` stands for `.cache/tools/venv/Scrip
 
 ```
 PY tools/buildings/survey.py way/51287336 --front 36 --slug callaway     # 1. frame, footprint, roof planes, photo, sections -> survey.jpg
-   write tools/buildings/landmarks/quad_callaway.py                      # 2. massing and roof first, then facades, then the entrance
+   write tools/buildings/landmarks/quad_callaway.py                      # 2. massing and roof first, then facades, then the entrance; what stands on the roof goes into roofs/callaway.json (ROOFS.md)
 PY tools/buildings/landmarks/quad_callaway.py                            # 3. builds in 1 to 6 s, prints triangles and warnings
 PY tools/buildings/check.py callaway                                     # 4. roof and outline against lidar and 2025 photo -> check.jpg
 PY tools/buildings/camera.py callaway 0/4/60 30/10/70 "0/2/14/27/-2/3" --sheet 2      # 5. look at it: azimuth/elevation/distance[/x/y/z target[/fov]]
@@ -114,7 +114,8 @@ b.flat_roof(ring, 9.0, "roof_gravel", parapet=.9)                               
 * `r.eaves(w)` lets the soffit follow the slope; `slope=False` makes the level box of the eaves, which ends with a cheek at the gables, where the soffit always follows the slope.
 * Where a roof runs into a wall or another roof: `tiles=dict(skip=(1, 2))` leaves the tile ends of these edges away.
 * On the roof: `with r.on(x, y) as p:` stands on the slope, `b.at(x, y, r.height(x, y))` stands upright. `r.dormer, p.chimney, p.skylight, p.equipment`.
-* `b.survey.bumps(r.height)` lists what stands on the roof in the lidar: `for q in ...: with b.at(q["x"], q["y"], q["z0"]) as p: p.equipment(q["w"], q["d"], q["h"])`.
+* **Machines, vents, hatches, skylights, ducts, drains, patches do not belong into the script** but into `tools/buildings/roofs/<slug>.json`: one line for each, about fifty kinds, measured with `roofmap.py` and looked at with
+  `roofview.py`. All about it in `ROOFS.md`. (`b.survey.bumps(r.height)` and `p.equipment, p.exhaust_fan, p.duct` of older scripts still work and draw the new devices.)
 
 ## Steps, ramps, terraces, railings
 
@@ -220,7 +221,7 @@ image of the sky, some dust and a glint of the sun. All such panes of the campus
 | on the wall | `hose_bib, fire_connection, vent(w, h), junction_box, conduit([(0, .3), (0, 2.2)]), cabinet, weep_holes(x0, x1), expansion_joint(z0, z1), camera("dome" or "bullet"), wall_light("pack", "flood" or "sconce"), wall_lantern, plaque(w, h, "two\nlines"), downpipe(z0, z1, shoe=True), ladder(h)` |
 | at the door | `Door(..., button=True)` for a step-free entrance (push plate), `number="550"`, `Leaf(handle="long")`; `card_reader, push_button, canopy(w, d, rods=2), door_number` by hand |
 | on the ground | `area_drain, window_well(w), splash_block, bollard, planting_edge(path)` |
-| on a flat roof | `equipment, exhaust_fan, duct(path), cooling_tower, roof_hatch`, a railing with `handrail(..., kind="pipe", rails=2, h=1.07)`; `r.snow_guards()` on a slope |
+| on a flat roof | nothing by hand: `roofs/<slug>.json`, see `ROOFS.md`. A railing with `handrail(..., kind="pipe", rails=2, h=1.07)`; `r.snow_guards()` on a slope |
 | in brick | `lintel=dict(h=.2032, soldier=True, mat="brick_red", splay=.07)`: standing bricks over an opening; `p.soldier(x0, x1, z)` along a wall |
 
 Something missing? Two lines and a photograph to the kit's author; do not build it by hand.
@@ -256,6 +257,7 @@ The numbers in `meta` that other modules read. Doors, lamps, benches and exits c
 
 * `b.entrance = (x, y)`: the main door, first in `meta.doors`. Without it the widest door comes first. `Door(..., kind="exit")` and `kind="service"` land in `meta.exits`.
 * `b.pit(ring, z)`: the drawn terrain is lowered to z inside this ring: open basement stairs, area ways, floors of a deck below the grass. `open=False` if something lies above it.
+  The ground draws an upright face of its own all along the ring (only plain houses `g-…` are spared): your walls stand 5 cm or more inside it, and a door leaf that is set back from such a wall must not reach the ring either.
 * `b.paving.append(ring)`, ring in **campus** metres (`np.round(b.campus(ring), 2).tolist()`): "the ground module shall pave this", for a walk from your landing to the next path. Never draw slabs
   on the terrain yourself.
 * **Floors near the ground cut the earth.** The ground module removes the terrain under every surface of your model that looks up and lies between 0.9 m below and 7 cm above it. Change
@@ -352,7 +354,35 @@ PY tools/buildings/camera.py "g-*" 25/12/1.1x --sheet 5 --out .cache/shots/all
    `gen/special.py`: `@special("way/...")` runs after the doors and the glass; `g.reserve`, `g.free` and `f.bare = "all"` keep the windows by rule out of a front that is drawn by hand.
 
 As soon as somebody models one by hand (`osm=` in its script), the generated file is removed.
-Give all houses of a run in one call. Two runs at the same time can remove each other's file, because the clean-up takes a house that is just being registered for one made by hand; count the files afterwards (199 on 22 December).
+Give all houses of a run in one call and count the files afterwards (198 on 30 December). Two runs at the same time used to remove each other's files, because the clean-up took a house that was just being registered for one made by hand; `table.modelled()` now leaves out every name that begins with `g-`.
+
+### Roofs and rear sides of the ordinary houses
+
+`ordinary/houses.json` holds what the aerial photograph of October 2025 and the lidar of 2018 tell about each house (162 rows; it is read last and wins). `gen/house.py` draws what follows from it and what every such house has; `gen/rim.py`
+gives the true ground for houses that stand partly outside the fine terrain grid (there `survey.ground_height` keeps the last value of the edge, and walls hung up to six metres above the ground the game draws).
+
+Keys of a row, besides those above:
+
+| key | what it does |
+| --- | --- |
+| `skin: {mat, tint}` | covering of the sloping roofs, measured on the sunlit slopes of the photograph; `flat: {mat, tint}` the same for flat roofs |
+| `pieces: [...]` | also `name`, `mat`, `tint` (covering of this piece alone), `wall`, `gable` (materials), `windows: false`, `blank: true`, `ledge` (metres of a flat edge before the slope begins), `coping`, `attic: false`, `stand: true` (its gable wall stands above a lower roof beside it). `gables` takes letters or the numbers of ring edges |
+| `chimney: [{xy, h or top, w, d, mat, pots, rot}]` | `h` above the roof, `top` as a height; `stack: "typical"`: one brick stack at the ridge where trees hide the roof |
+| `dormers: [{x, y, w, h, kind, pitch, win, n, wall, mat}]` | dormers of any size; the front stands at (x, y) and looks down the slope there, so keep the point off small facets |
+| `on: [...]` | single things in the words of ROOFS.md, beside the small things by rule |
+| `wells: [{box, z, mat, wall, floor}]` | a level floor for machines cut into a slope, at every stage, or an open notch in the eave when `box` reaches beyond the wall and `floor` does not |
+| `yards: [{box, mat}]`, `patio` | an open sheet or terrace where the outline of the map has no house: the ground is cut out along that outline, so the sheet has to close it |
+| `units`, `small`, `attic`, `back`, `fill: false` | switch off roof units, small roof things, gable louvres, back doors, or the windows against long blank walls |
+
+By rule, and therefore typical but not observed: ridge caps, metal valleys, one to three vent pipes and low attic vents on the slope away from the street, a louvre or a small window in each gable, a back door with a stoop or a wooden deck, a kitchen
+window, the condenser, and something in every stretch of wall longer than about five metres that would be blank: small windows on a house, on other buildings a high window, a louvre, a steel door with its light or the cabinet of the meters. A house with a file in `tools/buildings/roofs/` gets none of the small roof things by rule. Two gabled halves that meet back to back
+end on the common ridge; a gable that meets a higher neighbour runs on until the neighbour's slope is as high, or becomes a hip if it never is (unless the piece says `stand`).
+
+With a file of their own in `tools/buildings/roofs/` (places of machines, vents, skylights and hatches from the photograph, heights from the lidar; whatever says `"seen": "typical"` is a guess): the shops of Emory Village and North Decatur Road
+(1401 to 1403, 1451, 1459 Oxford Road, the bank, 1545, 1556, 1574, 1685 North Decatur Road), 6, 8, 10, 11, 13, 18, 20 and 22 Eagle Row, Tufts House, the Marcus Hillel Center and five flat roofs farther out.
+
+Known to be off: the front eave of 11 Eagle Row lies up to 3 m farther out than in the model (a deep porch), the right eave of the Glenn youth building one metre farther in, 1685 North Decatur Road is 2 to 3.5 m too deep at the front, the entrance block of 1545
+about 2 m too far left. Outlines, doors and ground floors were left as they had been checked.
 
 ## Working together
 
@@ -448,7 +478,7 @@ other buildings profit. The kit only grows; names and parameters that exist keep
 * `Door(w, h, *, leaves=2, leaf=None, transom=.0, transom_cols=1, side=.0, side_light=None, mat='wood_door', frame=.07, mullion=.07, step=.0, mark=True, kind='door', button=False, reader=True, number=None, **kw)`  
   A doorway. leaves: number of leaves; leaf: Leaf(...); transom: height of a glazed strip above the leaves, with `transom_cols` panes; side: width of glazed side lights. The kit records the door for the runtime (position, heading) unless mark=False. button: a push plate for wheelchair users beside it. reader: a card reader beside it (both find a free piece of wall by themselves). number: painted on the transom or leaf.
 * `Curtain(w, h, cols=4, rows=3, *, cap=(.06, .1), hcap=None, mat='aluminium', glass='glass_curtain', spandrel=(), spandrel_mat='glass_dark', doors=None, edge=True, depth=.05, **kw)`  
-  Curtain wall or shopfront. cols, rows: numbers or lists of fractions; cap: (width, how far it stands out) of the mullions; hcap: the same for the transoms; spandrel: {row numbers from the bottom} closed with `spandrel_mat`; doors: {column: Leaf} in the bottom row.
+  Curtain wall or shopfront. cols, rows: numbers, or lists that say where the cuts lie, as rising fractions of the whole ([.3, .54, .84]: four rows); cap: (width, how far it stands out) of the mullions; hcap: the same for the transoms; spandrel: {row numbers from the bottom} closed with `spandrel_mat`; doors: {column: Leaf} in the bottom row.
 * `Void(w, h, passage=True, **kw)`  
   An open passage or arcade arch: only the lined hole. People can walk through it unless passage=False.
 * `Panel(w, h, mat, depth=.02, *, field=None, **kw)`  
@@ -463,7 +493,7 @@ other buildings profit. The kit only grows; names and parameters that exist keep
 * `Sash(cols=3, top=2, bottom=None, *, split=.5, stile=.045, rail=.035, foot=.07, muntin=None)`  
   Double-hung window: `cols` panes wide, `top` rows in the upper sash and `bottom` rows in the lower one. The upper sash stands in front.
 * `Fixed(cols=1, rows=1, stile=.045, muntin=None)`  
-  Fixed glazing, cols x rows panes. cols or rows may be a list of fractions for uneven panes.
+  Fixed glazing, cols x rows panes. cols or rows may be a list for uneven panes: where the cuts lie, as rising fractions of the whole ([.3, .54, .84]: four rows).
 * `Casement(leaves=2, cols=2, rows=4, stile=.05, muntin=None)`  
   Side-hung leaves next to each other, each with its own frame and cols x rows panes.
 * `Leaf(fields='gp', rows=(.6,), cols=1, stile=.12, kick=.2, handle='pull', hand='right', hmat='aluminium', muntins=(1, 1), *, hardware=True, plate=None, closer=None)`  
@@ -665,8 +695,6 @@ other buildings profit. The kit only grows; names and parameters that exist keep
   Flat roof at height z inside a wall ring. parapet: height of the wall above the roof (its inner face and coping are drawn here; give the outer wall z1 = z + parapet).
 * `skylight(w, l, h=.35, *, kind='ridge', mat='roof_copper', glass='glass_frosted', bays=6, curb=.25)`  
   Skylight standing on the local ground plane, w across (y) and l long (x), centred. kind: 'ridge' (lantern with sloping glass), 'flat', 'shed'.
-* `equipment(w, d, h, *, mat='hvac', louvers=True, curb=.15)`  
-  Rooftop unit: a metal box on a curb with louvred front, centred on the local origin.
 * `chimney(w, d, h, mat, *, cap_mat='limestone', pots=0, below=1.5)`  
   Chimney stack on a roof, centred on the local origin, reaching `below` metres under it.
 
@@ -739,16 +767,117 @@ other buildings profit. The kit only grows; names and parameters that exist keep
   Steel bollard with a domed top.
 * `splash_block(w=.3, d=.75, mat='step_concrete')`  
   Concrete tray under a downpipe, origin on the ground at the wall.
-* `exhaust_fan(r=.35, h=.7, mat='hvac')`  
-  Mushroom fan on a square curb.
-* `duct(path, w=.6, h=.5, mat='hvac', *, feet=2.4)`  
-  Air duct along 3-D points (its middle line, square turns, vertical pieces allowed), w wide and h high, with flanges and feet.
-* `cooling_tower(w=3.0, d=3.0, h=3.2, mat='hvac')`  
-  Cooling tower: louvred box with a fan stack, standing on short legs.
-* `roof_hatch(w=.9, d=1.1, h=.35)`  
-  Access hatch.
 * `ladder(h, w=.45, mat='aluminium', *, off=.18, above=1.0)`  
   Fixed ladder on a wall from z = 0 to h, its rails running `above` metres on.
+
+### Machines and everything else on roofs (see ROOFS.md; common to all: tint, seed, far, solid, shadow, drop, slope, lod)
+
+* `rooftop_unit(w=None, d=None, h=None, *, tons=7.5, fans=None, hood=True, flip=False, curb=.36, mat='hvac', **common)`  
+  Packaged rooftop unit on a kerb: condenser coil and fans at the right end, fresh-air hood at the left end, doors in front. Give tons (3, 5, 7.5, 10, 12.5, 15, 20, 25, 40, 60) or w, d, h. fans: (along w, along d). flip: mirrored, condenser at the left. mat: hvac (grey) or hvac_tan (beige).
+* `air_handler(w=7.5, d=2.6, h=2.9, *, sections=None, curb=.35, hood=True, walk=False, pipes=2, flip=False, mat='metal_panel_light', **common)`  
+  Large custom air handler built of sections: seams with battens, doors with windows, intake louvres under a hood at the left end, insulated pipes into its front. walk: catwalk of grating with a rail along the front. pipes: how many. flip: intake at the right.
+* `condenser(w=.9, d=.9, h=1.0, *, fans=None, stand=.12, mat='hvac', **common)`  
+  Split-system condensing unit: louvred cube with a fan on top (w > 1.5: two fans in a row), on sleepers of height stand, with its two refrigerant lines. Large and flat (w 4.5, d 2.3, h 1.2, fans (4, 2)) it is a dry cooler.
+* `mini_split(w=.95, d=.36, h=.85, *, stand=.12, mat='paint_ivory', **common)`  
+  Outdoor unit of a split system that blows forward: flat box with one fan in its front (h > 1.1: two above each other), on two feet.
+* `chiller(w=6.0, d=2.25, h=2.6, *, fans=None, stand=.3, flip=False, mat='hvac', **common)`  
+  Air-cooled chiller: rows of fans on a deck, slanting coils under it, compressors and a control panel at the left end, on steel dunnage. fans: (along w, along d).
+* `cooling_tower(w=3.0, d=3.0, h=3.2, mat='hvac', *, cells=1, stand=None, rail=True, ladder=True, pipes=True, **common)`  
+  Cooling tower: cells side by side along x, each w wide, with louvres in front and behind, basin, fan stack (h reaches its rim), guard rail, ladder at the right end and the warm water pipes on top. stand: height of the steel under it (default a tenth of h).
+* `lab_exhaust(n=3, w=None, d=1.9, h=5.0, *, pitch=1.8, plenum=None, r=None, band='paint_white', mat='hvac', **common)`  
+  Laboratory exhaust: a row of n fans on one shared plenum, each with a nozzle and a bell-mouthed wind band that throws the plume high. h: to the rim of the wind bands.
+* `exhaust_stack(r=.2, h=4.5, *, guys=3, cone=True, base=None, mat='galvanized', **common)`  
+  Tall thin exhaust stack with bolted flanges, a nozzle at its mouth and guy wires. base: height of a square box (fan or damper) it stands on.
+* `blower(w=1.7, d=1.2, h=1.7, *, stand=.25, flip=False, mat='hvac', **common)`  
+  Centrifugal exhaust fan (utility set): snail-shaped housing blowing up at its right side, motor under a cover at the front, round inlet behind, on a steel frame.
+* `mushroom_fan(w=.75, h=.7, *, d=None, up=False, curb=.3, mat='galvanized', **common)`  
+  Roof exhaust fan with a spun aluminium hood on a square kerb, w = diameter of the hood. up: blows upward through an open drum with a screen (kitchens) instead of down under the hood.
+* `relief_vent(w=1.2, d=1.2, h=.8, *, curb=.25, mat='hvac', **common)`  
+  Gravity ventilator: low square or long hood with louvred sides and a shallow hipped cap, for relief and intake air.
+* `louver_house(w=2.4, d=1.8, h=1.5, *, curb=.3, mat='metal_panel_light', **common)`  
+  Penthouse of louvres over a shaft: storm louvres on all four sides between corner posts, flat lid that sticks out.
+* `turbine_vent(w=.4, h=.6, *, d=None, mat='galvanized', **common)`  
+  Turbine ventilator: a ball of curved vanes on a round neck, turned by the wind.
+* `vent_pipe(r=.055, h=.4, *, mat='paint_grey', **common)`  
+  Plumbing vent with a lead boot; stands upright on a slope too, its flashing follows the roof.
+* `flue(r=.13, h=1.3, *, cap='rain', mat='galvanized', **common)`  
+  Flue of a boiler or a water heater: round pipe with a storm collar. cap: 'rain' (cone hat), 'tee' (closed drum) or None.
+* `gooseneck(w=.45, d=.9, h=.9, *, round=False, curb=.2, mat='galvanized', **common)`  
+  Duct that rises from the roof and bends over so that rain stays out; its screened mouth looks down at the front. round: a pipe instead of a square duct.
+* `roof_dormer(w=1.4, h=1.2, *, shape='gable', pitch=None, front='window', wall='paint_white', mat='roof_tile', over=.12, cover=None, rise=None, **common)`  
+  Dormer on a slope of tiles, slates or shingles. Its place is the middle of the foot of its front, and it looks down the slope by itself; h: height of the front up to the eave; how far it runs back follows from the slope. shape: gable, hip or shed. front: window, louver or solid. Low and small (shape shed, w 0.8, h 0.3, front louver, wall and mat galvanized) it is one of the vents of an attic. mat: the roofing of the slope.
+* `roof_chimney(w=1.0, d=.65, h=1.6, *, pots=1, cap='limestone', mat='brick_red', step=True, **common)`  
+  Chimney stack of brick or stone with a corbelled head, a cap and round clay pots. Its foot follows the slope by itself; h is measured where its middle stands.
+* `duct_run(path, w=.8, h=.6, *, z=None, round=False, mat='galvanized', flex=False, every=2.6, cap=(True, True), **common)`  
+  Air duct along points (x, y) or (x, y, height of its middle), w wide and h high (round: w = diameter), with flanged joints, steel stands and rounded elbows. z: height of the middle where a point gives none (default 0.4 m clear of the roof). mat: galvanized, insulation_white (jacketed) or paint_white. flex: a dark flexible sleeve at its first end.
+* `pipe_run(path, r=.09, n=1, *, gap=None, z=.45, mat='insulation_white', every=2.6, valve=False, tail=True, **common)`  
+  Pipes along the roof, n side by side: white insulation by default, elbows, blocks or strut stands under them. z: height of their middle. valve: a hand wheel near the start. Points: (x, y) or (x, y, z); a vertical piece is two points above each other.
+* `gas_pipe(path, r=.035, *, z=.2, every=2.4, **common)`  
+  Yellow gas pipe on rubber blocks, with a shut-off cock at its last point.
+* `cable_tray(path, w=.45, *, z=.4, cables=True, every=2.4, **common)`  
+  Ladder-type cable tray of galvanised steel on stands, with black cables lying in it.
+* `electrical_box(w=.8, d=.3, h=1.5, *, legs=.45, doors=None, mat='paint_grey', **common)`  
+  Electrical cabinet on a strut frame: doors, handles, a warning label, conduits down into the roof. Small ones (w = 0.3, h = 1.1, legs = 0.6) are disconnect switches.
+* `roof_hatch(w=.9, d=1.1, h=.35, *, rail=False, mat='galvanized', **common)`  
+  Roof hatch: insulated kerb, lid with a rounded edge, hold-open arm. rail: yellow safety rail with a gap at the front.
+* `dome_skylight(w=1.2, d=1.2, h=.45, *, n=(1, 1), gap=.5, shape='dome', glass='glass_frosted', frame='hvac', **common)`  
+  Skylight of plastic or glass on a kerb. shape: 'dome', 'pyramid', 'flat' or 'ridge' (long gable, along x). n: number in a row along x and along y, `gap` apart; w, d = one of them. glass: glass_frosted is greyish like old plastic; paint_white for the white domes, glass_dark for tinted ones.
+* `smoke_vent(w=1.25, d=2.5, h=.45, *, mat='galvanized', **common)`  
+  Smoke vent: kerb with two lids side by side and a gutter between them.
+* `bulkhead(w=3.0, d=4.0, h=2.8, *, mat='stucco_grey', top='roof_membrane', door='F', louver='R', coping='aluminium', **common)`  
+  Small house on a roof for a stair or a lift machine: walls, low metal edge, steel door with a lamp on side `door`, louvre on side `louver` (F, B, L, R or None).
+* `roof_door(w=.95, h=2.1, *, lamp=True, mat='paint_grey', **common)`  
+  Steel door with a frame, a sill and a lamp above it, for the wall of a penthouse: origin in the wall face at the foot of the door, front = -y.
+* `caged_ladder(h=4.0, w=.45, *, cage=None, off=.2, above=1.07, mat='galvanized', **common)`  
+  Fixed ladder on a wall from z = 0 to h, rails running `above` higher; a cage from 2.2 m on when it is higher than 4 m (cage = True or False decides it). Origin in the wall face, front = -y.
+* `crossover(w=.8, d=2.6, h=1.1, *, mat='galvanized', rail='paint_safety_yellow', **common)`  
+  Steps over a pipe or a parapet: stairs up and down along y with a grating on top at height h, rails on both sides.
+* `walkway(path, w=.76, *, mat='roof_walkpad', **common)`  
+  Strip of walkway pads on the membrane along points (x, y); two pads wide with w = 1.52.
+* `guard_rail(path, h=1.07, *, mat='paint_safety_yellow', feet=True, closed=False, post=2.4, **common)`  
+  Free-standing guard rail along points (x, y): two pipes on posts, each on a heavy round foot.
+* `fall_anchor(h=.45, *, w=.3, d=.3, **common)`  
+  Anchor post for a safety line: flashed foot, round post, forged ring.
+* `lightning_rods(path, h=.35, *, step=6.5, z=.0, closed=False, **common)`  
+  Lightning protection: pointed rods every `step` metres along points (x, y) with a bare conductor lying between them. z: height of the surface it runs on (top of a parapet).
+* `whip_antenna(h=3.0, *, w=.05, d=.05, foot=True, **common)`  
+  Thin white rod aerial on a short steel post.
+* `panel_antennas(h=3.0, n=3, *, w=1.6, d=1.6, size=1.4, mat='paint_ivory', **common)`  
+  Mobile phone aerials: n tall flat panels round a steel mast on a ballasted frame, with radio boxes behind them.
+* `satellite_dish(w=1.8, h=None, *, d=None, up=45.0, mesh=False, mat='paint_ivory', **common)`  
+  Satellite dish of diameter w that looks toward -y, `up` degrees above the horizon, on a pipe with a ballasted frame; turn it with rot (toward the south here).
+* `roof_camera(h=1.6, *, w=.3, d=.3, **common)`  
+  Turning camera dome on an arm at the edge of a roof.
+* `davit(h=2.4, d=1.6, *, w=.4, arm=True, mat='paint_safety_yellow', **common)`  
+  Davit for window washers: a socket on the roof and, with arm, the mast and the boom that reaches out over the edge toward -y.
+* `equipment_screen(path, h=2.4, *, closed=False, mat='louver', z=.25, frame='galvanized', bay=2.4, brace=True, cap='aluminium', **common)`  
+  Screen round machines along points (x, y), going counter-clockwise round them so that its good side looks outward: panels of `mat` (louver, metal_ribbed, metal_panel_light...) from z to h, a cap on top, and behind them steel posts with braces down to the roof.
+* `platform(w=3.0, d=2.0, h=.6, *, rail=('F', 'B', 'L', 'R'), mat='galvanized', stair=False, **common)`  
+  Steel platform with a grating floor at height h on beams and posts. rail: sides that get a guard rail. stair: steps down at the front in the middle.
+* `roof_patch(w=2.0, d=1.4, *, mat='roof_membrane', seam=True, **common)`  
+  Patch of newer or older roofing, flat on the roof; it takes the roofing under it, a little lighter or darker (or give tint, 128 = as in the table). A dark line of bleeding seam runs round it when near.
+* `roof_stain(w=3.0, d=2.0, *, mat='roof_membrane', dark=-95, **common)`  
+  Dirt that a pond leaves when it dries: a flat uneven round shape, darker than the roof it lies on (dark: by how much, 128 would be a fifth), with a darker rim.
+* `equipment_ghost(w=2.2, d=1.5, h=.16, *, mat='roof_membrane', capped=True, **common)`  
+  Trace of a machine that has gone: its kerb covered with a flat lid (capped), or only a square of cleaner roofing with a rim.
+* `tank(r=.6, h=1.8, *, lid='dome', stand=.15, mat='paint_ivory', **common)`  
+  Upright round tank or drum on a round foot: water, expansion or gas tank. lid: 'dome', 'flat' or 'open' (a round wall round an empty space). A band and a pipe on it when near.
+* `sleepers(w=2.0, d=1.6, h=.2, *, n=2, mat='steel_rusty', **common)`  
+  Beams left on a roof, or laid for a machine to come: n of them along x.
+* `roof_drain(r=.17, *, h=.12, sump=1.1, mat='roof_membrane', **common)`  
+  Roof drain: domed strainer in a clamping ring, in the middle of a square of dirtier roofing.
+* `scupper(w=.35, h=.2, *, d=.02, lip=True, mat='copper_brown', **common)`  
+  Overflow through a parapet: dark opening with a metal lining. Origin at the foot of the opening in the wall face, front = -y; lip: a spout that sticks out.
+* `parapet_trim(path, h=.6, *, z=None, thick=.3, closed=True, joint=3.0, coping='aluminium', skirt='roof_membrane', band=.3, cover=False, **common)`  
+  Finish of an existing parapet on its roof side. path: the inner foot line of the parapet, (x, y) going counter-clockwise round the roof; h: height of the parapet above the roof. Draws the strip of membrane that is turned up with its metal bar, a darker gutter line at the foot, and the joints of the coping (cover: a whole new coping of width `thick` as well).
+* `solar_rows(w=6.8, d=4.4, h=.5, *, rows=None, tilt=10.0, mat='solar_array', **common)`  
+  Solar modules in rows along x on low ballasted frames, tilted toward -y. Modules are 1.7 by 1.0 m; rows: how many (default: as many as fit in d).
+* `equipment(w, d, h, *, mat='hvac', louvers=True, curb=.15, kind=None, tint=None, **kw)`  
+  Machine of measured size, w by d by h, centred on the local origin. It becomes what usually has this size (packaged unit, air handler, condensing unit, cabinet) or `kind` of the catalogue in docs/buildings/ROOFS.md. louvers=False: a plain box on a kerb, for ducts, lids and kerbs.
+* `exhaust_fan(r=.35, h=.7, mat='hvac', **kw)`  
+  Mushroom fan on a square kerb of half width r; see mushroom_fan().
+* `duct(path, w=.6, h=.5, mat='hvac', *, feet=2.4, **kw)`  
+  Air duct along 3-D points (its middle line); see duct_run(). feet: distance of its stands, 0 for none.
 
 ### Measuring `s = b.survey`
 

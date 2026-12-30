@@ -1,0 +1,13 @@
+{"note": "Fraternity house, an ordinary house of generate.py: steep roof with a portico and the long flat roof of the house behind it. Places from the photograph of October 2025, heights from the lidar of 2018.", "things": [
+ {"kind": "mushroom", "x": 1.4, "y": 18.0, "w": 0.7, "h": 0.5, "seen": "white dot with a brown shadow"},
+ {"kind": "patch", "x": 2.4, "y": 24.4, "w": 2.6, "d": 1.6, "tint": 70, "seen": "darker rectangle"},
+ {"kind": "stain", "x": 1.8, "y": 28.2, "w": 2.8, "d": 2.8, "dark": 0.35, "seen": "leaves in the corner"},
+ {"kind": "vent_pipe", "x": 6.6, "y": 20.4, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 7.4, "y": 26.2, "h": 0.45, "seen": "typical"},
+ {"kind": "hatch", "x": 6.4, "y": 16.2, "seen": "typical: the way up"},
+ {"kind": "dormer", "x": 5.8, "y": 8.9, "wall": "roof_shingle_dark", "mat": "roof_shingle_dark", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "dark square on the rear slope"},
+ {"kind": "dormer", "x": 12.4, "y": 9.0, "wall": "roof_shingle_dark", "mat": "roof_shingle_dark", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "dark square on the rear slope"},
+ {"kind": "drain", "x": 8.9, "y": 17.2, "seen": "typical"},
+ {"kind": "drain", "x": 8.9, "y": 27.2, "seen": "typical"},
+ {"kind": "drain", "x": 24.9, "y": 10.9, "seen": "typical"}
+]}

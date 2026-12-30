@@ -12,7 +12,7 @@ Marks: **[S]** seen, **[M]** measured (lidar, resected frontal photo 002, 1.6 px
 
 All [M]. Ground: front 286.9-287.2 (285.2 at the north corner), court north 281.0, court south 282-283.4, west side 276.7 (north) to 280 (south).
 
-Roof: barrel clay tiles, eaves #3A2B26 with a boxed soffit and gutter, dark brown downspouts beside the centre block and at the corners. On the rear slopes of the front wing two long flat equipment decks (white, x 273..276, y 31..45 and 55..66 [aerial, ±1 m]); pairs of flush skylights on both slopes of the link (three pairs north, three plus three south) and small round louvred "eyebrow" vents above them; a white square chimney 2 x 1.5 m on the south hip of the front wing.
+Roof: barrel clay tiles, eaves #3A2B26 with a boxed soffit and gutter, dark brown downspouts beside the centre block and at the corners. On the rear slopes of the front wing two long flat equipment decks (white, x 273..276, y 31..45 and 55..66 [aerial, ±1 m]); pairs of flush skylights on both slopes of the link (three pairs north, four south) and half-round louvred "eyebrow" vents above them (places in the last section); a white square chimney 2 x 1.5 m on the south hip of the front wing.
 
 ## East front, to Clifton Road [S, M]
 Symmetric about **y 49.15**. Centre block 18.7 m wide projects 0.3-0.4 m (y 39.8..58.5). Bay offsets from the axis (m):
@@ -56,3 +56,16 @@ Clipped evergreen hedges and azaleas along the front, two large round magnolias 
 - Photos `harris/` 001, 002, 005 (east front), 003, 004, 006, 007-010 (centre details), 013, 014 (balcony from below), 011 (south court from the south), 012 (vents and skylights). Blind: west side and north court at eye level.
 - **Map check**: the Emory outline is the wall line (no eaves in it) but about 2 m too far north and 1.4 m too far west; the OSM outline fits the roof within 1.2 m (needs 1.2 m south).
 - 2025 aerial: the front wing's roof leans about 6.5 m east, the rear wing's 9 m; the pictures show the west walls. The "3-4 m to the south-east" holds neither in size nor in direction.
+
+## Roof and rear sides
+Work of December 2026: `centre_harris.py` and `tools/buildings/roofs/harris.json`. Frame of the script: origin (284.187, 49.617), x to the north, y to the west (90.75 degrees).
+
+**Sources.** Lidar 2018; aerial photograph of October 2025 (0.3 m); three oblique views of June 2024 (north and east sides); photo 012 (vents and skylights from near), 011 (south court).
+
+- **Link** [M]. Pairs of skylights, each light 1.0 x 1.7 m, dark frame, white lead apron: north slope y 18.5, 24.2, 31.7, south slope 13.1, 19.4, 25.1, 33.0 (the fourth lies in the shade of a tree in 2025). Half-round louvred attic vents 1.3 m wide and 0.66 m high with a pale metal cover that runs back into the slope: eight near its ridge (y 12.6, 18.5, 24.2, 29.7), four more on the rear slope of the front wing (x -13.4, -7.3, 6.9, 12.1).
+- **Decks of the front wing** [M]. White membrane. North: white unit 2.5 x 1.7 x 0.95 m at (7.75, 5.55). South: grey thing 2 m long at (-12.8, 6.0) that was not there in 2018, built as two small condensing units [I]. Drains, one in a ring of rust.
+- **Rear wing** [M]. House on its ridge: white walls, roof edges x -5.45..0.95, y 37.2..41.45, eaves 305.7, ridge 306.63 at y 39.4, 24 degrees (lidar, 0.1 m); the louvres in it are a guess. Twelve white vents and caps on all slopes (2025).
+- **Windows** [M]. North end of the front wing: a second column at y 3.1. East wall of the rear wing: columns at x -15.3, -10.95 (011), 8.05, 12.5, 16.8 (oblique views). North end of the rear wing: column at y 41.65, rain pipe at 38.7.
+- **Fire stairs**: legs and rail posts, lost in the same way as those of the covered walk (see `centre-complex.md`), stand there now.
+- **Guessed.** The second column of the south end (after the north end); x -19.6 in the east wall, where a trunk stands in 011.
+- Tiles `roof_tile`, a seventh lighter than the material (tint 224, after 2025).

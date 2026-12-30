@@ -1,0 +1,20 @@
+{"note": "White flat roofs in steps beside a small gabled house, an ordinary house of generate.py (known only from the lidar). The penthouse, the units and the slanted step between the two roofs from the lidar of 2018 and the photograph of October 2025.", "things": [
+ {"kind": "bulkhead", "x": 8.5, "y": 10.75, "rot": 347, "w": 7.4, "d": 4.4, "h": 3.1, "mat": "stucco_white", "top": "roof_membrane", "door": "B", "louver": "L", "seen": "white block 7.4 x 4.5 m with a shadow 3 m long, top 3.1 m above the roof"},
+ {"kind": "rtu", "x": 12.6, "y": 25.4, "rot": 0, "w": 3.2, "d": 3.2, "h": 1.5, "seen": "block 1.5 m high in the lidar, under trees in the photograph"},
+ {"kind": "electrical", "x": 10.6, "y": 25.4, "rot": 90, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "rtu", "x": 8.8, "y": 18.0, "rot": 347, "w": 1.3, "d": 1.0, "h": 1.0, "seen": "white box with a shadow"},
+ {"kind": "rtu", "x": 11.3, "y": 6.3, "rot": 347, "w": 1.5, "d": 1.1, "h": 0.9, "seen": "white box in the corner"},
+ {"kind": "gas_pipe", "path": [[14.8, 22.0], [14.8, 25.0], [14.3, 25.0]], "seen": "typical: feeds the unit"},
+ {"kind": "stain", "x": 8.6, "y": 23.0, "w": 2.4, "d": 3.0, "seen": "grey cloud 2.5 m wide"},
+ {"kind": "stain", "x": 6.0, "y": 8.6, "w": 1.8, "d": 1.4, "seen": "typical"},
+ {"kind": "drain", "x": 13.0, "y": 5.4, "seen": "typical"},
+ {"kind": "drain", "x": 2.6, "y": 9.0, "seen": "typical"},
+ {"kind": "drain", "x": 5.0, "y": 20.6, "seen": "typical"},
+ {"kind": "drain", "x": 14.6, "y": 29.6, "seen": "typical"},
+ {"kind": "drain", "x": 7.0, "y": 31.4, "seen": "typical"},
+ {"kind": "drain", "x": 17.6, "y": 37.4, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 10.6, "y": 20.8, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 13.6, "y": 19.0, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 9.0, "y": 28.2, "h": 0.45, "seen": "typical"},
+ {"kind": "walkway", "path": [[8.8, 16.9], [8.8, 24.6], [10.2, 24.6]], "seen": "typical"}
+]}

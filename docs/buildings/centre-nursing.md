@@ -1,6 +1,6 @@
 # Nell Hodgson Woodruff School of Nursing (1515, street number 1520)
 
-Two cream blocks under wide hipped roofs of clay tile, opened in January 2001: a tall one of five storeys between a round lawn and Clifton Road, which stands eight metres deep in the slope (from the road only three storeys show), and a low one of three storeys on University Road. A white glazed joint connects them. Trim of Rosa Borba marble. Model: `tools/buildings/landmarks/centre_nursing.py`, slug `nursing`, way 40860286. Triangles (LOD0 / 1 / 2): 39 944 / 8 222 / 758.
+Two cream blocks under wide hipped roofs of clay tile, opened in January 2001: a tall one of five storeys between a round lawn and Clifton Road, which stands eight metres deep in the slope (from the road only three storeys show), and a low one of three storeys on University Road. A white glazed joint connects them. Trim of Rosa Borba marble. Model: `tools/buildings/landmarks/centre_nursing.py`, slug `nursing`, way 40860286. Triangles (LOD0 / 1 / 2): 40 216 / 8 544 / 774.
 
 Marks: [M] measured (lidar of 2018; photographs 001, 005, 006 and 014 solved together with it, 0.8 to 1 px, see `tools/buildings/poses/nursing.json`), [S] seen, [G] guess (every guess is also a `b.note` in the script). Heights are game heights (NAVD88 minus 280 m).
 
@@ -17,7 +17,15 @@ Marks: [M] measured (lidar of 2018; photographs 001, 005, 006 and 014 solved tog
 | low block (A) | x 0.15…27.21, y 0.37…; the north-east edge runs parallel to the tall block (yB −0.87) | 28.93 | 14.1° | 32.10 | x 1.95…25.42, y 2.03…, yB −2.46 |
 | joint (B) | x 8.7…29.57 | flat, 28.55 | | | y −2.46…2.65 |
 
-Floors 15.57, 19.9, 24.0, 28.3, 32.4. Check against the lidar: roof median 0.02 m, outline median 0.36 m; the worst place (1.17 m) is the joint. The "+17 m" findings of `check.py` are lidar points of the ground under the deep eaves. The north-east eave of the low block really rises by about 0.5 m toward the west; the model keeps it level.
+Floors 15.57, 19.9, 24.0, 28.3, 32.4. Check against the lidar: roof median 0.02 m, outline median 0.36 m. The "+17 m" findings of `check.py` are lidar points of the ground under the deep eaves.
+
+## Roof and rear sides
+
+* **Tiles** [M]: one clay tile on both blocks, as light in the aerial of 2025 as in the model; no dormers, no roof windows, no hatch (the laser shows bare tiles where the first model had one).
+* **Machine well** in the ridge side of the tall roof [M]: x 22.55..26.65, y 12.05..14.0, floor 37.2, white rim 0.13 m wide: laser points 37.1..37.3 inside it, a white rectangle with deep shade in the aerial. Two exhaust fans in it stand for laser tops at 38.6..38.8 [G: kind and size]; they are drawn in the script, there is no roof file for this house.
+* **North-east edge of the low roof** [M]: the covering is cut off along the tall block, and its edge climbs above the level gutter from 28.93 at x 33 to 29.46 at x 9; a brown board closes the gap.
+* **Roof of the joint**: flat, in deep shade between the two eaves: grey membrane; a light line crosses it at x 11.3 in the aerial (a kerb in the model; the end wall may stand there instead of at x 8.7) [G].
+* **Rear sides**: Clifton Road and the stairs are measured, see below. The north-west ends of both blocks are drawn with the window rows of the sides that are seen [G]; no photograph and no oblique aerial of 2024 shows them.
 
 ## Walls
 

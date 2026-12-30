@@ -1,0 +1,14 @@
+{
+ "note": "Bridge over Clifton Road: plain white membrane, no machines (lidar of 2018, aerials of 2024 and 2025). Joints and dirt as the aerial of 2025 shows them, heights from the laser.",
+ "things": [
+  {"kind": "patch", "x": -26.8, "y": 9.93, "w": 4.06, "d": 0.24, "rot": 26.2, "mat": "roof_membrane_grey", "tint": 90, "seam": false, "seen": "aerial of 2025: grey line across the roof where the bridge meets the lift block, a joint for movement"},
+  {"kind": "patch", "x": -13.6, "y": 17.05, "w": 4.6, "d": 0.24, "rot": 31.8, "mat": "roof_membrane_grey", "tint": 90, "seam": false, "seen": "aerial of 2025: the same line at the end of the lower arm"},
+  {"kind": "stain", "x": -28.2, "y": 13.7, "w": 4.6, "d": 0.6, "rot": -40, "mat": "roof_tpo", "dark": -44, "seen": "aerial of 2025: grey line of dirt"},
+  {"kind": "stain", "x": -24.6, "y": 5.3, "w": 5.4, "d": 0.6, "rot": -43, "mat": "roof_tpo", "dark": -38, "seen": "aerial of 2025: dirt along the outer edge of the curve"},
+  {"kind": "stain", "x": -23.0, "y": 7.39, "w": 3.5, "d": 0.6, "rot": -48, "mat": "roof_tpo", "dark": -38, "seen": "aerial of 2025: dirt along the inner edge of the curve"},
+  {"kind": "stain", "x": -17.6, "y": 5.3, "w": 5.6, "d": 0.8, "rot": -4, "mat": "roof_tpo", "dark": -35, "seen": "aerial of 2025: the same, where the curve ends"},
+  {"kind": "stain", "x": -13.0, "y": 14.6, "w": 4.2, "d": 2.2, "rot": -62, "mat": "roof_tpo", "dark": -41, "seen": "aerial of 2025: greyer part of the lower roof"},
+  {"kind": "drain", "x": -10.3, "y": 4.2, "mat": "roof_tpo", "seen": "aerial of 2025: small dark dot in the middle"},
+  {"kind": "drain", "x": -3.3, "y": 4.1, "mat": "roof_tpo", "seen": "aerial of 2025: small dark dot in the middle"}
+ ]
+}

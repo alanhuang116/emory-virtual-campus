@@ -1,0 +1,10 @@
+{"note": "Flat hall, gabled hall, low shed and lean-to, drawn by gen/special.py. No machine is seen on them from the air or in the lidar.", "things": [
+ {"kind": "vent_pipe", "x": 6.8, "y": 7.2, "r": 0.055, "h": 0.4, "seen": "a guess: there is nothing larger on this roof"},
+ {"kind": "vent_pipe", "x": 15.2, "y": 6.9, "r": 0.055, "h": 0.4, "seen": "a guess: there is nothing larger on this roof"},
+ {"kind": "vent_pipe", "x": 24.6, "y": 7.4, "r": 0.055, "h": 0.4, "seen": "a guess: there is nothing larger on this roof"},
+ {"kind": "vent_pipe", "x": 33.8, "y": 7.6, "r": 0.055, "h": 0.4, "seen": "a guess: there is nothing larger on this roof"},
+ {"kind": "vent_pipe", "x": 63.4, "y": 8.6, "r": 0.055, "h": 0.4, "seen": "a guess: there is nothing larger on this roof"},
+ {"kind": "vent_pipe", "x": 71.6, "y": 8.2, "r": 0.055, "h": 0.4, "seen": "a guess: there is nothing larger on this roof"},
+ {"kind": "drain", "x": 12.6, "y": 8.6, "r": 0.14, "seen": "a guess, at the rear edge"},
+ {"kind": "drain", "x": 30.0, "y": 8.6, "r": 0.14, "seen": "a guess, at the rear edge"}
+]}

@@ -120,9 +120,15 @@ def coping(p, line, y0, y1, mat=TC, *, h=.18, cuts=(), block=.34, seed=0):
         g = band.intersection(LineString([(a, -99), (a, 99)]))
         for q in getattr(g, "geoms", [g]):
             if q.geom_type == "LineString" and q.length > .05: z = sorted(v[1] for v in q.coords); p.quad((a - .003, y0 - .002, z[0]), (a + .003, y0 - .002, z[0]), (a + .003, y0 - .002, z[-1]), (a - .003, y0 - .002, z[-1]), "stucco_grey", tint=60, lod=FINE)
-    g = band.simplify(.05)
+    g = band.simplify(.07)
     for q in getattr(g, "geoms", [g]):
         if q.geom_type == "Polygon": slab_xz(p, ring(q), y0, y1, mat, lod=(1,))
+
+
+def far_back(p, low, t, z0, mat, top=TC, tol=.22):
+    """Back and top of a gable for the coarsest stage, where the coping is not drawn: without them one looks behind the front from the air. low: upper edge of the brickwork, t: depth of the back, z0: its foot."""
+    q = np.array(LineString(np.asarray(low, float)).simplify(tol).coords); p.poly([(x, t, z) for x, z in [(q[-1, 0], z0), (q[0, 0], z0), *q]], mat, lod=FAR)
+    for a, c in zip(q, q[1:]): p.quad((a[0], 0, a[1]), (c[0], 0, c[1]), (c[0], t, c[1]), (a[0], t, a[1]), top, lod=FAR)
 
 
 def arc(cx, cz, r, a0, a1, n, rz=None): t = np.radians(np.linspace(a0, a1, n + 1)); return [(cx + r * np.cos(q), cz + (rz or r) * np.sin(q)) for q in t]
@@ -134,13 +140,13 @@ def urn(p, h=.80, plinth=.2, mat=TC, tint=112):
     if plinth: p.box(-.165, .165, -.165, .165, 0, plinth, mat, skip="D", tint=tint, lod=MID)
     k = h / .785
     P = [(.135, 0), (.13, .035), (.066, .085), (.07, .13), (.14, .265), (.158, .355), (.153, .43), (.128, .49), (.088, .53), (.1, .548), (.052, .635), (.034, .66), (.046, .68), (.0, .785)]
-    q = Profile(P[0][0] * k, plinth); [q.to(a * k, plinth + b * k) for a, b in P[1:]]; p.revolve(q, mat, n=(10, 6, 0), tint=tint, tol=(0, .02, .1))
+    q = Profile(P[0][0] * k, plinth); [q.to(a * k, plinth + b * k) for a, b in P[1:]]; p.revolve(q, mat, n=(9, 5, 0), tint=tint, tol=(.004, .03, .1))
 
 
 def medallion(p, x, z, r=.31, mat=TC, y=0.0):
     """Round plaque with a beaded rim and a flower."""
-    p.disc(x, y, z, r, .07, mat, n=20, lod=FINE, r1=r * .95); p.disc(x, y - .07, z, r * .70, .012, mat, n=16, lod=FINE, r1=r * .68); p.disc(x, y, z, r, .07, mat, n=8, lod=(1,))
-    for t in np.radians(np.arange(0, 360, 18)): p.disc(x + np.cos(t) * r * .83, y - .07, z + np.sin(t) * r * .83, r * .075, .022, mat, n=5, r1=r * .03)
+    p.disc(x, y, z, r, .07, mat, n=16, lod=FINE, r1=r * .95); p.disc(x, y - .07, z, r * .70, .012, mat, n=12, lod=FINE, r1=r * .68); p.disc(x, y, z, r, .07, mat, n=8, lod=(1,))
+    for t in np.radians(np.arange(0, 360, 22.5)): p.disc(x + np.cos(t) * r * .83, y - .07, z + np.sin(t) * r * .83, r * .085, .022, mat, n=4, r1=r * .035)
     for k in range(8): t = np.radians(k * 45 + 22.5); c, s = np.cos(t), np.sin(t); a, b, w = r * .13, r * .56, r * .16; m = (a + b) / 2; g = [(a, 0), (m, -w), (b, 0), (m, w)]; V = [(x + c * u - s * v, y - .082, z + s * u + c * v) for u, v in g]; T = (x + c * m, y - .112, z + s * m); p.tris(np.array(V + [T]), [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]], mat, crease=10, lod=FINE)
     p.disc(x, y - .082, z, r * .14, .035, mat, n=8, r1=r * .07)
 
@@ -148,7 +154,7 @@ def medallion(p, x, z, r=.31, mat=TC, y=0.0):
 def shield(p, x, z0, z1, w=.34, mat=TC, y=0.0, small=True):
     """Cartouche with a square block and a small tail below it, z0 its foot."""
     h = z1 - z0; a = w / 2; t = z1 - h * .47; p.plate([(x - a, t), (x + a, t), (x + a, z1), (x - a, z1)], .055 - y, mat, lod=MID); b = a * .78; p.plate([(x - b, t - h * .33), (x + b, t - h * .33), (x + b, t - .004), (x - b, t - .004)], .035 - y, mat, lod=MID)
-    p.disc(x, y - .055, (t + z1) / 2, w * .24, .03, mat, n=10, r1=w * .17); [p.disc(x + s * w * .34, y - .055, z1 - h * .12, w * .10, .026, mat, n=8, r1=w * .05) for s in (-1, 1)]; [p.disc(x + s * w * .3, y - .055, t + h * .1, w * .08, .02, mat, n=8, r1=w * .04) for s in (-1, 1)]
+    p.disc(x, y - .055, (t + z1) / 2, w * .24, .03, mat, n=9, r1=w * .17); [p.disc(x + s * w * .34, y - .055, z1 - h * .12, w * .10, .026, mat, n=6, r1=w * .05) for s in (-1, 1)]; [p.disc(x + s * w * .3, y - .055, t + h * .1, w * .08, .02, mat, n=5, r1=w * .04) for s in (-1, 1)]
     if small: c = a * .42; p.plate([(x - c, z0), (x + c, z0), (x + c, z0 + h * .17), (x - c, z0 + h * .17)], .03 - y, mat, lod=FINE)
 
 
@@ -168,9 +174,9 @@ LION = lion_profile()
 
 def lion_cornice(f, z, u0, u1, *, mat=TC, step=.465, first=None, heads=True, k=1.0):
     """Lion heads and dentils of the cream cornice along the wall f between u0 and u1; the moulding itself is LION (or lion_profile(k)), set with a band at z (its foot)."""
-    u0, u1, step = u0 / k, u1 / k, step / k; first = None if first is None else first / k; n = max(1, int(round((u1 - u0) / .112)))
+    u0, u1, step = u0 / k, u1 / k, step / k; first = None if first is None else first / k; n = max(1, int(round((u1 - u0) / .13)))
     with f.on(0, z) as w, w.at(scale=k) as p:
-        for i in range(n): u = u0 + (i + .5) * (u1 - u0) / n; p.box(u - .032, u + .032, -.115, -.074, .065, .175, mat, skip="BT", lod=FINE)
+        for i in range(n): u = u0 + (i + .5) * (u1 - u0) / n; p.box(u - .037, u + .037, -.115, -.074, .065, .175, mat, skip="BT", lod=FINE)
         if heads:
             m = max(1, int(round((u1 - u0) / step))); us = u0 + (np.arange(m) + .5) * (u1 - u0) / m if first is None else np.arange(first, u1, step)
             for u in us: slab_xz(p, [(u - .052, .39), (u + .052, .39), (u + .078, .60), (u + .034, .57), (u - .034, .57), (u - .078, .60)], -.268, -.19, mat, back=False, lod=FINE); p.box(u - .042, u + .042, -.305, -.262, .36, .475, mat, skip="B", lod=FINE)
@@ -186,14 +192,15 @@ def capital(p, w, h=.36, out=.09, mat=TC):
 # ---------------------------------------------------------------------------------------------- lamps, signs, cloth
 def gooseneck(p, x, z, out=.62, mat="paint_black", light=False, r=.13):
     """Black goose-neck lamp over a sign board: foot at (x, z) on the wall, shade hanging out in front."""
-    p.disc(x, 0, z, .05, .02, mat, n=8); p.pipe([(x, -.01, z), (x, -.10, z + .13), (x, -out * .55, z + .24), (x, -out * .9, z + .16), (x, -out, z + .03)], .011, mat, n=(6, 0, 0), lod=FINE)
-    with p.at(x, -out, z - .13, tilt=(-14, 0)) as q: q.revolve(Profile(r, 0).to(r * .96, .012).to(r * .62, .085).to(r * .28, .12).to(r * .2, .17).to(0, .175), mat, n=(10, 5, 0), lod=MID, caps=False); q.poly([(np.cos(t) * r * .99, np.sin(t) * r * .99, .002) for t in np.linspace(0, -2 * np.pi, 11)[:-1]], "lamp_glow", lod=FINE)
+    p.disc(x, 0, z, .05, .02, mat, n=8); p.pipe([(x, -.01, z), (x, -.10, z + .13), (x, -out * .55, z + .24), (x, -out * .9, z + .16), (x, -out, z + .03)], .011, mat, n=(4, 0, 0), lod=FINE)
+    with p.at(x, -out, z - .13, tilt=(-14, 0)) as q: q.revolve(Profile(r, 0).to(r * .96, .012).to(r * .62, .085).to(r * .28, .12).to(r * .2, .17).to(0, .175), mat, n=(8, 5, 0), lod=MID, caps=False); q.poly([(np.cos(t) * r * .99, np.sin(t) * r * .99, .002) for t in np.linspace(0, -2 * np.pi, 9)[:-1]], "lamp_glow", lod=FINE)
     if light: p.mark("light", x, -out, z - .14, light="spot")
 
 
 def board(p, x0, x1, z0, z1, mat="paint_white", out=.06, edge=None, y=0.0):
     """Plain sign board on a wall (never lettered); edge: material of a raised border."""
-    p.box(x0, x1, y - out, y, z0, z1, mat, skip="B", lod=ALL if (x1 - x0) * (z1 - z0) > .8 else MID)
+    p.box(x0, x1, y - out, y, z0, z1, mat, skip="B", lod=MID)
+    if (x1 - x0) * (z1 - z0) > .8: p.box(x0, x1, y - out, y, z0, z1, mat, skip="BTDLR", bevel=0, lod=FAR)
     if edge: p.frame(x0 - .02, x1 + .02, z0 - .02, z1 + .02, .05, y - out - .018, y - out, edge, lod=FINE, outer=y)
 
 
@@ -244,14 +251,21 @@ def platform(b, ring, z, mat="walk_concrete", *, edge=(), foot=None, side="grani
         if L > .02: b.poly(q[::-1] if flip else q, mat, lod=FINE)
 
 
+def _uprights(p, pts, r, z0, z1, mat, lod=FINE):
+    """Many thin round bars at once, three-sided: at 15 mm nobody sees the difference to a square."""
+    t = np.radians([90, 210, 330]); c = np.c_[np.cos(t), np.sin(t)] * r; pts = np.asarray(pts, float); V, N = [], []
+    for k in range(3): A, B = c[k], c[(k + 1) % 3]; d = (B - A) / np.linalg.norm(B - A); q = np.stack([np.c_[pts[:, :2] + v, pts[:, 2] + z] for v, z in ((A, z0), (B, z0), (B, z1), (A, z1))], 1); V.append(q); N.append(np.broadcast_to([d[1], -d[0], 0], q.shape))
+    V = np.concatenate(V).reshape(-1, 3); N = np.concatenate(N).reshape(-1, 3); i = np.arange(3 * len(pts))[:, None, None] * 4; p.emit(V, (np.array([[0, 1, 2], [0, 2, 3]])[None] + i).reshape(-1, 3), N, V[:, [0, 2]], mat, lod=lod)
+
+
 def railing(p, path, *, h=1.07, mat="paint_black", post=1.85, step=.12):
     """Black picket railing of the raised walks: square posts with ball caps, a double top rail, thin uprights. path: foot line (x, y, z)."""
     q = np.asarray(path, float)
     for a, c in zip(q[:-1], q[1:]):
         L = np.linalg.norm((c - a)[:2]); k = max(1, int(round(L / post))); rot = float(np.degrees(np.arctan2(c[1] - a[1], c[0] - a[0]))); up = lambda z: np.stack([a, c]) + [0, 0, z]
-        p.bar(up(h - .015), .04, .03, mat); p.bar(up(h - .155), .032, .028, mat, lod=FINE); p.bar(up(.105), .032, .028, mat, lod=FINE); n = max(1, int(round(L / step))); p._pickets(a + (c - a) * ((np.arange(n) + .5) / n)[:, None], .0075, .105, h - .155, rot, mat)
+        p.bar(up(h - .015), .04, .03, mat); p.bar(up(h - .155), .032, .028, mat, lod=FINE); p.bar(up(.105), .032, .028, mat, lod=FINE); n = max(1, int(round(L / step))); _uprights(p, a + (c - a) * ((np.arange(n) + .5) / n)[:, None], .0098, .105, h - .155, mat)
         for t in np.linspace(0, 1, k + 1)[(0 if a is q[0] or np.allclose(a, q[0]) else 1):]:
-            with p.at(*(a + (c - a) * t), rot=rot) as r: r.box(-.032, .032, -.032, .032, -.12, h + .05, mat, skip="D", lod=MID); r.box(-.042, .042, -.042, .042, h + .05, h + .07, mat, lod=FINE); r.revolve(Profile(.016, h + .07).to(.045, h + .105).to(.04, h + .14).to(.0, h + .162), mat, n=(6, 0, 0), lod=FINE, caps=False)
+            with p.at(*(a + (c - a) * t), rot=rot) as r: r.box(-.032, .032, -.032, .032, -.12, h + .05, mat, skip="D", lod=MID); r.box(-.042, .042, -.042, .042, h + .05, h + .07, mat, skip="D", bevel=0, lod=FINE); r.revolve(Profile(.02, h + .07).to(.046, h + .112).to(.0, h + .162), mat, n=(6, 0, 0), lod=FINE, caps=False)
         p._fence_collide(a, c, h)
 
 
@@ -269,10 +283,57 @@ def lantern(p):
     """Lamp of the walks in front of the row: black post, funnel-shaped collar, ribbed glass bowl under a domed lid, 5.2 m in all (picture of 2012)."""
     q = Profile(.21, 0); BLK = "paint_black"
     for v in ((.215, .05), (.19, .10), (.17, .16), (.155, .34), (.11, .46), (.082, .52), (.09, .56), (.07, .60)): q.to(*v)
-    p.revolve(q, BLK, n=(9, 5, 0), tol=(0, .02, .1), caps=False); p.revolve(Profile(.068, 0).to(.06, 4.12), BLK, n=(8, 4, 3), tol=(0, .02, .1), caps=False); q = Profile(.062, 4.08)
+    p.revolve(q, BLK, n=(8, 4, 0), tol=(.002, .02, .1), caps=False); p.revolve(Profile(.068, 0).to(.06, 4.12), BLK, n=(6, 3, 3), tol=(0, .02, .1), caps=False); q = Profile(.062, 4.08)
     for v in ((.085, 4.14), (.112, 4.40), (.135, 4.52), (.135, 4.63)): q.to(*v)
-    p.revolve(q, BLK, n=(9, 5, 0), tol=(.004, .02, .1)); p.revolve(Profile(.13, 4.63).to(.165, 4.78).to(.198, 4.95), "lamp_glow", n=(12, 6, 4), tol=(.002, .02, .1), caps=False); q = Profile(.214, 4.945)
+    p.revolve(q, BLK, n=(8, 4, 0), tol=(.004, .02, .1)); p.revolve(Profile(.13, 4.63).to(.165, 4.78).to(.198, 4.95), "lamp_glow", n=(10, 5, 4), tol=(.003, .02, .1), caps=False); q = Profile(.214, 4.945)
     for v in ((.218, 4.985), (.20, 4.99), (.172, 5.08), (.115, 5.145), (.05, 5.16), (.045, 5.185), (.0, 5.21)): q.to(*v)
-    p.revolve(q, "aluminium", n=(12, 6, 4), tol=(.002, .02, .1), caps=False); p.revolve(Profile(.205, 4.935).to(.222, 4.94).to(.222, 4.985).to(.205, 4.99), BLK, n=(12, 6, 0), lod=MID, caps=False)
+    p.revolve(q, "aluminium", n=(10, 5, 4), tol=(.003, .02, .1), caps=False); p.revolve(Profile(.205, 4.935).to(.222, 4.94).to(.222, 4.985).to(.205, 4.99), BLK, n=(10, 5, 0), lod=MID, caps=False)
     for t in np.radians(np.arange(30, 390, 60)): c, n = np.cos(t), np.sin(t); p.bar([(c * .137, n * .137, 4.62), (c * .172, n * .172, 4.78), (c * .206, n * .206, 4.95)], .014, .014, BLK, lod=FINE, caps=False)
     p.mark("light", 0, 0, 4.8, light="globe"); p.collide_box(-.09, .09, -.09, .09, 0, 2.5)
+
+
+# ---------------------------------------------------------------------------------------------- rear sides and edges of flat roofs
+def rim(b, ring, z, roof, *, sides=None, w=.26, cap="roof_tpo", inner="roof_tpo", tint=None, lod=MID):
+    """Low parapet of a flat roof on walls that have no thickness: its top, w wide, and its inner face down to the roof. ring: outline of the walls, counter-clockwise; z, roof: height of
+    the top and of the roof, numbers or functions of (x, y); sides: numbers of the sides that have one (default all)."""
+    R = np.asarray(ring, float); n = len(R); f = lambda h: h if callable(h) else (lambda x, y: h); z, roof = f(z), f(roof); S = set(range(n)) if sides is None else {s % n for s in sides}
+    d = np.roll(R, -1, 0) - R; d /= np.linalg.norm(d, axis=1)[:, None]; m = np.c_[-d[:, 1], d[:, 0]]; I = []                  # m: normals that point into the house
+    for i in range(n):
+        j = (i - 1) % n; a, c = R[i] + m[j] * (w if j in S else 0), R[i] + m[i] * (w if i in S else 0); k = d[j, 0] * d[i, 1] - d[j, 1] * d[i, 0]; e = c - a; I.append(a + d[j] * ((e[0] * d[i, 1] - e[1] * d[i, 0]) / k) if abs(k) > 1e-3 else a)
+    P = lambda q, h: (q[0], q[1], h(*q))
+    for i in sorted(S):
+        j = (i + 1) % n; b.quad(P(R[i], z), P(R[j], z), P(I[j], z), P(I[i], z), cap, tint=tint, lod=lod); b.quad(P(I[j], roof), P(I[i], roof), P(I[i], z), P(I[j], z), inner, tint=tint, lod=lod)
+        if (i - 1) % n not in S: b.quad(P(I[i], roof), P(R[i], roof), P(R[i], z), P(I[i], z), inner, tint=tint, lod=lod)
+        if j not in S: b.quad(P(R[j], roof), P(I[j], roof), P(I[j], z), P(R[j], z), inner, tint=tint, lod=lod)
+
+
+GUTTER = Profile().to(.12, .015).to(.13, .13).to(.115, .13).to(.11, .04).to(0, .04)      # box gutter, open at the top
+
+
+def gutter(walls, z, sides, mat="aluminium", gaps=()): """Gutter under the edge of a roof that falls to this side; z: its upper rim."""; walls.band(z - .13, GUTTER, mat, sides=sides, gaps=gaps, across=True, tol=(0, .005, .03), min_out=(0, 0, 0))
+
+
+def leader(p, x, z0, z1, mat="aluminium"): """Square downpipe from a gutter at z1 to the ground, plain enough for a rear wall."""; p.box(x - .04, x + .04, -.10, -.02, z0, z1 - .04, mat, skip="BTD", bevel=0, lod=MID); [p.box(x - .055, x + .055, -.108, 0, z, z + .03, mat, skip="B", bevel=0, lod=FINE) for z in (z0 + .5, (z0 + z1) / 2, z1 - .5)]
+
+
+def mast(p, x, z0, z1, *, box=True):
+    """Electric meter on the wall with its box foot at z0, and the service pipe from it through the edge of the roof up to a weather head at z1."""
+    if box: p.box(x - .17, x + .17, -.15, 0, z0, z0 + .62, "paint_grey", skip="B", bevel=0, lod=MID); p.disc(x, -.15, z0 + .40, .085, .07, "glass_dark", n=8, r1=.075); z0 = z0 + .62
+    p.pipe([(x, -.19, z0), (x, -.19, z1 - .06), (x, -.27, z1), (x, -.34, z1 - .08)], .032, "galvanized", n=(6, 0, 0), lod=FINE); p.pipe([(x, -.19, z0), (x, -.19, z1)], .036, "galvanized", n=(0, 3, 0), lod=(1,), caps=False); [p.box(x - .05, x + .05, -.225, 0, z, z + .025, "galvanized", skip="B", bevel=0, lod=FINE) for z in np.arange(z0 + .4, z1 - 1.7, 1.4)]
+
+
+def gas_meter(p, x, z, z1):
+    """Gas meter at the foot of a wall with its regulator and the yellow-grey riser that goes up to the machines on the roof."""
+    p.box(x - .17, x + .17, -.30, -.05, z + .35, z + .75, "paint_grey", bevel=0, lod=MID); p.pipe([(x - .12, -.17, z), (x - .12, -.17, z + .36)], .02, "paint_grey", n=(5, 0, 0), lod=FINE); p.disc(x + .12, -.13, z + .92, .09, .05, "paint_grey", n=8)
+    p.pipe([(x + .12, -.17, z + .74), (x + .12, -.17, z + 1.0), (x + .12, -.05, z + 1.15), (x + .12, -.05, z1)], .025, "paint_grey", n=(5, 3, 0), lod=MID)
+
+
+def shut_door(p, x, z, w=.95, h=2.1, mat="paint_grey", *, leaves=1, step=0.0, lamp=True):
+    """Steel door that nobody uses: frame, leaf and hinges on the face of the wall, no opening behind it and no mark for the paths. step: height of a concrete step in front of it."""
+    with p.at(x, 0, z) as q:
+        a = w / 2; q.frame(-a, a, 0, h, (.05, .05, 0, .05), -.035, 0, mat, lod=FINE, outer=0.0); q.quad((-a + .05, -.014, 0), (a - .05, -.014, 0), (a - .05, -.014, h - .05), (-a + .05, -.014, h - .05), mat, tint=112, lod=FINE); q.quad((-a, -.03, 0), (a, -.03, 0), (a, -.03, h), (-a, -.03, h), mat, tint=112, lod=(1,))
+        for s in range(1, leaves): u = -a + s * w / leaves; q.box(u - .02, u + .02, -.026, -.014, .02, h - .06, mat, skip="BTD", bevel=0, lod=FINE)
+        q.box(a - .17, a - .13, -.06, -.014, 1.0, 1.05, "aluminium", skip="B", bevel=0, lod=FINE)
+        if step: q.box(-a - .2, a + .2, -1.0, 0, -step - .3, -.015, "step_concrete", skip="BD", bevel=0, lod=MID, collide=True)
+        if lamp:
+            with q.at(0, 0, h + .22) as k: k.wall_light("pack", mark=False)

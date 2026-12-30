@@ -1,7 +1,7 @@
 """Small things on walls, beside doors and on flat roofs: what separates a building from a model. All are methods of Part.
 
 On a wall:   with f.on(u, z) as p: p.camera()            the origin lies in the wall face, x to the right, out is -y
-On the roof: with b.at(x, y, z) as p: p.exhaust_fan()    standing on the origin
+On the roof: see roofscape.py for machines, ducts, hatches and all the rest
 Nearly all of it exists only at LOD0 and costs 10 to 80 triangles apiece."""
 from __future__ import annotations
 import numpy as np
@@ -185,40 +185,7 @@ def splash_block(self, w=.3, d=.75, mat="step_concrete"):
 
 
 # ---------------------------------------------------------------------------------------------- on flat roofs
-@method(Part)
-def exhaust_fan(self, r=.35, h=.7, mat="hvac"):
-    """Mushroom fan on a square curb."""
-    self.box(-r, r, -r, r, 0, h * .35, mat, skip="D", lod=MID); self.revolve(Profile(r * .7, h * .35).to(r * .7, h * .55).to(r * 1.15, h * .6).to(r * 1.1, h * .8).curve(-r * 1.1, h * .2, True, 3), mat, n=(12, 6, 0), lod=MID, caps=False)
-
-
-@method(Part)
-def duct(self, path, w=.6, h=.5, mat="hvac", *, feet=2.4):
-    """Air duct along 3-D points (its middle line, square turns, vertical pieces allowed), w wide and h high, with flanges and feet."""
-    q = np.asarray(path, float); D = np.diff(q, axis=0); L = np.linalg.norm(D, axis=1); d = np.abs(D / L[:, None]); up = (0, 0, 1) if d[:, 2].max() < .97 else ((0, -1, 0) if d[:, 1].max() < .97 else (1, 0, 0)); flat = up[2] == 0; free = dict(up=up, tol=(0, 0, 0), min_out=(0, 0, 0), path_tol=(0, 0, 0))
-    def rect(e): x, y = ((h if flat else w) + e) / 2, ((w if flat else h) + e) / 2; return Profile(-x, -y).to(x, -y).to(x, y).to(-x, y).to(-x, -y)
-    self.sweep(q, rect(0), mat, lod=MID, **free)
-    for a, v, l in zip(q[:-1], D / L[:, None], L):
-        for t in np.arange(.6, l, 1.25): c = a + v * t; self.sweep([c - v * .015, c + v * .015], rect(.05), mat, lod=FINE, **free)
-        if feet and abs(v[2]) < .3:
-            for t in np.arange(.4, l, feet): c = a + v * t; self.box(c[0] - .05, c[0] + .05, c[1] - .05, c[1] + .05, 0, c[2] - h / 2, "metal_panel_dark", skip="TD", lod=FINE)
-
-
-@method(Part)
-def cooling_tower(self, w=3.0, d=3.0, h=3.2, mat="hvac"):
-    """Cooling tower: louvred box with a fan stack, standing on short legs."""
-    a, c = w / 2, d / 2; r = min(w, d) * .38; self.box(-a, a, -c, c, .3, h * .84, mat); self.revolve(Profile(r * 1.06, h * .84).to(r, h * .9).to(r * 1.03, h).to(r * .96, h).to(r * .96, h * .93), mat, n=(16, 8, 0), lod=MID, caps=False); t = np.arange(16) * np.pi / 8; self.poly(np.c_[np.cos(t) * r * .97, np.sin(t) * r * .97, np.full(16, h * .93)], "shadow_void", lod=MID)
-    for x, y, rot, l in ((0, -c - .01, 0, a), (0, c + .01, 180, a), (a + .01, 0, 90, c), (-a - .01, 0, 270, c)):
-        with self.at(x, y, 0, rot=rot, lod=MID) as p: p.quad((-l * .92, 0, .45), (l * .92, 0, .45), (l * .92, 0, h * .62), (-l * .92, 0, h * .62), "louver")
-    for x in (-a + .1, a - .1):
-        for y in (-c + .1, c - .1): self.box(x - .07, x + .07, y - .07, y + .07, 0, .3, "metal_panel_dark", skip="TD", lod=FINE)
-
-
-@method(Part)
-def roof_hatch(self, w=.9, d=1.1, h=.35):
-    """Access hatch."""
-    self.box(-w / 2, w / 2, -d / 2, d / 2, 0, h, "roof_membrane", skip="DT", lod=MID); self.box(-w / 2 - .04, w / 2 + .04, -d / 2 - .04, d / 2 + .04, h, h + .06, "aluminium", lod=MID)
-
-
+# machines, fans, ducts, cooling towers and hatches: see roofscape.py
 @method(Part)
 def ladder(self, h, w=.45, mat="aluminium", *, off=.18, above=1.0):
     """Fixed ladder on a wall from z = 0 to h, its rails running `above` metres on."""

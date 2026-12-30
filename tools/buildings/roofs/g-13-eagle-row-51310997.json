@@ -1,0 +1,9 @@
+{"note": "Sorority house, an ordinary house of generate.py: two slopes of dark shingles that miss each other by .7 m, the wall between them behind a light metal edge.", "things": [
+ {"kind": "patch", "x": 12.8, "y": 6.08, "w": 25.2, "d": 0.34, "mat": "metal_seam_white", "seen": "light strip along the high edge of the front slope"},
+ {"kind": "vent_pipe", "x": 7.4, "y": 9.6, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 14.8, "y": 9.2, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 18.0, "y": 10.2, "h": 0.45, "seen": "typical"},
+ {"kind": "dormer", "x": 4.6, "y": 7.6, "wall": "roof_shingle_dark", "mat": "roof_shingle_dark", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "typical: attic vent"},
+ {"kind": "dormer", "x": 11.4, "y": 7.6, "wall": "roof_shingle_dark", "mat": "roof_shingle_dark", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "typical: attic vent"},
+ {"kind": "dormer", "x": 22.6, "y": 7.6, "wall": "roof_shingle_dark", "mat": "roof_shingle_dark", "shape": "shed", "w": 0.4, "h": 0.14, "front": "louver", "lod": "near", "seen": "typical: attic vent"}
+]}

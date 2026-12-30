@@ -134,7 +134,7 @@ def main():
     g = clean(ghosts(F["floors"])); F["floors"] = clean(clean(F["floors"].difference(g)).buffer(-.03, join_style="mitre").buffer(.03, join_style="mitre")); print("  floors that no model has any more:", round(g.area, 1), "m2 in", len(shapely.get_parts(g)), "places")
     F["road"] = clean(shapely.set_precision(road, 1 / 256)); F["patch"] = {k: clean(shapely.set_precision(g, 1 / 256)) for k, g in P.items()}; pickle.dump(F, open(f + ".tmp", "wb")); os.replace(f + ".tmp", f)
     # ---- the map of surfaces for feet, plants and props
-    at = os.path.join(STAGE, "world", "surface.bin.gz"); S = np.frombuffer(gzip.decompress(open(at if os.path.exists(at) else os.path.join(ROOT, "public", "assets", "world", "surface.bin.gz"), "rb").read()), np.uint8).reshape(2880, 2880).copy(); C = surface.CODE; name = dict(asphalt="street or parking asphalt", concrete="concrete walk", brick="brick paving", stone="stone paving", bed="planted bed, mulch", kerb="concrete walk")
+    at = os.path.join(STAGE, "world", "surface.bin.gz"); S = np.frombuffer(gzip.decompress(open(at if os.path.exists(at) else os.path.join(ROOT, "public", "assets", "world", "surface.bin.gz"), "rb").read()), np.uint8).reshape(2880, 2880).copy(); C = surface.CODE; name = dict(asphalt="street or parking asphalt", concrete="concrete walk", brick="brick paving", stone="stone paving", bed="planted bed, mulch", gravel="gravel or railway ballast", kerb="concrete walk")
     for m, g in done:
         k = fill_poly([g], .5) > 0
         if m is None and g.area > 20: S[k] = C["woodland floor, leaf litter"] if g.bounds[1] < -60 and g.bounds[0] > 10 else C["lawn"]

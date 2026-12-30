@@ -1,0 +1,32 @@
+{"note": "North Decatur Building. Heights and places from the lidar of 2018, kinds from the photographs of June 2024 (oblique) and October 2025 (straight down; it lies 0.7 m too far south up here). Roofing, metal edges, the raised joint, the slanting low wall and the solar panels are in the script.", "things": [
+ {"kind": "cooling_tower", "x": 66.35, "y": 11.3, "w": 3.3, "d": 6.0, "h": 5.15, "cells": 2, "stand": 1.2, "rail": false, "seen": "level top 4.7 to 4.9 m over the floor of the well at x 62.8 to 69.9, y 8.0 to 14.6; two rings of five dark gaps round x 65.1 and 67.9 in the photograph: two fans side by side; dark inlet towards the car park, closed end to the north"},
+ {"kind": "pipes", "path": [[65.0, 13.3, 4.95], [65.0, 14.6, 4.95], [65.0, 14.6, 0.95], [65.0, 18.0, 0.95]], "level": 37.42, "r": 0.17, "ok": "runs under the plate round the well, which is open on this side", "seen": "two thick white pipes on the west side of the tower, one for each fan, in all three photographs; their way under the plate is a guess"},
+ {"kind": "pipes", "path": [[67.75, 13.3, 4.95], [67.75, 14.6, 4.95], [67.75, 14.6, 0.95], [67.75, 18.0, 0.95]], "level": 37.42, "r": 0.17, "ok": "runs under the plate round the well", "seen": "the second one"},
+ {"kind": "chiller", "x": 67.8, "y": 20.65, "w": 7.0, "d": 2.6, "h": 2.9, "fans": [6, 2], "tint": 90, "seen": "tops 2.8 to 2.9 m at x 64.4 to 70.5, y 19.0 to 22.0; two rows of six dark fans with pale strips between them"},
+ {"kind": "pipes", "path": [[62.75, 18.35], [68.7, 18.35]], "n": 4, "r": 0.15, "gap": 0.13, "z": 1.15, "seen": "twenty points 1.1 to 1.5 m high in front of the chiller, x 62 to 68.8, y 17.6 to 19.2"},
+ {"kind": "pipes", "path": [[63.3, 19.0, 1.15], [62.92, 19.0, 1.15], [62.92, 19.0, 2.6], [62.62, 19.0, 2.6]], "level": 37.42, "n": 2, "r": 0.1, "seen": "arched pipes and their shadow on the sunny wall of the yard, about 2.5 m up"},
+ {"kind": "tank", "x": 63.2, "y": 20.3, "r": 0.5, "h": 1.35, "seen": "four points 1.1 to 1.4 m high, a round pale spot"},
+ {"kind": "condenser", "x": 73.15, "y": 21.2, "w": 1.2, "d": 1.2, "h": 0.95, "fans": 1, "seen": "pale square beside the chiller in all three photographs, not there in 2018; its height is a guess"},
+ {"kind": "condenser", "x": 73.85, "y": 26.6, "w": 0.95, "d": 0.95, "h": 1.06, "seen": "two points 1.06 m high at the foot of the stair tower, white"},
+ {"kind": "condenser", "x": 75.35, "y": 25.75, "w": 0.9, "d": 0.9, "h": 1.0, "seen": "a second white thing beside it in June 2024"},
+
+ {"kind": "bulkhead", "x": 36.75, "y": 23.5, "w": 5.0, "d": 4.45, "h": 2.25, "mat": "stucco_bright", "tint": 112, "door": "L", "louver": null, "seen": "level top 2.25 m at x 34.4 to 39.1, y 21.4 to 25.6; white walls, nothing on the north side; the door is typical"},
+ {"kind": "relief_vent", "x": 37.35, "y": 13.4, "w": 2.55, "d": 2.5, "h": 0.87, "mat": "metal_panel_light", "seen": "sixteen points 0.8 to 0.9 m high, a white square of 2.6 m with a sharp shadow"},
+ {"kind": "relief_vent", "x": 36.35, "y": 16.9, "w": 2.5, "d": 1.05, "h": 0.51, "curb": 0.2, "mat": "metal_panel_light", "seen": "ten points 0.5 m high, white"},
+ {"kind": "mushroom", "x": 36.1, "y": 20.2, "w": 1.45, "h": 1.05, "up": true, "seen": "eight points 0.9 to 1.05 m high; white ring with a dark middle"},
+ {"kind": "mushroom", "x": 57.0, "y": 19.95, "w": 1.6, "h": 1.03, "mat": "paint_white", "seen": "eight points 1.0 m high; bright white round cap"},
+ {"kind": "mushroom", "x": 57.5, "y": 24.65, "w": 0.95, "h": 0.67, "mat": "paint_white", "seen": "two points 0.65 m high, white dot with a shadow"},
+ {"kind": "mushroom", "x": 53.15, "y": 15.1, "w": 0.5, "h": 0.45, "seen": "one panel is left out here, a pale dot in the gap"},
+ {"kind": "mushroom", "x": 38.95, "y": 11.6, "w": 0.5, "h": 0.45, "seen": "pale dot beside the white square in all three photographs"},
+ {"kind": "drain", "x": 30.6, "y": 13.0, "seen": "typical"}, {"kind": "drain", "x": 60.0, "y": 21.8, "seen": "typical"}, {"kind": "drain", "x": 38.6, "y": 9.2, "seen": "typical"},
+
+ {"kind": "hatch", "x": 65.2, "y": 30.6, "w": 0.9, "d": 1.1, "h": 0.32, "mat": "paint_white", "seen": "white spot of 0.7 by 1.1 m, lower than the laser notices"},
+ {"kind": "pipes", "path": [[41.0, 34.0], [41.0, 32.3]], "r": 0.07, "z": 0.2, "seen": "white line 2 m long from the west edge, thicker at its end"},
+ {"kind": "roof_door", "x": 4.75, "y": 30.3, "mat": "paint_white", "seen": "the stair comes up here; a white patch on this wall in both photographs"},
+ {"kind": "electrical", "x": 6.15, "y": 30.1, "w": 1.0, "d": 0.3, "h": 1.0, "mat": "paint_charcoal", "seen": "dark thing 1 m wide at the foot of the stair tower in both photographs of 2024: switches of the solar panels, a guess"},
+ {"kind": "roof_door", "x": 70.8, "y": 29.4, "rot": 270, "seen": "typical: the stair tower rises over the roof only to lead out here"},
+ {"kind": "drain", "x": 39.7, "y": 31.2, "seen": "dark spot"}, {"kind": "stain", "x": 39.7, "y": 31.3, "w": 2.8, "d": 1.5, "dark": -45, "seen": "darker round it"},
+ {"kind": "drain", "x": 52.6, "y": 30.9, "seen": "typical"}, {"kind": "drain", "x": 61.7, "y": 30.9, "seen": "typical"}, {"kind": "drain", "x": 7.2, "y": 25.4, "seen": "typical"}, {"kind": "drain", "x": 76.0, "y": 20.4, "seen": "typical"}, {"kind": "drain", "x": 76.0, "y": 11.2, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 48.0, "y": 27.6, "seen": "typical"}, {"kind": "vent_pipe", "x": 57.2, "y": 27.7, "seen": "typical"},
+ {"kind": "patch", "x": 48.5, "y": 30.2, "w": 0.8, "d": 1.4, "tint": 215, "seen": "lighter spot"}, {"kind": "patch", "x": 69.0, "y": 27.9, "w": 1.5, "d": 0.5, "tint": 255, "seen": "lighter strip"}
+]}

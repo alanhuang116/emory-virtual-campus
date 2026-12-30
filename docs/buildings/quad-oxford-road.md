@@ -60,6 +60,17 @@ White stucco up to a tan limestone band 276.17-276.49 with a shadow line; cream 
 
 NW wall u 44.1, v -1.45 ... 29.7, cream stucco: four tall dark windows at v 2.8, 7.4, 11.8, 16.4 (271.3-279). Dock court beside the street wing, u 44.1 ... 54, v 18 ... 33, floor 263.45, 1.27 m under the street storey, so two dock doors [I]; retaining wall at u 54 falling from 266.6 to 264.1 toward the street; black railing on the street end of the building wall. NE wall of the block, v -1.45, u 25.3 ... 44.1: cream stucco, dark cap, tan band 280.07-280.44, three blind white fields 1.0-1.2 m wide (u 32.2, 36.8, 41.4; 275.7-278.6), at court level a dark opening u 26.4-32.8, 2.7 m high, drawn as a recess with service doors [I]; it is not the car entrance. **NW edge of the deck**, outer face u 25.5, v -12.3 ... -37.2: concrete wall with welded mesh for climbing plants, thick light coping 275.53-275.70, black railing to 276.67 along the plaza part (v -11.6 ... -34.1). On the flat roof a ribbed metal penthouse u -1.75 ... 4.65, v 0.9 ... 7.35, top 283.26, with a slatted roof 1 m wider all round to 283.50; a bulkhead u 34 ... 44.1, v 18.4 ... 21.7 to 282.95; small units and fans.
 
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/oxford-road-building.json` and `quad_oxford_road_building.py`. Script frame as above, heights - 280.
+
+- **Roofing** [M: 2025]: white membrane, 198/196/190; it falls to eleven shallow basins with a drain in each (lidar), grey rings of dried ponds, a brown one 5 x 4 m at (8.9, 3).
+- **Machines** [M]: a slatted enclosure open to the sky near the middle, three fans, one packaged unit at the foot of the higher north-west part (roof 0.8 m below its parapet, 283.35), a relief vent, a low box.
+- **Walls over the roof** [M: 2024]: three grilles in the white rear wall of the street wing; the north-east wall is plain down to 9 m under the roof. The hips of the tiled roofs lie 0.2 to 0.3 m closer to the walls than drawn before (lidar planes).
+- **North-west end** [M: massing from the lidar]: the stair tower has its fourth wall, toward the low roof beside it; that roof has walls all round, and the gutters of the tiled roofs are closed up to the tiles. In the far stage the tower and the block behind it stand on the ground instead of hanging in the air.
+- **Service court** [M]: a flat roof over its south end, x 44.1 to 54.95, y 14.0 to 19.05, a clean plane in the lidar from 268.30 (south) to 268.60 (north) and a pale rectangle in the shade of the aerial of 2025; a wall with its top at 267.6 runs along its south and east side.
+- **Guessed**: louvred walls and door of the enclosure and what stands in it, ladder, vent pipes, that the low box is a hatch; the posts of the court roof and what it covers (dark space).
+- **Not touched**: the lidar has the parapet of the higher part at x 44.4 (drawn 44.1) and that of the north-east wall at y -1.7 (drawn -1.45); the outline is the base of the ground around it. Two more lines that differ: the retaining wall of the service court (x 54) has its top at 267.6 near y 19 to 20.5 (drawn 266.6), and the pavement over the parking deck reaches x -22.0 to -22.4 between y -14 and -48 (its wall is drawn at -20.75).
+
 ## Materials (sRGB)
 
 | Material | value | light |

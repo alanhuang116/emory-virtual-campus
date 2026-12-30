@@ -1,0 +1,13 @@
+{"note": "Clifton Tower: a flat white roof with next to nothing on it. Aerial photographs of 2019, 2021, 2023 and October 2025 (the white membrane is there in all of them), lidar of 2018 for the heights, the flue through the camera of photograph CliftonTower001.", "large": true, "things": [
+ {"kind": "flue", "x": 3.8, "y": 2.6, "r": 0.24, "h": 2.23, "cap": "tee", "seen": "photograph from the road: grey pipe .48 m thick with a wider drum on top, 2 m above the coping; its shadow with the drum lies on the roof in 2025"},
+ {"kind": "vent_pipe", "x": 1.3, "y": 12.7, "r": 0.06, "h": 1.05, "seen": "one of eight thin shadows 1.1 m long in one row, 2025: the stacks of the bathrooms, which stand back to back in the floor plan"},
+ {"kind": "vent_pipe", "x": 5.8, "y": 12.7, "r": 0.06, "h": 1.05, "seen": "the same row"}, {"kind": "vent_pipe", "x": 8.8, "y": 12.7, "r": 0.06, "h": 1.05, "seen": "the same row"},
+ {"kind": "vent_pipe", "x": 13.3, "y": 12.7, "r": 0.06, "h": 1.05, "seen": "the same row"}, {"kind": "vent_pipe", "x": 16.4, "y": 12.7, "r": 0.06, "h": 1.05, "seen": "the same row"},
+ {"kind": "vent_pipe", "x": 20.8, "y": 12.7, "r": 0.06, "h": 1.05, "seen": "the same row"}, {"kind": "vent_pipe", "x": 23.9, "y": 12.7, "r": 0.06, "h": 1.05, "seen": "the same row"},
+ {"kind": "vent_pipe", "x": 28.4, "y": 12.7, "r": 0.06, "h": 1.05, "seen": "the same row"},
+ {"kind": "vent_pipe", "x": 5.35, "y": 11.0, "h": 0.35, "seen": "dot"}, {"kind": "vent_pipe", "x": 19.4, "y": 10.9, "h": 0.35, "seen": "dot"}, {"kind": "vent_pipe", "x": 28.4, "y": 10.9, "h": 0.35, "seen": "dot"}, {"kind": "vent_pipe", "x": 8.2, "y": 15.2, "h": 0.35, "seen": "dot"},
+ {"kind": "drain", "x": 4.0, "y": 16.4, "seen": "brown patch of leaves .9 m wide"}, {"kind": "stain", "x": 4.1, "y": 16.4, "w": 1.5, "d": 1.3, "dark": -70, "seen": "the dirt round it"},
+ {"kind": "drain", "x": 6.8, "y": 7.3, "seen": "smaller brown patch"}, {"kind": "drain", "x": 26.5, "y": 7.3, "seen": "typical: the other half of the roof"}, {"kind": "drain", "x": 26.5, "y": 16.4, "seen": "typical"},
+ {"kind": "ghost", "x": 34.75, "y": 4.75, "w": 2.6, "d": 1.25, "h": 0.16, "capped": true, "seen": "white rectangle 2.7 by 1.3 m with a grey outline right behind the lift tower, .1 to .2 m high in the lidar; what it covers is not known"},
+ {"kind": "mushroom", "x": 34.9, "y": 2.4, "w": 0.7, "h": 0.6, "curb": 0.2, "seen": "grey spot .8 m wide in the middle of the roof of the lift tower"}
+]}

@@ -32,13 +32,21 @@ Everything hangs on **pink marble bands 0.25 m high, tops at z 287.42, 285.22, 2
 - **Centre bay** (8.35 m wide, projects 2.5 m, white marble): dark triangular portal, apex z 280.23, base 5.75 m wide at 276.8, reveal 2 m deep, glass doors inside; band; tablet (4.4 × 1.8 m, z 280.86–282.65) MICHAEL C. CARLOS / MUSEUM; band; two courses; band 284.94–285.2 as sill of **four square windows** 1.27 m (285.2–286.45), 2 × 2 panes, centres u −3.15, −1.5, +0.1, +1.7; pink cap 287.15–287.42; above it a closed version of the pergola: three slabs (bottoms 288.39, 289.57, 290.83), square piers, 4 dark openings 0.95 m wide per level, the top row louvred.
 - **Wings** (rear wall v −20.7): stone-coloured panels, same bands; one square window each (centres u 5.7 and −7.1, frame 1.9 m) and one door-high opening 1.25 × 3 m with pink frame (outer 1.95 m, top 280.1) used for poster panels.
 - **Main block behind** (v −11.1, u 8…16.1 and mirrored): two tall windows 1.0 × 3.4 m (1 pane × 3) at u 14.85 and 12.6, small square windows below, teal glazed double doors with pink frames at the plaza (top 279.95).
-- Round metal exhaust cap 1.9 m wide on the roof at u 3.6, v −16.7, top 295.05.
+- What stood here as a round exhaust cap 1.9 m wide at u 3.6, v −16.7 is the open stack shaft with its flues, see **Roof and rear sides**.
 
 ## NE side (faces 54°)
 Four tall windows 1.3 × 3.4 m at v −7.9, −5.1, −2.3, +0.5, a small square window under each. Along the wall a **public stair** climbs from the plaza (v −12, z 276.9) to the pavilion (v +2.7, z 280.5) in several short flights: stone-coloured parapet walls with cap at u 17.3 and 20, square white piers 0.5 m in pairs, 2.4 m high above the parapet, carrying five stepped pergolas of white concrete beams with small cross bars, vines, steel rails, wide pink portal into the pavilion. Lawn slope beside it.
 
 ## Eaves and roof [S]
 Overhang 1.0 m; smooth cream soffit with faint square panels and dark 0.3 × 0.3 m vents about every 3 m; cream-white gutter fascia 0.2 m high all round. **Clay barrel tile renewed in 2024–25: uniform light brown** (the June 2024 aerials show the roof stripped, ignore them; photos of 2010–23 show old dark brown tile).
+
+## Roof and rear sides
+Second look of December 2026, for visitors who fly (lidar 2018, vertical photograph of October 2025; the oblique ones of June 2024 show the roof without its tiles). Places in the frame of the script: x along the Quad front from the north-east, y into the house, z = lidar - 280.
+- **Tiles** [M, colour]: laid anew in 2024-25, pale salmon from above: `roof_tile_pale`, neutral tint (mean of 2025: sRGB 151,112,100).
+- **White gutter** [M]: flat white metal strip 0.54 m wide at z 11.5 round the whole roof; the tiles begin behind it 0.2 m higher. From the air it is the strongest line of the house.
+- **Stack** (-3.6, 16.5): dark brown shaft, seen from the plaza, 0.6 m wide, with a stepped steel flue. Laser points at 15.05 spread over 1.8 x 2 m and the long dark shape in 2025 speak for a deeper shaft with a second flue behind the first: that second flue is [I].
+- **Link to Carlos Hall** [M]: white sheet that falls from z 11.10 at the Quad to 10.89 at the plaza, a kerb at x 25.55-25.90, behind it a strip 0.5 m lower along the wall of Carlos Hall, one fan, grey patches. A low white box (4.0 x 2.1 m, top 11.68) closes the tiles behind the south-west pavilion.
+- **Sides**: Quad front, plaza front and the public stair after photographs; outer side of the south-west pavilion mirrored [I]. Drains are typical, not seen.
 
 ## Materials, sRGB
 Marble (Quad side, pavilions, centre bay): white with soft grey diagonal veins, 220,218,215 in sun, 155,165,174 overcast (blue cast), veins −25. Pink marble strongly streaked, 196,156,139 in sun (143,116,103 to 217,177,160). Main block NE/SE walls and rear wings: smooth stone-coloured panels, no veins, 186,177,169 (warm grey), 217,205,190 in direct sun (estimate). Concrete slabs 160,162,160, black stains 60,60,55 (estimate). Teal metal 28,44,52 dark, painted doors 45,80,88 (estimate). Tile (aerial 2025, sun) 158,133,119 NW slope, 190,165,155 lit slopes. Steps grey 120,122,125 (estimate).

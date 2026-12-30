@@ -1,0 +1,40 @@
+{"note": "Rich Building. Heights and places from the lidar of 2018, kinds and colours from the photographs of October 2025 (straight down) and June 2024 (oblique). The slate roof has nothing on it but its flat top.", "things": [
+ {"remove": {"x": -11.05, "y": 38.4}, "seen": "plain box in the place of the louvre house"},
+ {"remove": {"x": -9.5, "y": 6.55}, "seen": "one roof light 0.2 m off; there are two"},
+ {"remove": {"x": -10.9, "y": 8.6}, "seen": "hatch 0.25 m off and a little too small"},
+
+ {"roofing": {"x": -6, "y": 18, "mat": "roof_gravel", "tint": 40}, "seen": "flat tops of the two long roof lights: the same grey brown as the roof round them in all three photographs, the model had them white"},
+ {"roofing": {"x": 4.8, "y": 18, "mat": "roof_gravel", "tint": 40}, "seen": "the same"},
+ {"roofing": {"x": 1.6, "y": 13.8, "mat": "roof_membrane", "tint": 60}, "seen": "low gable between the roof lights: its sunny half is even and nearly white, 176/177/170, where the slate beside it is 140"},
+ {"roofing": {"x": -2.2, "y": 13.8, "mat": "roof_membrane", "tint": 60}, "seen": "the other half, in the shade"},
+ {"roofing": {"x": 2.2, "y": 0.8, "mat": "roof_membrane", "tint": 30}, "seen": "the roof of the pediment is the same: sunny half 164/167/163"},
+ {"roofing": {"x": -2.2, "y": 0.8, "mat": "roof_membrane", "tint": 30}, "seen": "the other half, in the shade"},
+
+ {"kind": "hatch", "x": -11.05, "y": 8.75, "w": 1.15, "d": 1.15, "h": 0.38, "mat": "paint_white", "seen": "white square with a shadow; six points 0.2 to 0.4 m high"},
+ {"kind": "skylight", "x": -9.65, "y": 6.75, "w": 1.0, "d": 1.0, "h": 0.7, "glass": "glass_dark", "frame": "bronze_dark", "seen": "two points 0.7 m high, dark brown; its dome can be seen from the street"},
+ {"kind": "skylight", "x": -9.65, "y": 8.55, "w": 1.0, "d": 1.0, "h": 0.7, "glass": "glass_dark", "frame": "bronze_dark", "seen": "two points 0.7 m high, dark brown like the first"},
+ {"kind": "pipes", "path": [[-3.4, 7.15], [3.45, 7.15]], "n": 1, "r": 0.09, "z": 0.15, "mat": "copper_dark", "seen": "straight dark brown line 7 m long without any height"},
+ {"kind": "mushroom", "x": 3.85, "y": 7.35, "w": 0.75, "h": 0.55, "curb": 0.2, "mat": "paint_white", "seen": "white dot at the end of the brown line"},
+ {"kind": "patch", "x": -0.8, "y": 5.75, "w": 2.4, "d": 0.8, "tint": 235, "seen": "bright strip at the front edge"},
+ {"kind": "stain", "x": 3.0, "y": 8.85, "w": 3.6, "d": 1.1, "dark": -60, "seen": "darker along the back edge"},
+ {"kind": "drain", "x": 8.4, "y": 7.4, "seen": "typical"},
+
+ {"kind": "ghost", "x": -10.8, "y": 38.75, "w": 2.3, "d": 1.9, "h": 0.5, "seen": "five points 0.47 to 0.54 m high round the right and the back of the louvre house: its kerb"},
+ {"kind": "louver_house", "x": -11.05, "y": 38.4, "up": 0.5, "w": 1.75, "d": 1.25, "h": 1.65, "curb": 0.1, "mat": "paint_white", "ok": "stands across the parapet, the laser leaves no doubt", "seen": "thirteen points 2.12 to 2.17 m high: a level top 1.75 by 1.25 m, white"},
+
+ {"kind": "patch", "x": -6.4, "y": 23.6, "w": 0.7, "d": 0.7, "mat": "roof_membrane", "tint": 128, "seam": false, "repeat": [2, 0, 5.25], "seen": "grid of pale dots 0.7 m wide, less than 0.2 m high, in pairs along the columns: flashed feet of roof anchors"},
+ {"kind": "patch", "x": -6.4, "y": 34.15, "w": 0.7, "d": 0.7, "mat": "roof_membrane", "tint": 128, "seam": false, "repeat": [2, 0, 5.7], "seen": "the same"},
+ {"kind": "patch", "x": -4.15, "y": 23.6, "w": 0.7, "d": 0.7, "mat": "roof_membrane", "tint": 128, "seam": false, "repeat": [2, 0, 5.3], "seen": "the same"},
+ {"kind": "patch", "x": -4.1, "y": 34.05, "w": 0.7, "d": 0.7, "mat": "roof_membrane", "tint": 128, "seam": false, "repeat": [2, 0, 5.95], "seen": "the same"},
+ {"kind": "patch", "x": -0.5, "y": 40.0, "w": 0.7, "d": 0.7, "mat": "roof_membrane", "tint": 128, "seam": false, "seen": "the same; the others of this row are under a tree"},
+ {"kind": "patch", "x": 5.4, "y": 23.5, "w": 0.7, "d": 0.7, "mat": "roof_membrane", "tint": 128, "seam": false, "repeat": [3, 0, 5.15], "seen": "the same"},
+ {"kind": "patch", "x": 7.25, "y": 23.5, "w": 0.7, "d": 0.7, "mat": "roof_membrane", "tint": 128, "seam": false, "repeat": [3, 0, 5.1], "seen": "the same"},
+ {"kind": "patch", "x": 9.5, "y": 28.5, "w": 0.7, "d": 0.7, "mat": "roof_membrane", "tint": 128, "seam": false, "seen": "the same"},
+ {"kind": "anchor", "x": -6.4, "y": 23.6, "repeat": [2, 0, 5.25], "h": 0.35, "seen": "what such feet carry"}, {"kind": "anchor", "x": -6.4, "y": 34.15, "repeat": [2, 0, 5.7], "h": 0.35, "seen": "the same"},
+ {"kind": "anchor", "x": -4.15, "y": 23.6, "repeat": [2, 0, 5.3], "h": 0.35, "seen": "the same"}, {"kind": "anchor", "x": -4.1, "y": 34.05, "repeat": [2, 0, 5.95], "h": 0.35, "seen": "the same"},
+ {"kind": "anchor", "x": -0.5, "y": 40.0, "h": 0.35, "seen": "the same"}, {"kind": "anchor", "x": 9.5, "y": 28.5, "h": 0.35, "seen": "the same"},
+ {"kind": "anchor", "x": 5.4, "y": 23.5, "repeat": [3, 0, 5.15], "h": 0.35, "seen": "the same"}, {"kind": "anchor", "x": 7.25, "y": 23.5, "repeat": [3, 0, 5.1], "h": 0.35, "seen": "the same"},
+
+ {"kind": "drain", "x": -5.3, "y": 36.9, "seen": "typical"}, {"kind": "drain", "x": 6.3, "y": 36.4, "seen": "typical"}, {"kind": "drain", "x": 0.2, "y": 22.4, "seen": "typical"},
+ {"kind": "vent_pipe", "x": -8.9, "y": 32.0, "seen": "typical, beside the wall of the lavatories"}
+]}

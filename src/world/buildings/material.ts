@@ -93,7 +93,7 @@ const VERTEX = /* glsl */ `
 		#else
 			float bU = fUv.x + mod( fUv.z, 256.0 ) * 65536.0; vBUv = vec4( bU / 512.0 - 16384.0, fUv.y / 512.0 - 32.0, 100.0, 1.0 ); if ( fUv.w > 0.0 ) vBUv.z = bPosition().y - ( fUv.w / 128.0 - 128.0 );
 			vBEm = vec4( fEm.x, ( fEm.y - 128.0 ) / 128.0, fEm.z / 255.0, mod( fEm.w, 32.0 ) / 31.0 );
-			float bA = mod( bAux, 128.0 ) * 0.049087385, bW = floor( fEm.w / 32.0 ); vec3 bT = bAxis( bN ); bT = bT * cos( bA ) + cross( bN, bT ) * sin( bA ); vBT = ( viewMatrix * vec4( bT, 0.0 ) ).xyz; if ( bU + fUv.y < 0.5 ) { vec3 bP = bPosition(); vBUv.xy = vec2( dot( bP, bT ), dot( bP, cross( bN, bT ) ) ); }
+			float bA = mod( bAux, 128.0 ) * 0.049087385, bW = floor( fEm.w / 32.0 ); vec3 bT = bAxis( bN ); bT = bT * cos( bA ) + cross( bN, bT ) * sin( bA ); vBT = ( viewMatrix * vec4( bT, 0.0 ) ).xyz; if ( bU + fUv.y < 0.5 ) { vec3 bP = bPosition(); vBUv.xy = vec2( dot( bP, bT ), dot( bP, cross( bN, bT ) ) - ( bN.y > 0.3 ? 2048.0 : 0.0 ) ); }   // on roofs far below 0, where the shader looks for eaves
 			#ifdef B_HOUSE
 			vBFac = vec4( 0.0 );
 			if ( bW > 6.5 && abs( bN.y ) < 0.3 ) { bW = 0.0; vBFac = vec4( bAux, mod( fUv.w, 256.0 ), floor( fUv.w / 256.0 ) * 32.0, floor( fEm.z / 16.0 ) * 32.0 ) / 32.0; vBUv.z = vBUv.y + mod( fEm.w, 32.0 ) * 0.25 - 2.0; vBEm.w = 1.0; vBT = ( viewMatrix * vec4( bAxis( bN ), 0.0 ) ).xyz; vBEm.z = mod( fEm.z, 16.0 ) / 15.0; }
@@ -118,25 +118,13 @@ const decode = (shader: { vertexShader: string }): void => { shader.vertexShader
 /**
  * emSunShadow() of the core with a different guard against self-shadowing: every tap is compared with the plane of the surface instead of lifting the whole
  * point 1.6 texels off it. Texels measure 2–8 cm, so lifting lit the undersides of eaves and drew speckled lines along mouldings.
- * The lot that decides between two maps at their border is drawn anew for every picture, and the temporal resolve makes a soft crossing of it: with the same
- * lot in every picture the border stood as a mesh of single pixels wherever the maps disagree (the far one knows no eaves).
+ * At the border of two maps both are read and pass softly into each other. A lot for every pixel, which the temporal resolve was to smooth, left a mesh of
+ * flickering dots wherever the maps disagree (the far one knows no eaves): seen from the air, along every shadow on a roof.
  */
 const SHADOW = /* glsl */ `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-	float bSunShadow( vec3 wp, vec3 n ) {
-		#define B_CASCADE( k ) if ( off ) { i = k; c = ( uEmCascade[ k ] * vec4( wp + n * ( k > 1 ? 0.55 : 0.0 ), 1.0 ) ).xyz; off = max( abs( c.x - 0.5 ), abs( c.y - 0.5 ) ) > edge || c.z > 1.0; }
-		float edge = 0.485 - 0.05 * interleavedGradientNoise( gl_FragCoord.xy + 5.588238 * mod( floor( uEmTime * 60.0 ), 64.0 ) ), lit = 1.0; vec3 c = vec3( 0.0 ); int i = 0; bool off = true;
-		B_CASCADE( 0 )
-		#if NUM_DIR_LIGHT_SHADOWS > 1
-			B_CASCADE( 1 )
-		#endif
-		#if NUM_DIR_LIGHT_SHADOWS > 2
-			B_CASCADE( 2 )
-		#endif
-		#if NUM_DIR_LIGHT_SHADOWS > 3
-			B_CASCADE( 3 )
-		#endif
-		mat3 M = mat3( uEmCascade[ i ] ); vec3 g = M * n, a = vec3( M[ 0 ].x, M[ 1 ].x, M[ 2 ].x ), b = vec3( M[ 0 ].z, M[ 1 ].z, M[ 2 ].z ); float bb = dot( b, b ); vec2 size = vec2( uEmCascadeFit[ i ].z ), slope = g.xy * ( bb / ( dot( a, a ) * max( - g.z, 0.16 * sqrt( bb ) ) ) );
+	float bRead( int i, vec3 c, vec3 n ) {
+		float lit = 1.0; mat3 M = mat3( uEmCascade[ i ] ); vec3 g = M * n, a = vec3( M[ 0 ].x, M[ 1 ].x, M[ 2 ].x ), b = vec3( M[ 0 ].z, M[ 1 ].z, M[ 2 ].z ); float bb = dot( b, b ); vec2 size = vec2( uEmCascadeFit[ i ].z ), slope = g.xy * ( bb / ( dot( a, a ) * max( - g.z, 0.16 * sqrt( bb ) ) ) );
 		c.z += uEmCascadeFit[ i ].x * 0.4 - dot( abs( slope ), 1.0 / size ) * 0.9;
 		// emTap() of the core: 1, 4 or 9 reads
 		vec2 u = c.xy * size + 0.5, t = floor( u ), f = u - t; float z0 = c.z - dot( c.xy, slope );
@@ -152,19 +140,25 @@ const SHADOW = /* glsl */ `
 			#define B_ROW( k, r ) dot( KX, vec3( B_TAP( k, x, r ), B_TAP( k, y, r ), B_TAP( k, z, r ) ) )
 			#define B_READ( k ) dot( KY, vec3( B_ROW( k, x ), B_ROW( k, y ), B_ROW( k, z ) ) )
 		#endif
-		if ( ! off ) {
-			if ( i == 0 ) lit = B_READ( 0 );
-			#if NUM_DIR_LIGHT_SHADOWS > 1
-				else if ( i == 1 ) lit = B_READ( 1 );
-			#endif
-			#if NUM_DIR_LIGHT_SHADOWS > 2
-				else if ( i == 2 ) lit = B_READ( 2 );
-			#endif
-			#if NUM_DIR_LIGHT_SHADOWS > 3
-				else lit = B_READ( 3 );
-			#endif
-		}
+		if ( i == 0 ) lit = B_READ( 0 );
+		#if NUM_DIR_LIGHT_SHADOWS > 1
+			else if ( i == 1 ) lit = B_READ( 1 );
+		#endif
+		#if NUM_DIR_LIGHT_SHADOWS > 2
+			else if ( i == 2 ) lit = B_READ( 2 );
+		#endif
+		#if NUM_DIR_LIGHT_SHADOWS > 3
+			else lit = B_READ( 3 );
+		#endif
 		return lit;
+	}
+	float bSunShadow( vec3 wp, vec3 n ) {
+		float lit = 0.0, left = 1.0;
+		for ( int k = 0; k < NUM_DIR_LIGHT_SHADOWS; k ++ ) if ( left > 0.0 ) {
+			vec3 c = ( uEmCascade[ k ] * vec4( wp + n * ( k > 1 ? 0.55 : 0.0 ), 1.0 ) ).xyz; vec2 d = abs( c.xy - 0.5 ); float rim = c.z > 1.0 ? 1.0 : clamp( max( d.x, d.y ) * 20.0 - 8.7, 0.0, 1.0 );
+			if ( rim < 1.0 ) { lit += left * ( 1.0 - rim ) * bRead( k, c, n ); left *= rim; }
+		}
+		return lit + left;
 	}
 #endif
 `;
@@ -172,7 +166,7 @@ const SHADOW = /* glsl */ `
 const WEATHER = /* glsl */ `
 	void bWeather( inout vec3 albedo, inout float rough, inout float metal, vec3 wp, vec3 nW, vec4 vis ) {
 		float open = emOpen( vis ) * emNoGlass( wp ), wet = uEmWeather.x * mix( 0.45, 1.0, smoothstep( - 0.1, 0.7, nW.y ) ) * mix( 0.35, 1.0, open ), s = uEmWeather.z;
-		if ( wet > 0.001 ) { albedo *= 1.0 - 0.48 * wet * smoothstep( 0.35, 0.9, rough ) * ( 1.0 - metal ); rough = mix( rough, mix( 0.22, 0.42, rough ), wet ); }
+		if ( wet > 0.001 ) { albedo *= 1.0 - 0.48 * wet * smoothstep( 0.35, 0.9, rough ) * ( 1.0 - metal ); rough = mix( rough, mix( 0.22, 0.42, rough ), wet ); albedo *= 1.0 - 0.36 * bPool; rough = mix( rough, 0.05, bPool ); }
 		if ( s > 0.001 ) {
 			float n = 0.07 + 0.86 * textureLod( uBMacro, wp.xz * 0.21, log2( max( bPx * 107.0, 1.0 ) ) ).b, k = smoothstep( 0.0, 0.25, s * 1.35 * smoothstep( 0.25, 0.85, nW.y ) * open - n * 0.35 * ( 1.0 - s * 0.6 ) );
 			albedo = mix( albedo, vec3( 0.86, 0.89, 0.94 ), k ); rough = mix( rough, 0.72, k ); metal *= 1.0 - k;

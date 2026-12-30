@@ -1,0 +1,16 @@
+{"note": "Low house with a white roof, an ordinary house of generate.py; along the front the roof is half a metre higher (lidar of 2018). Dots from the photograph of October 2025.", "things": [
+ {"kind": "mushroom", "x": 6.5, "y": 14.7, "w": 0.6, "h": 0.6, "seen": "dark dot .6 m wide"},
+ {"kind": "mushroom", "x": 5.8, "y": 13.0, "w": 0.8, "h": 0.65, "seen": "white dot with a shadow"},
+ {"kind": "drain", "x": 18.3, "y": 14.0, "seen": "dark spot with a ring"},
+ {"kind": "vent_pipe", "x": 6.8, "y": 6.4, "h": 0.45, "seen": "faint dot"},
+ {"kind": "vent_pipe", "x": 3.8, "y": 1.8, "h": 0.45, "seen": "faint dot"},
+ {"kind": "vent_pipe", "x": 14.6, "y": 9.4, "h": 0.45, "seen": "typical"},
+ {"kind": "rtu", "x": 12.4, "y": 11.2, "rot": 0, "w": 1.7, "d": 1.2, "h": 1.0, "seen": "typical: the unit of the house; the rule had one here"},
+ {"kind": "electrical", "x": 13.6, "y": 11.2, "rot": 90, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "gas_pipe", "path": [[17.4, 13.6], [17.4, 11.6], [13.3, 11.6]], "seen": "typical: feeds the unit"},
+ {"kind": "hatch", "x": 16.4, "y": 8.6, "seen": "typical: the way up"},
+ {"kind": "drain", "x": 1.4, "y": 11.8, "seen": "typical"},
+ {"kind": "drain", "x": 2.0, "y": 4.2, "seen": "typical"},
+ {"kind": "stain", "x": 9.6, "y": 9.0, "w": 2.0, "d": 1.4, "seen": "typical"},
+ {"kind": "patch", "x": 4.8, "y": 9.6, "w": 1.6, "d": 1.1, "tint": 100, "seen": "typical"}
+]}

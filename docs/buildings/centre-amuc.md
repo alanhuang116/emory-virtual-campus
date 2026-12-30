@@ -8,11 +8,11 @@ Marks: **[S]** seen in photos, **[M]** measured (lidar 2018 +-0.15 m; east front
 |---|---|---|---|
 | Hall | x 88.0..104.8, y 285.6..323.7 | eaves x 86.9..105.9, y 284.5..324.8 at **294.85** | hip, ridge **298.4** at x 96.5, y 294..315.3 |
 | West entrance bay | front x 83.55, y 298.7..310.3 | eaves x 82.5, y 297.7..311.3 at 294.95 | hip running into the main slope, ridge 297.1 at y 304.5 |
-| Connection | x 104.8..121.7, y 292.2..319.3 | edge 293.6 | flat, light gravel, dish 1.8 m, small vents |
+| Connection | x 104.8..121.7, y 292.2..319.3 | edge 293.6 | two shallow slopes, 293.51 at the walls, 293.73 on the line y 305.5; white sheets (light gravel and a dish until about 2019) |
 | Block of 1950 (a U, open to the west) | x 122.9..144.5, y 286.9..323.8 | eaves x 121.8..145.4, y 285.9..324.8 at **298.4** | hips, ridge **301.05**: x 137.6 on the east arm, y 294.5 and 316.5 on the two short arms |
-| Flat roof inside the U | x 119.9..132, y 299..312 | 296.5 | about 12 vents; long louvre wall (dark, 6 fields) on its west side above the connection |
+| Flat roof inside the U | x 119.9..132, y 299..312 | 296.42 (west) to 296.68 (east) | white sheets, seven pipes; six grey louvres between brown posts in its west wall, above the connection |
 | East entrance block | x 144.5..148.5, y 299.9..311.7 | parapet **295.05** | flat 294.8 |
-| Low north wing | x 120..136.3, y 324..330.6; x 125..132.2 to y 340.3; x 132.2..136.2 to y 337.6 | 295.5-295.9 | flat, white parapet |
+| Low north wing | x 120..136.3, y 324..330.6; x 125..132.2 to y 340.3; x 132.2..136.2 to y 337.6 | 295.8 (south) falling to 295.37 (north) | one slope, white coping |
 | Small porch roof in the corner | x 117..122, y 319.3..323.9 | 292.2 | flat |
 
 Ground [M]: plaza side 287.0-287.3; planting bed along the west wall about 286.7; south of the hall 285.0-285.5, south of the connection 284.9; east drive 286.65; north 287.2-287.5. In front of the east front, left and right of the porch, the ground falls into **areaways down to 284.9** (y 299.5..303.5 and 308..311.5, x 148.5..150.5) that light the basement.
@@ -47,7 +47,7 @@ Axis y = 305.9. Offsets from it:
 Hall end as the south end (three arched windows, x 91.1, 96.05, 101). North wall of the connection: white, one dark arched opening at x 108.5 (290..291.8). Low wing: white, smooth; west wall two narrow windows (y 325.2 and 329, 292.3-294.2) with stone belt 293.3; a yard with white tent and picnic tables between hall, wing and Turman Hall.
 
 ## Roof
-Barrel tile, brick red to brown, weathered (#A8574A sun, #7E3F39 shade); **gutter built into the slope**: a blue-grey metal upstand 0.25 m high, 0.6 m above the edge, with one or two rows of tile below it (hall, bay and the south arm of the 1950 block); hips with half-round tiles and small end ornaments. One dark square chimney or vent with metal cap at x 141, y 305.
+Barrel tile, brick red to brown, weathered (#A8574A sun, #7E3F39 shade); **gutter built into the slope**: a blue-grey metal upstand 0.25 m high, 0.6 m above the edge, with one or two rows of tile below it (hall, bay and the south arm of the 1950 block); hips with half-round tiles and small end ornaments. One square duct head, 2.2 x 2.1 m, at x 136.2, y 305.3 (the aerial lays it 5 m too far east): dark sides, white lid at 301.1.
 
 ## Colours (sRGB)
 Marble white #DCD9D4 with veins #A9ADB3; blue-grey strips #8F959C; orange-pink frieze and panels #C39A78, #CFA994; stucco #E6E3DC; frames #F2F0EA; doors west #45464C, east #2C2A28; lanterns #1F1F1F; pipes copper #8A4B38 (west), black (south). Kit: marble_white, marble_grey, marble_pink, stucco_white, roof_tile, roof_gravel, copper_brown.
@@ -56,3 +56,14 @@ Marble white #DCD9D4 with veins #A9ADB3; blue-grey strips #8F959C; orange-pink f
 - Photos: `.cache/ref/centre/amuc/` 002 (east front, 2010s), 001 (postcard about 1960, from the south-west), 003, 004 (west front when it stood inside the old university center), 005, 006, h_054kkwh7kf. `studentcenter/` 072 and 048 (west front today, through windows), 033 (its north half), 008, 138 (drone from the south-south-west). Camera solutions in `centre/_geo/cam_am9.pkl` (002), `cam_am12.pkl` (072), `pose_drone.pkl` (138; tool `_tools/dw.py wall x0 y0 x1 y1 z0 z1 out.jpg ppm`).
 - Blind: north wall of the 1950 block (behind the low wing), east wall of the low wing, basement west side, south side east of x 131.
 - **Map check**: the OSM outline (relation 7249634, no name) is good: 0.93 overlap with the roofs, lines about 0.5 m inside the eaves and 0.6 m outside the walls, so use the walls in the table. Emory's outline is wrong here (hall 5.5 m too far west, the rest 3 m too far east). The 2025 aerial leans due **east**, not south-east: 3.7 m at the hall's eaves, 4.8 m at the 1950 block.
+
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/amuc.json` and `centre_amuc.py`. Building frame: campus x - 100, y - 300, turned 0.4 degrees.
+- **Roofing** [M]: the connection, the roof inside the U, the north wing, the corner roof and the box in the yard carry **white sheets** in the aerials of 2024 and 2025 (2019 in 138 the connection still had light gravel). Slopes and levels from the laser survey: see the table; box in the yard 290.18 (0.7 m higher than built before), corner roof 292.24. A box with a black top south of the roof inside the U was an error and is gone.
+- **Gutters in the slope** [M: 138, 072, aerial 2025]: block: 0.80 m of tiles, dark trough 0.20 m, apron of bare bright metal 0.34 m, then the field; hall: 0.56 / 0.18 / 0.24 m, a pinkish old copper hardly lighter than the tiles (`roof_metal_rose`; the open valleys are the thin pale lines of 138 and wear the same metal). The apron shines white in 138 and in the aerial of 2025 on the sides that throw the sky back, and is hardly seen from the north-east in the obliques. Over the court of the U the tiles run down to the edge.
+- **Louvres** [M: 138]: six grey fields 1.04 x 2.05 m, 1.24 m apart, from y 308.2 southwards, sill 293.94; one 1.16 x 1.5 m in the south wall; small ones in the west walls of the block, painted grey like the rest (bare aluminium flashed white in the sun). Red metal door beside them.
+- **Things on the roofs** [M]: two dome fans, hatch, dark flat skylight on the connection; seven pipes in a row on the roof inside the U; small tile vents on the long slopes (1960 photo am_740 and 138); condenser on the box in the yard (laser, top 291.05).
+- **North wing** [M: obliques of 2024]: windows of its west wall at y 331.3 / 334.65 and 325.1 / 328.95, sill 292.45.
+- **Built so**: rows of tile ends only on the eaves one can see; on the others, and in the middle and far stage, a strip closes the thickness of the tiles (without it one looks from the air through the whole house). The metal of the valleys ends where the court of the U begins. Triangles (LOD0 / 1 / 2): 66 206 / 10 067 / 1 350; most of the near stage are mouldings, quoins, casings and sashes that one passes on the walks.
+- **Guessed**: drains and smudges, the small wall unit in the yard, the louvre low in the wing's west wall, the upper windows in the wing's north and east walls, the exact place of the tile vents.
+- **Not built**: behind the north wing the laser survey shows a landing at 288.3 (x 122..125.2, y 331..332.8) with a ramp to the north along the wall (x 123.7..125.2, down to 287.9 at y 339.4).

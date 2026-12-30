@@ -1,0 +1,9 @@
+{"note": "Fraternity house, an ordinary house of generate.py: slate grey hipped roof in the shape of an L round a small flat court, five narrow sheds with white tops at the back. Places from the photograph of October 2025, heights from the lidar of 2018.", "things": [
+ {"kind": "drain", "x": 6.4, "y": 15.4, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 4.1, "y": 16.6, "h": 0.5, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 8.7, "y": 16.9, "h": 0.45, "seen": "typical"},
+ {"kind": "patch", "x": 4.6, "y": 14.2, "w": 1.6, "d": 1.0, "tint": 95, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 18.6, "y": 9.4, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 12.8, "y": 9.0, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 17.6, "y": 17.0, "h": 0.45, "seen": "typical"}
+]}

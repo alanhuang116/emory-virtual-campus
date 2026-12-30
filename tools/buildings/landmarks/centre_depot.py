@@ -148,26 +148,29 @@ def roof_things(b, r):
     for x, y, h, q in ((26.9, 1.6, .24, .05), (12.9, 4.8, .20, .05), (16.45, 7.73, .36, .05)): z = r.height(x, y); b.pipe([(x, y, z - .05), (x, y, z + h)], q, "paint_white", n=(8, 0, 0), lod=FINE)
     x, y = 16.4, 6.2; z = r.height(x, y); b.pipe([(x, y, z - .05), (x, y, 10.05)], .075, "metal_panel_dark", n=(8, 4, 0))
     with b.at(x, y, 10.05) as p: p.revolve(Profile(.075, 0).to(.17, .02).to(.17, .10).curve(-.17, .12, True, 3), "metal_panel_dark", n=(10, 0, 0), lod=FINE)
-    for x, y, top in ((25.90, 6.87, 10.19), (15.25, 9.05, 9.10)):                             # two mushroom fans of bright metal (003; the second also in the aerial of 2025)
+    for x, y, top, q in ((25.90, 6.82, 10.19, .32), (15.25, 9.05, 9.10, .36)):                 # two mushroom fans of bright metal (003; the second also in the aerial of 2025)
         z = r.height(x, y); h = top - z
         with b.at(x, y, z) as p:
-            p.box(-.36, .36, -.36, .36, -.25, h - .42, "hvac", skip="DT", lod=MID); p.box(-.39, .39, -.39, .39, h - .45, h - .41, "hvac", lod=FINE)
-            p.revolve(Profile(.24, h - .41).to(.24, h - .27), "metal_panel_dark", n=(16, 8, 0), lod=FINE, caps=False); p.revolve(Profile(.24, h - .30).to(.365, h - .27).to(.375, h - .20).to(.30, h - .09).to(.30, h - .035).curve(-.30, .035, True, 2), "aluminium", n=(18, 8, 0), lod=MID)
-    # kitchen exhaust and make-up air: round fan, long box, slanted hood open to the east
-    z = r.height(11.56, 6.98)
-    with b.at(11.56, 6.98, z) as p:
-        h = 10.87 - z; p.box(-.36, .36, -.36, .36, -.3, h - .92, "hvac", skip="DT", lod=MID); p.revolve(Profile(.30, h - .92).to(.30, h - .74).to(.42, h - .70).to(.44, h - .12).to(.38, h - .08).to(.38, h).to(.34, h), "aluminium", n=(18, 8, 0), lod=MID)
-        p.poly([(.34 * np.cos(t), .34 * np.sin(t), h - .02) for t in np.linspace(0, 2 * np.pi, 13)[:-1]], "metal_panel_dark", lod=FINE)
-        for k in range(3): p.revolve(Profile(.442, h - .56 + k * .15).to(.458, h - .545 + k * .15).to(.442, h - .53 + k * .15), "aluminium", n=(18, 0, 0), lod=FINE, caps=False)
-    x0, x1, y0, y1 = 12.02, 15.0, 6.9, 7.72; zb = min(r.height(x0, y1), r.height(x1, y1)) - .1
-    b.box(x0, x1, y0, y1, zb, 10.40, "hvac", skip="D")
-    for x in (12.62, 13.4, 14.2): b.box(x - .02, x + .02, y0 - .02, y1 + .02, zb, 10.42, "hvac", lod=FINE, tint=110)
-    for x, q in ((13.0, "louver"), (13.8, "louver")): b.quad((x - .28, y0 - .004, 9.75), (x + .28, y0 - .004, 9.75), (x + .28, y0 - .004, 10.25), (x - .28, y0 - .004, 10.25), q, lod=FINE)
-    H = [(15.0, 9.45), (16.4, 10.28), (16.4, 10.34), (15.0, 10.72)]                          # the hood, a thin bent sheet
+            p.box(-q, q, -q, q, -.25, h - .42, "hvac", skip="DT", lod=MID); p.box(-q - .03, q + .03, -q - .03, q + .03, h - .45, h - .41, "hvac", lod=FINE)
+            p.revolve(Profile(.24, h - .41).to(.24, h - .27), "metal_panel_dark", n=(16, 8, 0), lod=FINE, caps=False); [p.revolve(Profile(.24, h - k).to(.365, h - .27).to(.375, h - .20).to(.30, h - .09).to(.30, h - .035).curve(-.30, .035, True, 2), "aluminium", n=n, lod=l) for k, n, l in ((.30, (18, 0, 0), FINE), (.43, (0, 8, 0), (1,)))]; p.box(-q, q, -q, q, -.2, h - .05, "aluminium", skip="D", lod=(2,), tint=110)
+    # kitchen exhaust and make-up air: round fan, long narrow box, slanted hood open to the east (003 of 2022 with the laser tops of 2018; on 010 of 2016 the group still stood a little farther east)
+    x, y = 10.95, 7.08; z = r.height(x, y)
+    with b.at(x, y, z) as p:
+        h = 10.87 - z; p.box(-.36, .36, -.36, .36, -.3, h - .92, "hvac", skip="DT", lod=MID)
+        p.revolve(Profile(.30, h - .92).to(.30, h - .62).to(.53, h - .57).to(.53, h - .27).to(.43, h - .20).to(.40, h).to(.36, h), "aluminium", n=(18, 8, 0), lod=MID); p.box(-.41, .41, -.41, .41, -.2, h - .02, "aluminium", skip="D", lod=(2,), tint=110)          # in one piece: from afar parts under a metre are left out
+        p.poly([(.36 * np.cos(t), .36 * np.sin(t), h - .02) for t in np.linspace(0, 2 * np.pi, 13)[:-1]], "metal_panel_dark", lod=FINE)
+        for k in range(2): p.revolve(Profile(.532, h - .50 + k * .15).to(.546, h - .485 + k * .15).to(.532, h - .47 + k * .15), "aluminium", n=(18, 0, 0), lod=FINE, caps=False)
+    x0, x1, y0, y1 = 11.5, 14.2, 6.95, 7.5; zb = min(r.height(x0, y1), r.height(x1, y1)) - .1; zt = 10.42
+    b.box(x0, x1, y0, y1, zb, zt, "hvac", skip="D")
+    for x in (12.1, 12.8, 13.5): b.box(x - .02, x + .02, y0 - .02, y1 + .02, zb, zt + .02, "hvac", lod=FINE, tint=110)
+    for x in (12.45, 13.15): b.quad((x - .28, y0 - .004, 9.75), (x + .28, y0 - .004, 9.75), (x + .28, y0 - .004, 10.25), (x - .28, y0 - .004, 10.25), "louver", lod=FINE)
+    H = [(x1, 9.62), (x1 + .8, 9.79), (x1 + 1.3, 10.20), (x1 + 1.3, 10.24), (x1, zt)]          # the hood, a thin bent sheet
     for y, s in ((y0, 1), (y1, -1)): b.poly([(x, y, z) for x, z in H][::s], "hvac", tint=118); b.poly([(x, y + s * .015, z) for x, z in H][::-s], "hvac", tint=80, lod=MID)
-    b.quad((15.0, y0, 10.72), (16.4, y0, 10.34), (16.4, y1, 10.34), (15.0, y1, 10.72), "hvac"); b.quad((15.0, y0, 9.45), (15.0, y1, 9.45), (16.4, y1, 10.28), (16.4, y0, 10.28), "metal_panel_dark"); b.box(15.0, 15.02, y0, y1, 9.45, 10.72, "metal_panel_dark", skip="LTDFB", lod=MID)
-    b.quad((15.0, y1, 10.38), (15.0, y0, 10.38), (15.0, y0, 10.72), (15.0, y1, 10.72), "hvac", lod=MID); b.quad((16.4, y0, 10.28), (16.4, y1, 10.28), (16.4, y1, 10.34), (16.4, y0, 10.34), "hvac", lod=MID)
-    x0, x1, y0, y1 = 16.2, 18.2, 8.95, 9.9; zb = r.height(x0, y1) - .1; b.box(x0, x1, y0, y1, zb, 8.62, "hvac", skip="D", tint=150); b.box(x0 - .02, x1 + .02, y0 - .02, y1 + .02, 8.62, 8.66, "hvac", tint=160, lod=FINE); b.box(x1, x1 + .02, y0 + .12, y1 - .12, 8.20, 8.55, "louver", skip="L", lod=FINE)      # white unit that is only in the aerial of 2025
+    b.quad((x1, y0, zt), (H[3][0], y0, H[3][1]), (H[3][0], y1, H[3][1]), (x1, y1, zt), "hvac"); b.quad((H[1][0], y0, H[1][1]), (H[1][0], y1, H[1][1]), (H[2][0], y1, H[2][1]), (H[2][0], y0, H[2][1]), "metal_panel_dark")
+    b.quad((x1, y0, 9.62), (x1, y1, 9.62), (H[1][0], y1, H[1][1]), (H[1][0], y0, H[1][1]), "hvac", tint=90); b.quad((H[2][0], y0, H[2][1]), (H[2][0], y1, H[2][1]), (H[3][0], y1, H[3][1]), (H[3][0], y0, H[3][1]), "hvac", tint=200, lod=MID)
+    # small unit beside the second fan: laser tops 8.8 to 9.0, a dark top beside the large fan on 003, white in the aerial of 2025
+    x0, x1, y0, y1 = 16.3, 18.1, 8.9, 9.45; zb = r.height(x0, y1) - .1; b.box(x0, x1, y0, y1, zb, 8.82, "hvac", skip="D", tint=150); b.box(x0 - .02, x1 + .02, y0 - .02, y1 + .02, 8.82, 8.86, "hvac", tint=160, lod=FINE); b.quad((x1 + .006, y0 + .06, 8.36), (x1 + .006, y1 - .06, 8.36), (x1 + .006, y1 - .06, 8.76), (x1 + .006, y0 + .06, 8.76), "louver", tint=60, lod=FINE)
+    for x, y in ((10.45, 7.85), (10.0, 8.2), (11.0, 8.65)): z = r.height(x, y); b.pipe([(x, y, z - .05), (x, y, z + .2)], .05, "metal_panel_dark", n=(6, 0, 0), lod=FINE)      # small dark vents on 010
 
 
 # ------------------------------------------------------------------------------------------------------------------ facades
@@ -571,6 +574,7 @@ def build():
     brackets(b); pipes(b, w); roof_things(b, r); deck(b); units(b); landings(b); furniture(b); calm(b, BARN)
     b.foot_ok(7, "meter cabinet on the wall, seen on 009 and 003", x=36.6, y=9.3, r=.8)
     b.note("The Depot: wall between freight doors and telegraph bay on the track side, and the doors there, after an aerial photograph of about 1960; whether the platform on that side still stands is not known, it is left out.")
+    b.note("The Depot: on the roof the grilles in the side of the long exhaust box, the cap of the dark stack and the three small vents of the north slope are drawn after photographs of a few pixels; the condensate and power lines of the machines are left out.")
     b.note("The Depot: the two round signs carry the words THE DEPOT COFFEE instead of the name and mark of the present tenant.")
     b.note("The Depot: the deck's edge to the track (it ends where the landing of the ramp ends), its rail there, the surface of the ramp and the furniture are plausible, not measured; of the ceiling fan one blade is seen on a photograph.")
     return b

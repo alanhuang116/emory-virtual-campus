@@ -1,0 +1,9 @@
+{
+ "note": "Glass gallery of the hospital. A bare roof: old brown gravel under the eaves of the south wing, its darker and paler places in the script, no machines in the laser data of 2018 and 2023 nor in the aerials of 2024 and 2025.",
+ "things": [
+  {"kind": "drain", "x": 90.4, "y": -7.6, "seen": "typical, in the dark line"},
+  {"kind": "drain", "x": 103.6, "y": -7.9, "seen": "typical, in the dark line"},
+  {"kind": "drain", "x": 116.4, "y": -7.4, "seen": "typical, in the dark line"},
+  {"kind": "vent_pipe", "x": 98.0, "y": -13.4, "seen": "typical"}
+ ]
+}

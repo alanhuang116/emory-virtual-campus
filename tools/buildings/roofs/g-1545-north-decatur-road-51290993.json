@@ -1,0 +1,22 @@
+{"note": "Bakery and cafe in Emory Village, an ordinary house of generate.py. Three roofs at different heights, all in the lidar of 2018; machines from it, one more (the white box at the front right) from the photograph of October 2025. The house lies in the shade of trees in every photograph.", "things": [
+ {"remove": {"x": 23.45, "y": 12.2}, "seen": "plain box"},
+ {"remove": {"x": 12.45, "y": 14.9}, "seen": "plain box"},
+ {"kind": "rtu", "x": 23.45, "y": 12.15, "rot": 90, "w": 2.8, "d": 2.2, "h": 1.5, "seen": "tops 1.5 to 1.8 m at x 22.3 to 24.8, y 10.4 to 13.6"},
+ {"kind": "rtu", "x": 12.45, "y": 14.9, "rot": 0, "w": 2.3, "d": 2.1, "h": 1.45, "seen": "tops 2.0 to 2.1 m over the low roof, on the higher one"},
+ {"kind": "rtu", "x": 27.2, "y": 5.5, "rot": 90, "w": 2.6, "d": 2.0, "h": 1.4, "seen": "large white box, came after 2018"},
+ {"kind": "mushroom", "x": 26.1, "y": 15.8, "w": 0.8, "h": 1.2, "up": true, "seen": "tops 1.2 to 1.3 m"},
+ {"kind": "mushroom", "x": 20.35, "y": 15.1, "w": 0.7, "h": 0.95, "seen": "tops 1.0 to 1.1 m"},
+ {"kind": "mushroom", "x": 11.3, "y": 16.9, "w": 0.75, "h": 0.95, "up": true, "seen": "tops 1.6 m over the low roof: kitchen exhaust"},
+ {"kind": "stain", "x": 11.4, "y": 17.7, "w": 1.8, "d": 1.7, "dark": 0.3, "seen": "typical: grease round the exhaust"},
+ {"kind": "electrical", "x": 24.9, "y": 14.1, "rot": 180, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "electrical", "x": 14.1, "y": 14.1, "rot": 90, "w": 0.3, "h": 1.0, "legs": 0.5, "lod": "near", "seen": "typical: switch of the unit beside it"},
+ {"kind": "gas_pipe", "path": [[22.0, 19.9], [22.0, 13.0]], "seen": "typical: feeds the unit"},
+ {"kind": "vent_pipe", "x": 15.4, "y": 11.6, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 21.0, "y": 18.0, "h": 0.45, "seen": "typical"},
+ {"kind": "vent_pipe", "x": 5.4, "y": 14.2, "h": 0.45, "seen": "typical"},
+ {"kind": "hatch", "x": 26.0, "y": 9.4, "rot": 90, "seen": "typical: the way up"},
+ {"kind": "drain", "x": 1.3, "y": 12.6, "seen": "typical"},
+ {"kind": "drain", "x": 16.0, "y": 19.4, "seen": "typical"},
+ {"kind": "drain", "x": 27.6, "y": 19.3, "seen": "typical"},
+ {"kind": "drain", "x": 27.6, "y": 1.9, "seen": "typical"}
+]}

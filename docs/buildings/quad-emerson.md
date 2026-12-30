@@ -75,3 +75,21 @@ SE side: five or six windows per storey as on the NE front. NW end: gallery glas
 Slate paving with pale stone bands and a blue-stone kerb; between bands, brick panels in front of the door. Lawn strip along the gallery with about five rough granite blocks as benches. Two curved teak benches against the front.
 
 Photographs: `.cache/ref/quad/emerson/Emory-Emerson-1.jpg` (gallery), `-2.jpg` (front by day), `-3.jpg` (front at dusk), `emap_2041.jpg` (NE); sheet `.cache/ref/quad/_sheets/em_aer.jpg` (NE from the air).
+
+## Roof and rear sides
+
+Measured in December 2026 with the lidar of 2018 (2 points a square metre), the aerial photograph of October 2025 and the oblique photograph of June 2024, which sees this house from the north-east with the evening sun on its north-west side. Heights below are script heights (world minus 280). Everything on the roof stands in the same place in all three sources.
+
+**Roofs.** All flat roofs are smooth light membrane, not standing-seam metal as the first model had it. Penthouse: 14.36 along the front falling to 14.02 at three drains (y 3.9; x -11, 3.4, 17), built level at 14.17. It has no parapet: the membrane climbs 0.33 m over the last metre to a thin metal edge at 14.50. Outline 24.55 / 6.30 / -8.60 (was 24.17 / 6.10 / -8.44). Gallery 4.97, light; bridge 4.17, darker grey. Air shaft x -17.2 ... -15.5, y -3.6 ... 1.6, black in every photograph, floor at 8.80.
+
+**Exhaust plant.** Stucco screen x -11.35 ... 10.2, y -5.2 ... 3.0, outside 17.62 high, its 0.82 m broad top falls inward to 17.33 and is covered with membrane. Inside: a light box 2.6 x 3.75 m (top 15.4), a small white unit, and four exhaust units 2.8 m apart: plenum (top 16.15) to the north-east, a gap with a sleeve, a fan housing whose top slopes from 16.15 to 15.80, a white stack with its rim at 18.0 ... 18.25, half a metre above the screen. Outside: a unit with three round fans (11.4, 1.2), a white hooded vent (18.45, 0.17), a flat cover or skylight 1.2 x 2.9 m (20.7, -0.15).
+
+**Stair tower.** The metal box is smooth slate-blue panel work, set back about 0.45 m behind a ledge at 10.60 on all sides; roof 14.93, parapet 15.80 with the light roofing carried up its inner side (oblique photograph), white hatch (-22.2, 4.25). The stucco below it is wider than the first model: 24.45 to the north-west, 13.55 to the south-east, 1.50 to the south-west, seen as lidar returns at 10.6 outside the box. **The "broader foot" up to 1.30 on the north-west side does not exist**: 1.30 was the mean of returns from the parapet (15.9) and from the lawn (-13.3) in one cell. The wall goes up in one plane, as the oblique photograph shows; it now stands on the line of that foot (-24.65). On this wall both aerial photographs show two dark strips one above the other, about 1.3 m wide: -8.4 ... 1.6 and 5.35 ... 9.85, 3.2 m from the north corner.
+
+**Guessed.** Bars of these two strips (copied from the measured strip on the north-east side), south-east side (windows on the grid of the north-east side), the low storey under the overhang beside the stair tower, louvres in the air shaft, the kind of the small white unit inside the screen and of the flat cover, four vent pipes and the ladder from the penthouse roof to the stair tower.
+
+**Closed since the drone looks there.** The wall of the tiled block above the roof of the gallery (x 16.7, z 4.9 ... 6.8) was missing, and the cover of the joint between bridge and Atwood now reaches the wall of Atwood (it left a slit of 11 cm).
+
+**Far stage** (LOD2). Phones draw it from 75 to 110 m on. Recesses are closed there, so both arched entrances (marble arch and glass), the band for the name and the low windows are drawn flat on the wall.
+
+**Left as it is, because the ground is cut to it.** The door side of the stair tower stands at y 13.2; lidar and oblique photograph put it at 13.7. Its south-west corner on the ground (x -24.65 ... -23.70, y 2.0 ... 4.4) is still a notch; above 4.60 the wall is complete.

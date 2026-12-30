@@ -48,3 +48,14 @@ Stucco 219,214,202 overcast, 227,221,214 open shade, 242,236,226 sun. Drum ashla
 Dowman Drive with a raised brick crossing on the arch axis; willow oaks, liriope and pine straw beds, viburnum at the drum, black Lancaster lamps with banners, dark blue sign slab.
 
 Main photographs: `tour_10008`, `tour_10002`, `tour_10014`, `tour_9996`, `Emory-Univ-Math-_-Science-1`, `-2`.
+
+## Roof and rear sides
+Frame of the script here (x along the street front to the north-west, y into the building, z = lidar minus 280). Written in December 2026. **Basis**: lidar of 2018, the photograph of October 2025 from above, the oblique one of June 2024, which sees this house from the street side (front, drum, atrium, north side of the wing).
+
+* **Roof** (34 things in `roofs/math-science.json`; this file was the pattern for the other laboratories). Observing deck of pavers behind a stucco kerb on the bar, with the dome, the stair, a round wall 2 m wide for a telescope and the rails; grey membrane on the decks of arm and wing. The machines stand in four sunken wells, not on the roofs: a long unit with three fans, a duct over it and a blower in the arm; a unit, three condensers and a split unit in the wing. Low roof of the atrium: gravel, a flat box, ponds at the edge.
+* **Lintels and sills** have a top since the drone looks down on them; before, only the windows near the ground had one. The parapet behind the atrium has a back and a coping.
+* **Sides seen on photographs**: street, drum, atrium front, north side of the wing; the south-east side of the bar through trees. The photograph of 2025 leans the south-west end of the arm into view: two rows of windows, about 3.6 m from one to the next near the south corner and one storey apart, just where this model has them (pitch 3.35).
+* **Foot of the drum**: between each splayed wall and the next pier a slit of 18 cm was open in all stages and showed the lawn behind the house; closed in the plane of the drum.
+* **Recess between bar and arm** on the south-east, 4.65 m wide and 9 m deep under the eaves: no photograph. A walk runs into it on the level of the second floor (-6.1), so its end wall has a glass door there; the windows on its three walls go on in the rhythm of bar and arm.
+* **Guessed**: that recess, the south side and the west end of the wing, the back of the bar, the court side of the atrium (glass, because the hall is lit from there), the number of rows on the south-west end below z -5.
+* **Far stage** (LOD2, on phones from 75 to 110 m on). Stand-ins there: drum and sphere of the observatory in one turned body (a gap between them showed the tiles behind), the copper columns of drum and atrium as two faces each, the white bands between the storeys of the atrium's back, the two granite walls beside the ramp as plain blocks.

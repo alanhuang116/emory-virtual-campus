@@ -64,7 +64,8 @@ def before(slug):
 
 
 def walks(g):
-    """One walk per door, main doors first; later ones may end at an earlier one."""
+    """One walk per door, main doors first; later ones may end at an earlier one. Walks that lie in the campus already (ordinary/placed.json) stay as they are."""
+    if getattr(g, "fixed_walks", None) is not None: g.paved_now = [Polygon(r).buffer(0) for r in g.fixed_walks]; g.b.paving.extend(g.fixed_walks); return
     g.paved_now = []; g.paved_before = before(g.b.slug); b = g.b
     for k in sorted(g.walks, key=lambda k: not k["main"]):
         f = k["f"]; o = f.dir * k["along"] if k.get("along") else f.out; p = b.campus(f.point(k["u"], k["out"])); d = b.R.T @ o; q = route(g, p, d)

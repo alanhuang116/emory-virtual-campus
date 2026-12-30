@@ -1,8 +1,8 @@
 # Winship Cancer Institute of Emory University (1751, street number 1365 Clifton Road, Building C)
 
-A long cream house under a hipped roof of red-brown clay tile, opened in July 2003 (Stanley Beaman & Sears with NBBJ): five storeys on the drive to the north, six on the garden side to the south. A tower with a hipped cap stands over the entrance, a flat glass canopy before it, a projecting head at the east end, a yard with three cooling towers at the west end. The glazed skyway of 2012 to the clinic arrives in the middle of the south side. Model: `tools/buildings/landmarks/centre_winship.py` with `_winship_parts.py`, slug `winship`, way 112921497. The healing garden behind it is a model of its own: `centre_winship_garden.py` with `_winship_garden_parts.py`, slug `winship-garden`.
+A long cream house under a hipped roof of red-brown clay tile, opened in July 2003 (Stanley Beaman & Sears with NBBJ): five storeys on the drive to the north, six on the garden side to the south. A tower with a hipped cap stands over the entrance, a flat glass canopy before it, a projecting head at the east end, a yard with three cooling towers at the west end. The glazed skyway of 2012 to the clinic arrives in the middle of the south side. Model: `tools/buildings/landmarks/centre_winship.py` with `_winship_parts.py`, `_winship_roofs.py` and `tools/buildings/roofs/winship.json`, slug `winship`, way 112921497. The healing garden behind it is a model of its own: `centre_winship_garden.py` with `_winship_garden_parts.py`, slug `winship-garden`.
 
-Triangles (LOD0 / 1 / 2): `winship` 40 726 / 8 780 / 907, `winship-garden` 12 401 / 2 419 / 391.
+Triangles (LOD0 / 1 / 2): `winship` 44 350 / 8 158 / 1 017, `winship-garden` 12 401 / 2 419 / 391.
 
 Marks: [M] measured (lidar of 2018; photographs 003, 004, 005 and 009 solved together with it, 1.1 px, see `tools/buildings/poses/winship.json`), [S] seen, [G] guess (every guess is also a `b.note` in the script). Heights are game heights (NAVD88 minus 280 m).
 
@@ -18,7 +18,7 @@ campus = (493.95 − 0.99912 x + 0.04188 y, 236.94 − 0.04188 x − 0.99912 y).
 | Long block, walls | −0.05…87.72 | 0.60…29.04 | top 35.30 |
 | Head, walls | 0.55…20.11 | −10.35…0.60 | box on its north side x 6.2…14.3, 0.52 m deep, to 28.25 |
 | Eave line | −1.88…89.75 (head −1.28…22.14) | −1.45…31.07 (head −12.38) | tiles 35.94, soffit 35.08, pitch 33.65° |
-| Cut in the roof behind the ridge | 10.3…77.5 | 10.75…18.87 | rim 44.10, floors 40.9, deep yard x 30.4…48.9 at 36.55 |
+| Cut in the roof behind the ridge | 10.3…77.5 | 10.75…18.87 | rim 44.10, floors 41.5…41.7, deep yard x 30.55…47.80 at 36.55 |
 | Tower, walls | 49.39…57.80 | −2.80…5.75 | coping 41.87…42.47, open slit to 44.16 |
 | Cap of the tower | 47.28…59.89 | −4.87…7.82 | eave 45.02, pitch 34.4°, small flat top 48.5 |
 | Low house at the west end | 87.72…98.95 | −0.07…20.45 | 18.5 |
@@ -36,6 +36,23 @@ Floors 10.24, 14.60, 18.96, 23.32, 27.68, 32.04. Check against the lidar: roof m
 * South side: nine bays from x 0.8; under every axis one upright opening of 1.12 × 6.80 m from 10.83, glass, white panel, glass, white panel.
 * Down pipes 12 cm thick, 0.27 m before the wall, held by collars, today dark brown (bright copper in 2005): x 29.6, 39.2, 48.8, 58.4, 68.0, 77.6, 87.38 on the front, y −9.72 on the west side of the head. They run through a slot 0.6 m wide in the eaves; a plate of metal lies on the wall behind them under the soffit, a solid box where they pass the belt.
 * Boxed eaves 2.05 m deep: white edge 0.56 m high, grey-brown soffit with joints every 1.6 m, dark gutter.
+
+## Roof and rear sides
+
+Work of December 2026 for the view from the air. What lies behind the ridge is in `_winship_roofs.py`, the machines (28 things) in `roofs/winship.json`. Frame as above: x to the west, y to the south.
+
+**Sources.** Lidar of 2018: heights ±0.05 m, outlines ±0.2 m. Oblique photographs of June 2024, from the north-east. Vertical aerial of October 2025, which leans to the campus east by 0.37 m for every metre of height and so shows the west end of the house under its eaves.
+
+- **Tiles** [M]. Red-brown and very even in every aerial, on the north slope too: 138/83/79 in the aerial of 2025 once the haze is taken off, 136/65/59 in the sun in photograph 004. `roof_tile_wine` at its palest has that colour and gets the least lichen from the shader; `roof_tile_red` came out blotched on the north slope. One single vent with a pale collar, on the eastern slope.
+- **Well behind the ridge** [M]. x 10.3…77.5, y 10.75…18.87, cream walls under a white rim at 44.10. Two level white floors, 41.68 in the north falling to 41.50 in the south, between them the deep yard with kerbs at 41.94. A ledge along the northern wall, 0.4 m wide, at 42.85 over the floors and 40.39 in the yard, is in every cell of the lidar.
+- **Machines in the yard** [outlines and heights M, what they are G]. A long one, x 33.3…46.1, y 13.7…17.7, top 39.05, from which four white elbows climb over the southern edge to 41.4 (x 37.3, 39.7, 42.0, 44.3); boxes with tops at 37.77, 38.28, 38.55 and 39.37 round it; pipes up the northern wall. At the east end of the well three white round fans, two of 2018 and a larger one that came later.
+- **White house in the western hip** [M]. x 80.35…85.6, y 9.55…19.6, roof 42.06 behind an edge at 42.23, louvres to the west.
+- **Cap of the tower** [M 2025]. Its flat top is a white rim round something grey, 1.9 × 2.1 m.
+- **Low house with the cooling towers** [M]. Roof 18.49, floor behind the screen 19.17, screens 27.33 and 26.0, decks of the towers 25.96, rims of the fans 26.2, catwalk 23.40, pipes at 24.84 along the eastern side.
+- **Canopy over the drive** [S 2024]. From above a flat pale green, a little brighter than the roofs; sheets that look up only, so from below it is the milky glass it was.
+- **West end** [M ±0.3 m, October 2025]. Not three windows a bay as on the long sides: axes y 20.95, 14.8, 11.75, 5.75 and 2.7, one behind the yard and two in each of the other bays, the rest blank; the white belt at 18.5; two of the tall openings of the south side, with white panels at 10.7 and 14.1, at y 23.2 and 24.95.
+- **South side** [M photographs 010, 011, 2025]. As described under “Walls”; the skyway has a pale grey roof at 18.8 between white edges.
+- **Guessed.** What each machine is, its doors, louvres and pipes; the ladder into the yard; the drains; the top row of windows of the west end, which hides under the eaves; all of the low house below its roof.
 
 ## Entrance [M]
 
@@ -85,7 +102,7 @@ A small court between the south front of the house, the clinic and the glazed br
 
 ## Not known
 
-* *House*: the west end and the low house under the cooling towers are in no photograph from the ground: windows, doors and louvres there are guesses; outline, heights and the three fans are measured. The same for the east end below the third storey, the bars of the tall windows on the north side of the head and the east side of the passage under the bridge, a mirror of its west side.
+* *House*: the west end and the low house under the cooling towers are in no photograph from the ground. The aerial of October 2025 shows two rows of windows, the belt and the lowest white panels of the west end; its top row, the doors and louvres and the low house below its roof are guesses; outline, heights and the three fans are measured. The same for the east end below the third storey, the bars of the tall windows on the north side of the head and the east side of the passage under the bridge, a mirror of its west side.
 * *Link to the garden*: outline and roof are measured, the glass front with the garden door is known from the air only, the south door is a guess. No photograph shows the inside: floor, ceiling, lamps, skirting, mats, the sliding doors and the closed door to the institute are made up, plain and in the manner of the house.
 * *Garden*: treads and risers of the curved stair (only its walls and its rail are seen; number and place of the steps come from the plan, their height from the lidar). The texts on the pavers and on the blue panel, which are drawn as rows of small strokes or left out. The band of paving under the benches along the west wall. The west part as it is today: it was photographed in 2004 to 2006, and the lidar of 2018 only shows that it still stands. The blue parasol is right to 0.5 m, the blue panel to 0.4 m. Where the two colours of the washed concrete meet west of the fountain comes from the plan. That the small lamps in the walls burn at night is an assumption, and so is the depth of the pools.
 * *South of the garden*: a pale low wall or ramp behind the shrubs in photograph 016 could not be explained and is left out.
@@ -98,5 +115,5 @@ A small court between the south front of the house, the clinic and the glazed br
 ## Notes
 
 * Photographs: `.cache/ref/centre/winship/` (list in `sources.txt`). 001 is another house (the clinic of 1937).
-* In no photograph from the ground: west end, east end below the third storey, north side of the head, south side east of the skyway. The aerials of June 2024 show the north and east side from above.
-* A flat roof of 2.6 × 2.7 m beside the skyway (x 55.9…58.5, y 29…31.7, top 14.9) is only in the lidar and is left out.
+* In no photograph from the ground: west end (seen from the air, see “Roof and rear sides”), east end below the third storey, north side of the head, south side east of the skyway. The aerials of June 2024 show the north and east side from above.
+* A flat roof of 2.6 × 2.7 m beside the skyway (x 55.9…58.5, y 29…31.7, top 14.9) is only in the lidar and is left out. In the aerial of October 2025 a round, very bright spot of 1.2 m lies over it at the edge of the eaves; it may be a glint of the sun and is left out too.

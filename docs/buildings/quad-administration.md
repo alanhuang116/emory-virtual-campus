@@ -35,6 +35,13 @@ NW and SE walls 15.3 m wide. NW end: marble as on the fronts, **five window colu
 ## Eaves and roof [S]
 Overhang 1.25 m, flat dark tan soffit without brackets, dark bronze box gutter. **Red clay barrel tile** in distinct rows, with a raised snow-guard-like metal gutter line about 0.7 m above the eave. On both long slopes low half-round hooded louvre vents of dark bronze, 1.0 m wide × 0.8 high, about 2.6 m up the slope, at v −21.4, −12.9, +3.8, +12.3; one larger louvred box (2.4 × 2.5 m, top 297.1) on the Quad slope at v 6–8.5.
 
+## Roof and rear sides
+Second look of December 2026, for visitors who fly (lidar 2018, oblique aerial photographs of June 2024, vertical one of October 2025). Places in the frame of the script: x along the Quad front, y into the house, z = lidar - 280.
+- **Tiles** [M, colour]: barrel tile paler than the first model, `roof_tile` with a tint of 215, measured on four slopes of the photograph of 2025. Hips and ridges carry cap tiles, the inner corners grey sheet metal.
+- **Second gutter** [M]: metal board on the slope 0.45 m outside the wall, with a pale upper edge; it runs round the whole house and is the light line in every aerial photograph.
+- **On the slopes** [M]: six louvred ventilators with half-round hoods, 1.25 m wide (Quad side at 8.0 and 16.5 m on both sides of the axis, Dowman side at 5.3 m); one louvred housing 2.9 x 3.2 m on the Quad slope (x 38.1-40.95, y 4.0-7.2) with a dark lid and a broad white flashing at its foot; a white hatch of 1.2 m on the Dowman slope (31.1, 10.95); a white pipe beside the housing. There is nothing else on this roof.
+- **Sides**: both long fronts and both ends have their full rows of windows, downpipes and basement doors. The south-east end follows photographs of 1956 and the 1960s; its two basement windows left of the service door are [I].
+
 ## Materials, sRGB
 Walls: **white-grey Georgia marble in regular coursed ashlar**, courses 0.3–0.45 m, blocks 0.6–1.3 m, hairline joints, no pink; cloudy grey patches. In full sun 238,238,238 (near clipping); overcast 164,167,171 (neutral). Pavilion ground storey strongly streaked: 174,185,206 with a range 149,160,181 to 198,205,223 (close-up, cool white balance; true tone neutral grey-white). Steps 168,182,203 in the same photo. Basement wall 204,203,196 sun, 130,132,130 overcast. Tile 177,147,150 overcast, 110,75,76 at grazing view in sun, 180,154,141 from above. Dark soffit about 85,75,60 [estimate]. Door paint 195,190,196. Bronze 39,43,48. Brick walk 109,74,56. Concrete walk 167,162,147.
 

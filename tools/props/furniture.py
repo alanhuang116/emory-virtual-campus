@@ -399,6 +399,29 @@ def shelter(q):
     m += [slat((-1.3, .45, z), (1.3, .45, z), .085, .03, q, I["black"] if q > 1 else I["teak"]) for z in ((.24, .34, .44) if q < 2 else (.34,))] + [B(.05, .43, .3, q, k, (x, 0, .34)) for x in (-1.1, 0, 1.1)]; return join(m)
 
 
+LONG = dict(W=6.2, D=1.62, seats=[(b + e, .43, .41, 0) for b in (1.1, -1.68) for e in (-.58, 0, .58)])
+@prop("shelter_long", (16, 45, 110, 330), near=2, shade=5.2, proxy=1, solid=[(0, 0, .81, 6.35, 2.3, .13), (-3.1, 0, 0, .1, 2.3, 1.7), (3.1, 0, 0, .1, 2.3, 1.7), (0, 0, -.81, .1, 2.4, .1), (1.1, 0, .44, 1.85, .9, .56), (-1.68, 0, .44, 1.85, .9, .56)], seat="bench", seats=LONG["seats"])
+def shelter_long(q):
+    """The long shelter of the shuttle stops round Woodruff Circle: six posts, an arched roof of smoked plastic on seven curved ribs, lower behind than in front, glass behind and at both ends, two teak benches (photograph nelson_000;
+    size, height and place of the roofs from the laser survey of 2018)."""
+    k, g = I["black"], I["glass"]; W, D, R = LONG["W"], LONG["D"], 6.9; zb = D / 2; Y = lambda t: 2.34 + 1.02 * t - .80 * t * t; Z = lambda t: zb + .30 - t * (D + .50); n = (10, 5, 2, 1)[q]; m = []
+    for x in (-W / 2, 0, W / 2):
+        m += [B(.13, 2.25, .13, q, k, (x, 0, zb), .008, foot=True), B(.085, 2.48, .085, q, k, (x, 0, -zb), .006, foot=True)]
+        if q < 2: m += [L([(.18, 0), (.18, .035), (.165, .05), (.08, .055)], q, 16, k, cap=False).move(x, 0, zb), B(.15, .022, .15, q, k, (x, 0, -zb), .003)]
+    m += [B(W + .30, .10, .11, q, k, (0, 2.24, zb), .008), B(W + .22, .09, .075, q, k, (0, 2.47, -zb), .006)]
+    if q < 3:
+        t = np.linspace(.11, .93, n + 1); rib = [(-Z(v), Y(v) - .004) for v in t] + [(-Z(v), Y(v) - .10 + .035 * v) for v in t[::-1]]; m += [prism(rib, .055, k).ry(90).move((i - 3) * W / 6, 0, 0) for i in range(7)]
+    m += [grid(lambda u, v: ((u - .5) * R, Y(v) + .018, Z(v)), 1, n, I["bronzepaint"]), grid(lambda u, v: ((.5 - u) * R, Y(v), Z(v)), 1, n, I["smokedroof"])]
+    if q < 2:
+        m += [grid(lambda u, v: ((u - .5) * R, Y(0) + v * .018, Z(0)), 1, 1, k), grid(lambda u, v: ((.5 - u) * R, Y(1) + v * .018, Z(1)), 1, 1, k)] + [grid(lambda u, v, s=s: (s * R / 2, Y(u if s > 0 else 1 - u) + v * .018, Z(u if s > 0 else 1 - u)), n, 1, k) for s in (-1, 1)]
+    for s in (-1, 1): m += [box(W / 2 - .15, 1.98, .012, 0, g, (s * W / 4, .14, zb)), box(.012, 1.86, D - .14, 0, g, (s * W / 2, .14, 0)), B(.05, .17, D - .10, q, k, (s * W / 2, 2.03, 0), .004)]
+    if q < 2:
+        m += [disc(16, .095, I["signwhite"]).rz(-90 * s).move(W / 2 + s * .027, 2.115, z) for z in (-.36, -.60) for s in (-1, 1)] + [disc(12, .062, I["signnavy"]).rz(-90 * s).move(W / 2 + s * .029, 2.115, z) for z in (-.36, -.60) for s in (-1, 1)]
+        m += [B(.085, .86, .06, q, I["gunmetal"], (-.56, 0, .50), .004, foot=True), B(.17, .30, .13, q, I["signwhite"], (-.56, .84, .49), .012), B(.10, .012, .012, q, k, (-.56, 1.0, .422), .002)]
+    if q < 3: m += [_bench(q, I["teaknew"]).tf(np.diag([1.2, 1., 1.])).move(x, 0, .44) for x in (1.1, -1.68)]
+    return join(m)
+
+
 HYD = [(.13, 0), (.13, .05), (.10, .06), (.095, .09), (.095, .40), (.125, .41), (.125, .45), (.105, .46), (.105, .56), (.125, .565), (.125, .585), (.115, .60), (.095, .66), (.055, .70), (.03, .71), (.03, .755), (0, .76)]
 @prop("hydrant", (7, 22, 60, 120), post=(.15, .75), near=2, shade=.5)
 def hydrant(q):
@@ -465,9 +488,11 @@ def chair_teak(q):
 def table_teak(q): k = I["teak"]; return join([L([(.49, .69), (.50, .70), (.50, .715), (.49, .725), (0, .725)], q, 24, k, cap=False), lathe([(0, .69), (.49, .69)], (20, 10, 6, 4)[q], k, cap=False)] + [B(.07, .69, .07, q, k, (x, 0, z)) for x, z in ((-.12, -.12), (.12, -.12), (-.12, .12), (.12, .12))] + ([B(.62, .06, .07, q, k, (0, 0, 0)), B(.07, .06, .62, q, k, (0, 0, 0))] if q < 2 else []))
 
 
+@prop("umbrella_square", (12, 35, 90, 260), post=(.05, 2.), near=2, proxy=1, shade=.7)
+def umbrella_square(q): return umbrella(q, 4, 1.8, 2.24, 2.78)
 @prop("umbrella", (12, 35, 90, 260), post=(.05, 2.), near=2, proxy=1, shade=.7)
-def umbrella(q):
-    k, r, y0, y1 = I["tintcloth"], 1.38, 2.18, 2.72; m = [L([(.30, 0), (.30, .05), (.27, .075), (.05, .09), (.035, .10), (.035, .28)], q, 18, I["white"], cap=False), L([(.022, .1), (.022, 2.78), (.03, 2.79), (.02, 2.83), (0, 2.835)], q, 10, I["aluminium"], cap=False)]; n = 8; sub = (3, 2, 1, 1)[q]; nv = (5, 3, 2, 1)[q]; c = ring(n, 1, np.pi / 8)
+def umbrella(q, n=8, r=1.38, y0=2.18, y1=2.72):
+    k = I["tintcloth"]; m = [L([(.30, 0), (.30, .05), (.27, .075), (.05, .09), (.035, .10), (.035, .28)], q, 18, I["white"], cap=False), L([(.022, .1), (.022, 2.78), (.03, 2.79), (.02, 2.83), (0, 2.835)], q, 10, I["aluminium"], cap=False)]; sub = (3, 2, 1, 1)[q] * 8 // n; nv = (5, 3, 2, 1)[q]; c = ring(n, 1, np.pi / n)
     for i in range(n):
         a, b = c[i], c[(i + 1) % n]
         def f(u, v, dy=0.): e = a * (1 - u) + b * u; k_ = r * v; y = y1 - (y1 - y0) * (.55 * v + .45 * v * v) - .028 * np.sin(np.pi * u) * v; return (e[0] * k_, y + dy, e[1] * k_)

@@ -3,24 +3,29 @@ from __future__ import annotations
 import glob, json, os, time, zlib
 from contextlib import contextmanager
 import numpy as np
-from . import bake, services
+from . import bake, roofjson, services
 from .mesh import ALL, MAT_NAME, WHERE, Geo, Part, earcut2
 from .roofs import Roof, offset_ring, stage
 from .survey import BASE, ROOT, Survey, footprint, ground_height, main_angle
 from .walls import Walls
 
 BUDGET = (60000, 5000, 600)
-OUT = os.path.join(ROOT, ".cache", "buildings"); PREFIX = "_dev-" if os.environ.get("EMORY_ROOT") else ""  # a development copy of the kit writes beside the real files
+OUT = os.path.join(ROOT, ".cache", "buildings"); PREFIX = "_dev-" if os.environ.get("EMORY_ROOT") else "_bare-" if os.environ.get("EMORY_ROOFS") == "0" else ""  # a development copy of the kit writes beside the real files
 
 
 def _write(f, data):
     """Replace a small JSON file in one go; on Windows a reader may hold the old one for a moment."""
     tmp = f"{f}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf8", newline="\n") as h: json.dump(data, h, indent=1, ensure_ascii=False)
-    for k in range(40):
+    _move(tmp, f)
+
+
+def _move(tmp, f):
+    """Put a finished file in the place of the old one. Windows refuses while somebody has the old one open (a viewer that shows the building, a tool that reads the list), so a moment's patience is needed."""
+    for k in range(200):
         try: return os.replace(tmp, f)
         except PermissionError: time.sleep(.05)
-    os.remove(tmp)
+    os.remove(tmp); raise PermissionError(f"{f} has been in use for ten seconds; close what shows it and build again")
 
 
 def register(slug, fresh=False, **values):
@@ -130,12 +135,12 @@ class Building(Part):
 
     def save(self, budget=BUDGET, check=False, quiet=False):
         """Finish, bake and write .cache/buildings/<slug>.npz. Prints one line of statistics; check=True also looks for flicker and inverted faces."""
-        self.finish(); services.place(self); t1 = time.time()
+        self.finish(); roof, said = roofjson.place(self); services.place(self); t1 = time.time(); budget = [v + w for v, w in zip(budget, roof)]  # what stands on the roof comes from tools/buildings/roofs/<slug>.json, with an allowance of its own
         one = self.thrift == "one"; cheap = lambda l: l and self.thrift and (self.thrift != "far" or l == 2)
         if one: self.geo[1], self.geo[2] = Geo(), self.geo[2].larger(.6, self.exact[2])
         elif self.thrift == "far": self.geo[2] = self.geo[2].larger(1.0, self.exact[2])
         elif self.thrift: far = self.geo[2]; self.geo[1], self.geo[2] = far.larger(.3, self.exact[1]), far.larger(1.0, self.exact[2])
-        out = {}; stats = {}; tj = []; warn = []; lv = []
+        out = {}; stats = {}; tj = []; warn = list(said); lv = []
         for l in ALL:
             P, N, T, E, I = self.geo[l].arrays(); I = bake.drop_slivers(P, I); n = 0
             if l == 0: P, N, T, E, I, n = bake.close_tjunctions(P, N, T, E, I)  # the coarser levels overlap their pieces a little instead
@@ -155,7 +160,7 @@ class Building(Part):
             P, _, _, _, I = geo.arrays(); I = bake.drop_slivers(P, I) if len(I) else I
             if len(I): q = np.round(P * 1e3).astype(np.int64); _, f, inv = np.unique(q, axis=0, return_index=True, return_inverse=True); P, I = P[f], inv.reshape(-1)[I]
             out[f"{key}_pos"] = self.to_world(P).astype(np.float32); out[f"{key}_idx"] = I.astype(np.uint32)
-        if len(out["shadow_idx"]) > 400: warn.append(f"shadow proxy: {len(out['shadow_idx'])} triangles, budget 400")
+        if len(out["shadow_idx"]) > 400 + roof[3]: warn.append(f"shadow proxy: {len(out['shadow_idx'])} triangles, budget {400 + roof[3]}")
         pts = {"door": [], "light": [], "seat": [], "view": []}
         for q in self.points:
             if q["kind"] == "thing": continue
@@ -165,18 +170,19 @@ class Building(Part):
         e = None if self.entrance is None else self.to_world(np.array([[*self.entrance[:2], 0.0]]))[0]; pts["door"].sort(key=lambda d: -d.get("w", 0) if e is None else np.hypot(d["x"] - e[0], d["z"] - e[2]))
         W = out["pos0"] if len(out["pos0"]) else np.zeros((1, 3)); tri = [len(out[f"idx{2 if one and l == 1 else l}"]) for l in ALL]
         meta = dict(slug=self.slug, name=self.name, osmIds=self.osm, bbox=[round(float(v), 2) for v in np.r_[W.min(0), W.max(0)]], doors=pts["door"], exits=pts.get("exit", []) + pts.get("service", []), lights=pts["light"], seats=pts["seat"], views=pts["view"], clocks=pts.get("clock", []), tris=tri, verts=[len(out[f"pos{2 if one and l == 1 else l}"]) for l in ALL], origin=self.origin.tolist(), angle=self.angle, datum=self.datum, floors=self.floors, notes=self.notes, foot=self.foot, paving=self.paving, pits=self.pits, cars=self.cars)
-        os.makedirs(OUT, exist_ok=True); f = os.path.join(OUT, f"{PREFIX}{self.slug}.npz"); tmp = f + f".{os.getpid()}.tmp.npz"; np.savez_compressed(tmp, meta=np.array(json.dumps(meta, ensure_ascii=False)), **out); os.replace(tmp, f); self.stats = dict(tris=tri, seconds=round(time.time() - self._t0, 2), warnings=warn, tjunctions=tj)
+        os.makedirs(OUT, exist_ok=True); f = os.path.join(OUT, f"{PREFIX}{self.slug}.npz"); tmp = f + f".{os.getpid()}.tmp.npz"; np.savez_compressed(tmp, meta=np.array(json.dumps(meta, ensure_ascii=False)), **out); _move(tmp, f); self.stats = dict(tris=tri, seconds=round(time.time() - self._t0, 2), warnings=warn, tjunctions=tj)
         if not PREFIX and self.slug[:1] != "_": register(self.slug, True, name=self.name, tris=tri, osm=self.osm, bbox=meta["bbox"], notes=self.notes)
         if check:
             for l in (0, 2 if one else 1):
-                P, N, T, E, I = lv[l]; z = bake.coplanar_overlaps(P, E, I); inv = bake.inverted(P, I, g)
-                if z: warn.append(f"LOD{l}: {len(z)} coplanar overlaps, worst {z[:4]}")
-                if len(inv): c = P[I[inv]].mean(1); warn.append(f"LOD{l}: {len(inv)} faces show their back to the open air, e.g. {[(MAT_NAME[int(E[I[k, 0], 0])], np.round(q, 2).tolist()) for k, q in list(zip(inv, c))[:4]]}")
+                P, N, T, E, I = lv[l]; z = bake.coplanar_overlaps(P, E, I, limit=400); inv = bake.inverted(P, I, g)
+                if z: warn.append(f"LOD{l}: {len(z)} coplanar overlaps, worst {z[:4]}" + roofjson.at(self, [q[3] for q in z]))
+                if len(inv): c = P[I[inv]].mean(1); warn.append(f"LOD{l}: {len(inv)} faces show their back to the open air, e.g. {[(MAT_NAME[int(E[I[k, 0], 0])], np.round(q, 2).tolist()) for k, q in list(zip(inv, c))[:4]]}" + roofjson.at(self, c))
         if check:
             try: import foot; F, _ = foot.check(f"{PREFIX}{self.slug}"); F = [q for q in F if not q.note and not q.get("ok")]; warn += [f"ground floor, rule {q.rule}: x {q['u']:.2f} y {q['v']:.2f} z {q.z:.2f}: {q.text}" for q in F[:12]] + ([f"... and {len(F) - 12} more: python tools/buildings/foot.py {PREFIX}{self.slug} --pic"] if len(F) > 12 else [])
             except ImportError: pass
         if not quiet:
             print(f"{self.slug}: LOD0 {tri[0]}  LOD1 {tri[1]}  LOD2 {tri[2]} triangles, {meta['verts'][0]} vertices, shadow {len(out['shadow_idx'])}, collision {len(out['col_idx'])}, {os.path.getsize(f) / 1e6:.2f} MB, {self.stats['seconds']} s (bake {time.time() - t1:.1f})")
+            if getattr(self, "roof_note", ""): print("  " + self.roof_note)
             for w in warn: print("  !", w)
             if WHERE:
                 print("  triangles   LOD0   LOD1   LOD2")

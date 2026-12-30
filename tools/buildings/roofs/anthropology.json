@@ -1,0 +1,13 @@
+{"note": "Tile on a hipped roof with two sunk troughs; the wells themselves, the chimney with its flues and the four small vents are in the script. The lidar of 2018 shows the troughs almost empty: two units .7 m high in the southern one, nothing above .3 m in the northern one.",
+ "things": [
+  {"kind": "condenser", "x": 17.6, "y": 14.62, "z": 3.05, "w": 1.35, "d": 0.85, "h": 0.68, "rot": 0, "tint": 200, "seen": "white box in the southern trough in all three photographs; lidar 3.71 and 3.74 at (17.8, 14.3) and (17.4, 14.7)"},
+  {"kind": "condenser", "x": 20.45, "y": 14.65, "z": 3.05, "w": 1.25, "d": 0.85, "h": 0.68, "rot": 0, "tint": 200, "seen": "second white box there; lidar 3.73 at (20.6, 14.6)"},
+  {"kind": "pipes", "path": [[21.0, 13.78, 0.12], [15.2, 13.78, 0.12]], "n": 2, "r": 0.03, "gap": 0.14, "seen": "guess: the lines of the two units along the upper wall; lidar 3.18 at (18.1, 14.8)"},
+  {"kind": "electrical", "x": 15.05, "y": 2.05, "z": 3.05, "w": 0.95, "d": 0.8, "h": 0.28, "tint": 225, "seen": "light patch in the northern trough in the aerial; lidar 3.23 at (14.8, 2.4)"},
+  {"kind": "pipes", "path": [[14.46, 0.9, 0.16], [14.46, 2.5, 0.16]], "n": 2, "r": 0.06, "gap": 0.24, "tail": false, "seen": "lidar 3.16 to 3.30 in a line across the trough"},
+  {"kind": "drain", "x": 11.6, "y": 1.2, "z": 3.05, "seen": "guess: outlet of the northern trough"},
+  {"kind": "drain", "x": 22.2, "y": 14.9, "z": 3.05, "seen": "guess: outlet of the southern trough"},
+  {"kind": "drain", "x": 17.3, "y": 20.8, "seen": "guess: outlet of the wing"},
+  {"kind": "stain", "x": 16.6, "y": 20.6, "w": 3.6, "d": 2.2, "rot": 20, "seen": "aerial: the north-eastern part of the wing's roof is darker, under the trees"},
+  {"kind": "drain", "x": 24.6, "y": 22.2, "seen": "guess: outlet of the terrace"}
+ ]}

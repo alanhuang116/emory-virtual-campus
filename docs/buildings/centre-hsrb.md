@@ -2,7 +2,7 @@
 
 A family of three on Haygood Drive: white veined marble in courses of 0.61 m with single grey blocks strewn over it, glazed top storeys set back under thin wide roofs that end in metal blades, timber soffits, red boxes for the machines. **HSRB I** (ZGF with Stanley Beaman & Sears, contractor Brasfield & Gorrie, 2013) is a low zigzag of two wings, four storeys and one below ground; marble, pink marble and granite came from Portugal, the red boxes are hung with flat Ludowici **clay tiles**. **HSRB II** (HOK, contractor JE Dunn, 2023) is seven storeys high in the west and six in the east, two wings with an atrium between them that opens to a garden court in the south-east. **Brumley Bridge** carries two storeys across the road to the Children's Center.
 
-Models: `tools/buildings/landmarks/centre_hsrb_1.py` (slug `hsrb-1`, ways 167773028 and 167773027, with the bridge, the café, the loading yard, the walled yard with the machines and the tables of the court) and `centre_hsrb_2.py` (slug `hsrb-2`, way 1268449466, with the glazed hall between the houses, the stairs to the road, the court and the garden stairs); common parts in `_hsrb_parts.py`, the service side of HSRB I in `_hsrb_yard.py`. Triangles (LOD0/1/2, shadow proxy, collision): HSRB I 59 681 / 11 398 / 1 980, 456, 997; HSRB II 59 654 / 9 250 / 1 950, 353, 1 630. Both stand close to the limit of 60 000. State of 29 December 2026, 15:39.
+Models: `tools/buildings/landmarks/centre_hsrb_1.py` (slug `hsrb-1`, ways 167773028 and 167773027, with the bridge, the café, the loading yard, the walled yard with the machines and the tables of the court) and `centre_hsrb_2.py` (slug `hsrb-2`, way 1268449466, with the glazed hall between the houses, the stairs to the road, the court and the garden stairs); common parts in `_hsrb_parts.py`, the service side of HSRB I in `_hsrb_yard.py`. What both have on their roofs is in `_hsrb_roofs.py` and in `tools/buildings/roofs/hsrb-1.json` and `hsrb-2.json`. Triangles (LOD0/1/2, shadow proxy, collision): HSRB I 59 438 / 9 000 / 1 775, 744, 1 239; HSRB II 59 815 / 8 986 / 1 791, 987, 2 042. Both stand close to the limits of 60 000 / 9 000 / 1 800. State of 30 December 2026.
 
 Marks: [M] measured, [S] seen, [G] guess (every guess is also a `b.note` in the scripts). Heights are game heights (NAVD88 minus 280 m).
 
@@ -26,7 +26,7 @@ Floors 20.80 (L1), 25.07, 29.33, 33.60, 37.87, 42.13; the storey below L1 opens 
 | North wing | north face from (4.0, 68.2) to (−23.7, 66.7), balconies on an arc of 56.7 m radius to (−44.8, 61.4), marble to (−65.5, 51.6) | |
 | Top storey | glass 0.6 m behind the marble, deep fins on every axis | 42.75 to 45.45 |
 | Eaves | reach 3.07 m, blades on brackets | timber soffit 45.45, thin edge above it |
-| Roof | deck 46.95, parapet 48.88 | southern red box 54.47, small one 57.0, northern box 53.99, its screen 54.4 |
+| Roof | deck 46.95, parapet 48.88 | southern red box 54.47, small one 57.0, northern box 53.99, western one 54.4; see “Roof and rear sides” |
 | Marble stair tower | x −0.92…4.4, y 14.25…25.1 | 50.86 |
 | Skylight | leaf shape 21 × 9 m over the atrium, leaning to the north-west | plane 55.1 + 0.1665 (x + 23.7) − 0.2685 (y − 30.8) |
 | Glazed hall to HSRB I | x 4.4…17.4, y 23.5…28.4 | 38.48 |
@@ -104,9 +104,36 @@ Floors 20.80, 25.07, 29.33, 33.60; yard 14.2 to 14.9.
   Guessed [G]: what the machines are (generators in sound-proof housings, a cooling unit, transformers), their doors, louvres, feet and pipes, the level of the floor (17.55, ±0.3 m), the railing and the stairs with a gate toward the terrace, the doors of the small rooms, the colour of the walls (that of the foot of the house, as they look in enr3 from afar). From the pavement one sees the plain wall only: the machines end 0.4 to 0.6 m below its top. They show from the air, from upper windows and in part from the terrace.
 
   Loading yard, terrace and walled yard are one pit in the ground (14.4). The game draws an upright face of its own along the rim of a pit, so the walls of the loading yard stand 9 cm in front of that rim, and inside the walls round the machines the rim runs along their middle; the feet of all of them have a fixed height, for the ground behind is up to four metres higher than the floor. Where the drive leaves the pit, its floor lies on the drawn ground for half a metre, about 2 cm above it, and ends in a bevel of 3 cm: the ground is pressed down wherever it comes closer than a centimetre to a floor (`below_floors` in `tools/ground/heights.py`).
-* Machines in the roof well: outlines from the aerials, height 44.6 from the lidar. The white dome at (53.1, 80.0) is younger than 2018, its height a guess.
+* The white dome on the roof at (53.1, 80.0) is younger than 2018, its height a guess. All else on the roof: see “Roof and rear sides”.
 * **Round the house** [S 001, 010, tk4, tk5, tk7, bg1, bg6; M vertical aerial]: no paving along the walls. In the south mulch from the bridge to the entrance walk, up to 4 m deep, with an evergreen hedge before the glazed stair hall, low shrubs west of it and red-leaved ones at the corner; lawn from there to the pavement. In the east mulch and shrubs between wall and walk, a pad for bicycles south of the side door. Before the wall with the name a narrow strip of mulch, then lawn.
 * Doors (campus; the bearing one looks to when coming out): **main entrance (634.8, 366.3), 126°**, at 20.80; side door (646.4, 391.3), 126°, at 20.80; café (598.7, 412.0), 36°, at 20.78; steel doors at the foot of the west wing (566.1, 375.6) and of the bridge pier (578.1, 367.2), both 216°, at 17.95; rolling doors of the yard, 306°, at 14.25.
+
+## Roof and rear sides
+
+Work of December 2026 for the view from the air. Scripts and frame as above, colours and white sheets of the red boxes in `_hsrb_roofs.py`, everything that stands on the roofs in `roofs/hsrb-1.json` (40 things) and `roofs/hsrb-2.json` (60).
+
+**Sources.** HSRB I: lidar of 2018 for the heights (±0.15 m), the two oblique photographs of 16 June 2024, taken from the north-east (±0.3 m), the vertical aerial of October 2025, en13. HSRB II is younger than the lidar: the same photographs and enr3 (drone, from the north-west); the three directions agree within 0.3 to 0.6 m. The aerial of 2025 lies 1.9 m too far to the campus south at the west end of HSRB II and 0.5 m at its cooling tower: shift it before reading anything there. It leans to the campus east by 0.33 to 0.38 m for every metre of height and therefore shows the west walls, which no oblique photograph does.
+
+**HSRB I**
+
+- **Roofs** [M]. White or dusty white, never grey: decks at 38.15 (the west wing falls to both sides, 38.36 to 38.02), white covers on the eaves with their upper edge at 37.85, parapets 39.75, brown-grey boards outside. On the west wing a hatch in a white square at (28.0, 3.1), patches, two thin posts.
+- **Two red boxes** [M], tops 44.76, joints every 6.4 m, a white sheet 0.38 m below the top. On both of them the solar modules, one by one after October 2025, with the gaps they have there. The red walls beside the well between them hang free from 40.0 upward [S en13, sunlight on the deck in 2025].
+- **Well** x 55.06…72.76, y 35.4…59.4, floor 38.36 [M]: two white cooling towers with four fans each under crossed guards (rims 44.6), a white plenum before the southern box (top 43.93) with three elbows, another before the northern one (43.95) with three thick barrels, pipes right across it at 41.5, a smaller box (42.1) and condensers.
+- **North end** [M]: box of grey-brown metal 41.97, its pale roof 0.75 m lower; a long low box 39.84 at x 72.95…75.35. White dome [M place, G height].
+- **Stair and lift tower, glazed link**: pale roofs 0.36 to 0.7 m below their rims [M]. A box of brown metal (39.5) closes the joint between bridge and west wing [M].
+- **Walls**: a third of the single grey stones was too many, now a third fewer, and above the second storey half as many again [S 5381, 54126].
+
+**HSRB II**
+
+- **Roofs** [M]. White membrane on all of them; the deck (46.95) a quarter darker than the roofs of the plant rooms, the outer metre of the eaves grey, boards of the parapet 48.88.
+- **Plant rooms** of red shingles [M ±0.5 m]: the southern one 58 m long, parapet 54.47, roof 0.5 m below it, on it a red box of 4.3 × 6 m (57.0) and five pairs of bright steel stacks along the road side (57.5); the northern one, parapet 53.99, roof 1.3 m lower, with three white cubes, a dish and three masts; the western one with six corners, parapet 54.4, roof 1 m lower, one white cube. A single red wall, 0.4 m thick, goes on from it to the northern room and shuts the machines off from the road round the house. Another free red wall (49.4 to 52.85) and two lean-tos close the yard in the south-west.
+- **Skylight** [M ±0.3 m]: a leaf of pale green glass with white stripes 2.45 m apart, in a white rim on a white hull that runs out in a broad slope on the south and east side. A curved white wall, 53.2 falling to 51.0, stands round its western tip.
+- **Cooling tower** in a yard of red louvres (54.47) at the east corner, x −14.9…−1.93, y 4.22…19.51 [M]: three cells 3.7 m apart, rims at 55.8, higher than the louvres, white crosses over the fans, a dark intake in the west side. Beside it a low red house with a white roof (51.5) and a white duct 2 m thick on it, which ends in a ring of square ducts round a cream-coloured machine.
+- **Machine between the western and the northern room**: 5.7 × 4.4 m, top 54.0, one long slot in the middle, a pale strip 1.3 m wide before its western side [M June 2024, October 2025].
+- **West corner**: the western roof edge runs on over the recess of the stair hall as a blade with open white slats behind it [M enr3, 2025]; a small roof closes the strip between the glass below and the parapet [I].
+- **North side**: the balconies are deep and dark, about a fifth as bright as the marble before them [S 54126]; their floors are painted dark for that reason. The far stages of the model show glass behind them too.
+
+**Guessed.** HSRB I: the small vents in the gaps of the modules, the girder at 41.5 along the eastern red wall, height and tilt of the modules. HSRB II: what the small units are, how the ducts end (all that bends down to the deck does so by guess), the dark square at (−1.2, 2.75). A round thing that stood on the southern red box of HSRB I at x 76…80, y 2.5…10 in June 2024 had gone by October 2025 and is left out. In no photograph: the podium in the north-west and the west face of the northern wing below 24 m.
 
 ## Glass and night
 
@@ -117,7 +144,7 @@ Floors 20.80, 25.07, 29.33, 33.60; yard 14.2 to 14.9.
 ## Shadow proxies and collision
 
 * Beyond 42 m, and on the shadow map of the whole campus, the game does not draw the shadow of the model but of its proxy. The eaves are in it as thin sheets, 0.45 m farther out and 0.10 m lower than they are (`eave_shade()`): `bSunShadow` in `src/world/buildings/material.ts` lifts every point 0.55 m off its wall before it asks for the sun, and with this shift the shade on a wall ends where it ends near by. Tested with eight positions of the sun: difference 0.01 to 0.02 m (medians), mostly under 0.15 m, 0.4 m with the sun nearly overhead. Whoever changes that lift has to change `eave_shade()` as well.
-* Roofs lie at their own height between thin fences that stand for the parapets; the white canopy of the court, the portal and the blade over the stair hall are in the proxy too. Not in it: the metal box over the north end of HSRB I (its shade jumps by up to 3 m on a summer morning).
+* Roofs lie at their own height between thin fences that stand for the parapets; the white canopy of the court, the portal and the blade over the stair hall are in the proxy too. The metal box over the north end of HSRB I, the red boxes with their machines, the skylight and the curved wall of HSRB II are in it.
 * One walks on the heaps of the planting beds (28° at the rim), not through them.
 
 ## Ground
@@ -152,7 +179,7 @@ The orders come first, then a new export of both houses (the scripts read the gr
 * The rows of day lilies in the court stand about 0.9 m apart, in 027 0.6 to 0.7 m, and they do not flower: there are no triangles left for more.
 * The tables with chairs in the foreground of 027 stand on the walk round the big bed; they are props of the game (`chair_shell`, `table_round`), not part of the models, and their shells are closed instead of pierced.
 * The young trees before the houses look broader and denser than the real ones (ceext): the game draws a crown about 1.25 times as wide as the radius it is given (measured from above, in leaf). So they hide more of the stairs and the portal than in the photographs.
-* LOD1 and LOD2 are larger than the kit asks for (5 000 and 600 triangles), HSRB I, with the yard and the tables, has nearly 60 000 instead of the 35 000 it was meant to have, its shadow proxy 456 instead of 400.
+* LOD1 and LOD2 are larger than the kit asks for, HSRB I, with the yard and the tables, has nearly 60 000 instead of the 35 000 it was meant to have; the shadow proxies grew with the machines on the roofs.
 
 ## Not known
 
@@ -165,7 +192,7 @@ No photograph shows it, or it cannot be measured in one. The models follow the r
 * **Ground**: the walk round the big bed and the west side keep the heights of 2018; tables and a man in 027 hint that the walk may lie 0.2 to 0.4 m lower today. Lawn between the two wings of HSRB I and north of the link, planting along the café's east side: no photograph from near, laid by the rule of the parts that are known. What grows in the strips along Andrews Circle is not known. Below the eastern half of Brumley Bridge no photograph shows the ground (046 ends at the line (555, 363) to (582, 371.5)): mulch was laid up to the lawn that begins east of it. A pale strip in the shade between the wings of HSRB I, about (588, 370) to (597, 363), was seen in October 2025 only and was not drawn.
 * **HSRB I, east side north of the main entrance**: seen from the air and in one photograph from afar (tk5, 2013). Its windows follow the front that is known.
 * **Service side of HSRB I since 2018**: known from the air only (June 2024, October 2025) and from afar in enr3 (October 2023). The curved wall is bare concrete and carries a picket fence because a photograph of 2013 (bg4) shows both on the old one; the dark strip at its foot is taken for plants behind a kerb for the same reason. What the machines in the walled yard are and how they look from the side is not known, nor what grows round it.
-* **White dome** on the north end of HSRB I: younger than the lidar, its height is a guess; so are the heights of the pipes and small machines on both roofs.
+* **White dome** on the north end of HSRB I: younger than the lidar, its height is a guess; so are the heights of the small machines of HSRB II.
 * **What lies in the rooms**: curtains, benches and lamps behind the windows come from the kit, not from photographs.
 * **Trees**: places from the aerial of October 2025 and photographs (±1 m, on Andrews Circle ±1.5 m, the broad tree at (474.3, 466.2) ±2 m), heights from photographs and from the length of shadows (±1 m); the species are guessed from leaf and habit. Whether the red maple of the older data at (616.25, 415.75) still stands is uncertain: in October 2025 that place lies in the shade of the house.
 * **Left out on purpose**: the shield and the university's name on the middle windows of Brumley Bridge.

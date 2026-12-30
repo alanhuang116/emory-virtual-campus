@@ -36,9 +36,17 @@ Dark red brick, courses 70.4 mm, stretchers 214 mm, light mortar. **Belt of crea
 ## Eaves, roof, porch
 - **Brackets** in dark brown timber 0.14 m thick: wall post with a chamfered foot at 5.84, beam under the boards 1.5 m long, long brace (centre line z = 6.01 + .73 t, t = distance from the wall), a second brace from (0.05, 7.555) to (0.83, 6.39) that crosses it and ends in a wooden ball of 12 cm (not a lamp). South x 8.30, 10.4, 12.7, 15.7, 18.7, 31.535 (in the corner of the recess), 36.2; north 8.28, 10.5, 12.8, 15.7, 18.7, 20.95, 22.98, 31.38, 33.88, 36.2; east y 2.06, 4.48, 7.0, 9.48.
 - Soffit of brown boards 83 mm wide, parallel to the eaves, 0.345 below the covering. Conduit and black cable 0.33 m from the lip along the north and east eaves. Lamps with black shades under the south eave at x 9.3, 14.2, 20.4 (lit in 2009 and 2012).
-- Asphalt shingles, red-brown; caps on hips and ridge a little lighter and redder. South slope: two box vents (24.25, 2.05), (30.2, 2.0), short white pipes (26.9, 1.6), (12.9, 4.8). North slope: two low grey vents (23.3, 6.4), (29.35, 6.5), bright mushroom fans (25.9, 6.87) and (15.25, 9.05), kitchen exhaust: round fan (11.56, 6.98) up to 10.87, long metal box x 12.0..15.0 with a slanted hood to x 16.4, dark stack (16.4, 6.2), a white unit x 16.2..18.2, y 8.95..9.9 (only in the aerial of 2025).
+- Asphalt shingles, red-brown; caps on hips and ridge a little lighter and redder. South slope: two box vents (24.25, 2.05), (30.2, 2.0), short white pipes (26.9, 1.6), (12.9, 4.8). North slope: two low grey vents (23.3, 6.4), (29.35, 6.5), bright mushroom fans (25.9, 6.87) and (15.25, 9.05), kitchen exhaust, dark stack and a small unit: see *Roof and rear sides*.
 - **Porch**: ceiling of 73 mm boards at 7.76, beams 0.20 x 0.25, knee braces; one ceiling fan in the middle (4.80, 5.75, 6.90), one blade seen on k02; two small spot lights (7.10, 2.75) and (6.50, 3.38); cream globe with THE DEPOT at (1.17, 1.62, 6.25), diameter 0.68.
 - Round brown downpipes at the porch posts, x 8.15, 15.97, 36.1 on the south, x 8.15, 15.97, 24.72 on the north.
+
+## Roof and rear sides
+- **Roof** [M]: the four slopes agree with the laser of 2018 within 0.03 m; the shingles are as light in the aerial of 2025 as in the model (0.94 of its value). One roofing everywhere, no roof windows, no solar panels.
+- **Kitchen group** behind the ridge, measured again on 003 (about 2022) crossed with the laser of 2018 and the aerial of 2025, +-0.1 m [M]: round exhaust fan (10.95, 7.08), top 10.87; long narrow box x 11.5..14.2, y 6.95..7.5, top 10.42; slanted hood open to the east as far as x 15.5 (10.20..10.24), its lip at (15.0, 9.79). On 010 of 2016 the group still stood farther east. Dark stack (16.4, 6.2) and white pipe (16.45, 7.73): both fit 003.
+- Fans of bright metal (25.9, 6.82) top 10.19 and (15.25, 9.05) top 9.10; beside the second a low unit x 16.3..18.1, y 8.9..9.45, top 8.85 (laser 8.8..9.0, white in the aerial). Low grey lids, box vents and small pipes: 003, 008, 010.
+- **Pale shingles** down the slope from the long box, x 9.7..14, from the box to the gutter, palest under the round fan and fading toward the east [M on both aerials: 111 107 122 against 60 85 105 in June 2024, 128 130 122 against 87 96 91 in October 2025]: five strips of `roof_shingle_tan` in `tools/buildings/roofs/depot.json`. Why they are pale is not known; the zinc washed off such a box keeps algae away, which would do it.
+- **Rear side** (track): as described above; the gutter, the meter cabinet, the conduits and two downpipes give it its rhythm. Evidence is old for the doors (about 1960), new for the roof.
+- Guessed: grilles in the long box, cap of the stack, no lines drawn between the machines.
 
 ## Ground floor
 - **Deck** 4.16 [M on 007 and 008 crossed, +-0.05 m]: x 1.75..18.5 (its west edge lies under the porch posts), y -0.38..11.5 (north edge [I]: it ends where the landing of the ramp ends), grey boards, sides of stacked timbers; steel rail with four bars outside the edge, top 5.27; posts of the west rail at y 0.16, 2.10, 4.01, 5.97, 7.90, 9.86. Steps at its east end, x 18.5..19.6, 4 x 0.14, y -0.38..0.82, down to a landing 3.60 before the side door (x 19.4..21.35, pipe rail on its east side). **Ramp** along the west end, x 0.66..1.75, from a level landing (y 10.0..11.5, 4.16) down to 3.55 at y 1.30, 7 %; rail on its outer side only, posts at y 10.0, 7.84, 5.69, 3.53, 1.36, top 5.17 falling to 4.42. Metal chairs and small tables (wooden armchairs on 008).
@@ -53,7 +61,14 @@ Railway: **two tracks** (010 of 2016, k01, k05), gentle curve, grey ballast. Eag
 Brick #8E4B3E (sun #A95F4E, shade #4E2F2B), mortar #A89284, stone #D9CBB2, doors #1E4A3B, windows #3F6E68, timber, soffit, downpipes #4B3A34, gutter #5A4D47, roof #8A6B5E in the sun. Kit: brick_red, cast_stone, paint_green (doors), paint_teal (windows), paver_sage as plain colour (board doors), copper_dark (timbers, boards, pipes), metal_taupe (gutter), roof_shingle_brown (the real one is redder: about [0.19, 0.142, 0.122]).
 
 ## Model
-LOD0 28 615, LOD1 4 925, LOD2 285 triangles, shadow 88, 0.62 MB. Ground for it: `.cache/ref/centre/depot/depot_terrain.json` (pavement, the walk that sinks to the main door, the landing of the side door; before the ramp the drive, its brick crossing and the pine straw).
+LOD0 28 621, LOD1 4 989, LOD2 315 triangles, shadow 88, 0.62 MB. Ground for it: `.cache/ref/centre/depot/depot_terrain.json` (pavement, the walk that sinks to the main door, the landing of the side door; before the ramp the drive, its brick crossing and the pine straw).
+
+## Deck of the Clifton Road Bridge
+Slug `clifton-bridge` (way 40547249, Clifton Road over the railway beside this house), December 2026; script `landmarks/centre_clifton_bridge.py`, x along the road to the north-north-west, y to the west.
+
+* Colours of the aerial of 2025 [M]: deck of clean light concrete 167/162/160 (it was drawn as dark as a road before), .4 m of dirt along both kerbs, walks 160/152/142, yellow lines worn to 190/178/168, a few dashes left of the lane line; two mended places with tarred edges, centres (12.25, -5.85) and (21.65, 5.95), 3.0 by 1.8 and 3.0 by 1.6 m. All of it is part of the one skin of the deck, nothing lies on top. No roof, no file of things.
+* The road before and behind the bridge belongs to the ground; on the aerial it is as pale as the deck.
+* **Guessed** as before: beams, piers, pattern of the railing. The signal cables and lamps over the bridge are not drawn.
 
 ## Not known
 - The wall between the freight door and the telegraph bay on the track side, and whether today's doors there are those of the aerial of about 1960.

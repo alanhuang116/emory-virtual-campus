@@ -15,7 +15,7 @@ Origin campus (217.73, 376.59), turned 225.62 degrees: x along the plaza front t
 | Porch floor (five steps of .18 m below it) | 294.71 | M lidar |
 | Soffits of the three stepped roofs | 303.17, 308.6, 313.3 | M three cameras |
 | Ledges behind them | 304.8, 309.7, 315.25 (main roof) | M lidar |
-| Top of the high walls | 319.07 | M lidar, aerial of 2024 |
+| Top of the high walls | 319.07 | M lidar, aerial medicine/044 |
 | Soffit of the porch | 313.0 | M aerial and lidar |
 
 ## What stands where
@@ -26,6 +26,16 @@ Origin campus (217.73, 376.59), turned 225.62 degrees: x along the plaza front t
 * **Low block** at the far end of the plaza with two broad dark openings; **auditorium** toward the court: its fourteen rows of seats show outside as concrete steps [M lidar, S].
 
 ## Guessed [I]
-Down lights and lettering style of the porch, that the glass right of the name has no doors, the row of bollards on the street side, small machines on the roof. The shield above the name is left out on purpose.
+Down lights and lettering style of the porch, that the glass right of the name has no doors, the row of bollards on the street side. The shield above the name is left out on purpose.
 
-**Sources**: whscab/001, 002, 005, 006; medicine/_037, 044 (aerial of June 2024); a very small picture of the entrance on Emory's map; lidar of 2018. **Fit**: cameras .4 to 2.3 px; roof median .08 m, outline .29 m. **Blind**: the long blank wall on Clifton Road and the inner corner of the roofs are seen only from the air. **Map check**: the OSM outline (way 40859913) agrees to about .3 m and contains the round tower and the auditorium; it leaves out the low block, which stands 2.4 m in front of it; its name lacks the word "Center".
+## Roof and rear sides
+
+Seen from the air. Places from `medicine/044` (camera solved, pulled out flat, good to 0.3 m), checked against the lidar of 2018, two oblique aerials of June 2024 and the aerial of October 2025. List: `tools/buildings/roofs/whscab.json` (49 things). Local frame of the model; heights are game heights.
+
+* **Roofing** [M]: grey-brown cap sheet in strips along the front on the main roof, a darker one on the two legs and on the north terrace; grey membrane on the auditorium. No white membrane, only a few bright new patches beside the plant room (2025).
+* **Main roof** [M lidar, 044]: the ridge wall is 0.55 m thicker toward the back than before (y 13.1 to 13.65), with upright joints every 3.3 m and louvres; behind it the front row of tiles, a sunken gutter and the rear slope of tiles, all laid out again from the lidar. Plant room of dark concrete x -47.8 to -40.5, y 21.6 to 26.8, tied to the beam in front by two red-brown steel struts high above the roof. The three grey boxes of the older model were never there.
+* **Small things** [S]: three ladders, a camera on the corner of the trough, a hatch, a pale box with a pipe, two small caps, seven dark vent pipes, ten drains, brown rings of old puddles.
+* **Rear sides** [S 044]: the long wall on Clifton Road and the two legs keep their panel joints right round the corners; the deep trough of the south leg and the end walls are painted white inside; the auditorium shows its concrete steps (thirteen risers), a platform on piers and four low round rims.
+* **Guessed** [I]: the section of the two struts, what the pale box is for, the exact shape of the four rims, the colour of the floor of the trough, drains of the auditorium and some of the main roof. In the lidar the piers of the platform end near y -35.9, in the model at -35.4; left alone because the ground is cut for it.
+
+**Sources**: whscab/001, 002, 005, 006; medicine/_037, 044 (an aerial of about 2008, not of 2024: the trees and the neighbours show it); a very small picture of the entrance on Emory's map; lidar of 2018. **Fit**: cameras .4 to 2.3 px; roof median .08 m, outline .29 m. **Blind**: the long blank wall on Clifton Road and the inner corner of the roofs are seen only from the air. **Map check**: the OSM outline (way 40859913) agrees to about .3 m and contains the round tower and the auditorium; it leaves out the low block, which stands 2.4 m in front of it; its name lacks the word "Center".

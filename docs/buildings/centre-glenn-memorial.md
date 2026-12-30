@@ -45,6 +45,13 @@ H-shaped, white-cream stucco, two end wings with hipped slate roofs (eave 289.9,
 - **South front to the road**: two storeys above a low basement, 9 bays: 4 windows, a pedimented stone doorway with a framed window above, 4 windows. Sash windows 1.0 x 1.8 m, white, small panes; plain band between the storeys, corner quoins, bracketed cornice.
 - West side towards the amphitheatre [S 11, 29]: wings with 2 window axes and three storeys, quoins, a small stair; connecting block two rows of sash windows about 3 m apart over a basement, ground 277. North wing shows one storey more because the ground falls.
 
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/glenn-memorial.json`, `glenn-school.json` and both scripts.
+
+- **Church roof** [M: photographs 027, 030 of 2010]: old dark slate, every slate its own tone, about 0.75 of the plaster's brightness in shade; one plain gable with two thin vent pipes near the rear gable and the north eave. The "things" which the lidar shows on the south slope are branches of the oaks. Cable and meter cabinet on the rear wall [S: 027]. Three low openings of the tower [S: air photograph of the 1930s, em_105s7h452z].
+- **School, flat roof between the slate wings** [M: lidar, 2024, 2025]: nearly white (170/168/170) inside an upturned edge 0.96 m high; one packaged machine 5.2 x 2.7 x 2.4 m with two fans, white ducts 0.9 m wide from it to a low white shed, three dark round spots of leaves, chimney tops; the flat parts of both links are just as white. The upper windows toward the courts are confirmed by the oblique of 2024.
+- **Guessed**: what stands under the shed, vent pipes, what the thin line with dots along the north edge carries, the lowest storey of the school's east and north side.
+
 ## Notes
 
 - The Emory outlines of both buildings lie about **3.3 m too far north** (azimuth 349) against the lidar; the OSM outline of the church fits within 1 m and equals the walls, not the eaves. Use the coordinates above.

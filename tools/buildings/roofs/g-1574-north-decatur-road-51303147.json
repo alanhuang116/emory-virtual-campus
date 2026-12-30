@@ -1,0 +1,12 @@
+{"note": "Shop at the corner of Emory Village, an ordinary house of generate.py. White membrane with a raised edge and no machines, only flues and vents: feet and lengths of their shadows in the photograph of October 2025 (a metre of height throws .97 m toward the back); three of them also in the lidar of 2018.", "things": [
+ {"kind": "flue", "x": 3.2, "y": 10.45, "r": 0.14, "h": 1.7, "seen": "shadow 1.8 m long, tops .8 m"},
+ {"kind": "flue", "x": 7.35, "y": 12.65, "r": 0.14, "h": 1.5, "seen": "shadow 1.6 m long"},
+ {"kind": "flue", "x": 14.4, "y": 14.75, "r": 0.16, "h": 1.55, "seen": "shadow 1.6 m long, dark"},
+ {"kind": "vent_pipe", "x": 12.1, "y": 14.95, "h": 0.8, "seen": "short shadow, tops .6 m"},
+ {"kind": "vent_pipe", "x": 5.2, "y": 14.95, "h": 0.55, "seen": "faint shadow, tops .5 m"},
+ {"kind": "mushroom", "x": 15.8, "y": 17.55, "w": 0.6, "h": 0.45, "seen": "round grey spot"},
+ {"kind": "drain", "x": 1.4, "y": 14.2, "seen": "typical"},
+ {"kind": "drain", "x": 10.2, "y": 16.0, "seen": "typical"},
+ {"kind": "drain", "x": 18.4, "y": 18.2, "seen": "typical"},
+ {"kind": "stain", "x": 14.2, "y": 16.0, "w": 1.1, "d": 1.6, "dark": 0.25, "seen": "brown behind the flue"}
+]}

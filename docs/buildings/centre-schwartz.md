@@ -12,7 +12,7 @@ Origin (224.6, -170.5). **u** points to azimuth 76.5 (east), **v** to azimuth 34
 | Concert hall | walls -3.8..18.0, eaves -5.4..19.5 | walls -41.0..6.3, eaves -42.0..7.3 | ridge 308.85 along v at u 7.1; eave edge 305.5 | gable, slope 0.26 (15 deg), dark blue-grey standing-seam metal, eave board and soffit dark brown |
 | South front block | -12.2..24.9 (walls) | -47.0..-41 | eave edge 299.2 at v -47.6, low ridge 300.1 at v -43.5 | very low gable, dark brown edge 0.35 m deep |
 | North hall | -0.8..15.4, eaves -1.9..16.6 | 16.5..36.9 | ridge 303.2 at u 7.3; eaves 300.9 | gable, same metal |
-| Low block | -25..25.7, east part to 31 for v 6..16 | -14..37 | flat roof 297.55, parapet 298.5 along v 35..37 (u -25..-4) and v -12..-14 (u -25..-9), otherwise edge 297.7 | tan-brown gravel (#A08A72), a white satellite dish at about u -4, v 34, few small units |
+| Low block | -25..25.7, east part to 31 for v 6..16 | -14..37 | flat roof 297.55, parapet 298.5 along v 35..37 (u -25..-4) and v -12..-14 (u -25..-9), otherwise edge 297.7 | tan-brown gravel (#A08A72), few small units |
 | North colonnade | -24.9..15.4 | 37.3..41.2 | pent roof 297.0 at the wall, 295.75 at the edge | dark metal, fascia 0.5 m |
 | West loggias | u -25..-11 at v -14.6..-19.5; and u -11.8..-7.5 at v -15..-41 | | pent roof 293.8 falling to 293.3 | brown metal |
 | Corner bays | u 25..29.5 and u -13.5..-16.5 | -46.5..-42.5 | white flat slab 297.95 | |
@@ -48,6 +48,16 @@ Sixteen square piers of pinkish-cream stone 0.95 x 0.95 m, top 294.5, each with 
 ## Colours (sRGB, sunlit)
 Smooth stone #DCCFC0 to #E3D8CC with pinkish tint; stucco #D8CDB4 (upper walls a little yellower, #DDD0AE); granite base #8F8279; eaves, downspouts, canopy #3E302C to #4A3835; roof metal #4C5663; frames #F0F1EF; glass blue-grey; red brick paving #A8564A; grey granite wall #9A9D9E.
 Kit: `limestone` (front, piers), `stucco_cream`, `granite` base, `roof_metal`, `bronze_dark` for eaves/canopy/downspouts, `paint_white` frames, `glass_window`, `roof_gravel`, `granite_ashlar` terrace wall, `paver_brick`.
+
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/schwartz.json` and `centre_schwartz.py`. Script frame: origin (242.49, -215.05), turned 13.5 degrees.
+
+- **Metal roofs** [M: 2024, 2025]: blue-grey standing seam, 149/160/170 on the west side and 163/171/181 on the east side, twice as light as drawn before; nothing stands on them.
+- **Flat roof west of the halls** [M]: beige gravel with paler ridges in the insulation that run to the drains; hatch at the end of a dark walkway and three white fans 1.1 m high.
+- **Between and beside the halls** [M]: one large fan, 1.75 m high, in a square of pads, a smaller one beside it, a white box 0.95 m high; one fan 1.6 m high on the strip east of the concert hall.
+- **Edges** [I]: the roofing is turned up behind every coping, and the east wall of the north hall rises from the flat roof to its gable; from the air one looked into both before.
+- The white ring at about u -4, v 34, taken for a satellite dish at first, belongs to the turret.
+- **Guessed**: pads in the shade of the hall, drains without a pale line, vent pipes, everything in the service yard, the walls behind the trees.
 
 ## Surroundings
 Steel sculpture of rings on a black pillar in front of bay -2 (outside our model), shrubs and benches along the front, North Decatur Road 25 m south, Fishburne Deck with a dark solar canopy 20 m west, Goizueta Business School north across the lawn.

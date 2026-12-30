@@ -50,7 +50,10 @@ def weld(P, N, T, E, I):
 class Rays:
     """Ray caster over a triangle soup."""
     def __init__(self, tris, weight=None): V = np.asarray(tris, float); self.V0, self.E1, self.E2 = V[:, 0].copy(), V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]; self.w = np.ones(len(V)) if weight is None else np.asarray(weight, float); self.bvh = _fast.bvh_build(V[:, 0].copy(), V[:, 1].copy(), V[:, 2].copy())
-    def cast(self, O, D, tmax=1e4): O = np.atleast_2d(np.asarray(O, float)); D = np.broadcast_to(np.asarray(D, float), O.shape).copy(); return _fast.ray_hits(O.copy(), D, np.broadcast_to(np.asarray(tmax, float), len(O)).copy(), self.V0, self.E1, self.E2, *self.bvh)
+    def cast(self, O, D, tmax=1e4):
+        O = np.atleast_2d(np.asarray(O, float)); D = np.broadcast_to(np.asarray(D, float), O.shape).copy()
+        if not len(self.V0): return np.broadcast_to(np.asarray(tmax, float), len(O)).copy(), np.full(len(O), -1)  # nothing to hit; the search would never end in an empty tree
+        return _fast.ray_hits(O.copy(), D, np.broadcast_to(np.asarray(tmax, float), len(O)).copy(), self.V0, self.E1, self.E2, *self.bvh)
     def ao(self, P, N, rays=64, radius=AO_RADIUS): k = np.arange(rays); r = np.sqrt((k + .5) / rays); a = k * 2.399963; return _fast.ao_bake(P.copy(), N.copy(), np.c_[np.cos(a) * r, np.sin(a) * r], self.w, radius, self.V0, self.E1, self.E2, *self.bvh)
 
 
@@ -125,7 +128,7 @@ def range_uv(P, N, T, E, I):
     W = np.floor(96 / step[I[long, 0]]) * step[I[long, 0]]; band = np.floor((T[I[long], 1].min(1) - V_MIN) / W).astype(int); key = np.c_[I[long].ravel(), np.repeat(band, 3)]; u, inv = np.unique(key, axis=0, return_inverse=True); w = u[:, 0]; I = I.copy(); I[long] = n + inv.reshape(-1, 3); t = T[w].copy(); t[:, 1] -= u[:, 1] * np.floor(96 / step[w]) * step[w]; return np.r_[P, P[w]], np.r_[N, N[w]], np.r_[T, t], np.r_[E, E[w]], I
 
 
-DRAWN = ("solar_array", "deck_stalls")  # their pattern lies where the script puts it, so the farther stages keep the texture coordinates
+DRAWN = ("solar_array", "deck_stalls", "fan")  # their pattern lies where the script puts it, so the farther stages keep the texture coordinates
 NO_UV = (-16384.0, -32.0)  # the runtime takes texture coordinates from the position where it finds these (format.ts: u = v = 0)
 
 

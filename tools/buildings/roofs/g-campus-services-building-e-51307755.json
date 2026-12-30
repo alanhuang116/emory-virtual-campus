@@ -1,0 +1,4 @@
+{"note": "High gable of tan metal with a lean-to, drawn by gen/special.py. No machine is seen on it from the air or in the lidar.", "things": [
+ {"kind": "vent_pipe", "x": 27.4, "y": 12.6, "r": 0.055, "h": 0.4, "seen": "a guess: plumbing vent over the end with the front door"},
+ {"kind": "vent_pipe", "x": 29.6, "y": 10.8, "r": 0.055, "h": 0.4, "seen": "a guess: plumbing vent over the end with the front door"}
+]}

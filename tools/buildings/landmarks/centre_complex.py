@@ -9,8 +9,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import numpy as np
 from kit import *
 
-W, TILE, DK, AL, PC, MEM, IRON, CON = "stucco_ivory", "roof_tile_red", "paint_umber", "aluminium", "paint_cream", "roof_membrane", "paint_black", "concrete_smooth"
+W, TILE, DK, AL, PC, MEM, IRON, CON = "stucco_ivory", "roof_tile", "paint_umber", "aluminium", "paint_cream", "roof_membrane", "paint_black", "concrete_smooth"
 HX, HY, S = 20.17, 6.1, .41                                             # half length and depth of the walls, slope of the roof
+TT = 255                                                                # tiles a fifth lighter than the material: aerial photograph of 2025 and the oblique ones of 2024
 HEADS = (16.50, 13.45, 10.40, 7.35); H = 1.04                           # window heads from the top storey down
 TEN = tuple(s * v for v in (2.48, 6.40, 10.32, 14.24, 18.16) for s in (-1, 1)); NINE = tuple(-17.95 + 3.96 * k for k in range(9))
 
@@ -40,7 +41,7 @@ def hall(slug, name, osm, origin, angle, dz=.0, rx=21.0, ry=6.87, ze=17.37, wind
         f = w[k]
         for r, cs in rows.items():
             for c in cs: f.put(WIN, f.u_of(c, 0) if k in (0, 2) else f.u_of(0, c), HEADS[r] + dz - H)
-    R = b.roof(ring(-rx, -ry, rx, ry), ze, float(np.degrees(np.arctan(S))), mat=TILE, name="roof", tiles=dict(seg=2))
+    R = b.roof(ring(-rx, -ry, rx, ry), ze, float(np.degrees(np.arctan(S))), mat=TILE, tint=TT, name="roof", tiles=dict(seg=2))
     # eaves: brown board on the wall, framed soffit between broad ribs, dark screens over the windows, half-round gutter
     zi, zo = ze + .05, ze - .15
     for k, (L, o) in enumerate(((HX, ry - HY), (HY, rx - HX), (HX, ry - HY), (HY, rx - HX))):
@@ -81,10 +82,11 @@ def pipe(b, f, u, z0, z1, mat=W, r=.045, tint=None):
 def vents(b, R, fans, spots, h=.36):
     """On the roof: exhaust hoods on the ridge (lidar) and small white vent caps (aerial photograph of 2025, 0.4 m)."""
     for x, y in fans:
-        with b.at(x, y, R.height(x, y) - .10) as p: p.exhaust_fan(.27, .92, "paint_white")
+        with b.at(x, y, R.height(x, y) - .10, lod=FINE) as p: p.exhaust_fan(.37, .92, "paint_white")
+        with b.at(x, y, R.height(x, y) - .10, lod=(1,)) as p: p.box(-.29, .29, -.29, .29, 0, .32, "paint_white", skip="TD", bevel=0); p.revolve(Profile(.425, .28).curve(-.425, .64, n=4), "paint_white", n=(0, 8, 0), caps=False)   # still a dome from 80 m
     for x, y in spots:
         with b.at(x, y, R.height(x, y)) as p:
-            p.revolve(Profile(.07, -.12).to(.07, h - .10), "paint_white", n=(7, 0, 0), caps=False); p.revolve(Profile(.07, h - .10).to(.15, h - .10).to(.15, h - .03).to(.0, h + .03), "paint_white", n=(9, 5, 0), caps=False)
+            p.revolve(Profile(.07, -.12).to(.07, h - .10), "paint_white", n=(7, 0, 0), caps=False); p.revolve(Profile(.07, h - .10).to(.20, h - .10).to(.20, h - .03).to(.0, h + .04), "paint_white", n=(9, 5, 0), caps=False)
 
 
 # ---------------------------------------------------------------------------------------------- glazed links
@@ -102,9 +104,7 @@ def link(b, path, storeys, z_roof, doors={}, base=None, name="link", out=.40):
     with f.on(0) as p:
         for z0, z1 in [(storeys[0][0] - .30, storeys[0][0])] + [(storeys[k][1], storeys[k + 1][0]) for k in range(len(storeys) - 1)]: p.box(0, L, -out, .02, z0, z1, W, skip="BLR", lod=ALL if z0 > 6 else MID, bevel=0)
         p.box(0, L, -out, .02, storeys[-1][1], z_roof + .06, W, skip="BLR", bevel=0)
-        q = [(x, -out + .15, z_roof) for x in X[1:-1]]                                                                                       # guard rail on the roof
-        for v in q: p.bar([v, (v[0], v[1], z_roof + 1.05)], .045, .045, IRON, lod=MID, caps=False)
-        for z, t in ((1.05, .045), (.70, .025), (.36, .025)): p.bar([(.02, -out + .15, z_roof + z), (L - .02, -out + .15, z_roof + z)], t, t, IRON, lod=MID if z > 1 else FINE)
+        for x in X[1:-1]: p.box(x - .022, x + .022, -out + .128, -out + .172, z_roof, z_roof + 1.05, IRON, skip="TD", lod=MID, bevel=0)      # thin posts on the edge of the roof, one above every mullion; what runs between them is too thin to be seen (dorms/109)
     return f, X
 
 
@@ -127,8 +127,8 @@ def boxlamp(p):
 
 
 def hopkins():
-    n4 = (17.92, 14.0, 10.1, 2.28, -1.63, -5.54); up = n4 + (-9.45, -13.36, -17.27)
-    b, w, R = hall("hopkins", "Hopkins Hall", ["way/287210917"], (245.8, -21.61), .43, windows={0: {0: TEN, 1: TEN, 2: TEN, 3: [x for x in TEN if x < 11]}, 2: {0: up, 1: up, 2: n4, 3: n4}})
+    n4 = (17.92, 14.0, 10.1, 2.28, -1.63, -5.54)                                                         # nothing west of them: above the link to Smith Hall the wall is plain (oblique photographs of June 2024)
+    b, w, R = hall("hopkins", "Hopkins Hall", ["way/287210917"], (245.8, -21.61), .43, windows={0: {0: TEN, 1: TEN, 2: TEN, 3: [x for x in TEN if x < 11]}, 2: {r: n4 for r in range(4)}})
     So, Ea, No, We = w
     # court side: service door, two box lamps, narrow slot of panels through all storeys
     u = lambda x: No.u_of(x, 0); No.put(SERVICE, u(7.65), 5.24)
@@ -139,6 +139,7 @@ def hopkins():
         p.frame(-.20, .20, zs, zt, .035, -.03, 0, "paint_white", lod=MID)
         for z in (6.93, 9.98, 10.45, 13.03, 13.52, 16.08, 16.57): p.box(-.17, .17, -.025, 0, z - .015, z + .015, "paint_white", skip="BLR", lod=FINE, bevel=0)
         for z in (9.995, 13.045, 16.095): p.panes([-.165, .165], [z, z + .44], -.008, "glass_dark", lod=MID)
+    No.put(ROOFDOOR, u(-16.5), 11.54); pipe(b, No, u(-19.95), 11.52, 17.2)                                # way out onto the roof of the link and the pipe in the corner: a grey and a pale spot in the same photographs
     pipe(b, No, u(.6), 5.1, 17.2); splash(b, So); splash(b, No, (-19.24, -8.21), (7.1, 8.2)); splash(b, We, (-.25, 2.45)); b.foot_ok(8, "no plinth: the plaster runs down into the mulch, stained at the foot, photo dorms/109")
     for x, z0 in ((.5, 5.1), (-19.85, 5.3)): pipe(b, So, So.u_of(x, 0), z0, 17.2)
     with No.on(u(19.75), 16.55) as p: p.wall_light("flood", mat="paint_white")
@@ -153,8 +154,7 @@ def hopkins():
     # areaway along the road: retaining wall with its parapet, railing on the bank west of it
     b.garden_wall([(2.9, -10.5), (2.9, -7.9), (12.95, -7.9), (12.95, -6.1)], 8.95, "concrete_cast", thick=.25, base=4.9, coping=.07, over=.03, coping_mat="concrete_smooth")
     xs = np.arange(-15.5, 2.8, 1.5); b.handrail([(x, -10.75, float(b.ground(x, -10.75))) for x in xs], h=1.05, kind="pickets", mat="paint_grey", spacing=.14, r=.02, collide=True)
-    vents(b, R, [(-9.98, 0), (9.28, .1)], [(-11.8, -2.0), (-7.9, 3.0), (-3.9, 1.45), (0, -2.2), (8.0, 4.6), (11.6, 1.3), (11.4, -3.6)])
-    with b.at(5.08, 2.4, R.height(5.08, 2.4) - .1) as p: p.equipment(.95, 1.2, .8, louvers=False, mat="paint_white")
+    vents(b, R, [(-9.98, 0), (9.28, .1)], [(-15.7, 2.0), (-11.8, -2.0), (-7.9, 3.0), (-3.9, 1.45), (0, -2.2), (8.0, 4.6), (11.6, 1.3), (11.4, -3.6)])
     b.foot_ok(4, "glazed links with glass down to the floor slab, photo dorms/109 (court) and emap/3130 (west)")
     b.note("Hopkins Hall: retaining wall and railing of the areaway on the road side are placed from a small photograph (emap/3080, 0.5 m)."); b.note("Hopkins Hall: the lower halves of the links on the side of Smith Hall and the doors to the roof terraces are assumed.")
     return b
@@ -168,17 +168,22 @@ def west_end(b, f, dz=.0, y=1.1, z0=5.35, deep=2.4):
     with f.on(u, 7.75 + dz) as p: boxlamp(p)
 
 
+def corridor_end(b, f, y, rows=(0, 1, 2, 3), dz=.0):
+    """End of a hall that no photograph shows: the wide window at the end of the corridor in every storey, as on the ends of Hopkins and Thomas that are known."""
+    for r in rows: f.put(WIDE, f.u_of(0, y), HEADS[r] + dz - H)
+
+
 def thomas():
     we = (17.5, 13.55, 9.6, 5.65, 1.7, -2.25, -6.2)
     b, w, R = hall("thomas", "Thomas Hall", ["way/51290398", "lidar/5603"], (283.01, -7.12), 90.4, rx=21.07, ry=6.74, ze=17.40, windows={0: {0: NINE, 1: NINE, 2: NINE, 3: NINE[6:]}, 2: {0: we + (-10.15, -14.1, -18.05), 1: we, 2: we, 3: (5.65, 1.7, -2.25)}})
     Ea, No, We, So = w; u = lambda x: We.u_of(x, 0)
     for x in (9.6, -6.2): entrance(b, We, u(x), 5.33)
-    west_end(b, No, y=-1.1, z0=5.30, deep=0)
+    west_end(b, No, y=-1.1, z0=5.30, deep=0); corridor_end(b, So, 1.1)
     pipe(b, We, u(20.04), 8.5, 17.2, DK); pipe(b, Ea, Ea.u_of(.0, 0), 6.4, 17.2); pipe(b, Ea, Ea.u_of(19.9, 0), 5.1, 17.2); pipe(b, We, u(-.25), 5.1, 17.2)
     splash(b, We, (11.6, 20.2), (8.25, 10.95), (-7.55, -4.85), (-19.5, -9.05)); splash(b, Ea); splash(b, So); splash(b, No, (-2.45, .25), (1.45, 6.2)); b.foot_ok(8, "no plinth: the plaster runs down into the mulch, stained at the foot, photo dorms/109")
     lounge(b); walk(b); vents(b, R, [(-10.12, 0), (10.25, 0)], [(15.65, -5.1), (7.65, .7), (-.1, .95), (-8.2, 2.8), (-8.1, -2.6), (-12.1, -2.2), (-14.2, .7)])
     b.foot_ok(4, "tall windows of the lounge start 0.1 m above the terrace, photo harris/011")
-    b.note("Thomas Hall: the south end is taken as a blank wall (emap/3140 shows its eastern half); piers and windows of the lounge's north side repeat the photographed west side.")
+    b.note("Thomas Hall: the corridor windows in the south end are assumed after its north end; emap/3140 shows a plain wall there with a tree before its middle. Piers and windows of the lounge's north side repeat the photographed west side.")
     return b
 
 
@@ -208,7 +213,7 @@ def lounge(b):
     L = So.L; So.put(Window(1.74, 2.68, None, div_x=[.105], div_z=[.88, 2.02], mat=AL, frame=.05, mullion=.065, depth=.04, use="lobby"), .40 + .87, 5.47, floor=5.3, room=5)
     E.put(Door(1.9, 2.5, leaves=2, leaf=Leaf("g", (1,), stile=.10, kick=.25, handle="pull"), transom=.35, mat=AL, frame=.05, depth=.06, use="lobby"), 1.75, 5.30)
     # small tiled strip on the canopy against the wall
-    r0, r1 = (10.32, 20.1); face(b, [(r0, 7.0, 8.45), (r1, 7.0, 8.45), (r1, HY, 8.73), (r0, HY, 8.73)], (0, .3, 1), TILE); face(b, [(r0, 7.0, 8.43), (r0, HY, 8.43), (r0, HY, 8.73), (r0, 7.0, 8.45)], (-1, 0, 0), TILE); face(b, [(r0 - .04, 6.98, 8.47), (r0 - .04, HY, 8.75), (r0 - .04, HY, 8.63), (r0 - .04, 6.98, 8.40)], (-1, 0, 0), DK, lod=FINE)
+    r0, r1 = (10.32, 20.1); face(b, [(r0, 7.0, 8.45), (r1, 7.0, 8.45), (r1, HY, 8.73), (r0, HY, 8.73)], (0, .3, 1), TILE, tint=TT); face(b, [(r0, 7.0, 8.43), (r0, HY, 8.43), (r0, HY, 8.73), (r0, 7.0, 8.45)], (-1, 0, 0), TILE, tint=TT); face(b, [(r0 - .04, 6.98, 8.47), (r0 - .04, HY, 8.75), (r0 - .04, HY, 8.63), (r0 - .04, 6.98, 8.40)], (-1, 0, 0), DK, lod=FINE)
     z = 5.29; b.box(HX, 24.45, -1.3, y0, z - .5, z, "walk_concrete", skip="DL", lod=MID, bevel=0); b.collide_quad((HX, -1.3, z), (24.45, -1.3, z), (24.45, y0, z), (HX, y0, z))      # floor of the porch
     b.shadow_box(10.25, 24.45, HY, 9.6, 8.1, 8.45); b.shadow_box(HX, 24.45, -1.3, 9.6, 8.1, 8.45); b.shadow_box(x0, x1, HY, y1, 5, 8.2)
 
@@ -224,7 +229,7 @@ def walk(b):
     paving(b, 24.4, 34.95, -1.25, 1.2); paving(b, 33.05, 34.95, 1.2, 5.9)
     pts = [(24.45, -1.35), (34.93, -1.35), (34.93, 5.5), (33.0, 5.5), (33.0, 1.3), (24.45, 1.3)]; slab(b, pts, 8.12, 8.35)
     for x, y in [(x, y) for x in (25.6, 28.3, 31.0) for y in (-1.15, 1.1)] + [(33.2, -1.15), (33.2, 1.1), (33.2, 3.2), (33.2, 5.3), (34.7, -1.15)]:
-        g = float(b.ground(x, y)); b.bar([(x, y, g - .3), (x, y, 8.12)], .075, .075, "paint_white", lod=MID, caps=False); b.collide_box(x - .06, x + .06, y - .06, y + .06, g - .3, g + 2.4)
+        g = float(b.ground(x, y)); b.box(x - .038, x + .038, y - .038, y + .038, g - .3, 8.12, "paint_white", skip="TD", lod=MID, bevel=0); b.collide_box(x - .06, x + .06, y - .06, y + .06, g - .3, g + 2.4)
     b.shadow_box(24.45, 34.93, -1.35, 1.3, 8.12, 8.35); b.shadow_box(33.0, 34.93, 1.3, 5.5, 8.12, 8.35)
     b.note("The covered walk between Thomas and Harris Halls is known from the lidar only; its posts are assumed.")
 
@@ -232,11 +237,11 @@ def walk(b):
 def smith():
     left = [x for x in TEN if x < 7]
     b, w, R = hall("smith", "Smith Hall", ["way/287210916"], (217.92, -2.31), .54, dz=-3.05, ze=14.32, windows={0: {0: TEN, 1: left, 2: left, 3: [x for x in TEN if x < 3]}, 2: {r: tuple(-x for x in NINE) for r in range(4)}})
-    So, Ea, No, We = w; west_end(b, We, dz=-3.05, z0=2.20)
+    So, Ea, No, We = w; west_end(b, We, dz=-3.05, z0=2.20); corridor_end(b, Ea, -1.1, dz=-3.05)
     splash(b, So, (8.7, 19.75)); splash(b, Ea); splash(b, No); splash(b, We, (-.25, 2.45)); b.foot_ok(8, "no plinth: the plaster runs down into the mulch, stained at the foot, photo dorms/109")
     pipe(b, No, No.u_of(.13, 0), 1.6, 14.1); pipe(b, So, So.u_of(.5, 0), 1.9, 14.1); pipe(b, So, So.u_of(-19.85, 0), 1.9, 14.1)
     vents(b, R, [(-9.4, .1), (9.82, .1)], [(-15.9, 4.2), (-12.3, -2.1), (3.5, -2.0), (7.6, -3.4), (11.9, 1.4), (12.7, -5.1), (16.0, -1.4)])
-    b.note("Smith Hall: south side as Hopkins Hall (one window of it is visible in emap/3130); the east end, hidden by trees in all photographs, is taken as a blank wall like the south end of Thomas Hall.")
+    b.note("Smith Hall: south side as Hopkins Hall (one window of it is visible in emap/3130); the east end is hidden by trees in all photographs, its corridor windows are assumed after the ends of the other two halls.")
     return b
 
 

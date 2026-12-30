@@ -13,8 +13,8 @@ export const MEAN_COLOUR: Record<number, number[]> = { [L.white]: [0.57, 0.568, 
 const RELIEF: Record<number, number> = { [L.stucco]: 0, [L.boards]: 1, [L.brick]: 2, [L.shingle]: 3, [L.slate]: 4, [L.ashlar]: 5 };
 
 /** Kinds of joints and patterns. From BARREL on they have a program of their own (`special` in opaque.glsl.ts). */
-export const KIND = { FLAT: 0, LAP: 1, RIB: 2, SLAT: 3, TRIPLE: 4, BARREL: 5, SCORE: 6, DRIP: 7, FLAGS: 8, FOLD: 9, HERRING: 10, PATINA: 11, TIES: 12, COBBLE: 13, STALLS: 14, PANELS: 15, WEAVE: 16, TRIO: 17 } as const;
-const { FLAT, LAP, RIB, SLAT, TRIPLE, BARREL, SCORE, DRIP, FLAGS, FOLD, HERRING, PATINA, TIES, COBBLE, STALLS, PANELS, WEAVE, TRIO } = KIND;
+export const KIND = { FLAT: 0, LAP: 1, RIB: 2, SLAT: 3, TRIPLE: 4, BARREL: 5, SCORE: 6, DRIP: 7, FLAGS: 8, FOLD: 9, HERRING: 10, PATINA: 11, TIES: 12, COBBLE: 13, STALLS: 14, PANELS: 15, WEAVE: 16, TRIO: 17, FAN: 18, ROLLS: 19 } as const;
+const { FLAT, LAP, RIB, SLAT, TRIPLE, BARREL, SCORE, DRIP, FLAGS, FOLD, HERRING, PATINA, TIES, COBBLE, STALLS, PANELS, WEAVE, TRIO, FAN, ROLLS } = KIND;
 /** Joints and seams drawn by the shader: cell width and height (m), shift of every other row (1 = each row its own, negative = the first row is the shifted one), joint width; darkness of the joint (negative = light mortar), tone change per cell, tilt per cell, kind. */
 type Grid = [w: number, h: number, shift: number, joint: number, dark: number, tone: number, tilt: number, kind: number];
 export const GRIDS: Record<string, Grid> = {
@@ -23,8 +23,8 @@ export const GRIDS: Record<string, Grid> = {
   // marble walls: size of a cell of the slab lists instead of the cell; tight joints, or mortar as wide as a finger
   slabs: [0.05, 0.05, 0, 0.003, 0.35, 0, 0, FLAT], broken: [0.05, 0.05, 0, 0.005, -1, 0, 0, FLAT], sheets: [0.1, 0.1, 0, 0.003, 0.35, 0, 0, FLAT],
   mosaic: [0.1905, 0.1905, 0, 0.0035, 0.42, 0, 0, FLAT],   // Hospital Tower: 54 × 27 such cells, then the same stones again
-  tile: [0.2096, 0.2667, 0, 0, 0.5, 0.14, 0.65, BARREL], redtile: [0.2096, 0.2667, 0, 0, 0.5, 0.1, 0.65, BARREL],   // Ludowici's Spanish tile, 8 1/4 by 10 1/2 inches to the weather, measured on four roofs
-  shingle: [0.31, 0.142857, 0.37, 0, 0, 0.1, 0, FLAT],
+  tile: [0.2096, 0.2667, 0, 0, 0.5, 0.14, 0.65, BARREL], redtile: [0.2096, 0.2667, 0, 0, 0.5, 0.12, 0.65, BARREL], blend: [0.2096, 0.2667, 0, 0, 0.5, 0.14, 0.65, BARREL],   // Ludowici's Spanish tile, 8 1/4 by 10 1/2 inches to the weather, measured on four roofs
+  shingle: [0.31, 0.142857, 0.37, 0, 0, 0.1, 0, FLAT], slate: [0.24444, 0.2, 0.5, 0, 0, 0.12, 0, FLAT], slatemix: [0.24444, 0.2, 0.5, 0, 0, 0.18, 0, FLAT],   // the pieces that the pictures show, for a tone of their own
   limestone: [1.2, 0.6, 0.5, 0.005, 0.45, 0.07, 0.003, FLAT],
   longstone: [1.21, 0.62, 0.5, 0.012, 0.6, 0.1, 0.003, FLAT],
   granite: [0.9, 0.6, 0, 0.006, -0.9, 0.05, 0.004, FLAT],
@@ -34,18 +34,18 @@ export const GRIDS: Record<string, Grid> = {
   courses: [1.2, 0.438, 0.5, 0.003, 0.45, 0.13, 0.003, FLAT],
   cuts: [1.75, 0.9733, 0.5, 0.0001, 0, 0.07, 0.002, FLAT],
   streaks: [0.75, 50, 0, 0.002, 0.5, 0.05, 0.003, FLAT],
-  precast: [3, 1.5, 0, 0.018, 0.55, 0.06, 0.002, FLAT],
-  form: [2.4, 1.2, 0, 0.006, 0.35, 0.06, 0.002, FLAT],
-  panel: [1.5, 0.9, 0, 0.012, 0.75, 0.04, 0.006, FLAT],
+  precast: [3, 1.5, 0, 0.018, 0.55, 0.09, 0.002, FLAT],
+  form: [2.4, 1.2, 0, 0.006, 0.35, 0.09, 0.002, FLAT],
+  panel: [1.5, 0.9, 0, 0.012, 0.75, 0.06, 0.006, FLAT],
   zinc: [0.6, 0.43, 0.5, 0.005, 0.5, 0.12, 0.012, FLAT], flatlock: [2.45, 0.311, 1, 0.007, 0.62, 0.2, 0.008, FLAT],
   siding: [4.2, 0.15, 0.37, 0.007, 0.55, 0.03, 0.07, LAP],
   seam: [0.41, 50, 0, 0.035, 0.42, 0.03, 0.8, RIB],
-  louver: [2.4, 0.11, 0, 0.035, 0.88, 0, 0.5, SLAT],
+  louver: [2.4, 0.11, 0, 0.035, 0.88, 0.1, 0.5, SLAT],
   soffit: [0.14, 3.6, 0.5, 0.005, 0.6, 0.14, 0.004, FLAT],
   ceiling: [0.07, 3.6, 0.5, 0.006, 0.72, 0.22, 0.004, FLAT],
   flags: [0.06, 0.06, 0, 0.01, -0.8, 0.4, 0.006, FLAGS],
   cloth: [0.3, 50, 0, 0, 0, 0, 0.3, FOLD],
-  membrane: [3, 12, 0, 0.05, 0.26, 0.09, 0, FLAT],
+  membrane: [2.4, 15, 0, 0.04, 0.3, 0.1, 0, ROLLS], gravel: [1000, 1000, 0, 0, 0, 0, 0, ROLLS], sedum: [1000, 1000, 0, 0, 0, 0, 0, ROLLS],
   solar: [0.166, 0.166, 0, 0.006, -1.6, 0.05, 0.002, FLAT],
   step: [1.5, 50, 0, 0.006, 0.45, 0.06, 0.002, FLAT],
   boards: [3.2, 0.1, 1, 0.011, 0.55, 0.3, 0.03, LAP],
@@ -79,13 +79,20 @@ export const GRIDS: Record<string, Grid> = {
   setts: [0.315, 0.315, 0, 0.006, -0.9, 0.07, 0.003, FLAT],
   swirl: [1.75, 0.9733, 0.5, 0.0001, 0, 0.12, 0.004, FLAT],
   paintbrick: [0.2032, 0.067733, -0.5, 0.0095, 0.4, 0.08, 0.012, FLAT], block: [1.5, 50, 0, 0.006, 0.8, 0.05, 0.002, FLAT], zincboard: [2.4, 0.45, 0.5, 0.024, 0.8, 0.09, 0.008, LAP], trio: [0.052, 0.052, 0, 0.007, 0.75, 0.12, 0.006, TRIO],
+  // on roofs: mouth of a fan (u, v from -1 to 1), rolls of roofing, fins, jackets of pipes, bar grating, pads to walk on, ribs of siding
+  fan: [1, 1, 0, 0, 0, 0, 0, FAN], capsheet: [1, 10, 0, 0.05, 0.5, 0.2, 0, ROLLS], rubber: [3.05, 15, 0, 0.09, 0.2, 0.08, 0, ROLLS], welded: [3.05, 24, 0, 0.04, 0.2, 0.04, 0, ROLLS],
+  fins: [0.0125, 0.3, 0, 0.004, 0.5, 0.1, 0, FLAT], jacket: [0.914, 50, 0, 0.012, 0.45, 0.06, 0.01, FLAT], grate: [0.03, 0.1, 0, 0.02, 0.8, 0, 0, FLAT], pads: [0.76, 1.55, 0, 0.05, 0.4, 0.12, 0.004, FLAT], ribbed: [0.2, 50, 0, 0.03, 0.35, 0.02, 0.7, RIB],
+  casing: [1.07, 1.24, 0, 0.009, 0.55, 0.07, 0.008, FLAT], copperseam: [0.41, 50, 0, 0.035, 0.42, 0.03, 0.8, RIB],
   faintboards: [0.15, 50, 0, 0, 0, 0.05, 0.003, FLAT], laths: [50, 0.0462, 0, 0.006, 0.18, 0.13, 0.02, FLAT], uplaths: [0.0462, 50, 0, 0.006, 0.18, 0.13, 0.02, FLAT],
 };
 export const GRID_ID: Record<string, number> = Object.fromEntries(Object.keys(GRIDS).map((k, i) => [k, i]));
 /** How deep a joint lies, compared with its width, where that is not 0.8 (the sun reaches less of the floor of a deep one). */
-const DEEP: Record<string, number> = { laths: 0.5, uplaths: 0.5, brick: 0.526, palebrick: 0.4, riven: 0.3, slabs: 1.33, sheets: 1.33, broken: 0.4, flags: 0.3, bluestone: 0.6, smallflags: 0.4, score: 0.93, rosa: 0.93, herring: 0.5, siding: 0, boards: 0, shingletile: 0, seam: 0, louver: 0, cloth: 0, drip: 0, patina: 0, tile: 0, redtile: 0, stalls: 0, zincboard: 0 };
+const DEEP: Record<string, number> = { laths: 0.5, uplaths: 0.5, brick: 0.526, palebrick: 0.4, riven: 0.3, slabs: 1.33, sheets: 1.33, broken: 0.4, flags: 0.3, bluestone: 0.6, smallflags: 0.4, score: 0.93, rosa: 0.93, herring: 0.5, siding: 0, boards: 0, shingletile: 0, seam: 0, louver: 0, cloth: 0, drip: 0, patina: 0, tile: 0, redtile: 0, blend: 0, stalls: 0, zincboard: 0 };
 /** How veined slabs are cut: the sheet stretched along u and v; share of nearly plain slabs (of grey ones in pink stone), plus 1 where most veins rise to the right; how steeply they may run (negative: the streaked marble, where the plain slabs stay grey). */
-const CUT: Record<string, [number, number, number, number]> = { slab: [0.9, 1.1, 0.17, 1], riven: [0.7, 1.3, 0, 1.5], streaks: [0.55, 2.3, 0.2, -1], panelstone: [0.65, 1.5, 0.35, 1.3], long: [0.4, 1.7, 0.35, 0.25], cuts: [0.85, 1.15, 1, 1.7], bands: [0.6, 1.5, 1, 2], triple: [0.85, 1.2, 0.3, 1], courses: [0.8, 1.3, 0.4, 1], coursed: [0.8, 1.3, 0.4, 1], swirl: [0.8, 1.2, 0, 1.6], etowah: [0.5, 1.6, 1.25, 1.6] };
+const CUT: Record<string, [number, number, number, number]> = { slab: [0.9, 1.1, 0.17, 1], riven: [0.7, 1.3, 0, 1.5], streaks: [0.55, 2.3, 0.2, -1], panelstone: [0.65, 1.5, 0.35, 1.3], long: [0.4, 1.7, 0.35, 0.25], cuts: [0.85, 1.15, 1, 1.7], bands: [0.6, 1.5, 1, 2], triple: [0.85, 1.2, 0.3, 1], courses: [0.8, 1.3, 0.4, 1], coursed: [0.8, 1.3, 0.4, 1], swirl: [0.8, 1.2, 0, 1.6], etowah: [0.5, 1.6, 1.25, 1.6],
+  // roofs, whose layers have no veins, use the four numbers otherwise: KILN (tone and hue of the single piece, dirt at the eaves, -9; -10: BLEND, a mixture of three colours), SHEET (rust, grime, -, 9) and ROLLS (patches, water marks, streaks, bare places; -1: planted) in opaque.glsl.ts
+  tile: [0.55, 0.12, 0.25, -9], redtile: [0.45, 0.1, 0.25, -9], blend: [0.3, 0.12, 0.25, -10], shingle: [0.5, 0.12, 0.2, -9], shingletile: [0.7, 0.14, 0.25, -9], slate: [0.45, 0.2, 0.2, -9], slatemix: [0.7, 0.5, 0.25, -9], membrane: [0.14, 0.45, 0.1, 0], capsheet: [0.12, 1, 0.28, 0], rubber: [0.12, 0.7, 0.2, 0], welded: [0.1, 0.25, 0.05, 0], gravel: [0.03, 0.18, 0.12, 1], sedum: [0, 0.05, 0.15, -1],
+  seam: [0.22, 0.16, 0.16, -9], copperseam: [0.5, 0.42, 0.1, -9], ribbed: [0.12, 0.2, 0, -9], casing: [0.6, 0.19, 0, 9], jacket: [0.15, 0.22, 0, 9] };
 
 interface Row {
   /** Layer of the albedo array, or −1…−7 for the marble walls (coursed, broken range, veined panels, pink, small stones, calm broken range, mosaic), or a sheet of neutral colour. */ l: number;
@@ -142,7 +149,7 @@ const T: Record<string, Row> = {
   spandrel_mint: paint([0.42, 0.52, 0.49], { r: 0.12, dirt: 0.15 }), spandrel_olive: paint([0.26, 0.245, 0.155], { r: 0.28, dirt: 0.15 }), marble_rose: marble(L.peach, [0.92, 0.79, 0.8], { size: 1.9, contrast: 0.5, sat: 0.9, grid: 'long' }), marble_pale_rose: marble(L.flow, [1.04, 0.93, 0.87], { size: 1.9, contrast: 0.6, sat: 0.5, grid: 'long' }),
   paver_weave: { l: L.concrete, c: [0.155, 0.118, 0.098], contrast: 0.7, r: 0.88, relief: 0.4, rl: 0, grid: 'weave', dirt: 0.35, cloud: 0.12 },
   paver_cobble_brown: { l: L.concrete, c: [0.19, 0.16, 0.155], contrast: 0.9, r: 0.86, relief: 0.5, rl: 0, grid: 'cobblemix', dirt: 0.35, cloud: 0.14 }, paver_cobble_tan: { l: L.concrete, c: [0.33, 0.28, 0.21], contrast: 0.9, r: 0.86, relief: 0.5, rl: 0, grid: 'cobblemix', dirt: 0.35, cloud: 0.14 }, paver_cobble: { l: L.concrete, c: [0.268, 0.271, 0.268], contrast: 0.9, r: 0.86, relief: 0.5, rl: 0, grid: 'cobble', dirt: 0.35, cloud: 0.14 },
-  step_granite: { l: L.granite, c: [0.385, 0.39, 0.375], size: 0.55, contrast: 1.15, sat: 0.3, r: 0.7, grid: 'sawn', dirt: 0.6, cloud: 0.14 }, solar_array: { l: L.concrete, c: [0.5, 0.5, 0.5], contrast: 0.15, r: 0.14, grid: 'panels', cloud: 0.05 }, deck_stalls: { l: L.concrete, c: [0.47, 0.455, 0.42], contrast: 0.8, r: 0.8, rv: 0.2, relief: 0.35, rl: 0, grid: 'stalls', dirt: 0.5, cloud: 0.2 },
+  step_granite: { l: L.granite, c: [0.385, 0.39, 0.375], size: 0.55, contrast: 1.15, sat: 0.3, r: 0.7, grid: 'sawn', dirt: 0.6, cloud: 0.14 }, solar_array: { l: L.concrete, c: [0.5, 0.5, 0.5], contrast: 0.15, r: 0.14, grid: 'panels', cloud: 0.05 }, deck_stalls: { l: L.concrete, c: [0.47, 0.455, 0.42], contrast: 0.6, r: 0.8, rv: 0.2, relief: 0.35, rl: 0, grid: 'stalls', dirt: 0.5, cloud: 0.08 },
   stucco_ochre: { ...stucco([0.442, 0.279, 0.138]), contrast: 0.6, relief: 0.6, dirt: 0.35 }, stucco_brown: { ...stucco([0.384, 0.237, 0.124]), contrast: 0.6, relief: 0.6 }, paint_brickred: paint([0.38, 0.085, 0.06], { r: 0.45, dirt: 0.2 }),
   marble_banded: marble(L.dark, [1.19, 1.18, 1.16], { size: 1.35, contrast: 0.8, sat: 0.4, grid: 'bands' }), marble_vein: marble(L.dark, [1.19, 1.18, 1.16], { size: 1.35, contrast: 0.8, sat: 0.4 }),
   marble_etowah: marble(L.pink, [0.85, 0.895, 0.955], { size: 1.3, contrast: 1.6, sat: 0.95, r: 0.36, grid: 'etowah' }), marble_coursed: marble(L.veil, [0.97, 0.97, 0.96], { contrast: 0.55, sat: 0.6, grid: 'coursed' }), marble_cloud: marble(L.veil, [0.78, 0.8, 0.84], { size: 2.2, contrast: 1.1, sat: 0.9, grid: 'cuts' }),
@@ -169,14 +176,19 @@ const T: Record<string, Row> = {
   granite_black: { l: L.granite, c: [0.02, 0.0205, 0.0215], contrast: 0.6, r: 0.15, dirt: 0.15, cloud: 0.04 },
   bronze_ochre: metal([0.265, 0.187, 0.078], 0.4, { metal: 0.35 }), bronze_dark: metal([0.085, 0.07, 0.056], 0.42), bronze_brown: paint([0.25, 0.185, 0.125], { r: 0.45 }), aluminium: metal([0.7, 0.71, 0.72], 0.36),
   wood_door: { l: L.wood, c: [0.15, 0.08, 0.045], contrast: 0.75, r: 0.42, rv: 0.4, dirt: 0.2 }, wood_soffit: { l: L.wood, c: [0.36, 0.215, 0.12], contrast: 0.7, r: 0.6, rv: 0.4, grid: 'soffit', dirt: 0.2 }, wood_ceiling_red: { l: L.wood, c: [0.3, 0.118, 0.05], contrast: 0.7, r: 0.5, rv: 0.4, grid: 'ceiling', dirt: 0.2 },
-  roof_tile: { l: L.concrete, c: [0.27, 0.112, 0.078], contrast: 0.5, r: 0.8, relief: 0.4, rl: 0, grid: 'tile', dirt: 0.5, cloud: 0.26 }, roof_tile_red: { l: L.concrete, c: [0.23, 0.061, 0.046], contrast: 0.4, r: 0.9, relief: 0.3, rl: 0, grid: 'redtile', dirt: 0.5, cloud: 0.12 },
-  roof_tile_wine: { l: L.concrete, c: [0.19, 0.045, 0.041], contrast: 0.3, r: 0.5, relief: 0.2, rl: 0, grid: 'redtile', dirt: 0.3, cloud: 0.08 },
-  roof_shingle_grey: { l: L.shingle, c: [0.165, 0.166, 0.168], r: 0.93, relief: 1, grid: 'shingle', dirt: 0.5, cloud: 0.2 }, roof_shingle_brown: { l: L.shingle, c: [0.16, 0.132, 0.108], r: 0.93, relief: 1, grid: 'shingle', dirt: 0.5, cloud: 0.2 },
-  roof_tile_flat: { l: L.concrete, c: [0.17, 0.069, 0.061], contrast: 0.7, r: 0.92, grid: 'shingletile', dirt: 0.4, cloud: 0.16 }, roof_slate_mixed: { l: L.slate, c: [0.15, 0.142, 0.133], contrast: 1.3, r: 0.72, rv: 0.2, relief: 1, dirt: 0.5, cloud: 0.3 },
-  roof_slate: { l: L.slate, c: [0.155, 0.16, 0.165], r: 0.6, rv: 0.3, relief: 1, dirt: 0.4, cloud: 0.24 },
-  roof_membrane: { l: L.concrete, c: [0.5, 0.495, 0.48], contrast: 0.9, r: 0.8, grid: 'membrane', dirt: 0.5, cloud: 0.36 }, roof_gravel: { l: L.gravel, c: [0.33, 0.31, 0.275], r: 0.95, cloud: 0.25, dirt: 0.5 }, aggregate_tan: { l: L.gravel, c: [0.42, 0.34, 0.235], r: 0.95, cloud: 0.15, dirt: 0.3 }, concrete_walk: { l: L.concrete, c: [0.335, 0.302, 0.268], contrast: 1, r: 0.88, relief: 0.5, rl: 0, dirt: 0.7, cloud: 0.3 }, mulch_bark: { l: L.gravel, c: [0.076, 0.050, 0.034], size: 1.1, contrast: 1.5, sat: 0.35, r: 0.96, dirt: 0.2, cloud: 0.35 },
-  roof_metal: paint([0.2, 0.215, 0.215], { r: 0.4, metal: 0.4, grid: 'seam', cloud: 0.1 }), roof_metal_dark: paint([0.042, 0.051, 0.064], { r: 0.6, grid: 'seam', cloud: 0.12, dirt: 0.4 }), roof_metal_red: paint([0.16, 0.085, 0.075], { r: 0.58, grid: 'seam', cloud: 0.14, dirt: 0.5 }), metal_seam_white: paint([0.57, 0.575, 0.58], { r: 0.5, grid: 'seam', dirt: 0.6, cloud: 0.1 }), roof_copper: { l: L.concrete, c: [0.25, 0.39, 0.33], contrast: 0.7, r: 0.72, grid: 'seam', dirt: 0.8, cloud: 0.3 },
-  solar_panel: { l: L.concrete, c: [0.012, 0.018, 0.04], contrast: 0.1, r: 0.12, grid: 'solar' }, hvac: paint([0.5, 0.51, 0.505], { r: 0.45, metal: 0.3, dirt: 0.8, cloud: 0.12 }),
+  roof_tile: { l: L.concrete, c: [0.27, 0.112, 0.078], contrast: 0.5, r: 0.8, relief: 0.4, rl: 0, grid: 'tile', dirt: 0.5, cloud: 0.05 }, roof_tile_red: { l: L.concrete, c: [0.23, 0.061, 0.046], contrast: 0.4, r: 0.9, relief: 0.3, rl: 0, grid: 'redtile', dirt: 0.5, cloud: 0.04 },
+  roof_tile_pale: { l: L.concrete, c: [0.37, 0.165, 0.122], contrast: 0.5, r: 0.8, relief: 0.4, rl: 0, grid: 'tile', dirt: 0.5, cloud: 0.05 },
+  roof_tile_flat_brown: { l: L.concrete, c: [0.156, 0.084, 0.067], contrast: 0.4, r: 0.92, grid: 'shingletile', dirt: 0.4, cloud: 0.05 },
+  roof_tile_blend: { l: L.concrete, c: [0.345, 0.216, 0.198], contrast: 0.5, r: 0.8, relief: 0.4, rl: 0, grid: 'blend', dirt: 0.5, cloud: 0.05 },
+  roof_tile_wine: { l: L.concrete, c: [0.19, 0.045, 0.041], contrast: 0.3, r: 0.5, relief: 0.2, rl: 0, grid: 'redtile', dirt: 0.3, cloud: 0.04 },
+  roof_shingle_light: { l: L.shingle, c: [0.3, 0.285, 0.265], r: 0.93, relief: 1, grid: 'shingle', dirt: 0.5, cloud: 0.06 }, roof_shingle_dark: { l: L.shingle, c: [0.085, 0.09, 0.095], r: 0.93, relief: 1, grid: 'shingle', dirt: 0.5, cloud: 0.06 }, roof_shingle_tan: { l: L.shingle, c: [0.23, 0.19, 0.155], r: 0.93, relief: 1, grid: 'shingle', dirt: 0.5, cloud: 0.06 },
+  roof_shingle_grey: { l: L.shingle, c: [0.165, 0.166, 0.168], r: 0.93, relief: 1, grid: 'shingle', dirt: 0.5, cloud: 0.06 }, roof_shingle_brown: { l: L.shingle, c: [0.16, 0.132, 0.108], r: 0.93, relief: 1, grid: 'shingle', dirt: 0.5, cloud: 0.06 },
+  roof_tile_flat: { l: L.concrete, c: [0.17, 0.069, 0.061], contrast: 0.4, r: 0.92, grid: 'shingletile', dirt: 0.4, cloud: 0.05 }, roof_tile_flat_pale: { l: L.concrete, c: [0.31, 0.18, 0.155], contrast: 0.4, r: 0.92, grid: 'shingletile', dirt: 0.4, cloud: 0.05 },
+  roof_slate_mixed: { l: L.slate, c: [0.15, 0.142, 0.133], contrast: 1.3, r: 0.72, rv: 0.2, relief: 1, grid: 'slatemix', dirt: 0.5, cloud: 0.07 },
+  roof_slate: { l: L.slate, c: [0.155, 0.16, 0.165], r: 0.6, rv: 0.3, relief: 1, grid: 'slate', dirt: 0.4, cloud: 0.06 },
+  roof_membrane: { l: L.concrete, c: [0.5, 0.495, 0.48], contrast: 0.3, r: 0.8, grid: 'membrane', dirt: 0.5, cloud: 0.05 }, roof_gravel: { l: L.gravel, c: [0.3, 0.287, 0.262], r: 0.95, grid: 'gravel', cloud: 0.09, dirt: 0.5 }, roof_gravel_tan: { l: L.gravel, c: [0.332, 0.275, 0.216], r: 0.95, grid: 'gravel', cloud: 0.09, dirt: 0.5 }, roof_gravel_brown: { l: L.gravel, c: [0.15, 0.1215, 0.0905], r: 0.95, contrast: 1.1, grid: 'gravel', cloud: 0.12, dirt: 0.5 }, aggregate_tan: { l: L.gravel, c: [0.42, 0.34, 0.235], r: 0.95, cloud: 0.15, dirt: 0.3 }, concrete_walk: { l: L.concrete, c: [0.335, 0.302, 0.268], contrast: 1, r: 0.88, relief: 0.5, rl: 0, dirt: 0.7, cloud: 0.3 }, mulch_bark: { l: L.gravel, c: [0.076, 0.050, 0.034], size: 1.1, contrast: 1.5, sat: 0.35, r: 0.96, dirt: 0.2, cloud: 0.35 },
+  roof_metal: paint([0.194, 0.2085, 0.2085], { r: 0.52, metal: 0.3, grid: 'seam', cloud: 0.1 }), roof_metal_dark: paint([0.042, 0.051, 0.064], { r: 0.6, metal: 0.01, grid: 'seam', cloud: 0.05, dirt: 0.4 }), roof_metal_red: paint([0.16, 0.085, 0.075], { r: 0.58, metal: 0.01, grid: 'seam', cloud: 0.06, dirt: 0.5 }), roof_metal_rose: paint([0.42, 0.27, 0.265], { r: 0.58, metal: 0.01, grid: 'seam', cloud: 0.05, dirt: 0.25 }), metal_seam_white: paint([0.57, 0.575, 0.58], { r: 0.5, grid: 'seam', dirt: 0.6, cloud: 0.04 }), roof_copper: { l: L.concrete, c: [0.25, 0.39, 0.33], contrast: 0.7, r: 0.72, grid: 'copperseam', dirt: 0.8, cloud: 0.1 },
+  solar_panel: { l: L.concrete, c: [0.012, 0.018, 0.04], contrast: 0.1, r: 0.12, grid: 'solar' }, hvac: paint([0.47, 0.483, 0.483], { r: 0.66, metal: 0.18, grid: 'casing', dirt: 0.8, cloud: 0.1 }),
   louver: paint([0.3, 0.305, 0.31], { grid: 'louver' }), step_stone: { l: L.granite, c: [0.46, 0.455, 0.44], contrast: 0.7, r: 0.7, grid: 'step', dirt: 0.5, cloud: 0.12 },
   slate_paving: { l: L.concrete, c: [0.29, 0.272, 0.222], contrast: 0.8, r: 0.7, rv: 0.3, relief: 0.6, rl: 0, grid: 'flags', dirt: 0.4, cloud: 0.14 },
   step_concrete: { l: L.concrete, c: [0.46, 0.44, 0.405], contrast: 0.7, r: 0.86, relief: 0.5, rl: 0, dirt: 0.5, cloud: 0.2 }, paver_brick: { l: L.brick, c: [0.95, 1, 1.05], sat: 0.85, r: 0.86, relief: 0.8, grid: 'brick', cloud: 0.16 }, paver_brick_maroon: { l: L.brick, c: [0.51, 0.4, 0.34], sat: 0.8, r: 0.86, relief: 0.8, grid: 'palebrick', cloud: 0.16 },
@@ -187,6 +199,13 @@ const T: Record<string, Row> = {
   copper_brown: metal([0.23, 0.125, 0.082], 0.5, { contrast: 0.7, metal: 0.75, grid: 'panel', cloud: 0.3 }), copper_dark: paint([0.14, 0.095, 0.085], { r: 0.45, metal: 0.25, contrast: 0.4, dirt: 0.2, cloud: 0.14 }), copper_slate: metal([0.16, 0.125, 0.13], 0.58, { metal: 0.5, contrast: 0.6, grid: 'flatlock', cloud: 0.2 }), zinc_panel: metal([0.36, 0.37, 0.38], 0.55, { contrast: 0.45, metal: 0.8, grid: 'zinc', cloud: 0.12 }),
   terracotta_green: { l: L.stucco, c: [0.05, 0.18, 0.115], contrast: 0.75, r: 0.3, relief: 0.35, rl: 0, dirt: 0.5, cloud: 0.18 },
   terracotta_cream: { l: L.stucco, c: [0.58, 0.48, 0.355], r: 0.62, relief: 0.4, dirt: 0.9, cloud: 0.1 },
+  // roofs and what stands on them
+  fan: paint([0.405, 0.416, 0.414], { r: 0.64, metal: 0.12, grid: 'fan' }), coil: paint([0.07, 0.072, 0.075], { r: 0.6, metal: 0.3, grid: 'fins', dirt: 0.4 }), grating: paint([0.3, 0.305, 0.31], { r: 0.55, metal: 0.3, grid: 'grate' }),
+  roof_capsheet: { l: L.gravel, c: [0.24, 0.236, 0.226], size: 0.5, contrast: 0.5, sat: 0.4, r: 0.95, grid: 'capsheet', dirt: 0.5, cloud: 0.05 }, roof_epdm: { l: L.concrete, c: [0.105, 0.106, 0.108], contrast: 0.5, r: 0.85, grid: 'rubber', dirt: 0.5, cloud: 0.05 },
+  roof_membrane_grey: { l: L.concrete, c: [0.3, 0.297, 0.288], contrast: 0.35, r: 0.85, grid: 'membrane', dirt: 0.6, cloud: 0.07 }, roof_gravel_dark: { l: L.gravel, c: [0.15, 0.153, 0.128], r: 0.95, contrast: 1.1, grid: 'gravel', cloud: 0.2, dirt: 0.6 }, roof_sedum: { l: L.gravel, c: [0.114, 0.0885, 0.0385], size: 1, r: 0.95, contrast: 1.1, grid: 'sedum', cloud: 0.2, dirt: 0.6 },
+  roof_tpo: { l: L.concrete, c: [0.68, 0.685, 0.68], contrast: 0.25, r: 0.6, grid: 'welded', dirt: 0.3, cloud: 0.02 }, roof_walkpad: { l: L.concrete, c: [0.2, 0.2, 0.198], contrast: 0.5, r: 0.88, relief: 0.6, rl: 0, grid: 'pads', dirt: 0.5, cloud: 0.12 },
+  insulation_white: paint([0.6, 0.6, 0.585], { r: 0.55, contrast: 0.2, grid: 'jacket', dirt: 0.8, cloud: 0.1 }), paint_safety_yellow: paint([0.66, 0.4, 0.02], { r: 0.5, dirt: 0.3 }), galvanized: metal([0.38, 0.398, 0.415], 0.68, { metal: 0.3, contrast: 0.6, dirt: 0.5, cloud: 0.12 }),
+  hvac_tan: paint([0.462, 0.404, 0.316], { r: 0.62, metal: 0.06, grid: 'casing', dirt: 0.8, cloud: 0.1 }), steel_rusty: { l: L.concrete, c: [0.17, 0.075, 0.04], contrast: 1.2, sat: 0.6, r: 0.85, relief: 0.4, rl: 0, dirt: 0.5, cloud: 0.3 }, metal_ribbed: paint([0.46, 0.465, 0.46], { r: 0.45, grid: 'ribbed', dirt: 0.5, cloud: 0.06 }),
 };
 
 export const MATERIALS = list as { id: number; name: string; kind: string }[];
@@ -205,15 +224,17 @@ export const isSpecial = (id: number): boolean => { const r = T[MATERIALS.find((
 export const isPlain = (id: number): boolean => { const r = T[MATERIALS.find((m) => m.id === id)?.name ?? '']; return !!r && !isWater(id) && r.l === L.concrete && (r.grid ?? 'none') === 'none' && (r.contrast ?? 1) <= 0.35 && !r.relief; };
 /** Colour in daylight, linear. */
 export const albedoOf = (id: number): number[] => { const r = T[MATERIALS.find((m) => m.id === id)?.name ?? '']; return r ? r.c.map((v, i) => v * (MEAN_COLOUR[r.l]?.[i] ?? MEAN[r.l] ?? 1)) : [0.5, 0.5, 0.5]; };
-const tiles = (g?: string): boolean => g === 'tile' || g === 'redtile';
+const tiles = (g?: string): boolean => g === 'tile' || g === 'redtile' || g === 'blend';
+/** Patterns that the program for a distance draws as well, instead of their average. */
+const seenAfar = (g?: string): boolean => tiles(g) || g === 'fan' || g === 'stalls' || g === 'panels' || GRIDS[g ?? 'none'][7] === ROLLS;
 /** Mean effect of such a pattern on the colour, for distances from which only that is left. Roof tiles stay as they are: the shader knows their average. */
-const AVERAGE: Record<string, [number, number, number]> = { score: [0.94, 0.94, 0.94], rosa: [0.94, 0.94, 0.94], flags: [0.97, 0.97, 0.99], bluestone: [0.97, 0.97, 0.98], smallflags: [1.01, 1.01, 1.02], herring: [0.242, 0.104, 0.074], patina: [1.12, 1.18, 1.14], ties: [0.985, 0.985, 0.985], formed: [0.985, 0.985, 0.985], cobble: [0.915, 0.915, 0.92], stalls: [0.985, 0.985, 0.99], panels: [0.062, 0.067, 0.086], weave: [0.95, 0.95, 0.95], trio: [0.273, 0.262, 0.252] };
+const AVERAGE: Record<string, [number, number, number]> = { score: [0.94, 0.94, 0.94], rosa: [0.94, 0.94, 0.94], flags: [0.97, 0.97, 0.99], bluestone: [0.97, 0.97, 0.98], smallflags: [1.01, 1.01, 1.02], herring: [0.242, 0.104, 0.074], patina: [1.12, 1.18, 1.14], ties: [0.985, 0.985, 0.985], formed: [0.985, 0.985, 0.985], cobble: [0.915, 0.915, 0.92], weave: [0.95, 0.95, 0.95], trio: [0.273, 0.262, 0.252] };
 /** Four vec4 per material: (colour, layer) (1/size, contrast, bias, saturation) (roughness, roughness by darkness, metalness, relief) (relief layer, grid, dirt, cloud). far: patterns replaced by their average. */
 function rows(far: boolean): Float32Array {
   const u = new Float32Array(COUNT * 16);
   for (const m of MATERIALS) {
     const t = T[m.name]; if (!t) { if (m.kind !== 'glass' && m.kind !== 'clear') console.warn(`buildings: material ${m.name} has no look`); }
-    const r = t ?? paint([0.5, 0.5, 0.5]), mean = MEAN[r.l] ?? 0.5, neutral = r.l >= 0 && !(r.l in MEAN), contrast = r.contrast ?? 1, plain = far && isSpecial(m.id) && !tiles(r.grid);
+    const r = t ?? paint([0.5, 0.5, 0.5]), mean = MEAN[r.l] ?? 0.5, neutral = r.l >= 0 && !(r.l in MEAN), contrast = r.contrast ?? 1, plain = far && isSpecial(m.id) && !seenAfar(r.grid);
     const k = calm(r) * (neutral ? 2 : 1), f = plain ? AVERAGE[r.grid!] ?? [1, 1, 1] : [1, 1, 1], rl = r.rl ?? RELIEF[r.l] ?? -1, relief = rl < 0 ? 0 : r.relief ?? 0;
     u.set([...r.c.map((v, i) => v * k * f[i]), r.l, 1 / (r.size ?? SIZE[r.l] ?? 1), contrast, mean * (1 - contrast), r.sat ?? 1,
       r.r ?? 0.8, r.rv ?? 0, r.metal ?? 0, relief, Math.max(rl, 0), GRID_ID[plain ? 'none' : r.grid ?? 'none'], r.dirt ?? 0, r.cloud ?? 0], m.id * 16);
@@ -227,9 +248,10 @@ const grids = (): Float32Array => new Float32Array(Object.entries(GRIDS).flatMap
 const MEAN_RGB: Record<number, number[]> = { ...MEAN_COLOUR, [L.limestone]: [0.566, 0.482, 0.372], [L.brick]: [0.265, 0.145, 0.107], [L.ashlar]: [0.415, 0.404, 0.379], [-1]: [0.511, 0.493, 0.486], [-2]: [0.504, 0.477, 0.487], [-3]: [0.465, 0.475, 0.49], [-4]: [0.474, 0.353, 0.291], [-5]: [0.537, 0.516, 0.514], [-6]: [0.48, 0.492, 0.5], [-7]: [0.456, 0.409, 0.382] };
 /** What the short program (simple.glsl.ts) draws in place of a pattern: plain joints (cell, shift, width, darkness, tone), a factor for the colour. Without an entry: the material as seen from afar. */
 const SHORT: Record<string, { grid?: number[]; colour?: [number, number, number]; own?: boolean }> = {
-  tile: { grid: [0.2096, 0.2667, 0, 0.022, 0.3, 0.1] }, redtile: { grid: [0.2096, 0.2667, 0, 0.022, 0.3, 0.06] }, weave: { grid: [0.2032, 0.1016, 0.5, 0.005, 0.5, 0.3] }, ties: { own: true }, formed: { own: true }, cobble: { own: true }, score: { own: true },
+  tile: { grid: [0.2096, 0.2667, 0, 0.022, 0.3, 0.1] }, redtile: { grid: [0.2096, 0.2667, 0, 0.022, 0.3, 0.06] }, blend: { grid: [0.2096, 0.2667, 0, 0.022, 0.3, 0.32] }, weave: { grid: [0.2032, 0.1016, 0.5, 0.005, 0.5, 0.3] }, ties: { own: true }, formed: { own: true }, cobble: { own: true }, score: { own: true },
   flags: { grid: [0.74, 0.43, 1, 0.01, -0.8, 0.2] }, bluestone: { grid: [0.68, 0.4, 1, 0.005, 0.3, 0.1] }, smallflags: { grid: [0.5, 0.31, 1, 0.006, -0.45, 0.13] }, herring: { grid: [0.2032, 0.1016, 0.5, 0.004, 0.5, 0.5] },
   trio: { grid: [0.56, 0.4, 1, 0.005, 0.5, 0.45] }, stalls: { grid: [2.6, 16.8, 0, 0.1, -0.9, 0] }, panels: { grid: [2.1, 1.05, 0, 0.06, -1, 0.1], colour: [0.018, 0.023, 0.046] },
+  membrane: { grid: [2.4, 15, 1, 0.05, 0.3, 0.12] }, capsheet: { grid: [1, 10, 1, 0.06, 0.4, 0.22] }, rubber: { grid: [3.05, 15, 1, 0.09, 0.2, 0.1] }, welded: { grid: [3.05, 24, 1, 0.05, 0.2, 0.05] }, gravel: {}, sedum: {}, fan: { grid: [4, 4, 0, 0, 2, 0.01], colour: [0.09, 0.09, 0.09] }, fins: { colour: [0.118, 0.121, 0.126] }, grate: { colour: [0.28, 0.285, 0.29] }, ribbed: { grid: [0.2, 50, 0, 0.03, 0.35, 0.02], colour: [0.72, 0.728, 0.72] },
 };
 /** F0 of the panes and what they let through, in the order of materials.json: window, curtain wall, dark, frosted, stained, blue-green, blue, petrol green. */
 const PANES: [number, number, number, number, number][] = [[0.085, 0.88, 0.91, 0.88, 0], [0.125, 0.66, 0.74, 0.72, 0], [0.19, 0.14, 0.158, 0.17, 0], [0.05, 0.5, 0.52, 0.5, 1], [0.06, 0.24, 0.17, 0.12, 1], [0.14, 0.3, 0.55, 0.52, 0], [0.28, 0.34, 0.48, 0.52, 0], [0.2, 0.4, 0.54, 0.47, 0]];
@@ -241,7 +263,7 @@ export function simpleData(): Float32Array<ArrayBuffer> {
   const out = new Float32Array(COUNT * 24), near = rows(false), far = rows(true); let pane = 0;
   for (const m of MATERIALS) {
     if (m.kind === 'glass') { const [f0, r, g, b, blurred] = PANES[pane++] ?? PANES[0]; out.set([r, g, b, -9, f0, blurred, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, r * 0.1, g * 0.1, b * 0.1, 0, 0.05, 0, 0, 0], m.id * 24); continue; }
-    const name = T[m.name]?.grid ?? 'none', o = isSpecial(m.id) ? SHORT[name] : { own: true }, u = (o ? near : far).subarray(m.id * 16, m.id * 16 + 16), layer = u[3], grid = o?.grid ?? (o?.own ? GRIDS[name] : GRIDS.none), c = [0, 1, 2].map((i) => o?.colour?.[i] ?? (name === 'herring' || name === 'trio' ? far[m.id * 16 + i] : u[i]));
+    const name = T[m.name]?.grid ?? 'none', o = SHORT[name] ?? (isSpecial(m.id) ? undefined : { own: true }), u = (o ? near : far).subarray(m.id * 16, m.id * 16 + 16), layer = u[3], grid = o?.grid ?? (o?.own ? GRIDS[name] : GRIDS.none), c = [0, 1, 2].map((i) => o?.colour?.[i] ?? (name === 'herring' || name === 'trio' ? far[m.id * 16 + i] : u[i]));
     const base = MEAN_RGB[layer] ?? [0.5, 0.5, 0.5], lum = base[0] * 0.3 + base[1] * 0.55 + base[2] * 0.15, cut = CUT[name] && layer >= 0 && layer <= L.veil ? 0.25 : 0, wall = layer < 0;
     out.set([...c, layer + cut, wall ? 1 / ((name === 'mosaic' ? 54 : 512) * GRIDS[name][0]) : u[4], u[5], u[6], u[7], ...(wall ? [1, 1, 0, 0, 0, 0] : grid.slice(0, 6)), u[14], u[15], ...c.map((v, i) => v * ((lum + (base[i] - lum) * u[7]) * u[5] + u[6])), tiles(name) ? 1 : 0, u[8], u[10], T[m.name]?.lit ?? 0, 0], m.id * 24);
   }

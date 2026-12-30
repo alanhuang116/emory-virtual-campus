@@ -82,9 +82,10 @@ class Glazing(Curtain):
     bare: sides without a reveal (0 foot, 1 right, 2 head, 3 left) where the next opening begins; mtint: tint of the frame. mitre=(left, right): the window goes on round the
     corner of the house at that end: no reveal there, the glass stops where it meets the glass of the other wall. enamel=(up, k, room): the spandrel rows are enamelled fields behind the glass, see enamel().
     lift=(row, height, room): from this row on the lights belong to the next storey, whose floor lies `height` higher and whose room number is `room` more.
+    flat=True: bars without cheeks, one strip each, for windows high above the ground.
     glass="glass_clear": one looks through it into a modelled inside: a single sheet per light with the tint `clear` (100 lets three quarters through), bars with backs, nothing in the far stage."""
-    def __init__(self, *a, hmat=None, panels=None, strong=None, thin=None, paint="plate", stint=None, bare=(), mtint=None, mitre=(False, False), enamel=None, lift=None, clear=100, **k):
-        super().__init__(*a, **k); self.hmat, self.panels, self.strong, self.thin, self.paint, self.stint, self.mtint, self.mitre, self.en = hmat or self.mat, panels or {}, strong or {}, thin or {}, paint, stint, mtint, mitre, enamel; self.lift, self.clear = lift, clear if self.glass == "glass_clear" else None
+    def __init__(self, *a, hmat=None, panels=None, strong=None, thin=None, paint="plate", stint=None, bare=(), mtint=None, mitre=(False, False), enamel=None, lift=None, clear=100, flat=False, **k):
+        super().__init__(*a, **k); self.flat = flat; self.hmat, self.panels, self.strong, self.thin, self.paint, self.stint, self.mtint, self.mitre, self.en = hmat or self.mat, panels or {}, strong or {}, thin or {}, paint, stint, mtint, mitre, enamel; self.lift, self.clear = lift, clear if self.glass == "glass_clear" else None
         self.bare = set(bare) | ({3} if mitre[0] else set()) | ({1} if mitre[1] else set())
 
     def _sheet(self, p, x0, x1, z0, z1, y, lod): p.poly([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], "glass_clear", tint=self.clear, lod=lod)
@@ -150,13 +151,16 @@ class Glazing(Curtain):
         for i in range(e, len(X) - e):
             w, o = self.strong.get(i, self.cap); x = np.clip(X[i], x0 + w / 2, x1 - w / 2)
             if w < .001: continue
-            p.box(x - w / 2, x + w / 2, d - o, d, 0, self.h, self.mat, skip="BTD" if o <= d else "B", tint=self.mtint, lod=FINE)
+            if self.flat: p.quad((x - w / 2, d - o, 0), (x + w / 2, d - o, 0), (x + w / 2, d - o, self.h), (x - w / 2, d - o, self.h), self.mat, tint=self.mtint, lod=FINE)
+            else: p.box(x - w / 2, x + w / 2, d - o, d, 0, self.h, self.mat, skip="BTD" if o <= d else "B", tint=self.mtint, lod=FINE)
             if self.clear: p.quad((x + w / 2, d + .004, 0), (x - w / 2, d + .004, 0), (x - w / 2, d + .004, self.h), (x + w / 2, d + .004, self.h), self.mat, tint=self.mtint, lod=FINE)
             if w > .035: p.quad((x - w / 2, d - .05, 0), (x + w / 2, d - .05, 0), (x + w / 2, d - .05, self.h), (x - w / 2, d - .05, self.h), self.mat, tint=self.mtint, lod=(1,))
         for j in range(e, len(Z) - e):
             w, o = self.thin.get(j, self.hcap)
             if w < .001: continue
-            z = np.clip(Z[j], w / 2 + .004, self.h - w / 2 - .004); p.box(x0, x1, d - o * .95, d, z - w / 2, z + w / 2, self.hmat, skip="BLR", tint=self.mtint, lod=FINE)
+            z = np.clip(Z[j], w / 2 + .004, self.h - w / 2 - .004)
+            if self.flat: p.quad((x0, d - o * .95, z - w / 2), (x1, d - o * .95, z - w / 2), (x1, d - o * .95, z + w / 2), (x0, d - o * .95, z + w / 2), self.hmat, tint=self.mtint, lod=FINE)
+            else: p.box(x0, x1, d - o * .95, d, z - w / 2, z + w / 2, self.hmat, skip="BLR", tint=self.mtint, lod=FINE)
             if self.clear: p.quad((x1, d + .003, z - w / 2), (x0, d + .003, z - w / 2), (x0, d + .003, z + w / 2), (x1, d + .003, z + w / 2), self.hmat, tint=self.mtint, lod=FINE)
             if w > .045: p.quad((x0, d - .06, z - w / 2), (x1, d - .06, z - w / 2), (x1, d - .06, z + w / 2), (x0, d - .06, z + w / 2), self.hmat, tint=self.mtint, lod=(1,))
 

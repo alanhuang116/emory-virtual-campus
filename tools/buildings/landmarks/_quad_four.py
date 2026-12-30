@@ -1,5 +1,5 @@
 """Shared by the four science buildings of 2001 to 2015 (Math & Science, Emerson, Atwood, PAIS). Starts with _, so build_all.py leaves it out."""
-import os, sys
+import copy, os, sys
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -89,6 +89,11 @@ def _rosy(b, mat):
             A, B, C = (T[f[:, k]] + (off, 0) for k in range(3)); m = 9; q = [(i / m, j / m) for i in range(m + 1) for j in range(m + 1 - i)]; S = np.concatenate([A + (B - A) * i + (C - A) * j for i, j in q]); cell = np.unique(np.floor(S / .1).astype(int), axis=0)
             best = min(((pale[(cell[:, 1] + dy) % layout.NY, (cell[:, 0] + dx) % layout.NX].sum(), k) for k, (dx, dy) in enumerate(np.roll(order, h % 997, 0))), default=(0, 0)); dx, dy = np.roll(order, h % 997, 0)[best[1]]; T[v] += (dx * .1, dy * .1)
         g.P, g.N, g.T, g.E, g.I = [P], [N], [T], [E], [I]
+
+
+def frugal(sides):
+    """These sides are closed walls with painted windows in the middle stage too, as a run made with thrift=True would be; the other sides of their run stay as they are."""
+    for f in sides: f.run = copy.copy(f.run); f.run.thrift = True
 
 
 def skirts(b, rims, least=.013, deep=.14):

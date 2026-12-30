@@ -3,7 +3,7 @@
 Frame B: origin campus (772.60, 99.28), x at 27.621 degrees = along North Decatur Road to the north-east, y into the building = to the north-west, z = NAVD88 - 280.
 Frame A: the middle and the north-west wing stand at 24.84 degrees to it; A(x, y) turns their coordinates into frame B.
 MEASURED on photographs solved together (tools/buildings/poses/the-ridge-east.json, 1 to 3 px): plan, eaves, tower, glazed corner, main entrance, the fronts to the road, to the north-east court and to the
-south-west court, the south-west end.  READ off aerials of 2023 to 2025 only (+-0.2 to 0.3 m): north-west front, south-west front and roof plan of the west leg, condensers.  GUESSED: see b.note."""
+south-west court, the south-west end.  READ off aerials of 2023 to 2025 only (+-0.2 to 0.3 m): north-west front, south-west front and roof plan of the west leg, heat pumps.  GUESSED: see b.note."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, ".."), HERE]
 import numpy as np
@@ -199,12 +199,20 @@ def roof(b, w):
     c0, c1, c2 = A(25.6, -18.94), A(28.93, -18.94), A(28.93, -18.2); b.sweep([A(25.6, -19.07), A(28.8, -19.07), A(28.8, -18.2)], Profile(-GUT - .02, .23).to(-GUT - .02, 0).to(-.03, 0).to(0, .03).to(0, .26).to(-.02, .29).to(-GUT - .02, .29), FRAME, z=EAVE - .29, tint=TW, min_out=(0, 0, 0))      # inner corner of the south-west court: gutter without a red band
     b.sweep([c0, c1, c2], Profile(0, 0).to(0, DECKZ - EAVE), TRIM, z=EAVE, caps=False, tint=TT, lod=MID, min_out=(0, 0, 0)); b.poly([(*q, DECKZ - .001) for q in (c0, c1, A(28.93, -16.4), A(25.6, -16.4))], DECK, tint=TD)
     parapet(b, [(22.0, 2.38), (31.4, 2.38)], 38.52, DECKZ, thick=.40, face=SOF); parapet(b, [(56.2, 10.30), TE], 38.62, DECKZ, thick=.30)
-    with b.at(*A(0, 0), 0, rot=ROT) as p:                                                      # two white housings over the inner corner, two units on the deck of the middle wing (aerials of 2024 and 2025)
+    with b.at(*A(0, 0), 0, rot=ROT) as p:                                                      # two white housings over the inner corner (aerials of 2024 and 2025)
         for x0, x1, y0, y1, z in ((26.85, 35.6, -18.8, -14.6, 39.95), (38.7, 41.8, -17.6, -10.5, 39.0)): p.box(x0, x1, y0, y1, DECKZ - .02, z, TRIM, skip="D", tint=TT, top=DECK)
-        for x0, x1, y0, y1 in ((35.65, 37.65, -46.6, -44.4), (39.55, 41.45, -45.0, -42.5)): p.box(x0, x1, y0, y1, DECKZ + .25, 38.5, "metal_panel_light", skip="D", tint=110, lod=MID); p.box(x0 + .1, x1 - .1, y0 + .1, y1 - .1, DECKZ - .02, DECKZ + .25, "metal_panel_dark", skip="TD", lod=FINE)
-    k = 1.3                                                                                    # rows of condensers, read off the aerial of 2024 (east_from_ne)
-    for a, c in (((6.7, 6.8), (25.7, 6.8)), ((28.5, 7.0), (53.6, 7.0)), ((20.9, 12.1), (51.3, 12.1)), ((-45.4, 4.2), (-45.4, 9.4)), ((-43.4, 10.0), (-43.4, 15.5)), ((-40.35, 4.2), (-40.35, 23.7)), ((-47.5, 17.6), (-47.5, 19.9)), ((-45.6, 17.4), (-45.6, 20.2)), ((-47.6, 22.8), (-47.6, 24.8)), ((-45.4, 23.4), (-45.4, 25.4)),
-                 (A(-1.6, -12.25), A(32.0, -12.25)), (A(1.9, -5.8), A(9.4, -5.8)), (A(13.2, -6.5), A(52.6, -6.5)), (A(7.6, -8.6), A(14.6, -8.6)), (A(45.1, -12.2), A(49.4, -12.2)), (A(43.7, -10.0), A(49.9, -10.0)), (A(36.9, -39.4), A(36.9, -34.9)), (A(37.0, -29.3), A(37.0, -21.1)), (A(42.3, -39.5), A(42.3, -35.5)), (A(42.3, -31.1), A(42.3, -21.8))): units(b, a, c, k, DECKZ)
+    # heat pumps, one for every flat, in rows, and the hoods of their lines: read off the oblique aerials of June 2024 (+-.3 m), the nadir one of October 2025 shows the same rows
+    for q in PUMPS: units(b, q[0], q[1], q[2] if len(q) > 2 else 1.3, DECKZ)
+    for q in PUMPS_A: units(b, A(*q[0]), A(*q[1]), q[2] if len(q) > 2 else 1.3, DECKZ, rot0=ROT)
+    rows = [q[:2] for q in PUMPS] + [(A(*q[0]), A(*q[1])) for q in PUMPS_A]; curbs(b, HOODS, DECKZ, rows); curbs(b, [(*A(*q), ROT) for q in HOODS_A], DECKZ, rows)
+
+
+PUMPS = (((6.4, 6.9), (24.9, 6.9)), ((6.0, 5.7), (6.0, 5.7)), ((27.9, 7.0), (52.9, 7.0)), ((26.5, 4.8), (26.5, 4.8)), ((20.4, 12.0), (50.6, 12.0)), ((-45.55, 4.3), (-45.55, 8.9), 1.1), ((-46.7, 4.2), (-46.7, 4.2)), ((-43.65, 10.1), (-43.65, 15.1), 1.0), ((-40.6, 4.4), (-40.6, 23.2)),
+         ((-47.8, 17.9), (-47.8, 19.1), 1.2), ((-46.2, 17.1), (-46.2, 19.6), 1.2), ((-47.75, 22.6), (-47.75, 24.0)), ((-45.95, 23.3), (-45.95, 24.5), 1.2), ((-43.4, 6.8), (-43.4, 6.8)))
+PUMPS_A = (((-1.9, -12.38), (31.0, -12.38)), ((1.8, -6.05), (8.3, -6.05)), ((9.7, -6.85), (11.0, -6.85)), ((9.7, -5.6), (11.0, -5.6)), ((13.1, -6.68), (52.2, -6.68)), ((7.8, -8.73), (13.6, -8.73), 1.17), ((45.0, -12.28), (48.8, -12.28)), ((43.4, -10.22), (49.4, -10.22), 1.2), ((50.6, -9.5), (50.6, -9.5)),
+           ((36.9, -38.2), (36.9, -34.5), 1.23), ((35.6, -38.0), (35.6, -36.6)), ((35.2, -41.2), (36.4, -41.2), 1.2), ((37.0, -29.2), (37.0, -21.2)), ((35.3, -20.1), (37.5, -20.1), 1.1), ((42.3, -39.5), (42.3, -35.5)), ((42.3, -31.1), (42.3, -21.8)))
+HOODS = ((14.5, 5.6), (20.4, 5.4), (19.3, 13.7), (26.3, 8.3), (32.6, 8.5), (36.3, 8.5), (47.1, 8.4), (41.4, 13.9), (26.4, 13.9), (25.0, 5.6), (-43.9, 3.7), (-45.5, 21.1), (-45.6, 26.1), (-43.2, 29.0), (-39.7, 29.6), (-39.3, 17.3), (-35.3, 27.2), (-36.6, 30.2), (-30.4, 29.6), (-42.6, 5.7))
+HOODS_A = ((2.5, -11.35), (7.9, -11.3), (13.2, -13.7), (19.1, -13.8), (25.9, -13.7), (2.6, -8.4), (-.3, -7.5), (12.9, -5.4), (18.7, -5.4), (25.7, -5.5), (31.1, -8.9), (36.0, -8.9), (45.0, -5.5), (51.8, -5.2), (50.8, -8.4), (39.8, -18.7))
 
 
 # ------------------------------------------------------------------------------------------------------------------------ the two courts
@@ -298,8 +306,9 @@ def build():
     b.note("The Ridge, east building: the glazed front of the corner lobby towards North Decatur Road really stands about 0.2 m before the wall above it, and the north-east face of the tower about 0.23 m further back than it is drawn (three photographs crossed).")
     b.note("The Ridge, east building: the university's shield on the north-east end is left out on purpose, only the name is drawn.")
     b.note("The Ridge, east building: walls, rails, levels and ramp of the terrace were measured on four photographs (+-0.1 to 0.15 m); the lower ends of the two handrails, the foot of the short return wall and the outer end of the planting bed are assumed.")
+    b.note("The Ridge, east building: rows and number of the heat pumps, the hoods where their lines go through the roof, the two pale units and the low ducts were read off aerials (+-0.3 m); size and make of the machines, the bundles of lines, vent pipes, drains and the door in the white housing are plausible.")
     b.note("The Ridge, both buildings: round exhaust caps are placed after two photographs of 2024 on the measured fronts and by analogy on the others.")
     return b
 
 
-if __name__ == "__main__": build().save(budget=(60000, 9000, 1200), check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(60000, 9000, 1800), check="--check" in sys.argv)

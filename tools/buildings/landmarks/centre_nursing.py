@@ -21,6 +21,7 @@ X0, X1, Y0, Y1 = 2.2, 57.83, 2.65, 29.45                 # walls of the tall blo
 U0, U1, V0, VB = 1.95, 25.42, 2.03, -2.46                 # walls of the low block, in its own frame; the last one in frame B
 AX, XE = 39.6, 31.4                                       # axes of the lawn portal and of the entrance on Clifton Road
 FLOOR, UPPER = 15.57, 24.0                                # their thresholds
+WELL = (22.55, 26.65, 12.05, 14.0, 37.2)                  # well in the tall roof: x, y, level of its floor
 R1, R2, R3, R4, R5 = (16.35, 2.21), (20.62, 2.23), (24.81, 2.33), (29.07, 2.18), (33.16, 2.18)   # rows of windows: top of the sill, height
 OFF = (-.004, -.016)                                      # painted joints lie this far in front of the wall: more in the middle stage, so that they do not flicker from afar
 BELT = Profile().by(.09).by(0, .15).to(0, .19)
@@ -159,7 +160,7 @@ def leader(f, u, foot, top, D, ze, head=UMB, w=.23, tint=None, side=0.0):
 # ------------------------------------------------------------------------------------------------ the tall block
 def tall(b):
     s = float(np.tan(np.radians(14.5))); d = .2; w, w1, w2 = block(b, [(X0, Y0), (X1, Y0), (X1, Y1), (X0, Y1)], 36.6, [19.9, 19.9, 19.4, 19.4], "tall block"); F, R, K, L = *w1, *w2
-    r = b.roof([(d, .45 + d), (60 - d, .45 + d), (60 - d, 31.65 - d), (d, 31.65 - d)], z=36.49 + d * s, pitch=14.5, mat=TILE, name="tall roof", tiles=dict(seg=2, skip=(2, 3)), caps=False); capped(r); ze = 35.79; drop = r.z - ze
+    r = b.roof([(d, .45 + d), (60 - d, .45 + d), (60 - d, 31.65 - d), (d, 31.65 - d)], z=36.49 + d * s, pitch=14.5, mat=TILE, name="tall roof", tiles=dict(seg=2, skip=(2, 3)), caps=False, holes=[[(WELL[i], WELL[j]) for i, j in ((0, 2), (1, 2), (1, 3), (0, 3))]]); capped(r); ze = 35.79; drop = r.z - ze
     boards(b, r, w, drop); r.gutter(GUTTER, UMB, drop=r.z - ze - GUTTER.height)
     w1.zone(35.60, 37.2, SOF); w2.zone(35.60, 37.2, SOF); w.band(35.47, MOULD, MARB)
     b.quad((X0, Y0, 15.0), (29.6, Y0, 15.0), (29.6, Y0, 19.95), (X0, Y0, 19.95), WALL, tint=150, lod=MID)                   # behind the glazed joint and down to the slope beside it
@@ -200,7 +201,21 @@ def tall(b):
     for x in (11.54, 48.5): leader(K, k(x), 23.4, 35.22, 2.0, ze)
     w2.band(24.0, Profile().by(.045).by(0, .21).to(0, .24), MARB); K.zone(19, 24.0, "concrete_smooth", 104); L.zone(19, 24.0, "concrete_smooth", 118)
     clifton(b, K, k(XE)); portal(b, F, u(AX)); foot(b)
-    with b.at(25, 15, r.height(25, 15)) as p: p.roof_hatch(.9, 1.0, .4)
+    well(b, r)
+
+
+def well(b, r):
+    """Machine well in the slope toward the lawn, close under the ridge: laser points 2.5 m below the tiles, and in the aerial of 2025 a white rim round deep shade."""
+    x0, x1, y0, y1, zf = WELL; h = lambda y: r.height(20.0, y); m, k = "metal_panel_light", 1 / np.cos(np.radians(14.5)); L = (y1 - y0) * k
+    b.quad((x0, y0, zf), (x1, y0, zf), (x1, y1, zf), (x0, y1, zf), "roof_membrane", tint=110)
+    b.quad((x1, y0, zf), (x0, y0, zf), (x0, y0, h(y0)), (x1, y0, h(y0)), m, lod=MID); b.quad((x0, y1, zf), (x1, y1, zf), (x1, y1, h(y1)), (x0, y1, h(y1)), m)
+    b.quad((x0, y0, zf), (x0, y1, zf), (x0, y1, h(y1)), (x0, y0, h(y0)), m); b.quad((x1, y1, zf), (x1, y0, zf), (x1, y0, h(y0)), (x1, y1, h(y1)), m)
+    with r.on(x0, y0) as p:                                   # rim of bent sheet, 13 cm over the tiles
+        W = x1 - x0
+        for a in ((-.12, W + .12, -.12, 0.0), (-.12, W + .12, L, L + .12), (-.12, 0.0, 0.0, L), (W, W + .12, 0.0, L)): p.box(*a, -.04, .13, m, skip="D", lod=MID, bevel=0)
+    # two exhaust fans: laser tops of 2018 at (24.8, 12.8) 38.82, (26.1, 13.7) 38.61 and (26.6, 13.3) 38.75; the first is a light spot in the aerial of 2025
+    for x, y, w, t in ((24.85, 13.15, .8, 1.6), (26.05, 13.35, .6, 1.45)):
+        with b.at(x, y, zf) as o: o.mushroom_fan(w, t, up=True, curb=t / 2)
 
 
 def foot(b):
@@ -317,7 +332,7 @@ def clifton(b, K, c):
 # ------------------------------------------------------------------------------------------------ the low block and the joint
 def low(b):
     s = float(np.tan(np.radians(14.1))); d = .2; w, w1, w2 = block(b, [A(U0, V0), A(U1, V0), AT(U1, VB), AT(U0, VB)], 28.95, [14.0, 14.4, 15.0, 16.4], "low block"); S, E, N, W = *w1, *w2; e0, e1, n0, nb = .15 + d, 27.21 - d, .37 + d, -.87 - d
-    r = b.roof([A(e0, n0), A(e1, n0), AT(e1, nb), AT(e0, nb)], z=28.93 + d * s, pitch=14.1, mat=TILE, name="low roof", tiles=dict(seg=2, skip=(2, 3)), caps=False); capped(r); ze = 28.28; drop = r.z - ze
+    r = b.roof([A(e0, n0), A(e1, n0), AT(e1, nb), AT(e0, nb)], z=28.93 + d * s, pitch=14.1, mat=TILE, name="low roof", tiles=dict(seg=2, skip=(2, 3)), caps=False); ze = 28.28; drop = r.z - ze
     boards(b, r, w, drop); r.gutter(GUTTER, UMB, drop=r.z - ze - GUTTER.height)
     w1.zone(27.98, 29.6, SOF); w2.zone(27.98, 29.6, SOF); w.band(27.82, MOULD.scaled(1, 1.1), MARB)
     for f in (S, E, W): courses(f, (24.17, 19.9))
@@ -343,6 +358,16 @@ def low(b):
     # ---- north-west side
     for u in c[::-1]: q = W.u_of(*A(U0, V0 + u)); sunk(W, W2, q, R2[0], 23.30); sunk(W, W3, q, R3[0], 27.80)
     for f, u, z, h in ((E, 2.55 - V0, 14.6, "roof_copper"), (E, 23.47 - V0, 14.9, "roof_copper"), (S, .8, 16.6, UMB), (N, 1.0, 20.0, UMB), (W, .7, 18.8, UMB), (W, W.L - .8, 16.6, UMB)): leader(f, u, z, 27.62, 1.80, ze, h, tint=96 if h == "roof_copper" else None)
+    north_east(b, r, e0, e1, n0, nb)
+
+
+def north_east(b, r, e0, e1, n0, nb):
+    """The covering as the laser survey has it: hips and slopes follow the low block on all four sides, and the roof is cut off along the tall block. Its north-east edge therefore climbs
+    half a metre toward the west, away from the gutter, which is kept level; a brown board closes the gap."""
+    y = lambda x: (nb + 24.63 - x * SA) / CA; n1 = y(e1); h = (n1 - n0) / 2; t = (n1 - y(e0)) / (1 - SA / CA); H, W, E = A(e0 + t, n1 - t), A(e0 + h, n0 + h), A(e1 - h, n0 + h); a, c, d, e = A(e0, n0), A(e1, n0), A(e1, n1), A(e0, y(e0))
+    F = r.F; F.n[2] = (SA, -CA); F.d[2] = (-CA, -SA); F.c[2] = np.dot(F.n[2], d)
+    for f, q in zip(sorted(r.facets, key=lambda f: f["e"]), ([a, c, E, W], [c, d, E], [d, H, W, E], [e, a, W, H])): f["ring"] = np.array(q, float); f["z"] = r._z(f["k"], f["e"], f["ring"])
+    capped(r); z = float(r._z(0, 3, [H])[0]); b.poly([(*d, r.z - .002), (*e, r.z - .002), (*H, z)], UMB)
 
 
 def joint(b):
@@ -352,7 +377,8 @@ def joint(b):
     x2 = 8.7; v = b.walls([(x2, Y0), (x2, ya)], top, 19.2, "metal_panel_light", closed=False, name="joint north", shadow=False); g = v[0]
     g.put(Curtain(g.L - .02, top - .05 - 20.9, cols=3, rows=[(z - 20.9) / (top - .05 - 20.9) for z in zs[2:]], cap=(.065, .07), hcap=(.055, .06), mat="paint_white", glass="glass_window", spandrel=(1, 3), spandrel_mat="paint_white", depth=.05), g.L / 2, 20.9, use="lobby")
     for r in (w, v): r.band(top - .06, Profile().by(.05).by(0, .08).to(0, .08), "paint_white")
-    b.quad((x2, VB, top), (x, VB, top), (x, Y0, top), (x2, Y0, top), "roof_membrane"); b.shadow_box(x2, x, VB, Y0, 15, top); b.foot_ok(4, "photographs 001 and 005: the glass of the joint runs down into the planting", x, 0, 3.2)
+    b.quad((x2, VB, top), (x, VB, top), (x, Y0, top), (x2, Y0, top), "roof_membrane_grey"); b.box(11.12, 11.46, VB, Y0, top - .02, top + .12, "paint_white", skip="D", lod=MID)      # a light line crosses the dark strip in the aerial of 2025
+    b.shadow_box(x2, x, VB, Y0, 15, top); b.foot_ok(4, "photographs 001 and 005: the glass of the joint runs down into the planting", x, 0, 3.2)
 
 
 # ------------------------------------------------------------------------------------------------ outside
@@ -400,7 +426,7 @@ def stairs(b):
     top = [(58.5, 37.3, 22.82), (SR, 37.3, 22.82), (SR, 37.55, 22.82), (60.45, 37.85, 22.83), (58.25, 39.5, 22.90), (57.3, 41.25, 22.95), (56.35, 42.15, 22.97), (55.6, 43.0, 22.95), (54.6, 42.45, 23.0), (55.5, 41.2, 23.02), (56.5, 39.9, 22.92), (57.9, 38.05, 22.83)]
     ground(b, top, "walk_concrete"); b.paving.append(np.round(b.campus(np.array(top)[:, :2]), 2).tolist())
     for q, r in zip(top, top[1:] + top[:1]): b.quad((*q[:2], 21.6), (*r[:2], 21.6), r, q, EVEN, lod=MID)
-    b.handrail([(60.4, 37.78, 22.83), (58.2, 39.42, 22.90)], h=.96, r=.021, mat=IRON, posts=(.08, 1.37, 2.66), n=(6, 3, 0))
+    b.handrail([(60.4, 37.78, 22.83), (58.2, 39.42, 22.90)], h=.96, r=.021, mat=IRON, posts=(.08, 1.37, 2.66), n=(6, 3, 5))
     far = [(4.03, 15.62), (6.43, 16.97), (8.60, 16.97), (11.0, 18.32), (13.45, 18.32), (15.85, 19.67), (20.40, 19.67), (22.80, 21.02), (31.6, 21.02), (34.3, 22.52), (37.3, 22.75)]
     for (y0, z0), (y1, z1) in zip(far[:-1], far[1:]): b.quad((SL, y0, z0), (SR, y0, z0), (SR, y1, z1), (SL, y1, z1), EVEN, lod=FAR)
     # ---- cheeks: they follow the steps 27 cm above the nosings and run level beside the landings
@@ -510,6 +536,7 @@ def areaway(b):
 def build():
     b = Building("nursing", "Nell Hodgson Woodruff School of Nursing", osm=["way/40860286"], origin=(17.78, 818.52), angle=-57.58, floors=(FLOOR, 19.9, UPPER, 28.3, 32.4)); b.thrift = "far"
     tall(b); low(b); joint(b); stairs(b); areaway(b); aprons(b); nameplate(b)
+    b.note("School of Nursing: the well in the tall roof is measured (laser, aerial of 2025), the two exhaust fans in it stand for three laser tops at 38.6 to 38.8; the roof of the joint lies in shade between the eaves in the aerial: a grey membrane, and what the light line across it at x 11.3 is (kerb, or the head of the end wall) is not known.")
     b.note("School of Nursing: the north-west side of the low block and the north-west end of the glazed joint are in no photograph; windows repeat the lawn side.")
     b.note("School of Nursing: ground windows of the tall block at the south-east half of the lawn front stand behind trees in all photographs; three-light windows as beside the portal are a guess.")
     b.note("School of Nursing: the Clifton Road front is photographed only round the entrance; the rows beyond continue the measured grid of both corners. Down pipes there are a guess.")

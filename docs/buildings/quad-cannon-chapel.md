@@ -15,7 +15,7 @@ Paul Rudolph, 1979–81. Six parallel and crossing barrel vaults of red clay shi
 | D, NW vault | −3.6…+23.4 | 7.8…13.6 | 292.0 → 292.7 (v 10.8) |
 | **E**, along v, NE front | 15.6…22.1 | −14…+7.8 | 289.3 → 291.0 (u 18.6) |
 | F, along v, foot of the nave on the SW | −4.8…+0.3 | −1…+20.5 | 286.9 → 288.3 (lean-to up to the nave wall for v < 14; full low barrel, crown 287.5, for v 14…20.5) |
-| stair turrets, quarter-round tile caps | −14…−5 | 0…4 | steps 287.3, 286.1, 285.0, 284.5, 283.9 |
+| stair turrets, quarter-round tile caps leaning against wing B at v −1.17 | −14…−5 | −1.2…4 | half width / rise / corner radius / springing above the frame: 3.37 / 1.53 / 1.05 / 6.02 and 4.60 / 2.36 / 1.60 / 2.92 [M: lidar 2018]; steps 287.3, 286.1, 285.0, 284.5, 283.9 |
 
 Tile: flat red-brown clay shingles about 0.3 m wide, exposure 0.2 m, coursed along the vault, every end edge and crown finished with a raised roll of half-round tiles; plain concrete eave beam 0.3 m deep under it with a slim metal gutter. End walls stand flush and follow the arch, tile showing only as a 0.15 m edge.
 
@@ -36,3 +36,12 @@ Concrete in sun 199,197,194 (NE), 223,219,211 (SW, bright), 209,207,204 columns;
 SW: brick plaza shared with White Hall, eagle statue, benches, crape myrtles. SE: pines and lawn towards Convocation Hall, big camellia at the ramp, a grey granite marker (plain in the product: no seal). NE: brick circle, black lamps with banners, magnolia in front of D, café tables in the passage.
 
 Main photographs: `Exterior_view…plaza.jpg`, `tour_8474` (tower), `south.jpg`, `_flickr/fl_53244835120` (ramp), `film_…exterior_20` (NE), `exterior_14` (loggia), `exterior_17` (terrace), `film_…aerial_01` (roofs).
+
+## Roof and rear sides
+Work of December 2026, `tools/buildings/roofs/cannon-chapel.json` and `quad_cannon_chapel.py`.
+- **Tile** [M: aerial 2025, June 2024]: as light as the roofs of the School of Theology, pinkish brown; the brown it had before was far too dark. `TL`, `TT` = `roof_tile_flat_pale` 150, a little too pink: a flat clay tile of about (0.37, 0.17, 0.135) linear is missing in the kit. `Chapel.finish()` lets the vaults grow darker toward the north-west, where both photographs show them only about half as light (algae).
+- **Glass quarter vaults** along the nave [S]: silvery white from the air, the lightest thing on the roof in all photographs; they are frosted glass now, no longer dark panes.
+- **Nothing else stands on the vaults** [M]: no fan, no pipe, in none of the five photographs or in the lidar.
+- **Stair turrets** [M]: their caps ended short of wing B and one could look between them into the house; they lean against the wall of the wing now, as in the lidar.
+- **Mended**: the ceiling under the edge of the lower stair turret hung in the closed rooms under the nave, now it closes the edge of that roof; two invisible walls that stop walkers stood in the wrong place (one of 5.5 m across the terrace of the School of Theology, campus (-129.6, 57.2) to (-125.2, 60.4), one in the closed rooms) and are now at the walls they belong to; the inner handrails of the outside stair have posts.
+- **Guessed** as before: the wall under the north-western vault, seen only obliquely.

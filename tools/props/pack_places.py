@@ -57,7 +57,7 @@ class Floors:
 
 def signs_of_life(types, items):
     """Things with a story, in the shape of PropSpots.sights()."""
-    kind = dict(phone="phone", kiosk="board", directory="directory", sign_way="directory", repair="repair", shelter="shelter"); n = {}; o = []
+    kind = dict(phone="phone", kiosk="board", directory="directory", sign_way="directory", repair="repair", shelter="shelter", shelter_long="shelter"); n = {}; o = []
     for i, p in enumerate(items):
         if p.get("id"): o.append(dict(i=i, id=p["id"], kind="monument" if p["id"] in ("gravity-monument", "robert-w-woodruff-statue") else "art"))
         elif p["type"] in kind: k = "map-kiosk" if p["type"] == "kiosk" else "directory" if p["type"] == "sign_way" else p["type"]; n[k] = n.get(k, 0) + 1; o.append(dict(i=i, id=f"{k}-{n[k]}", kind=kind[p["type"]]))

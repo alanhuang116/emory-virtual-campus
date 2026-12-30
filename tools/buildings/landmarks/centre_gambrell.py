@@ -26,7 +26,7 @@ STAIR = ((4.70, 7.38), (5.53, 7.38), (12.79, 11.03), (14.54, 11.03), (21.66, PT)
 BAND = Profile(-.15, -BD).to(.15, -BD).to(.15, -.025).to(.13, 0).to(-.13, 0).to(-.15, -.025).to(-.15, -BD)
 KERB = Profile(.156, -SLOT).to(.156, -SLOT + .06).to(.07, -SLOT + .125).to(-.07, -SLOT + .125).to(-.156, -SLOT + .06).to(-.156, -SLOT)
 SOLID = Profile(.156, -SLOT).to(.156, 0).to(-.156, 0).to(-.156, -SLOT)
-BAR1, BAR2 = Profile(-.15, -BD).to(.15, -BD).to(.15, 0).to(-.15, 0).to(-.15, -BD), Profile(.156, -SLOT).to(.156, -SLOT + .085).to(-.156, -SLOT + .085).to(-.156, -SLOT)
+BAR1, BAR2 = Profile(-.15, -BD).to(.15, -BD).to(.15, 0).to(-.15, 0).to(-.15, -BD), Profile(.156, -SLOT).to(.156, -SLOT + .125).to(-.156, -SLOT + .125).to(-.156, -SLOT)
 
 
 # ------------------------------------------------------------------------------------------------ small helpers
@@ -195,7 +195,7 @@ def rim(b, ring, z, zt, t, mat, rmat, tint=None):
 
 def hall(b):
     R = [(-X0, Y0), (X0, Y0), (X0, Y1), (-X0, Y1)]; I = [tuple(v) for v in offset_ring(R, -SB)]; a = X0 - SB; zg = HEAD - .25
-    b.walls(R, z1=TOP, z0=HEAD, mat=WC, name="upper band"); lo = b.walls(R, z1=SILL, z0=LOW, mat=WC, name="lower band"); rim(b, R, 25.80, TOP, .20, WC, RM)
+    b.walls(R, z1=TOP, z0=HEAD, mat=WC, name="upper band"); lo = b.walls(R, z1=SILL, z0=LOW, mat=WC, name="lower band"); rim(b, R, 25.80, TOP, .30, WC, RM)
     for k in range(4):                                                                             # sloping head and sill of the ribbon
         p, q, r, s = R[k], R[(k + 1) % 4], I[(k + 1) % 4], I[k]; b.quad((*p, HEAD), (*s, zg), (*r, zg), (*q, HEAD), WC); b.quad((*p, SILL), (*q, SILL), (*r, SILL + .02), (*s, SILL + .02), WC)
     w = b.walls(I, z1=zg + .06, z0=SILL - .06, mat=BZ, name="ribbon", collide=False, shadow=False); h, v = zg - SILL - .02, SILL + .02
@@ -223,7 +223,7 @@ def hall(b):
     for x in PIERS:
         for y in (8.0, 52.70 if abs(x) > 20 else YN):
             z = TF if abs(x) > 20 else FL
-            with b.at(x, y, z) as p: p.column(.61, LOW - z, "plain", WC, n=(24, 8, 6)); p.revolve(Profile(.635, -.12).to(.635, .06).to(.61, .075), WC, n=(24, 0, 0), caps=False, lod=FINE); p.revolve(Profile(.613, .072).to(.613, .088), SV, n=(24, 0, 0), caps=False, lod=FINE)
+            with b.at(x, y, z) as p: p.column(.61, LOW - z, "plain", WC, n=(24, 8, 4)); p.revolve(Profile(.635, -.12).to(.635, .06).to(.61, .075), WC, n=(24, 0, 0), caps=False, lod=FINE); p.revolve(Profile(.613, .072).to(.613, .088), SV, n=(24, 0, 0), caps=False, lod=FINE)
     # terrace storey: glass all round, a field of slate over the entrance
     c = b.walls([(-CX, CY0), (CX, CY0), (CX, CY1), (-CX, CY1)], z1=LOW + .02, z0=TF - .06, mat=BZ, name="terrace storey"); h, v, bar = LOW - TF - .10, TF + .04, [(15.89 - TF - .04, .34)]
     for f, k, spans in ((c[0], 0, [(-CX, -6.5), (6.5, CX)]), (c[2], 3, [(-CX, CX)])):
@@ -311,7 +311,7 @@ def marine(b, x, y, z, rot, R=.325, down=.91, wall=False):
             q.revolve(Profile(.097, -.722).to(.097, -.362), "glass_frosted", n=(12, 0, 0), caps=False, lod=FINE); q.revolve(Profile(.03, -.85).to(.070, -.825).to(.092, -.775).to(.097, -.722), PW, n=(12, 0, 0), lod=FINE)
             for h, c in ((-.506, .225), (-.611, .20), (-.731, .15)): q.revolve(Profile(.097, h).to(c, h).to(c, h + .012).to(.097, h + .012), PW, n=(12, 0, 0), caps=False, lod=FINE, tint=40)
             for t in np.radians((45, 135, 225, 315)): q.bar([(.128 * np.cos(t), .128 * np.sin(t), -.725), (.128 * np.cos(t), .128 * np.sin(t), -.36)], .012, .012, PW, caps=False, lod=FINE)
-            q.revolve(Profile(.04, -.84).to(.15, -.72).to(.15, -.40).to(.03, -.24), PW, n=(0, 6, 0), caps=False, lod=(1,)); q.mark("light", 0, 0, -.55, light="wall")
+            q.revolve(Profile(.04, -.84).to(.17, -.62).to(.03, -.24), PW, n=(0, 4, 0), caps=False, lod=(1,)); q.mark("light", 0, 0, -.55, light="wall")
 
 
 def twin(b, x, y, z0=6.2):
@@ -330,7 +330,7 @@ def globes(b):
     for x in (17.0, 23.6, 30.4, 37.1):
         with b.at(x, YS, 9.45) as p:
             p.box(-.09, .09, -.05, 0, -.12, .12, "paint_black", skip="B", lod=FINE, bevel=0); p.box(-.045, .045, -.56, -.05, -.05, .045, "paint_black", skip="B", lod=MID, bevel=0); p.box(-.09, .09, -.62, -.44, .045, .13, "paint_black", skip="D", lod=FINE, bevel=0)
-            with p.at(0, -.53, 0) as q: q.revolve(g, "glass_frosted", n=(14, 0, 0), lod=FINE); q.revolve(Profile(.10, .10).to(.26, .30).to(.22, .50).to(.02, .62), "glass_frosted", n=(0, 6, 0), caps=False, lod=(1,)); q.mark("light", 0, 0, .36, light="wall")
+            with p.at(0, -.53, 0) as q: q.revolve(g, "glass_frosted", n=(14, 0, 0), lod=FINE); q.revolve(Profile(.12, .10).to(.27, .36).to(.02, .62), "glass_frosted", n=(0, 5, 0), caps=False, lod=(1,)); q.mark("light", 0, 0, .36, light="wall")
 
 
 # ------------------------------------------------------------------------------------------------ courts, path, east side, roofs
@@ -340,6 +340,7 @@ DECK = 9.95                                                                # pat
 LK = np.radians(6.81)                                                      # direction of the link and of the slab wall
 LP = lambda s, t: (16.61 + s * np.cos(LK) - t * np.sin(LK), 68.55 + s * np.sin(LK) + t * np.cos(LK))   # along the slab wall (east), across it (north)
 T1, T2, T3 = -.53, .25, .49                                                # south and north face of the slab wall, north face of its thicker inner part
+TS = lambda s: (58.15 - 68.55 - s * np.sin(LK)) / np.cos(LK)              # where the link, which stands at an angle to it, meets the north face of the hall
 WF = dict(mat=PW, m=.075, out=.06, depth=.13, glass="glass_teal")                              # white window frames of link and library
 CO, CB = "paver_cobble", "paver_cobble_brown"                                # grey and brown pavers of the plaza
 
@@ -411,7 +412,7 @@ def east(b, f, ne):
         for u in np.arange(U(y0) + .2, U(33.4), .16):
             for _ in range(2): h, w, d, a = g.uniform(.10, .26), g.uniform(.10, .18), g.uniform(-.40, -.06), g.uniform(-.6, .6); p.quad((u - w, d - .05, 8.92), (u + w, d - .05 + a * .1, 8.92), (u + w + a * .1, d + .06, 8.92 + h), (u - w + a * .1, d + .06, 8.92 + h), "leaf_green", seed=int(g.integers(0, 255)), lod=FINE)
     G = [(20.9, 6.17), (22.0, 6.25), (23.0, 6.14), (25.0, 6.15), (27.0, 6.155), (28.0, 6.13), (30.0, 6.10), (31.0, 6.07), (31.7, 6.20), (32.7, 6.31)]      # bed in front of the ledge: the measured ground has a trench along the wall, .9 m deep
-    for (ya, za), (yb, zb) in zip(G, G[1:]): q = [(XE - .06, ya, min(za + .05, 6.24)), (40.60, ya, za - .05), (40.60, yb, zb - .05), (XE - .06, yb, min(zb + .05, 6.24))]; b.quad(*q, "mulch_pine"); b.collide_quad(*q)
+    for (ya, za), (yb, zb) in zip(G, G[1:]): q = [(XE - .06, ya, min(za + .05, 6.24)), (40.60, ya, za - .05), (40.60, yb, zb - .05), (XE - .06, yb, min(zb + .05, 6.24))]; b.quad(*q, "mulch_pine", lod=MID); b.collide_quad(*q)
     with b.at(XE, 35.2, 0, rot=90) as p:                                                              # canopy: local front = east
         w, d = 1.13, 1.55; p.box(-w, w, -d, 1.05, 9.0, 9.42, PW, skip="B"); p.box(-w - .02, w + .02, -d - .02, 1.05, 9.42, 9.46, PW, skip="B", lod=MID); p.box(-w + .06, w - .06, -d + .06, 1.0, 8.992, 9.0, WC, skip="BLRTF", lod=FINE, bevel=0)
         for x in (-w + .16, w - .16): p.pipe([(x, -d + .2, 6.1), (x, -d + .2, 9.0)], .06, BZ, n=(10, 5, 0), lod=MID); p.box(x - .07, x + .07, .12, .26, 6.1, 9.0, BZ, skip="TD", lod=MID, bevel=0); p.collide_box(x - .07, x + .07, -d + .13, -d + .27, 6.1, 9.0)
@@ -427,7 +428,7 @@ def east(b, f, ne):
     # low wing with a flat roof under the north-east terrace
     R = [(22.6, YNE - .2), (33.3, YNE - .2), (33.3, 69.6), (22.6, 69.6)]; w = b.walls(R, z1=11.42, mat=PC, name="low wing"); rim(b, R, 11.17, 11.42, .25, PC, RM); e = w[1]
     e.put(Door(3.0, 3.0, leaves=1, leaf=Leaf("pppp", (.25, .5, .75), hardware=False), mat="paint_grey", kind="garage", reader=False, depth=.10), 3.05, 6.50); e.put(Door(1.0, 2.15, leaves=1, leaf=Leaf("p", ()), mat="paint_grey", kind="service", depth=.08), .72, 6.66); e.put(Window(1.6, .8, Louver()), 6.2, 9.4)
-    y0 = YNE - .2; b.box(33.3, 34.9, y0 + 1.35, y0 + 4.8, 5.8, 6.50, "walk_concrete", skip="DL"); b.box(33.3, 34.35, y0 + .02, y0 + 1.35, 5.8, 6.66, "walk_concrete", skip="DL")      # aprons in front of the two doors, level with their thresholds
+    y0 = YNE - .2; b.box(33.3, 34.9, y0 + 1.35, y0 + 4.8, 5.8, 6.50, "walk_concrete", skip="DL", lod=MID); b.box(33.3, 34.35, y0 + .02, y0 + 1.35, 5.8, 6.66, "walk_concrete", skip="DL", lod=MID)      # aprons in front of the two doors, level with their thresholds
     for q, z in (((33.3, y0 + 1.35, 34.9, y0 + 4.8), 6.50), ((33.3, y0 + .02, 34.35, y0 + 1.35), 6.66)): b.collide_quad((q[0], q[1], z), (q[2], q[1], z), (q[2], q[3], z), (q[0], q[3], z))
     b.note("East entrance: height and proportions from one photograph, its place along the wall (y 22.7 to 38.3) is a guess; area way and low wing in the north-east: size from the lidar, their windows and doors are guesses")
 
@@ -439,31 +440,47 @@ def names(b, w, n):
     b.note("Name on the west wall: seen in a photograph (law/w_framed) by its ground 1.9 m under the letters, its place along the wall (y 1.9 to 6.5) is a guess after the south wall")
 
 
-def solar(b, x0, x1, y0, y1, z=25.80):
-    """Rows of dark panels on low frames, tilted to the south."""
-    for l, h in ((1, z + .20), (2, z + .62)): b.quad((x0, y0, h), (x1, y0, h), (x1, y1, h), (x0, y1, h), "solar_array", lod=(l,), uv=np.array([(x0, y0 * .7), (x1, y0 * .7), (x1, y1 * .7), (x0, y1 * .7)]))
-    for y in np.arange(y0, y1 - .9, 1.5):
-        c, s = 1.05 * np.cos(np.radians(10)), 1.05 * np.sin(np.radians(10)); b.quad((x0, y, z + .10), (x1, y, z + .10), (x1, y + c, z + .10 + s), (x0, y + c, z + .10 + s), "solar_array", uv=np.array([(0, 0), (x1 - x0, 0), (x1 - x0, 1.05), (0, 1.05)]), lod=FINE); b.quad((x1, y + c, z), (x0, y + c, z), (x0, y + c, z + .10 + s), (x1, y + c, z + .10 + s), "paint_grey", lod=FINE)
+# Solar modules on the hall after the aerial photograph of 2025 (0.2 m): middle of the first row, number of rows, stretches in x. The modules, 2.07 by 1.0 m, lie lengthwise and look ten degrees to the south.
+MODULE, ROW = 2.07, 1.502
+SUN = ((4.13, 5, (8.40, 33.15)), (11.64, 6, (8.40, 14.60), (22.80, 33.15)), (20.65, 7, (16.65, 33.15)), (32.15, 9, (16.65, 33.15)), (45.65, 4, (-9.50, -1.10), (2.40, 6.50)), (47.15, 1, (16.65, 33.15)), (48.65, 1, (14.60, 33.15)), (50.15, 1, (8.40, 33.15)),
+       (51.65, 3, (-9.70, 33.15)), (4.10, 9, (-8.95, 5.50)), (17.62, 2, (-6.90, 5.50)), (4.20, 4, (-31.50, -10.60)), (10.21, 2, (-31.50, -21.10)), (10.21, 7, (-14.70, -10.60)), (13.21, 5, (-31.50, -23.20)), (20.72, 5, (-31.50, -18.90)),
+       (29.55, 9, (-31.50, -18.90)), (43.07, 1, (-33.40, -20.80)), (45.65, 2, (-33.40, -20.90)), (48.65, 5, (-33.40, -18.90)))
+SUN_FAR = ((22.80, 3.6, 33.15, 30.2), (8.40, 3.6, 22.80, 10.6), (8.40, 10.6, 14.60, 19.7), (16.65, 20.2, 22.80, 30.2), (16.65, 31.6, 33.15, 44.7), (8.40, 46.6, 33.15, 51.1), (-9.70, 51.1, 33.15, 55.2), (-9.50, 45.1, -1.10, 51.1), (2.40, 45.1, 6.50, 51.1),
+           (-8.95, 3.6, 5.50, 19.7), (-31.50, 3.6, -10.60, 9.3), (-31.50, 9.3, -23.20, 19.7), (-14.70, 9.3, -10.60, 19.7), (-31.50, 20.2, -18.90, 27.3), (-31.50, 29.0, -18.90, 43.6), (-33.40, 45.1, -18.90, 55.2))
+SUN_UP = ((24.00, 1, (-10.20, 10.50)), (25.50, 4, (-10.20, 6.36)), (31.51, 1, (-10.20, 4.29)), (33.01, 1, (-10.20, -3.99), (-1.92, 6.36)), (34.51, 2, (-10.20, 6.36)))   # on the penthouse: one module taken out, one left off
+
+
+def solar(b, y0, n, *spans, z=25.80):
+    """Rows of solar modules on low frames. North of every row the roof lies in shadow, crossed by the light trays of the ballast under each joint of the modules."""
+    c, s = .5 * np.cos(np.radians(10)), np.sin(np.radians(10)); y1 = y0 + ROW * (n - 1); D = "roof_metal_dark"
+    for x0, x1 in spans:
+        k = round((x1 - x0) / MODULE); m = (x1 - x0) / k; uv = np.array([(0, 0), (2.1 * k, 0), (2.1 * k, 1.05), (0, 1.05)])
+        for i in range(n):
+            y = y0 + ROW * i; b.quad((x0, y - c, z + .10), (x1, y - c, z + .10), (x1, y + c, z + .10 + s), (x0, y + c, z + .10 + s), "solar_array", uv=uv, lod=MID, tint=235)
+            b.quad((x1, y + c, z), (x0, y + c, z), (x0, y + c, z + .10 + s), (x1, y + c, z + .10 + s), "paint_grey", lod=FINE)
+        sheet = lambda p, q, h, l, t: b.quad((p, y0, z + h), (q, y0, z + h), (q, y1 + c + .30, z + h), (p, y1 + c + .30, z + h), D, lod=(l,), tint=t)
+        for i in range(k): sheet(x0 + (m * i + .22 if i else .04), x0 + (m * (i + 1) - .22 if i < k - 1 else m * k - .04), .05, 0, 10)
+        sheet(x0, x1, .08, 1, 150)
+
+
+def drop(b, ring, z0, z1, mat, **kw):
+    """Vertical faces that look into the ring (counter-clockwise): inner side of a parapet, walls of a pit."""
+    for a, c in zip(ring, [*ring[1:], ring[0]]): b.quad((*c, z0), (*a, z0), (*a, z1), (*c, z1), mat, **kw)
 
 
 def roofs(b):
-    """What stands on the roof of the hall: penthouse with an open pit for the fans, two stair heads, fields of solar panels."""
-    P = [(-13.2, 23.1), (13.2, 23.1), (13.2, 37.9), (-13.2, 37.9)]; w = b.walls(P, z1=31.2, z0=25.7, mat=WC, name="penthouse", collide=False); w.back.put(Door(1.0, 2.1, leaves=1, leaf=Leaf("p", ()), mat="paint_grey", mark=False, reader=False), 5.0, 25.82); w.left.put(Window(3.4, 2.2, Louver()), 7.4, 27.4)
-    q = sbox(-12.95, 23.35, 12.95, 37.65); pit = sbox(7.6, 28.2, 12.7, 37.4); flat(b, q.difference(pit), 30.75, RM); rim_ = sbox(-13.2, 23.1, 13.2, 37.9).difference(q); flat(b, rim_, 31.2, WC)
-    for (x0, y0), (x1, y1) in zip([(-12.95, 23.35), (12.95, 23.35), (12.95, 37.65), (-12.95, 37.65)], [(12.95, 23.35), (12.95, 37.65), (-12.95, 37.65), (-12.95, 23.35)]): b.quad((x1, y1, 30.75), (x0, y0, 30.75), (x0, y0, 31.2), (x1, y1, 31.2), WC, lod=MID)
-    A = [(7.6, 28.2), (12.7, 28.2), (12.7, 37.4), (7.6, 37.4)]
-    for k in range(4): p, r = A[k], A[(k + 1) % 4]; b.quad((*r, 26.4), (*p, 26.4), (*p, 30.75), (*r, 30.75), WC, lod=MID)
-    b.quad(*[(*v, 26.4) for v in A], "hvac", lod=MID, tint=80)
-    for y in (30.4, 35.0):
-        with b.at(10.1, y, 26.4, lod=MID) as p: p.cooling_tower(3.6, 3.6, 3.4)
+    """What stands on the roof of the hall: penthouse with a deep pit for the cooling tower at its east end, two stair heads, rows of solar modules. The devices are in roofs/gambrell.json."""
+    P, zt, zd = [(-13.2, 23.1), (13.2, 23.1), (13.2, 37.9), (-13.2, 37.9)], 31.27, 31.08; w = b.walls(P, z1=zt, z0=25.7, mat=WC, name="penthouse", collide=False)
+    w.back.put(Window(3.7, 1.6, Louver()), 2.75, 25.95); w.back.put(Window(.9, .5, Louver()), 12.5, 28.2); w.left.put(Door(1.0, 2.1, leaves=1, leaf=Leaf("p", ()), mat="paint_grey", mark=False, reader=False), 12.4, 25.82)      # 2024 photographs from the north-east; the door is a guess
+    pit = [(8.4, 28.2), (12.9, 28.2), (12.9, 37.0), (8.4, 37.0)]; deck = [(-12.85, 23.45), (12.85, 23.45), (12.85, 27.9), (8.1, 27.9), (8.1, 37.55), (-12.85, 37.55)]; whole, hole = Polygon(P), Polygon(pit)
+    flat(b, Polygon(deck), zd, RM, lod=MID); flat(b, whole.difference(Polygon(deck)).difference(hole), zt, WC, lod=MID); drop(b, deck, zd, zt, WC, lod=MID); drop(b, pit, 25.87, zt, WC, lod=MID); flat(b, hole, 25.87, RM, lod=MID)     # 7 cm above the main roof, which runs on under the penthouse
+    flat(b, whole.difference(hole), zt, RM, lod=FAR); flat(b, hole, zt - .3, "roof_metal_dark", lod=FAR)
     for x0, x1 in ((-20.0, -16.8), (16.2, 19.5)):
-        R = [(x0, 12.9), (x1, 12.9), (x1, 18.2), (x0, 18.2)]; h = b.walls(R, z1=28.65, z0=25.7, mat=WC, name="stair head", collide=False); flat(b, sbox(x0, 12.9, x1, 18.2), 28.65, WC); h.back.put(Door(1.0, 2.1, leaves=1, leaf=Leaf("p", ()), mat="paint_grey", mark=False, reader=False), 1.6, 25.82)
-    for q in ((-34.0, -20.2, 43.2, 55.5), (-32.5, -20.2, 30.0, 42.0), (-32.5, -20.2, 20.6, 28.6), (-10, 16, 51.6, 55.6), (-10, -2.6, 45.6, 50.2), (2.6, 6.0, 45.6, 50.2), (17.0, 32.6, 47.0, 55.6), (17.0, 32.6, 31.6, 44.6), (17.0, 32.6, 20.0, 30.4), (-9.0, 5.0, 5.4, 20.0), (8.5, 15.4, 5.4, 20.0), (20.6, 32.6, 5.4, 18.4), (-32.5, -20.8, 5.4, 19.0), (-15.8, -11.4, 5.4, 19.0)): solar(b, *q)
-    solar(b, -8.0, 7.0, 24.2, 36.6, 30.75)
-    for x, y, w_, d, h in ((-16.5, 48.6, 2.2, 1.6, 1.5), (13.5, 41.2, 3.0, 2.0, 1.7), (-6.5, 40.6, 1.6, 1.6, 1.1)):
-        with b.at(x, y, 25.8, lod=MID) as p: p.equipment(w_, d, h)
-    for x, y in ((-15.2, 41.3), (-3.2, 41.8), (8.4, 47.6), (14.6, 24.5), (-15.5, 26.0)):
-        with b.at(x, y, 25.8, lod=FINE) as p: p.exhaust_fan(.3, .6)
+        R = [(x0, 12.9), (x1, 12.9), (x1, 18.2), (x0, 18.2)]; h = b.walls(R, z1=28.62, z0=25.7, mat=WC, name="stair head", collide=False); rim(b, R, 28.35, 28.62, .38, PW, RM); h.back.put(Door(1.0, 2.1, leaves=1, leaf=Leaf("p", ()), mat="paint_grey", mark=False, reader=False), 1.6, 25.82)
+    for y0, n, *q in SUN: solar(b, y0, n, *q)
+    for y0, n, *q in SUN_UP: solar(b, y0, n, *q, z=zd)
+    for x0, y0, x1, y1, z in (*((*q, 26.55) for q in SUN_FAR), (-10.20, 23.5, 6.36, 36.5, 31.5)): b.quad((x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), "solar_array", lod=FAR, tint=235)
+    b.note("Roof of the hall: west and south wall of the penthouse and the doors of the stair heads are not in any photograph")
 
 
 # ------------------------------------------------------------------------------------------------ link between hall and library, with the slab wall that crosses it
@@ -484,7 +501,7 @@ def link(b):
     R = [LP(-8.17, T1), LP(8.71, T1), LP(8.71, T2), LP(-8.17, T2)]; w = b.walls(R, z1=26.44, z0=5.9, mat=LG, tint=LT_, name="slab wall"); b.poly([(*q, 26.44) for q in R], LG, tint=LT_)
     for f in w: seams(f, zs=[v for v in (8.6, *((9.95,) if f is w[0] else ()), *SEAM, 25.4) if v > (13 if f is w[1] else 0)])
     with b.at(16.61, 68.55, 0, rot=6.81) as p:
-        p.box(-6.6, -3.5, T2, T3, 13.3, 26.2, LG, tint=LT_, skip="BFRD", lod=ALL, bevel=0); line(p, (-6.604, T2 + .04, 13.3), (-6.604, T2 + .04, 26.2), .02, n=(-1, 0, 0))
+        p.box(-6.6, -3.5, T2, T3, 13.3, 26.2, LG, tint=LT_, skip="FRD", lod=ALL, bevel=0); p.quad((-3.5, T2, 18.7), (-3.5, T3, 18.7), (-3.5, T3, 26.2), (-3.5, T2, 26.2), LG, tint=LT_); line(p, (-6.604, T2 + .04, 13.3), (-6.604, T2 + .04, 26.2), .02, n=(-1, 0, 0))
         for z in (13.55, *SEAM[2:], 25.4): line(p, (-6.6, T3 + .004, z), (-3.6, T3 + .004, z), .012, JT, n=(0, 1, 0)); line(p, (-6.604, T2, z), (-6.604, T3, z), .012, JT, n=(-1, 0, 0))
     # lower block, west side: from the slab wall to the glass of the hall, below the hall as far as the glass of the court
     f = b.walls([LP(-3.6, T1), LP(-3.6, -19.16)], z1=18.76, z0=5.9, mat=PW, closed=False, name="link west")[0]; U = lambda t: T1 - t; lo, mi, hi = (10.35, 13.13), (11.22, 12.58), (14.76, 17.1); g0, g1 = FL + .06, 9.65
@@ -494,25 +511,26 @@ def link(b):
     win(-3.9, -5.8, g0, g1, (-4.85,), use="hall"); win(-6.55, -11.0, g0, g1, (-7.72, -8.82, -9.92), use="hall", foot=.1); win(-14.1, -16.3, g0, g1, (-15.25,), use="library", foot=.1); win(-.60, -.96, *lo, use="hall"); win(-.60, -.96, g0, g1, use="hall")
     seams(f, [U(-4.80)], (), (13.81, 17.05)); seams(f, zs=[15.85], u=(U(-3.74), U(-5.85))); seams(f, zs=[13.47, 9.95], u=(0, U(-17))); seams(f, [U(-13.05)], (), (9.65, 13.81)); seams(f, zs=[*lo, *mi], u=(U(-11.9), U(-14.06)))
     f.pier(U(-5.88), U(-6.50), 6.3, 18.76, .10, mat=PW, name="link pier"); f.pier(U(-11.29), U(-11.85), 6.3, 18.76, .12, mat=PW, name="link pier")
-    with b.at(16.61, 68.55, 0, rot=6.81) as p: p.box(-3.62, -3.2, -9.99, T1, 18.76, 19.10, PW, skip="BFR", lod=ALL, bevel=0); p.box(-3.62, -3.2, T3, 3.4, 18.76, 19.10, PW, skip="BFR", lod=ALL, bevel=0)
-    for a, c in ((T1, -9.97), (3.4, T3)): b.walls([LP(-3.2, a), LP(-3.2, c)], z1=20.58, z0=18.9, mat=PW, closed=False, name="link parapet", collide=False)
-    b.poly([(*LP(-2.95, -9.97), 20.30), (*LP(2.83, -9.97), 20.30), (*LP(2.83, 2.9), 20.30), (*LP(-2.95, 3.3), 20.30)], RM); b.poly([(*LP(-3.2, -9.97), 20.58), (*LP(-2.95, -9.97), 20.58), (*LP(-2.95, 3.3), 20.58), (*LP(-3.2, 3.3), 20.58)], PW); b.quad((*LP(-2.95, -9.97), 20.30), (*LP(-2.95, 3.3), 20.30), (*LP(-2.95, 3.3), 20.58), (*LP(-2.95, -9.97), 20.58), PW, lod=MID)
+    with b.at(16.61, 68.55, 0, rot=6.81) as p: p.box(-3.62, -3.2, TS(-3.2), T1, 18.76, 19.10, PW, skip="BFR", lod=ALL, bevel=0); p.box(-3.62, -3.2, T3, 3.4, 18.76, 19.10, PW, skip="BFR", lod=ALL, bevel=0)
+    for a, c in ((T1, TS(-3.2)), (3.4, T3)): b.walls([LP(-3.2, a), LP(-3.2, c)], z1=20.58, z0=18.9, mat=PW, closed=False, name="link parapet", collide=False)
+    b.poly([(*LP(-2.95, TS(-2.95)), 20.30), (*LP(2.83, TS(2.83)), 20.30), (*LP(2.83, 2.9), 20.30), (*LP(-2.95, 3.3), 20.30)], RM); b.poly([(*LP(-3.2, TS(-3.2)), 20.58), (*LP(-2.95, TS(-2.95)), 20.58), (*LP(-2.95, 3.3), 20.58), (*LP(-3.2, 3.3), 20.58)], PW); b.quad((*LP(-2.95, TS(-2.95)), 20.30), (*LP(-2.95, 3.3), 20.30), (*LP(-2.95, 3.3), 20.58), (*LP(-2.95, TS(-2.95)), 20.58), PW)
     # high block
-    h = b.walls([LP(2.83, 2.9), LP(2.83, -10.5)], z1=25.17, z0=20.25, mat=PW, closed=False, name="link high west", collide=False)[0]; V = lambda t: 2.9 - t
+    h = b.walls([LP(2.83, 2.9), LP(2.83, TS(2.83))], z1=25.17, z0=20.25, mat=PW, closed=False, name="link high west", collide=False)[0]; V = lambda t: 2.9 - t
     for t0, t1 in ((-2.54, -5.81), (-6.47, -9.73)): h.put(Front(t0 - t1, 1.67, [(t0 - t1) / 3, (t0 - t1) * 2 / 3], **{**WF, "m": .12}, use="hall"), V((t0 + t1) / 2), 21.45)
     seams(h, [V(-6.14), V(-1.2)], (20.95, 23.6), (20.3, 25.1))
-    e = b.walls([LP(6.9, -17.65), LP(6.9, 7.0)], z1=25.17, z0=9.4, mat=PW, closed=False, name="link east")[0]; e.gable((0, 18.76), (7.9, 18.76), (7.95, 25.17), (e.L, 25.17)); q = [(*LP(6.9, -19.42), 13.40), (*LP(6.9, -17.62), 13.40), (*LP(6.9, -17.62), 18.76), (*LP(6.9, -19.42), 18.76)]; b.quad(*q, PW); b.collide_quad(*q); T = lambda t: t + 17.65
+    e = b.walls([LP(6.9, -17.65), LP(6.9, 7.0)], z1=18.76, z0=9.4, mat=PW, closed=False, name="link east")[0]; e.gable((0, 18.76), (TS(6.9) + 17.65, 18.76), (TS(6.9) + 17.66, 25.17), (e.L, 25.17)); q = [(*LP(6.9, -19.42), 13.40), (*LP(6.9, -17.62), 13.40), (*LP(6.9, -17.62), 18.76), (*LP(6.9, -19.42), 18.76)]; b.quad(*q, PW); b.collide_quad(*q); T = lambda t: t + 17.65
     for t0, t1, z0, z1, ts, vs, us in ((-14.6, -10.2, TF + .05, 17.6, (-13.5, -12.4, -11.3), (TF + 2.6,), "lobby"), (-6.4, -3.0, 13.75, 19.2, (-5.27, -4.13), (14.9, 17.0), "lobby"), (-6.4, -3.0, 21.45, 23.12, (-5.27, -4.13), (), "office"), (1.4, 5.9, 15.0, 19.2, (2.9, 4.4), (17.0,), "library"), (1.4, 5.9, 21.45, 23.12, (2.9, 4.4), (), "library")):
         e.put(Front(t1 - t0, z1 - z0, [t - t0 for t in ts], [q - z0 for q in vs], **WF, use=us, doors={1: Leaf("g", (), handle="pull", hand="right"), 2: Leaf("g", (), handle="pull", hand="left")} if t0 == -14.6 else None), T((t0 + t1) / 2), z0)
-    seams(e, [T(-9.0), T(-2.0), T(.9)], (), (13.6, 25.1)); seams(e, zs=(19.6, 21.0)); b.sweep([LP(6.9, -9.7), LP(6.9, 7.0)], Profile(0, 0).to(.27, 0).to(.27, .27).to(0, .27), LB, z=23.41, lod=MID, bevel=0, tint=TL)
-    b.poly([(*LP(2.83, -10.5), 24.84), (*LP(6.9, -10.5), 24.84), (*LP(6.9, 7.0), 24.84), (*LP(2.83, 2.9), 24.84)], RM)
-    for a, c in ((2.83, 1), (6.9, -1)): q = [LP(a, -10.5), LP(a + c * .25, -10.5), LP(a + c * .25, 2.9), LP(a, 2.9)]; b.poly([(*k, 25.17) for k in (q if c > 0 else q[::-1])], PW, lod=MID)
+    seams(e, [T(-9.0), T(-2.0), T(.9)], (), (13.6, 25.1)); seams(e, zs=(19.6, 21.0)); b.sweep([LP(6.9, TS(6.9) + .1), LP(6.9, 7.0)], Profile(0, 0).to(.27, 0).to(.27, .27).to(0, .27), LB, z=23.41, lod=MID, bevel=0, tint=TL)
+    b.poly([(*LP(2.83, TS(2.83)), 24.84), (*LP(6.9, TS(6.9)), 24.84), (*LP(6.9, 7.0), 24.84), (*LP(2.83, 2.9), 24.84)], RM)
+    for a, c, t1 in ((2.83, 1, 2.9), (6.9, -1, 7.0)):                                               # parapets: top and inner face
+        i = a + c * .25; q = [LP(a, TS(a)), LP(i, TS(i)), LP(i, t1), LP(a, t1)]; b.poly([(*k, 25.17) for k in (q if c > 0 else q[::-1])], PW); b.quad(*[(*q[k], z) for k, z in ((1, 24.84), (2, 24.84), (2, 25.17), (1, 25.17))][::c], PW)
     # entrance at the end of the path: glass front between slab wall and library, white portal with the name, window over its roof
     n = b.walls([LP(-3.6, 3.75), LP(-3.6, T2)], z1=18.76, z0=13.2, mat=PW, closed=False, name="link north-west")[0]; n.put(Front(2.80, 4.8, [1.42], [1.06, 3.3], **WF, use="hall"), 1.67, 13.70)
     g = b.walls([LP(-7.55, 3.75), LP(-7.55, T2)], z1=13.1, z0=9.4, mat=PW, closed=False, name="entrance of the link")[0]
     g.put(Front(3.25, 3.02, [.66, 1.60, 2.55], [2.60], m=.085, out=.07, depth=.10, mat=PW, foot=.12, doors={1: Leaf("g", (), handle="pull", hand="right", hmat="aluminium"), 2: Leaf("g", (), handle="pull", hand="left", hmat="aluminium")}, use="lobby"), 1.875, DECK + .005)
     with b.at(16.61, 68.55, 0, rot=6.81) as p:
-        p.box(-8.0, -3.6, T2, 3.63, 12.98, 13.56, PW, skip="BFR", lod=ALL, bevel=0); p.box(-8.05, -3.6, T2, 3.63, 13.56, 13.66, PW, skip="BFR", lod=ALL, bevel=0); line(p, (-8.004, 3.0, 13.545), (-8.004, .95, 13.545), .025, SV, n=(-1, 0, 0))
+        p.box(-8.0, -3.6, T2, 3.63, 12.98, 13.56, PW, skip="BFR", lod=ALL, bevel=0); p.box(-8.05, -3.6, T2, 3.63, 13.56, 13.66, PW, skip="BFR", lod=MID, bevel=0); line(p, (-8.004, 3.0, 13.545), (-8.004, .95, 13.545), .025, SV, n=(-1, 0, 0))
         with p.at(-8.0, 1.94, 0, rot=-90) as q: q.letters("School of Law", .205, "paint_black", z=13.21, y=-.004, raised=.02, width=1.68)
         for t in (.95, 1.94, 2.93): p.box(-7.86, -7.70, t - .08, t + .08, 12.965, 12.98, "lamp_glow", skip="BLRTF", lod=FINE, bevel=0); p.mark("light", -7.78, t, 12.9, light="ceiling")
     q = [(7.7, arc(7.7, 3.65)), LP(-8.2, T2), LP(-7.45, T2), LP(-7.45, 3.85), (7.7, arc(7.7, -.1))]; flat(b, Polygon(q), DECK, "walk_concrete"); b.collide_quad(*[(*v, DECK) for v in (q[0], q[2], q[3], q[4])])
@@ -561,8 +579,8 @@ def library(b):
     R = [(-43.4, 81.66), (-42.2, 81.66), (-42.2, 82.72), (-43.4, 82.72)]; q = b.walls(R, z1=24.80, z0=8.6, mat=LG, tint=LT_, name="corner pier"); b.poly([(*v, 24.80) for v in R], LG, tint=LT_); [seams(g, zs=SEAM) for g in (q[0], q[2], q[3])]
     t = b.walls([(-35.4, 83.74), (-42.5, 83.74), (-42.5, 82.6)], z1=LT, z0=8.6, mat=PW, closed=False, name="library tip north")
     for (z0, z1, vs), us in zip(ROWS, ("hall", "library", "hall", "office")):
-        t[1].put(Front(.34, z1 - z0, (), [vs[0] - z0], **{**WF, "m": .07}, use=us), .52, z0); t[0].put(Front(3.6, 1.0, [.9, 1.8, 2.7], **WF, use=us), 3.6, z1 - 1.0)
-    seams(t[1], [.12, .90], (), (9.95, 25.0)); seams(t[0], [1.2, 6.0], (13.9, 17.4, 20.8), (9.95, 25.0)); [b.sweep([(-35.4, 83.74), (-42.5, 83.74), (-42.5, 82.72)], B3, LB, z=z, lod=MID, bevel=0, tint=TL) for z in BANDS]
+        t[1].put(Front(.34, z1 - z0, (), [vs[0] - z0], **{**WF, "m": .07}, use=us), .52, z0); t[0].put(Front(6.3, z1 - z0, [1.26, 2.52, 3.78, 5.04], [q - z0 for q in vs], **WF, solid={0: GD}, use=us), 3.40, z0)
+    seams(t[1], [.12, .90], (), (9.95, 25.0)); [b.sweep([(-35.4, 83.74), (-42.5, 83.74), (-42.5, 82.72)], B3, LB, z=z, lod=MID, bevel=0, tint=TL) for z in BANDS]
     # main block: precast panels to the west and north, name of the library
     N = b.walls([(14.75, 87.5), (-30.6, 87.5), (-35.4, 87.5), (-35.4, 83.74)], z1=LT, z0=8.4, mat=LG, tint=LT_, closed=False, name="library north"); c, a, s = N; X = lambda x: 14.75 - x
     for g, us in ((a, (2.9,)), (s, (.2, 2.65))): seams(g, us, SEAM, (9.6, LT))
@@ -571,7 +589,7 @@ def library(b):
         x1 = -30.0 + per * i; g = Front(4.80, 1.0, [1.2, 3.6], **WF, use=("office", "library", "office", "hall")[i % 4]); c.put(g, X(x1 + 2.4), 22.30)
     b.sweep([(14.75, 87.5), (-30.6, 87.5)], B3, LB, z=23.30, lod=ALL, bevel=0, tint=TL)
     with b.at(-35.4, 87.18, 0, rot=-90) as p:
-        p.letters("Hugh F. MacMillan", .27, "aluminium", x=1.44, z=12.76, y=-.025, raised=.04, width=2.80); p.letters("Law Library", .27, "aluminium", x=.90, z=12.36, y=-.025, raised=.04, width=1.72)
+        p.letters("Hugh F. MacMillan", .27, "aluminium", x=1.44, z=12.76, y=-.02, width=2.80); p.letters("Law Library", .27, "aluminium", x=.90, z=12.36, y=-.02, width=1.72)
         p.box(2.42, 2.66, -.30, 0, 12.0, 12.24, BZ, skip="B", lod=FINE); p.mark("light", 2.54, -.2, 12.0, light="wall")
     # white bays of two storeys over a row of piers
     zb, zt = 12.45, 20.83; bay = [((-22.33, 88.8), (-30.6, 88.8), (-30.6, 87.5)), ((14.6, 90.1), (-22.33, 90.1), (-22.33, 88.8))]
@@ -581,39 +599,36 @@ def library(b):
             for i, (x, k) in enumerate(W): v[0].put(Front(k, h, [k / 2] if k > 2 else (), [h * .78], **{**WF, "m": .06}, use=("library", "office", "hall", "library", "classroom")[(i + r * 2) % 5]), x0 - x, z0)
             v[1].put(Front(.88 if side < .5 else .68, h, (), [h * .78], **{**WF, "m": .06}, use="library"), v[1].L - .5 if side < .5 else side, z0)
         cuts = [x0 - (W[i][0] + W[i + 1][0]) / 2 for i in range(len(W) - 1)]; seams(v[0], cuts, (13.27, 16.25, 16.98, 20.5), (zb, zt)); seams(v[1], zs=(13.27, 16.25, 16.98, 20.5))
-        q = [path[0], path[1], path[2], (path[0][0], path[2][1])]; flat(b, Polygon(q), 20.56, RM); flat(b, Polygon(q), zb, PW, up=False); i_ = [(path[0][0], path[0][1] - .25), (path[1][0] + .25, path[1][1] - .25), (path[2][0] + .25, path[2][1])]
-        for m in range(2): o_, r_ = path[m], path[m + 1]; b.poly([(*o_, zt), (*r_, zt), (*i_[m + 1], zt), (*i_[m], zt)], PW, lod=MID); b.quad((*i_[m + 1], 20.56), (*i_[m], 20.56), (*i_[m], zt), (*i_[m + 1], zt), PW, lod=MID)
+        q = [path[0], path[1], (path[1][0], 87.5), (path[0][0], 87.5)]; flat(b, Polygon(q), 20.56, RM); flat(b, Polygon(q), zb, PW, up=False); i_ = [(path[0][0], path[0][1] - .25), (path[1][0] + .25, path[1][1] - .25), (path[2][0] + .25, path[2][1])]
+        for m in range(2): o_, r_ = path[m], path[m + 1]; b.poly([(*o_, zt), (*r_, zt), (*i_[m + 1], zt), (*i_[m], zt)], PW); b.quad((*i_[m + 1], 20.56), (*i_[m], 20.56), (*i_[m], zt), (*i_[m + 1], zt), PW)
     PX = [-22.08 + (14.35 + 22.08) / 6 * i for i in range(7)]
     for x, y, z in ((-29.85, 90.45, 12.75), *((x, 90.09, zb + .01) for x in PX)): b.box(x - .25, x + .25, 87.45, y, 8.3, z, LG, tint=LT_, skip="FD" if z > 12.6 else "FTD", lod=ALL, collide=True, bevel=0)
     for i, x in enumerate([-26.0, *[(p + q) / 2 for p, q in zip(PX, PX[1:])]]):                      # wall behind the piers
         c.put(Front(3.9, 1.5, [1.0, 1.95, 2.9], **WF, use=("office", "library", "hall")[i % 3]), X(x), 10.75)
     # east part with the stair tower
     E = b.walls([(22.0, 75.9), (33.7, 75.9), (33.7, 88.3), (28.95, 88.3), (28.95, 89.7), (20.07, 89.7)], z1=LT, z0=8.6, mat=LG, tint=LT_, closed=False, name="library east")
-    for g, us in ((E[0], (5.0, 8.6)), (E[1], (2.4, 6.2, 10.0)), (E[2], (2.4,)), (E[4], (2.2, 6.6))):
-        for u in us: [g.put(Front(2.3, z1 - z0, [1.15], **WF, use=s_), u, z0) for z0, z1, s_ in ((14.6, 15.90, "office"), (17.9, 19.24, "library"), (21.93, 23.30, "office"))]
-        seams(g, [(p + q) / 2 for p, q in zip(us, us[1:])], SEAM, (9.6, LT))
-    E[0].put(Door(1.9, 2.4, leaves=2, leaf=Leaf("p", ()), mat="paint_grey", kind="service"), 8.6, 10.05); E[1].put(Front(3.4, 1.4, [1.13, 2.27], **WF, use="office"), 4.0, 11.0); [b.sweep([(24.3, 75.9), (33.7, 75.9), (33.7, 88.3), (28.95, 88.3), (28.95, 89.7), (20.07, 89.7)], B3, LB, z=z, lod=MID, bevel=0, tint=TL) for z in BANDS[1:]]
+    for u in (5.0, 8.6): [E[0].put(Front(2.3, z1 - z0, [1.15], **WF, use=s_), u, z0) for z0, z1, s_ in ((14.6, 15.90, "office"), (17.9, 19.24, "library"), (21.93, 23.30, "office"))]
+    for (z0, z1, vs), s_ in zip(ROWS, ("hall", "office", "library", "office")): E[2].put(Front(2.4, z1 - z0, [1.2], [(z1 - z0) * .5], **WF, use=s_), 2.7, z0)                  # the only glass of the east and north side in the photographs of 2024: a strip near the corner
+    for g, us in ((E[0], (3.3, 6.8)), (E[1], np.arange(1, 6) * E[1].L / 6), (E[2], (1.35, 4.05)), (E[3], ()), (E[4], np.arange(1, 6) * E[4].L / 6)): seams(g, us, SEAM, (9.6, LT))
+    E[0].put(Door(1.9, 2.4, leaves=2, leaf=Leaf("p", ()), mat="paint_grey", kind="service"), 8.6, 10.05); E[1].put(Front(3.4, 1.4, [1.13, 2.27], **WF, use="office"), 4.0, 11.0)
     S = [(20.07, 89.7), (20.07, 95.0), (14.75, 95.0), (14.75, 87.5)]; v = b.walls(S, z1=28.0, z0=8.6, mat=PW, closed=False, name="stair tower")
     for i, (z0, z1, vs) in enumerate(((9.99, 12.54, (10.80, 11.85)), *ROWS[1:], (23.57, 27.30, (24.70, 25.95)))):      # white frames round the stair, five and four lights wide
+        v[0].put(Front(1.6, z1 - z0, [.8], [q - z0 for q in vs[-1:]], **WF, use="stair"), 4.4, z0)
         v[2].put(Front(4.72, z1 - z0, [.86, 2.0, 3.14, 4.28], [q - z0 for q in vs], **WF, use="stair"), 2.54, z0); v[1].put(Front(4.88, z1 - z0, [1.30, 2.44, 3.58], [q - z0 for q in vs], **WF, use="stair", doors={1: Leaf("g", (), handle="pull")} if i == 0 else None), 2.66, z0)
-    z = 9.985; q = [(16.3, 95.0, z), (18.9, 95.0, z), (18.9, 97.0, z), (16.3, 97.0, z)]; b.quad(*q, "walk_concrete"); b.collide_quad(*q); skirt(b, [(16.3, 95.0), (18.9, 95.0), (18.9, 97.0), (16.3, 97.0), (16.3, 95.0)][1:], z, .4)
+    z = 9.985; q = [(16.3, 95.0, z), (18.9, 95.0, z), (18.9, 97.0, z), (16.3, 97.0, z)]; b.quad(*q, "walk_concrete", lod=MID); b.collide_quad(*q); skirt(b, [(16.3, 95.0), (18.9, 95.0), (18.9, 97.0), (16.3, 97.0), (16.3, 95.0)][1:], z, .4, lod=MID)
     [b.sweep([(20.07, 95.0), (14.75, 95.0), (14.75, 90.2)], B3, LB, z=z, lod=MID, bevel=0, tint=TL) for z in BANDS]; b.walls([(14.75, 87.5), (20.07, 87.5), (20.07, 89.7)], z1=28.0, z0=24.7, mat=PW, closed=False, name="stair tower south", collide=False); rim(b, [*S[:3], (14.75, 87.5), (20.07, 87.5)][1:], 27.7, 28.0, .25, PW, RM)
+    q = [LP(2.83, 2.9), LP(6.9, 6.5), (22.0, 75.9), (20.0, 75.9), ap(A[-1])]; b.poly([(*v, 24.845) for v in (q if Polygon(q).exterior.is_ccw else q[::-1])], RM)      # wedge of roof between the link and the curved front
+    for P, Q in ((q[4], q[3]), (q[3], q[2])): b.quad((*P, 24.84), (*Q, 24.84), (*Q, LT), (*P, LT), PW)      # above it the parapet of the library shows its outer face
     # roof, two penthouses, equipment
     rim(b, [*(ap(a) for a in A), (20.0, 75.9), (33.7, 75.9), (33.7, 88.3), (28.95, 88.3), (28.95, 89.7), (20.07, 89.7), (20.07, 87.5), (-35.4, 87.5), (-35.4, 83.74), (-42.5, 83.74), (-42.62, 82.0)], LR, LT, .30, PW, RM)
-    for x0, x1, y0, y1 in ((-35.38, -8.2, 78.6, 87.25), (13.4, 34.0 - .35, 78.9, 87.25)):
+    for x0, x1, y0, y1 in ((-35.38, -7.7, 78.6, 87.25), (13.4, 34.0 - .35, 78.9, 87.25)):
         R = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]; q = b.walls(R, z1=30.24, z0=24.7, mat=LG, tint=LT_, name="library penthouse", collide=False); [seams(g, np.arange(2.45, g.L - .5, 2.45), (26.6, 28.4), (24.9, 30.1)) for g in q]
-        if x0 < 0: rim(b, R, 29.97, 30.24, .25, LG, RM, tint=LT_); q.right.put(Window(3.2, 2.4, Louver()), 4.3, 26.6); q.front.put(Door(1.0, 2.1, leaves=1, leaf=Leaf("p", ()), mat="paint_grey", mark=False, reader=False), 24.0, 24.9)
-        else:
-            H = [(21.5, 80.3), (33.0, 80.3), (33.0, 86.6), (21.5, 86.6)]; flat(b, Polygon(R).difference(Polygon(H)), 30.24, LG, tint=LT_); q.front.put(Window(3.2, 2.4, Louver()), 13.0, 26.6)
-            for k in range(4): p, r = H[k], H[(k + 1) % 4]; b.quad((*r, 24.9), (*p, 24.9), (*p, 30.24), (*r, 30.24), LG, tint=LT_, lod=MID)
-            b.quad(*[(*v, 24.9) for v in H], RM, lod=MID)
-            with b.at(24.6, 83.2, 24.9, lod=MID) as p: p.cooling_tower(3.4, 4.0, 4.3)
-            with b.at(30.9, 83.4, 24.9, lod=MID) as p: p.equipment(2.6, 3.6, 1.6)
-    for x, y, w_, d_, h_ in ((-3.0, 80.5, 3.4, 2.0, 1.6), (4.5, 82.5, 2.2, 1.6, 1.3)):
-        with b.at(x, y, LR, lod=MID) as p: p.equipment(w_, d_, h_)
-    for x, y in ((-20, 76.6), (2, 77.5), (9.5, 84.5)):
-        with b.at(x, y, LR, lod=FINE) as p: p.exhaust_fan(.3, .6)
-    b.note("Library: curved front measured in a solved photograph (5 to 10 cm); north side from one photograph and the lidar (0.3 m), size of its windows 0.1 m"); b.note("Library: windows of the north side of its western tip, of the part east of the link, of the stair tower's back, and the wall behind the piers are guesses in the style of the rest")
+        if x0 < 0: rim(b, R, 29.95, 30.24, .35, PW, RM); q.front.put(Door(1.0, 2.1, leaves=1, leaf=Leaf("p", ()), mat="paint_grey", mark=False, reader=False), 24.0, 24.9)
+        else:                                                                                      # west half roofed, east half an open pit for the cooling tower (lidar, 2025 photograph)
+            H, D = [(22.3, 80.3), (33.0, 80.3), (33.0, 85.6), (22.3, 85.6)], [(x0 + .35, y0 + .35), (21.95, y0 + .35), (21.95, y1 - .35), (x0 + .35, y1 - .35)]; q.front.put(Window(3.2, 2.4, Louver()), 13.0, 26.6)
+            flat(b, Polygon(R).difference(Polygon(H)).difference(Polygon(D)), 30.24, PW, lod=MID); flat(b, Polygon(D), 29.95, RM, lod=MID); drop(b, D, 29.95, 30.24, PW, lod=MID); drop(b, H, 24.9, 30.24, LG, tint=LT_, lod=MID); flat(b, Polygon(H), 24.9, RM, lod=MID)
+            flat(b, Polygon(R).difference(Polygon(H)), 30.24, RM, lod=FAR); flat(b, Polygon(H), 30.2, "roof_metal_dark", lod=FAR)
+    b.note("Library: curved front measured in a solved photograph (5 to 10 cm); north side from one photograph and the lidar (0.3 m), size of its windows 0.1 m"); b.note("Library: windows of the south side of the part east of the link, and the wall behind the piers are guesses in the style of the rest")
 
 
 def ground_floor(b):
@@ -625,7 +640,7 @@ def ground_floor(b):
     b.foot_ok(8, "the wall beside the ramp follows its slope (001.jpg, w_framed.jpg)", x=-43, y=42, r=22)
     for k in (11, 12): b.foot_ok(k, "entrance at the end of the raised walk along the library, which begins at the big stair of the plaza (w_plaza.jpg, w_hero.jpg)", x=8.9, y=69.5, r=2)
     b.foot_ok(4, "lower storey of the library under the walk: glass down to a low kerb behind the planting (w_plaza.jpg)", x=-12.9, y=73, r=12); b.foot_ok(11, "door of the glazed lobby, known from the lidar only: the path rises 5 cm along it", x=25.7, y=73.4, r=1.5)
-    b.foot_ok(7, "foot of a round column on the bricks of the court, which lie 10 cm above the drawn ground", x=7.55, y=8.55, r=1)
+    b.foot_ok(7, "foot of a round column on the bricks of the court, which lie 10 cm above the drawn ground", x=7.55, y=8.55, r=1); b.foot_ok(4, "strip of windows at the corner of the library's east part: its lowest pane begins at the floor like that of the stair tower beside it (aerial of 2024)", x=31, y=88.3, r=3)
     b.foot_ok(12, "way out of the stair onto a slab in the lawn: neither the photograph w_north.jpg nor the lidar shows a path", x=18, y=95, r=2.5)
     b.foot_ok(11, "terrace: its stairs are on the south side, 60 m round the hall", x=24.9, y=57, r=2); b.foot_ok(12, "terrace: its stairs are on the south side, 60 m round the hall", x=24.9, y=57, r=2)
 
@@ -636,4 +651,4 @@ def build():
     return b
 
 
-if __name__ == "__main__": build().save(check="--check" in sys.argv)
+if __name__ == "__main__": build().save(budget=(60000, 9000, 1800), check="--check" in sys.argv)

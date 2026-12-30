@@ -23,7 +23,7 @@ Corners in campus metres. Glasshouse: south-west (-319.5, 610.2), south-east (-3
 | Sill | glass begins at -6.06; aluminium strip, beige band, thin line down to -6.19 | [M] |
 | Base wall | smooth painted concrete, foot -7.12 at the west corner, -7.55 at the east corner of the gable | [M] |
 | Floor | -6.87, level with the asphalt before the east door | [M] |
-| Tank deck | -4.22, walls round it to -3.17 | [M] lidar |
+| Tank deck | -4.22, white coating, walls round it to -3.17 | [M] lidar, colour from the aerial of 2025 |
 
 Cameras: `waterhub-front-4` of the Office of Sustainability (4014 px wide, rms 3.8 px), Emory Magazine 2020 from the south-east (1.1 px), floor picture of 2023 (2.4 px), inside from the north-west 2016 (4.4 px). Outer edges fit within 1 to 5 cm, the inside within about 10 cm.
 
@@ -43,15 +43,16 @@ Cameras: `waterhub-front-4` of the Office of Sustainability (4014 px wide, rms 3
 No photograph from outside. From inside (2023) one sees the same bars without the frosted row and the same shop front opposite the eastern one; the plan shows both doors and the gate of the yard, y 16.4 to 19.3. That there is no canopy and that the wall beside the gate is plain is a guess.
 
 ### North end, yard and tanks [M lidar, P]
-- Sunk yard y 16.2 to 19.5 at floor level, open to the sky: a big box x -1.5 to 2.2 with a stack (after the plan the disc filter), two machines on the east side (what they are is not known), a shelf on the west side. The plan draws the blowers indoors, in the north-east corner behind the flush double door and its louvre.
-- Tank deck y 19.5 to 24.2, 12 m wide, divided into three tanks after the plan (first one without oxygen in the west, then two aerated ones). On it two round light tanks 1.7 and 1.3 m across: the larger one carries the words "Control Tank" in the only photograph taken up there (Emory Magazine 2020) [S], the second is taken for the carbon filter [I]. Boxes along the south edge have the places and heights of the lidar; that the high and the low one in the west are the rotary screen follows from the plan, which leads the raw water there [I]. One steel hatch over every tank [S one, I the others], green pipe rails [S].
+- Sunk yard y 16.2 to 19.5 at floor level, open to the sky. In the middle a pale casing x 0 to 2.2, y 16.4 to 18.95, top -3.84, with a grey hatch and a stack to -2.12 (after the plan the disc filter), west of it an open channel x -1.5 to 0, dark in the aerial; on the east side an open casing x 3.58 to 5.52, y 16.38 to 18.36, top -3.33, with a pale rim round a dark bed (what it is is not known); on the west side a shelf with a blue-green unit. The plan draws the blowers indoors, in the north-east corner behind the flush double door and its louvre.
+- Tank deck y 19.5 to 24.2, 12 m wide, divided into three tanks after the plan (first one without oxygen in the west, then two aerated ones). On it two round white tanks with flat bolted lids: (-0.45, 22.85), 2.0 m across, top -2.42, and (3.30, 22.95), 1.58 m across, top -2.65 [M]. The larger one carries the words "Control Tank" in the only photograph taken up there (Emory Magazine 2020) [S], the second is taken for the carbon filter [I]. White housings on steel racks stand along the south edge, half over the yard, tops about -2.4 [S two of them, M]; the high box and the lower one in the west are taken for the rotary screen, because the plan leads the raw water there [I]. A steel hatch over the first tank [S], flat covers over the others [grey patches in the aerial], green pipe rails [S].
+- **Outside**, before the tan sliding leaves: two casings, x 6.95 to 9.40, y 15.60 to 18.50, top -3.36, open above with a pale rim and a dark bed, and against it a lower closed one x 7.92 to 10.32, y 14.85 to 17.70, top -4.28. In the lidar of 2018 and in the aerial of 2025, not yet in the photograph of the front of about 2016. What they are is not known.
 
 ### Inside [S 2016, 2020, 2023; M]
-- Two L-shaped planters of painted concrete, 0.71 m high, wall 0.3 m thick: along the long sides to y 7.90 and towards the middle to y 3.69; a pond x +-0.9 between them at the gable with a little waterfall of field stones.
+- Two L-shaped planters of painted concrete, 0.71 m high, wall 0.3 m thick: along the long sides to y 7.90 and towards the middle to y 3.69; a pond x +-0.9 between them at the gable with a little waterfall of field stones that rest on one another.
 - Floor: a blue map of the campus, 1 : 133, houses pale, the pipes of the reclaimed water pink, with names of the plants it reaches. The outlines are those of the real houses from `data/geo/buildings.json`; two shields on it are left out.
-- White shade cloth in pleats, level in the middle at -1.53, falling towards the eaves; galvanised trusses at y 3.66 and 7.32, lower chord -2.93; long rails and pipes on them, three with lamps; three banners (left without their marks); two drum fans before the control room, a small orange one on the east bed.
+- White shade cloth in pleats, level in the middle at -1.53, falling towards the eaves, as far as the north gable (lidar over the control room); galvanised trusses at y 3.66 and 7.32, lower chord -2.93; long rails and pipes on them, three with lamps; three banners (left without their marks); two drum fans before the control room, a small orange one on the east bed.
 - Control wall at y 12.0, cream, ceiling -3.15: two doors, two screens, steel cabinet, table with a blue cloth.
-- **Plants** [S for kinds, height and zone; I for single plants]: bananas up to the cloth in the two corners at the gable, elephant ears and taro round the pond, canna and ginger-like stands between, umbrella papyrus along the long sides, split-leaf philodendron and pale-edged shrubs on the ends, floating leaves on the pond. In the front half of the beds they stand 1.5 to 2.3 m high over the soil, as in the photograph of the front. 29,814 triangles near, 4,638 in the second stage.
+- **Plants** [S for kinds, height and zone; I for single plants]: bananas up to the cloth in the two corners at the gable, elephant ears and taro round the pond, canna and ginger-like stands between, umbrella papyrus along the long sides, split-leaf philodendron and pale-edged shrubs on the ends, floating leaves on the pond. In the front half of the beds they stand 1.5 to 2.3 m high over the soil, as in the photograph of the front. 29,678 triangles near, 4,638 in the second stage.
 
 ### Round it [S, M]
 - Two **solar arrays** of twelve panels on one mast each: east of the south-east corner, centre (-301.0, 607.6), and west of the house, centre (-320.7, 623.4). Edges after the lidar.
@@ -77,7 +78,7 @@ The plan (sheet 9) laid over the raised beds in the lidar: turned by -5.9 degree
 - Pipes of the wetland cells: round pale blue-green lids, 0.47 m across, four; the one at (-352.6, 538.1) and a small white cap beside it are seen, the others follow the plan.
 - **Dark blue cabinet**, 5.13 x 1.10 m, top -8.67, nine sections with vents, pale cap, middle (-356.0, 541.1) [S, M: 5.2 m in the lidar]. The sports letters on it are left out. What it switches is not known.
 - **Lower cabinet** beside it, 1.15 x 1.10 m, top -9.18, wrapped in a picture of plants [S]; the picture is redrawn with other leaves.
-- **Plants** [S April 2020]: horsetail 0.9 to 1.2 m high, thick right up to both sides of the walls in r3 and w1, thin in w2; half dry grass in clumps at the west end of w2; stiff fan palms (needle palm or dwarf palmetto) over the partition of w2 near (-351.5, 536.9); dry stalks on dark gravel. r1 and r2 are on no photograph: horsetail as in the others with arrow arum and iris of the published list [I]. 40,734 triangles near, 4,670 in the second stage: more than the 30,000 and 4,000 that were asked for; fewer stems let the gravel shine through.
+- **Plants** [S April 2020]: horsetail 0.9 to 1.2 m high, thick right up to both sides of the walls in r3 and w1, thin in w2; half dry grass in clumps at the west end of w2; stiff fan palms (needle palm or dwarf palmetto) over the partition of w2 near (-351.5, 536.9); dry stalks on dark gravel. r1 and r2 are on no photograph: horsetail as in the others with arrow arum and iris of the published list [I]. The aerial of October 2025 shows r1, r2, r3 and w1 closed over with bright green that hangs across the walls, w2 thinner [M]: clumps of broad arching leaves, a low carpet of leaves and patches of green on the gravel stand for it, from farther away a rough dark green surface with the clumps in it; which plants they are cannot be seen [I]. All three stages have the same mean colour from above. 45,610 triangles near, 6,352 in the second stage.
 - Seen but not built: brown mulch west of the lid; an oval pale lid near (-358.1, 534.6); a low block near (-358.7, 536.3); the fence of the ball field behind the cabinets, pale grey-green cloth with an orange-yellow cap; a row of tall evergreen trees behind them and a lighter tree to the right.
 
 ## Ground and doors
@@ -92,9 +93,19 @@ The plan (sheet 9) laid over the raised beds in the lidar: turned by -5.9 degree
 - No footpath leads to the lower site; the kerb of Peavine Creek Drive is 10 to 12 m to the east.
 - The point of the map (-309, 616) lies inside the glasshouse. A good place to stand is (-306.8, 600.3), looking north-west at the gable and the open east side.
 
+## Roof and rear sides
+
+Work of December 2026. The oblique aerials of 2024 do not reach this place. Evidence: lidar of 2018, vertical aerial of October 2025, the photograph of 2020 taken up on the tanks (`sh_moe_in.jpg`), a small drone photograph of autumn 2014 in the project overview (`pdf/ov_p6_15.png`: the pale deck and both round tanks are there, the two casings before the sliding leaves are not).
+
+- **Glass roof** [M]: both slopes as in the table above. What one sees from the air is the shade cloth below the panes: an even pale sheet over the whole length, so it runs on over the control room (lidar points at the height of the cloth there). The sashes of the ridge vent end 0.63 m from the middle. The stripes along the ridge in the aerial of 2025, 1.2 to 1.4 m apart, are the purlins (every 1.22 m) and their shadows; the pleats of the cloth run across the house, as the photographs of the inside show.
+- **Yard and tanks** [M, +-0.15 m for places, +-0.1 m for heights]: every casing, both round tanks, stack, covers and the walls round the deck, see "North end, yard and tanks". Boxes of the first model that neither the lidar nor the aerial knows are gone; the deck is white, not grey.
+- **Two casings before the sliding leaves** [M]: new, as high as the wall behind them; they hide the lower half of the northern leaf from the car park.
+- **Lower site** [M]: green growth of 2025 over the reactors, see "Plants". Seen in the aerial but not built, too small to name: two white squares of about 1.1 m on the clarifier's lid at local (0.6, -4.9) and (0.7, -6.5), white dots at (2.7, -8), (6, -8), (10.3, -10.4), a dark strip at (7 to 9.5, -7.8).
+- **Guessed**: what stands in the white housings, what the two open casings are for, all pipes between the machines, joints in the rear wall (they continue the walls between the tanks), the whole west side of the glasshouse.
+
 ## What is guessed
 
-West and north side of the glasshouse; everything in the yard and on the tanks except their places and heights, the round tank and one hatch; that three rows of lamps burn after dark; every single plant; plants of r1 and r2; hatch in the lid of the clarifier; look of both pump stations; three of the four round lids. A block east of the yard (x 6.4 to 10.7, y 15 to 19.2) shows in the aerial photograph of 2025 but not in the lidar of 2018 and is not built. The white box at x -16.4 to -12.2, y 4.4 to 7.6 belongs to Peavine Facility.
+West and north side of the glasshouse; everything in the yard and on the tanks except their places, heights and shades, the round tank, the white housings and one hatch; the nature of the two casings before the sliding leaves; that three rows of lamps burn after dark; every single plant; plants of r1 and r2; hatch in the lid of the clarifier; look of both pump stations; three of the four round lids. The white box at x -16.4 to -12.2, y 4.4 to 7.6 belongs to Peavine Facility.
 
 ## Treatment process
 
@@ -216,12 +227,13 @@ Kit: `paint_cream` (walls), `cast_stone_tan` (sliding leaves; lighter: flush doo
 
 | | near | middle | far | plants | roof and outline |
 |---|---|---|---|---|---|
-| `waterhub` | 48,233 | 8,945 | 796 | 29,814 / 4,638 | `check.py`: roof median 0.47 m, outline median 0.26 m |
-| `waterhub-wetlands` | 46,074 | 6,135 | 557 | 40,734 / 4,670 | no roof |
+| `waterhub` | 49,952 | 8,993 | 900 | 29,678 / 4,638 | `check.py`: roof median 0.47 m, outline median 0.26 m |
+| `waterhub-wetlands` | 52,165 | 7,817 | 607 | 45,610 / 6,352 | no roof |
 
 - The laser goes through the panes, so `check.py` calls floor and plants a roof. Measured the other way, from every laser point to the nearest surface of the model: glasshouse median 0.09 m (75 percent below 0.18), yard and tanks 0.10 m (0.27), lower site 0.08 m (0.16). First returns near the plane of the panes lie 4 cm below it.
 - `holes.py` calls the double leaves and the mesh fence holes: false alarms, each has its back drawn as a face of its own.
-- In the preview (`photo.py`, `camera.py`) the ground of the lower site has cells of 1 m and covers part of the beds; built anew with the pits it lies below them.
+- In the preview (`photo.py`, `camera.py`, `roofview.py`) the panes throw shadows, so the shade cloth looks dark grey from above. In the game they do not: the cloth lies in the sun and the roof is nearly white, as in the aerial.
+- In the preview the ground of the lower site has cells of 1 m and covers part of the beds; built anew with the pits it lies below them.
 - **Snow**: the house is not in the map, so the weather takes its inside for open ground: snow whitens floor and plants, rain wets the floor (`open` in `src/world/buildings/simple.glsl.ts`). A dry box would cure it: centre campus (-310.75, 615.01), half sizes 6.05 x 7.9 m, turned by -23.5 degrees, from -7 up to 0.35 - 0.5 x distance from the middle line. A footprint in the map would darken the inside instead.
 - **Missing in the kit** for better plants: a second, lighter leaf (tried in the preview: like `leaf_green` with the colour .15 .29 .045; the script takes it as soon as it is there under the name `leaf_bright`), leaves that let the light through, variegated leaves; also a cloth that lets light through, plain yellow, orange, pink and violet paint, purple pipe. In the photographs the leaves glow against the light, in the model they darken.
 

@@ -300,7 +300,7 @@ def clasp(kind):
 def eaves(b, w, r):
     """Level soffit: terracotta plates and tan panels in dark metal frames; the running leaf frieze with its clasps and the cove under it. The lowest tiles stand 4 cm out over a dark board."""
     e, lip, rim, far = SOFFIT - RIM, -.024, r.rim(), dict(min_out=(0, 0, 0), tol=(0, .02, .1), closed=True); b.sweep(rim, Profile(-OUT - .01, e).to(-.043, e), PI, lod=MID, **far); b.sweep(rim, Profile(-OUT - .01, e).to(-.02, e), PA, lod=FAR, **far); b.sweep(rim, Profile(-.043, e).to(-.043, lip), BK, lod=MID, **far); b.sweep(rim, Profile(-.02, e).to(-.02, 0), BK, lod=FAR, **far)
-    b.sweep(rim, Profile(-.043, lip).to(0, lip).to(0, 0), "roof_tile_flat", tint=80, lod=MID, **far)                                                                                                       # butt ends of the lowest tiles
+    b.sweep(rim, Profile(-.043, lip).to(0, lip).to(0, 0), TILES, tint=150, lod=MID, **far)                                                                                                       # butt ends of the lowest tiles
     main = [f for f in w]; [w.band(10.77, q, m, sides=main, tint=t, tol=(0, .02, .1), min_out=(0, 0, .2), across=True, lod=l) for q, m, t, l in CORN]
     V = vine(), vine(1)
     runs = [((X0, Y0), 0, X1 - X0, -.043, .188, 27), ((X1, Y0), 90, Y1 - Y0, .162, .162, 10), ((X1, Y1), 180, X1 - WX1, .162, 1.45, 9), ((WX1, Y1), 90, WY - Y1, 1.45, .15, 13), ((WX1, WY), 180, WX1 - WX0, .15, .15, 7), ((WX0, WY), 270, WY - Y1, .15, 1.45, 13), ((WX0, Y1), 180, WX0 - X0, 1.45, .162, 9), ((X0, Y1), 270, Y1 - Y0, .162, .162, 10)]
@@ -509,7 +509,7 @@ def base(b):
     z0 = T(0, 0, .855)[2]                                                                                                            # the footing shows at the north corner, under a small drip edge of the plaster, which falls with the ground along the Quad front
     for f in hi.sides[1:3]: f.zone(-9, z0, PA, 60)
     hi.band(z0, Profile().by(.018).by(0, .02).back(), ST, sides=[hi.sides[2]], tint=150, lod=FINE)
-    xe, xa, y = X1 + o, X(9.95), Y0 - o; za = T(0, 0, 1.003)[2]; b.poly([(xa, y - .002, z0), (xe, y - .002, z0), (xa, y - .002, za)], PA, tint=60, lod=MID); G = lambda x, z, k, h: (x + (k if x == xe else 0), y - k, z + h)
+    xe, xa, y = X1 + o, X(9.95), Y0 - o; za = T(0, 0, 1.003)[2]; [b.poly([(xa, y - k, z0), (xe, y - k, z0), (xa, y - k, za)], PA, tint=60, lod=l) for k, l in ((.002, FINE), (.016, (1,)))]; G = lambda x, z, k, h: (x + (k if x == xe else 0), y - k, z + h)
     for (k0, h0), (k1, h1), t in (((0, 0), (.018, 0), 40), ((.018, 0), (.018, .02), 150), ((.018, .02), (0, .02), 200)): b.quad(G(xa, za, k0, h0), G(xe, z0, k0, h0), G(xe, z0, k1, h1), G(xa, za, k1, h1), ST, tint=t, lod=FINE)
     # ---- the torus with its groove
     arc = float(np.linalg.norm(np.diff(TORUS.ab[:-1], axis=0), axis=1).sum()); end = X(-6.08); xs = xl - end + NE - SW; line = drawn((.0768, .2890), (.0712, .2937))
@@ -824,6 +824,9 @@ JOINT = [(-1.12, .31), (-.42, .66), (-1.31, .02), (-1.18, .23, 1.20), (-1.62, -.
 TILE = 1.333, .5185                                               # tiles .21 m wide in rows of .27 m, drawn .28 x .14 in the pattern
 
 
+TILES = "roof_tile_flat_pale"                                                 # from above the roof is one even pale salmon, ridges and hips of the same clay (June 2024, October 2025)
+
+
 def tiles(b, r, flat):
     """Up close every row of tiles is a strip of its own, 24 mm higher at its lower edge than the row under it; the light on these edges draws the lines that are seen from the ground. From afar the slopes are flat."""
     keep = b._levels; b._levels = tuple(l for l in keep if l); flat(); b._levels = tuple(l for l in keep if not l); tone = np.random.default_rng(5); h, row = .024, .27
@@ -834,17 +837,17 @@ def tiles(b, r, flat):
                 a, c = w0 + j * dp, min(w0 + (j + 1) * dp, W1)
                 if s.geom_type != "Polygon" or s.area < 1e-4: continue
                 V = np.array(s.exterior.coords)[:-1]; V = V if s.exterior.is_ccw else V[::-1]; p = o + V[:, :1] * d + V[:, 1:] * n; z = r._z(k, e, p); up = 0 if k == 1 else h * (1 - (V[:, 1] - a) / dp); v = (j + (V[:, 1] - a) / dp) * row
-                t0, t1 = tone.normal(44, 20, 2) if k != 1 else (128, 128); L = max(np.ptp(V[:, 0]), 1e-6); t = np.clip(t0 + (t1 - t0) * (V[:, 0] - V[:, 0].min()) / L + 44 * (.5 - (V[:, 1] - a) / dp), 0, 230); nz = unit(np.r_[-n * (sl - (h / dp if k != 1 else 0)), 1.0]); mt = r.stages[k]["mat"] or r.mat
+                t0, t1 = tone.normal(205, 17, 2) if k != 1 else (128, 128); L = max(np.ptp(V[:, 0]), 1e-6); t = np.clip(t0 + (t1 - t0) * (V[:, 0] - V[:, 0].min()) / L + 44 * (.5 - (V[:, 1] - a) / dp), 0, 253); nz = unit(np.r_[-n * (sl - (h / dp if k != 1 else 0)), 1.0]); mt = r.stages[k]["mat"] or r.mat
                 b.emit(np.c_[p, z + up], earcut2([V]), np.broadcast_to(nz, (len(V), 3)), np.c_[V[:, 0], v] * TILE, mt, t, uv_done=True)
                 E = V[np.abs(V[:, 1] - a) < 1e-4]
                 if k == 1 or len(E) < 2 or (k == 2 and j == 0): continue
-                x0, x1 = E[:, 0].min(), E[:, 0].max(); A = np.array([o + d * x + n * a for x in (x0, x1)]); zz = r._z(k, e, A); b.emit([(*A[0], zz[0]), (*A[1], zz[1]), (*A[1], zz[1] + h), (*A[0], zz[0] + h)], [[0, 1, 2], [0, 2, 3]], np.broadcast_to(np.r_[-n, 0.0], (4, 3)), [(x0, 0), (x1, 0), (x1, h), (x0, h)], "roof_tile_flat", 150, uv_done=True)
+                x0, x1 = E[:, 0].min(), E[:, 0].max(); A = np.array([o + d * x + n * a for x in (x0, x1)]); zz = r._z(k, e, A); b.emit([(*A[0], zz[0]), (*A[1], zz[1]), (*A[1], zz[1] + h), (*A[0], zz[0] + h)], [[0, 1, 2], [0, 2, 3]], np.broadcast_to(np.r_[-n, 0.0], (4, 3)), [(x0, 0), (x1, 0), (x1, h), (x0, h)], TILES, 40, uv_done=True)
     finally: b._levels = keep
 
 
-def cage(p, a, c, foot, top, fine=False):
+def cage(p, a, c, foot, top, fine=False, lid="metal_taupe_light"):
     """Roof ventilator: a low sheet metal block, on it an open cage under a thin cap. a x c: the cage; foot: how far the block goes down."""
-    m = "copper_brown"; s, k = .36, .045; p.box(-a / 2 - .07, a / 2 + .07, -c / 2 - .03, c / 2 + .03, foot, top - s, m, skip="D", lod=MID); p.box(-a / 2 - .07, a / 2 + .07, -c / 2 - .03, c / 2 + .03, foot, top, m, skip="D", lod=FAR); p.box(-a / 2, a / 2, -c / 2, c / 2, top - .05, top, m, lod=MID)
+    m = "copper_brown"; s, k = .36, .045; p.box(-a / 2 - .07, a / 2 + .07, -c / 2 - .03, c / 2 + .03, foot, top - s, m, skip="D", lod=MID); p.box(-a / 2 - .07, a / 2 + .07, -c / 2 - .03, c / 2 + .03, foot, top, m, skip="DT", lod=FAR); p.box(-a / 2, a / 2, -c / 2, c / 2, top - .05, top, m, skip="T", lod=MID); p.quad((-a / 2, -c / 2, top), (a / 2, -c / 2, top), (a / 2, c / 2, top), (-a / 2, c / 2, top), lid, tint=235, lod=ALL)
     if not fine: p.box(-a / 2 + .03, a / 2 - .03, -c / 2 + .03, c / 2 - .03, top - s, top - .05, "shadow_void", skip="TD", lod=MID); return
     for x in (-a / 2, a / 2 - k):
         for y in (-c / 2, c / 2 - k): p.box(x, x + k, y, y + k, top - s, top - .05, m, skip="TD", bevel=0, lod=MID)
@@ -852,28 +855,28 @@ def cage(p, a, c, foot, top, fine=False):
 
 def roof(b, w):
     """Flat clay tiles behind a standing gutter: three rows of tiles form the edge, a dark metal board stands on them, the main slopes begin lower down behind it (photograph of 2017 in full size, lidar 2018)."""
-    r = b.roof(EAVE, z=RIM, stages=[stage(run=.59, rise=GUTTER - RIM), stage(run=.02, rise=FIELD - GUTTER, mat=DK), stage(pitch=18.17)], tint=60, pitches={1: 18.22, 2: 18.04, 3: 17.82, 4: 22.44, 5: 17.72, 6: 18.04, 7: 17.9}, mat="roof_tile_flat")
+    r = b.roof(EAVE, z=RIM, stages=[stage(run=.59, rise=GUTTER - RIM), stage(run=.02, rise=FIELD - GUTTER, mat=DK), stage(pitch=18.17)], tint=205, pitches={1: 18.22, 2: 18.04, 3: 17.82, 4: 22.44, 5: 17.72, 6: 18.04, 7: 17.9}, mat=TILES)
     def surface():
         put = b.emit; b.emit = lambda P, I, N, UV, *k, **q: put(P, I, N, np.asarray(UV) * TILE, *k, **q)
         try: Roof._surface(r)
         finally: del b.emit
-    r._surface = lambda: tiles(b, r, surface); eaves(b, w, r); ZP = "metal_pewter"
+    r._surface = lambda: tiles(b, r, surface); eaves(b, w, r); ZP = TILES
     # ---- the gutter: a board that runs round the whole roof, with a pale streak of solder and dirt at its foot
     g = (GUTTER - RIM) / .59; b.sweep(r.rim(), Profile(-.59, GUTTER - RIM).to(-.59, .325).to(-.61, .325).to(-.61, FIELD - RIM), BK, closed=True, tint=235, lod=MID, min_out=(0, 0, 0), tol=(0, .03, .1)); b.sweep(r.rim(), Profile(-.564, GUTTER - RIM - .026 * g + .008).to(-.588, GUTTER - RIM + .012), "paint_grey", closed=True, tint=0, lod=FINE)
-    # ---- pale metal along ridges and hips
+    # ---- ridge and hip tiles
     J = r.lines(); C = [(np.r_[r.ring[i], RIM], np.r_[q, GUTTER]) for i, q in corners(r)]
     for i, (a, c) in enumerate([s for s in J["ridge"] + J["hip"] if np.linalg.norm(s[1] - s[0]) > 1.5] + C):
         d = unit(c - a); s = unit(np.cross(d, [0, 0, 1.0])); up = np.cross(s, d)
         for l, X in ((0, [(.125, -.03), (.105, .045), (-.105, .045), (-.125, -.03)]), (1, [(.10, -.02), (0, .055), (-.10, -.02)])):
-            for (x0, z0), (x1, z1) in zip(X[:-1], X[1:]): b.quad(a + s * x0 + up * z0, c + s * x0 + up * z0, c + s * x1 + up * z1, a + s * x1 + up * z1, ZP, tint=20, lod=(l,))
+            for (x0, z0), (x1, z1) in zip(X[:-1], X[1:]): b.quad(a + s * x0 + up * z0, c + s * x0 + up * z0, c + s * x1 + up * z1, a + s * x1 + up * z1, ZP, tint=232, lod=(l,))
     for i, q in corners(r):                                                                                                        # the metal of the hips ends in a small block over each corner of the eaves
         o = r.ring[i]; d = unit(q - o)
-        with b.at(*o, RIM, rot=float(np.degrees(np.arctan2(d[1], d[0]))) - 90) as p: p.box(-.09, .09, .10, .22, -.03, .075, ZP, skip="BD", tint=60, bevel=0, lod=MID)
+        with b.at(*o, RIM, rot=float(np.degrees(np.arctan2(d[1], d[0]))) - 90) as p: p.box(-.09, .09, .10, .22, -.03, .075, ZP, skip="BD", tint=200, bevel=0, lod=MID)
     for x, y in ((-4.67, -11.40), (2.0, -11.50)):
         with b.at(x, y, r.height(x, y)) as p: p.pipe([(0, 0, .03), (0, 0, .33)], .06, "terracotta_red", n=(8, 0, 0)); p.pipe([(0, 0, -.05), (0, 0, .03), (0, 0, .055)], .085, "terracotta_red", n=(8, 0, 0), lod=FINE)
-    for x, y, a, c, top, fine in ((-5.65, -9.08, 1.06, 1.0, 14.97, True), (-12.27, -8.16, 1.30, 1.34, 14.36, False), (3.80, -6.41, 1.34, 1.60, 14.93, False), (11.56, -8.15, 1.34, 1.24, 14.42, False)):
+    for x, y, a, c, top, fine, lid in ((-5.65, -9.08, 1.06, 1.0, 14.97, True, "metal_panel_light"), (-12.27, -8.16, 1.30, 1.34, 14.36, False, "metal_taupe_light"), (3.80, -6.41, 1.34, 1.60, 14.93, False, "metal_panel_light"), (11.56, -8.15, 1.34, 1.24, 14.42, False, "metal_taupe_light")):    # their lids from above in 2025: two white, two of old copper gone pale
         x, y, top = T(x, y, top)
-        with b.at(x, y, 0) as p: cage(p, a, c, r.height(x, y) - .45, top, fine)
+        with b.at(x, y, 0) as p: cage(p, a, c, r.height(x, y) - .45, top, fine, lid)
     b.note("Convocation Hall: size, place and height of the four roof ventilators are from the lidar; the form of the one that is seen from the Quad (photograph 2017) is repeated for the other three.")
     return r
 

@@ -34,6 +34,13 @@ Inside from the top: lunette window z 286.4–288.25 in three lights with two wh
 ## Eaves and roof [S,M]
 Overhang 1.43 m. Dark brown-black soffit, no ornate brackets visible. Red clay barrel (S) tile, scalloped edge; **a verdigris copper gutter band about 0.25 m high is set in the roof about 0.6 m up from the edge**, one strip of tile hangs below it. No dormers, chimneys or skylights on the Quad slope.
 
+## Roof and rear sides
+Second look of December 2026, for visitors who fly (lidar 2018, oblique aerial photographs of June 2024, vertical one of October 2025). Places in the frame of the script: x along the Quad front toward the south-west, y into the house, z = lidar - 280.
+- **Tiles** [M, colour]: `roof_tile` with a tint of 205. The main roof is bare: knobs at the ends of the ridge, one vent pipe, the verdigris band of the gutter all round.
+- **Addition behind the house** [M]: flat white roof at z 10.32 inside a parapet of 11.5, whose broad white rim hangs 1.1 m over the walls; stair tower with a rim of 13.82 on three sides and none toward the ridge, its inner faces slanting to a floor at 13.42; a neck (roof 12.62, edges 0.25 higher) joins it to the ridge. Entrance storey: roof 1.50, parapet 1.92, curved white canopy. A square of new white sheet round the drain at x 13.1 is real; the second drain and two vent pipes are typical, not seen.
+- **Rear walls**: the two stair bays (door with a marble frame and cornice, small windows on the half landings, lantern, downpipe beside them) are as in a photograph of the 1970s, "History Building ramp" (Emory digital library 433dz08m8p). The ramp itself is gone: the lidar of 2018 shows smooth lawn.
+- Still [I]: windows, doors and stone of the addition; no photograph of its walls was found, neither in the news archive nor in the digital library.
+
 ## Materials, sRGB (sun, near neutral)
 Marble in small coursed ashlar, pieces 0.2–0.28 m high × 0.5–0.9 m long: about 55 % white 232,229,229, 25 % blue-grey 175,180,186, 20 % salmon pink 228,210,197 to 214,180,160. In shade 103,107,104. Arch marble plain white 240,240,240 in sun, 130,137,140 in shade. Door surround 133,112,96 (shade), 180,150,125 in sun. Stucco 228,219,208. Verdigris 150,185,178. Tile in sun 207,146,140 (highlights), 176,90,75 general. Step 164,139,126. Concrete walk 226,222,214 (bright photo).
 

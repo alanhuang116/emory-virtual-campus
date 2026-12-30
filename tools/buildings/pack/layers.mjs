@@ -1,22 +1,24 @@
 // Faces of different materials that lie in one plane (a landing on the brick base of a porch, a lit ceiling under a slab) flicker: the card draws now the one, now the other, in stripes that move as one walks.
 // Of each such pair the upper part steps forward by 4 to 6 mm; what it lies on then closes the gap below its border. Where that would open a gap, the covered part goes back instead; where both would, everything stays as it is.
 // Whatever of the same material hangs on a part goes with it. A step never lands on a third face and never passes one, and rays past every border make sure that one does not look into the hollow house.
+// From afar the card tells depths apart less well (24 bits: half a centimetre at 100 m, two at 200 m): the steps of the middle level are four times as wide, those of the far one eight times, and there a slit at a border is thinner than a pixel.
 // No triangle is added or left out: lists of triangles (backs.mjs) stay valid. Collision and shadows have arrays of their own and do not change.
 import { readFileSync } from 'node:fs';
 
 const M = JSON.parse(readFileSync(new URL('../materials.json', import.meta.url), 'utf8')), named = (r) => new Set(M.filter((m) => r.test(m.name)).map((m) => m.id));
 const FLOOR = named(/^(step_|paver|walk_|flag|slate_paving|wood_deck)/), WALL = named(/^(brick|stucco|siding|paint|precast|metal_|marble_|limestone_|granite_ashlar|concrete_|cast_stone|wood_)/), LIT = named(/_lit$/);
-const CELL = 1.5, FLAT = 0.0022, UNIT = 1 / 512, NEAR = 0.02, FREE = 0.0018, SAME = 24, LEAST = 5e-4, BACK = [3, 2, 4, 5], AHEAD = [3, 2]; // metres; SAME: difference of tint or shade that nobody sees; BACK, AHEAD: steps to try, in units
+const CELL = 1.5, FLAT = 0.0022, STEP = 1 / 512, SAME = 24, LEAST = 5e-4, BACK = [3, 2, 4, 5], AHEAD = [3, 2]; // metres; SAME: difference of tint or shade that nobody sees; BACK, AHEAD: steps to try, in units
 
-/** @param r arrays of one level ({ pos, em, all }), changed in place; skip = materials that are drawn elsewhere (see-through glass, water). look_only = count, change nothing.
+/** @param r arrays of one level ({ pos, em, all }), changed in place; skip = materials that are drawn elsewhere (see-through glass, water). look_only = count, change nothing. wide = 1 for the near level, 4 and 8 for the others.
  *  @returns { pairs, area (m2 in one plane before), faces (that stepped), left (parts that stayed), slit (metres of border that came open) } */
-export function apart(r, skip, look_only) {
+export function apart(r, skip, look_only, wide = 1) {
+  const UNIT = STEP * wide, NEAR = 0.02 * wide, FREE = 0.0018 * wide;
   const { pos, em, all } = r, n = all.length / 3, N = new Float64Array(n * 3), D = new Float64Array(n), A = new Float64Array(n), P = (t, k, c) => pos[all[t * 3 + k] * 3 + c], cells = new Map(), look = new Uint32Array(n);
   for (let t = 0; t < n; t++) {
     const v = all[t * 3] * 4; look[t] = em[v] << 16 | em[v + 1] << 8 | em[v + 2]; if (skip.has(em[v])) continue;
     const e = [0, 1, 2].map((c) => P(t, 1, c) - P(t, 0, c)), f = [0, 1, 2].map((c) => P(t, 2, c) - P(t, 0, c)), x = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...x); if (l < 1e-6) continue; A[t] = l / 2; for (let c = 0; c < 3; c++) N[t * 3 + c] = x[c] / l; D[t] = N[t * 3] * P(t, 0, 0) + N[t * 3 + 1] * P(t, 0, 1) + N[t * 3 + 2] * P(t, 0, 2);
-    if (A[t] < LEAST) continue; const lo = [0, 1, 2].map((c) => Math.floor((Math.min(P(t, 0, c), P(t, 1, c), P(t, 2, c)) - NEAR) / CELL)), hi = [0, 1, 2].map((c) => Math.floor((Math.max(P(t, 0, c), P(t, 1, c), P(t, 2, c)) + NEAR) / CELL)), wide = CELL * 0.5 * (Math.abs(N[t * 3]) + Math.abs(N[t * 3 + 1]) + Math.abs(N[t * 3 + 2])) + NEAR;
-    for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) { if (Math.abs((i + 0.5) * CELL * N[t * 3] + (j + 0.5) * CELL * N[t * 3 + 1] + (k + 0.5) * CELL * N[t * 3 + 2] - D[t]) > wide) continue; const key = ((i + 8192) * 16384 + k + 8192) * 2048 + j + 1024, c = cells.get(key); c ? c.push(t) : cells.set(key, [t]); }
+    if (A[t] < LEAST) continue; const lo = [0, 1, 2].map((c) => Math.floor((Math.min(P(t, 0, c), P(t, 1, c), P(t, 2, c)) - NEAR) / CELL)), hi = [0, 1, 2].map((c) => Math.floor((Math.max(P(t, 0, c), P(t, 1, c), P(t, 2, c)) + NEAR) / CELL)), reach = CELL * 0.5 * (Math.abs(N[t * 3]) + Math.abs(N[t * 3 + 1]) + Math.abs(N[t * 3 + 2])) + NEAR;
+    for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) { if (Math.abs((i + 0.5) * CELL * N[t * 3] + (j + 0.5) * CELL * N[t * 3 + 1] + (k + 0.5) * CELL * N[t * 3 + 2] - D[t]) > reach) continue; const key = ((i + 8192) * 16384 + k + 8192) * 2048 + j + 1024, c = cells.get(key); c ? c.push(t) : cells.set(key, [t]); }
   }
   const differ = (a, b) => { const p = look[a], q = look[b]; return p >> 16 !== q >> 16 || Math.abs((p >> 8 & 255) - (q >> 8 & 255)) >= SAME || Math.abs((p & 255) - (q & 255)) >= SAME; }, along = (a, b) => N[a * 3] * N[b * 3] + N[a * 3 + 1] * N[b * 3 + 1] + N[a * 3 + 2] * N[b * 3 + 2];
   const behind = (a, b, k) => D[a] - (P(b, k, 0) * N[a * 3] + P(b, k, 1) * N[a * 3 + 1] + P(b, k, 2) * N[a * 3 + 2]), level = (a, b) => Math.abs(behind(a, b, 0)) <= FLAT && Math.abs(behind(a, b, 1)) <= FLAT && Math.abs(behind(a, b, 2)) <= FLAT;
@@ -52,6 +54,7 @@ export function apart(r, skip, look_only) {
     } return best;
   };
   const gap = (p, d, most) => {   // metres of border that come open when p steps by d units; stops counting beyond most
+    if (wide > 1) return 0;
     const { E, g } = ends(p), side = d > 0 ? 1 : -1, tests = []; for (const [t, k] of E) { const a = all[t * 3 + k] * 3, b = all[t * 3 + ((k + 1) % 3)] * 3, u = [0, 1, 2].map((c) => pos[b + c] - pos[a + c]), l = Math.hypot(...u); if (l < 0.03) continue; const T = [u[1] * g[2] - u[2] * g[1], u[2] * g[0] - u[0] * g[2], u[0] * g[1] - u[1] * g[0]].map((x) => x / l), m = Math.max(1, Math.min(40, Math.round(l / 0.25))); for (let i = 0; i < m; i++) { const w = (i + 0.5) / m, q = [0, 1, 2].map((c) => pos[a + c] + u[c] * w); for (const th of [0.5, 0.87]) { const r = [0, 1, 2].map((c) => -g[c] * Math.sqrt(1 - th * th) + T[c] * th * side), o = q.map((x, c) => x - (g[c] * d * UNIT) / 2 - r[c] * 0.5), h = cast(o, r, 0.7); if (h > 0.45 && h < 0.56) tests.push([o, r, h, l / m, q]); } } }
     go(p, d); let open = 0, last = null; for (const [o, r, h, l, q] of tests) { if (q === last) continue; if (cast(o, r, 0.7) - h < 0.05) continue; if (d > 0 && cast(q.map((x, c) => x + g[c] * 0.01 - r[c] * 0.5), r, 0.7) > 0.6) continue; last = q; if ((open += l) > most) break; } go(p, -d); return open;
   };

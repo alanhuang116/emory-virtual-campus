@@ -1222,5 +1222,161 @@
   "name": "mulch_bark",
   "kind": "ground",
   "note": "shredded hardwood bark, dark brown, as the ground of the game has it in its bark beds (court of the Health Sciences Research Buildings)"
+ },
+ {
+  "id": 204,
+  "name": "fan",
+  "kind": "trim",
+  "note": "mouth of a fan seen from above, two triangles look like the whole machine: u and v run from -1 to 1 with the hub at 0, not in metres. Outside the circle the sheet steel of the housing, 0.92 to 1 the rim, inside five blades, hub and wire guard over a dark shaft. The blades turn slowly; the seed of each piece sets phase and speed, tint = colour of the housing"
+ },
+ {
+  "id": 205,
+  "name": "roof_capsheet",
+  "kind": "roof",
+  "note": "modified bitumen cap sheet with grey mineral granules: rolls 1 m wide across u, 10 m long along v, staggered ends, dark bleed of bitumen along the laps"
+ },
+ {
+  "id": 206,
+  "name": "roof_epdm",
+  "kind": "roof",
+  "note": "black rubber membrane gone grey with age: sheets 3.05 m wide across u, taped seams, chalky where water stood"
+ },
+ {
+  "id": 207,
+  "name": "roof_tpo",
+  "kind": "roof",
+  "note": "new bright white welded membrane: rolls 3.05 m wide across u, thin seams, hardly any dirt (roof_membrane is the older, greyer one)"
+ },
+ {
+  "id": 208,
+  "name": "coil",
+  "kind": "trim",
+  "note": "finned coil of a condenser or chiller, dark grey: fine upright fins (along v), faint rows of tubes, dust; metres"
+ },
+ {
+  "id": 209,
+  "name": "insulation_white",
+  "kind": "trim",
+  "note": "white jacket of insulated pipes and ducts: bands across u every 0.91 m (u runs along the pipe, as Part.pipe() and Part.sweep() lay it), lap seam, grime underneath"
+ },
+ {
+  "id": 210,
+  "name": "paint_safety_yellow",
+  "kind": "paint",
+  "note": "weathered safety yellow: guard rails, gas pipes, bollards"
+ },
+ {
+  "id": 211,
+  "name": "galvanized",
+  "kind": "metal",
+  "note": "hot-dip galvanised steel, mottled light grey with spangle: dunnage, pipe supports, cable trays, ladders, ducts"
+ },
+ {
+  "id": 212,
+  "name": "hvac_tan",
+  "kind": "roof",
+  "note": "rooftop units with beige factory paint; hvac is the grey kind"
+ },
+ {
+  "id": 213,
+  "name": "grating",
+  "kind": "trim",
+  "note": "bar grating of platforms and catwalks seen from above: bearing bars along v, dark between them; metres"
+ },
+ {
+  "id": 214,
+  "name": "roof_walkpad",
+  "kind": "roof",
+  "note": "grey walkway pads on a membrane roof: pads 0.76 m across u, 1.50 m along v with a gap between two, studded; u = 0 and v = 0 on a corner"
+ },
+ {
+  "id": 215,
+  "name": "steel_rusty",
+  "kind": "trim",
+  "note": "old painted steel going to rust: beams, pipe stands, kerbs of machines that have gone"
+ },
+ {
+  "id": 216,
+  "name": "metal_ribbed",
+  "kind": "wall",
+  "note": "box-ribbed steel siding of penthouses and screens round machines, light grey, a rib every 0.20 m across u"
+ },
+ {
+  "id": 217,
+  "name": "roof_membrane_grey",
+  "kind": "roof",
+  "note": "old white or grey membrane gone grey with dirt, very common on campus (albedo about 0.3): between roof_tpo / roof_membrane (white) and roof_epdm (black); rolls as roof_membrane, metres"
+ },
+ {
+  "id": 218,
+  "name": "roof_gravel_dark",
+  "kind": "roof",
+  "note": "old gravel roof grown over with algae, dark greenish grey (albedo about 0.14), as on the oldest hospital blocks; metres"
+ },
+ {
+  "id": 219,
+  "name": "roof_tile_flat_pale",
+  "kind": "roof",
+  "note": "flat clay tiles like roof_tile_flat, weathered to a pale salmon (Convocation Hall with a tint of about 230, Carlos Hall about 5)"
+ },
+ {
+  "id": 220,
+  "name": "roof_tile_blend",
+  "kind": "roof",
+  "note": "clay tiles like roof_tile, three firings mixed tile by tile: half rose red, three in ten pale, two in ten grey brown (Whitehead; tint 128 = its south slope in the aerial photograph of 2025); from afar their mean"
+ },
+ {
+  "id": 221,
+  "name": "roof_metal_rose",
+  "kind": "roof",
+  "note": "standing seam roof, pale rose (Woodruff P.E. Center; tint 128 = as measured in the aerial photograph of 2025); u across the seams, v down the slope, like roof_metal"
+ },
+ {
+  "id": 222,
+  "name": "roof_tile_pale",
+  "kind": "roof",
+  "note": "clay tiles like roof_tile, renewed or bleached, paler (Candler Library, Carlos Museum; tint 128 = as measured in the aerial photograph of 2025)"
+ },
+ {
+  "id": 223,
+  "name": "roof_shingle_light",
+  "kind": "roof",
+  "note": "asphalt shingles like roof_shingle_grey, pale greyish beige (albedo about 0.29), measured on the small houses in the aerial photograph of 2025"
+ },
+ {
+  "id": 224,
+  "name": "roof_shingle_dark",
+  "kind": "roof",
+  "note": "asphalt shingles like roof_shingle_grey, charcoal, nearly black (albedo about 0.09), measured in the same way"
+ },
+ {
+  "id": 225,
+  "name": "roof_shingle_tan",
+  "kind": "roof",
+  "note": "asphalt shingles like roof_shingle_grey, yellowish brown (albedo about 0.19), measured in the same way"
+ },
+ {
+  "id": 226,
+  "name": "roof_gravel_tan",
+  "kind": "roof",
+  "note": "gravel like roof_gravel, warm greyish tan (albedo about 0.27), even, as on the west block, the tower and the annexes of the hospital in the aerial photograph of 2025; metres"
+ },
+ {
+  "id": 227,
+  "name": "roof_tile_flat_brown",
+  "kind": "roof",
+  "note": "flat clay tiles like roof_tile_flat, old and brown (the old tiles of Carlos Hall; tint 128 = as measured in the aerial photograph of 2025)"
+ },
+ {
+  "id": 228,
+  "name": "roof_sedum",
+  "kind": "roof",
+  "note": "low planted roof (sedum, moss, dry grass), also an old gravel roof overgrown with moss: olive and brown patches one to three metres across, fine grain, no puddles; tint 128 = mean of two roofs of the hospital measured in the aerial photograph of 2025 (albedo about 0.10); metres"
+ },
+ {
+  "id": 229,
+  "name": "roof_gravel_brown",
+  "kind": "roof",
+  "note": "old gravel like roof_gravel_tan, warm brown and darker (albedo about 0.13), as on the older hospital roofs; tint 128 = as measured on some 5000 sunny points of the aerial photograph of 2025; metres"
  }
 ]

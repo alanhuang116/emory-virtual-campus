@@ -13,7 +13,7 @@ Origin (97.5, 225.3), **u** to azimuth 53.4 (north-east), **v** to azimuth 323.4
 | Cross wing | 5.3..18.7 | -12.2..12.8 | 292.5 at u 4.55 and 19.4 | 296.0 along v at u 11.9 |
 
 Eaves 0.7 m deep on the long sides, 0.5-0.6 m at the gables. Gables at u -24.3 (azimuth 233) and at both ends of the cross wing (v 13.4 and -12.9). Roof slope 0.46 (24.5 deg). Ground: court 282.5-283.1, south-east side 280.4-281.3, falling to 278.6 at the east corner.
-Roof: dark red clay tile, flat-looking with small ribs (#8E4632 to #6E3428); thin eaves: tile edge, dark brown gutter, brown board, plain soffit; round brown downspouts with funnel heads near the inner corner and near each outer corner. One small chimney on the south-east slope at u -5, v -10.5 (2025 aerial).
+Roof: dark red clay tile, flat-looking with small ribs (#8E4632 to #6E3428); thin eaves: tile edge, dark brown gutter, brown board, plain soffit; round brown downspouts with funnel heads near the inner corner and near each outer corner. Chimney, hatch and vents: see the last section.
 
 ## Court side (north-west), the side people see [S, M]
 Base: plastered plinth, cream, from the ground to 283.7; then a **belt of pink marble** 283.7-284.3; walls of marble in small half-bond blocks about 0.6 x 0.3 m, white with grey and yellow veins, mixed at random; every window has a thin frame of pink-orange marble (0.12 m) that lies flush, and a thin stone sill.
@@ -41,3 +41,12 @@ Court: brick path, mulch beds with magnolias and shrubs, a low terrace of rough 
 - Photos: `alabama/001` (court corner), `dorms/108` (same corner, recent), `alabama/h_313zs7h4pr` (about 1930, from the north-west), `emap/3010`. Blind: south-east and north-east sides.
 - **Map check**: OSM fits the walls within 1 m (needs 0.8 m west); the Emory outline is 1.9 m too far north-west.
 - 2025 aerial: the ridge leans about 4.7 m due east, the eaves about 3.5 m.
+
+## Roof and rear sides
+Work of December 2026: `centre_alabama.py` and `tools/buildings/roofs/alabama.json`. Frame of the script: origin (105.88, 247.09), x along the court to the south-west (-143.7 degrees), y into the building.
+
+**Sources.** Lidar 2018; aerial photograph of October 2025; drone photograph `studentcenter/138.jpg` (about 2016), which looks down on the south-east slope; photo 001 for the stone. The oblique views of June 2024 show only the roof, the hospital stands before the north-east side.
+
+- **Roof** [M]. Chimney behind the inner corner at (8.95, 20.95): pale stone, 1.05 x 0.7 m, grey cap, 1.6 m above the tiles and a little higher than the ridge (138; lidar 1.9 m; long shadow in 2025). Dark brown hatch 1.0 x 1.1 m low on the south-east slope at (28.5, 20.1). Two white vent pipes, (25.7, 21.7) and (17.6, 21.35). The brick chimney that stood on this slope of the model does not exist. Tiles a tenth lighter than the material (tint 192, after 2025).
+- **Walls** [S 001]. White marble with soft grey veins in blocks of 0.6 x 0.3 m (`marble_ashlar`); the mixture of grey and brown stones used before was too dark and too coloured.
+- **Guessed.** All windows of the south-east and north-east sides (spacing of the court side), the door of the back stair at (30.7, 23.6) with its lamp.
