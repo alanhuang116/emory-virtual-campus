@@ -63,7 +63,7 @@ def gaps(P, solid, rings=None, thin=.35, small=.8):
 
 
 def main():
-    f = os.path.join(WORK, "final.pkl"); start = os.environ.get("LATE_FROM"); F = pickle.load(open(os.path.join(WORK, start) if start else f, "rb")); P = F["patch"]; road = F["road"]; B = F["buildings"]; done = []; clean = lambda g: shapely.multipolygons(parts(g, 1e-4)) if not g.is_empty else g
+    f = os.path.join(WORK, "final.pkl"); start = os.environ.get("LATE_FROM"); F = pickle.load(open(os.path.join(WORK, start) if start else f, "rb")); P = F["patch"]; road = F["road"]; B = F["buildings"]; done = []; clean = lambda g: shapely.multipolygons(p) if (p := parts(g, 1e-4)) else Polygon()  # nothing may be left: a layout made anew from the first step has not every sliver of the last one
 
     def put(m, g, what="", keep=False, quiet=False):  # keep: the edge of the street stays as it is (a filled sliver beside it must not notch it, kerbs would break there)
         nonlocal road

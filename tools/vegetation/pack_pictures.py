@@ -8,7 +8,7 @@ Both sheets have the same places, so the game needs only one of them at a time. 
 Trees also have a view from straight above (4 pixels per metre, north side last, alpha only) for the map of the sun. `far.json` has per model:
   [lowest and highest point of the picture (m, as grown), half width (m), size of a view (pixels), place of the first of the four views, trunk where the crown begins: x, z, radius, place and size of the view from above or -1, -1, 0, height from which on the trunk is in the picture itself].
 """
-import gzip, json, os, subprocess, sys
+import gzip, json, os, shutil, subprocess, sys
 import cv2
 import numpy as np
 
@@ -94,7 +94,7 @@ def encode(name, levels, what):
     lst, to, tmp = os.path.join(WORK, name + '.txt'), os.path.join(OUT, name + '.ktx2'), os.path.join(WORK, name + '.ktx2'); open(lst, 'w', newline='\n').write('\n'.join(levels))
     r = subprocess.run([TOKTX, '--t2', '--mipmap', '--levels', str(len(levels)), '--assign_oetf', 'linear', '--target_type', 'RGBA', '--encode', 'etc1s', '--clevel', '3', '--qlevel', str(QUALITY), '--threads', '8', tmp, '@' + lst], capture_output=True, text=True)
     if r.returncode: raise SystemExit(r.stderr[-2000:] + r.stdout[-500:])
-    os.replace(tmp, to); print(f'{name}.ktx2: {what}, {os.path.getsize(to) / 1e6:.2f} MB')
+    shutil.move(tmp, to); print(f'{name}.ktx2: {what}, {os.path.getsize(to) / 1e6:.2f} MB')
 
 
 def main():

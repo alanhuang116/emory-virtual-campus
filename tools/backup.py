@@ -29,8 +29,8 @@ GROUPS = {  # name: (folders of .cache to look through, what goes in, what stays
     "10-films": (["film2/sound", "film2/music", "film2/voice", "film2/page", "film2/props", "film2/keep/photo", "film2/keep/scripts", "film2/keep/studio", "film2.", "film3", "film/shots", "film/over", "film/page", "film."], r"^film2/(sound|music|page|keep)/|^film/(shots|over|page)/|^film/[^/]+\.(mjs|py|json|md|ts|bak)$|^film2/voice/(?!.*_v[345]_|.*_v[345]\.)|^film2/props/bricks/|^film2/[^/]+\.(mjs|py|json|md|ts|srt|vtt)$|^film3/", JUNK),
     "11-programs": (["tools/ktx", "tools/audio", "tools/wheels"], r"^tools/(ktx/app|audio|wheels)/", JUNK),
     "12-film-masters": (["film2/keep/shots", "film2/keep/master"], r".", r"/shots/year_master|" + JUNK),
-    "13-small-additions": (["props/avatars", "life/py", "raw/dem_probe", "ground/agree", "vegetation/pack", "vegetation/packf"], r".", JUNK),
-    "80-pictures-and-short-film": (["../film"], r"^\.\./film/(无人机短片|无人机照片|LinkedIn|朋友圈|.*\.txt)", JUNK),
+    "13-small-additions": (["props/avatars", "life/py", "raw/dem_probe", "ground/agree", "vegetation/pack", "vegetation/packf", "vegetation/pics"], r".", JUNK),
+    "80-pictures-and-short-film": (["../film"], r"^\.\./film/(无人机短片|无人机照片|LinkedIn|朋友圈|新片试渲染|.*\.txt)", JUNK),
     "90-private-reference-photos": (["ref"], r".", r"\.html?$|/_dlg/Winship_Clinic|^ref/centre/studentcenter/(index|rejected)\.json|^ref/centre/studentcenter/sources\.txt|/sitemap\.xml$|/pylibs/|\.pyc$|" + JUNK),
     "91-private-notes-and-scripts": (["kit", "scripts"], r".", JUNK),
 }

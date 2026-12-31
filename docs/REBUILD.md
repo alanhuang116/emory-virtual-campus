@@ -59,8 +59,8 @@ This page is for whoever wants to change what the campus is made of, or has lost
 | `10-films` | 0.4 GB | sound, music, titles, camera scripts and studio of the films |
 | `11-programs` | 0.6 GB | texture encoder, ffmpeg, all Python packages as files |
 | `12-film-masters` | 4.4 GB | the shots of "A Year in One Day" and its master without titles |
-| `13-small-additions` | 0.1 GB | small things that a trial of this page found missing |
-| `80-pictures-and-short-film` | 0.5 GB | stills in 4K, the short film of the drone |
+| `13-small-additions` | 0.5 GB | small things that a trial of this page found missing, and the photographs of the trees that the pictures of distant trees are put together from |
+| `80-pictures-and-short-film` | 0.6 GB | stills in 4K, the short film of the drone, early trials |
 | `90-…`, `91-…` | 1.9 GB | only in `sources-private`: nothing here needs them |
 
 ## Putting it back
@@ -97,10 +97,10 @@ Only what has changed needs its step. The head of every script says more; the or
 | Houses by rule | `PY tools/buildings/generate.py way/<number> …` | 10 s each |
 | Faces nobody can see | `PY tools/buildings/peep.py --stale --all --jobs 13`, `PY tools/buildings/above.py --all --jobs 6`, for every house whose export is new, before `pack` | minutes per house |
 | Materials of the houses | `PY tools/buildings/textures/build.py` (graphics card) | minutes |
-| **Ground** | `PY tools/ground/build_all.py [from] [to]`, then `node tools/refresh.mjs` | half an hour |
+| **Ground** | `PY tools/ground/build_all.py [from] [to]`, then `node tools/refresh.mjs` | 22 min from the first step |
 | Maps and terrain | `PY tools/geo/build_terrain.py`, `build_buildings.py`, `build_trees.py`, `build_paths.py`, `build_names.py`, `thickets.py`; to survey again from the net: `fetch_lidar.py`, `fetch_naip.py`, `register_naip.py` | minutes |
-| **Trees** | the order stands at the head of `tools/vegetation/build.mjs` | minutes; `pictures.mjs` needs the graphics card |
-| **People** | the order stands at the head of `tools/characters/encode.mjs`; movements: `build_anim.py` | half a minute for one person, 10 min to pack all 156, 1 min for the movements |
+| **Trees** | the order stands at the head of `tools/vegetation/build.mjs` | minutes; `pictures.mjs` needs the graphics card. Give it the names of the models that have changed: it would photograph all the others again too |
+| **People** | the order stands at the head of `tools/characters/encode.mjs`; movements: `build_anim.py` | half a minute for one person, a quarter of an hour to pack all 156, 1 min for the movements |
 | Things | `PY tools/props/run.py` (the step `props` above). It places everything anew by its rules, and small things of daily life then lie elsewhere; the places in use are in `data/geo/props.json` | 3 min |
 | Animals | `PY tools/life/build.py`, `node tools/life/build.mjs` | 2 min |
 | Sounds | `node tools/audio/decode.mjs`, `PY -I tools/audio/build.py`; music: `music.py` | 1 min |
@@ -114,11 +114,17 @@ If the repository itself had to be set up anew: Settings → Pages → Source "G
 
 ## What comes out
 
-On 30 December 2026 all this was tried in an empty folder with nothing but git and the packages, on the computer on which the campus was made (32 threads). Compared with the published files:
+On 30 December 2026 all this was tried in an empty folder with nothing but git and the packages, on the computer on which the campus was made (32 threads, GeForce RTX 4090). Every file came back whole. Made again and compared with the published files:
 
-* the same, byte for byte: all houses, treads of the stairs, ivy, daylight, sounds, movements, birds and squirrels, the shapes of the trees with their leaves and bark, stars, icons;
-* the same but for rounding: a house modelled anew (92 of 27,548 corners come in another order), map relief, fonts, the terrain far away;
-* other by rule: the places of small things (see "Things"), and with them shrubs, lamps and footways round about.
+* **The same, byte for byte:** all houses and their materials, treads of the stairs, ivy, windows, daylight, sounds, music, movements, birds and squirrels, the shapes of the trees with their leaves and bark, the pictures of distant trees (put together from the photographs in the package), clouds, stars, icons.
+* **The same but for rounding:** a house modelled anew (92 of 27,548 corners come in another order), the rooms behind the windows, map relief, fonts, the terrain far away. The people are the same persons, with up to one corner in a hundred more or fewer.
+* **The ground from its first step:** the same height at nine points of ten, within 5 cm at 99 of 100. The rest lies at walls and steps, where an edge may come out a little elsewhere. So begin with the step that has changed, not with the first.
+* **Other by rule:** the places of small things (see "Things"), and with them shrubs, lamps and footways round about.
+
+Two published files are better kept than made again, unless what they show has changed:
+
+* `public/assets/sky/light.bin.gz`. All entries with a sun come out the same. Those for nights with a moon were measured before the moon got its present strength, and the nights have since been judged by eye with them.
+* The photographs of the trees in `.cache/vegetation/pics`. Most are of 22 December; the tool of today gives crowns a somewhat deeper shade.
 
 ## Keeping the copy fresh
 

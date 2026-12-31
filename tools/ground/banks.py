@@ -74,7 +74,7 @@ def ends(o):
 
 
 def main():
-    t0 = time.time(); start = os.environ.get("BANKS_FROM"); f = os.path.join(WORK, "final.pkl"); F = pickle.load(open(os.path.join(WORK, start) if start else f, "rb")); P = dict(F["patch"]); road, B = F["road"], F["buildings"]; clean = lambda g: shapely.multipolygons(parts(shapely.set_precision(g, 1 / 256), 1e-3)) if not g.is_empty else g
+    t0 = time.time(); start = os.environ.get("BANKS_FROM"); f = os.path.join(WORK, "final.pkl"); F = pickle.load(open(os.path.join(WORK, start) if start else f, "rb")); P = dict(F["patch"]); road, B = F["road"], F["buildings"]; clean = lambda g: shapely.multipolygons(p) if not g.is_empty and (p := parts(shapely.set_precision(g, 1 / 256), 1e-3)) else Polygon()  # nothing may be left
     ST = pickle.load(open(os.path.join(WORK, "stairs.pkl"), "rb")); steps = unary_union(ST["footprints"]); W = pickle.load(open(os.path.join(WORK, "ways_smooth.pkl"), "rb")); G = cut.Ground(stage=True); S = slopes(G); print("  slopes", round(time.time() - t0, 1), "s")
     pads = [q for o in ST["stairs"] for q in ends(o)]; U = unary_union([P[m] for m in PAVED if m in P])
     # ---- what keeps its paving
