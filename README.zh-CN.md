@@ -5,7 +5,7 @@
 
 # Emory 虚拟校园
 
-**[进入校园](https://alanhuang116.github.io/emory-virtual-campus/)** · [观看宣传片，两分钟](https://alanhuang116.github.io/emory-virtual-campus/year/) · [无人机短片，一分钟](https://alanhuang116.github.io/emory-virtual-campus/drone/) · [English](README.md)
+**[进入校园](https://alanhuang116.github.io/emory-virtual-campus/)** · [宣传片，两分钟](https://alanhuang116.github.io/emory-virtual-campus/year/) · [无人机体验，一分钟](https://alanhuang116.github.io/emory-virtual-campus/drone/) · [English](README.md)
 
 在浏览器里漫步 Emory 大学亚特兰大校园。地形、建筑、道路和树木都按测绘数据放在真实的位置上；时间、季节和天气由你选择，想去哪里就去哪里，没有任务。它是为打算参观 Emory、想先感受一下校园的人做的。
 
