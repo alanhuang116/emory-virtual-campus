@@ -98,6 +98,7 @@ Only what has changed needs its step. The head of every script says more; the or
 | Faces nobody can see | `PY tools/buildings/peep.py --stale --all --jobs 13`, `PY tools/buildings/above.py --all --jobs 6`, for every house whose export is new, before `pack` | minutes per house |
 | Materials of the houses | `PY tools/buildings/textures/build.py` (graphics card) | minutes |
 | **Ground** | `PY tools/ground/build_all.py [from] [to]`, then `node tools/refresh.mjs` | 22 min from the first step |
+| One place of the ground: paving, a walk, a crossing | an entry in `tools/ground/places.json`; for crossings and lines a row in `BY_HAND`, `NOT` or `LINES` of `tools/ground/markings.py`. Then the two commands above, the first one as `LATE_FROM=final_x.pkl PY tools/ground/build_all.py late` (`final_x.pkl` is the layout before all such corrections). Where a street or a kerb has moved, also `PY tools/props/pack_places.py` (heights of things, lanes of the cars) and `PY tools/play/shuttle_path.py` (way of the bus) | 10 min |
 | Maps and terrain | `PY tools/geo/build_terrain.py`, `build_buildings.py`, `build_trees.py`, `build_paths.py`, `build_names.py`, `thickets.py`; to survey again from the net: `fetch_lidar.py`, `fetch_naip.py`, `register_naip.py` | minutes |
 | **Trees** | the order stands at the head of `tools/vegetation/build.mjs` | minutes; `pictures.mjs` needs the graphics card. Give it the names of the models that have changed: it would photograph all the others again too |
 | **People** | the order stands at the head of `tools/characters/encode.mjs`; movements: `build_anim.py` | half a minute for one person, a quarter of an hour to pack all 156, 1 min for the movements |
@@ -121,9 +122,10 @@ On 30 December 2026 all this was tried in an empty folder with nothing but git a
 * **The ground from its first step:** the same height at nine points of ten, within 5 cm at 99 of 100. The rest lies at walls and steps, where an edge may come out a little elsewhere. So begin with the step that has changed, not with the first.
 * **Other by rule:** the places of small things (see "Things"), and with them shrubs, lamps and footways round about.
 
-Two published files are better kept than made again, unless what they show has changed:
+Three things that are published are better kept than made again, unless what they show has changed:
 
 * `public/assets/sky/light.bin.gz`. All entries with a sun come out the same. Those for nights with a moon were measured before the moon got its present strength, and the nights have since been judged by eye with them.
+* `public/assets/ground/outer*.ktx2`, the land beyond the campus. A new run paints a grey piece beyond its northern edge green. After a run: `git checkout -- "public/assets/ground/outer*.ktx2"`.
 * The photographs of the trees in `.cache/vegetation/pics`. Most are of 22 December; the tool of today gives crowns a somewhat deeper shade.
 
 ## Keeping the copy fresh
