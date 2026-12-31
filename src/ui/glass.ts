@@ -2,7 +2,9 @@ import { h } from './dom.ts';
 import type { Lens, Seen } from './lens.ts';
 
 /** What the picture leaves free: letters' size, the glass, the edges a notch or other things take. */
-export interface Room { rem: number; w: number; h: number; /** So many pixels at the top belong to buttons. */ top: number; touch: boolean; /** Nothing that moves by itself. */ calm: boolean }
+/** The inner corner of something that stands at the upper left or at the upper right while a game is played: how far it reaches toward the middle, and how low. */
+export interface Corner { x: number; y: number }
+export interface Room { rem: number; w: number; h: number; /** So many pixels at the top belong to buttons. */ top: number; touch: boolean; /** Nothing that moves by itself. */ calm: boolean; /** The numbers of the game, the way out of it, and with thumbs the row of buttons over that. */ left: Corner | null; right: Corner | null; bar: Corner | null }
 
 export const ICE = '196,232,255', GOLD = '242,169,0', WARM = '255,134,64', WHITE = '255,255,255', DARK = '5,16,34', FACE = '"Open Sans", "Open Sans CN", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif';
 
@@ -11,12 +13,12 @@ export const ICE = '196,232,255', GOLD = '242,169,0', WARM = '255,134,64', WHITE
  * Every line and every word has a dark edge: it can be read before the sky and before a lawn.
  */
 export class Glass {
-  /** CSS pixels. */ w = 0; h = 0; /** The height of a letter: everything is measured in it. */ u = 16; /** What a notch takes. */ pads = { l: 0, r: 0, t: 0, b: 0 }; touch = false; calm = false; top = 0; /** Something bright and busy is behind the letters: each word needs a dark ground of its own. */ plate = false;
+  /** CSS pixels. */ w = 0; h = 0; /** The height of a letter: everything is measured in it. */ u = 16; /** What a notch takes. */ pads = { l: 0, r: 0, t: 0, b: 0 }; touch = false; calm = false; top = 0; left: Corner | null = null; right: Corner | null = null; bar: Corner | null = null; /** Something bright and busy is behind the letters: each word needs a dark ground of its own. */ plate = false;
   readonly face = h('canvas', { class: 'glass', 'aria-hidden': 'true' }); readonly c = this.face.getContext('2d')!; private d = 1; private blank = true; private seen: Seen = { x: 0, y: 0, depth: 0 };
   constructor(readonly lens: Lens) {}
   /** Clean and ready for a new picture. */
   begin(r: Room): CanvasRenderingContext2D {
-    const { c, face: f } = this; this.top = r.top; this.calm = r.calm; if (this.blank || r.w !== this.w || r.h !== this.h || r.rem !== this.u || r.touch !== this.touch) { const d = (this.d = Math.min(r.touch ? 2 : 2.5, devicePixelRatio || 1)); this.w = r.w; this.h = r.h; this.u = r.rem; this.touch = r.touch; f.width = Math.round(r.w * d); f.height = Math.round(r.h * d); const g = f.parentElement ? getComputedStyle(f.parentElement) : null, n = (s?: string): number => parseFloat(s ?? '') || 0; this.pads = { l: n(g?.paddingLeft), r: n(g?.paddingRight), t: n(g?.paddingTop), b: n(g?.paddingBottom) }; }
+    const { c, face: f } = this; this.top = r.top; this.left = r.left; this.right = r.right; this.bar = r.bar; this.calm = r.calm; if (this.blank || r.w !== this.w || r.h !== this.h || r.rem !== this.u || r.touch !== this.touch) { const d = (this.d = Math.min(r.touch ? 2 : 2.5, devicePixelRatio || 1)); this.w = r.w; this.h = r.h; this.u = r.rem; this.touch = r.touch; f.width = Math.round(r.w * d); f.height = Math.round(r.h * d); const g = f.parentElement ? getComputedStyle(f.parentElement) : null, n = (s?: string): number => parseFloat(s ?? '') || 0; this.pads = { l: n(g?.paddingLeft), r: n(g?.paddingRight), t: n(g?.paddingTop), b: n(g?.paddingBottom) }; }
     this.blank = false; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, f.width, f.height); c.setTransform(this.d, 0, 0, this.d, 0, 0); c.lineCap = 'butt'; c.lineJoin = 'miter'; c.textBaseline = 'alphabetic'; c.globalAlpha = 1; return c;
   }
   /** Nothing on it any more. */

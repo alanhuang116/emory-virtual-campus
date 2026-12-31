@@ -418,5 +418,5 @@ export class UISystem implements GameSystem, App {
     const p = this.host.play; if (!p?.paint) return; let g = this.pane; if (!g) { const ui = this, el = h('div', { class: 'pane' }); hud.el.before(el); g = this.pane = { el, on: false, lens: hud.lens, get room() { return (ui.room ??= ui.free()); }, put: (c) => el.append(c) }; } const on = p.paint(g, dt); if (on !== g.on) { g.on = on; g.el.classList.toggle('on', on); }
   }
   /** How much of the glass is free for it: with thumbs on a narrow one the row of buttons lies over its middle. */
-  private free(): Room { const r = rem(), w = this.el.clientWidth || innerWidth, b = this.touch ? this.pad?.bar.getBoundingClientRect() : undefined; return { rem: r, w, h: this.el.clientHeight || innerHeight, top: b && b.width && b.left < w / 2 + 17.5 * r ? b.bottom + 0.7 * r : 0, touch: this.touch, calm: this.reduced }; }
+  private free(): Room { const r = rem(), w = this.el.clientWidth || innerWidth, b = this.touch ? this.pad?.bar.getBoundingClientRect() : undefined, [left, right] = this.hud?.corners() ?? [null, null]; return { rem: r, w, h: this.el.clientHeight || innerHeight, top: b && b.width && b.left < w / 2 + 17.5 * r ? b.bottom + 0.7 * r : 0, touch: this.touch, calm: this.reduced, left, right, bar: b?.width ? { x: b.left, y: b.bottom } : null }; }
 }

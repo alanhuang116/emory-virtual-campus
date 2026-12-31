@@ -1,47 +1,79 @@
 import * as THREE from 'three';
 import type { WorldQuery } from '../../../core/types.ts';
 import { upright } from '../../../player/camera.ts';
-import { GOLD, ICE, type Glass } from '../../../ui/glass.ts';
-import type { Tree } from './stand.ts';
-import { feet } from './words.ts';
+import type { Stand, Tree } from './stand.ts';
 
-const DEG = Math.PI / 180, clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x), soft = (x: number): number => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); }, D = new THREE.Vector3(), O = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ');
+type V3 = { x: number; y: number; z: number };
+/** The picture that is to be filled: CSS pixels, and how wide he likes to see, degrees. */
+export interface View { w: number; h: number; fov: number; /** So many pixels at the top belong to the buttons and the numbers there. */ over?: number }
+/** One picture of a tree. */
+export interface Shot {
+  tree: Tree; /** Where the lens is. */ x: number; y: number; z: number; /** Which way it looks, radians: 0 north, to the right, and up. */ yaw: number; pitch: number; /** Half of the height of the picture, one metre before the lens. */ k: number;
+  /** 1: he stands at the left and the rod at the right of the tree; −1: the other way round. */ side: 1 | -1;
+  /** Where the highest twig seems to be, metres over the foot, if it were over the trunk. It is nearer or farther than that, so it looks a little higher or lower than it is; a line that touches it there is right. */ high: number;
+  /** How much of the tree one sees from there: its top, its middle and its foot, one point each. */ free: number;
+}
+
+const DEG = Math.PI / 180, EYE = 1.55, clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x), wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+/** The way with the least jerk. */ const ease = (t: number): number => { const s = clamp(t, 0, 1); return s * s * s * (10 - s * (15 - 6 * s)); };
+/** Where the lens may be: so far from his head, and so much higher, metres; the first one that has room and a free view is taken. On a picture that is held upright he would hide the tree from near by. */
+const WIDE: readonly (readonly [far: number, up: number])[] = [[3.4, 0.42], [2.6, 0.36], [1.9, 0.3]], TALL: readonly (readonly [far: number, up: number])[] = [[6.2, 0.6], [4.6, 0.5], [3.3, 0.45]], LOW: readonly (readonly [far: number, up: number])[] = [[4.8, 0.48], ...WIDE];
+/** A telephone that lies: less height than this, pixels. */ const LITTLE = 480;
+/** Nothing sees wider than this from below to above: half of it, one metre before the lens. */ const MOST = 1.12;
+const O = new THREE.Vector3(), D = new THREE.Vector3(), HEAD = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ');
+/** Which part of the picture the tree gets: its foot and its top (−1 the lower edge … 1 the upper one) and its trunk (1: at the right edge); and how far to the left of the middle he stands. Below them stands what there is to do, and he stands beside that; above them are the buttons of a telephone. */
+const share = (v: View): readonly [foot: number, top: number, trunk: number, he: number] => (v.w < v.h ? [-0.24, clamp(1 - (2 * ((v.over ?? 0) + 42)) / v.h, 0.3, 0.62), 0, 0.5] : v.h < LITTLE ? [-0.38, 0.72, 0.08, 0.62] : [-0.42, 0.78, 0.13, 0.64]);
 
 /**
- * The whole tree in one picture, from its foot to its top, with a rod beside it on which both heights are marked: what he has measured, and what the aircraft found.
- * The lens goes a little back from him, or stays in his eyes; it looks so far up and as wide as the tree needs that stands clear of the panel with the numbers.
+ * A whole tree in one picture, from its foot to its top, and beside it the one who measures it. The lens hangs behind his shoulder and goes round him when he turns to the next tree.
+ * While he measures it stands quite still: what is at the top of the tree on the glass is at its top.
  */
 export class Stage {
-  /** 0 … 1 of the way there. */ much = 0; private on = false; private at = new THREE.Vector3(); private turn = new THREE.Quaternion(); private fov = 62; private tree: Tree | null = null; private mine = 0; private side = 1; private rod = { x: 0, z: 0 }; private grown = 0;
-  constructor(private world: WorldQuery) {}
-  get shows(): boolean { return this.on || this.much > 0; } /** The lens is there and the rod has grown: from now on every picture is like the one before. */ get rests(): boolean { return this.on && this.much >= 1 && this.grown >= 1; }
-  /** `low` and `high`: shares of the picture's height from below that the panel covers, and from above that belong to other things; `clear`: whether one sees its top from there. */
-  open(t: Tree, mine: number, me: THREE.Vector3, eye: number, first: boolean, aspect: number, fov: number, low: number, high: number, clear: (from: THREE.Vector3) => boolean): void {
-    this.on = true; this.tree = t; this.mine = mine; this.grown = 0; const w = this.world, dx = t.x - me.x, dz = t.z - me.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, a = this.at.set(me.x + ux * 0.09, me.y + eye, me.z + uz * 0.09); this.side = 1;
-    if (!first) { // over his shoulder and a little higher, on the side where there is room; he may stand under the crown of another tree, then nearer to his head, from where he has seen the top himself
-      let best = -1; const b = new THREE.Vector3(); for (const [back, s] of [[2.7, 1], [2.7, -1], [1.35, 1], [1.35, -1]]) { if (back < 2 && best > 9) break; D.set(-ux * back - uz * 0.95 * s, 0.42, -uz * back + ux * 0.95 * s); const n = D.length(), h = w.raycast(O.set(me.x, me.y + 1.55, me.z), D.divideScalar(n), n + 0.3), free = h ? Math.max(0.3, h.distance - 0.3) : n; b.copy(O).addScaledVector(D, free); b.y = Math.max(b.y, w.groundHeight(b.x, b.z) + 0.5); const v = free + (clear(b) ? 9 : 0); if (v > best + 0.4) { best = v; this.side = s; a.copy(b); } }
+  stand: Stand | null = null; shot: Shot | null = null; /** His feet. */ private me: V3 = { x: 0, y: 0, z: 0 }; private h = 1; private n: [number, number, number, number] = [0, 0, 1, 0];
+  /** From where to where the lens goes, and where it is: the way round him, how far from him, how high over his feet; which way it looks; how wide it sees. */ private a = new Float64Array(6); private b = new Float64Array(6); private p = new Float64Array(6); private t = 0; private T = 0; /** The way begins where the rig has the lens. */ private fresh = false; /** 1: the picture is the game's; 0: it is his own again. */ private much = 0; private back = 0;
+  constructor(private world: WorldQuery, private crowns: () => { among(x: number, y: number, z: number): boolean } | null | undefined) {}
+  /** The picture is still the game's, or partly so. */ get on(): boolean { return this.much > 0; }
+  /** The lens stands where it belongs. */ get rests(): boolean { return this.much >= 1 && this.t >= this.T && !this.fresh; }
+  /** How much of the way it has gone, 0 … 1. */ get gone(): number { return this.fresh ? 0 : this.T > 0 ? clamp(this.t / this.T, 0, 1) : 1; }
+
+  /** From where one sees this tree best, when he stands here. */
+  finds(t: Tree, me: V3, v: View): Shot {
+    const dx = t.x - me.x, dz = t.z - me.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, w = this.world; let best: Shot | null = null;
+    const [, , trunk, he] = share(v), wide = v.w / v.h; for (const [far, up] of v.w < v.h ? TALL : v.h < LITTLE ? LOW : WIDE) for (const side of [1, -1] as const) {
+      let k = 0.55; for (let n = 0; n < 3; n++) { // the wider the lens has to see, the farther to the side it goes: then he is always at the same place in the picture
+        const b = Math.min(0.92, Math.atan(trunk * k * wide) + Math.atan(he * k * wide)), c = Math.cos(b) * far, q = Math.sin(b) * far * side; O.set(me.x - ux * c - uz * q, me.y + EYE + up, me.z - uz * c + ux * q); O.y = Math.max(O.y, w.groundHeight(O.x, O.z) + 1); if (n < 2) k = this.frame(t, O, v, side, true).k; }
+      D.copy(O).sub(HEAD.set(me.x, me.y + EYE, me.z)); const n = D.length(); if (w.raycast(HEAD, D.divideScalar(n), n + 0.35) || this.crowns()?.among(O.x, O.y, O.z)) continue; const s = this.frame(t, O, v, side); if (!best || s.free > best.free) best = s; if (s.free > 2) return s;
+    } if (best) return best; O.set(me.x + ux * 0.6 - uz * 0.45, me.y + EYE + 0.1, me.z + uz * 0.6 + ux * 0.45); return this.frame(t, O, v, 1); // no room for a lens behind him: then before him, and he is not in the picture
+  }
+  /** The lens is here: which way it looks and how wide it sees, so that foot, top and trunk are where they belong. A small tree far away does not fill the picture: it stands on its place and is as small as it is. `rough`: as if its highest twig were over the trunk. */
+  private frame(t: Tree, at: V3, v: View, side: 1 | -1, rough = false): Shot {
+    const [foot, top, trunk] = share(v), aspect = v.w / v.h, q = rough ? null : this.stand!.top(t, at), dx = t.x - at.x, dz = t.z - at.z, g = Math.hypot(dx, dz) || 1, way = Math.atan2(dx, -dz), least = Math.tan((upright(v.fov, aspect) * DEG) / 2) * 0.62, s: Shot = { tree: t, x: at.x, y: at.y, z: at.z, yaw: way, pitch: 0, k: least, side, high: t.h, free: 0 }; let d = 0;
+    for (let n = 0; n < 6; n++) {
+      const c = g * Math.cos(d), low = Math.atan2(t.y - at.y, c), high = Math.atan2(t.y + s.high - at.y, c); let k0 = least, k1 = MOST; for (let i = 0; i < 16; i++) { const m = (k0 + k1) / 2; if (Math.atan(top * m) - Math.atan(foot * m) < high - low) k0 = m; else k1 = m; } s.k = k1; s.pitch = low - Math.atan(foot * k1);
+      if (k1 >= MOST - 1e-3) s.pitch = Math.max(s.pitch, high - Math.atan(top * k1)); /* too high for any picture: then its top counts, and its foot is behind what is written below */ d = Math.atan(trunk * side * s.k * aspect * (Math.cos(s.pitch) + ((t.y + s.high / 2 - at.y) / c) * Math.sin(s.pitch))); s.yaw = way - d;
+      if (q && q.up > -1) { const [ay, az, by, bz] = axis(s), a = q.way - s.yaw, r = q.far, u = r * Math.tan(q.up), cp = Math.cos(s.pitch), sp = Math.sin(s.pitch), f = r * Math.cos(a), e = (u * cp - f * sp) / Math.max(0.1, f * cp + u * sp); s.high = clamp((-e * az - ay) / (by + e * bz), t.h * 0.6, t.h * 1.6); }
     }
-    const f = Math.hypot(t.x - a.x, t.z - a.z), foot = Math.atan2(t.y - a.y, f), top = Math.atan2(t.y + Math.max(t.h, mine) * 1.02 - a.y, Math.max(1, f - t.r * 0.25)), yb = -1 + 2 * low + 0.1, yt = 1 - 2 * high - 0.16, least = Math.tan((upright(fov, aspect) * DEG) / 2) * 0.62; let k = least; while (k < 1.05 && Math.atan(yt * k) - Math.atan(yb * k) < top - foot) k += 0.01;
-    const pitch = Math.max(top - Math.atan(yt * k), (top + foot - Math.atan(yt * k) - Math.atan(yb * k)) / 2), yaw = Math.atan2(t.x - a.x, -(t.z - a.z)) - (first || aspect < 1 ? 0 : Math.atan(0.16 * k * aspect) * -this.side); this.fov = (2 * Math.atan(k)) / DEG; this.turn.setFromEuler(E.set(pitch, -yaw, 0));
-    const sx = -(t.z - a.z) / f, sz = (t.x - a.x) / f, q = Math.min(t.r * 0.72 + 0.5, f * 0.3) * this.side; this.rod.x = t.x + sx * q; this.rod.z = t.z + sz * q; // the rod stands on the side away from him
+    if (!rough) for (const u of [0.98, 0.55, 0.06]) { D.set(dx, t.y + s.high * u - at.y, dz); const n = D.length(), far = n - Math.max(0.8, t.girth + 0.4); D.divideScalar(n); const hit = this.world.raycast(at as THREE.Vector3, D, far, u < 0.1); if ((!hit || hit.surface === 'wood') && !(u > 0.9 && this.stand!.veiled(at, D, far, t.i))) s.free++; } return s;
   }
-  close(now = false): void { this.on = false; if (now) this.much = 0; }
-  /** Right after the rig. */
-  lens(dt: number, camera: THREE.PerspectiveCamera, calm: boolean): void {
-    this.much = calm ? (this.on ? 1 : 0) : clamp(this.much + (this.on ? dt / 1.05 : -dt / 0.7), 0, 1); if (this.much <= 0) return; const k = soft(this.much); camera.position.lerp(this.at, k); camera.quaternion.copy(Q.copy(camera.quaternion).slerp(this.turn, k)); const f = camera.fov + (this.fov - camera.fov) * k; if (Math.abs(f - camera.fov) > 0.004) { camera.fov = f; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
+
+  /** To this picture, in so many seconds; the first time from where his own lens is. */
+  go(s: Shot, me: V3, v: View, seconds: number): void {
+    this.shot = s; this.h = v.h; this.n = axis(s); const { a, b, p } = this; if (this.much <= 0) this.fresh = true; if (!this.fresh) a.set(p); this.me = { x: me.x, y: me.y, z: me.z }; this.much = 1; this.back = 0; this.t = 0; this.T = seconds; const dx = s.x - me.x, dz = s.z - me.z; b[0] = Math.atan2(dx, -dz); b[1] = Math.hypot(dx, dz); b[2] = s.y - me.y; b[3] = s.yaw; b[4] = s.pitch; b[5] = s.k; if (!this.fresh) this.round();
   }
-  /** The tree is marked at its foot; beside it the rod and its two marks. `yours`, `theirs`: what is written beside them. */
-  draw(g: Glass, dt: number, yours: string, theirs: string): boolean {
-    const { tree: t, rod, c } = { tree: this.tree, rod: this.rod, c: g.c }; if (!t || this.much < 0.55) return false; const calm = g.calm; this.grown = calm ? 1 : Math.min(1, this.grown + dt / 0.9); const a = soft((this.much - 0.55) / 0.45), high = Math.max(t.h, this.mine), up = soft(this.grown), at = (y: number): [number, number] | null => { const p = g.at(rod.x, t.y + y, rod.z); return p ? [p.x, p.y] : null; }, p0 = at(0), p1 = at(high * up); if (!p0 || !p1) return false;
-    // Which tree it is: a ring round the foot of its trunk, and from there a line on the ground to the rod.
-    const q = t.girth + 0.28; let n = 0, ex = 0, ey = 0; c.beginPath(); for (let i = 0; i <= 28; i++) { const w = (i / 28) * Math.PI * 2, p = g.at(t.x + Math.sin(w) * q, t.y + 0.06, t.z + Math.cos(w) * q); if (!p) break; if (n++) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); } g.ink('255,255,255', 0.8 * a, 1.4); const l = Math.hypot(rod.x - t.x, rod.z - t.z) || 1, e = g.at(t.x + ((rod.x - t.x) / l) * q, t.y + 0.06, t.z + ((rod.z - t.z) / l) * q); if (e) { ex = e.x; ey = e.y; c.beginPath(); c.moveTo(ex, ey); c.lineTo(ex + (p0[0] - ex) * up, ey + (p0[1] - ey) * up); g.ink('255,255,255', 0.55 * a, 1.1); }
-    c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); g.ink('255,255,255', 0.85 * a, 1.6); // a mark at every metre and a long one at every fifth, or at every five feet and at every ten
-    const ft = feet(), one = ft ? 1.524 : 1, some = ft ? 2 : 5, many = ft ? (high > 36 ? 8 : 4) : high > 25 ? 10 : 5; c.beginPath(); for (let i = 0; i * one <= high * up + 1e-6; i++) { const p = at(i * one); if (!p) continue; const l = i % some === 0 ? 7 : 3; c.moveTo(p[0], p[1]); c.lineTo(p[0] + l * -this.side, p[1]); } g.ink('255,255,255', 0.75 * a, 1.1); const size = g.u * 0.92;
-    const m = at(this.mine), s = at(t.h); if (!m || !s) return true; const gap = size * 1.36, over = this.mine >= t.h ? 1 : -1, push = (Math.max(0, gap - Math.abs(m[1] - s[1])) / 2) * over, mine = m[1] - push, his = s[1] + push;
-    // Both heights stand on the outer side of the rod; on the narrow glass of a telephone, where there is no room for them, on the inner one.
-    const long = Math.max(g.wide(yours, size, 700), g.wide(theirs, size, 700)) + 34, edge = this.side > 0 ? g.w - g.pads.r - Math.max(m[0], s[0]) : Math.min(m[0], s[0]) - g.pads.l, to = edge > long ? this.side : -this.side;
-    for (let i = many; i * one < high * up; i += many) { const p = at(i * one); if (p && (to === this.side || (Math.abs(p[1] - mine) > gap && Math.abs(p[1] - his) > gap))) g.say(String(ft ? i * 5 : i), p[0] - 12 * this.side, p[1] + size * 0.32, size * 0.82, 0.8 * a, this.side > 0 ? 'right' : 'left', '225,235,245', 600); }
-    if (this.grown < 0.98) return true; const out = 26 * to, al: CanvasTextAlign = to > 0 ? 'left' : 'right';
-    for (const [p, y, col, word] of [[s, his, ICE, theirs], [m, mine, GOLD, yours]] as const) { c.beginPath(); c.moveTo(p[0] - 9 * to, p[1]); c.lineTo(p[0] + 7 * to, p[1]); c.lineTo(p[0] + out * 0.8, y); g.ink(col, a, 2); g.say(word, p[0] + out, y + size * 0.34, size, a, al, col, 700); } return true;
+  /** The short way round, and the lens goes round him the same way as it turns. */
+  private round(): void { const { a, b } = this; b[3] = a[3] + wrap(b[3] - a[3]); const turn = b[3] - a[3]; let d = wrap(b[0] - a[0]); if (d * turn < 0 && Math.abs(d) > 1.6) d += Math.PI * 2 * Math.sign(turn); b[0] = a[0] + d; }
+  /** Back to where it hangs behind him otherwise. */ leave(seconds: number): void { if (seconds > 0 && !this.fresh) this.back = seconds; else { this.much = 0; this.fresh = false; } }
+  /** After the visitor's own lens has been set. */
+  lens(dt: number, c: THREE.PerspectiveCamera): void {
+    if (this.much <= 0) return; const { a, b, p, me } = this; if (this.fresh) { this.fresh = false; const o = c.position; E.setFromQuaternion(c.quaternion); a[0] = Math.atan2(o.x - me.x, me.z - o.z); a[1] = Math.hypot(o.x - me.x, o.z - me.z); a[2] = o.y - me.y; a[3] = -E.y; a[4] = E.x; a[5] = Math.tan((c.fov * DEG) / 2); this.round(); }
+    this.t = Math.min(this.T, this.t + dt); const u = this.T > 0 ? ease(this.t / this.T) : 1; for (let i = 0; i < 6; i++) p[i] = a[i] + (b[i] - a[i]) * u; if (this.back) this.much = Math.max(0, this.much - dt / this.back); const m = ease(this.much); if (m <= 0) return;
+    O.set(me.x + Math.sin(p[0]) * p[1], me.y + p[2], me.z - Math.cos(p[0]) * p[1]); Q.setFromEuler(E.set(p[4], -p[3], 0)); let fov = (2 * Math.atan(p[5])) / DEG; if (m < 1) { O.lerp(c.position, 1 - m); Q.slerp(c.quaternion, 1 - m); fov = c.fov + (fov - c.fov) * m; } c.position.copy(O); c.quaternion.copy(Q); if (Math.abs(c.fov - fov) > 0.004) { c.fov = fov; c.updateProjectionMatrix(); } c.updateMatrixWorld();
   }
+
+  /** Where a height over the foot of the tree stands in the finished picture, pixels from above. */
+  y(m: number): number { const [ay, az, by, bz] = this.n; return (this.h / 2) * (1 - (ay + m * by) / (-(az + m * bz) * (this.shot?.k ?? 1))); }
+  /** And the height that stands there. */
+  height(y: number): number { const [ay, az, by, bz] = this.n, e = (1 - (2 * y) / this.h) * (this.shot?.k ?? 1); return (-e * az - ay) / (by + e * bz); }
 }
+/** The trunk as the lens sees it: how far above the middle of its view and behind it the foot is, and how both change with every metre up. */
+function axis(s: Shot): [number, number, number, number] { const t = s.tree, sa = Math.sin(s.yaw), ca = Math.cos(s.yaw), sp = Math.sin(s.pitch), cp = Math.cos(s.pitch), x = t.x - s.x, y = t.y - s.y, z = t.z - s.z, f = x * sa - z * ca; return [y * cp - f * sp, -(f * cp + y * sp), cp, -sp]; }

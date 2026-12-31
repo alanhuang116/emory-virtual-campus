@@ -44,13 +44,16 @@ export interface TalkView {
 /** What the visitor rides, flies or plays: the keys for it, and for thumbs the buttons that stand where they otherwise run and jump. */
 export interface Activity {
   id: 'bike' | 'frisbee' | 'shuttle' | 'drone' | 'guess' | 'darts' | 'trees' | 'bubbles'; hints: { key: string; /** The same on a controller, where it is not what this key is there otherwise. */ pad?: string; text: Text; /** This is how one stops: it stands out among the others. */ out?: true }[]; /** e.g. passes in a row, next stop */ value?: Text;
-  /** From the least to the most important, which comes to lie under the thumb; `button` of the play hears when one is held and let go. */ thumbs?: readonly { id: string; icon: string; /** One or two words: it stands under the sign. */ text: Text; /** It works for as long as the finger is on it. */ hold?: boolean; /** The one that the whole game hangs on: larger, so that a thumb rests on it. */ big?: boolean; /** This is how one stops: it stands out among the others. */ out?: true }[];
+  /** From the least to the most important, which comes to lie under the thumb; `button` of the play hears when one is held and let go. */ thumbs?: readonly { id: string; icon: string; /** One or two words: it stands under the sign. */ text: Text; /** It works for as long as the finger is on it. */ hold?: boolean; /** The one that the whole game hangs on: larger, so that a thumb rests on it. */ big?: boolean; /** Now is the moment for it: it lights up. */ go?: true; /** This is how one stops: it stands out among the others. */ out?: true }[];
   board?: Board; /** `plain`: map, compass and names are of no use meanwhile and leave the glass. `blind`: he has to find out where he is with his own eyes, so there is no other way to them either. */ view?: 'plain' | 'blind';
+  /** What he has to do at this moment (src/ui/cue.ts). The same object as long as nothing in it changed. */ cue?: Cue;
   /** He goes on walking about: the buttons for running and jumping stay below those of the game. */ afoot?: boolean; /** He stands and does not walk: a finger anywhere on the picture turns the view or aims, and no stick appears. */ still?: boolean;
 }
 
 /** A few numbers about what is being played, at the edge of the picture. The same object as long as nothing in it changed. */
 export interface Board { /** What it is, or which round. */ title: Text; rows: readonly { label: Text; value: string; /** It has just changed for the better and lights up. */ hot?: boolean }[]; /** One short line: what he can do now. */ note?: Text }
+/** The one thing there is to do now, large, in the middle below: a sign for the hand, one short sentence, and small letters for the rest. */
+export interface Cue { /** Of the interface's own set. */ sign?: string; text: Text; line?: Text; /** Said where there is room for it. */ more?: Text; /** How it goes on, for whoever has keys; with thumbs there is a button for it. */ next?: { key: string; /** The same on a controller. */ pad?: string; text: Text }; /** Something has succeeded. */ good?: true }
 /** The glass over the picture, for a game that draws on it with a `Glass` of its own (src/ui/glass.ts): how points of the world come to lie on it, what of it is free, and where the canvas goes. */
 export interface Pane { readonly lens: Lens; readonly room: Room; put(canvas: HTMLElement): void }
 /** The big map, on which a place has to be pointed out (src/ui/pinmap.ts). World and engine stand still meanwhile: whatever happens on it happens by its buttons. */

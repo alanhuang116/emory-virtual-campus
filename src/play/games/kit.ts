@@ -53,7 +53,7 @@ export abstract class Toy implements GameSystem {
   /** Other numbers on the board. The same ones again cost nothing. */
   protected counts(b: Board | undefined): void { const o = this.act?.board; if (!this.act || b === o || (b && o && JSON.stringify(b) === JSON.stringify(o))) return; this.shows({ board: b }); }
   /** Somewhere else, without that being the end of the game. */
-  protected async goes(x: number, z: number, heading: number, y?: number, quick?: boolean): Promise<void> { this.going = true; try { await this.d.go(x, z, heading, y, quick); } finally { this.going = false; } }
+  protected async goes(x: number, z: number, heading: number, y?: number, quick?: boolean): Promise<void> { const n = ++this.trips; this.going = true; try { await this.d.go(x, z, heading, y, quick); } finally { if (n === this.trips) this.going = false; /* whoever leaves on the way and begins again at once is on his second way when the first one ends */ } } private trips = 0;
   /** A clean glass to draw on. */
   protected glass(p: Pane): Glass { let g = this.g; if (!g) { g = this.g = new Glass(p.lens); p.put(g.face); } g.begin(p.room); return g; }
   /** Nothing on the glass any more. */ protected wipe(): false { this.g?.wipe(); return false; }

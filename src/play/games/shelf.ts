@@ -13,7 +13,7 @@ const T = (en: string, zh: string): Text => ({ en, zh });
 const LIST: readonly Entry[] = [
   { id: 'guess', ready: true, icon: 'guess', name: T('Where am I?', '校园猜猜看'), line: T('You stand somewhere on campus. Look round, walk about, then put a pin on the map.', '你被放到校园的某个角落。四处看看、走一走，再到地图上插针。'), best: (v) => T(`Best: ${v.toLocaleString('en-US')} points`, `最高 ${v.toLocaleString('en-US')} 分`), load: () => part(() => import('./guess.ts')) },
   { id: 'darts', ready: true, icon: 'dart', name: T('Darts', '投飞镖'), line: T('Three rounds of three darts. Hold to aim, let go to throw.', '三轮，每轮三支。按住瞄准，松开出手。'), best: (v) => T(`Best: ${v} points`, `最高 ${v} 分`), load: () => part(() => import('./darts.ts')) },
-  { id: 'trees', ready: true, icon: 'measure', name: T('How tall is this tree?', '测树员'), line: T('Measure real trees with a laser instrument, and compare with what a survey aircraft found.', '用激光测高仪量真实的树，再和航空测绘的结果比一比。'), best: (v) => T(`Best: ${v.toFixed(1)}% off`, `最小误差 ${v.toFixed(1)}%`), load: () => part(() => import('./trees.ts')) },
+  { id: 'trees', ready: true, icon: 'measure', name: T('How tall is this tree?', '量树'), line: T('Bring the golden line to the top of the tree and click. That is all.', '把金线移到树顶，点一下，就知道这棵树有多高。'), best: (v) => T(`Best: ${v.toFixed(1)}% off`, `最好成绩：平均只差 ${v.toFixed(1)}%`), load: () => part(() => import('./trees.ts')) },
   { id: 'bubbles', ready: true, icon: 'bubbles', name: T('Soap bubbles', '吹泡泡'), line: T('Dip the wand, blow, and let the wind carry them over the lawn.', '蘸一下泡泡水，轻轻一吹，让风带着它们飘过草坪。'), best: (v) => T(`Best: ${v} in the air`, `最多 ${v} 个同时在空中`), load: () => part(() => import('./bubbles.ts')) },
 ];
 

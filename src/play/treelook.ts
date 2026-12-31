@@ -19,7 +19,7 @@ export interface TreeDeps { player: PlayerSystem; interact: InteractSystem; core
 
 const T = (en: string, zh: string): Text => ({ en, zh }), clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x), soft = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 export const LOOK = T('Look at this tree', '看看这棵树'), HIGH = T('Height, survey of 2018', '高，2018 年航测'), ABOUT = T('Height, estimated', '高，估计'), WIDE = T('Crown', '树冠宽');
-export const HOW = T('How do you know?', '这是怎么知道的？'), MORE = T('Tell me more', '再说一点'), MEASURE = T('Measure it myself', '拿测高仪量一量'), ON = T('Walk on', '继续走'), A_TREE = T('A tree', '一棵树'), NOTHING = T('', '');
+export const HOW = T('How do you know?', '这是怎么知道的？'), MORE = T('Tell me more', '再说一点'), MEASURE = T('Play “How tall is this tree?”', '玩“量树”小游戏'), ON = T('Walk on', '继续走'), A_TREE = T('A tree', '一棵树'), NOTHING = T('', '');
 export const YOUNG = T('It was not there yet when the aircraft came in 2018. Its height is judged from later photographs, so take it as a guess, and its kind as well.', '2018 年飞机来测的时候还没有它，高度是照着后来的照片估的，只能当个大概。树种也是推测的。');
 
 /** So near its bark he has to stand, metres; and how far beyond its leaves when they hang so low that nobody gets to the trunk. */ const REACH = 2.2, SKIRT = 1.4, LOW = 1.9;
