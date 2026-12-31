@@ -647,7 +647,7 @@ def board(q):
 
 
 # ---- what carries the board out of doors. These two are stored in metres as they are, and the grain of the wood is that of the boxes in kit.py
-SHELF = 1.5; HOLES = (-.055, 0., .055); WING = (.397, -.037, 12.)                                               # top of the shelves; its holes from the middle of the wing; hinge of the left wing (x, z) and how far it is turned toward the thrower
+SHELF = 1.395; HOLES = (-.055, 0., .055); WING = (.397, -.037, 12.)                                               # top of the shelves; its holes from the middle of the wing; hinge of the left wing (x, z) and how far it is turned toward the thrower
 def strut(a, b, w, d, mat, c=0.):
     """Board from a to b, which lie side by side in a plane of constant x; w = its measure along x, d = the other one."""
     a, b = np.array(a, float), np.array(b, float); v = b - a; return box(w, np.linalg.norm(v), d, c, mat).rx(np.degrees(np.arctan2(v[2], v[1]))).move(*a)

@@ -1,4 +1,4 @@
-import type { Grasp, Handling, Move, MoveOptions, Spot3 } from '../play/contracts.ts';
+import type { Grasp, Handling, Move, MoveOptions, Spot3, Trio } from '../play/contracts.ts';
 import { BONE_COUNT, type AnimSet, type Clip, type Gender } from './data.ts';
 import { mul, rotate, type Limbs, type Side, type V3 } from './limbs.ts';
 import { blend, Pose, sample, turn } from './pose.ts';
@@ -10,6 +10,8 @@ import { blend, Pose, sample, turn } from './pose.ts';
 
 const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x), soft = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export type Kind = Move | 'come';
+/** Something small between the fingers of the right hand: how far thumb, index finger and the others are closed, and where the tip of the thumb lies on it, in the frame of the hand: to the side of the thumb, along the fingers, out of the palm. */
+export interface Pinch { curl: Trio; tip: Trio }
 interface Act { m: Kind; t: number; end: number; at: Spot3 | null; meet: number; moment?: () => void; ok: () => void; side: Side; w: number; clip: Clip | null; mask: Float32Array | null; rate: number; from: number; /** Stay drawn back while it says so. */ hold?: () => boolean; /** Seconds spent drawn back. */ still: number }
 
 /** Bones a gesture takes over: everything above the hips when standing still, arms and a little of the chest while walking. */
@@ -39,7 +41,7 @@ export class Moves {
   /** The left hand holds an umbrella, the right one a phone: they are left alone. */
   busy: Record<Side, boolean> = { left: false, right: false };
   /** Holding a disc: the fingers of the right hand stay round its rim until it is thrown. */
-  disc = false; private grip = 0;
+  disc = false; private grip = 0; /** Or something smaller: then they lie on that, whatever the arm does meanwhile. */ small: Pinch | null = null;
   /** Added to the head: yaw, pitch, roll. */
   readonly head = new Float32Array(3); /** 0 … 1 for the face. */ smile = 0; brow = 0; open = 0;
   /** How the hips were turned and the body moved, for `arms` to keep the feet where they stood; steps of the feet (left, right: x, y, z) and how far their heels come off the ground. */
@@ -73,7 +75,8 @@ export class Moves {
     if (a.moment && a.t >= a.meet) { const f = a.moment; a.moment = undefined; if (a.m === 'throw') this.disc = false; if (a.m === 'catch') this.disc = true; f(); } else if (a.m === 'throw' && a.t >= a.meet) this.disc = false; else if (a.m === 'throw' && a.t < a.meet) this.disc = true; else if (a.m === 'catch' && a.t >= a.meet) this.disc = true;
     if (a.t >= a.end) { this.act = null; a.ok(); }
   }
-  get idle(): boolean { return !this.act && !this.old && this.grip < 0.02 && !this.plan; }
+  get idle(): boolean { return this.free && this.grip < 0.02; }
+  /** No gesture, and nothing that somebody else has planned: at most there is something between the fingers. */ get free(): boolean { return !this.act && !this.old && !this.plan; }
 
   /** First half, on the pose itself: recorded gestures and the turn of hips and spine. `aim` gives a world point in model space. */
   body(p: Pose, moving: number, aim: (s: Spot3, o: V3) => void): void { const h = this.hips.q; h[0] = h[1] = h[2] = 0; h[3] = 1; this.shift.fill(0); this.feet.fill(0); this.heel.fill(0); this.bent = this.help = 0; if (this.old) this.torso(this.old, p, moving, aim); if (this.act) this.torso(this.act, p, moving, aim); if (this.plan) this.bow(this.plan, p, moving); }
@@ -108,15 +111,22 @@ export class Moves {
   /** Second half, on the solved skeleton: hands to their places, feet kept where they were. */
   arms(p: Pose, l: Limbs, aim: (s: Spot3, o: V3) => void): void {
     const h = this.hips.q, s = this.shift, f = this.feet; if (Math.abs(h[0]) + Math.abs(h[1]) + Math.abs(h[2]) + Math.abs(s[0]) + Math.abs(s[1]) + Math.abs(s[2]) + Math.abs(f[0]) + Math.abs(f[1]) + Math.abs(f[2]) + Math.abs(f[3]) + Math.abs(f[4]) + Math.abs(f[5]) > 1e-3) this.stand(p, l, aim);
-    for (const a of [this.old, this.act]) if (a && !a.clip) this.hands(a, p, l, aim); if (this.grip > 0.02) l.grip(p, 'right', 0.55, 0.55, 0.72, this.grip);
+    for (const a of [this.old, this.act]) if (a && !a.clip) this.hands(a, p, l, aim); if (this.grip > 0.02) this.keep(p, l);
     const u = this.plan, w = u ? soft(0, 1, this.much) * (u.w ?? 1) : 0; for (const side of SIDES) { const g = u?.[side]; if (g && w > 0 && !this.busy[side]) this.hold(g, side, p, l, aim, w * (g.w ?? 1)); l.sk.solve(p, l.arm[side].c, l.arm[side].last); /* the fingers */ }
   }
+  /** The fingers of the right hand stay on what they hold. */
+  private keep(p: Pose, l: Limbs): void {
+    const s = this.small, c = s?.curl; l.grip(p, 'right', c ? c[0] : 0.55, c ? c[1] : 0.55, c ? c[2] : 0.72, this.grip); if (s) { this.within(l, 'right', s.tip[0], s.tip[1], s.tip[2]); l.press(p, 'right', A, this.grip); }
+  }
+  /** A point in the frame of a hand, wherever that hand is now → `A`. */
+  private within(l: Limbs, side: Side, x: number, y: number, z: number): void { l.palmAt(side, H, F, O); A[0] = H[0] + (F[1] * O[2] - F[2] * O[1]) * x + F[0] * y + O[0] * z; A[1] = H[1] + (F[2] * O[0] - F[0] * O[2]) * x + F[1] * y + O[1] * z; A[2] = H[2] + (F[0] * O[1] - F[1] * O[0]) * x + F[2] * y + O[2] * z; }
   /** A hand where the plan has it. */
   private hold(g: Grasp, side: Side, p: Pose, l: Limbs, aim: (s: Spot3, o: V3) => void, w: number): void {
     if (w <= 0) return; const { P } = l.sk, o = g.from === 'chest' ? 9 : 15, on = g.from === 'chest' || g.from === 'head', e = g.elbow, t = g.thumb;
     if (g.from === 'world') { SPOT.x = SPOT.y = SPOT.z = 0; aim(SPOT, P0); const way = (v: ArrayLike<number>, to: Float32Array, at: boolean): void => { SPOT.x = v[0]; SPOT.y = v[1]; SPOT.z = v[2]; aim(SPOT, to); if (!at) for (let k = 0; k < 3; k++) to[k] -= P0[k]; }; way(g.at, H, true); way(g.fingers, F, false); way(g.palm, O, false); if (e) way(e, E, false); if (t) way(t, A, true); H[1] += this.sunk; if (t) A[1] += this.sunk; }
     else for (let k = 0; k < 3; k++) { const b = on ? P[o + k] : 0; H[k] = b + g.at[k]; F[k] = g.fingers[k]; O[k] = g.palm[k]; if (e) E[k] = e[k]; if (t) A[k] = b + t[k]; }
-    const c = g.curl; l.place(p, side, H, F, O, w, e ? E : null, 0.85 * w /* the elbow follows as far as the arm is taken: otherwise it jumps when that begins */); if (c) l.grip(p, side, c[0], c[1], c[2], w); if (t) l.press(p, side, A, w);
+    const way = t && w < 1; let x = 0, y = 0, z = 0; if (way) { /* the hand is not there yet: its thumb lies as it will, against the hand and not against the thing */ const f = 1 / (Math.hypot(F[0], F[1], F[2]) || 1); for (let k = 0; k < 3; k++) { F[k] *= f; A[k] -= H[k]; } const q = O[0] * F[0] + O[1] * F[1] + O[2] * F[2]; for (let k = 0; k < 3; k++) O[k] -= F[k] * q; const n = 1 / (Math.hypot(O[0], O[1], O[2]) || 1); for (let k = 0; k < 3; k++) { O[k] *= n; y += A[k] * F[k]; z += A[k] * O[k]; } x = A[0] * (F[1] * O[2] - F[2] * O[1]) + A[1] * (F[2] * O[0] - F[0] * O[2]) + A[2] * (F[0] * O[1] - F[1] * O[0]); }
+    const c = g.curl; if (g.girdle) l.shrug(p, side, g.girdle * w); l.place(p, side, H, F, O, w, e ? E : null, 0.85 * w /* the elbow follows as far as the arm is taken: otherwise it jumps when that begins */); if (g.spread) l.unwind(p, side, g.spread * w); if (c) l.grip(p, side, c[0], c[1], c[2], w); if (t) { if (way) this.within(l, side, x, y, z); l.press(p, side, A, w); }
   }
   /** Hips turned and moved, feet not: both legs reach back to where they stood, or to where a step takes them. */
   private stand(p: Pose, l: Limbs, aim: (s: Spot3, o: V3) => void): void {

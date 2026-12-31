@@ -4,7 +4,7 @@ import type { Actor, Handling, Move, MoveOptions, Role, Spot3 } from '../play/co
 import { SEAT, type Agent, type Seat, type Sim } from './npc.ts';
 import type { AnimSet } from './data.ts';
 import type { Limbs, V3 } from './limbs.ts';
-import { Moves } from './moves.ts';
+import { Moves, type Pinch } from './moves.ts';
 import { turn, type Pose } from './pose.ts';
 import { Mask, type Exact } from './poses.ts';
 import { drive, heels } from './rider.ts';
@@ -116,13 +116,14 @@ export class Part implements Actor, Exact {
     const j = this.job, t = this.moves?.target; if (t) return t; if (this.helm && this.look === null && this.spoken <= 0) return this.ahead; if (j && j.kind !== 'seat' && this.spoken <= 0 && !(this.look !== null && this.look !== 'player')) return null;
     if (this.look === null) return this.spoken > 0 ? (this.away > -1.1 ? this.playerHead() : null) : null; if (this.look !== 'player') return this.look; return this.away > -0.9 || this.spoken <= 0 ? this.playerHead() : null;
   }
-  /** In the middle of a gesture, or with something in the hand. */
-  private get busy(): boolean { return this.exact; }
+  /** In the middle of a gesture, or with something in the hand that is in the way. */
+  private get busy(): boolean { return this.exact && !(this.trifle && this.moves?.free); }
+  /** What is in the hand is no longer than a finger, and thumb and fingers lie on it like this: with a piece of chalk one shifts one's weight and looks about like anybody else. */ trifle: Pinch | null = null;
   private playerHead(): Spot3 { const s = this.host.sim; return this.eye.set(s.px, s.py + 1.6, s.pz); }
 
   think(dt: number, env: EnvironmentState): void {
     const a = this.a, s = this.host.sim, j = this.job; if (this.spoken > 0) { this.spoken -= dt; if ((this.away -= dt) < -1.1) this.away = 1.8 + s.rnd() * 3; }
-    const M = this.moves; this.asked += dt; if (M) { if (!M.act) M.disc = this.asked < 0.25; M.advance(dt, this.spoken > 0); this.keener += ((M.target ? 1 : 0) - this.keener) * (1 - Math.exp(-6 * dt)); }
+    const M = this.moves; this.asked += dt; if (M) { M.small = this.trifle; if (!M.act) M.disc = this.asked < 0.25; M.advance(dt, this.spoken > 0); this.keener += ((M.target ? 1 : 0) - this.keener) * (1 - Math.exp(-6 * dt)); }
     if (this.seat) { this.carry(this.seat, dt); this.wait(dt); } else if (a.mode === 'sit' && a.rising) { const c = s.clips[a.gender]; if (a.b === c.standup && a.bt > 0.985) { const d = c.standup.travel[1] * a.scale; a.x += Math.sin(a.yaw) * d; a.z += Math.cos(a.yaw) * d; a.zb -= c.standup.travel[1]; a.rising = false; s.freeSeat(a); a.mode = 'stand'; a.ahead = 0; a.floor = s.world.floorHeight(a.x, a.z, a.y + 0.8); this.yaw = a.yaw; } }
     else if (!j) this.wait(dt); else if (j.kind === 'go') this.go(j, dt); else this.takeSeat(j, dt);
     this.position.set(a.x, a.y, a.z); void env;

@@ -91,6 +91,17 @@ export class Limbs {
   place(p: Pose, side: Side, at: V3, fingers: V3, out: V3, w = 1, pole: V3 | null = null, pull = 1): number {
     if (w <= 0) return -1; const l = this.arm[side]; this.wrist(side, at, fingers, out, W); const gap = this.reach(p, side, W[0], W[1], W[2], w, pole, pull); this.orient(p, l.c, R, w); this.sk.solve(p, l.c, l.last); return gap;
   }
+  /** The shoulder itself, raised with the collar bone by so many radians. */
+  shrug(p: Pose, side: Side, up: number): void { const l = this.arm[side], h = side === 'left' ? up / 2 : -up / 2, q = T.q; q[0] = q[1] = 0; q[2] = Math.sin(h); q[3] = Math.cos(h); this.turn(p, this.par[l.a], q); this.sk.solve(p, this.par[l.a], l.last); }
+  /**
+   * An arm turns in its shoulder, and a hand on its forearm, about their own length, and the skin there is wrung like a cloth. The elbow takes over `k` (0 … 1) of both, where between two bent pieces nobody sees it:
+   * the upper arm goes back and the forearm goes along with the hand. Every joint, and the hand, stays where it is.
+   */
+  unwind(p: Pose, side: Side, k: number): void {
+    const { D, J } = this.sk, l = this.arm[side], r = T.r, s = T.s, along = (from: number, to: number): void => { for (let i = 0; i < 3; i++) V[i] = J[to * 3 + i] - J[from * 3 + i]; norm(V); }, turned = (a: number, b: number): number => { r[0] = -D[a * 4]; r[1] = -D[a * 4 + 1]; r[2] = -D[a * 4 + 2]; r[3] = D[a * 4 + 3]; mul(r, 0, D, b * 4, s, 0); const t = 2 * Math.atan2(s[0] * V[0] + s[1] * V[1] + s[2] * V[2], s[3]); return t > Math.PI ? t - 2 * Math.PI : t < -Math.PI ? t + 2 * Math.PI : t; };
+    for (let i = 0; i < 4; i++) KEPT[i] = D[l.c * 4 + i]; along(l.b, l.c); const wrist = turned(l.b, l.c); mul(D, l.b * 4, this.axis(V, wrist * k), 0, FORE, 0); along(l.a, l.b); const top = turned(this.par[l.a], l.a); mul(D, l.a * 4, this.axis(V, -top * k), 0, R, 0);
+    this.orient(p, l.a, R); this.sk.solve(p, l.a, l.last); this.orient(p, l.b, FORE); this.sk.solve(p, l.b, l.last); this.orient(p, l.c, KEPT); this.sk.solve(p, l.c, l.last);
+  }
   /** Where the wrist is when the palm is in that place → `to`. */
   wrist(side: Side, at: V3, fingers: V3, out: V3, to: V3): void {
     const h = this.palm[side], l = this.arm[side], y = Y, z = Z, x = X, q = Q; for (let k = 0; k < 3; k++) y[k] = fingers[k]; norm(y); const c = dot(out, y); for (let k = 0; k < 3; k++) z[k] = out[k] - y[k] * c; if (norm(z) < 1e-4) { z[0] = 0; z[1] = -1; z[2] = 0; } cross(y, z, x);
@@ -110,7 +121,7 @@ export class Limbs {
   }
 }
 /** From the last joint of a thumb to its tip, metres. */
-const TIP = 0.031, SOLE = new Float32Array(4), KNEE = new Float32Array([1, 0, 0]), X = new Float32Array(3), Y = new Float32Array(3), Z = new Float32Array(3), Q = new Float32Array(4), Q2 = new Float32Array(4), R = new Float32Array(4), W = new Float32Array(3), V = new Float32Array(3);
+const TIP = 0.031, SOLE = new Float32Array(4), KEPT = new Float32Array(4), FORE = new Float32Array(4), KNEE = new Float32Array([1, 0, 0]), X = new Float32Array(3), Y = new Float32Array(3), Z = new Float32Array(3), Q = new Float32Array(4), Q2 = new Float32Array(4), R = new Float32Array(4), W = new Float32Array(3), V = new Float32Array(3);
 /** out ← q · v · q⁻¹ */
 export function rotate(q: ArrayLike<number>, i: number, v: V3, out: V3): V3 {
   const x = q[i], y = q[i + 1], z = q[i + 2], w = q[i + 3], a = v[0], b = v[1], c = v[2], tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a); out[0] = a + w * tx + y * tz - z * ty; out[1] = b + w * ty + z * tx - x * tz; out[2] = c + w * tz + x * ty - y * tx; return out;

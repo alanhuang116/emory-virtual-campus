@@ -102,6 +102,8 @@ export interface Grasp {
   /** Thumb, index finger and the other three: 0 stretched … 1 closed. */ curl?: Trio;
   /** The tip of the thumb on a point of the thing: a stick, a button. */ thumb?: Trio;
   /** 0 … 1: how much of the arm this has taken from the movement of the body. */ w?: number;
+  /** Radians: the shoulder raised with the collar bone, as every arm does it that goes up. */ girdle?: number;
+  /** 0 … 1: so much of what the arm is turned about its own length in the shoulder, and the hand on the forearm, the elbow takes over: skin and sleeve are not wrung there like a cloth. */ spread?: number;
 }
 /** What a figure does with a thing that is no part of it. One live object: whoever gave it changes the numbers, the body follows in the same frame. It comes in within a quarter of a second and goes again as softly. */
 export interface Handling {

@@ -80,7 +80,7 @@ export default class Darts extends Toy {
     const { ctx, d, lane } = this, { player, crowd } = d, f = d.props!.field, fine = ctx.quality.tier === 'high' || ctx.quality.tier === 'ultra'; this.arriving = false; this.clear();
     const s = (this.stand = new Stand(f, fine)); s.object.matrixAutoUpdate = false; s.object.matrix.copy(lane.out); ctx.scene.add(s.object); s.object.updateMatrixWorld(true); this.block(true); const best = d.core()?.save.best('darts'); if (best) s.slates[1].best(best);
     this.aspect = ctx.camera.aspect; this.first = player.firstPerson; this.eyes = this.first || null; this.owns = this.own; this.whole = 0; if (this.first) player.toggleView(); player.lent.keys = player.lent.view = true; player.keys.settle(); this.me = this.side(0, new Visitor(player, lane)); this.head.set(0, 1.62 * this.me.size, this.me.line + 0.08); this.brow = this.head.z; this.headed = false; this.shown = 'ready'; this.view = new View(this.lead('ready')); this.view.calm = d.calm(); d.cut(); if (!this.listed) { player.lenses.push(this.lens); this.listed = true; }
-    crowd?.keepFree?.(PLACE.x, PLACE.z, 7); const a = this.cast('darts-1', 1.35, -2.95, -0.42), b = a && this.cast('darts-2', WATCH.x, WATCH.z, WATCH.turn); if (a) { const one = new Student(a, lane); one.a.umbrella = false; this.other = this.side(1, one); this.arm(this.other); } if (b) this.scribe = new Scribe(new Student(b, lane), s, lane, ctx.scene, new Chalk(), (p) => this.noise(chalked(0.05), p.x, p.y, p.z, 0.5));
+    crowd?.keepFree?.(PLACE.x, PLACE.z, 7); const a = this.cast('darts-1', 1.35, -2.95, -0.42), b = a && this.cast('darts-2', WATCH.x, WATCH.z, WATCH.turn); if (a) { const one = new Student(a, lane); one.a.umbrella = false; this.other = this.side(1, one); this.arm(this.other); } if (b) this.scribe = new Scribe(new Student(b, lane), s, lane, ctx.scene, new Chalk(), (p, s) => this.noise(chalked(s * 0.5), p.x, p.y, p.z, 0.5));
     this.empty = true; this.hand();
   }
   /** Somebody of the crowd, or nobody where there are no people: then he plays alone. */
@@ -167,7 +167,7 @@ export default class Darts extends Toy {
     if (!s.leaves && s.turns.length && this.me) this.due = s.who === 0 && this.other ? this.other : this.me.turns.length < 3 ? this.me : null; this.tell();
   }
   /** Where he stands for what he has to do next: before a dart on the ground, or before the board. */
-  private spot(s: Side): [number, number] { const f = this.fallen(s), k = mix(1, s.size, 0.6); if (f) { const e = f.flight.pose(M).elements; return [e[12] + 0.13 * k, Math.min(e[14] - 0.4 * k, -0.42)]; } const [x, z] = s.body.before(this.stuck(s).map((q) => q.hit), BOARD.height); return [clamp(x, -0.12, 0.3), z]; }
+  private spot(s: Side): [number, number] { const f = this.fallen(s), k = mix(1, s.size, 0.6); if (f) { const e = f.flight.pose(M).elements; return [e[12] + 0.13 * k, Math.min(e[14] - 0.4 * k, -0.42)]; } const [x, z] = s.body.before(this.stuck(s).map((q) => q.hit), BOARD.height); return [clamp(x, -0.12, this.scribe ? 0.08 : 0.3 /* beside him somebody writes, and needs room for an elbow */), z]; }
   private arrive(s: Side): void {
     const f = this.fallen(s); if (!f) { this.strip(s); return; } if (!f.flight.lies) return; s.is('lifts'); s.body.lift(f.dart, f.flight.pose(new THREE.Matrix4()), () => { f.state = 0; f.still = 0; }, () => { s.is('goes'); if (!this.fallen(s) && !this.stuck(s).length) { this.finished(s); return; } const to = this.spot(s); s.doll.walk(to, 0, 1.2); });
   }

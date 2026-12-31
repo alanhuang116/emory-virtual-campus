@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { GameContext } from '../../../core/types.ts';
 import type { PropField, PropNode } from '../../../world/props/field.ts';
 import { BOARD } from './board.ts';
-import { Slate } from './slate.ts';
+import { Slate, SLATE } from './slate.ts';
 
 /**
  * Board, stand, line and darts, put together from the parts of the prop library (tools/props/handheld.py; the numbers here are the ones over there, in metres).
@@ -42,7 +42,7 @@ export class Programs {
   dispose(): void { for (const m of this.all) m.dispose(); this.dot.dispose(); }
 }
 
-/** A piece of chalk, seen only while somebody writes with it: it comes from the shelf of the door, where others like it lie. Its end is ahead, its middle 3 cm behind that. It is thinner than a dot of any shadow map. */
+/** A piece of chalk in the hand of whoever keeps the score. Its end is ahead, its middle 3 cm behind that. It is thinner than a dot of any shadow map. */
 export class Chalk {
   readonly object = group(); readonly at = this.object.matrix; private m: THREE.Mesh; private dot = dotted();
   constructor() { this.object.name = 'chalk'; this.object.matrixAutoUpdate = false; this.m = new THREE.Mesh(new THREE.CylinderGeometry(0.0048, 0.0052, 0.06, 9), chalky(this.dot, false)); this.m.rotation.x = Math.PI / 2; this.m.receiveShadow = true; this.object.add(this.m); }
@@ -59,9 +59,9 @@ export class Stand {
     const { object, rests, slates, doors } = this, solid: number[] = [], pane = (m: THREE.Matrix4 | null, x0: number, x1: number, y0: number, y1: number, z: number): void => { for (const [x, y] of [[x1, y0], [x0, y0], [x0, y1], [x1, y0], [x0, y1], [x1, y1]]) { const p = V(x, y, z); if (m) p.applyMatrix4(m); solid.push(p.x, p.y, p.z); } };
     object.name = 'darts'; pane(null, -0.394, 0.394, 1.266, 2.174, 0.045); node(f, 'dart_stand', object, undefined, undefined, 1); node(f, 'dart_board', object, V(0, BOARD.height, 0)); node(f, 'dart_line', object, V(0, 0, -BOARD.line), undefined, 1);
     for (const s of [1, -1]) {
-      const door = group(object, V(s * 0.397, 0, -0.037)); door.rotation.y = s * 12 * D; door.updateMatrix(); doors.push(door.matrix.clone()); pane(door.matrix, s > 0 ? 0.003 : -0.367, s > 0 ? 0.367 : -0.003, 1.284, 2.176, 0.0112); const slate = new Slate(fine ? 2 : 1, s as 1 | -1), m = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.57), chalky(slate.map, true));
-      m.position.set(s * 0.185, 1.8425, 0.0068); m.rotation.y = Math.PI; m.receiveShadow = true; door.add(m); slates.push(slate); this.meshes.push(m);
-      for (const h of [-0.055, 0, 0.055]) rests.push(new THREE.Matrix4().compose(V(s * (0.185 + h), 1.4418, -0.032), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0.5 + h * 9)), V(1, 1, 1)).premultiply(door.matrix));
+      const door = group(object, V(s * 0.397, 0, -0.037)); door.rotation.y = s * 12 * D; door.updateMatrix(); doors.push(door.matrix.clone()); pane(door.matrix, s > 0 ? 0.003 : -0.367, s > 0 ? 0.367 : -0.003, 1.284, 2.176, 0.0112); const slate = new Slate(fine ? 2 : 1, s as 1 | -1), m = new THREE.Mesh(new THREE.PlaneGeometry(SLATE.wide, SLATE.high), chalky(slate.map, true));
+      m.position.set(s * SLATE.aside, SLATE.middle, 0.0068); m.rotation.y = Math.PI; m.receiveShadow = true; door.add(m); slates.push(slate); this.meshes.push(m);
+      for (const h of [-0.055, 0, 0.055]) rests.push(new THREE.Matrix4().compose(V(s * (0.185 + h), 1.3368, -0.032), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0.5 + h * 9)), V(1, 1, 1)).premultiply(door.matrix));
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(solid, 3)); this.mask = new THREE.Mesh(g, masked()); this.mask.renderOrder = -100; object.add(this.mask); this.meshes.push(this.mask);
   }

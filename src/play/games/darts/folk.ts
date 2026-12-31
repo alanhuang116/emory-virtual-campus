@@ -46,6 +46,7 @@ export class Student implements Doll {
   readonly at = new THREE.Matrix4(); readonly steps = false; far = 0; readonly a: Body; private way: readonly number[] = []; private i = 0; private pace = 1.3; private goes = false; private v = new THREE.Vector3(); private s = new THREE.Vector3(); private q = new THREE.Quaternion(); private yaw = 0; private t = 0; private idle = 0; private tries = 0;
   constructor(readonly actor: Actor, private lane: Lane) { this.a = (actor as unknown as { a: Body }).a; this.yaw = this.a.yaw; this.turned = lane.heading - Math.PI + this.yaw; }
   get build(): 'm' | 'f' { return this.a.gender; }
+  /** Against somebody of ordinary size. */ get size(): number { return this.a.scale; }
   read(): void { const a = this.a; this.at.compose(this.v.set(a.x, a.y, a.z), this.q.setFromAxisAngle(UP, a.yaw), this.s.setScalar(a.scale)).premultiply(this.lane.into); }
   hand(side: 'left' | 'right', out: THREE.Matrix4): THREE.Matrix4 { return bare(this.actor.hand(side, out).premultiply(this.lane.into)); }
   use(h: Handling | null): void { this.actor.use?.(h); }
