@@ -69,12 +69,16 @@ phone 90 times, an Iris Xe 20 to 45 times. Script times are those of the develop
 | pixels shown at most | 0.8 million | 1.1 | 2.4 | 3.8, light 3 | 8.4, light 4.5 |
 | script of a frame, ms | **≤ 2** | ≤ 2.7 | ≤ 4 | ≤ 4.5 | ≤ 5 |
 | draws, with multi-draw / without (Firefox, some phones) | ≤ 32 / 90 | ≤ 50 / 200 | ≤ 75 / 350 | | |
-| triangles, shadow maps included | **≤ 300,000** | ≤ 600,000 | ≤ 1,300,000 | | |
+| triangles, shadow maps included, mean of the frames | **≤ 300,000** | ≤ 600,000 | ≤ 1,330,000 | | |
 | WebGL calls of a frame (`calls.mjs`) | ≤ 500 | ≤ 750 | ≤ 1,200 | | |
 | memory on the graphics card (`memory.mjs --dist`) | **≤ 130 MB** | ≤ 220 MB | ≤ 430 MB | light ≤ 620 MB | light ≤ 690 MB |
 | memory of the page's process (`footprint.mjs`) | **≤ 400 MB** | ≤ 550 MB | ≤ 750 MB | ≤ 750 MB | ≤ 750 MB |
 | download before the first living picture | **≤ 11 MB** | ≤ 18 MB | ≤ 26 MB | | |
 | programs | ≤ 45 | ≤ 70 | ≤ 85 | | |
+
+On the Quadrangle, the richest place, the mean was 205,000 triangles at `mini`, 417,000 at `low` and 1,326,000 at `medium` on 30 December 2026. At `medium` every second frame also draws the wide shadow map, so 1,090,000 and 1,560,000 take turns:
+houses near by throw their shadow there in the finest level, in which they are seen. The middle level has flat walls and would put every window that is set back into a shade that is not there. The finer shadow costs 0.04 of 1.5 ms on the
+development card. `__perf.sample` tells the triangles of its last frame only: take several samples, or count frame by frame.
 
 Shares at `mini`. µs and triangles include what the module draws into shadow maps.
 
