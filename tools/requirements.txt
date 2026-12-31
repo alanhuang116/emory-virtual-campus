@@ -1,0 +1,87 @@
+# The Python packages of the tools (Python 3.11, 64-bit Windows). The game itself needs none of them.
+#   python -m venv .cache/tools/venv
+#   .cache/tools/venv/Scripts/python.exe -m pip install -r tools/requirements.txt
+#   .cache/tools/venv/Scripts/python.exe -m pip install --no-deps opencv-python-headless==5.1.0.95 tokenizers==0.21.4
+# The second step stands apart because opencv asks for numpy 2 and Blender (bpy) for numpy 1: with 1.26.4 both work.
+# Should a package have gone from the net: the group "11-programs" of tools/backup.py holds all of them; add  --no-index --find-links .cache/tools/wheels  to both commands.
+# Recording new voices needs a kit of its own, see tools/voice/speak.py.
+affine==3.0.1
+anyio==4.16.0
+attrs==26.1.0
+audioread==3.1.0
+beautifulsoup4==4.15.0
+bpy==4.5.18
+Brotli==1.2.1
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+click-plugins==1.1.1.2
+click==8.5.1
+cligj==0.7.2
+cloudpickle==3.1.3
+colorama==0.4.6
+coloredlogs==15.0.1
+contourpy==1.3.3
+cycler==0.12.1
+Cython==3.3.2
+decorator==5.3.2
+filelock==4.7.0
+flatbuffers==26.12.11
+fonttools==4.69.1
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.1
+httpx2==2.18.1
+huggingface_hub==2.8.0
+humanfriendly==10.1
+idna==3.22
+ImageIO==2.39.0
+joblib==1.6.0
+kiwisolver==1.5.1
+laspy==2.7.0
+lazrs==0.8.2
+lazy-loader==0.6
+librosa==0.11.0
+llvmlite==0.50.0
+mapbox_earcut==2.1.0
+matplotlib==3.11.2
+mpmath==1.3.0
+msgpack==1.2.4
+narwhals==2.31.0
+networkx==3.6.1
+numba==0.68.1
+numpy==1.26.4
+onnxruntime==1.17.3
+packaging==26.4
+pillow==13.0.0
+platformdirs==4.16.0
+pooch==1.9.0
+protobuf==7.37.1
+pycparser==3.12
+pyloudnorm==0.2.0
+pyparsing==3.3.4
+pyproj==3.7.2
+pyreadline3==3.6.1
+python-dateutil==4.0.0
+PyYAML==6.0.5
+rasterio==1.4.4
+requests==2.34.2
+scikit-image==0.26.0
+scikit-learn==1.9.1
+scipy==1.17.1
+shapely==2.2.0
+soundfile==0.14.0
+soupsieve==2.10
+soxr==1.2.0
+sympy==1.14.0
+threadpoolctl==3.8.0
+tifffile==2026.3.3
+tqdm==4.70.2
+trimesh==5.2.6
+truststore==0.10.5
+typing_extensions==4.16.0
+tzdata==2026.6
+urllib3==2.8.1
+zopfli==0.4.3
+zstandard==0.26.0

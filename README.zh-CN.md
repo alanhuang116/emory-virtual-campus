@@ -81,6 +81,8 @@ npm run build      # 生成 dist/，纯静态文件
 
 推送到 `main` 分支后，GitHub 会自动构建并发布网站（`.github/workflows/pages.yml`）。`dist/` 可以放在任何静态网站服务器的任何目录下。
 
+电脑上的文件夹丢了，或者想从原始素材重做：见 [docs/REBUILD.md](docs/REBUILD.md)（开头是中文）。
+
 ## 托管流量
 
 GitHub Pages 每月约允许 100 GB 流量，大约相当于 2,000 次首次访问。访问量更大时，请把 `dist/` 放到自己的服务器或 CDN 上。

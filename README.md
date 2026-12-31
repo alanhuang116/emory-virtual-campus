@@ -90,6 +90,8 @@ Every push to `main` builds the site and publishes it with GitHub Pages (`.githu
 | `docs/` | [how it is built](docs/ARCHITECTURE.md), [what the game is](docs/GAMEPLAY.md), [how it looks](docs/STYLE.md), [sources of the texts](docs/SOURCES.md), building briefs |
 | `dev/` | pages for checking single parts |
 
+How everything can be made again from GitHub alone, should the working copy be lost: [docs/REBUILD.md](docs/REBUILD.md).
+
 ## Hosting
 
 GitHub Pages allows about 100 GB of traffic a month, roughly 2,000 first visits. For more visitors, put `dist/` on a web server or a content network of your own.
