@@ -146,7 +146,7 @@ export class Part implements Actor, Exact {
   private takeSeat(j: Extract<Job, { kind: 'seat' }>, dt: number): void {
     const a = this.a, s = this.host.sim, c = s.clips[a.gender]; if (a.mode === 'sit' && !a.rising && j.phase < 3 && a.seat !== j.seat) { this.rise(); return; }
     if (j.phase === 0) { if (j.way) { const left = this.along(j.way, Math.min(a.pace, Math.sqrt(2.4 * Math.max(0, j.way.total - j.way.s)) + 0.12), dt); if (left > 0.12) return; j.way = null; } if (a.speed > 0) { s.steer(a, a.x + Math.sin(a.yaw), a.z + Math.cos(a.yaw), 0, dt); return; } a.mode = 'stand'; j.phase = 1; }
-    if (j.phase === 1) { if (j.seat && s.turnTo(a, yawOf(j.seat.heading), dt, 0.1)) return; if (a.mix < 1 && a.b.kind === 'move') return; j.phase = 2; if (!j.seat) { s.settle(a); a.mode = 'lawn'; s.play(a, c.lawn, 1.1); j.phase = 4; } }
+    if (j.phase === 1) { if (j.seat && s.turnTo(a, yawOf(j.seat.heading), dt, 0.1)) return; if (a.b.kind === 'move' && !a.queue) s.play(a, c.idle, 0.3); if (a.mix < 1 || a.queue) return; j.phase = 2; if (!j.seat) { s.settle(a); a.mode = 'lawn'; s.play(a, c.lawn, 1.1); j.phase = 4; } }
     if (j.phase === 2 && j.seat) { const q = j.seat, d = c.sitdown.travel[0]; a.zb = d; a.x = q.x; a.z = q.z; a.y = a.floor = q.y - SEAT * a.scale; a.yaw = yawOf(q.heading); a.mode = 'sit'; s.takeSeat(a, q); a.mix = 1; a.queue = null; s.play(a, c.sitdown, 0.3, 0); j.phase = 3; }
     else if (j.phase === 3) { if (a.bt > 0.98 && a.b === c.sitdown) { s.play(a, s.rnd() < 0.5 ? c.sit : c.sit2, 0.6); j.phase = 4; } } else if (j.phase === 4) this.finish(true);
   }

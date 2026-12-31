@@ -52,6 +52,15 @@ def heading_chars():
     for f in sorted((ROOT / 'src/play').glob('*.ts')) if (ROOT / 'src/play').exists() else []:
         for zh in re.findall(r"zh: ?'((?:[^'\\]|\\.){1,40})'", f.read_text('utf8')):
             seen |= set(zh)
+    # The small games and the drone: names, titles and results, the short ones of their words.
+    for f in sorted((ROOT / 'src/play').glob('*/**/*.ts')):
+        for zh in re.findall(r"T\('(?:[^'\\]|\\.)*', ?'((?:[^'\\]|\\.){1,8})'\)", f.read_text('utf8')):
+            seen |= set(zh)
+    # What the figures wear: it stands under the one that the visitor chooses on the first page.
+    seen |= set(re.findall(r'[\u3400-\u9fff]', (ROOT / 'public/assets/characters/people.json').read_text('utf8')))
+    # The first page, before anything else is there.
+    for zh in re.findall(r'[\u3400-\u9fff]{1,12}', (ROOT / 'index.html').read_text('utf8')):
+        seen |= set(zh)
     for extra in ('dev/ui.fixture.ts',):
         p = ROOT / extra
         if p.exists():
