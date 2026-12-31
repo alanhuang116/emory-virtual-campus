@@ -22,6 +22,10 @@ EDITS = [
     ("brick", box(-236.35, -14.85, -234.45, -13.7), "Atwood, gap in the brick beside the lower steps"),
     ("concrete", Point(-20.5, 275.5).buffer(1.6), "McDonough Plaza, stray patch of brick in the walk"),
     ("concrete", Polygon([(-68.84, -2.38), (-67.91, -3.66), (-67.54, -4.13), (-68.30, -4.31), (-69.0, -3.3)]).buffer(.02, join_style="mitre"), "Convocation Hall, walk from the foot of the ramp"),
+    ("concrete", Polygon([(11.63, 257.94), (12.0, 258.06), (13.0, 258.39), (14.0, 258.72), (15.0, 259.06), (16.0, 259.38), (16.1, 259.0), (14.2, 258.2), (12.9, 257.6), (12.6, 257.2), (13.0, 256.0), (13.4, 255.0), (12.87, 255.0), (12.47, 256.0), (12.06, 257.0), (12.0, 257.08)]), "Emory Student Center, corner of the south terrace: paved up to its granite walls"),
+    ("asphalt", Polygon([(170.15, -147.75), (170.6, -147.3), (170.95, -146.3), (171.55, -145.2), (172.9, -145.2), (174.3, -146.3), (175.4, -147.8), (174.0, -148.2), (172.0, -148.68), (170.9, -148.94), (170.2, -149.1)]), "Fishburne Parking Deck, drive at the north end: no island before the slab with the barriers (aerial photograph)"),
+    ("concrete", unary_union([box(513.2, 60.72, 514.3, 68.0), box(513.2, 60.72, 515.9, 62.3), box(513.2, 65.25, 515.9, 68.0)]), "Lowergate East Parking Deck, ground under the slab on both sides of the drive in"),
+    ("concrete", box(459.9, -15.95, 463.4, -13.9), "Lowergate East Parking Deck, sliver of brick beside the lowest flight", "under the deck as well"),
     (None, Polygon([(-73.0, 495.6), (-70.0, 493.4), (-65.0, 491.1), (-60.0, 489.2), (-55.0, 486.6), (-50.0, 485.3), (-45.0, 483.4), (-40.0, 481.4), (-35.0, 479.3), (-31.0, 477.7), (-31.0, 476.0), (-40.0, 478.4), (-50.0, 482.2), (-60.0, 485.4), (-66.0, 488.2), (-71.0, 491.0), (-75.0, 494.0)]), "Facilities Management Drive, foot of the bank south of it: the street begins where the survey is level"),
 ]
 
@@ -65,22 +69,27 @@ def gaps(P, solid, rings=None, thin=.35, small=.8):
 def main():
     f = os.path.join(WORK, "final.pkl"); start = os.environ.get("LATE_FROM"); F = pickle.load(open(os.path.join(WORK, start) if start else f, "rb")); P = F["patch"]; road = F["road"]; B = F["buildings"]; done = []; clean = lambda g: shapely.multipolygons(p) if (p := parts(g, 1e-4)) else Polygon()  # nothing may be left: a layout made anew from the first step has not every sliver of the last one
 
-    def put(m, g, what="", keep=False, quiet=False):  # keep: the edge of the street stays as it is (a filled sliver beside it must not notch it, kerbs would break there)
+    def put(m, g, what="", keep=False, quiet=False, within=False):  # keep: the edge of the street stays as it is (a filled sliver beside it must not notch it, kerbs would break there); within: paving of the street itself
         nonlocal road
-        if keep and m != "asphalt": g = clean(g.difference(road))
+        if keep and not within and m != "asphalt": g = clean(g.difference(road))
         for k in P:
             if k != m and not P[k].is_empty and P[k].intersects(g): P[k] = clean(P[k].difference(g))
         if m: P[m] = clean(P[m].union(g))
-        if not keep or m == "asphalt": road = clean(road.union(g) if m == "asphalt" else road.difference(g))
+        if not within and (not keep or m == "asphalt"): road = clean(road.union(g) if m == "asphalt" else road.difference(g))
         if not quiet: done.append((m, g))  # quiet: the map of surfaces keeps what it has
         if what: print(f"  {m or 'none':9s}{g.area:7.1f} m2  {what}")
     gate = [("asphalt", Polygon(q["poly"]).buffer(0), q["what"]) for q in wishes.terrain()["paving"] if q["file"] == "gate_terrain.json" and q.get("mat") == "asphalt"]
     gate += [("brick", Polygon(q["poly"]).buffer(0), q["what"]) for q in wishes.terrain()["paving"] if q["file"] == "few_terrain.json" and q.get("mat") == "brick"]
-    for m, g, what in [*EDITS, *gate]: put(m, g.difference(B) if m != "asphalt" else g, what)
-    for q in json.load(open(os.path.join(ROOT, "tools", "ground", "places.json"), encoding="utf8"))["places"]:  # single places; the edge of the street stays
-        g = Polygon(q["poly"]).buffer(0)
+    for m, g, what, *whole in [*EDITS, *gate]: put(m, g if m == "asphalt" or whole else g.difference(B), what)
+    inlay = []  # brick and concrete of the streets themselves: the net keeps their thin bands, and no paint lies on them
+    for q in json.load(open(os.path.join(ROOT, "tools", "ground", "places.json"), encoding="utf8"))["places"]:  # single places. The edge of the street stays, unless "street" is true: then it moves, and what is laid there is no longer street; "in": paving of the street itself; "only": the same, cut off at the edge of the street
+        g = Polygon(q["poly"]).buffer(0); s = q.get("street")
         if q.get("open"): B = F["buildings"] = clean(B.difference(g))
-        put(q["mat"], clean(g.difference(B)), q["what"], keep=not q.get("street"))
+        g = clean(g.intersection(road)) if s == "only" else clean(g.difference(B))
+        if s in ("in", "only"): inlay.append(g)
+        put(q["mat"], g, q["what"], keep=not s, within=s in ("in", "only"))
+    q = [g for g in shapely.get_parts(road) if g.area < .3]  # crumbs of a street whose edge has moved: they would lie as small pits in the walk
+    if q: C = {}; [C.setdefault(max(PAVED, key=lambda m: P[m].intersection(g.buffer(.1)).area), []).append(g.buffer(.02)) for g in q]; [put(m, unary_union(g), f"{len(g)} crumbs of streets in the paving") for m, g in C.items()]
     g = Polygon([(368.3, 114.0), (369.0, 117.3), (373, 118.9), (380, 120.8), (386.5, 122.2), (396.8, 123.0), (397, 119.5), (388.9, 119.2), (380.9, 110.6), (381, 110.1), (370.9, 110.0), (368.3, 111.5)]).difference(unary_union([road, B])).buffer(0); put("concrete", g, "Clifton Tower, paving under the overhang and the skyway")
     dooley.lay(F, lambda m, g, what: put(m, clean(g.difference(B)), what, keep=True))
     # ---- small pieces of paving and planting that lie by themselves in a thicket: dead grass and leaves that the program took for them; nobody has paved or planted there
@@ -138,7 +147,7 @@ def main():
     g = unary_union([q for v in pickle.load(open(os.path.join(WORK, "footprints.pkl"), "rb")).values() for q in v.get("cover", ())]).buffer(.04, join_style="mitre").intersection(P["bed"]).difference(unary_union(edits.PLANTED)); put("concrete", clean(g), "beds under the floors of buildings", keep=True, quiet=True)  # their cushion of mulch would come through
     put("bed", clean(unary_union(edits.PLANTED).difference(road)), "planters inside the outline of a house", keep=True); F["floors"] = clean(unary_union([F["floors"].difference(unary_union(edits.PLANTED)), *edits.RINGS]))
     g = clean(ghosts(F["floors"])); F["floors"] = clean(clean(F["floors"].difference(g)).buffer(-.03, join_style="mitre").buffer(.03, join_style="mitre")); print("  floors that no model has any more:", round(g.area, 1), "m2 in", len(shapely.get_parts(g)), "places")
-    F["road"] = clean(shapely.set_precision(road, 1 / 256)); F["patch"] = {k: clean(shapely.set_precision(g, 1 / 256)) for k, g in P.items()}; pickle.dump(F, open(f + ".tmp", "wb")); os.replace(f + ".tmp", f)
+    F["inlay"] = clean(unary_union(inlay)); F["road"] = clean(shapely.set_precision(road, 1 / 256)); F["patch"] = {k: clean(shapely.set_precision(g, 1 / 256)) for k, g in P.items()}; pickle.dump(F, open(f + ".tmp", "wb")); os.replace(f + ".tmp", f)
     # ---- the map of surfaces for feet, plants and props
     at = os.path.join(STAGE, "world", "surface.bin.gz"); S = np.frombuffer(gzip.decompress(open(at if os.path.exists(at) else os.path.join(ROOT, "public", "assets", "world", "surface.bin.gz"), "rb").read()), np.uint8).reshape(2880, 2880).copy(); C = surface.CODE; name = dict(asphalt="street or parking asphalt", concrete="concrete walk", brick="brick paving", stone="stone paving", bed="planted bed, mulch", gravel="gravel or railway ballast", kerb="concrete walk", clay="clay infield or bare clay", sand="sand")
     for m, g in done:

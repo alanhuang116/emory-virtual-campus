@@ -6,7 +6,8 @@
 
 Work files go to .cache/ground, finished files wait in .cache/ground/stage (look at them with dev/ground.html?stage=1) until the step publish puts all of them into public/assets at once.
 After it the stairs, garden walls and the railway have to be packed with the buildings: node tools/buildings/pack/pack.mjs, or tools/refresh.mjs.
-A new model of a building, or a changed one: from footprints.  New orders of the modellers (*_terrain.json): from walls.  A correction in edits.py or late.py: from final."""
+A new model of a building, or a changed one: from footprints.  New orders of the modellers (*_terrain.json): from walls.  A correction in edits.py: from final.
+A single place (places.json, or a list in late.py): from late, with LATE_FROM=final_x.pkl, the layout as `final` left it before those corrections; copy final.pkl to final_x.pkl whenever `final` has run anew."""
 import os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 STEPS = ["evidence", "fit_ways", "smooth_ways", "segment", "redness", "layout",  # what the aerial photo, the map and the laser survey say

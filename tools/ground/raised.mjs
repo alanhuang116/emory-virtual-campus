@@ -4,7 +4,7 @@
 //   node tools/ground/raised.mjs             reads public/assets and writes there
 //   node tools/ground/raised.mjs --stage     the same for a build that waits in .cache/ground/stage (tools/ground/build_all.py)
 //
-//   ground/cushion.bin.gz    small and soft differences from 2.5 cm on, every half metre: the cushions of the beds, strips along walls (src/world/cushion.ts)
+//   ground/cushion.bin.gz    small and soft differences from 2.5 cm on, every half metre: the cushions of the beds, strips along walls, slabs that a model lays on the ground (src/world/cushion.ts)
 //   ground/walk.bin.gz       triangles: the drawn ground wherever it is still higher, paving by 3 cm, lawn and beds by 4.5 cm, which is to say kerbs and the strips behind them, and the decks of tools/ground/walk.py (.cache/ground/decks.bin.gz)
 import { build } from 'esbuild';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -34,6 +34,18 @@ try {
       for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) { const f = ((u - ax) * (cz - az) - (cx - ax) * (v - az)) / d, h = ((bx - ax) * (v - az) - (u - ax) * (bz - az)) / d; if (f < -1e-3 || h < -1e-3 || f + h > 1.001) continue; const e = Math.max(-127, Math.min(127, Math.round((p[a + 1] + (p[b + 1] - p[a + 1]) * f + (p[c + 1] - p[a + 1]) * h - terrain.height(X + (u + 0.5) * C, Z + (v + 0.5) * C)) / UNIT))), k = (tz * N + v) * ALL + tx * N + u; if (e > over[k]) over[k] = e; }
     }
   } say(`${tiles.length} tiles read`);
+  // ---- slabs, landings and strips of the models lie 3 cm over the ground (tools/ground/under.ts takes it down so far below them), or in its place where it is cut away: there the shoes stand on them. What lies higher carries by itself, it is packed with the building
+  const laid = [join(STAGE, 'flat/floors.gz'), '.cache/ground/flat/floors.gz'].find((f) => existsSync(f)); if (laid) {
+    const b = gunzipSync(readFileSync(laid)), n = b.readUInt32LE(0), t = new Float32Array(b.buffer.slice(b.byteOffset + 4, b.byteOffset + 4 + n * 36)), bare = over.slice(), OVER = Math.round(0.045 / UNIT), HOLE = -Math.round(0.12 / UNIT); let cells = 0;
+    for (let i = 0; i < n * 9; i += 9) {
+      const ax = t[i] / C - 0.5, az = t[i + 1] / C - 0.5, bx = t[i + 3] / C - 0.5, bz = t[i + 4] / C - 0.5, cx = t[i + 6] / C - 0.5, cz = t[i + 7] / C - 0.5, d = (bx - ax) * (cz - az) - (cx - ax) * (bz - az); if (Math.abs(d) < 1e-6) continue;
+      const u0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), u1 = Math.min(ALL - 1, Math.floor(Math.max(ax, bx, cx))), v0 = Math.max(0, Math.ceil(Math.min(az, bz, cz))), v1 = Math.min(ALL - 1, Math.floor(Math.max(az, bz, cz)));
+      for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
+        const f = ((u - ax) * (cz - az) - (cx - ax) * (v - az)) / d, h = ((bx - ax) * (v - az) - (u - ax) * (bz - az)) / d; if (f < 0 || h < 0 || f + h > 1) continue; const e = Math.round((t[i + 2] + (t[i + 5] - t[i + 2]) * f + (t[i + 8] - t[i + 2]) * h - terrain.height(m.WEST + (u + 0.5) * C, m.NORTH + (v + 0.5) * C)) / UNIT), k = v * ALL + u, g = bare[k];
+        if (g === -128 ? e >= HOLE && e <= OVER : e > g && e <= g + OVER) { if (e > over[k]) { if (over[k] === g) cells++; over[k] = e; } }
+      }
+    } say(`${(cells * C * C).toFixed(0)} m² of floors that models have laid on the ground`);
+  }
   // ---- the map. A point speaks for half a metre all round it, so it says no more than the lowest place there allows: nobody shall stand in the air beside a bed, and a kerb must not lift the street before it
   const map = new Int8Array(P * P), S = L / C, soft = Math.round(0.03 / UNIT), hard = Math.round(0.01 / UNIT), sharp = Math.round(0.08 / UNIT), least = Math.round(0.025 / UNIT); let raised = 0; for (let r = 0; r < P; r++) for (let c = 0; c < P; c++) {
     let lo = 127, hi = -127, sum = 0, n = 0; for (let v = Math.max(0, r * S - S), v1 = Math.min(ALL, r * S + S); v < v1; v++) for (let u = Math.max(0, c * S - S), u1 = Math.min(ALL, c * S + S), k = v * ALL + u; u < u1; u++, k++) { const e = over[k]; if (e === -128) continue; if (e < lo) lo = e; if (e > hi) hi = e; if (Math.abs(u + 0.5 - c * S) < S / 2 && Math.abs(v + 0.5 - r * S) < S / 2) { sum += e; n++; } }

@@ -59,7 +59,7 @@ def prep():
     for x, y, r, w in F.get("ring", []):  # bricks set on end round a point: two half circles, each as long as a whole number of bricks, so that no walk ends in itself
         n1 = round(np.pi * r / .1016); r = n1 * .1016 / (36 * np.sin(np.pi / 36))
         for b in (0, np.pi): a = b + np.linspace(0, np.pi, 19); l, d = np.c_[x + r * np.cos(a), y + r * np.sin(a)], np.c_[np.cos(a), np.sin(a)] * w / 2; ch.append((l, np.full(19, w), {})); ring.append((len(ch) - 1, Polygon(np.r_[l + d, (l - d)[::-1]]), [LineString([p - q, p + q]) for p, q in zip(l, d)]))
-    pickle.dump(dict(flags=flags, squares=squares, weave=weave, ring=ring, patch={m: parts(g) for m, g in P.items() if not g.is_empty}, R=[q for r in R for q in parts(r)], seg=np.concatenate(seg), hs=np.concatenate(hs), on=np.concatenate(on), chains=[(l, w, np.r_[0, np.cumsum(np.linalg.norm(np.diff(l, axis=0), axis=1))]) for l, w, _ in ch], rib=rib, pub=pub, build=parts(F["buildings"].buffer(-.12, join_style="mitre")), house=parts(F["buildings"]), floors=parts(F["floors"]), open=parts(F["open"]), bark=parts(F["bark"]), strip=parts(F["strip"]), stairs=stairs, rings=F["rings"], zone=zone, plaza=lab.astype(np.int32), ang=ang), open(os.path.join(WORK, "prep.pkl"), "wb")); print("prep", len(ch), "chains", n, "plazas", round(time.time() - t0, 1), "s")
+    pickle.dump(dict(inlay=parts(F.get("inlay", Polygon())), flags=flags, squares=squares, weave=weave, ring=ring, patch={m: parts(g) for m, g in P.items() if not g.is_empty}, R=[q for r in R for q in parts(r)], seg=np.concatenate(seg), hs=np.concatenate(hs), on=np.concatenate(on), chains=[(l, w, np.r_[0, np.cumsum(np.linalg.norm(np.diff(l, axis=0), axis=1))]) for l, w, _ in ch], rib=rib, pub=pub, build=parts(F["buildings"].buffer(-.12, join_style="mitre")), house=parts(F["buildings"]), floors=parts(F["floors"]), open=parts(F["open"]), bark=parts(F["bark"]), strip=parts(F["strip"]), stairs=stairs, rings=F["rings"], zone=zone, plaza=lab.astype(np.int32), ang=ang), open(os.path.join(WORK, "prep.pkl"), "wb")); print("prep", len(ch), "chains", n, "plazas", round(time.time() - t0, 1), "s")
 
 
 def lines_of(gs, n=24):
@@ -91,7 +91,8 @@ def block(arg):
         a = a[shapely.intersects(a, Bm)]; return unary_union(parts(unary_union(shapely.intersection(a, Bm)))) if len(a) else Polygon()
     snap = snapped; R = snap(cut(G_["R"])); P = {m: cut(g) for m, g in G_["patch"].items()}; E = Polygon()
     # ---- patches outside the streets reach the street edge exactly; paved crossings inside them stay their own patch
-    hardR = {m: snap(unary_union(parts(P.get(m, E).intersection(R).buffer(-.4, join_style="mitre").buffer(.4, join_style="mitre"), 3)).intersection(R)) for m in ("concrete", "brick")}; out = {}; taken = R
+    I = cut(G_["inlay"]); wide = lambda g, d, least: parts(g.buffer(-d, join_style="mitre").buffer(d, join_style="mitre"), least)  # what was measured by hand keeps its bands of a foot, anything else in a street has to be .8 m wide
+    IR = shapely.set_precision(I.intersection(R), 0); hardR = {m: snap(unary_union([*wide(P.get(m, E).intersection(R), .4, 3), *wide(P.get(m, E).intersection(IR), .06, .3)]).intersection(R)) for m in ("concrete", "brick")}; hardR["concrete"] = snap(hardR["concrete"].difference(hardR["brick"])); out = {}; taken = R
     for m in ("water", "track", "court", "kerb", "brick", "concrete", "stone", "gravel", "clay", "sand", "bed"):
         g = P.get(m, E).difference(R)
         if g.is_empty: continue

@@ -13,6 +13,7 @@ import { gzipSync } from 'node:zlib';
 import { MeshoptSimplifier as MS } from 'meshoptimizer';
 import type { GroundData, Soil } from './flat.ts';
 import { UNDER, UPRIGHT, type FullMesh, type Mesher } from './mesher.ts';
+import { under, type Floors } from './under.ts';
 
 /** eps: how far the ground may lie from the exact one, in metres; tilt: change of the normal that counts as much; run: distortion of the paving that does; edge: of the distance to the edge; soil: of litter, wear and hollows. */
 export const LEVELS = [{ size: 32, eps: 0.015, tilt: 0.16, run: 0.03, edge: 0.12, soil: 0.4, border: 30 }, { size: 64, eps: 0.035, tilt: 0.24, run: 0.06, edge: 0.25, soil: 0.5, border: 60 }].map((l) => { const o = JSON.parse(process.env.BAKE ?? '{}') as Record<string, number>; for (const [k, v] of Object.entries(o)) if (k.endsWith(l.size === 32 ? '0' : '1')) (l as Record<string, number>)[k.slice(0, -1)] = v; return l; });
@@ -23,7 +24,7 @@ export const setOf = (k: number, c = k & 31): 0 | 1 | 2 => (c === 0 || c === 6 |
 const zz = (v: number): number => ((v << 1) ^ (v >> 31)) >>> 0;
 
 interface FaceOut { mat: number; ang: number; seed: number; flag: number; kind: number; tri: number[] }
-export interface Tile { x: Int32Array; y: Int32Array; h: Float64Array; e: Uint8Array; nrm: Int8Array; s: Int32Array; t: Int32Array; faces: FaceOut[]; stats: { before: number; after: number; holes: number } }
+export interface Tile { x: Int32Array; y: Int32Array; h: Float64Array; e: Uint8Array; nrm: Int8Array; s: Int32Array; t: Int32Array; faces: FaceOut[]; /** Places (x * 65536 + y) whose height has to be right to the millimetre: at the floors of models. */ fix: Set<number>; /** Corners of marks: the three corners of the triangle they lie on, and the shares of the second and the third. */ on: Map<number, [number, number, number, number, number]>; stats: { before: number; after: number; holes: number } }
 
 /** The triangle (number + 1, 0 = none) over every point of a grid of SIDE x SIDE points in a tile; upright faces do not count. */
 const SIDE = 640;
@@ -70,7 +71,7 @@ export function make(mesher: Mesher, lod: 0 | 1, ix: number, iy: number): Tile |
   for (let j = 0; j < n; j++) { const i = from[j]; e[j] = m.mix[i * 4]; for (let k = 0; k < 3; k++) nrm[j * 3 + k] = m.nrm[i * 4 + k]; s[j] = Math.round(m.uv[i * 2] * 256); t[j] = Math.round(m.uv[i * 2 + 1] * 256); }
   // the coordinates of a face start near 0; the patterns repeat after PER
   for (const f of list) if (f.kind) { const own = new Set(f.tri); let lo = 1e9; for (const j of own) lo = Math.min(lo, s[j]); lo = Math.round(Math.floor(lo / 256 / PER) * PER * 256); for (const j of own) s[j] -= lo; }
-  return { x: Int32Array.from(X), y: Int32Array.from(Y), h: Float64Array.from(H), e, nrm, s, t, faces: list, stats: { before, after: out.length / 3, holes } };
+  return { x: Int32Array.from(X), y: Int32Array.from(Y), h: Float64Array.from(H), e, nrm, s, t, faces: list, fix: new Set(), on: new Map(), stats: { before, after: out.length / 3, holes } };
 }
 
 /** Triangles in an order in which most share an edge with the one before: [op, corners] (the shared edge comes first). */
@@ -114,7 +115,7 @@ export class Marks {
           for (const [px, py, qx, qy] of [[ax, ay, bx, by], [bx, by, cx, cy], [cx, cy, ax, ay]]) { const o: number[][] = [], d = p.map((z) => s * ((qx - px) * (z[1] - py) - (qy - py) * (z[0] - px))); for (let i = 0; i < p.length; i++) { const j = (i + 1) % p.length; if (d[i] >= 0) o.push(p[i]); if (d[i] >= 0 !== d[j] >= 0) { const w = d[i] / (d[i] - d[j]); o.push(p[i].map((z, k) => z + (p[j][k] - z) * w)); } } p = o; if (p.length < 3) break; }
           if (p.length < 3) continue; let area = 0; for (let i = 1; i + 1 < p.length; i++) area += (p[i][0] - p[0][0]) * (p[i + 1][1] - p[0][1]) - (p[i][1] - p[0][1]) * (p[i + 1][0] - p[0][0]); if (Math.abs(area) < 1e-3) continue; if (area > 0 !== det > 0) p = [...p].reverse();
           const code = m.mat & 31 ? m.mat : m.mat + (street || field ? f.mat : 4), ang = lawn ? f.ang : m.ang, seed = lawn ? f.seed : 0, key = `${code},${ang},${m.flag},${seed}`; let q = faces.get(key); if (!q) { q = { mat: code, ang, seed, flag: m.flag, kind: 1, tri: [] }; faces.set(key, q); } const first = base + X.length; let n = 0, was = '';
-          for (const [u, v, w] of p) { const kb = ((u - ax) * (cy - ay) - (v - ay) * (cx - ax)) / det, kc = ((bx - ax) * (v - ay) - (by - ay) * (u - ax)) / det, x = Math.min(Math.max(Math.round((u - u0) * 256), 0), size * 256), y = Math.min(Math.max(Math.round((v1 - v) * 256), 0), size * 256); if (`${x},${y}` === was) continue; was = `${x},${y}`; X.push(x); Y.push(y); H.push(T.h[a] + (T.h[b] - T.h[a]) * kb + (T.h[c] - T.h[a]) * kc + 0.002); E.push(Math.min(255, Math.max(0, Math.round(T.e[a] + (T.e[b] - T.e[a]) * kb + (T.e[c] - T.e[a]) * kc)))); Q.push(Math.round(w * 256)); N.push(...normal(u, v).map((z) => Math.round(z * 127))); n++; }
+          for (const [u, v, w] of p) { const kb = ((u - ax) * (cy - ay) - (v - ay) * (cx - ax)) / det, kc = ((bx - ax) * (v - ay) - (by - ay) * (u - ax)) / det, x = Math.min(Math.max(Math.round((u - u0) * 256), 0), size * 256), y = Math.min(Math.max(Math.round((v1 - v) * 256), 0), size * 256); if (`${x},${y}` === was) continue; was = `${x},${y}`; T.on.set(base + X.length, [a, b, c, kb, kc]); X.push(x); Y.push(y); H.push(T.h[a] + (T.h[b] - T.h[a]) * kb + (T.h[c] - T.h[a]) * kc + 0.002); E.push(Math.min(255, Math.max(0, Math.round(T.e[a] + (T.e[b] - T.e[a]) * kb + (T.e[c] - T.e[a]) * kc)))); Q.push(Math.round(w * 256)); N.push(...normal(u, v).map((z) => Math.round(z * 127))); n++; }
           for (let i = 1; i + 1 < n; i++) q.tri.push(first, first + i, first + i + 1);
         }
       }
@@ -167,22 +168,22 @@ function sink(T: Tile, c: Context, u0: number, v1: number): void {
 }
 function inside(p: [number, number][], x: number, y: number): boolean { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; }
 
-export interface Context { over?: Rims; levels?: Level[]; rims?: Rims; marks?: Marks; streets?: Streets; mesher: Mesher; ground: GroundData; soil: Soil; side: number; /** Height and slope of the ground as the browser works them out (grid and cut cells). */ height: (u: number, v: number) => number; normal: (u: number, v: number) => [number, number, number] }
-export interface Stats { before: number; after: number; /** Holes of the simplified mesh that were mended, m2. */ holes: number; verts: number; under: number; /** Curtain vertices. */ hem: number; /** Vertices of marks. */ marks: number }
+export interface Context { over?: Rims; /** The floors themselves: `over` and `rims` say where they count. */ floors?: Floors; levels?: Level[]; rims?: Rims; marks?: Marks; streets?: Streets; mesher: Mesher; ground: GroundData; soil: Soil; side: number; /** Height and slope of the ground (grid and cut cells). */ height: (u: number, v: number) => number; /** The height in the browser: its grid is a small copy, up to 1 cm off on paving, 2 cm on lawn and 4 cm in woods and private gardens (heights_small.py). */ shown?: (u: number, v: number) => number; normal: (u: number, v: number) => [number, number, number] }
+export interface Stats { before: number; after: number; /** Holes of the simplified mesh that were mended, m2. */ holes: number; verts: number; under: number; /** Curtain vertices. */ hem: number; /** Vertices of marks. */ marks: number; /** Ground taken down that hid a part of a floor, m2, and the edges divided for it. */ hidden: number; cuts: number }
 
 /** The tiles of a piece, ready to be written. */
 export function piece(c: Context, lod: 0 | 1, px: number, py: number): { data: Buffer; stats: Stats } {
   const L = LEVELS[lod], m = PIECE / L.size, S: Record<string, number[]> = {}, names = ['tile', 'mat', 'ang', 'seed', 'flag', 'kind', 'nv', 'nt', 'op', 'vx', 'x', 'y', 's', 't', 'e', 'dh', 'nk', 'nx', 'ny', 'nz', 'sk', 'sn', 'sv', 'soil', 'hollow']; for (const k of names) S[k] = [];
-  const side = Math.ceil(1440 / L.size), S1 = L.size * 256, near = new Map<number, Plan>(), stats: Stats = { before: 0, after: 0, holes: 0, verts: 0, under: 0, hem: 0, marks: 0 };
+  const side = Math.ceil(1440 / L.size), S1 = L.size * 256, near = new Map<number, Plan>(), stats: Stats = { before: 0, after: 0, holes: 0, verts: 0, under: 0, hem: 0, marks: 0, hidden: 0, cuts: 0 };
   for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
-    const ix = px * m + i, iy = py * m + j, T = ix < side && iy < side ? make(c.mesher, lod, ix, iy) : null; if (!T) { S.tile.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); continue; } stats.before += T.stats.before; stats.after += T.stats.after; stats.holes += T.stats.holes; sink(T, c, ix * L.size, 1440 - iy * L.size); c.streets?.guide(T, L.size, ix, iy); const plain = T.x.length; c.marks?.lay(T, lod, ix, iy, c.normal); stats.marks += T.x.length - plain;
+    const ix = px * m + i, iy = py * m + j, T = ix < side && iy < side ? make(c.mesher, lod, ix, iy) : null; if (!T) { S.tile.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); continue; } stats.before += T.stats.before; stats.after += T.stats.after; stats.holes += T.stats.holes; sink(T, c, ix * L.size, 1440 - iy * L.size); if (c.floors) { const q = under(T, c.floors, c.height, ix * L.size, 1440 - iy * L.size, L.size); stats.hidden += q.hidden; stats.cuts += q.cuts; } c.streets?.guide(T, L.size, ix, iy); const plain = T.x.length; c.marks?.lay(T, lod, ix, iy, c.normal); stats.marks += T.x.length - plain;
     const u0 = ix * L.size, v1 = 1440 - iy * L.size, U = (a: number): number => u0 + T.x[a] / 256, V = (a: number): number => v1 - T.y[a] / 256, edge = (p: number, q: number): boolean => p === q && (p === 0 || p === 1440);
     let own: Plan | null = null; // the tile itself as it is drawn, its neighbours as they lie flat
     const laid = (x: number, y: number): boolean => {
       const a = Math.floor(x / S1), b = Math.floor(y / S1); if (!a && !b) return (own ??= new Plan(T.x, T.y, T.faces.flatMap((f) => (f.mat < 32 ? f.tri : [])), L.size)).at(x, y); const p = ix + a, q = iy + b, k = q * side + p; if (p < 0 || q < 0 || p >= side || q >= side) return false; let n = near.get(k);
       if (!n) { const F = c.ground.tile(lod, p, q); near.set(k, (n = new Plan(F.x.map((v) => v * 256), F.y.map((v) => v * 256), F.tri, L.size))); } return n.at(x - a * S1, y - b * S1);
     };
-    const beyond: Beyond = { laid, ground: (x, y) => c.height(u0 + x / 256, v1 - y / 256), floor: (x, y) => c.rims?.at(u0 + x / 256, v1 - y / 256) ?? NaN, core: (a, b) => edge(U(a), U(b)) || edge(V(a), V(b)) }, open = openEdges(T), shut = risers(T, open, beyond);
+    const beyond: Beyond = { laid, ground: (x, y) => c.height(u0 + x / 256, v1 - y / 256), floor: (x, y) => c.rims?.at(u0 + x / 256, v1 - y / 256) ?? NaN, exact: (x, y, lo, hi) => c.floors?.at(u0 + x / 256, v1 - y / 256, lo, hi) ?? NaN, core: (a, b) => edge(U(a), U(b)) || edge(V(a), V(b)) }, open = openEdges(T), shut = risers(T, open, beyond);
     const order = new Int32Array(T.x.length).fill(-1), seq: number[] = [], pred: number[] = [], codes = S.vx.length, given0 = S.nx.length, uv0 = S.s.length; let nt = 0;
     for (const f of T.faces) {
       const first = seq.length; let k = 0, last = [0, 0, 0]; if (f.mat < 32 && f.flag & UNDER) stats.under += f.tri.length / 3;
@@ -199,8 +200,12 @@ export function piece(c: Context, lod: 0 | 1, px: number, py: number): { data: B
     const foot = new Set<number>(), head = new Map<number, number>(), at = (v: number): number => T.x[v] * 65536 + T.y[v], kerb = T.faces.filter((f) => f.mat === 14 && f.flag & 4 && f.tri.some((v) => T.nrm[v * 3 + 1] > 40));
     for (const f of kerb) for (const v of f.tri) if (T.nrm[v * 3 + 1] > 40) head.set(at(v), Math.max(head.get(at(v)) ?? -1e9, T.h[v]));
     for (const f of kerb) for (const v of f.tri) if (T.nrm[v * 3 + 1] < 40 && (head.get(at(v)) ?? -1e9) > T.h[v] + 0.004) foot.add(v);
+    // In the browser every corner is off by as much as its grid is just there, except at models, which do not go along with it. A mark lies on the triangle that is really drawn: with
+    // the fault of its own place it would be up to 14 mm under the street, and lines and bars of crossings would have gaps for whoever stands before them.
+    const sharp = (v: number): boolean => !!c.shown && T.fix.has(at(v)), real = (v: number): number => T.h[v] + (sharp(v) ? 0 : c.shown!(U(v), V(v)) - c.height(U(v), V(v)));
     seq.forEach((v, k) => {
-      const u = u0 + T.x[v] / 256, w = v1 - T.y[v] / 256; S.x.push(zz(T.x[v] - pred[k * 2])); S.y.push(zz(T.y[v] - pred[k * 2 + 1])); S.e.push(T.e[v]); S.dh.push(zz(Math.round((T.h[v] - c.height(u, w) - (foot.has(v) ? 0.06 : 0)) * 1000)));
+      const u = u0 + T.x[v] / 256, w = v1 - T.y[v] / 256, on = c.shown && T.on.get(v), z = on || sharp(v) ? c.shown!(u, w) : c.height(u, w); let h = T.h[v]; if (on) { const p = real(on[0]); h = p + (real(on[1]) - p) * on[3] + (real(on[2]) - p) * on[4] + 0.002; }
+      S.x.push(zz(T.x[v] - pred[k * 2])); S.y.push(zz(T.y[v] - pred[k * 2 + 1])); S.e.push(T.e[v]); S.dh.push(zz(Math.round((h - z - (foot.has(v) ? 0.06 : 0)) * 1000)));
       const [nx, ny, nz] = c.normal(u, w), a = T.nrm[v * 3], b = T.nrm[v * 3 + 1], d = T.nrm[v * 3 + 2], own = nx * a + ny * b + nz * d < 127 * 0.9994; S.nk.push(own ? 1 : 0); if (own) { S.nx.push(a & 255); S.ny.push(b & 255); S.nz.push(d & 255); }
     });
     const st = curtains(T, open, shut, order, L.border, L.size * 256, beyond), edges = [0, 0, 0]; let hem = 0; for (const q of st) { S.sk.push(q.deep); S.sn.push(q.v.length); hem += q.v.length; edges[q.set] += q.v.length - 1; let p = 0; for (const v of q.v) { S.sv.push(zz(v - p)); p = v; } }
@@ -228,8 +233,8 @@ class Plan {
     const { x, y, tri, size } = this, g = (q: number): number => Math.min(Math.floor(q / 256), size - 1); /* a point a hair before the border may be rounded onto it */ for (const t of this.cell[g(v) * size + g(u)]) { const side = (i: number): number => { const a = tri[t + i], b = tri[t + ((i + 1) % 3)]; return (x[b] - x[a]) * (v - y[a]) - (y[b] - y[a]) * (u - x[a]); }, a = side(0), b = side(1), c = side(2); if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) return true; } return false;
   }
 }
-/** What lies beyond an edge: whether ground is drawn there, the ground the browser stands on, the floor of a building (NaN: none), whether the edge is the border of the core. All in the units of the tile. */
-interface Beyond { laid: (x: number, y: number) => boolean; ground: (x: number, y: number) => number; floor: (x: number, y: number) => number; core: (a: number, b: number) => boolean }
+/** What lies beyond an edge: whether ground is drawn there, the ground the browser stands on, the floor of a building (NaN: none), roughly and as it is drawn between two heights, whether the edge is the border of the core. All in the units of the tile. */
+interface Beyond { laid: (x: number, y: number) => boolean; ground: (x: number, y: number) => number; floor: (x: number, y: number) => number; exact: (x: number, y: number, lo: number, hi: number) => number; core: (a: number, b: number) => boolean }
 
 /** Edges that only one triangle has: corners a and b (what is missing lies on the right of a -> b) and the program that draws them. */
 function openEdges(T: Tile): [number, number, number][] {
@@ -238,16 +243,30 @@ function openEdges(T: Tile): [number, number, number][] {
   return [...E.values()].filter((q) => q !== null);
 }
 /** The floor of a building that lies higher than the ground before it has no face of its own below its edge: a riser from the ground up to it, leaning a hand's breadth under the floor.
- * Soil that ends above a floor gets a face of concrete down to it, so that no brown edge stands on the paving. Returns the edges that need no curtain any more. */
+ * Soil that ends above a floor gets a face of concrete down to it, so that no brown edge stands on the paving. Returns the edges that need no curtain any more.
+ * The squares of 25 cm say where a floor counts; how high the riser may stand the floor itself says, every hand's breadth, or a light line would come out of every gravel strip that slopes. */
 function risers(T: Tile, open: [number, number, number][], w: Beyond): Set<number> {
   const shut = new Set<number>();
   const X: number[] = [], Y: number[] = [], H: number[] = [], N: number[] = [], S: number[] = [], tri: number[] = [], base = T.x.length, D = 31, ends = new Map<string, [number, number]>(), heads = new Map<string, [number, number]>();
-  const put = (x: number, y: number, h: number, nx: number, ny: number, s: number): number => { X.push(Math.round(x)); Y.push(Math.round(y)); H.push(h); N.push(Math.round(nx * 122), 32, Math.round(-ny * 122)); S.push(Math.round(s * 256)); return base + X.length - 1; };
+  const put = (x: number, y: number, h: number, nx: number, ny: number, s: number): number => { X.push(Math.round(x)); Y.push(Math.round(y)); T.fix.add(X[X.length - 1] * 65536 + Y[Y.length - 1]); H.push(h); N.push(Math.round(nx * 122), 32, Math.round(-ny * 122)); S.push(Math.round(s * 256)); return base + X.length - 1; };
   /** The stretches of an edge behind which the ground ends, 0 ... 1 from a to b: a look every 3 cm, at eight places in the 12 cm that a riser is deep, and 3 cm more on either side, for one too many is better than a slit. Many an edge only looks open: at the border of the tile, and where a corner of a floor
    * touches a line of the height grid and one side of that line has a vertex more than the other. The ground goes on behind them, and a riser would lie on it like a lost plank. */
   const bare = (a: number, b: number, l: number): [number, number][] => {
     const dx = T.x[b] - T.x[a], dy = T.y[b] - T.y[a], m = Math.ceil(l / 8), out: [number, number][] = [], laid = (t: number): boolean => [3, 6, 9, 12, 16, 20, 24, 28].every((d) => w.laid(T.x[a] + dx * t + (dy / l) * d, T.y[a] + dy * t - (dx / l) * d)); let from = -1;
     for (let k = 0; k <= m; k++) { const end = k < m && !laid((k + 0.5) / m); if (end && from < 0) from = k; else if (!end && from >= 0) { const s = Math.max(from - 1, 0) / m, e = Math.min(k + 1, m) / m, q = out[out.length - 1]; if (q && q[1] >= s) q[1] = e; else out.push([s, e]); from = -1; } } return out;
+  };
+  /** A riser from t0 to t1 of an edge, with as few places as will do: x, y, foot, head and how far the head is under the floor. The head stays 3 to 28 mm under the floor that is drawn there, the foot under the edge of the ground and under the floor. */
+  const rise = (a: number, b: number, l: number, t0: number, t1: number, rough: (t: number) => number): { deep: number; q: number[][] } => {
+    const dx = T.x[b] - T.x[a], dy = T.y[b] - T.y[a], ox = dy / l, oy = -dx / l, m = Math.max(1, Math.ceil(((t1 - t0) * l) / 32)), low = (t: number): number => T.h[a] + (T.h[b] - T.h[a]) * t;
+    const see = (t: number, d: number): number => { const s = Math.min(Math.max(t, 6 / l), 1 - 6 / l), z = rough(t), h = low(t); let e = 1e9; for (const k of [d - 5, d, d + 5]) { const x = T.x[a] + dx * s + ox * k, y = T.y[a] + dy * s + oy * k; let f = z === z ? w.exact(x, y, z - 0.12, z + 0.04) : NaN; if (f !== f) f = w.exact(x, y, h - 0.3, z === z ? z + 0.04 : h + 0.65); if (f !== f) return NaN; e = Math.min(e, f); } return e; };
+    let deep = D, e: number[] = [], most = -1; for (let d = D; d < 64 && most <= m; d += 8) { const q = Array.from({ length: m + 1 }, (_, i) => see(t0 + ((t1 - t0) * i) / m, d)), n = q.filter((z) => z === z).length; if (n > most) { most = n; deep = d; e = q; } } // the floor may begin a little behind the edge of the ground
+    const at: [number, number][] = []; e.forEach((z, i) => { // place and floor; both sides of a step
+      const t = t0 + ((t1 - t0) * i) / m; if (i && Math.abs(z - e[i - 1]) > 0.03) { let lo = t0 + ((t1 - t0) * (i - 1)) / m, hi = t; for (let k = 0; k < 6; k++) { const c = (lo + hi) / 2, f = see(c, deep); if (Math.abs(f - e[i - 1]) < Math.abs(f - z)) lo = c; else hi = c; } at.push([lo, e[i - 1]], [hi, z]); }
+      const f = z === z ? z : (e[i - 1] ?? NaN) === e[i - 1] ? e[i - 1] - 0.01 : (e[i + 1] ?? NaN) === e[i + 1] ? e[i + 1] - 0.01 : rough(t) - 0.03; at.push([t, f]); // no floor just there: that beside it
+    });
+    const line = at.map(([t, z]) => { const h = low(t); return [T.x[a] + dx * t, T.y[a] + dy * t, Math.min(h - 0.03, z - 0.006), z - 0.006, t]; }), q: number[][] = [line[0]];
+    for (let i = 0; i < line.length - 1; ) { let j = line.length - 1; for (; j > i + 1; j--) { const p = line[i], r = line[j], s = r[4] - p[4]; let ok = p[2] === p[2] && r[2] === r[2] && s > 1e-6; for (let k = i + 1; k < j && ok; k++) { const c = line[k], f = (c[4] - p[4]) / s, foot = p[2] + (r[2] - p[2]) * f, head = p[3] + (r[3] - p[3]) * f; ok = head < c[3] + 0.003 && head > c[3] - 0.022 && foot < c[2] + 0.003 && foot > c[2] - 0.03; } if (ok) break; } q.push(line[j]); i = j; }
+    return { deep, q };
   };
   for (const [a, b, g] of open) {
     const dx = T.x[b] - T.x[a], dy = T.y[b] - T.y[a], l = Math.hypot(dx, dy); if (l < 5) continue; const ox = dy / l, oy = -dx / l, n = Math.max(1, Math.ceil(l / 192)), look: [number, number, number, number][] = [], down: number[] = []; let any = false;
@@ -255,13 +274,14 @@ function risers(T: Tile, open: [number, number, number][], w: Beyond): Set<numbe
     if (!any && (g || down.every((z) => z !== z))) continue;
     // the floor over every look, or under it; where none was found, that of the look beside it
     const up = look.map(([x, y, h, z], k): [number, number, number, number] => { if (!any) return [x, y, h, Math.min([down[k], down[k - 1], down[k + 1]].find((q) => q === q) ?? h - 0.2, h) - 0.05]; if (!(z > h - 0.02)) { const q = look[k - 1]?.[3] ?? NaN, r = look[k + 1]?.[3] ?? NaN; z = q > h ? q : r; } return [x, y, h, z > h - 0.02 ? Math.max(z - 0.006, h - 0.03) : NaN]; });
+    for (const v of [a, b]) T.fix.add(T.x[v] * 65536 + T.y[v]);
     const dir = Math.round((Math.atan2(-ox, oy) * 32) / Math.PI) * (Math.PI / 32), along = (x: number, y: number): number => (Math.cos(dir) * x) / 256 + (Math.sin(dir) * y) / 256, mix = (t: number): [number, number, number, number] => { const k = Math.min(Math.floor(t * n), n - 1), f = t * n - k, p = up[k], q = up[k + 1]; return [0, 1, 2, 3].map((i) => p[i] + (q[i] - p[i]) * f) as [number, number, number, number]; };
     for (const [t0, t1] of bare(a, b, l)) {
       const run = !t0 && t1 === 1 ? up : [mix(t0), ...up.filter((_, k) => k / n > t0 + 1e-6 && k / n < t1 - 1e-6), mix(t1)]; let was = -1, top = -1;
       if (!any) { shut.add(a * 2 ** 24 + b); run.forEach(([x, y, h, z], k) => { const s = along(x, y), head = put(x, y, h, ox, oy, s), foot = put(x, y, z, ox, oy, s); if (k) tri.push(was, top, head, head, top, foot); was = head; top = foot; }); continue; }
-      run.forEach(([x, y, h, z], k) => {
-        if (z !== z) { was = -1; return; } const s = along(x, y), foot = put(x, y, h - 0.03, -ox, -oy, s), head = put(x + ox * D, y + oy * D, z, -ox, -oy, s);
-        if (was >= 0) tri.push(was, head, foot, was, top, head); else if (!k && !t0) heads.set(`${T.x[a]},${T.y[a]}`, [foot, head]); was = foot; top = head; if (k === run.length - 1 && t1 === 1) ends.set(`${T.x[b]},${T.y[b]}`, [foot, head]);
+      const { deep, q } = rise(a, b, l, t0, t1, (t) => mix(t)[3]); q.forEach(([x, y, h, z], k) => {
+        if (z !== z) { was = -1; return; } const s = along(x, y), foot = put(x, y, h, -ox, -oy, s), head = put(x + ox * deep, y + oy * deep, z, -ox, -oy, s);
+        if (was >= 0) tri.push(was, head, foot, was, top, head); else if (!k && !t0) heads.set(`${T.x[a]},${T.y[a]}`, [foot, head]); was = foot; top = head; if (k === q.length - 1 && t1 === 1) ends.set(`${T.x[b]},${T.y[b]}`, [foot, head]);
       });
     }
   }
