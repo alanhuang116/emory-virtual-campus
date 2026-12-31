@@ -198,7 +198,7 @@ A page that only goes into the browser's store for "back" (`persisted`) keeps ev
 | `node tools/memory.mjs`, `node --experimental-websocket tools/footprint.mjs --dist DIR --quality mini` | memory on the card; memory of the page as a visitor's browser really needs it |
 | `node tools/limits.mjs --quality mini` | programs and textures against what phones guarantee |
 | `node tools/perf.mjs`, `node tools/loading.mjs` | whole frames, loading |
-| `node tools/gaps.mjs --dist DIR` | walks along every path and looks for slits and holes: pixels below the horizon in which nothing was drawn; `--show 24 --to DIR` takes pictures of the largest |
+| `node tools/gaps.mjs --dist DIR` | walks along every path and looks for slits and holes: pixels below the horizon in which nothing was drawn; `--show 24 --to DIR` takes pictures of the largest; `--decks` does the same inside the parking decks, on every storey to which one can walk |
 
 No test makes a sound: somebody may sit beside the machine. Chrome is mute anyway when it runs without a window; for Firefox and WebKit `tools/hush.mjs` does it (`SILENT`, `hush`), and every new tool has to use it.
 

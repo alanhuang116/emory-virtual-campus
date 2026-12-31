@@ -19,7 +19,7 @@ edge=[up, down, rail]: how far the bands reach above and below a floor, top of t
 material precast_panel), closed=[[x, y, x, y], ...]: stretches of a side without openings below the top deck, lamp=[length, width] of the lamps. boxes=[dict(at=[x, y], windows=[w, h], step=)]: a stair tower with single windows instead of a field of glass. links=[dict(at=[x, y], w=, z=[heights of the floors], out=height of the bridge where it is not the same, run=metres outside the wall at which the slope up to the floor begins)]: a footbridge or a drive to the next deck ends there.
 
 Since December 2026 the top decks and the sides are drawn as the aerial photographs and the lidar show them. deck_tops.json holds what was read off, by the number of the building: `table` = lines that replace those of the
-ordinary tables, `pin` = the outlines, towers and entrances as they stood in the campus when its ground and paths were made (they never move again, whatever the map says; the doors come from ordinary/placed.json), `tops` = everything
+ordinary tables, `pin` = the outlines, towers and entrances as they stood in the campus when its ground and paths were made, least=[[x, y, z]] = the lowest floor of the part round that place, where the ground dug out for it would now ask for one more, and aprons=[[x, y, reach, 3 x 4 heights from outside to inside, height of the upstand on its left and right]] = the slab before each entrance: the ground is cut out where it lay (they never move again, whatever the map says; the doors come from ordinary/placed.json), `tops` = everything
 painted and standing on the top decks (decktop.py). Keys that only this file knows:
 meet=True: the wall between two slopes runs on where they pass each other at the same height; without it there is a gap, in which cars change over.
 stairs: head=False (nothing over the top deck), lid=material and ltint= of its roof, high=metres over the deck. towers: door=False, rim=height of the parapet, roof=, coping=, slots=windows() below, wells=[[x, y, length, width, height
@@ -352,7 +352,7 @@ def sides(b, ring, parts):
         for j in reversed(range(len(P))):  # very short pieces join a neighbour
             if len(P) > 1 and P[j][1] - P[j][0] < .9: a, c, _ = P.pop(j); (P[j - 1].__setitem__(1, c) if j else P[0].__setitem__(0, a))
         for a, c, k in P:
-            t = Side(b, s.point(a), s.point(c), parts[k].plane, s.post and a == 0)
+            t = Side(b, s.point(a), s.point(c), parts[k].plane, s.post if a == 0 else False)
             if a: t.step = out[-1].d(out[-1].L) - t.d(0); t.post = "joint" if abs(t.step) > .15 else False
             out.append(t)
     return out
@@ -360,8 +360,8 @@ def sides(b, ring, parts):
 
 def one(g, ring, top, h, mat, tint, others, first, plates=None, cover=()):
     """One deck with its levels."""
-    b = g.b; q = g.sp; poly = Polygon(ring); parts = fields(g, poly, plates); h = float((plates or {}).get("storey", h)); S = sides(b, ring, parts); n = len(S); g.floor += [(p, top) for p in parts]; line = q.get("line") or {}; gm = min(float(s.ground(np.linspace(0, s.L, 12)).min()) for s in S); L = [top]
-    while L[0] - h > max(gm - 1.2, float(line.get("least", -99.0)) - .01) and len(L) < 9: L.insert(0, L[0] - h)
+    b = g.b; q = g.sp; poly = Polygon(ring); parts = fields(g, poly, plates); h = float((plates or {}).get("storey", h)); S = sides(b, ring, parts); n = len(S); g.floor += [(p, top) for p in parts]; line = q.get("line") or {}; gm = min(float(s.ground(np.linspace(0, s.L, 12)).min()) for s in S); L = [top]; least = max([float(line.get("least", -99.0))] + [float(z) for x, y, z in g.pin.get("least") or [] if poly.contains(Point(*b.local(np.array([x, y], float))))])
+    while L[0] - h > max(gm - 1.2, least - .01) and len(L) < 9: L.insert(0, L[0] - h)
     bay = float((q["extra"] or {}).get("bay", 9.0)) if isinstance(q["extra"], dict) else 9.0; doors = []; G, feet = openings(g, S, poly, L); stairs = [t for t in (q.get("stairs") or []) if t.get("at")]; St, panes = {}, {}
     for i in G: G[i] = [c for c in G[i] if not others.buffer(.5).contains(Point(*S[i].point(c.u, .6)))]
     for t in stairs:
@@ -399,6 +399,10 @@ def one(g, ring, top, h, mat, tint, others, first, plates=None, cover=()):
         for c in G[i]: r = entrance(g, s, c, L, h, mat, tint, sign=first and not doors); d = s.d(c.u); ramps.append((r[0], r[1] + d, r[2] + d, r[3] + d)); doors.append((s, c.u, c.z + d))
         for u0, u1, t in St.get(i, []): stair(g, s.flat((u0 + u1) / 2), u0, u1, t, L, h, mat, tint)
     low = min([L[0] + down] + [z for *_, z in doors]) if L[0] > gm - .6 else L[min(1, len(L) - 1)] + down; b.pits.append(dict(ring=np.round(b.campus(np.array(M.ccw(np.array(poly.buffer(-.35, join_style=2).exterior.coords)[:-1]))), 2).tolist(), z=round(float(low) - .3, 2), open=False))
+    for i, s in enumerate(S):  # the ground of the pit ends a hand's breadth before the walls: a kerb along them covers the slit, where one can walk down there
+        u0, zp = .47 if s.post is True else 0.0, float(low) - .3
+        if s.L - u0 > .3:
+            with Side(b, s.a, s.point(s.L)).on() as p: p.box(u0, s.L, .25, .47, zp - .15, zp + .1 + .003 * (i % 3), LIT, skip="DF", tint=104, lod=FINE, bevel=0)
     k0 = 0 if L[0] > gm - .6 or any(r[3] < L[0] + 1.6 for r in ramps) or len(L) < 2 else 1
     floors(g, ring, poly, L, h, S, ramps, St, mat, tint, k0, parts)
     for p in parts:
@@ -412,8 +416,8 @@ def prism(ring, z0, z1):
 
 
 def corner(ring, i):
-    """Is there a pier at the start of side i (an outer corner that is not too blunt)?"""
-    a, p, c = ring[i - 1], ring[i], ring[(i + 1) % len(ring)]; u, v = (p - a) / np.hypot(*(p - a)), (c - p) / np.hypot(*(c - p)); return float(u[0] * v[1] - u[1] * v[0]) > .3
+    """Is there a pier at the start of side i? True at an outer corner that is not too blunt, "joint" at an inner one: there the inner faces of the two walls do not meet, and one would look out between them."""
+    a, p, c = ring[i - 1], ring[i], ring[(i + 1) % len(ring)]; u, v = (p - a) / np.hypot(*(p - a)), (c - p) / np.hypot(*(c - p)); x = float(u[0] * v[1] - u[1] * v[0]); return True if x > .3 else "joint" if x < -.03 else False
 
 
 def spans(a, c, holes):
@@ -475,7 +479,7 @@ def side(g, s, L, h, bay, mat, tint, cut, stairs, others):
     def face(p, u0, u1, y, z0, z1, lod, band=True):
         """Front of a band or of a pier; precast ones with a joint every so many metres and none lengthwise, or one in every storey."""
         uv = None if mat != "precast_panel" else np.array([(u0, 0), (u1, 0), (u1, z1 - z0), (u0, z1 - z0)]) * (3.0 / (g.joint or 60.0), 1) + (0, .2) if band else np.array([(.4, z0), (.4 + u1 - u0, z0), (.4 + u1 - u0, z1), (.4, z1)]) * (1, 1.5 / h) - (0, (L[0] - DOWN) * 1.5 / h); p.quad((u0, y, z0), (u1, y, z0), (u1, y, z1), (u0, y, z1), mat, uv=uv, tint=tint, lod=lod)
-    sills = []
+    sills, walls_ = [], []
     with s.on() as p:
         def post(x0, x1, y0, y1, z0, z1, skip="D"):  # outside plain concrete, inside in the light of the lamps up to the top deck
             m, zt = (.25 if y1 - y0 > .5 else y1), top - SLAB; face(p, x0, x1, y0, z0, z1, FINE, False); p.box(x0, x1, y0, m, z0, z1, mat, skip=skip + "BF", tint=tint, lod=FINE, bevel=0); p.box(x0, x1, m, y1, zt, z1, mat, skip="FD", tint=tint, lod=FINE); p.box(x0, x1, m, y1, z0, zt, LIT, skip="FTD" + "L" * (x0 == -.03), tint=tint, lod=FINE, bevel=0)
@@ -519,6 +523,14 @@ def side(g, s, L, h, bay, mat, tint, cut, stairs, others):
                 else: sills.append((a, e, *zo, z))
                 for q in ((a, .05, .25), (e, .25, .05)): p.quad((q[0], q[1], z - DOWN), (q[0], q[2], z - DOWN), (q[0], q[2], z + UP), (q[0], q[1], z + UP), mat, tint=tint, lod=FINE)
                 for x in (a, e): p.collide_box(x - .1 if x == a else x, x if x == a else x + .1, .05, .25, z - DOWN, z + RAIL)
+        for (u0, u1), k0 in {} if hid else first.items():  # where the ground outside lies higher than the band of an open bay, a low wall holds it back; else its ragged edge looks over the band. (Much higher ground belongs to a cutting beside the deck.)
+            z = L[k0]; X = np.linspace(u0, u1, max(4, int((u1 - u0) / .5) + 2)); R = np.max([s.ground(X, o) for o in (.05, .3, .6, .9)], 0) + .2
+            if not z + UP + .08 < R.max() < z + 1.6 or any(a - .01 <= u0 and u1 <= e + .01 for a, e, *_ in list(cut) + [v for v in s.links if v[2] == k0]): continue
+            v, w_ = np.polyfit(X, R, 1); w_ += float((R - v * X - w_).max()); least = z + (.8 if float(gr(u0, u1).min()) > z + .4 else UP + .02); t0, t1 = max(v * u0 + w_, least), max(v * u1 + w_, least); lo = z - .05; m = LIT if k0 < len(L) - 1 else mat; walls_.append((round(u0, 1), round(u1, 1), round(t0 - z, 2), round(t1 - z, 2)))
+            inner, over = ((u1, .47, lo), (u0, .47, lo), (u0, .47, t0), (u1, .47, t1)), ((u0, -.02, t0), (u1, -.02, t1), (u1, .47, t1), (u0, .47, t0))
+            p.quad((u0, -.02, z - .6), (u1, -.02, z - .6), (u1, -.02, t1), (u0, -.02, t0), mat, tint=tint, lod=FINE); p.quad(*inner, m, tint=tint, lod=FINE); p.quad(*over, mat, tint=tint, lod=FINE); p.collide_box(u0, u1, -.02, .47, lo, max(t0, t1))
+            p.quad((u0, .47, lo), (u0, -.02, lo), (u0, -.02, t0), (u0, .47, t0), mat, tint=tint, lod=FINE); p.quad((u1, -.02, lo), (u1, .47, lo), (u1, .47, t1), (u1, -.02, t1), mat, tint=tint, lod=FINE)
+            with b.middle_only(): p.quad(*inner, m, tint=tint, lod=(1,)); p.quad(*over, mat, tint=tint, lod=(1,))
         for a, e, zd in cut:  # a beam 2.7 m above the lanes where the next band is much higher
             hi = next((z for z in L if zd + 2.36 <= z - .1), None)
             if hi is not None and hi - DOWN > zd + 3.1: p.box(a, e, .05, .25, zd + 2.7, min(zd + 3.2, hi - DOWN + .02), mat, skip="LR", tint=tint, lod=MID)
@@ -527,11 +539,11 @@ def side(g, s, L, h, bay, mat, tint, cut, stairs, others):
             G = gr(u0, u1); gate = next((zd for a, e, zd in cut if a - .01 <= u0 and u1 <= e + .01), None); z1 = L[k0] - DOWN + .02 if gate is None else gate - .02
             zf = foot0(u0, u1)
             if z1 > zf + .05: p.quad((u0, .1, zf), (u1, .1, zf), (u1, .1, z1), (u0, .1, z1), mat, tint=tint, lod=FINE); p.collide_box(u0, u1, .1, .3, zf, z1); shut.append([u0, u1, zf, z1])
-            zi = z1 if gate is None else gate - .12 if gate > L[0] + .6 else deep  # below an entrance on a higher storey too: the storeys underneath look at this side of it, the ramp hides its upper edge
+            zi = z1 if gate is None else gate - .12 if gate > deep + 1.0 else deep  # below an entrance too, where a storey or the foot of the last ramp lies underneath: that looks at this side of it, the ramp of the entrance hides its upper edge
             if zi > deep + .3: p.quad((u1, .27, deep), (u0, .27, deep), (u0, .27, zi), (u1, .27, zi), LIT, tint=tint, lod=FINE)
-        for u0, u1 in block:  # below a stair that starts on higher ground outside, the wall of the storeys underneath goes on
-            u0, u1 = max(u0, 0.0), min(u1, s.L); z1 = float(gr(u0, u1).max()) - .02
-            if z1 > L[0] + .6: p.quad((u1, .27, deep), (u0, .27, deep), (u0, .27, z1), (u1, .27, z1), LIT, tint=tint, lod=FINE); p.collide_box(u0, u1, .1, .3, foot0(u0, u1), z1)
+        for u0, u1, t in stairs:  # below a stair that starts on higher ground outside, the wall of what lies underneath goes on up to its floor
+            own = Point(*b.local(np.array(t["at"], float))).distance(LineString([s.point(u0), s.point(u1)])) < 4.5 if t.get("at") and t.get("both") else True; m = (u0 + u1) / 2; z1 = landing(g, s.flat(m), u0, u1, L)[2] - .05 - abs(s.d(u1) - s.d(u0)) / 2 if own else -99.0; u0, u1 = max(u0, 0.0), min(u1, s.L); G = gr(u0, u1); z1 = z1 if own else float(G.max()) - .02 if float(G.max()) > L[0] + .62 else float(G.min()) - .05
+            if z1 > deep + .9: p.quad((u1, .27, deep), (u0, .27, deep), (u0, .27, z1), (u1, .27, z1), LIT, tint=tint, lod=FINE); p.collide_box(u0, u1, .1, .3, foot0(u0, u1), z1)
         for u0, u1, zf, z1 in merged(shut):
             if hid or z1 < back + .3: continue
             q = ((u0, .1, zf), (u1, .1, zf), (u1, .1, z1), (u0, .1, z1))
@@ -540,6 +552,7 @@ def side(g, s, L, h, bay, mat, tint, cut, stairs, others):
                 with far_only(b): p.quad(*q, mat, tint=tint, lod=FAR)
         if short and block != [(0.0, s.L)]:
             with far_only(b): p.quad((0, .05, foot0(0, s.L)), (s.L, .05, foot0(0, s.L)), (s.L, .05, top + UP), (0, .05, top + UP), mat, tint=tint, lod=FAR)
+    if walls_ and os.environ.get("DECK_WALLS"): print("  low walls at", round(s.head), "°:", walls_)
     for a, e, zo, run, z in sills:  # level crosswise, at the height the floor has in the middle of the opening; in a frame of its own
         with s.flat((a + e) / 2).on() as q:
             y = -run if run and abs(z - zo) > .25 else -.04; q.quad((a, y, zo), (e, y, zo), (e, .36, z + .004), (a, .36, z + .004), "concrete_smooth", lod=MID); q.collide_quad((a, y, zo), (e, y, zo), (e, .36, z), (a, .36, z)); q.quad((a, y, z - SLAB), (e, y, z - SLAB), (e, y, zo), (a, y, zo), "concrete_smooth", lod=MID)
@@ -556,6 +569,7 @@ def entrance(g, s, c, L, h, mat, tint, sign):
     way = [q for q in (((v - s.a) @ s.dir - u, -(v - s.a) @ s.out) for v in g.inside) if .3 < q[1] < run + .3 and abs(q[0]) < a + 3] if run else []; fl = [FLANK if way and min(q[0] for q in way) < .4 - a else 0, FLANK if way and max(q[0] for q in way) > a - .4 else 0]  # a footway leaves the ramp sideways: there it has a sloping flank instead of a wall
     with s.on(u, z) as p:
         if run: p.quad((-a, .05, 0), (a, .05, 0), (a, .05 + run, zl - z), (-a, .05 + run, zl - z), LIT, tint=100)
+        else: p.quad((-a, .05, 0), (a, .05, 0), (a, .5, zl - z + .008), (-a, .5, zl - z + .008), "step_concrete", lod=MID)  # from the slab outside on to the floor
         if run and not sum(fl): p.quad((-a, .05 + run, zl - z), (a, .05 + run, zl - z), (a, .22 + run, zl - z), (-a, .22 + run, zl - z), LIT, tint=100)  # the opening in the floor reaches that far
         for sx, e in ((-1, fl[0]), (1, fl[1])):
             if e: r_ = [(sx * a, .3, .25 / run * (zl - z)), (sx * (a + e), .3, zl - z), (sx * (a + e), .05 + run, zl - z), (sx * a, .05 + run, zl - z)]; r_ = r_ if sx > 0 else r_[::-1]; p.poly(r_, LIT, tint=100, lod=MID); p.collide_quad(*r_); p.poly([(sx * a, .3, 0), (sx * (a + e), .3, 0), (sx * (a + e), .3, zl - z), (sx * a, .3, .25 / run * (zl - z))][::-sx], mat, tint=tint, lod=MID); p.collide_box(*sorted((sx * a, sx * (a + e))), .2, .3, min(0, zl - z), max(0, zl - z))
@@ -564,13 +578,13 @@ def entrance(g, s, c, L, h, mat, tint, sign):
             if not fl[(sx + 1) // 2]: p.collide_box(*sorted((sx * a, sx * (a + .1))), .3, .05 + run, pit - .2 - z, max(0, zl - z) + .2)
         for sx in (-1, 1):
             if run and not fl[(sx + 1) // 2]: q = [(sx * a, .05, pit - .2 - z), (sx * a, .05 + run, pit - .2 - z), (sx * a, .05 + run, max(0, zl - z) + .2), (sx * a, .05, max(0, zl - z) + .2)]; p.poly(q if sx < 0 else q[::-1], mat, tint=tint, lod=MID); t_ = max(0, zl - z) + .2; x = sx * (a + .12); p.poly([(x, *v[1:]) for v in (q if sx > 0 else q[::-1])], LIT, tint=108, lod=MID); p.poly([(sx * a, .05, t_), (x, .05, t_), (x, .05 + run, t_), (sx * a, .05 + run, t_)][::sx], mat, tint=tint, lod=MID)
-        o1 = reach(s, c.on); O = np.linspace(o1, .0, 4); X = np.linspace(-a - .25, a + .25, 4); G = [s.ground(u + X, max(o, .3)) - z for o in O]; end = np.maximum(G[0], float(np.median(s.ground(c.on, o1))) - z - .05 * np.maximum(0, abs(X - lm) - (l1 - l0) / 2 + .6)) + .012  # beside the lanes the apron does not follow a slope down
-        Q = [np.c_[X, np.full(4, -o if o else .06), np.maximum(end * o / o1, np.where(v < end * o / o1 + .15, v + .012, -9)) if o else np.zeros(4)] for o, v in zip(O, G)]; p.grid(np.stack(Q, 1), "step_concrete", lod=MID)
+        old = next((v for v in g.pin.get("aprons") or [] if np.hypot(*(b.campus(s.point(u)[None])[0] - v[:2])) < 1), None); o1 = old[2] if old else reach(s, c.on); O = np.linspace(o1, .0, 4); X = np.linspace(-a - .25, a + .25, 4); G = [s.ground(u + X, max(o, .3)) - z for o in O]; end = np.maximum(G[0], float(np.median(s.ground(c.on, o1))) - z - .05 * np.maximum(0, abs(X - lm) - (l1 - l0) / 2 + .6)) + .012  # beside the lanes the apron does not follow a slope down
+        Q = [np.c_[X, np.full(4, -o if o else .06), np.maximum(end * o / o1, np.where(v < end * o / o1 + .15, v + .012, -9)) if o else np.zeros(4)] for o, v in zip(O, G)]; Q = [np.c_[q[:, :2], old[3 + 4 * j:7 + 4 * j]] for j, q in enumerate(Q[:3])] + Q[3:] if old else Q; p.grid(np.stack(Q, 1), "step_concrete", lod=MID)
         for q, r in zip(Q[:-1], Q[1:]): [p.collide_quad(q[i], q[i + 1], r[i + 1], r[i]) for i in range(3)]
         for k, i in ((0, 0), (1, 3)):  # its free sides are little walls, with an upstand where one could fall
             e = np.array([v[i] for v in Q]); gz = np.array([v[i] for v in G]); gz[-1] = min(0, gz[-1]); drop = float((e[:, 2] - gz).max())
-            if drop < .15: continue
-            x0, x1 = sorted((e[0, 0], e[0, 0] - np.sign(e[0, 0]) * .2)); up = .75 if float((e[:, 2] - gz)[-e[:, 1] > 1.1].max(initial=0)) > .5 else .1;  # the strip right at the wall is dug out in the terrain model, not in truth
+            if not old[15 + k] if old else drop < .15: continue
+            x0, x1 = sorted((e[0, 0], e[0, 0] - np.sign(e[0, 0]) * .2)); up = .75 if float((e[:, 2] - gz)[-e[:, 1] > 1.1].max(initial=0)) > .5 else .1; up = old[15 + k] if old else up  # the strip right at the wall is dug out in the terrain model, not in truth
             H = e[:, 2] + up
             for m in range(len(Q) - 1):
                 (ya, yb), (ha, hb_), lo = (e[m, 1], e[m + 1, 1]), (H[m], H[m + 1]), float(gz.min()) - .4
@@ -593,14 +607,14 @@ def entrance(g, s, c, L, h, mat, tint, sign):
         for sx in (-1, 1) if two else (1,):
             x0, x1 = sorted((m0 + sx * .15, (l1 if sx > 0 else l0) - sx * .25)); up = True  # open: one may walk in
             if up: p.pipe([(m0 + sx * .15, IN + sx * .1, zi + .9), (m0 + sx * .6, IN + sx * .1, zi + 2.05)], .035, "paint_white", n=(6, 4, 0))
-            else: p.box(x0, x1, IN - .03, IN + .03, zi + .82, zi + .92, "paint_white", lod=MID); [p.box(x - .16, x + .16, IN - .034, IN + .034, zi + .818, zi + .922, "brick_red", lod=FINE) for x in np.arange(x0 + .4, x1 - .1, .75)]
+            else: p.box(x0, x1, IN - .03, IN + .03, zi + .82, zi + .92, "paint_white", lod=MID); [p.box(x - .16, x + .16, IN - .034, IN + .034, zi + .818, zi + .922, "paint_signal_red", lod=FINE) for x in np.arange(x0 + .4, x1 - .1, .75)]
             x = (x0 + x1) / 2; q = np.array([(-.07, 0), (.07, 0), (.07, 1.0), (.3, 1.0), (0, 1.7), (-.3, 1.0), (-.07, 1.0)]) * (1, sx) + (x, .55 if sx > 0 else 2.25); q = q if sx > 0 else q[::-1]; p.poly([(*v, f(v[1]) + .012) for v in q], "marking_white" if "marking_white" in MAT else "paint_white", lod=FINE)  # arrow: in on the right, out on the left
         if c.foot:  # people walk beside the cars, posts between
             e = l1 if c.foot[0] - u > lm else l0; p.poly([(*v, f(v[1]) + .012) for v in ((e - .06, .3), (e + .06, .3), (e + .06, IN + .1), (e - .06, IN + .1))], "marking_white" if "marking_white" in MAT else "paint_white", lod=FINE)
             for y in (.5, 1.7, 2.9): p.at(e, y, f(y)).__enter__().pipe([(0, 0, -.3), (0, 0, 1.0)], .08, "paint_white", n=(10, 5, 0))
         up = next((v for v in L if v - DOWN > z + 1.9), None); hb = 2.45 if up is None else float(np.clip(up - DOWN - z - .16, 2.1, 2.45))  # the bar hangs below the band, so it never crosses the name on it
         p.pipe([(l0 + .15, -.12, hb), (l1 - .15, -.12, hb)], .06, "paint_white", n=(8, 5, 0)); [p.box(x - .008, x + .008, -.128, -.112, hb, hb + .4, "bronze_dark", skip="TD", lod=FINE) for x in (l0 + .5, l1 - .5)]
-        for x in np.arange(l0 + .45, l1 - .3, .9): p.box(x - .2, x + .2, -.185, -.055, hb - .062, hb + .062, "brick_red", skip="LRB", lod=FINE, bevel=0)
+        for x in np.arange(l0 + .45, l1 - .3, .9): p.box(x - .2, x + .2, -.185, -.055, hb - .062, hb + .062, "paint_signal_red", skip="LRB", lod=FINE, bevel=0)
         for sx in (-1, 1): p.at(sx * (a + .75), -.55, float(b.ground(*s.point(u + sx * (a + .75), .55))) - z).__enter__().pipe([(0, 0, -.3), (0, 0, 1.0)], .08, "paint_white", n=(10, 5, 0))
         if sign and up is not None and g.sp["name"]:
             t = g.sp["name"].upper(); W = min(len(t) * .27, w - .5); p.letters(t, min(.34, W / len(t) / .74), "sign_dark", z=up - z - DOWN + .33, y=.045, font="DejaVu Sans", weight="bold", width=W)
@@ -623,9 +637,14 @@ def pane(g, s, u0, u1, t, L, mat, tint):
         p.box(u0, u1, .08, .28, G - .6, max(G + .35, L[0] - .1), mat, skip="D", tint=tint, lod=FINE); p.collide_box(u0, u1, .05, .25, G - .6, L[-1] + 1.1)
 
 
+def landing(g, s, u0, u1, L):
+    """Where a stair starts on its side (with level floors): the ground there, the storey, the height of its own floor."""
+    w = u1 - u0; m = (u0 + u1) / 2; G = float(s.ground([m], .8)[0]); k0 = next(k for k, z in enumerate(L) if z >= G - .6); X = np.linspace(m - min(w / 2, 1.4), m + min(w / 2, 1.4), 5); G = max(float(s.ground(X, o).max()) for o in (.3, .7, 1.1, 1.5)); z0 = L[k0] if 0 <= L[k0] - G < .16 else G + .015; return G, k0, r["z"] - s.d(m) if (r := standing(g, s.point(m), s.head, .6)) else z0
+
+
 def stair(g, s, u0, u1, t, L, h, mat, tint):
     """Stair in a bay of the facade: two flights to every storey, a coloured or plain back wall, a cage with a light roof on the top deck."""
-    b = g.b; w = u1 - u0; m = (u0 + u1) / 2; back = t.get("back", "stucco_tan"); glass = t.get("kind") == "glass"; G = float(s.ground([m], .8)[0]); k0 = next(k for k, z in enumerate(L) if z >= G - .6); X = np.linspace(m - min(w / 2, 1.4), m + min(w / 2, 1.4), 5); G = max(float(s.ground(X, o).max()) for o in (.3, .7, 1.1, 1.5)); z0 = L[k0] if 0 <= L[k0] - G < .16 else G + .015; z0 = r["z"] - s.d(m) if (r := standing(g, s.point(m), s.head, .6)) else z0; D = float(t.get("deep", 3.0)); fw = (D - .7) / 2; metal = t.get("frame", "bronze_dark"); top = L[-1]; hd = t.get("head", True); up = lambda v: top + v if hd else top - SLAB - .01
+    b = g.b; w = u1 - u0; m = (u0 + u1) / 2; back = t.get("back", "stucco_tan"); glass = t.get("kind") == "glass"; G, k0, z0 = landing(g, s, u0, u1, L); D = float(t.get("deep", 3.0)); fw = (D - .7) / 2; metal = t.get("frame", "bronze_dark"); top = L[-1]; hd = t.get("head", True); up = lambda v: top + v if hd else top - SLAB - .01
     with s.on(m, 0) as p:
         a = w / 2; [p.box(x - .3, x + .3, -.03, .57, float(s.ground([m + x], .5)[0]) - .5, top + UP, mat, skip="D", tint=tint, lod=MID) for x in (-a, a)]; [p.quad((x - .3, -.03, G - .8), (x + .3, -.03, G - .8), (x + .3, -.03, top + UP), (x - .3, -.03, top + UP), mat, tint=tint, lod=FAR) for x in (-a, a)]; p.quad((-a, D, z0 - .5), (a, D, z0 - .5), (a, D, up(1.1)), (-a, D, up(1.1)), back)
         for sx in (-1, 1): r = [(sx * (a - .3), .2, z0 - .5), (sx * (a - .3), D, z0 - .5), (sx * (a - .3), D, up(.3)), (sx * (a - .3), .2, up(.3))]; p.poly(r if sx < 0 else r[::-1], back, lod=MID)
